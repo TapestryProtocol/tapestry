@@ -12,6 +12,18 @@
  * node that is no word are tested in tapestry-explorer-word-relationships and tapestry-explorer-non-word.
  *
  * EXPECTED before the story is built: every test FAILS, since WordGraphical.jsx doesn't exist.
+ *
+ * node-reduction-verdict #5: "Create its Atoms…" on this tab.
+ *
+ * Story: engineering-team/stories/node-reduction-verdict/5-create-atoms-from-the-picture.md
+ * ADR:   engineering-team/decisions/node-reduction-verdict/0004-one-create-atoms-control-on-two-tabs.md
+ * Plan:  engineering-team/stories/node-reduction-verdict/5-create-atoms-from-the-picture.test-plan.md (WA-U15 to WA-U31)
+ *
+ * The stand-in server answers graph create-atoms too, and gives the word its Atoms once a change is sent. The outlet's
+ * refreshWord raises `version`, as the word page's does; the page draws the real toast; and each ref records its focus.
+ * "Node reduction" keeps its own suite, tapestry-explorer-node-reduction, which that story leaves as it is.
+ *
+ * EXPECTED before story 5 is built: WA-U15 to WA-U31 FAIL, each for want of the button or its words; the rest pass.
  */
 
 const fs = require('fs');
@@ -39,13 +51,27 @@ function install(vals) {
   return () => { for (const [k, d] of Object.entries(saved)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; } };
 }
 
-/** The tab on the word, seen from `seen`. `see(key)` is the switch, `again()` a word read again, as after an edit. */
-async function open({ answer = F.holland(), seen = F.SOURCE, fail = {}, refuse = null, hold = null, width = 1100, nested = null } = {}) {
+/** graph create-atoms' answers, as "Node reduction"'s suite gives them: Holland Lop's nine Atoms, seven values made and two shared. */
+const MATCH = { outcome: 'passes', cause: null, unplaced: 0, differences: [] };
+const WOULD = { outcome: 'would-create', atoms: 9, values: { made: 7, shared: 2 }, match: MATCH, change: null };
+const CREATED = { ...WOULD, outcome: 'created', change: { id: F.key(701), at: '2026-12-25T10:00:00.000Z' } };
+const ALREADY = { ...WOULD, outcome: 'already-atomized', values: { made: 0, shared: 0 } };
+
+/**
+ * The tab on the word, seen from `seen`. `see(key)` is the switch, `again()` a word read again, as after an edit.
+ * `create` holds create-atoms' answers in order, null for the usual one: a dry run's counts, or the Atoms made, which
+ * `made` then is what describe-atoms answers. `holdBack(op)` keeps that operation's next answers until what it gives is called.
+ */
+async function open({ answer = F.holland(), seen = F.SOURCE, fail = {}, refuse = null, hold = null, width = 1100, nested = null, role = 'owner', create = [], made = F.holland() } = {}) {
   assert(fs.existsSync(path.join(EXPLORER, 'WordGraphical.jsx')), `ui/src/pages/explorer/WordGraphical.jsx does not exist yet (${ADR} Decision 5)`);
   const calls = [];
   const sent = [];
   const opened = [];
   const statusSeen = [];
+  const posts = [];
+  const focused = [];
+  const gates = {};
+  let refreshed = 0;
   let letGo = () => {};
   const held = new Promise((r) => { letGo = r; });
   const word = nested ? nested.word : F.LOP;
@@ -54,9 +80,21 @@ async function open({ answer = F.holland(), seen = F.SOURCE, fail = {}, refuse =
   const fetchFn = async (url, init) => {
     const u = new URL(url, 'https://home.example');
     const op = u.pathname.split('/').pop();
+    if (init && init.method === 'POST') {
+      const body = JSON.parse(init.body);
+      posts.push({ op, ...body });
+      sent.push('POST');
+      const given = create[posts.length - 1] || null;
+      if (gates[op]) await gates[op];
+      const out = given || { status: 200, body: { success: true, data: body.dryRun === true ? WOULD : CREATED } };
+      const done = out.body.success ? out.body.data.outcome : null;
+      if (done === 'created' || done === 'already-atomized') now.answer = made;
+      return { ok: out.status === 200, status: out.status, headers: { get: () => 'application/json' }, json: async () => out.body, text: async () => show(out.body) };
+    }
     calls.push(`${op}?${u.searchParams.get('node') ? 'node' : 'concept'}=${u.searchParams.get('node') || u.searchParams.get('concept')}&pov=${u.searchParams.get('pov')}`);
     sent.push((init && init.method) || 'GET');
     if (hold === op) await held;
+    if (gates[op]) await gates[op];
     const status = refuse === op ? 403 : fail[op] ? 500 : 200;
     const concept = concepts.find((c) => c.key === u.searchParams.get('concept'));
     const data = {
@@ -64,7 +102,8 @@ async function open({ answer = F.holland(), seen = F.SOURCE, fail = {}, refuse =
       'list-core-nodes': () => ({ coreNodes: nested ? nested.coreNodes : F.core(concept), missing: [], cursor: null }),
       'list-properties': () => ({ properties: nested ? nested.properties : F.tree(concept), schemaFields: { read: true, withNoNode: [] }, cursor: null }),
     }[op];
-    const body = status === 200 && data ? { success: true, data: data() } : { success: false, error: 'no' };
+    // A new object each time, as an answer read from the network is.
+    const body = status === 200 && data ? { success: true, data: JSON.parse(show(data())) } : { success: false, error: 'no' };
     return { ok: status === 200, status, headers: { get: () => 'application/json' }, json: async () => body, text: async () => show(body) };
   };
   const box = () => ({
@@ -72,9 +111,10 @@ async function open({ answer = F.holland(), seen = F.SOURCE, fail = {}, refuse =
     addEventListener() {}, removeEventListener() {}, contains: () => false, setPointerCapture() {}, releasePointerCapture() {},
     getBoundingClientRect: () => ({ left: 0, top: 0, width, height: 640 }),
   });
+  // One stand-in for each element with a ref, kept while it is drawn. Its focus() records the element as last drawn.
   const doms = new Map();
   const restore = install({ fetch: fetchFn, ResizeObserver: class { observe() {} disconnect() {} }, window: { addEventListener() {}, removeEventListener() {} }, document: { activeElement: null } });
-  const ctx = { nodeKey: word.key, seen: seen.key, version: 0, check: null, role: 'owner', onReadStatus: (s) => statusSeen.push(s), data: { node: { tapestryKey: word.key, name: word.name }, concepts: concepts.map((c) => ({ tapestryKey: c.key, name: c.name })) } };
+  const ctx = { nodeKey: word.key, seen: seen.key, version: 0, check: null, role, refreshWord: () => { refreshed += 1; ctx.version += 1; setCtx({ ...ctx }); }, onReadStatus: (s) => statusSeen.push(s), data: { node: { tapestryKey: word.key, name: word.name }, concepts: concepts.map((c) => ({ tapestryKey: c.key, name: c.name })) } };
   let setCtx = () => {};
   let outlet = null;
   let setPreview = () => {};
@@ -100,8 +140,9 @@ async function open({ answer = F.holland(), seen = F.SOURCE, fail = {}, refuse =
     }),
     onCommit: (tree) => {
       for (const n of all(tree, (x) => x.props && x.props.ref)) {
-        const id = n.props.className || n.type;
-        if (!doms.has(id)) doms.set(id, box());
+        const id = n.type === 'button' ? `button ${flat(text(n))}` : n.props.className || n.type;
+        if (!doms.has(id)) doms.set(id, { ...box(), focus() { focused.push(this.is); } });
+        doms.get(id).is = n;
         if (typeof n.props.ref === 'function') n.props.ref(doms.get(id)); else n.props.ref.current = doms.get(id);
       }
     },
@@ -109,6 +150,7 @@ async function open({ answer = F.holland(), seen = F.SOURCE, fail = {}, refuse =
   const settle = async () => { await env.settle(); await sleep(3); await env.settle(); await sleep(1); await env.settle(); };
   try {
     const Tab = env.load(path.join(EXPLORER, 'WordGraphical.jsx')).default;
+    const { ToastProvider } = env.load(path.join(EXPLORER, 'ToastContext.jsx'));
     // The word page: it hands the tab what the outlet holds, and draws it again when that, or the panels, change.
     const Page = function Page() {
       const [held, set] = env.React.useState(ctx);
@@ -116,14 +158,16 @@ async function open({ answer = F.holland(), seen = F.SOURCE, fail = {}, refuse =
       setCtx = set;
       setPreview = setP;
       outlet = held;
-      return env.h(Tab);
+      return env.h(ToastProvider, null, env.h(Tab));
     };
     await env.mount(env.h(Page));
     await settle();
   } catch (e) { restore(); throw e; }
   const move = async (more) => { Object.assign(ctx, more); setCtx({ ...ctx }); await settle(); };
   return {
-    env, calls, sent, opened, statusSeen, settle, fail, cleanup: restore,
+    env, calls, sent, posts, opened, focused, statusSeen, settle, fail, cleanup: restore,
+    refreshes: () => refreshed,
+    holdBack: (op) => { let go; gates[op] = new Promise((r) => { go = r; }); return async () => { delete gates[op]; go(); await settle(); }; },
     see: (concept) => move({ seen: concept.key }),
     again: (next) => { if (next) now.answer = next; return move({ version: ctx.version + 1 }); },
     release: async () => { letGo(); await settle(); },
@@ -318,6 +362,318 @@ test('WA-U14 (AC8): on a phone it opens on the word and its Atoms at half size o
   const zoom = Number(all(p.env.tree, (n) => has(n, 'explorer-whole-host'))[0].props['data-zoom']);
   assert(zoom >= 0.5 && zoom < 0.65, `the scale; got ${zoom}`);
 }));
+
+// ── story node-reduction-verdict #5: "Create its Atoms…" on this tab ──
+const ADR4 = 'ADR node-reduction-verdict/0004';
+// AT14 and AT15 as the owner approved them. WA-L2 holds WORDS to the same text.
+const COVERS = 'This makes the Atoms for all of its concepts, not only {concept}.';
+const CANT = `${F.LOP.name} can't be reduced now.`;
+const DASHED = F.proposed(F.holland());
+const LOP_IS = { name: F.LOP.name };
+const DRY = { op: 'create-atoms', node: LOP, dryRun: true };
+const GO = { op: 'create-atoms', node: LOP };
+const TITLE = fill(WORDS.CH361, LOP_IS);
+const TOAST = fill(WORDS.CH365, LOP_IS);
+const NOT_CREATED = fill(WORDS.CH366, LOP_IS);
+const SECRET = 'per design D9, run graph create-atoms';
+const no = (status, code, more = {}) => ({ status, body: { success: false, code, error: SECRET, ...more } });
+const already = { status: 200, body: { success: true, data: ALREADY } };
+const askButton = (p) => buttonOf(p, WORDS.CH360);
+const makeButton = (p) => buttonOf(p, WORDS.CH364);
+const toastsIn = (p) => all(p.env.tree, (n) => has(n, 'explorer-toast-text')).map((n) => flat(text(n)));
+const alertsIn = (p) => all(p.env.tree, (n) => n.props && n.props.role === 'alert');
+const readsOfAtoms = (p) => p.calls.filter((c) => c.startsWith('describe-atoms')).length;
+const solid = (p) => ofKind(p, 'atom').filter((n) => String(n.props['data-proposed']) !== 'true').length;
+const dashed = (p) => ofKind(p, 'atom').length - solid(p);
+// As a browser presses: it doesn't wait for what the press sends, so an answer can be held back.
+const pressOn = async (p, node, words) => { assert(node, `a button "${words}"; the tab reads "${said(p).slice(0, 90)}"`); assert(!node.props.disabled, `"${words}" can be pressed`); node.props.onClick({ defaultPrevented: false, preventDefault() {}, stopPropagation() {} }); await p.settle(); };
+/** The tab of a word that can be reduced and has no Atoms, with "Create its Atoms…" pressed. */
+const onCard = (options, fn) => with_({ answer: DASHED, ...options }, async (p) => {
+  assert(askButton(p), `the tab shows "${WORDS.CH360}" (${ADR4} Decision 2); it reads "${said(p).slice(0, 90)}"`);
+  await pressOn(p, askButton(p), WORDS.CH360);
+  await fn(p);
+});
+/** Where a word stands among everything drawn, to compare two places on the tab. */
+const orderOf = (p) => all(p.env.tree, (n) => typeof n.type === 'string');
+
+test('WA-U15 (#5 AC1): for a word that can be reduced and has no Atoms the owner and an admin get "Create its Atoms…", under the line over the picture and above the picture, from either concept; anyone else gets the same picture without it', async () => {
+  for (const [role, may] of [['owner', true], ['admin', true], ['guest', false], [null, false]]) {
+    await with_({ answer: DASHED, role }, async (p) => {
+      for (const [concept, atoms] of [[F.SOURCE, 6], [F.WORD, 3]]) {
+        if (concept === F.WORD) await p.see(F.WORD);
+        const at = `${role}, seen from ${concept.name}`;
+        assert(dashed(p) === atoms && said(p).includes(WORDS.AT4), `${at}: guard: ${atoms} dashed Atoms; got ${dashed(p)}`);
+        assert(!!askButton(p) === may, `${at}: "${WORDS.CH360}" ${may ? 'stands' : "doesn't"} (${ADR4} Decision 2)`);
+        if (!may) continue;
+        const order = orderOf(p);
+        const [line, button, picture] = [order.findIndex((n) => has(n, 'explorer-whole-lines-said')), order.indexOf(askButton(p)), order.findIndex((n) => has(n, 'explorer-whole-host'))];
+        assert(line >= 0 && line < button && button < picture, `${at}: under the line and above the picture; got ${show([line, button, picture])}`);
+      }
+      assert(p.posts.length === 0, `${role}: opening the tab and choosing another concept send no change; got ${show(p.posts)}`);
+    });
+  }
+});
+
+test('WA-U16 (#5 AC1): the button stands also when none of the dashed Atoms are this concept\'s, since the word gets them all the same', () => {
+  const answer = F.proposed(F.holland());
+  for (const x of answer.concepts[1].places) if (x.proposed) Object.assign(x, { proposed: false, why: 'not-filled', value: null });
+  return with_({ answer, seen: F.WORD }, async (p) => {
+    assert(ofKind(p, 'atom').length === 0 && said(p).includes(WORDS.AT12), `guard: none here; got ${said(p).slice(0, 300)}`);
+    assert(askButton(p), `"${WORDS.CH360}" stands`);
+  });
+});
+
+test('WA-U17 (#5 AC1): no button for a word that has Atoms, that can\'t be reduced, or whose check didn\'t run, and none while the tab is read or could not be; a word that can\'t be reduced keeps its link to "Node reduction"', async () => {
+  await with_({ answer: DASHED }, async (p) => assert(askButton(p), 'guard: the word that can be reduced has it'));
+  for (const [what, answer] of [['has Atoms', F.holland()], ["can't be reduced", { ...DASHED, reducible: 'fails' }], ['not checked', { ...DASHED, reducible: 'unchecked' }]]) {
+    await with_({ answer }, async (p) => {
+      assert(ofKind(p, 'atom').length === 6 && !askButton(p), `${what}: the picture, with no button`);
+      assert(!!linkOf(p, WORDS.X198[2]) === (what !== 'has Atoms'), `${what}: ${what === 'has Atoms' ? 'no link' : 'the link stays'}`);
+    });
+  }
+  await with_({ answer: DASHED, fail: { 'describe-atoms': true } }, async (p) => assert(alertsIn(p).length === 1 && !askButton(p), 'the failure shows without it'));
+  await with_({ answer: DASHED, hold: 'describe-atoms' }, async (p) => {
+    assert(nodesIn(p).length === 0 && !askButton(p), 'none before the word is read');
+    await p.release();
+    assert(askButton(p), 'and there once it is');
+  });
+});
+
+test('WA-U18 (#5 AC2): the button asks first. It sends one dry run, and a card gives the title, the three counts for the whole word, that it makes them for all of its concepts and not only the one shown, in bold, and what can\'t be undone. Nothing can be confirmed before the counts are in, and nothing is made', () => with_({ answer: DASHED }, async (p) => {
+  const reads = p.calls.length;
+  const letGo = p.holdBack('create-atoms');
+  await pressOn(p, askButton(p), WORDS.CH360);
+  assert(show(p.posts) === show([DRY]), `one POST, ${show(DRY)}; sent ${show(p.posts)}`);
+  assert(said(p).includes(TITLE) && !said(p).includes(fill(WORDS.CH362[0], { n: 9 })) && (!makeButton(p) || makeButton(p).props.disabled === true), 'the card stands at once, with no counts and nothing to confirm yet');
+  await letGo();
+  const t = said(p);
+  const lines = [TITLE, fill(WORDS.CH362[0], { n: 9 }), fill(WORDS.CH362[1], { n: 7 }), fill(WORDS.CH362[2], { n: 2 }), fill(COVERS, { concept: F.SOURCE.name }), fill(WORDS.CH363, LOP_IS)];
+  const at = lines.map((l) => t.indexOf(l));
+  assert(at.every((x, i) => x >= 0 && (i === 0 || x > at[i - 1])), `the card reads, in this order, ${show(lines)} (${ADR4} Decisions 1 and 3); found at ${show(at)} in ${show(t.slice(0, 900))}`);
+  const sentence = all(p.env.tree, (n) => n.type === 'p' && flat(text(n)) === lines[4])[0];
+  assert(sentence && all(sentence, (n) => ['strong', 'b'].includes(n.type)).some((n) => text(n) === F.SOURCE.name), 'the concept in bold');
+  assert(makeButton(p) && !makeButton(p).props.disabled && buttonOf(p, WORDS.CH27) && !askButton(p), `"${WORDS.CH364}" and "${WORDS.CH27}" in the button's place`);
+  assert(p.posts.length === 1 && p.calls.length === reads && toastsIn(p).length === 0 && dashed(p) === 6, 'nothing is made: no more sent, nothing read again, no toast, the six dashed still');
+}));
+
+test('WA-U19 (#5 AC2): a word of one concept gets the same card without that sentence; a word with no name is called what it is called elsewhere, in the toast too', async () => {
+  for (const name of ['Lop', null]) {
+    const nested = F.nested();
+    nested.word = { ...nested.word, name };
+    nested.answer = { ...F.proposed(nested.answer), reducible: 'passes' };
+    const called = { name: name || WORDS.X84 };
+    await with_({ answer: nested.answer, nested, seen: nested.concept, made: F.nested().answer }, async (p) => {
+      await pressOn(p, askButton(p), WORDS.CH360);
+      assert(said(p).includes(fill(WORDS.CH361, called)) && said(p).includes(fill(WORDS.CH363, called)), `the card, for ${called.name}; got ${said(p).slice(0, 400)}`);
+      assert(!said(p).includes('for all of its concepts'), 'no sentence on other concepts');
+      await pressOn(p, makeButton(p), WORDS.CH364);
+      assert(show(toastsIn(p)) === show([fill(WORDS.CH365, called)]), `the toast "${fill(WORDS.CH365, called)}"; got ${show(toastsIn(p))}`);
+    });
+  }
+});
+
+test('WA-U20 (#5 AC2): choosing another concept with the card open keeps the card, which then names that one, and asks for no new counts', () => onCard({}, async (p) => {
+  await p.see(F.WORD);
+  assert(dashed(p) === 3 && said(p).includes(TITLE) && said(p).includes(fill(WORDS.CH362[0], { n: 9 })), `the picture of word, with the card and its counts (${ADR4} Decision 2); got ${said(p).slice(0, 500)}`);
+  assert(said(p).includes(fill(COVERS, { concept: F.WORD.name })) && !said(p).includes(fill(COVERS, { concept: F.SOURCE.name })), 'the card names the concept now shown');
+  assert(show(p.posts) === show([DRY]), `nothing more is sent; got ${show(p.posts)}`);
+}));
+
+test('WA-U21 (#5 AC2, AC5): "Cancel" and Esc close the card, send nothing more and give the button back, with the focus; counts that come after "Cancel" open nothing', async () => {
+  const cancel = (p) => pressOn(p, buttonOf(p, WORDS.CH27), WORDS.CH27);
+  const esc = async (p) => {
+    const card = all(p.env.tree, (n) => n.props && n.props.role === 'group' && typeof n.props.onKeyDown === 'function' && text(n).includes(TITLE))[0];
+    assert(card, 'the card, a group that takes keys');
+    card.props.onKeyDown({ key: 'Escape', stopPropagation() {}, preventDefault() {} });
+    await p.settle();
+  };
+  for (const [how, leave] of [[WORDS.CH27, cancel], ['Esc', esc]]) {
+    await onCard({}, async (p) => {
+      p.focused.length = 0;
+      await leave(p);
+      assert(!said(p).includes(TITLE) && askButton(p) && show(p.posts) === show([DRY]) && dashed(p) === 6, `${how}: the card is gone, the button is back, only the dry run was sent; got ${show(p.posts)}`);
+      assert(show(p.focused.map((n) => flat(text(n)))) === show([WORDS.CH360]), `${how}: the focus is on the button; got ${show(p.focused.map((n) => flat(text(n))))}`);
+    });
+  }
+  await with_({ answer: DASHED }, async (p) => {
+    const letGo = p.holdBack('create-atoms');
+    await pressOn(p, askButton(p), WORDS.CH360);
+    await cancel(p);
+    await letGo();
+    assert(p.posts.length === 1 && !said(p).includes(TITLE) && askButton(p) && alertsIn(p).length === 0, 'the late counts open nothing');
+  });
+});
+
+test('WA-U22 (#5 AC3): "Create its Atoms" sends one change, with the word alone, and can\'t be pressed twice. Made, the toast is "Node reduction"\'s, the word is read again, its dashed Atoms are solid, the line counts them, the button is gone, and nothing on the page says "proposed"; the other concept shows its own', () => onCard({}, async (p) => {
+  const reads = readsOfAtoms(p);
+  const letGo = p.holdBack('create-atoms');
+  await pressOn(p, makeButton(p), WORDS.CH364);
+  assert(!makeButton(p) || makeButton(p).props.disabled === true, `while they are made, "${WORDS.CH364}" can't be pressed again`);
+  await letGo();
+  assert(show(p.posts) === show([DRY, GO]), `the change is ${show(GO)}; sent ${show(p.posts)}`);
+  assert(show(toastsIn(p)) === show([TOAST]), `the toast "${TOAST}"; got ${show(toastsIn(p))}`);
+  assert(p.refreshes() === 1 && readsOfAtoms(p) === reads + 1, `the word is read again, once (${ADR4}, Settled here, 1); got ${p.refreshes()} and ${readsOfAtoms(p) - reads}`);
+  assert(solid(p) === 6 && dashed(p) === 0 && said(p).includes('6 of its 9 Atoms belong to external source.'), `six solid, and the line; got ${solid(p)} solid, ${dashed(p)} dashed, ${said(p).slice(0, 300)}`);
+  assert(!askButton(p) && !said(p).includes(TITLE), 'no button and no card');
+  const spoken = [said(p), ...all(p.env.tree, (n) => n.props && n.props['aria-label']).map((n) => n.props['aria-label'])].filter((x) => /proposed/i.test(x));
+  assert(spoken.length === 0, `nothing says "proposed"; got ${show(spoken.map((x) => x.slice(0, 120)))}`);
+  await p.see(F.WORD);
+  assert(solid(p) === 3 && dashed(p) === 0 && !askButton(p) && readsOfAtoms(p) === reads + 1, 'word\'s three, solid too, from the same read');
+}));
+
+test('WA-U23 (#5 AC3): while the word is read again the picture stays, without the button, so it is never offered twice; when that read fails the tab says so, and "Try again" draws the Atoms. Should the word have none after all, the button is back', async () => {
+  await onCard({}, async (p) => {
+    const letGo = p.holdBack('describe-atoms');
+    await pressOn(p, makeButton(p), WORDS.CH364);
+    assert(p.posts.length === 2 && show(toastsIn(p)) === show([TOAST]), 'guard: they are made, and the word is being read again');
+    assert(ofKind(p, 'atom').length === 6 && !askButton(p) && !said(p).includes(TITLE), `the picture stands, with no button and no card (${ADR4}, Settled here, 2)`);
+    await letGo();
+    assert(solid(p) === 6 && !askButton(p), 'then the Atoms, solid');
+  });
+  await onCard({}, async (p) => {
+    p.fail['describe-atoms'] = true;
+    await pressOn(p, makeButton(p), WORDS.CH364);
+    assert(alertsIn(p).length === 1 && nodesIn(p).length === 0 && !askButton(p), 'the failure shows alone');
+    p.fail['describe-atoms'] = false;
+    await pressOn(p, buttonOf(p, WORDS.X33), WORDS.X33);
+    assert(solid(p) === 6 && !askButton(p) && p.posts.length === 2, 'the Atoms, with no new change sent');
+  });
+  await onCard({ made: DASHED }, async (p) => {
+    const letGo = p.holdBack('describe-atoms');
+    await pressOn(p, makeButton(p), WORDS.CH364);
+    assert(p.posts.length === 2 && !askButton(p), 'guard: the word is being read again');
+    await letGo();
+    assert(dashed(p) === 6 && askButton(p), 'the answer has none, so the button is offered again');
+  });
+});
+
+test('WA-U24 (#5 AC3): once they are made the focus goes to the picture\'s title, that once; neither opening the tab nor a later read moves it', async () => {
+  const title = `h2 ${fill(WORDS.L8, LOP_IS)}`;
+  const on = (p) => p.focused.map((n) => `${n.type} ${flat(text(n))}`);
+  await onCard({}, async (p) => {
+    p.focused.length = 0;
+    const letGo = p.holdBack('describe-atoms');
+    await pressOn(p, makeButton(p), WORDS.CH364);
+    assert(p.focused.length === 0, `not before the new picture is drawn; got ${show(on(p))}`);
+    await letGo();
+    assert(show(on(p)) === show([title]) && String(p.focused[0].props.tabIndex) === '-1', `the focus goes to "${title}", which takes it from code (${ADR4}, Settled here, 3); got ${show(on(p))}`);
+    await p.again();
+    assert(show(on(p)) === show([title]), `and stays where the reader has it after that; got ${show(on(p))}`);
+  });
+  await with_({ answer: DASHED }, async (p) => { await p.again(); assert(askButton(p) && p.focused.length === 0, `no focus moves as the tab opens or is read again; got ${show(on(p))}`); });
+});
+
+test('WA-U25 (#5 AC3): a preview open on a proposed Atom or value closes once they are made; one open on another node stays', async () => {
+  for (const [kind, name, closes] of [['atom', 'slug', true], ['value', F.DATA.externalSource.slug, true], ['property', 'slug', false]]) {
+    await with_({ answer: DASHED }, async (p) => {
+      await press(p.env, named(p, kind, name));
+      await p.settle();
+      assert(p.opened.length === 1 && p.opened[0].name.startsWith(name), `guard: the preview of ${kind} ${name}; got ${show(p.opened)}`);
+      await pressOn(p, askButton(p), WORDS.CH360);
+      assert(p.opened.length === 1, `${kind}: it stays while the card asks`);
+      await pressOn(p, makeButton(p), WORDS.CH364);
+      assert(solid(p) === 6, 'guard: they are made');
+      assert(show(p.opened.slice(1)) === show(closes ? [null] : []), `${kind}: the preview ${closes ? 'closes' : 'stays'} (${ADR4}, Settled here, 4); got ${show(p.opened.slice(1))}`);
+    });
+  }
+});
+
+test('WA-U26 (#5 AC3): the picture is kept as the reader left it: a node dragged and the zoom stay. A proposed Atom that was dragged stands in its own place once it is made', () => with_({ answer: DASHED }, async (p) => {
+  const place = (n) => [parseFloat(n.props.style.left), parseFloat(n.props.style.top)];
+  const atom = () => named(p, 'atom', 'slug');
+  const property = () => named(p, 'property', 'slug');
+  const target = { closest: () => null, setPointerCapture() {}, releasePointerCapture() {} };
+  const ev = (x, y) => ({ pointerId: 1, button: 0, pointerType: 'mouse', clientX: x, clientY: y, currentTarget: target, target, preventDefault() {}, stopPropagation() {} });
+  const drag = async (node) => {
+    node().props.onPointerDown(ev(100, 100));
+    node().props.onPointerMove(ev(190, 145));
+    await p.settle();
+    node().props.onPointerUp(ev(190, 145));
+    await press(p.env, node());
+  };
+  const zoom = () => Number(all(p.env.tree, (n) => has(n, 'explorer-whole-host'))[0].props['data-zoom']);
+  const [atomAt, propertyAt] = [place(atom()), place(property())];
+  await drag(atom);
+  await drag(property);
+  await press(p.env, buttonOf(p, WORDS.X180[0]));
+  const [moved, z] = [place(property()), zoom()];
+  assert(place(atom())[0] > atomAt[0] + 40 && moved[0] > propertyAt[0] + 40, 'guard: both moved');
+  await pressOn(p, askButton(p), WORDS.CH360);
+  await pressOn(p, makeButton(p), WORDS.CH364);
+  assert(solid(p) === 6, 'guard: they are made');
+  assert(show(place(property())) === show(moved) && zoom() === z, `the property and the zoom stay; got ${show([place(property()), zoom()])}, had ${show([moved, z])}`);
+  assert(show(place(atom())) === show(atomAt), `the Atom in its own place (${ADR4}, Settled here, 5); got ${show(place(atom()))}, want ${show(atomAt)}`);
+}));
+
+test('WA-U27 (#5 AC3): when the dry run or the change finds that the word has its Atoms already, the card goes, no toast says they were made, and the tab reads again and draws them', async () => {
+  for (const [what, create, sent] of [['the dry run', [already], [DRY]], ['the change', [null, already], [DRY, GO]]]) {
+    await onCard({ create }, async (p) => {
+      if (sent.length === 2) await pressOn(p, makeButton(p), WORDS.CH364);
+      assert(show(p.posts) === show(sent) && toastsIn(p).length === 0 && !said(p).includes(TITLE), `${what}: no card and no toast; sent ${show(p.posts)}, toasts ${show(toastsIn(p))}`);
+      assert(p.refreshes() === 1 && solid(p) === 6 && !askButton(p), `${what}: read again, and drawn solid; got ${p.refreshes()} and ${solid(p)}`);
+    });
+  }
+});
+
+test('WA-U28 (#5 AC3): choosing another concept while the Atoms are being made loses nothing: the answer brings the toast, and that concept\'s Atoms are drawn solid', () => onCard({}, async (p) => {
+  const letGo = p.holdBack('create-atoms');
+  await pressOn(p, makeButton(p), WORDS.CH364);
+  await p.see(F.WORD);
+  assert(dashed(p) === 3 && !askButton(p), 'word\'s picture, and no second button while the change is out');
+  await letGo();
+  assert(show(p.posts) === show([DRY, GO]) && show(toastsIn(p)) === show([TOAST]) && solid(p) === 3 && !askButton(p), `made once, said, and drawn; got ${show([p.posts, toastsIn(p), solid(p)])}`);
+}));
+
+test('WA-U29 (#5 AC4): refused, by the dry run or by the change, a panel reads as on "Node reduction": that the Atoms are not created, and what this instance is missing, that a concept is protected, or that it was refused. Never the operation\'s own words, no toast, the picture stays, and the button is there to ask again', async () => {
+  const missing = ['the concept "tapestry value"', 'the relationship type "has tapestry value"'];
+  const plain = (x) => x.replace(/\*\*/g, '');
+  for (const [refusal, says] of [
+    [no(409, 'not-ready', { missing }), [fill(WORDS.CH367, { missing: missing.join(', ') })]],
+    [no(403, 'protected-concept', { concepts: [F.WORD.key] }), [plain(fill(WORDS.CH47[0], { concept: F.WORD.name }))]],
+    [no(409, 'atoms-would-differ'), [WORDS.CH54, WORDS.CH53[0]]],
+  ]) {
+    for (const [when, create] of [['the dry run', [refusal]], ['the change', [null, refusal]]]) {
+      await onCard({ create }, async (p) => {
+        const at = `${refusal.body.code}, ${when}`;
+        if (create.length === 2) await pressOn(p, makeButton(p), WORDS.CH364);
+        const its = alertsIn(p).map((n) => flat(text(n)));
+        assert(its.length === 1 && [NOT_CREATED, ...says].every((x) => its[0].includes(x)), `${at}: one panel with ${show([NOT_CREATED, ...says])}; got ${show(its)}`);
+        assert(!said(p).includes(SECRET) && toastsIn(p).length === 0 && p.posts.length === create.length && p.refreshes() === 0, `${at}: not the operation's words, no toast, nothing sent or read again`);
+        assert(dashed(p) === 6 && askButton(p), `${at}: the picture and the button stay`);
+      });
+    }
+  }
+});
+
+test('WA-U30 (#5 AC4): a word that can\'t be reduced any more says so with the link "Node reduction", to that tab, and doesn\'t name "Check again", which this tab has not', async () => {
+  const refusal = no(409, 'not-reducible', { problems: [{ path: 'data.noLists', message: SECRET }] });
+  for (const create of [[refusal], [null, refusal]]) {
+    await onCard({ create }, async (p) => {
+      if (create.length === 2) await pressOn(p, makeButton(p), WORDS.CH364);
+      const [panel] = alertsIn(p);
+      const words = panel && flat(text(panel));
+      assert(words && words.includes(NOT_CREATED) && words.includes(CANT), `"${NOT_CREATED}" and "${CANT}" (${ADR4} Decision 3, AT15); got ${show(words)}`);
+      assert(!words.includes('Check again') && !words.includes(SECRET), `no "Check again"; got ${show(words)}`);
+      const link = all(panel, (n) => n.type === 'a' && flat(text(n)) === WORDS.X198[2])[0];
+      assert(link && link.props.href.startsWith(`/explorer/node/${LOP}?`) && link.props.href.includes('advanced=reduction') && link.props.href.includes(`from=${F.SOURCE.key}`), `the link to that tab, in the panel; got ${show(link && link.props.href)}`);
+    });
+  }
+});
+
+test('WA-U31 (#5 AC4): no answer shows the same title with "Try again", which sends that call again; a refused sign-in goes to the gate', async () => {
+  const lost = { status: 500, body: { success: false, error: SECRET } };
+  for (const [when, create, sent] of [['the dry run', [lost, null], [DRY, DRY]], ['the change', [null, lost, null], [DRY, GO, GO]]]) {
+    await onCard({ create }, async (p) => {
+      if (when === 'the change') await pressOn(p, makeButton(p), WORDS.CH364);
+      const words = alertsIn(p).map((n) => flat(text(n)));
+      assert(words.length === 1 && words[0].includes(NOT_CREATED) && words[0].includes(WORDS.CH52[0]), `${when}: "${NOT_CREATED}" with "${WORDS.CH52[0]}"; got ${show(words)}`);
+      await pressOn(p, buttonOf(p, WORDS.X33), WORDS.X33);
+      assert(show(p.posts) === show(sent) && alertsIn(p).length === 0, `${when}: that call again, ${show(sent)}; sent ${show(p.posts)}`);
+      assert(when === 'the dry run' ? said(p).includes(TITLE) && dashed(p) === 6 : solid(p) === 6, `${when}: and it goes on from there`);
+    });
+  }
+  await onCard({ create: [no(401, 'sign-in-required')] }, async (p) => assert(p.statusSeen.includes(401), `a 401 goes to the gate; got ${show(p.statusSeen)}`));
+});
 
 async function run() {
   let passed = 0;

@@ -1,6 +1,6 @@
 # ADR 0004: One control creates a word's Atoms, on two tabs
 
-**Status:** Proposed. The owner approved the approach (Option A), what the reader sees and the two new sentences on 2026-12-25 ("Approved. Proceed."). The points under "Settled here" are the Architect's and wait for his yes.
+**Status:** Accepted (by the owner, 2026-12-25: "Approved. Proceed.", with its new wording and the five points under "Settled here")
 **Date:** 2026-12-25
 **Story:** `engineering-team/stories/node-reduction-verdict/5-create-atoms-from-the-picture.md`
 **Builds on:** ADR `node-reduction-verdict/0002` (Decisions 8 and 9: the button, its card and their words), ADR `node-reduction-verdict/0003` (Decision 5: the tab).
@@ -80,7 +80,7 @@ In use as they are: CH27 and CH360 to CH367.
 
 ### Settled here
 
-These weren't in the design the owner approved.
+These weren't in the design the owner approved first. He approved them with this ADR.
 
 1. **After making them, the tab reads the whole word again,** not the Atoms alone, so that "Delete {name}…" in the head follows.
 2. **The button stays away until that answer is in** (`settling`), so it is never offered twice.
