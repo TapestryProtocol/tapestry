@@ -112,11 +112,16 @@ globalThis.fetch = async (url, opts = {}) => {
   const endpoint = String(url).replace(/^https?:\/\/[^/]+/, '');
   const body = opts.body ? JSON.parse(opts.body) : {};
   calls.posts.push({ endpoint, concept: body.concept, name: body.name, dTag: body.dTag, wordTypes: body.wordTypes, overwrite: body.overwrite });
+  let status = 200;
   let answer = { success: true };
-  if (endpoint === '/api/normalize/create-concept') answer = { success: true, concept: { uuid: `39998:${TA}:${body.dTag}` } };
+  // add-node-as-element answers as the route does: 404 for a node no create-concept call made.
+  if (endpoint === '/api/normalize/add-node-as-element' && !calls.posts.some((c) => c.endpoint === '/api/normalize/create-concept' && body.nodeUuid === `39998:${TA}:${c.dTag}`)) {
+    status = 404;
+    answer = { success: false, error: 'Target node not found' };
+  } else if (endpoint === '/api/normalize/create-concept') answer = { success: true, concept: { uuid: `39998:${TA}:${body.dTag}` } };
   else if (endpoint === '/api/normalize/create-element') answer = { success: true, element: { uuid: `39999:${TA}:${body.name}-created` } };
   else if (endpoint === '/api/neo4j/query') answer = { success: true, data: [], cypherResults: '' };
-  return { ok: true, status: 200, json: async () => answer };
+  return { ok: status < 400, status, json: async () => answer };
 };
 
 (async () => {

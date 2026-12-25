@@ -116,6 +116,9 @@ const INSTALL_OUTCOME_UNKNOWN_MESSAGE =
 const INSTALL_WRITE_FAILED_MESSAGE =
   'This step failed, so its change was not saved. The server log says why. Running the firmware install again is safe.';
 
+const ELEMENT_NOT_CONFIRMED_MESSAGE =
+  'This node may not have been made an element. The server log says why. Running the firmware install again is safe.';
+
 const SUPERSET_LINK_LEFT_OUT_MESSAGE =
   'This link was not written, because the label it needs on the community superset was not confirmed. Running the firmware install again is safe.';
 
@@ -211,6 +214,25 @@ function parseCsvRows(csvText) {
 /** A manifest category key (plural) to a firmware concept slug (singular): firmware.categoryToSlug, shared with
  *  remove-from-concept's firmware check (ADR graph-operations-first-slice/0049 Decision 4). */
 const { categoryToSlug } = firmware;
+
+/**
+ * Why the manifest's node needn't be made an element of the concept, or null when it must be: it is one already, or the
+ * manifest's entry names a concept the manifest doesn't define and the graph holds no such header. Pass 1c asks this
+ * before it calls add-node-as-element, so whatever that route then refuses is a failure, however the install reaches it.
+ */
+async function elementNotNeeded({ manifest, parentConceptSlug, conceptUuid, targetConcept, nodeUuid }) {
+  const link = await runCypherApi(
+    `MATCH (h:NostrEvent|TapestryNode {uuid: $conceptUuid})-[:${REL.CLASS_THREAD_INITIATION}]->(sup:Superset)-[:${REL.CLASS_THREAD_TERMINATION}]->(n:NostrEvent|TapestryNode {uuid: $nodeUuid})
+     RETURN n.uuid AS uuid LIMIT 1`,
+    { conceptUuid, nodeUuid }
+  );
+  if (link.data && link.data.length > 0) return `"${targetConcept}" is already an element of "${parentConceptSlug}"`;
+  if (manifest.concepts.some((c) => c.slug === targetConcept)) return null;
+  const node = await runCypherApi('MATCH (n:NostrEvent|TapestryNode {uuid: $nodeUuid}) RETURN n.uuid AS uuid LIMIT 1', { nodeUuid });
+  return node.success && node.data && node.data.length === 0
+    ? `Skipped: the manifest defines no concept "${targetConcept}"`
+    : null;
+}
 
 async function pass1_bootstrap(opts = {}) {
   const { dryRun = false } = opts;
@@ -452,20 +474,21 @@ async function pass1_bootstrap(opts = {}) {
             continue;
           }
 
-          const parentHeaderUuid = `39998:${taPubkey}:${parentConceptSlug}`;
-          const result = await apiPost('/api/normalize/add-node-as-element', {
-            conceptUuid: parentHeaderUuid,
-            nodeUuid: targetNodeUuid,
-          });
-
-          if (result.success) {
-            console.log(`       ✅ Wired as element`);
-          } else {
-            console.log(`       ⚠️  ${result.error}`);
+          const conceptUuid = `39998:${taPubkey}:${parentConceptSlug}`;
+          const notNeeded = await elementNotNeeded({ manifest, parentConceptSlug, conceptUuid, targetConcept, nodeUuid: targetNodeUuid });
+          if (notNeeded) {
+            console.log(`       ⚠️  ${notNeeded}`);
+            continue;
           }
+
+          const result = await apiPost('/api/normalize/add-node-as-element', { conceptUuid, nodeUuid: targetNodeUuid });
+          // In the server a refusal comes back as an answer; over HTTP apiPost throws it. Both are the same failure.
+          if (!result.success) throw new Error(result.error);
+          console.log(`       ✅ Wired as element`);
         } catch (err) {
-          console.log(`       ❌ ${err.message}`);
-          errors.push({ slug: `${targetConcept}:${coreNodeType}`, error: err.message });
+          console.log(`       ❌ ${ELEMENT_NOT_CONFIRMED_MESSAGE}`);
+          logFailure('firmware install element', err);
+          errors.push({ slug: `${targetConcept}:${coreNodeType}`, error: ELEMENT_NOT_CONFIRMED_MESSAGE });
         }
       }
     }

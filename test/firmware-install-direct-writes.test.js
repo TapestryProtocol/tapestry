@@ -34,6 +34,12 @@
  *            not save, are counted there too.
  *   IW-TX-10 The direct command exits 1 and says so when a step failed or can't be
  *            confirmed.
+ *   IW-TX-11 On a graph an install already set up, a node that is already an element, and
+ *            a manifest entry naming a concept the manifest doesn't define, are logged and
+ *            not counted: by the route, by install() over HTTP and by the direct command,
+ *            which exits 0. add-node-as-element is the real handler in the first two.
+ *   IW-TX-12 Any other refusal or failure of add-node-as-element is counted, both ways, by
+ *            one fixed sentence; so is one whose link was written before it failed.
  */
 
 const fs = require('fs');
@@ -232,6 +238,15 @@ function writeFixtureFirmware(dir, taPub) {
         },
       },
     ],
+    // child-concept's header is made an element; no-such-concept is no concept of this manifest.
+    elements: {
+      'ext-concepts': {
+        'existing-nodes': [
+          { concept: 'child-concept', 'core-node-type': 'concept-header' },
+          { concept: 'no-such-concept', 'core-node-type': 'concept-header' },
+        ],
+      },
+    },
     sets: {
       'parent-concepts': {
         'existing-sets': [{ concept: 'child-concept' }],
@@ -382,7 +397,13 @@ async function main() {
 
   stubModule(require.resolve(path.join(ROOT, 'src/lib/neo4j-driver')), {
     runCypher: async (c, p) => runRead(adapt(c), p),
-    writeCypher: async (c, p) => runWrite(adapt(c), p).rows,
+    writeCypher: async (c, p) => {
+      const isElementLink = /MERGE \(sup\)-\[:HAS_ELEMENT\]->\(node\)/.test(c);
+      if (isElementLink && spec.failElementLink === 'before') throw new Error('Neo.TransientError.General: down');
+      const { rows } = runWrite(adapt(c), p);
+      if (isElementLink && spec.failElementLink === 'after') throw new Error('Neo.TransientError.General: down');
+      return rows;
+    },
     streamCypher: async (c, p, fn) => { for (const r of runRead(adapt(c), p)) fn(r); },
     explainCypher: async () => ({ operatorType: 'ProduceResults', arguments: {}, children: [] }),
     getDriver: () => { throw new Error('no live driver in test'); },
@@ -467,6 +488,20 @@ async function main() {
     content: '',
   };
 
+  // add-node-as-element is the server's own handler, over this graph.
+  let addNodeAsElement = null;
+  await require(path.join(ROOT, 'src/api/normalize')).registerNormalizeRoutes({
+    get() {}, use() {}, delete() {}, put() {},
+    post(p, ...h) { if (p === '/api/normalize/add-node-as-element') addNodeAsElement = h[h.length - 1]; },
+  });
+  const elementAnswers = [];
+  async function callAddNode(req) {
+    const res = { statusCode: 200, body: null, status(c) { this.statusCode = c; return this; }, json(o) { this.body = o; return this; } };
+    await addNodeAsElement(req, res);
+    elementAnswers.push({ status: res.statusCode, error: res.body.error || null });
+    return { status: res.statusCode, body: res.body };
+  }
+
   function answerRoute(method, endpoint, body = {}, query = {}) {
     if (endpoint === '/api/neo4j/query') {
       const cypher = String(body.cypher || '');
@@ -518,8 +553,10 @@ async function main() {
   }
 
   const fakeApp = {
-    handle(req, res) {
-      const r = answerRoute(req.method, req.path, req.body || {}, req.query || {});
+    async handle(req, res) {
+      const r = req.path === '/api/normalize/add-node-as-element'
+        ? await callAddNode(req)
+        : answerRoute(req.method, req.path, req.body || {}, req.query || {});
       res.status(r.status).json(r.body);
     },
   };
@@ -528,7 +565,9 @@ async function main() {
     const u = new URL(String(url), 'http://control-panel.invalid');
     const body = init.body ? JSON.parse(init.body) : {};
     const query = Object.fromEntries(u.searchParams.entries());
-    const r = answerRoute(String(init.method || 'GET').toUpperCase(), u.pathname, body, query);
+    const r = u.pathname === '/api/normalize/add-node-as-element'
+      ? await callAddNode({ method: 'POST', path: u.pathname, body, query, headers: {} })
+      : answerRoute(String(init.method || 'GET').toUpperCase(), u.pathname, body, query);
     return { ok: r.status < 400, status: r.status, json: async () => r.body };
   };
 
@@ -555,6 +594,8 @@ async function main() {
   }
 
   const at = (uuid) => state.nodes.find((n) => n.props.uuid === uuid);
+  const elementLinks = () => state.rels.filter((l) => l.type === 'HAS_ELEMENT'
+    && l.from === at('39999:' + taPub + ':ext-concept-superset').eid && l.to === at('39998:' + taPub + ':child-concept').eid).length;
   const local = at('39999:' + taPub + ':ext-concept-superset');
   const community = at('39999:' + spec.curatorPub + ':ext-concept-superset');
   const communitySuperset = {
@@ -569,6 +610,8 @@ async function main() {
     communitySuperset,
     threw,
     injectedCount,
+    elementAnswers,
+    elementLinks: elementLinks(),
     queryRouteCount: queryRouteCalls.length,
     queryRouteWrites,
     txWrites,
@@ -618,7 +661,7 @@ function runScenario(spec) {
   return out;
 }
 
-function runCliWithPreload({ safetyOn, fault = '' }) {
+function runCliWithPreload({ safetyOn, fault = '', addNode = '' }) {
   const { firmwareDir, taPub } = ensureFixture();
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fw-tx-cli-'));
   const settingsPath = path.join(tmpDir, 'settings.json');
@@ -682,15 +725,23 @@ globalThis.fetch = async (url, init = {}) => {
   const u = new URL(String(url), 'http://control-panel.invalid');
   const body = init.body ? JSON.parse(init.body) : {};
   let res = { success: true, data: [], events: [] };
+  let status = 200;
   if (u.pathname === '/api/neo4j/query') {
     if (WRITE_RE.test(String(body.cypher || ''))) report.queryRouteWrites.push(body.cypher);
-    res = { success: true, data: [], cypherResults: '' };
+    // An installed graph: child-concept's header is already an element of ext-concept.
+    const linked = /HAS_ELEMENT/.test(body.cypher) && body.params && body.params.nodeUuid === '39998:' + TA_PUB + ':child-concept' && process.env.TEST_ADD_NODE !== 'fails';
+    res = { success: true, data: linked ? [{ uuid: body.params.nodeUuid }] : [], cypherResults: '' };
+  } else if (u.pathname === '/api/normalize/add-node-as-element') {
+    // The route's own answers on that graph.
+    if (process.env.TEST_ADD_NODE === 'fails') [status, res] = [500, { success: false, error: 'down' }];
+    else if (body.nodeUuid.endsWith(':child-concept')) [status, res] = [409, { success: false, error: 'child concept is already an element of ext concept' }];
+    else [status, res] = [404, { success: false, error: 'Target node not found' }];
   } else if (u.pathname === '/api/normalize/create-concept') {
     res = { success: true, concept: { uuid: '39998:' + TA_PUB + ':' + body.dTag } };
   } else if (u.pathname === '/api/normalize/create-element') {
     res = { success: true, element: { uuid: '39999:' + TA_PUB + ':' + body.name } };
   }
-  return { ok: true, status: 200, json: async () => res };
+  return { ok: status < 400, status, json: async () => res };
 };
 `;
   fs.writeFileSync(preloadFile, preload);
@@ -701,6 +752,7 @@ globalThis.fetch = async (url, init = {}) => {
       TEST_REPO_ROOT: ROOT,
       TEST_REPORT_FILE: reportFile,
       TEST_FAULT: fault,
+      TEST_ADD_NODE: addNode,
       TAPESTRY_SETTINGS_PATH: settingsPath,
       TAPESTRY_FIRMWARE_DIR: firmwareDir,
       TAPESTRY_API_BASE: 'http://control-panel.invalid',
@@ -902,6 +954,43 @@ test('IW-TX-10: the direct command exits 1 and says so when a step failed or can
     assert(r.status === 1, `[${fault}] expected exit 1; got ${r.status}`);
     assert(words.test(r.stderr) && /install again is safe/i.test(r.stderr), `[${fault}] stderr says how many and what to do; got ${r.stderr}`);
   }
+});
+
+const WAYS = ['route', 'direct'];
+const ELEMENT_FAILED_MESSAGE = 'This node may not have been made an element. The server log says why. Running the firmware install again is safe.';
+
+test('IW-TX-11: a second install logs a node that is already an element and an entry naming no concept of the manifest, and counts neither', () => {
+  for (const mode of WAYS) {
+    const out = runScenario({ mode, installs: 2 });
+    assert(!out.threw, `[${mode}] install threw: ${out.threw}`);
+    assert(out.elementLinks === 1, `[${mode}] child-concept's header is an element of ext-concept, once; got ${out.elementLinks}`);
+    for (const [which, a] of [['first', out.earlier[0]], ['second', out.answer]]) {
+      assert(a.pass1.errors.length === 0 && !('incomplete' in a), `[${mode}] the ${which} install is clean; got ${JSON.stringify([a.pass1.errors, a.incomplete])}`);
+    }
+    const log = out.logs.join('\n');
+    assert(/⚠️ .*already an element of "ext-concept"/.test(log), `[${mode}] the element already there is logged`);
+    assert(/⚠️ .*"no-such-concept"/.test(log), `[${mode}] the entry naming no concept of the manifest is logged`);
+  }
+  const cli = runCliWithPreload({ safetyOn: false });
+  assert(cli.status === 0 && !/not complete/.test(cli.stderr), `the direct command exits 0 on an installed graph; got ${cli.status}: ${cli.stderr}`);
+});
+
+test('IW-TX-12: any other failure of add-node-as-element is counted by the route and the direct command', () => {
+  for (const mode of WAYS) {
+    for (const failElementLink of ['before', 'after']) {
+      const out = runScenario({ mode, failElementLink });
+      const id = `${mode}, failed ${failElementLink} the link`;
+      assert(!out.threw, `[${id}] install threw: ${out.threw}`);
+      assert(out.elementAnswers.some((a) => a.status === 500), `[${id}] the route answered 500; got ${JSON.stringify(out.elementAnswers)}`);
+      assert(JSON.stringify(out.answer.pass1.errors) === JSON.stringify([{ slug: 'child-concept:concept-header', error: ELEMENT_FAILED_MESSAGE }]),
+        `[${id}] it is the one error; got ${JSON.stringify(out.answer.pass1.errors)}`);
+      assert(JSON.stringify(out.answer.incomplete) === JSON.stringify({ failed: 1, unconfirmed: 0 }), `[${id}] and is counted; got ${JSON.stringify(out.answer.incomplete)}`);
+      assert(!JSON.stringify(out.answer).includes('Neo.TransientError'), `[${id}] the answer holds none of the database's words`);
+      assert(/\[failure\] firmware install element: .*Neo\.TransientError/.test(`${out.logs.join('\n')}${out.stderr}`), `[${id}] the install's own log line says why`);
+    }
+  }
+  const cli = runCliWithPreload({ safetyOn: false, addNode: 'fails' });
+  assert(cli.status === 1 && /1 failed, 0 not confirmed/.test(cli.stderr), `the direct command exits 1; got ${cli.status}: ${cli.stderr}`);
 });
 
 async function run() {
