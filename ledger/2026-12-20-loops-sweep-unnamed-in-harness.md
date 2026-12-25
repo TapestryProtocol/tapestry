@@ -17,4 +17,6 @@ Fix shape: one line where the Architect and the Tester will see it. For example,
 
 **A second cost, 2026-12-20 (book `tapestry-explorer-concept-headers-only`, audit § 7 F5): the sweep's next number collides between parallel stories.** Story tapestry-explorer-concept-headers-only #1 added its call as SW42. It became SW44 at its first merge of staging, where tapestry-explorer-validation #1 had taken SW42 and SW43. Then it became SW45 at its second merge, after CI had passed, where this row's own story had taken SW44 (merge commits `e6da05f1f` and `96e4d6c02`). Each time the call, the test and the header paragraph conflicted, and each was renumbered by hand. Whatever line fixes the obligation above could also say that the number is taken at merge time, or name the tests by operation instead.
 
+**Recurred 2026-12-25 (book `graph-health-overview`, audit § 7).** Story graph-health-overview #2 added walks, its ADR and test plan left the sweep out, and SW24 found it at the full gate, which cost a full run.
+
 **Pointer:** `engineering-team/reviews/concept-sets-workspace/2-list-elements-lock-reasons.md` § Harness friction; `engineering-team/stories/concept-sets-workspace/2-list-elements-lock-reasons.test-plan.md` § Changed after Test Design
