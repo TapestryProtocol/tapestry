@@ -317,10 +317,17 @@ const GATE_CODES = ['sign-in-required', 'not-allowed'];
  * refusal's `input` is passed when it is text, and `holder` ({ tapestryKey, name, key }) when it is an object (ADR
  * tapestry-explorer-change/0015 Decision 4).
  */
+const UNKNOWN_FALLBACK = 'The write commit could not be confirmed, so the change may or may not be saved. Look in graph history before you try again.';
+
 function answerOf(status, body, networkError) {
   const b = isObject(body) ? body : null;
   const code = b && typeof b.code === 'string' ? b.code : null;
   if (status >= 200 && status <= 299 && b && b.success === true) return { kind: 'done', data: b.data === undefined ? null : b.data };
+  // A write whose commit could not be confirmed: keep the brain's sentence and never report it as unchanged.
+  if (code === 'outcome-unknown') {
+    const message = b && typeof b.error === 'string' && b.error.trim() ? b.error.trim() : UNKNOWN_FALLBACK;
+    return { kind: 'unknown', code, message };
+  }
   // A held change keeps the protected concepts the refusal names, when it names them as a list (ADR 0007 Decision 5).
   if (code === 'protected-concept') return Array.isArray(b.concepts) ? { kind: 'held', concepts: b.concepts.filter((c) => typeof c === 'string') } : { kind: 'held' };
   if ((status === 401 || status === 403) && (!code || GATE_CODES.includes(code))) return { kind: 'gate', status };
@@ -740,6 +747,7 @@ function deleteOutcome(answer) {
   const a = isObject(answer) ? answer : { kind: 'unreached' };
   if (a.kind === 'gate') return { kind: 'gate', status: a.status };
   if (a.kind === 'held') return Array.isArray(a.concepts) ? { kind: 'held', concepts: a.concepts } : { kind: 'held' };
+  if (a.kind === 'unknown') return { kind: 'unknown', code: a.code || 'outcome-unknown', message: a.message || UNKNOWN_FALLBACK };
   if (a.kind === 'unreached') return { kind: 'unreached' };
   if (saysAtoms(a)) return { kind: 'blocked', atoms: true };
   if (a.kind !== 'done') return withLock({ kind: 'refused', code: typeof a.code === 'string' ? a.code : null }, a);
@@ -768,7 +776,7 @@ function deleteOutcome(answer) {
  */
 function atomsOutcome(answer) {
   const a = isObject(answer) ? answer : { kind: 'unreached' };
-  if (a.kind === 'gate' || a.kind === 'held' || a.kind === 'unreached') return a;
+  if (a.kind === 'gate' || a.kind === 'held' || a.kind === 'unknown' || a.kind === 'unreached') return a;
   if (a.kind !== 'done') {
     const missing = Array.isArray(a.missing) ? a.missing.filter((m) => typeof m === 'string' && m) : [];
     return withLock({ kind: 'refused', code: typeof a.code === 'string' ? a.code : null, ...(missing.length ? { missing } : {}) }, a);
@@ -857,6 +865,7 @@ function relationshipOutcome(answer) {
   const a = isObject(answer) ? answer : { kind: 'unreached' };
   if (a.kind === 'gate') return { kind: 'gate', status: a.status };
   if (a.kind === 'held') return Array.isArray(a.concepts) ? { kind: 'held', concepts: a.concepts } : { kind: 'held' };
+  if (a.kind === 'unknown') return { kind: 'unknown', code: a.code || 'outcome-unknown', message: a.message || UNKNOWN_FALLBACK };
   if (a.kind === 'unreached') return { kind: 'unreached' };
   if (a.kind !== 'done') {
     const r = { kind: 'refused', code: typeof a.code === 'string' ? a.code : null };
@@ -1034,6 +1043,7 @@ function setBlockedLines(reasons, name, WORDS) {
 function setOutcome(answer) {
   const a = isObject(answer) ? answer : null;
   if (!a || a.kind === 'unreached') return { kind: 'unreached' };
+  if (a.kind === 'unknown') return { kind: 'unknown', code: a.code || 'outcome-unknown', message: a.message || UNKNOWN_FALLBACK };
   if (a.kind === 'gate') return { kind: 'gate', status: a.status };
   if (a.kind === 'held') return Array.isArray(a.concepts) ? { kind: 'held', concepts: a.concepts } : { kind: 'held' };
   if (a.kind === 'fields') return { kind: 'refused', code: a.code };
@@ -1400,6 +1410,9 @@ const refName = (r) => (typeof r.name === 'string' && r.name ? r.name : cut8(r.t
 function sharedPanel(a, concept) {
   const panel = (sentence, ways) => ({ title: PLACE_WORDS.CH43, sentence, ways, hide: false, reread: false });
   if (a.kind === 'held') return panel(fill(PLACE_WORDS.CH47, { concept }), []);
+  if (a.kind === 'unknown') {
+    return { title: 'Outcome unknown', sentence: a.message || UNKNOWN_FALLBACK, ways: [{ do: 'details', code: a.code || 'outcome-unknown' }], hide: false, reread: true };
+  }
   if (a.kind === 'unreached') return panel(PLACE_WORDS.CH52, [{ do: 'try-again' }]);
   return panel(PLACE_WORDS.CH54, [{ do: 'details', code: typeof a.code === 'string' ? a.code : 'unknown' }]);
 }
@@ -1903,6 +1916,7 @@ function propertyFailure(answer, place, ctx, WORDS) {
   const out = { title, sentence: null, field: null, line: null, tryAgain: false, details: null, reread: false };
   const under = (field, line) => ({ ...out, title: null, field, line });
   if (a.kind === 'held') return { ...out, sentence: fill(WORDS.CH47[0], { concept }) };
+  if (a.kind === 'unknown') return { ...out, title: 'Outcome unknown', sentence: a.message || UNKNOWN_FALLBACK, details: a.code || 'outcome-unknown', reread: true };
   if (a.kind === 'unreached') return { ...out, tryAgain: true };
   if (a.kind !== 'refused') return { ...out, title: place === 'delete' ? title : WORDS.CH43, sentence: WORDS.CH54 };
   if (a.code === 'bad-name' && place === 'add') return under('name', WORDS.CH193);
@@ -1992,6 +2006,7 @@ function failsAddress(path) {
 function moveOutcome(answer) {
   const a = isObject(answer) ? answer : null;
   if (!a || a.kind === 'unreached') return { kind: 'unreached' };
+  if (a.kind === 'unknown') return { kind: 'unknown', code: a.code || 'outcome-unknown', message: a.message || UNKNOWN_FALLBACK };
   if (a.kind === 'gate') return { kind: 'gate', status: a.status };
   if (a.kind === 'held') return Array.isArray(a.concepts) ? { kind: 'held', concepts: a.concepts } : { kind: 'held' };
   if (a.kind === 'fields') return { kind: 'refused', code: a.code };
@@ -2140,6 +2155,7 @@ function restoreCard(name, view, wouldAdd, WORDS) {
 function restoreOutcome(answer) {
   const a = isObject(answer) ? answer : null;
   if (!a || a.kind === 'unreached') return { kind: 'unreached' };
+  if (a.kind === 'unknown') return { kind: 'unknown', code: a.code || 'outcome-unknown', message: a.message || UNKNOWN_FALLBACK };
   if (a.kind === 'gate') return { kind: 'gate', status: a.status };
   if (a.kind === 'done') return { kind: 'restored' };
   return { kind: 'refused', code: typeof a.code === 'string' ? a.code : null };
@@ -2176,7 +2192,7 @@ function moveBackLine(move, name, WORDS) {
 
 module.exports = {
   propertiesWriter, propertyRows, sourceChoices, typeWords, theirsLine, addInputs, changeInputs, confirmRows, oneForm, propertyFailure, propertyToast, failsAddress,
-  canChange, formFields, slugOf, fieldsOf, answerOf, problemLine, problemTargets, LINES, LOOKUP_PAUSE, nameKey, matchLine, nameBox,
+  canChange, formFields, slugOf, fieldsOf, answerOf, UNKNOWN_FALLBACK, problemLine, problemTargets, LINES, LOOKUP_PAUSE, nameKey, matchLine, nameBox,
   descriptionOffer, authorWords, notRequired, withoutRequired, keepOrder,
   deleteAsks, deleteShown, deleteRows, DELETE_ROWS_SHOWN, blockedFills, deleteOutcome, atomsBlock, atomsOutcome, atomsRefusal,
   relationshipControls, endName, relationshipEnds, newRelationship, moveSteps, moveChange, relationshipOutcome, lostEnd, heldConcept,

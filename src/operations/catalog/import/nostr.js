@@ -306,8 +306,8 @@ async function recordOne(call, event, slugs) {
     try {
       return await graph.writeTransaction((tx) => L().record(tx, event, ctx));
     } catch (err) {
-      // The graph database gone: the call stops and fails, and what it recorded stays.
-      if (L().isUnreachable(err)) throw err;
+      // The graph database gone or commit outcome unknown: the call stops and fails, and what it recorded stays.
+      if (L().isUnreachable(err) || graph.isCommitOutcomeUnknown(err)) throw err;
       if (err && err.isRefusal === true && err.code === PC.CODE) {
         const concepts = err.extra && Array.isArray(err.extra.concepts) ? err.extra.concepts : [];
         return { outcome: 'protected', node: null, entry: null, reason: err.message, concepts };
