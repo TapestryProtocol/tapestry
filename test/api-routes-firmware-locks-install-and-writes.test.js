@@ -906,7 +906,7 @@ test('IW1: per-call install mark isolates concurrent outside requests with reque
       `manual install.js safety ON output must name POST /api/firmware/install and lifecycle seed-firmware; got: ${outOn.slice(0, 600)}`);
     assert(!/ECONNREFUSED|fetch failed/i.test(outOn), `manual install.js with safety ON must stop before first HTTP write; got: ${outOn.slice(0, 600)}`);
 
-    // With safety OFF, it runs as today (reaches first HTTP attempt rather than stopping on safety)
+    // With safety OFF, it runs: it reaches its first HTTP request
     const spOff = path.join(dir, 'off.json');
     fs.writeFileSync(spOff, JSON.stringify({ firmwareSafety: { on: false } }));
     const cliOff = spawnSync(process.execPath, [path.join(ROOT, 'src/firmware/install.js'), '--pass1'], {
@@ -917,7 +917,7 @@ test('IW1: per-call install mark isolates concurrent outside requests with reque
     });
     const outOff = (cliOff.stdout || '') + '\n' + (cliOff.stderr || '');
     assert(!outOff.includes('lifecycle seed-firmware') || /FIRMWARE INSTALL/.test(outOff),
-      `manual install.js with safety OFF should run as today; got: ${outOff.slice(0, 600)}`);
+      `manual install.js with safety OFF should run; got: ${outOff.slice(0, 600)}`);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
