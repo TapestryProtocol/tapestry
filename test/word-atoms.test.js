@@ -17,14 +17,14 @@
  *
  * Story: engineering-team/stories/node-reduction-verdict/5-create-atoms-from-the-picture.md
  * ADR:   engineering-team/decisions/node-reduction-verdict/0004-one-create-atoms-control-on-two-tabs.md
- * Plan:  engineering-team/stories/node-reduction-verdict/5-create-atoms-from-the-picture.test-plan.md (WA-U15 to WA-U32)
+ * Plan:  engineering-team/stories/node-reduction-verdict/5-create-atoms-from-the-picture.test-plan.md (WA-U15 to WA-U37)
  *
  * The stand-in server answers graph create-atoms too, and gives the word its Atoms once a change is sent. The outlet's
  * refreshWord raises `version`, as the word page's does; the page draws the real toast; and each ref records its focus.
  * "Node reduction" keeps its own suite, tapestry-explorer-node-reduction, which that story leaves as it is.
  *
  * EXPECTED before story 5 is built: WA-U15 to WA-U31 FAIL, each for want of the button or its words; the rest pass.
- * WA-U32 was added while building.
+ * WA-U32 was added while building, and WA-U33 to WA-U37 from review round 1. Before that round's fix WA-U33 to WA-U36 FAIL.
  */
 
 const fs = require('fs');
@@ -685,6 +685,111 @@ test('WA-U32 (#5 AC3; added while building): a dashed Atom opened while the word
   await letGo();
   await pressOn(p, named(p, 'atom', 'slug'), 'slug');
   assert(solid(p) === 6 && p.opened.length === 3 && p.opened[2].key === F.ATOM('externalSource.slug'), `the Atom made opens and stays; got ${show(p.opened.slice(2))}`);
+}));
+
+// Review round 1: the word read again with a card open, as after "Restore firmware's version…" in the head. It gets fewer
+// Atoms then, so counts from before can be told from counts after.
+const FEWER = (() => {
+  const a = F.proposed(F.holland());
+  for (const x of a.concepts[1].places) if (x.proposed) Object.assign(x, { proposed: false, why: 'not-filled', value: null });
+  return a;
+})();
+const SIX = { status: 200, body: { success: true, data: { ...WOULD, atoms: 6, values: { made: 5, shared: 1 } } } };
+const LOST = { status: 500, body: { success: false, error: SECRET } };
+const counts = (p, n) => said(p).includes(fill(WORDS.CH362[0], { n }));
+const cardless = (p) => !said(p).includes(TITLE) && !makeButton(p) && alertsIn(p).length === 0;
+
+test('WA-U33 (#5 AC2; review round 1): a card or a panel that is open when the word is read again goes, with no focus moved and nothing sent; the button then counts the word as it is now', async () => {
+  const pressGo = (p) => pressOn(p, makeButton(p), WORDS.CH364);
+  for (const [what, create, before] of [
+    ['the counts', [], async () => {}],
+    ['a refusal of the dry run', [no(409, 'atoms-would-differ')], async () => {}],
+    ['a change with no answer', [null, LOST], pressGo],
+  ]) {
+    const n = Math.max(create.length, 1);
+    await onCard({ create: [...(create.length ? create : [null]), SIX] }, async (p) => {
+      await before(p);
+      assert(!cardless(p) && p.posts.length === n, `guard, ${what}: a card or a panel is open; sent ${show(p.posts)}`);
+      p.focused.length = 0;
+      await p.again(FEWER);
+      assert(cardless(p) && p.posts.length === n, `${what}: it goes, and nothing is sent (${ADR4}, Amendment 1); the tab reads "${said(p).slice(0, 420)}"`);
+      assert(askButton(p) && p.focused.length === 0, `${what}: the button is there, and the focus stays where the reader is; got ${show(p.focused.map((x) => flat(text(x))))}`);
+      await pressOn(p, askButton(p), WORDS.CH360);
+      assert(show(p.posts[n]) === show(DRY) && counts(p, 6) && !counts(p, 9), `${what}: asked again, it is counted again; sent ${show(p.posts)}`);
+    });
+  }
+  for (const [what, next, drawn] of [['has its Atoms now', F.holland(), 6], ["can't be reduced any more", { ...DASHED, reducible: 'fails' }, 0]]) {
+    await onCard({}, async (p) => {
+      await p.again(next);
+      assert(cardless(p) && !askButton(p) && solid(p) === drawn && p.posts.length === 1, `a word that ${what} keeps no card, and gets no button; the tab reads "${said(p).slice(0, 420)}"`);
+    });
+  }
+});
+
+test('WA-U34 (#5 AC2; review round 1): counts asked for before the word was read again are never shown after it. A press made meanwhile waits for that answer, then asks for its own, once', async () => {
+  await with_({ answer: DASHED, create: [null, SIX] }, async (p) => {
+    const letGo = p.holdBack('create-atoms');
+    await pressOn(p, askButton(p), WORDS.CH360);
+    await p.again(FEWER);
+    assert(cardless(p) && askButton(p), 'the card goes while its counts are still out');
+    await pressOn(p, askButton(p), WORDS.CH360);
+    await pressOn(p, buttonOf(p, WORDS.CH27), WORDS.CH27);
+    await pressOn(p, askButton(p), WORDS.CH360);
+    assert(said(p).includes(TITLE) && makeButton(p).props.disabled === true && p.posts.length === 1, `the new card waits; sent ${show(p.posts)}`);
+    await letGo();
+    assert(show(p.posts) === show([DRY, DRY]) && counts(p, 6) && !counts(p, 9), `its own counts, asked for once; sent ${show(p.posts)}, and the tab reads "${said(p).slice(0, 420)}"`);
+  });
+  await with_({ answer: DASHED }, async (p) => {
+    const letGo = p.holdBack('create-atoms');
+    await pressOn(p, askButton(p), WORDS.CH360);
+    await p.again(FEWER);
+    await letGo();
+    assert(cardless(p) && askButton(p) && p.posts.length === 1, 'and with no press, the late counts open nothing');
+  });
+});
+
+test('WA-U35 (#5 AC2, AC3; review round 1): a card whose change is out stays when the word is read again, until the answer comes. With no answer, "Try again" then counts the word again before anything is made', async () => {
+  await onCard({}, async (p) => {
+    const letGo = p.holdBack('create-atoms');
+    await pressOn(p, makeButton(p), WORDS.CH364);
+    await p.again();
+    assert(said(p).includes(TITLE) && makeButton(p).props.disabled === true && !askButton(p), 'the card stands while the change is out');
+    await letGo();
+    assert(show(p.posts) === show([DRY, GO]) && show(toastsIn(p)) === show([TOAST]) && solid(p) === 6 && cardless(p), `made once, said, and drawn; got ${show([p.posts, toastsIn(p), solid(p)])}`);
+  });
+  await onCard({ create: [null, LOST, SIX] }, async (p) => {
+    const letGo = p.holdBack('create-atoms');
+    await pressOn(p, makeButton(p), WORDS.CH364);
+    await p.again(FEWER);
+    await letGo();
+    assert(alertsIn(p).length === 1, 'guard: no answer, so the panel');
+    await pressOn(p, buttonOf(p, WORDS.X33), WORDS.X33);
+    assert(show(p.posts) === show([DRY, GO, DRY]) && counts(p, 6) && !counts(p, 9), `it asks first; sent ${show(p.posts)}`);
+  });
+});
+
+test('WA-U36 (#5 AC3; review round 1): once they are made the focus goes to the picture\'s title only when nothing else has it, so a reader who has moved on stays there', async () => {
+  const elsewhere = { is: 'the search box' };
+  const body = { is: 'the page' };
+  for (const [where, at, moved] of [['the search box', elsewhere, 0], ['nothing', body, 1]]) {
+    await onCard({}, async (p) => {
+      const letGo = p.holdBack('describe-atoms');
+      await pressOn(p, makeButton(p), WORDS.CH364);
+      p.focused.length = 0;
+      Object.assign(globalThis.document, { body, activeElement: at });
+      await letGo();
+      assert(solid(p) === 6 && p.focused.length === moved, `with the focus on ${where}: moved ${moved} times (${ADR4}, Amendment 1); got ${show(p.focused.map((x) => flat(text(x))))}`);
+    });
+  }
+});
+
+test('WA-U37 (#5 AC3; review round 1): when the read after the change fails, the focus goes to the picture\'s title once "Try again" has drawn the Atoms', () => onCard({}, async (p) => {
+  p.fail['describe-atoms'] = true;
+  await pressOn(p, makeButton(p), WORDS.CH364);
+  p.fail['describe-atoms'] = false;
+  p.focused.length = 0;
+  await pressOn(p, buttonOf(p, WORDS.X33), WORDS.X33);
+  assert(solid(p) === 6 && show(p.focused.map((n) => `${n.type} ${flat(text(n))}`)) === show([`h2 ${fill(WORDS.L8, LOP_IS)}`]), `the title; got ${show(p.focused.map((n) => flat(text(n))))}`);
 }));
 
 async function run() {

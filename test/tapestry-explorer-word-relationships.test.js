@@ -359,8 +359,8 @@ function makeFetch(answers) {
   async function fetch(input, init) {
     const raw = typeof input === 'string' ? input : (input && input.url) || String(input);
     const u = new URL(raw, `https://${HOST}`);
-    // The read an owner's page sends for a word of its own (story firmware-safety-switch #4), under its own name.
-    const op = u.pathname.startsWith(GRAPH_API) ? u.pathname.slice(GRAPH_API.length) : u.pathname === '/api/tapestry/lifecycle/firmware-edits' ? 'firmware-edits' : null;
+    // The read an owner's page sends for a word of its own, and the restore (story firmware-safety-switch #4), by name.
+    const op = u.pathname.startsWith(GRAPH_API) ? u.pathname.slice(GRAPH_API.length) : ['firmware-edits', 'seed-firmware'].find((x) => u.pathname === `/api/tapestry/lifecycle/${x}`) || null;
     if (!op) { unknown.push(raw); throw new TypeError(`fetch served no route ${raw}`); }
     const call = { url: raw, op, query: u.searchParams, method: (init && init.method) || 'GET', body: init && init.body ? JSON.parse(init.body) : null, index: calls.length };
     calls.push(call);
@@ -1050,6 +1050,40 @@ test('WRP12 [node-reduction-verdict #5, AC3]: once a word\'s Atoms are made from
     assert(after[0] === before[0] + 1 && after[1] > before[1], `the word is read again, and its delete checked again (ADR node-reduction-verdict/0004, Settled here, 1); had ${show(before)}, got ${show(after)}`);
     assert(atoms().length === 6 && atoms().every((x) => String(x.props['data-proposed']) !== 'true'), 'the picture stands, its Atoms solid');
     assert(show(readsOf(p, 'create-atoms').map((c) => c.body)) === show([{ node: F.LOP.key, dryRun: true }, { node: F.LOP.key }]), 'one dry run and one change');
+  });
+});
+
+test('WRP14 [node-reduction-verdict #5, AC2; review round 1]: "Restore firmware\'s version…" in the head reads the word again, so a "Create its Atoms" card open under it goes, and the button counts the restored word before anything is made', async () => {
+  const F = require('./helpers/wordAtomsFixtures');
+  const w = require('../src/lib/explorerWords.js').WORDS;
+  const both = [F.SOURCE, F.WORD];
+  const node = { ...nodeObj(F.LOP.key, F.LOP.name), own: true };
+  let restored = false;
+  const counted = (atoms, made, shared) => ({ outcome: 'would-create', atoms, values: { made, shared }, change: null });
+  const answers = {
+    'list-validation-nodes': () => ok({ node, pov: POV, concepts: both.map((c) => cpt(c.key, c.name, null)), validationNodes: [], place: { as: 'element', concept: { tapestryKey: F.SOURCE.key, name: F.SOURCE.name } } }),
+    'describe-atoms': () => ok(F.proposed(F.holland())),
+    'list-core-nodes': (c) => ok({ coreNodes: F.core(both.find((x) => x.key === c.query.get('concept'))), missing: [], cursor: null }),
+    'list-properties': (c) => ok({ properties: F.tree(both.find((x) => x.key === c.query.get('concept'))), schemaFields: { read: true, withNoNode: [] }, cursor: null }),
+    'create-atoms': (c) => ok(c.body.dryRun === true ? (restored ? counted(6, 5, 1) : counted(9, 7, 2)) : { ...counted(9, 7, 2), outcome: 'created' }),
+    'firmware-edits': () => ok(restored ? { count: 0, nodes: 0, relationships: 0, first: [], more: 0, wouldAdd: 0 } : { count: 1, nodes: 1, relationships: 0, first: [{ kind: 'node', tapestryKey: F.LOP.key, name: F.LOP.name, differs: 'content' }], more: 0, wouldAdd: 0 }),
+    'seed-firmware': () => { restored = true; return ok({ outcome: 'seeded' }); },
+    'delete-node': () => ok({ outcome: 'would-delete', node, concepts: [], relationships: [], tags: 0, letterRemains: false, cacheRemains: false, deletion: null, reasons: [], change: null }),
+  };
+  await withPage({ at: `/explorer/node/${F.LOP.key}/graphical?from=${F.SOURCE.key}&route=concepts`, answers, role: 'owner', withTrail: true }, async (p) => {
+    const button = (is) => all(p.env.tree, (x) => isNode(x) && x.type === 'button' && is(flat(text(x))))[0];
+    const its = (words) => button((x) => x === words);
+    const page = () => flat(text(p.env.tree));
+    const sent = () => readsOf(p, 'create-atoms').map((c) => c.body);
+    const count = (n) => page().includes(fill(w.CH362[0], { n }));
+    await press(p, its(w.CH360), w.CH360);
+    assert(count(9) && its(w.CH364), 'guard: the card is open, with its counts');
+    await press(p, button((x) => x.startsWith('Restore firmware')), "Restore firmware's version…");
+    await press(p, button((x) => x === `Restore ${F.LOP.name}`), `Restore ${F.LOP.name}`);
+    assert(restored, 'guard: the word is restored');
+    assert(!its(w.CH364) && !page().includes(fill(w.CH361, { name: F.LOP.name })) && its(w.CH360), `the card goes (ADR node-reduction-verdict/0004, Amendment 1); the page reads "${page().slice(0, 700)}"`);
+    await press(p, its(w.CH360), w.CH360);
+    assert(count(6) && !count(9) && show(sent()) === show([{ node: F.LOP.key, dryRun: true }, { node: F.LOP.key, dryRun: true }]), `the restored word is counted, and nothing is made; sent ${show(sent())}`);
   });
 });
 

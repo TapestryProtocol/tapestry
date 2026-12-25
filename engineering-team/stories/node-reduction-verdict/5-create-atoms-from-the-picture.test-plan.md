@@ -45,6 +45,20 @@ The ADR's five points under "Settled here":
 
 - **WA-U32:** a dashed Atom opened while the word is being read again closes too. Seen failing with that line of code taken out.
 
+## Added after review round 1
+
+The owner approved the two fixes on 2026-12-25 ("Approve. Proceed."), as in the ADR's Amendment 1.
+
+| Point of Amendment 1 | Tests |
+|---|---|
+| 1. The word read again closes the card or the panel | WA-U33; WRP14, on the whole page, through "Restore firmware's version…" |
+| 1. One whose change is out stays, and "Try again" then counts first | WA-U35 |
+| 2. Counts asked for before are never shown after | WA-U34 |
+| 3. The focus goes to the title only when nothing else has it | WA-U36 |
+| (a gap the review named) the focus after a failed read and "Try again" | WA-U37 |
+
+Before the fix WA-U33 to WA-U36 and WRP14 fail, each at the point it names, and WA-U37 passes. `test/tapestry-explorer-word-relationships.test.js` also serves the restore, `seed-firmware`.
+
 ## Harness changes
 
 - **`test/helpers/jsxRender.js`** now counts an element's `key` as part of its place outside a list too, so a new key mounts it afresh, as React does. "Seen from" relies on that, and without it WA-U20 and WA-U28 pass on a build that loses the card. The 118 suites that use this helper or the files this story changes give the same results before and after, but for this story's own tests.

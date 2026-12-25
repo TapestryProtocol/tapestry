@@ -811,7 +811,7 @@ const suites = [
   // node-reduction-verdict #3 (ADR node-reduction-verdict/0003): a word's tab "Graphical View". Its pure module
   // (explorerWordAtoms.js, the words AT1 to AT11 and the address), and the tab rendered in Node. The read graph
   // describe-atoms has its own suite under test/operations/graph/.
-  // node-reduction-verdict #5 (ADR node-reduction-verdict/0004): "Create its Atoms…" on that tab, WA-U15 to WA-U32 and the
+  // node-reduction-verdict #5 (ADR node-reduction-verdict/0004): "Create its Atoms…" on that tab, WA-U15 to WA-U37 and the
   // words AT14 and AT15 of WA-L2.
   { file: 'word-atoms-lib.test.js' },
   { file: 'word-atoms.test.js' },

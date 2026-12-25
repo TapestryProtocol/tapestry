@@ -113,3 +113,13 @@ These weren't in the design the owner approved first. He approved them with this
 - Anything on the server, and what `create-atoms` makes.
 - Story 4's names and page.
 - Using this control anywhere else, such as Health Audit's sub-tab "Node reduction".
+
+## Amendment 1 (approved by the owner, 2026-12-25, from the review: "Approve. Proceed.")
+
+**The card could ask for a yes to counts that were no longer the word's.** The page can read the word again under an open card, as after "Restore firmware's version…" in its head or a change of firmware safety. Decision 2 speaks only of a change of concept.
+
+1. **When the word is read again, a card or a failure panel that is open goes.** Nothing is sent, and no focus moves. One whose change is out stays until that answer comes. If none comes, its "Try again" asks for the counts first. `useCreateAtoms` gains `reading`, which changes each time the word is read again; the Graphical View gives it the outlet's `version`.
+2. **Counts asked for before the word was read again are never shown after it.** A press made while they are still out waits for them, then asks for its own.
+3. **Once the Atoms are made, the focus goes to the title only when nothing else has it,** in place of "Settled here", point 3. A reader who has moved on, to the search box for one, stays there.
+
+**On "Node reduction"** points 1 and 2 change nothing: it gives no `reading`, and its "Check again" closes the card already. Point 3 holds for its heading too, since the two tabs share the focus rules (Option A). Its suite passes without an edit.
