@@ -93,4 +93,15 @@ store.put = async function watchedPut(key, data, meta = {}) {
   return realPut.call(this, key, data, meta);
 };
 
+// Record each real refreshFromGraph call beside storePuts so suites can inspect both checked and written nodes.
+const deriveMod = require(path.join(ROOT, 'src/lib/tapestry-derive.js'));
+const realRefreshFromGraph = deriveMod.refreshFromGraph;
+if (typeof realRefreshFromGraph === 'function') {
+  deriveMod.refreshFromGraph = async function watchedRefreshFromGraph(key) {
+    const res = await realRefreshFromGraph.call(this, key);
+    record('refreshFromGraph', { key, outcome: res && res.outcome, unchanged: !!(res && res.unchanged) });
+    return res;
+  };
+}
+
 module.exports = { stateFile };

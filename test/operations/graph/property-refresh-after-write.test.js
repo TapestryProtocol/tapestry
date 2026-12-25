@@ -553,8 +553,11 @@ for (const [what, [lacks, call, core]] of Object.entries(ORDER)) {
     assert(problems.length === 0, `PR13 ${what} (${ADR} Amendment 1.1): ${problems.join('; ')}; the answer said ${show({ c: d.cacheOutOfDate, n: d.cacheNotRebuilt })}`);
     const want = [...nodes, ...core.map((k) => x.N[k]), x.S0, x.N.properties];
     const names = (keys) => show(keys.map((key) => W.nameOf(state, key)));
-    assert(names([...r.puts].sort()) === names([...want].sort()), `PR13 ${what}: once each, and no other node: ${names(want)}; got ${names(r.puts)}`);
-    assert(r.puts[0] === x.N.primaryProperty && names(r.puts.slice(nodes.length)) === names(want.slice(nodes.length)), `PR13 ${what}: the property nodes first, the primary property before them; then ${names(want.slice(nodes.length))}; got ${names(r.puts)}`);
+    const called = r.calls.map((c) => c.key);
+    assert(names([...called].sort()) === names([...want].sort()), `PR13 ${what}: refreshed once each, and no other node: ${names(want)}; got ${names(called)}`);
+    assert(called[0] === x.N.primaryProperty && names(called.slice(nodes.length)) === names(want.slice(nodes.length)), `PR13 ${what}: the property nodes first, the primary property before them; then ${names(want.slice(nodes.length))}; got ${names(called)}`);
+    const expectedPuts = r.calls.filter((c) => c.outcome === 'refreshed' && !c.unchanged).map((c) => c.key);
+    assert(names(r.puts) === names(expectedPuts), `PR13 ${what}: writes only changed entries, in refresh order: ${names(expectedPuts)}; got ${names(r.puts)}`);
     assert(d.cacheOutOfDate === false && show(d.cacheNotRebuilt) === show([]), `PR13 ${what}: nothing is behind; got ${show({ c: d.cacheOutOfDate, n: d.cacheNotRebuilt })}`);
   });
 }
