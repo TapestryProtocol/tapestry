@@ -10,10 +10,44 @@
  * Neo4j is reached through the Bolt driver (src/lib/neo4j-driver.js; ADR security-auth-exposure/0010). The request's
  * uuid is the query parameter $uuid, never part of a query's text.
  */
+const fs = require('fs');
+const path = require('path');
 const { exec } = require('child_process');
 const { classifyBValue } = require('../../lib/bValueForms');
 const { keyNode } = require('../../lib/tapestry-key-cypher');
 const { answerFailure, fixedFailure } = require('../../lib/answer-failure');
+const { confPath, dataPath } = require('../../lib/instance-paths');
+const firmware = require('../../lib/routeFirmware');
+const firmwareLock = require('../../lib/routeFirmwareLock');
+const { importEventRefusal } = require('../../lib/importEventLock');
+
+/**
+ * Resolve the local Tapestry Assistant pubkey without triggering getConfigFromFile's bash fallback
+ * when brainstorm.conf does not declare BRAINSTORM_RELAY_PUBKEY (preserves zero-extra-shell guarantee).
+ * Stopgap: replaced when getConfigFromFile drops its bash fallback so firmware.getTAPubkey() never
+ * spawns a shell. Callers must fail closed when this returns null.
+ */
+function readTAPubkeyQuiet() {
+  if (process.env.TA_PUBKEY) return firmware.getTAPubkey();
+  try {
+    const conf = confPath();
+    if (fs.existsSync(conf)) {
+      const content = fs.readFileSync(conf, 'utf8');
+      if (content.includes('BRAINSTORM_RELAY_PUBKEY') || /(?:^|\n)\s*(?:source|\.)\s/.test(content)) {
+        return firmware.getTAPubkey();
+      }
+      const keysPath = path.join(dataPath('secure-keys'), 'tapestry-assistant.json');
+      if (fs.existsSync(keysPath)) {
+        const keys = JSON.parse(fs.readFileSync(keysPath, 'utf8'));
+        if (keys && typeof keys.pubkey === 'string' && /^[0-9a-f]{64}$/.test(keys.pubkey)) return keys.pubkey;
+      }
+      return null;
+    }
+  } catch {
+    // Fall through to standard lookup
+  }
+  return firmware.getTAPubkey();
+}
 
 // The driver helper, required when called and never when this file loads (ADR 0010 Decision 9).
 const driver = () => require('../../lib/neo4j-driver');
@@ -26,6 +60,7 @@ const UUIDS_FAILED = 'Could not read event uuids from Neo4j.';
 const EVENT_CHECK = 'MATCH (e:NostrEvent|TapestryNode {uuid: $uuid}) RETURN e.id AS id, e.created_at AS created_at, e.uuid AS uuid, e.name AS name LIMIT 1';
 const EVENT_NODE = 'MATCH (e:NostrEvent|TapestryNode {uuid: $uuid}) RETURN e.id AS id, e.created_at AS created_at LIMIT 1';
 const DELETE_TAGS = 'MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[r:HAS_TAG]->(t:NostrEventTag) DETACH DELETE t';
+const SHARED_TAG_HOLDERS = 'MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[:HAS_TAG]->(t:NostrEventTag)<-[:HAS_TAG]-(o:NostrEvent|TapestryNode) WHERE o.uuid <> $uuid RETURN DISTINCT o.uuid AS uuid';
 const EVENT_UUIDS = 'MATCH (n:NostrEvent) RETURN n.uuid AS uuid';
 
 const READ_TIMEOUT = { timeout: 15000 };
@@ -180,21 +215,15 @@ function placeholderUnlessHeld(from, to, address, onCreate = '') {
     `MATCH (${to}:NostrEvent|TapestryNode {uuid: '${at}'}) `;
 }
 
-/**
- * The uuid buildImportCypher gives an event's tag node at index `i`: the last 8 hex of the event's id, the index and the
- * tag's type. buildPruneCypher keeps the tag nodes it names, so the two builders share it (ADR community-reference/0035).
- */
-function tagUuidOf(event, i, tag) {
-  return `${event.id.slice(-8)}_${i}_${tag[0]}`;
-}
-
 function buildImportCypher(event) {
+  const target = firmwareLock.importEventTarget(event);
+  if (!target.valid) {
+    throw new Error(target.error);
+  }
   const statements = [];
-  const isReplaceable = event.kind >= 30000;
-  const dTag = event.tags.find(t => t[0] === 'd')?.[1];
-  const uuid = isReplaceable ? `${event.kind}:${event.pubkey}:${dTag}` : event.id;
-  const aTag = isReplaceable ? uuid : null;
-  const extraLabel = kindToLabel(event.kind);
+  const { isReplaceable, uuid, aTag, id, pubkey, kind } = target;
+  const createdAt = event.created_at === undefined ? 0 : Number(event.created_at);
+  const extraLabel = kindToLabel(kind);
 
   // An event-less node at this address takes the event: it gets NostrEvent back, so the MERGE below lands on it.
   if (isReplaceable) {
@@ -205,26 +234,26 @@ function buildImportCypher(event) {
   const parts = [];
   if (isReplaceable) {
     parts.push(`MERGE (e:NostrEvent {uuid: '${esc(uuid)}'})`);
-    parts.push(`SET e.id = '${event.id}', e.pubkey = '${event.pubkey}', e.created_at = ${event.created_at}, e.kind = ${event.kind}, e.aTag = '${esc(aTag)}'`);
+    parts.push(`SET e.id = '${esc(id)}', e.pubkey = '${esc(pubkey)}', e.created_at = ${createdAt}, e.kind = ${kind}, e.aTag = '${esc(aTag)}'`);
   } else {
-    parts.push(`MERGE (e:NostrEvent {id: '${event.id}'})`);
-    parts.push(`SET e.pubkey = '${event.pubkey}', e.created_at = ${event.created_at}, e.kind = ${event.kind}, e.uuid = '${uuid}'`);
+    parts.push(`MERGE (e:NostrEvent {id: '${esc(id)}'})`);
+    parts.push(`SET e.pubkey = '${esc(pubkey)}', e.created_at = ${createdAt}, e.kind = ${kind}, e.uuid = '${esc(uuid)}'`);
   }
   if (extraLabel) parts.push(`SET e:${extraLabel}`);
 
   // Store content for reactions
-  if (event.kind === 7 && event.content !== undefined) {
+  if (kind === 7 && event.content !== undefined) {
     parts.push(`SET e.content = '${esc(event.content)}'`);
   }
 
-  const bestName = event.tags.find(t => t[0] === 'name')?.[1]
-    || event.tags.find(t => t[0] === 'names')?.[1]
-    || event.tags.find(t => t[0] === 'title')?.[1];
+  const bestName = event.tags.find(t => t[0] === 'name' && typeof t[1] === 'string')?.[1]
+    || event.tags.find(t => t[0] === 'names' && typeof t[1] === 'string')?.[1]
+    || event.tags.find(t => t[0] === 'title' && typeof t[1] === 'string')?.[1];
   if (bestName) parts.push(`SET e.name = '${esc(bestName)}'`);
 
   parts.push(keyNode('e'));
   parts.push(`WITH e`);
-  parts.push(`MERGE (u:NostrUser {pubkey: '${event.pubkey}'})`);
+  parts.push(`MERGE (u:NostrUser {pubkey: '${esc(pubkey)}'})`);
   parts.push(keyNode('u'));
   parts.push(`MERGE (u)-[:AUTHORS]->(e)`);
   statements.push(parts.join(' '));
@@ -238,14 +267,14 @@ function buildImportCypher(event) {
     if (!tag[0]) continue;
 
     // Include index in tagUuid to avoid collisions for multiple tags of the same type
-    const tagUuid = tagUuidOf(event, i, tag);
+    const tagUuid = firmwareLock.importTagUuid(id, i, tag[0]);
     let setClause = `SET t${i}.type = '${esc(tag[0])}'`;
     for (let j = 0; j < Math.min(tag.length - 1, 5); j++) {
       const suffix = j === 0 ? '' : String(j);
       setClause += `, t${i}.value${suffix} = '${esc(tag[j + 1])}'`;
     }
     if (tagParts.length === 0) {
-      tagParts.push(`MATCH (e:NostrEvent {id: '${event.id}'})`);
+      tagParts.push(`MATCH (e:NostrEvent {id: '${esc(id)}'})`);
     }
     tagParts.push(`MERGE (t${i}:NostrEventTag {uuid: '${esc(tagUuid)}'})`);
     tagParts.push(setClause);
@@ -328,14 +357,16 @@ function buildImportCypher(event) {
  * Nothing else on the node is touched, nor any node at the end of a relationship.
  */
 function buildPruneCypher(event, { derivedEdges = false } = {}) {
-  const isReplaceable = event.kind >= 30000;
-  const dTag = event.tags.find(t => t[0] === 'd')?.[1];
-  const uuid = isReplaceable ? `${event.kind}:${event.pubkey}:${dTag}` : event.id;
+  const target = firmwareLock.importEventTarget(event);
+  if (!target.valid) {
+    throw new Error(target.error);
+  }
+  const { uuid } = target;
   const node = `MATCH (n:NostrEvent|TapestryNode {uuid: '${esc(uuid)}'})`;
   const list = (values) => `[${values.map(v => `'${esc(v)}'`).join(', ')}]`;
 
   const keep = [];
-  event.tags.forEach((tag, i) => { if (tag[0]) keep.push(tagUuidOf(event, i, tag)); });
+  event.tags.forEach((tag, i) => { if (tag[0]) keep.push(firmwareLock.importTagUuid(event.id, i, tag[0])); });
   const statements = [
     `${node}-[h:HAS_TAG]->(t:NostrEventTag) WHERE NOT t.uuid IN ${list(keep)} ` +
     'WITH n, h, t, COUNT { MATCH (o)-[:HAS_TAG]->(t) WHERE o <> n } AS others ' +
@@ -386,6 +417,25 @@ async function handleEventUpdate(req, res) {
     const strfryEvent = await findInStrfry(uuid);
     if (!strfryEvent) {
       return res.json({ success: false, error: 'Event not found in strfry' });
+    }
+
+    const target = firmwareLock.importEventTarget(strfryEvent);
+    if (!target.valid) {
+      return res.status(400).json({ success: false, code: 'invalid-event', error: target.error });
+    }
+
+    if (!firmwareLock.isInstallRequest(req)) {
+      await firmware.load();
+      const read = async (cypher, params) => (await driver().runCypher(cypher, params, READ_TIMEOUT)) || [];
+      // The delete below takes the tag nodes of the node at `uuid`, so that address is checked beside the event's own,
+      // and so are the other nodes that hold one of them.
+      if (uuid !== target.uuid && firmwareLock.refuseLockedNode(res, uuid)) return;
+      const refusal = await importEventRefusal(strfryEvent, target, { req, read, scanIds: (ids) => strfryScan({ ids }), assistant: readTAPubkeyQuiet() });
+      if (refusal) {
+        return res.status(refusal.status).json({ success: false, code: refusal.code, error: refusal.message });
+      }
+      const holders = await read(SHARED_TAG_HOLDERS, { uuid });
+      if (firmwareLock.refuseLockedAddresses(res, holders.map((r) => r.uuid))) return;
     }
 
     // A letter one of the instance's own nodes already holds, one older than it, or one its sentIds lists as export

@@ -62,6 +62,10 @@
  * them. Spike-verified 2026-08-07: the bare republish has no graph
  * side-effect (the OPEN.md #142 re-import class does not fire on plain
  * strfry publishes).
+ *
+ * Firmware safety note: live runs send write Cypher through POST /api/neo4j/query for
+ * fixture set-up or clean-up, so turn firmware safety off as the owner (PUT /api/firmware-safety)
+ * on the scratch instance before running them.
  */
 
 const fs = require('fs');

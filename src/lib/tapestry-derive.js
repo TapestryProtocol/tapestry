@@ -92,6 +92,7 @@ const NODE_FIELDS = `n.tapestryKey AS tapestryKey, n.uuid AS uuid, n.name AS nam
            n.slug AS slug, n.kind AS kind, n.pubkey AS pubkey,
            n.tapestryOwnSections AS tapestryOwnSections,
            n.cameFrom AS cameFrom, n.installed AS installed,
+           n.tapestryJsonUpdatedAt AS tapestryJsonUpdatedAt,
            labels(n) AS labels, elementId(n) AS elementId`;
 
 /**
@@ -104,6 +105,47 @@ async function findByKey(tapestryKey) {
   if (rows.length > 0) return rows[0];
   const unlabelled = await runCypher(`MATCH (n {tapestryKey: $key}) RETURN ${NODE_FIELDS}`, { key: tapestryKey });
   return unlabelled[0] || null;
+}
+
+/**
+ * Compare two derived Tapestry JSON objects, ignoring only the two build timestamps:
+ * graphContext.derivedAt and graphContext.parentJsonSchemas[i].lastValidated.
+ */
+function stripVolatileTimestamps(value, path = []) {
+  if (Array.isArray(value)) {
+    return value.map((item, i) => stripVolatileTimestamps(item, [...path, String(i)]));
+  }
+  if (!value || typeof value !== 'object') return value;
+  const out = {};
+  const isGraphContext = path.length === 1 && path[0] === 'graphContext';
+  const isSchemaVerdict = path.length === 3 && path[0] === 'graphContext' && path[1] === 'parentJsonSchemas';
+  for (const key of Object.keys(value).sort()) {
+    if (isGraphContext && key === 'derivedAt') continue;
+    if (isSchemaVerdict && key === 'lastValidated') continue;
+    out[key] = stripVolatileTimestamps(value[key], [...path, key]);
+  }
+  return out;
+}
+
+function sameDerivedJson(stored, built) {
+  if (!stored || !built || typeof stored !== 'object' || typeof built !== 'object') {
+    return stored === built;
+  }
+  return JSON.stringify(stripVolatileTimestamps(stored)) === JSON.stringify(stripVolatileTimestamps(built));
+}
+
+async function writeDerived(node, deriverLabel, data) {
+  const envelope = await store.put(node.tapestryKey, data, {
+    rebuiltFrom: `derive:${deriverLabel}`,
+  });
+
+  // Update Neo4j timestamp, on the node itself
+  await writeCypher(`
+    MATCH (n) WHERE elementId(n) = $elementId AND n.tapestryKey = $key
+    SET n.tapestryJsonUpdatedAt = $ts
+  `, { elementId: node.elementId, key: node.tapestryKey, ts: envelope.updatedAt });
+
+  return { tapestryKey: node.tapestryKey, derivedBy: deriverLabel, envelope };
 }
 
 /**
@@ -129,17 +171,7 @@ async function deriveNode(node, ctx = {}) {
   const data = await deriver.fn(node, ctx);
   if (!data) return null;
 
-  const envelope = await store.put(node.tapestryKey, data, {
-    rebuiltFrom: `derive:${deriver.label}`,
-  });
-
-  // Update Neo4j timestamp, on the node itself
-  await writeCypher(`
-    MATCH (n) WHERE elementId(n) = $elementId AND n.tapestryKey = $key
-    SET n.tapestryJsonUpdatedAt = $ts
-  `, { elementId: node.elementId, key: node.tapestryKey, ts: envelope.updatedAt });
-
-  return { tapestryKey: node.tapestryKey, derivedBy: deriver.label, envelope };
+  return writeDerived(node, deriver.label, data);
 }
 
 /**
@@ -206,18 +238,26 @@ async function deriveAll(label) {
  *   2. an entry exists whose rebuiltFrom does not start with "derive:": one written through POST /api/tapestry-key/:key,
  *      by the old offload, or unstamped, whose content may be held nowhere in the graph.
  * Otherwise it derives the node with fromGraph, so the word and set derivers (the set's since ADR firmware-from-file/0003
- * Decision 3) build from the json tag and tapestryOwnSections, not from the stale entry, and store.put replaces the entry
- * in one step. Nothing is removed first: a derive that throws
- * leaves the old entry in place, and no reader ever finds no entry.
+ * Decision 3) build from the json tag and tapestryOwnSections, not from the stored entry.
  *
- * @returns {{ outcome: 'refreshed' | 'kept' | 'none' | 'failed', why: string|null }} never throws
+ * It then writes nothing, neither the entry nor the node's date, and answers refreshed with unchanged: true, when all of
+ * these hold:
+ *   1. the stored entry's rebuiltFrom is this deriver's stamp, derive:<label>;
+ *   2. the node's tapestryJsonUpdatedAt equals the entry's updatedAt;
+ *   3. the entry's data is what was just built, the two build times of sameDerivedJson set aside.
+ * Else store.put replaces the entry in one step and the node gets its date. So a repeat that changes nothing leaves both
+ * as they are, and a repeat after a refresh whose store or date write failed writes both. Nothing is removed first: a
+ * derive that throws leaves the old entry in place, and no reader ever finds no entry.
+ *
+ * @returns {{ outcome: 'refreshed' | 'kept' | 'none' | 'failed', why: string|null, unchanged?: boolean }} never throws
  */
 async function refreshFromGraph(tapestryKey) {
   try {
     if (!derivers.size) require('./derivers').registerAll();
     const node = await findByKey(tapestryKey);
     if (!node) return { outcome: 'none', why: 'no node has this tapestryKey' };
-    if (!pickDeriver(node.labels || [])) return { outcome: 'none', why: 'no deriver takes this node' };
+    const deriver = pickDeriver(node.labels || []);
+    if (!deriver) return { outcome: 'none', why: 'no deriver takes this node' };
     const tags = await runCypher(`
       MATCH (n) WHERE elementId(n) = $elementId
       MATCH (n)-[:HAS_TAG]->(tag { type: 'json' })
@@ -231,8 +271,17 @@ async function refreshFromGraph(tapestryKey) {
     if (entry && !(typeof entry.rebuiltFrom === 'string' && entry.rebuiltFrom.startsWith('derive:'))) {
       return { outcome: 'kept', why: 'the stored entry was not written by the derive step, so it may hold what the graph does not' };
     }
-    const done = await deriveNode(node, { fromGraph: true });
-    return done ? { outcome: 'refreshed', why: null } : { outcome: 'none', why: 'the deriver built nothing for this node' };
+    const data = await deriver.fn(node, { fromGraph: true });
+    if (!data) return { outcome: 'none', why: 'the deriver built nothing for this node' };
+    const expectedStamp = `derive:${deriver.label}`;
+    // writeDerived puts the entry, then dates the node with the entry's updatedAt, so two that differ leave the
+    // second step owed.
+    const datesAgree = !!entry && node.tapestryJsonUpdatedAt === entry.updatedAt;
+    if (datesAgree && entry.rebuiltFrom === expectedStamp && sameDerivedJson(entry.data, data)) {
+      return { outcome: 'refreshed', why: null, unchanged: true };
+    }
+    await writeDerived(node, deriver.label, data);
+    return { outcome: 'refreshed', why: null };
   } catch (e) {
     return { outcome: 'failed', why: String((e && e.message) || e) };
   }
@@ -248,6 +297,7 @@ function registeredLabels() {
 module.exports = {
   registerDeriver,
   pickDeriver,
+  sameDerivedJson,
   deriveNode,
   deriveByKey,
   refreshFromGraph,
