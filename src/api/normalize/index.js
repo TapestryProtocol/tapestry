@@ -6449,18 +6449,30 @@ async function handleApplyEnumerations(req, res) {
     const enumEdges = await runCypher(cypher, params);
     log.push(`Found ${enumEdges.length} ENUMERATES relationship(s)`);
 
+    // Saved on the header this schema belongs to, named by its tapestryKey: another header with the concept's name
+    // must never take its place (graph-operations-foundation #10). The pre-check looks up its target by the same name.
+    const saveName = ({ targetConcept, targetKey }) => ({
+      concept: targetConcept,
+      ...(typeof targetKey === 'string' && TAPESTRY_KEY.test(targetKey) ? { tapestryKey: targetKey } : {}),
+    });
+
     if (!firmwareLock.isInstallRequest(req)) {
       const taPub = nt().getPublicKey(getPrivkey());
       for (const edge of enumEdges) {
         if (await firmwareLock.refuseInstalledRecordWrite(res, edge.sourceUuid, null, { req })) return;
         if (firmwareLock.refuseLockedLink(res, edge.sourceUuid, edge.schemaUuid, 'ENUMERATES', { req })) return;
         if (firmwareLock.refuseLockedAddresses(res, [edge.targetHeaderUuid, edge.schemaUuid], { req, name: edge.targetConcept, conceptCode: 'firmware-concept' })) return;
-        if (await refuseLockedRegenerateTarget(res, edge.schemaUuid, { req, pubkey: taPub, name: edge.targetConcept })) return;
+        // The save writes the header's first schema node, which need not be the one the edge names. With no such
+        // header the save writes nothing.
+        const { header: saved } = await findSchemaHeader({ ...saveName(edge), taPubkey: taPub });
+        if (!saved) continue;
+        if (firmwareLock.refuseLockedAddresses(res, [saved.headerUuid], { req, name: edge.targetConcept, conceptCode: 'firmware-concept' })) return;
+        if (await refuseLockedRegenerateTarget(res, saved.schemaUuid, { req, pubkey: taPub, name: edge.targetConcept })) return;
         const ppRows = await runCypher(`
           MATCH (h:NostrEvent|TapestryNode {uuid: $headerUuid})
           OPTIONAL MATCH (pp:Property)-[:${REL.CORE_NODE_PRIMARY_PROPERTY}]->(h)
           RETURN DISTINCT pp.uuid AS ppUuid
-        `, { headerUuid: edge.targetHeaderUuid });
+        `, { headerUuid: saved.headerUuid });
         for (const ppRow of ppRows) {
           if (!ppRow?.ppUuid) continue;
           if (await refuseLockedRegenerateTarget(res, ppRow.ppUuid, { req, pubkey: taPub, name: edge.targetConcept })) return;
@@ -6612,7 +6624,7 @@ async function handleApplyEnumerations(req, res) {
     }
 
     for (const edge of enumEdges) {
-      const { sourceUuid, sourceName, sourcePath, destinationPath, schemaUuid, schemaName, targetConcept, targetKey } = edge;
+      const { sourceUuid, sourceName, sourcePath, destinationPath, schemaUuid, schemaName, targetConcept } = edge;
       const path = destinationPath; // for schema navigation
       log.push(`\n── ${sourceName} → ${schemaName} ──`);
       log.push(`  source-path: ${sourcePath || '(slug fallback)'}, destination-path: ${destinationPath}`);
@@ -6764,11 +6776,8 @@ async function handleApplyEnumerations(req, res) {
       }
 
       try {
-        // Saved on the header this schema belongs to, named by its tapestryKey: another header with the concept's name
-        // must never take its place (graph-operations-foundation #10).
-        const named = typeof targetKey === 'string' && TAPESTRY_KEY.test(targetKey) ? { tapestryKey: targetKey } : {};
         const saveRes = await new Promise((resolve, reject) => {
-          const mockReq = { body: { concept: targetConcept, ...named, schema } };
+          const mockReq = { body: { ...saveName(edge), schema } };
           const unmark = firmwareLock.isInstallRequest(req) ? firmwareLock.markInstallRequest(mockReq) : null;
           const finish = (data) => { if (unmark) unmark(); resolve(data); };
           const mockRes = {

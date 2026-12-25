@@ -33,6 +33,8 @@
  *        it, a ring of three, and paths through a node without an address; a locked link writes nothing.
  *   MN8  POST /api/normalize/generate-property-tree: every node whose links the call takes away is on the list it
  *        checks, under a property, a list item or a node without an address, and on random trees.
+ *   MN9  POST /api/normalize/apply-enumerations: the pre-check looks at the header, schema node and primary property
+ *        the save writes, on a header with two schema nodes and on a header the save finds by name.
  */
 
 const fs = require('fs');
@@ -574,8 +576,8 @@ async function main() {
         if (filter.kinds && !filter.kinds.includes(ev.kind)) continue;
         if (filter.authors && !filter.authors.includes(ev.pubkey)) continue;
         if (filter['#d']) {
-          const d = (ev.tags || []).find((t) => t[0] === 'd')?.[1];
-          if (!filter['#d'].includes(d)) continue;
+          const ds = (ev.tags || []).filter((t) => t[0] === 'd').map((t) => t[1]);
+          if (!ds.some((d) => filter['#d'].includes(d))) continue;
         }
         out.push(ev);
       }
@@ -1145,6 +1147,58 @@ test('MN8: generate-property-tree checks every node whose links it takes away, w
   assert(cases.some((c) => c.lost) && cases.some((c) => !c.lost), 'the random trees hold nodes of both kinds');
   const wrong = cases.filter((c, k) => (c.lost ? !(outs[k].res.status === 409 && outs[k].writesDelta === 0 && outs[k].publishedDelta === 0) : outs[k].res.status !== 200));
   assert(wrong.length === 0, `${wrong.length} of ${cases.length} cases on ${trees.length} random trees: a node that loses a link is refused when locked with zero writes, any other isn't; the first ${JSON.stringify(wrong.slice(0, 3).map(({ i, d, lost }) => ({ tree: i, node: d, lost })))}`);
+});
+
+/** A case that is refused with nothing signed, published or written. */
+function assertRefused(out, code, label) {
+  assert(out.res.status === 409 && out.res.body.code === code && out.publishedDelta === 0 && out.writesDelta === 0,
+    `${label}: 409 ${code}, nothing published or written; got ${out.res.status} ${JSON.stringify(out.res.body)}, ${out.publishedDelta} published, ${out.writesDelta} writes`);
+}
+function assertDone(out, label) {
+  assert(out.res.status === 200 && out.res.body.success === true, `${label}: 200; got ${out.res.status} ${JSON.stringify(out.res.body)}`);
+}
+
+test('MN9: apply-enumerations checks the header, schema node and primary property its save writes, before the first write', () => {
+  const all = { route: '/api/normalize/apply-enumerations', body: {}, omitWordConcept: true, omitWordEnum: true };
+  const schemaTags = (d, more = []) => [...more, ['d', d], ['name', d], ['json', JSON.stringify({ jsonSchema: { type: 'object', properties: {} } })]];
+  // enumbeta's header has two schema nodes. Its enumeration names the second, and the save writes the first.
+  const firstSchema = (more) => ({
+    ...all,
+    scenario: 'enum-two-concepts',
+    addNodes: [{ uuid: at('enumbeta-a-schema'), labels: NODE.schema, name: 'enumbeta a schema', tags: schemaTags('enumbeta-a-schema', more), tagUuids: ['m0', 'm1', 'm2', 'm3'] }],
+    addRels: [['IS_THE_JSON_SCHEMA_FOR', at('enumbeta-a-schema'), '$U.enumBetaH']],
+  });
+  const free = runChild(firstSchema());
+  assertDone(free, 'two schema nodes, nothing locked');
+  assert(free.pubDTags.includes('enumbeta-a-schema') && !free.pubDTags.includes('enumbeta-schema'), `the save writes the first schema node; published ${JSON.stringify(free.pubDTags)}`);
+  assertRefused(runChild({ ...firstSchema(), extraFwNodes: [at('enumbeta-a-schema')] }), 'firmware-node', 'the schema node the save writes is locked');
+  assertRefused(runChild({ ...firstSchema([['d', 'fw-ptg-node']]) }), 'firmware-node', 'the schema node the save writes lands on a locked address');
+
+  // The enumeration's own header has no tapestryKey and another author, so the save finds the instance's own by name.
+  const other = 'bb'.repeat(32);
+  const theirs = (d, kind = 39999) => `${kind}:${other}:${d}`;
+  const byName = {
+    ...all,
+    addNodes: [
+      { uuid: theirs('gem', 39998), labels: NODE.header, name: 'gem', props: { pubkey: other, tapestryKey: 'none' } },
+      { uuid: theirs('gem-schema'), labels: NODE.schema, name: 'their schema', props: { pubkey: other }, tags: [['d', 'gem-schema'], ['json', JSON.stringify({ jsonSchema: { type: 'object', properties: { cut: { type: 'string' } } } })]] },
+      { uuid: at('gem', 39998), labels: NODE.header, name: 'gem' },
+      { uuid: at('gem-schema'), labels: NODE.schema, name: 'gem schema', tags: schemaTags('gem-schema') },
+      { uuid: at('gem-primary-property'), labels: NODE.property, name: 'gem primary property' },
+    ],
+    addRels: [
+      ['IS_THE_JSON_SCHEMA_FOR', theirs('gem-schema'), theirs('gem', 39998)],
+      ['IS_THE_JSON_SCHEMA_FOR', at('gem-schema'), at('gem', 39998)],
+      ['IS_THE_PRIMARY_PROPERTY_FOR', at('gem-primary-property'), at('gem', 39998)],
+      ['ENUMERATES', '$U.noteSup', theirs('gem-schema'), { sourcePath: 'word.slug', destinationPath: 'cut' }],
+    ],
+  };
+  const named = runChild(byName);
+  assertDone(named, 'a header found by name, nothing locked');
+  assert(named.pubDTags.includes('gem-schema'), `the save writes the own header's schema; published ${JSON.stringify(named.pubDTags)}`);
+  assertRefused(runChild({ ...byName, extraFwNodes: [at('gem', 39998)] }), 'firmware-concept', 'the header found by name is locked');
+  assertRefused(runChild({ ...byName, extraFwNodes: [at('gem-schema')] }), 'firmware-node', 'its schema node is locked');
+  assertRefused(runChild({ ...byName, extraFwNodes: [at('gem-primary-property')] }), 'firmware-node', 'its primary property is locked');
 });
 
 async function run() {
