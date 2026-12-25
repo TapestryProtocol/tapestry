@@ -61,7 +61,7 @@ Because the installed-firmware list records the nodes that firmware installation
 
 **Status:** Proposed. Merging the pull request that holds this amendment does not accept it; the maintainers accept a decision record in a change of its own.
 
-A whole-graph wipe through `POST /api/neo4j/wipe` is the one other way the installed-firmware record changes:
+A whole-graph wipe through `POST /api/neo4j/wipe` also removes the installed-firmware record:
 
 - It is allowed only for the owner's session or a direct-local caller (never an admin), and only while firmware safety is off (409 otherwise).
 - It takes no query and no options, deletes every node and relationship (including the installed-firmware record) in one transaction through `src/operations/graph.js`'s `writeTransaction`, and returns the deleted node count.
