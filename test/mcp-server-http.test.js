@@ -8824,7 +8824,8 @@ test('FG5 (HTTP write input type validation): every input of all seven writes re
   }
 });
 
-test('FG6 (installed-firmware record sweep): every node named by the installed-firmware record stays locked across all seven HTTP writes, both safety states, and both phases', async () => {
+// A test for each safety state and phase, so that the sweep, the suite's longest work, is shared out over its shares.
+for (const [safetyOn, phase] of [[true, 'p1'], [true, 'p2'], [false, 'p1'], [false, 'p2']]) test(`FG6 (installed-firmware record sweep): every node named by the installed-firmware record stays locked across all seven HTTP writes, with safety ${safetyOn ? 'on' : 'off'} and a phase-${phase === 'p1' ? 1 : 2} approval`, async () => {
   const SF = require(path.join(ROOT, 'test/helpers/seedFirmwareFixtures.js'));
   const GF = require(path.join(ROOT, 'test/helpers/graphFake.js'));
   const S = require(path.join(ROOT, 'test/helpers/graphOpsSuite.js'));
@@ -9111,8 +9112,8 @@ test('FG6 (installed-firmware record sweep): every node named by the installed-f
       for (const eid of seen) for (const r of sweepState.rels) if (r.type === 'IS_A_SUPERSET_OF' && r.from === eid) seen.add(r.to);
       return !!from && !!to && seen.has(to.eid);
     };
-    // Sweep BOTH safety ON and OFF, and BOTH phase-1 and phase-2 grants across EVERY named node.
-    for (const safetyOn of [true, false]) {
+    // This test's safety state and phase, across EVERY named node.
+    {
       realInst.setFirmwareSafety(safetyOn);
       await renewTokens();
       const sLabel = safetyOn ? 'safety=ON' : 'safety=OFF';
@@ -9148,7 +9149,7 @@ test('FG6 (installed-firmware record sweep): every node named by the installed-f
         }
       }
 
-      for (const phase of ['p1', 'p2']) {
+      {
         await renewTokens();
         const pLabel = `${sLabel}/${phase}`;
 
@@ -9320,7 +9321,7 @@ test('FG6 (installed-firmware record sweep): every node named by the installed-f
     }
 
     const elapsedSec = ((Date.now() - sweepStart) / 1000).toFixed(1);
-    console.log(`    [FG6 sweep] ${namedAddrs.length} named nodes (${otherAuthorAddrs.length} other-author), ${totalCalls} MCP calls across 2 safety states x 2 phases in ${elapsedSec}s`);
+    console.log(`    [FG6 sweep] ${namedAddrs.length} named nodes (${otherAuthorAddrs.length} other-author), ${totalCalls} MCP calls with safety ${safetyOn ? 'on' : 'off'}, ${phase} in ${elapsedSec}s`);
   } finally {
     if (mcp) await mcp.close();
     realInst.close();

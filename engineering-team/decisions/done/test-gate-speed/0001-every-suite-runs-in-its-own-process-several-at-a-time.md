@@ -514,7 +514,7 @@ The gate had grown to 623 suites, and each of its two parts took 16 to 19 minute
 
 ## Amendment 6 (2026-12-25): a suite too long for one part runs in shares
 
-`mcp-server-http` is one file of 120 tests that ran in one process. A part can't be shorter than its longest suite, so this one set how long its part took: 27 to 38 minutes on CI on 2026-12-25, and on two runs the part was cancelled at 40 minutes with only this suite still running.
+`mcp-server-http` was 120 tests in one file, run in one process. A part can't be shorter than its longest suite, so this one set how long its part took: 27 to 38 minutes on CI on 2026-12-25, and on two runs the part was cancelled at 40 minutes with only this suite still running.
 
 - **The change.**
   1. **`shares: <n>` on a registry entry** makes its file n units, `<name>/share-<i>-of-<n>`, in place of one. Each runs in a process of its own (Decision 1), so the parts weigh, place and time each share like any other suite. `mcp-server-http.test.js` has `shares: 4`, and is the only one.
@@ -523,6 +523,6 @@ The gate had grown to 623 suites, and each of its two parts took 16 to 19 minute
   4. **A share the times file doesn't name** weighs an equal part of the whole suite's time: the sum of a full set of rows from another number of shares, or the suite's own row from before it had any. With neither it weighs the median, as any new suite does. So the first run after `shares` is set or changed spreads the shares over the parts. `npm run gate:timings` writes a row for each share from the next green runs, as for any suite.
 - **What stays.** Every test runs once in a run, whole or over the parts. `node test/mcp-server-http.test.js` by itself runs all of them. A failing test fails its share and the gate, and the log names both.
 - **The cost.** Each share starts the suite's two shared stand-in instances for itself, about a second. What tests share lazily, such as the instance that FG10 to FG12 use, is made once in each share that needs it.
-- **What it doesn't do.** A share is never shorter than its longest test. FG6, the sweep of every node the installed-firmware record names, took 1,024 s of the suite's 1,582 s on the fastest of those CI runs, so the share that holds it is the longest suite of the gate. Making it shorter means splitting FG6 itself.
+- **FG6 is four tests.** A share is never shorter than its longest test. FG6, the sweep of every node the installed-firmware record names, took 1,024 s of the suite's 1,582 s on the fastest of those CI runs. It ran both safety states and both phases in one test, and is now one test for each of the four, so each share holds one. Each makes the same calls and checks as before, on an instance of its own. The one test also carried its graph from each round to the next, and the four don't. So safety is no longer switched off on an instance already swept with it on, which GATE5 still does over its own list of writes. And the owner's note is no longer placed a second time into every concept that takes it; `add-to-concept`'s own suite covers `already-element`.
 - **Not chosen:** splitting the file by hand into several, as `firmware-install-e2e` was. That moves thousands of lines, each new test needs a decision on where it goes, and the files drift apart in length again.
 - **The guards.** H1 to H9 in `test/gate-suite-shares.test.js`.
