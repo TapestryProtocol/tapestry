@@ -14,6 +14,7 @@ const { EDIT_ASSISTANT_PROFILE_PAGE } = require('../../../utils/assistantPages')
 const { answerFailure } = require('../../../lib/answer-failure');
 const firmware = require('../../../lib/routeFirmware');
 const firmwareLock = require('../../../lib/routeFirmwareLock');
+const { asksDeletion, deletionLockRefusal } = require('../../../lib/firmwareDeletionLock');
 
 const ASSISTANT_PROFILE_REFUSAL =
   `This endpoint does not sign kind 0 profiles. An assistant's profile is published only on ${EDIT_ASSISTANT_PROFILE_PAGE}.`;
@@ -51,59 +52,17 @@ function scanStrfryByIds(ids) {
   });
 }
 
-async function refuseKind5FirmwareDeletion(res, ev, req) {
-  if (!ev || Number(ev.kind) !== 5 || firmwareLock.isInstallRequest(req)) return false;
-  const tags = Array.isArray(ev.tags) ? ev.tags : [];
-  const targetAddresses = [];
-  const targetEventIds = [];
-  for (const t of tags) {
-    if (!Array.isArray(t) || (t[0] !== 'a' && t[0] !== 'e')) continue;
-    if (typeof t[1] !== 'string' || !t[1]) {
-      res.status(400).json({ success: false, error: 'Deletion tag target must be a string' });
-      return true;
-    }
-    if (t[0] === 'a') targetAddresses.push(t[1]);
-    else targetEventIds.push(t[1]);
-  }
-  if (!targetAddresses.length && !targetEventIds.length) return false;
+/** Answers a deletion or request to vanish the firmware lock refuses, before it is signed or published; true when it did. */
+async function refuseFirmwareDeletion(res, ev, req) {
+  if (!asksDeletion(ev) || firmwareLock.isInstallRequest(req)) return false;
   await firmware.load();
-  if (targetEventIds.length > 0) {
-    let neo4jOk = false;
-    let strfryOk = false;
-    try {
-      const rows = await require('../../../lib/neo4j-driver').runCypher(
-        'MATCH (n:NostrEvent|TapestryNode) WHERE n.id IN $ids OR n.uuid IN $ids RETURN DISTINCT n.uuid AS uuid',
-        { ids: targetEventIds },
-        { timeout: 15000 },
-      );
-      neo4jOk = true;
-      for (const r of rows || []) {
-        if (r && typeof r.uuid === 'string' && r.uuid) targetAddresses.push(r.uuid);
-      }
-    } catch {
-      // Check strfry below; fail closed only if neither source can answer.
-    }
-    try {
-      const found = await scanStrfryByIds(targetEventIds);
-      strfryOk = true;
-      for (const f of found) {
-        const landing = firmwareLock.eventLandingAddress(f, f.pubkey);
-        if (landing) targetAddresses.push(landing);
-        if (typeof f.id === 'string' && f.id) targetAddresses.push(f.id);
-      }
-    } catch {
-      // Keep Neo4j results when strfry is unavailable.
-    }
-    if (!neo4jOk && !strfryOk) {
-      res.status(409).json({
-        success: false,
-        code: 'firmware-check-unavailable',
-        error: 'Could not verify which events this deletion targets. Nothing was published.',
-      });
-      return true;
-    }
-  }
-  return firmwareLock.refuseLockedAddresses(res, targetAddresses, { req });
+  const refusal = await deletionLockRefusal(ev, {
+    read: (cypher, params) => require('../../../lib/neo4j-driver').runCypher(cypher, params, { timeout: 15000 }),
+    scanIds: scanStrfryByIds,
+  });
+  if (!refusal) return false;
+  res.status(refusal.status).json({ success: false, ...(refusal.status === 409 ? { code: refusal.code } : {}), error: refusal.message });
+  return true;
 }
 
 async function handlePublishEvent(req, res) {
@@ -149,11 +108,12 @@ async function handlePublishEvent(req, res) {
       };
 
       const taPubkey = nt.getPublicKey(privBytes);
-      if (firmwareLock.eventLandingAddress(template, taPubkey) && !firmwareLock.isInstallRequest(req)) {
+      if (firmwareLock.eventAddresses(template, taPubkey).length && !firmwareLock.isInstallRequest(req)) {
         await firmware.load();
         if (firmwareLock.refuseLockedWrite(res, null, template, { req, pubkey: taPubkey })) return;
       }
-      if (await refuseKind5FirmwareDeletion(res, template, req)) return;
+      if (await refuseFirmwareDeletion(res, template, req)) return;
+      if (await firmwareLock.refuseRecordReference(res, template.tags, { req })) return;
 
       signedEvent = nt.finalizeEvent(template, privBytes);
       
@@ -179,11 +139,12 @@ async function handlePublishEvent(req, res) {
       if (!firmwareLock.isInstallRequest(req)) {
         const taPub = firmware.getTAPubkey();
         if (taPub && signedEvent.pubkey === taPub) {
-          if (firmwareLock.eventLandingAddress(signedEvent, signedEvent.pubkey)) {
+          if (firmwareLock.eventAddresses(signedEvent, signedEvent.pubkey).length) {
             await firmware.load();
             if (firmwareLock.refuseLockedWrite(res, null, signedEvent, { req, pubkey: taPub })) return;
           }
-          if (await refuseKind5FirmwareDeletion(res, signedEvent, req)) return;
+          if (await refuseFirmwareDeletion(res, signedEvent, req)) return;
+          if (await firmwareLock.refuseRecordReference(res, signedEvent.tags, { req })) return;
         }
       }
     } else {

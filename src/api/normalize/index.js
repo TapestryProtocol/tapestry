@@ -15,6 +15,7 @@ const crypto = require('crypto');
 // graph-operations-first-slice/0112 Decisions 1 to 3): registerNormalizeRoutes loads it before every /api/normalize route.
 const firmware = require('../../lib/routeFirmware');
 const firmwareLock = require('../../lib/routeFirmwareLock');
+const { tagsLockRefusal } = require('../../lib/importEventLock');
 const { buildImportCypher, executeCypher } = require('../neo4j/eventSync');
 const { answerFailure } = require('../../lib/answer-failure');
 const dtag = require('../../lib/dtag');
@@ -2137,6 +2138,15 @@ async function handleCreateElement(req, res) {
     const taPubkey = nt().getPublicKey(getPrivkey());
     if (firmwareLock.refuseLockedWrite(res, null, { kind: 39999, tags }, { req, pubkey: taPubkey, name: trimName })) return;
 
+    // The element's node keeps the slug its JSON gives, if any. A node can't hold an object as a property, so the slug is
+    // checked before anything is signed.
+    const elemSlug = (typeof finalJson === 'object' && finalJson)
+      ? (finalJson.word?.slug || finalJson[Object.keys(finalJson).find(k => k !== 'word')]?.slug || null)
+      : null;
+    if (elemSlug && typeof elemSlug === 'object') {
+      return res.status(400).json({ success: false, error: 'The slug in the element\'s json must be text, not a list or an object. Nothing changed.' });
+    }
+
     const evt = signAndFinalize({ kind: 39999, tags, content: '' });
     const elemUuid = `39999:${evt.pubkey}:${dTag}`;
 
@@ -2144,9 +2154,6 @@ async function handleCreateElement(req, res) {
     await importEventDirect(evt, elemUuid);
 
     // Set ListItem label + slug from JSON if available
-    const elemSlug = (typeof finalJson === 'object' && finalJson)
-      ? (finalJson.word?.slug || finalJson[Object.keys(finalJson).find(k => k !== 'word')]?.slug || null)
-      : null;
     if (elemSlug) {
       await writeCypher(`MATCH (n:NostrEvent|TapestryNode {uuid: $uuid}) SET n:ListItem, n.slug = $slug`, { uuid: elemUuid, slug: elemSlug });
     } else {
@@ -5102,7 +5109,15 @@ async function handleSetBTag(req, res) {
 
     const kind = uuid.startsWith('39998:') ? 39998 : 39999;
     if (firmwareLock.refuseLockedWrite(res, uuid, { kind, tags: newTags })) return;
-    const evt = signAndFinalize({ kind, tags: newTags, content: '' });
+    // The importer below takes an event with a d tag and text in its tags. Any other is refused before it is signed.
+    const template = { kind, tags: newTags, content: '' };
+    const invalid = firmwareLock.unsignedEventError(template);
+    if (invalid) return res.status(400).json({ success: false, code: 'invalid-event', error: `${invalid}. Nothing changed.` });
+    // The importer makes the links its tags name, so they meet the lock the zip import and event-update ask.
+    const landing = `${kind}:${nt().getPublicKey(getPrivkey())}:${newTags.find((t) => t[0] === 'd')[1]}`;
+    const locked = await tagsLockRefusal(newTags, landing, async (cypher, params) => (await runCypher(cypher, params)) || []);
+    if (locked) return res.status(locked.status).json({ success: false, code: locked.code, error: locked.message });
+    const evt = signAndFinalize(template);
     await publishToStrfry(evt);
 
     // Import with the canonical importer (eventSync.buildImportCypher), the

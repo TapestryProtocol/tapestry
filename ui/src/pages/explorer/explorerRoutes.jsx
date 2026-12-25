@@ -17,7 +17,7 @@ import WordGraphical from './WordGraphical';
 import WordRelationships from './WordRelationships';
 import NodesPage from './NodesPage';
 import PicturePage from './PicturePage';
-import HealthAuditPage, { HealthAuditJsonSchemas, HealthAuditPart, HealthAuditToOverview } from './HealthAuditPage';
+import HealthAuditPage, { HealthAuditJsonSchemas, HealthAuditNodeStatus, HealthAuditOverviewTab, HealthAuditPart, HealthAuditToOverview } from './HealthAuditPage';
 import RelationshipPage from './RelationshipPage';
 import SearchResultsPage from './SearchResultsPage';
 
@@ -31,7 +31,7 @@ import SearchResultsPage from './SearchResultsPage';
  *   /explorer/concepts                 the Concepts page: K1's head and the Concepts table
  *   /explorer/nodes                    the Nodes page: K1's head and the Nodes table
  *   /explorer/picture                  the Picture page: K1's head and the whole graph's picture
- *   /explorer/health-audit             the Health Audit page on "Overview": K1's head and a placeholder card, for now;
+ *   /explorer/health-audit             the Health Audit page on "Overview": K1's head and the audit's checks;
  *                                      /node-status, /json-schemas and /node-reduction open its other sub-tabs; any
  *                                      other path under it opens "Overview", with replace and the query kept
  *   /explorer/concept/{key}            one concept on "Overview"; /elements, /sets, /properties, /core and
@@ -104,8 +104,8 @@ const explorerRoutes = [
     path: 'health-audit',
     element: <HealthAuditPage />,
     children: [
-      { index: true, element: <HealthAuditPart part="overview" /> },
-      { path: 'node-status', element: <HealthAuditPart part="node-status" /> },
+      { index: true, element: <HealthAuditOverviewTab /> },
+      { path: 'node-status', element: <HealthAuditNodeStatus /> },
       { path: 'json-schemas', element: <HealthAuditJsonSchemas /> },
       { path: 'node-reduction', element: <HealthAuditPart part="node-reduction" /> },
       { path: '*', element: <HealthAuditToOverview /> },

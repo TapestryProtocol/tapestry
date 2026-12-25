@@ -795,7 +795,7 @@
   cursor: default;
 }
 
-/* The Health Audit's sub-tabs (HA2), a placeholder: the same tabs, in a row at the top of its card, inset as the
+/* The Health Audit's sub-tabs (HA2): the same tabs, in a row at the top of its card, inset as the
    card's head is, so they read as part of the Health Audit tab and not as a second row of the graph's tabs. */
 .explorer .explorer-health-audit-tabs {
   padding: var(--space-2) var(--space-4) 0;
@@ -827,6 +827,36 @@
   margin-top: var(--space-1);
 }
 
+/* "Overview" for the whole graph (ADR graph-health-overview/0001 Decision 4): the title, the checks as a concept's own
+   Health Audit tab draws them, then the stats, inset as the card's head is. */
+.explorer .explorer-audit-overview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+/* The line stands empty for a render, so a screen reader hears it; it keeps its height. */
+.explorer .explorer-audit-overview > .explorer-audit-line {
+  min-height: 1lh;
+}
+.explorer .explorer-audit-overview > .explorer-audit-line,
+.explorer .explorer-audit-overview > h2,
+.explorer .explorer-audit-overview > h3 {
+  margin: 0;
+}
+.explorer .explorer-audit-overview > h3 {
+  padding-top: var(--space-3);
+  border-top: var(--line-1) solid var(--border-hairline);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-audit-overview > .explorer-health-audit-plan {
+  padding: 0;
+}
+/* A check while it has no mark: its name over what it says, where the name stands beside the mark later. */
+.explorer .explorer-audit-row-stacked > * {
+  grid-column: 1 / -1;
+}
+
 /* "JSON Schemas and Property Trees" for the whole graph (ADR graph-health-audit/0001 Decision 5): the sub-tab's name, the
    summary, its largest text, and what stands under it, inset as the card's head is. */
 .explorer .explorer-audit > .explorer-card-lines,
@@ -850,6 +880,13 @@
 }
 .explorer .explorer-audit .explorer-table .explorer-row-of {
   white-space: nowrap;
+}
+/* "Node Status" for the whole graph (ADR graph-health-overview/0002 Decision 5): the checks, inset as the title is. */
+.explorer .explorer-audit > .explorer-status-checks {
+  padding: 0 var(--space-4) var(--space-4);
+}
+.explorer .explorer-status-checks > li:first-child {
+  border-top: none;
 }
 /* A table's panel for sorting and filtering: its controls in a row that wraps, each with its label over it. */
 .explorer .explorer-table-panel {

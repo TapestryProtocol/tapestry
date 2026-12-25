@@ -19,6 +19,7 @@ const { answerFailure, fixedFailure } = require('../../lib/answer-failure');
 const { confPath, dataPath } = require('../../lib/instance-paths');
 const firmware = require('../../lib/routeFirmware');
 const firmwareLock = require('../../lib/routeFirmwareLock');
+const { importEventRefusal } = require('../../lib/importEventLock');
 
 /**
  * Resolve the local Tapestry Assistant pubkey without triggering getConfigFromFile's bash fallback
@@ -59,6 +60,7 @@ const UUIDS_FAILED = 'Could not read event uuids from Neo4j.';
 const EVENT_CHECK = 'MATCH (e:NostrEvent|TapestryNode {uuid: $uuid}) RETURN e.id AS id, e.created_at AS created_at, e.uuid AS uuid, e.name AS name LIMIT 1';
 const EVENT_NODE = 'MATCH (e:NostrEvent|TapestryNode {uuid: $uuid}) RETURN e.id AS id, e.created_at AS created_at LIMIT 1';
 const DELETE_TAGS = 'MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[r:HAS_TAG]->(t:NostrEventTag) DETACH DELETE t';
+const SHARED_TAG_HOLDERS = 'MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[:HAS_TAG]->(t:NostrEventTag)<-[:HAS_TAG]-(o:NostrEvent|TapestryNode) WHERE o.uuid <> $uuid RETURN DISTINCT o.uuid AS uuid';
 const EVENT_UUIDS = 'MATCH (n:NostrEvent) RETURN n.uuid AS uuid';
 
 const READ_TIMEOUT = { timeout: 15000 };
@@ -213,14 +215,6 @@ function placeholderUnlessHeld(from, to, address, onCreate = '') {
     `MATCH (${to}:NostrEvent|TapestryNode {uuid: '${at}'}) `;
 }
 
-/**
- * The uuid buildImportCypher gives an event's tag node at index `i`: the last 8 hex of the event's id, the index and the
- * tag's type. buildPruneCypher keeps the tag nodes it names, so the two builders share it (ADR community-reference/0035).
- */
-function tagUuidOf(event, i, tag) {
-  return `${event.id.slice(-8)}_${i}_${tag[0]}`;
-}
-
 function buildImportCypher(event) {
   const target = firmwareLock.importEventTarget(event);
   if (!target.valid) {
@@ -273,7 +267,7 @@ function buildImportCypher(event) {
     if (!tag[0]) continue;
 
     // Include index in tagUuid to avoid collisions for multiple tags of the same type
-    const tagUuid = tagUuidOf(event, i, tag);
+    const tagUuid = firmwareLock.importTagUuid(id, i, tag[0]);
     let setClause = `SET t${i}.type = '${esc(tag[0])}'`;
     for (let j = 0; j < Math.min(tag.length - 1, 5); j++) {
       const suffix = j === 0 ? '' : String(j);
@@ -372,7 +366,7 @@ function buildPruneCypher(event, { derivedEdges = false } = {}) {
   const list = (values) => `[${values.map(v => `'${esc(v)}'`).join(', ')}]`;
 
   const keep = [];
-  event.tags.forEach((tag, i) => { if (tag[0]) keep.push(tagUuidOf(event, i, tag)); });
+  event.tags.forEach((tag, i) => { if (tag[0]) keep.push(firmwareLock.importTagUuid(event.id, i, tag[0])); });
   const statements = [
     `${node}-[h:HAS_TAG]->(t:NostrEventTag) WHERE NOT t.uuid IN ${list(keep)} ` +
     'WITH n, h, t, COUNT { MATCH (o)-[:HAS_TAG]->(t) WHERE o <> n } AS others ' +
@@ -427,34 +421,21 @@ async function handleEventUpdate(req, res) {
 
     const target = firmwareLock.importEventTarget(strfryEvent);
     if (!target.valid) {
-      return res.status(400).json({ success: false, error: target.error });
+      return res.status(400).json({ success: false, code: 'invalid-event', error: target.error });
     }
 
     if (!firmwareLock.isInstallRequest(req)) {
-      const taPub = readTAPubkeyQuiet();
-      if (!taPub) {
-        return res.status(409).json({
-          success: false,
-          code: 'firmware-check-unavailable',
-          error: 'Could not read the Tapestry Assistant pubkey to verify firmware safety. Nothing changed.',
-        });
+      await firmware.load();
+      const read = async (cypher, params) => (await driver().runCypher(cypher, params, READ_TIMEOUT)) || [];
+      // The delete below takes the tag nodes of the node at `uuid`, so that address is checked beside the event's own,
+      // and so are the other nodes that hold one of them.
+      if (uuid !== target.uuid && firmwareLock.refuseLockedNode(res, uuid)) return;
+      const refusal = await importEventRefusal(strfryEvent, target, { req, read, scanIds: (ids) => strfryScan({ ids }), assistant: readTAPubkeyQuiet() });
+      if (refusal) {
+        return res.status(refusal.status).json({ success: false, code: refusal.code, error: refusal.message });
       }
-      const landing = firmwareLock.eventLandingAddress(strfryEvent, target.pubkey);
-      const underTa = (typeof uuid === 'string' && uuid.includes(`:${taPub}:`))
-        || (target.uuid && target.uuid.includes(`:${taPub}:`))
-        || (landing && landing.includes(`:${taPub}:`));
-      if (underTa || !target.isReplaceable) {
-        await firmware.load();
-        if (firmwareLock.refuseLockedWrite(res, target.uuid, strfryEvent, { req, pubkey: target.pubkey })) return;
-        if (uuid !== target.uuid && firmwareLock.refuseLockedNode(res, uuid, { req })) return;
-        const matchingRows = await driver().runCypher(
-          'MATCH (n:NostrEvent|TapestryNode) WHERE n.id = $eventId OR n.uuid = $eventId RETURN DISTINCT n.uuid AS uuid',
-          { eventId: target.id },
-          READ_TIMEOUT,
-        );
-        const matchedUuids = (matchingRows || []).map((r) => r.uuid).filter(Boolean);
-        if (matchedUuids.length && firmwareLock.refuseLockedAddresses(res, matchedUuids, { req })) return;
-      }
+      const holders = await read(SHARED_TAG_HOLDERS, { uuid });
+      if (firmwareLock.refuseLockedAddresses(res, holders.map((r) => r.uuid))) return;
     }
 
     // A letter one of the instance's own nodes already holds, one older than it, or one its sentIds lists as export

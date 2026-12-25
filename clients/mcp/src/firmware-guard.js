@@ -12,16 +12,16 @@
  * lists or read tool names. Fails closed if a write has no rule, if a required read operation is unavailable or
  * returns an ambiguous or non-boolean answer, or if the deploy-safety status cannot confirm no install is running.
  *
- * Replaceable alone: anything implementing `FIRMWARE_GUARD_METHODS` (`checkWrite`) can swap in.
+ * Replaceable alone: anything implementing `FIRMWARE_GUARD_METHODS` (`checkWrite`, `checkNoFirmwareInstall`) can swap in.
  */
 
-export const FIRMWARE_GUARD_METHODS = Object.freeze(['checkWrite']);
+export const FIRMWARE_GUARD_METHODS = Object.freeze(['checkWrite', 'checkNoFirmwareInstall']);
 /** Upper bound (ms) for each firmware-guard read so a hanging instance refuses promptly instead of waiting 300s. */
 export const FIRMWARE_CHECK_TIMEOUT_MS = 15_000;
 
 /** Every HTTP write operation the guard knows, with the reason for its rule. Unknown writes are refused. */
 export const KNOWN_HTTP_WRITES = Object.freeze({
-  'graph create-concept': 'Creates a new owner concept (eight new nodes) without modifying existing nodes or the installed-firmware record.',
+  'graph create-concept': 'Creates a new owner concept (its eight core nodes and its three property nodes) without modifying existing nodes or the installed-firmware record.',
   'graph create-element': 'Creates a new owner element; inspects set when given to refuse firmware-made sets and the installed-firmware record.',
   'graph add-relationship': 'Adds a link of a declared non-reserved type (instance refuses firmware types regardless of firmware safety); inspects from and to to refuse targeting the installed-firmware record.',
   'graph update-node': 'Inspects node to refuse the installed-firmware record, firmware node renames, structural or set-link firmware nodes, and edits outside an owner section kept beside a firmware element.',
@@ -271,6 +271,27 @@ export function createHttpFirmwareGuard({ client }) {
     return allow();
   }
 
+  function checkInstalledRecordTag(nodeData) {
+    const rels = nodeData && isObject(nodeData.relationships) ? nodeData.relationships : null;
+    const incoming = rels && Array.isArray(rels.in) ? rels.in : null;
+    if (incoming && incoming.some((r) => r && r.type === 'HAS_TAG' && isInstalledFirmwareListNode(r.node))) {
+      return denyInstalledList();
+    }
+    const labels = nodeData && isObject(nodeData.node) && Array.isArray(nodeData.node.labels)
+      ? nodeData.node.labels
+      : [];
+    if (labels.includes('NostrEventTag')) {
+      const moreIn = rels && isObject(rels.more) && rels.more.in === true;
+      if (!incoming || moreIn) {
+        return deny(
+          'firmware-check-unavailable',
+          'Cannot check firmware lock: tag node owner could not be verified. Nothing changed.',
+        );
+      }
+    }
+    return null;
+  }
+
   async function checkAddRelationship(inputs, operations) {
     if (!inputs) return allow();
     for (const endKey of [inputs.from, inputs.to]) {
@@ -281,6 +302,8 @@ export function createHttpFirmwareGuard({ client }) {
         return res.refusal;
       }
       if (isInstalledFirmwareListNode(res.data.node)) return denyInstalledList();
+      const tagRefusal = checkInstalledRecordTag(res.data);
+      if (tagRefusal) return tagRefusal;
     }
     return allow();
   }
@@ -328,8 +351,25 @@ export function createHttpFirmwareGuard({ client }) {
         'Could not inspect all owning concepts for this property; refused over HTTP. Nothing changed.',
       );
     }
-    const owningConcepts = (Array.isArray(nodeData.partOf) ? nodeData.partOf : [])
-      .filter((p) => p && typeof p.concept === 'string' && (p.as === 'property' || p.as === 'primaryProperty'));
+    const rawPartOf = Array.isArray(nodeData.partOf) ? nodeData.partOf : [];
+    const owningConcepts = [];
+    for (const p of rawPartOf) {
+      if (!isObject(p) || typeof p.concept !== 'string' || !p.concept || typeof p.as !== 'string' || !p.as) {
+        return deny(
+          'firmware-check-unavailable',
+          'Cannot check firmware lock: property ownership entry has an unfamiliar shape. Nothing changed.',
+        );
+      }
+      if (p.as === 'property' || p.as === 'primaryProperty') {
+        owningConcepts.push(p);
+      }
+    }
+    if (owningConcepts.length === 0) {
+      return deny(
+        'firmware-check-unavailable',
+        'Cannot check firmware lock: owning concept for this property is unknown. Nothing changed.',
+      );
+    }
     for (const p of owningConcepts) {
       const cRes = await inspectConcept(operations, p.concept);
       if (!cRes.ok) {
@@ -565,6 +605,7 @@ export function createHttpFirmwareGuard({ client }) {
   }
 
   return {
+    checkNoFirmwareInstall,
     async checkWrite({ op, inputs, operations }) {
       const full = op ? `${op.group} ${op.name}` : '';
       const handler = Object.prototype.hasOwnProperty.call(handlers, full) ? handlers[full] : null;

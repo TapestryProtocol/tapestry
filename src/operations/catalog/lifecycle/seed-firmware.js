@@ -184,9 +184,10 @@ module.exports = {
         const planned = S.plan(target, state, { take: inputs.take, takeRelationships: inputs.takeRelationships, takeAll: inputs.takeAll === true });
         return { p: planned, wrote: planned.writes ? await S.apply(tx, target, state, planned, { caller, at }) : null };
       });
-      const cacheOutOfDate = wrote ? await S.refreshCache(wrote.written) : 0;
-      // The rules run in the order of the rulebook just written, so the reader loads again first (ADR 0111 Decision 2).
+      // The reader loads again right after the commit: from here on every call reads the list just written, also when a
+      // step below throws, and the rules run in the order of the rulebook just written (ADR 0111 Decision 2).
       await reloadReader(graph);
+      const cacheOutOfDate = wrote ? await S.refreshCache(wrote.written) : 0;
       const rulesCheck = await S.rulesCheck(target);
       const entries = [...p.nodes, ...p.notInSource];
       const counts = Object.fromEntries(OUTCOMES.map((o) => [o, entries.filter((e) => e.outcome === o).length]));

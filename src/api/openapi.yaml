@@ -1227,6 +1227,10 @@ paths:
                 json:
                   type: object
       responses:
+        '400':
+          description: >-
+            `concept` or `name` is missing, or the slug in `json` is a list or an object; nothing was signed, published
+            or written
         '401':
           description: Not signed in
         '403':
@@ -1745,12 +1749,18 @@ paths:
                   type: boolean
                   description: Delete the b tag for this target
       responses:
+        '400':
+          description: >-
+            `uuid` or `target` is missing, or `marker` is reserved. With `code` `invalid-event`, the event would have no
+            d tag or a tag value that isn't text; nothing was signed, published or written
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not the owner
         '409':
-          description: Refused by the firmware lock (firmware-node, firmware-record, or firmware-unlisted)
+          description: >-
+            Refused by the firmware lock (`firmware-node`, `firmware-record`, `firmware-link` or `firmware-unlisted`),
+            for the node or for a link its tags would make; nothing was signed, published or written
         '200':
           description: b tag set or removed
           content:
@@ -3758,7 +3768,9 @@ paths:
         403 for any other signed-in person. A letter that one of the instance's own nodes already holds, one older than
         it, or one `export nostr` sent for it is turned away, so it never comes back over the node (ADR
         graph-operations-first-slice/0034 Decision 10): the answer is 200 with `success` and `unchanged` true and the
-        `reason` in words, and nothing changes.
+        `reason` in words, and nothing changes. The event is checked as the zip import checks it: 400 when a tag value or
+        the content isn't text, and 409 when the event would change a node, tag or link the firmware lock holds, or
+        deletes one (ADR firmware-safety-switch/0006 Decision 2).
       requestBody:
         required: true
         content:
@@ -3775,8 +3787,10 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '400':
+          description: The event can't be imported, for example because a tag value isn't text; `code` is `invalid-event`
         '409':
-          description: Refused by the firmware safety lock (`firmware-node`, `firmware-record`, `firmware-unlisted`, or `firmware-check-unavailable`)
+          description: Refused by the firmware safety lock (`firmware-node`, `firmware-record`, `firmware-link`, `firmware-unlisted`, or `firmware-check-unavailable`)
         '200':
           description: Event updated, or turned away unchanged
           content:
@@ -3933,6 +3947,10 @@ paths:
                   type: object
                   description: Nostr event object
       responses:
+        '400':
+          description: >-
+            No event, an unknown signAs, a client's event that isn't validly signed, or an assistant's deletion that
+            names an event in another form than an id or an address
         '403':
           description: signAs "assistant" from anyone but the owner or a direct-local caller, or a kind 0 signed as the assistant
         '409':
@@ -5468,6 +5486,14 @@ paths:
                     type: integer
                   refused:
                     type: array
+                    description: What a firmware lock refused, a node, link or label an entry, with `phase`, `slug`, `code` and `reason`
+                    items:
+                      type: object
+                  skippedRelationships:
+                    type: array
+                    description: >-
+                      Relationships that were left out for a reason other than a lock's refusal, each with `reason` and
+                      the word's `slug`, and with `from`, `to` and `type` where the zip gives them as text
                     items:
                       type: object
                   total:

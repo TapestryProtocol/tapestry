@@ -22,6 +22,8 @@
  *   CJ8        refusals; an admin reads what the owner reads; the point of view decides nothing
  *   CJ9  [AC7] it only reads, the store included; the declared result; the command; the catalog; no hex key
  *   CJ10 [AC2] fields when the property tree is too large to count in: held null (added at the review, finding 1)
+ *   CJ11       the Overview's mark for each concept beside graph check-concept's own result (graph-health-overview #1, its
+ *              ADR 0001 Amendment 1, added at that story's review)
  *
  * EXPECTED NOW (pre-implementation): CJ1 to CJ9 FAIL. There is no operation graph check-json-schemas, so its route
  * answers 404. Each test first runs its guards on the seed, which today's reads answer.
@@ -278,6 +280,22 @@ test('CJ10 [AC2]: over 1,000 property nodes, fields still says how many the JSON
     const { propertyTreeMatch, fields } = judge(primaries, nodes);
     assert(same([propertyTreeMatch.cause, fields], [cause, want]), `${primaries} primary, ${nodes} nodes: want ${show([cause, want])}; got ${show([propertyTreeMatch.cause, fields])}`);
   }
+});
+
+test('CJ11 [graph-health-overview #1, AC3]: over each concept alone, the Overview\'s mark is the one graph check-concept gives its JSON Schema and property tree, but where a JSON Schema is missing from the store (torn), has no jsonSchema (lone) or doesn\'t compile (wrong): there the Overview says fails and check-concept unchecked; a concept with no JSON Schema gives no mark', () => {
+  const { auditOf } = require('../../../src/lib/explorerJsonSchemas');
+  const { WORDS } = require('../../../src/lib/explorerWords');
+  const differ = [];
+  const seen = new Set();
+  for (const id of CONCEPTS) {
+    const { mark } = auditOf([conceptOf(id)], WORDS);
+    const { outcome } = guard(`concept-${id}`).propertyTree;
+    if (!conceptOf(id).schemas.length) { assert(mark === null, `${id} has no JSON Schema, so no mark; got ${show(mark)}`); continue; }
+    seen.add(outcome);
+    if (mark !== outcome) differ.push([id, mark, outcome]);
+  }
+  assert(same(sorted([...seen]), ['fails', 'passes', 'unchecked']), 'guard: the seed has each outcome');
+  assert(same(differ.sort(), ['lone', 'torn', 'wrong'].map((id) => [id, 'fails', 'unchecked'])), `ADR graph-health-overview/0001 Amendment 1; got ${show(differ)}`);
 });
 
 module.exports = { run };
