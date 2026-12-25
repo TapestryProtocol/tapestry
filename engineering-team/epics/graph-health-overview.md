@@ -16,10 +16,10 @@ A problem that shows only on a sub-tab is seen only by someone who opens that su
 
 ## Stories
 
-In the owner's order. Stories 2 and 3 are not written yet.
+In the owner's order. Story 3 is not written yet.
 
 1. `stories/graph-health-overview/1-json-schemas-on-the-overview.md`: the JSON Schemas result on the Overview. *(Done)*
-2. Node Status. It needs its own design first: a graph can hold nearly 30,000 nodes, so what is checked for all of them, and what on request, is to be settled with the owner.
+2. `stories/graph-health-overview/2-node-status.md`: Node Status, from the owner's mockup. Every check runs when the page opens, apart from whether a word is ready to be reduced.
 3. Node Status's summary on the Overview, with the overall line.
 
 ## Key facts / guardrails

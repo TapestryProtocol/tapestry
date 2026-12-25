@@ -1820,6 +1820,31 @@ test('CL50: a delete blocked by Atoms reads CH369: setBlockedLines with the set\
   assert(wrong.length === 0, `CL50 (${ADR_ATOMS} Decisions 5 and 9, CH369): ${wrong.join('; ')}`);
 });
 
+test('CL51: sectionEdit gives the installed-firmware record its own reason (never CH337) with no edit control in safety on and off, and leaves other firmware nodes unchanged', () => {
+  const m = lib('CL51');
+  const sectionEdit = fn(m, 'sectionEdit', 'CL51', 'ADR firmware-safety-switch/0005');
+  const { WORDS } = wordsModule();
+  const RECORD_WHY = 'This node is the record of the firmware installed here. It changes only when firmware is installed.';
+  const flatText = (x) => (Array.isArray(x) ? x.map((p) => (p && typeof p === 'object' ? p.text : String(p))).join('') : String(x || ''));
+  const base = {
+    node: { tapestryKey: 'tk-rec', name: 'installed firmware', address: '39999:aa:plain', author: 'aa'.repeat(32), own: true },
+    concept: { tapestryKey: 'tk-dog', name: 'dog', key: 'dog' },
+    keptIn: 'beside', whose: 'firmware', section: null,
+  };
+  for (const [label, ans, locked] of [
+    ['safety on (fields firmware-node, installedRecord true)', { ...base, installedRecord: true, fields: 'firmware-node', rename: 'firmware-node' }, true],
+    ['safety off (fields firmware-record, installedRecord true)', { ...base, installedRecord: true, fields: 'firmware-record', rename: 'firmware-record' }, false],
+    ['safety off (fields firmware-record alone)', { ...base, fields: 'firmware-record', rename: 'firmware-record' }, false],
+  ]) {
+    const got = sectionEdit(ans, WORDS, locked);
+    assert(got && got.control === false && flatText(got.why) === RECORD_WHY,
+      `CL51 (${label}): want control=false and why=${show(RECORD_WHY)}; got ${show(got)}`);
+  }
+  const otherFw = sectionEdit({ ...base, node: { ...base.node, name: 'Rover' }, installedRecord: false, fields: 'firmware-node', rename: 'firmware-node' }, WORDS, true);
+  assert(otherFw && otherFw.control === false && flatText(otherFw.why) !== RECORD_WHY && /firmware safety/i.test(flatText(otherFw.why)),
+    `CL51 (other firmware node): must keep CH337; got ${show(otherFw)}`);
+});
+
 // ── runner ──
 async function run() {
   let pass = 0;

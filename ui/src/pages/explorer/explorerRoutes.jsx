@@ -17,7 +17,7 @@ import WordGraphical from './WordGraphical';
 import WordRelationships from './WordRelationships';
 import NodesPage from './NodesPage';
 import PicturePage from './PicturePage';
-import HealthAuditPage, { HealthAuditJsonSchemas, HealthAuditOverviewTab, HealthAuditPart, HealthAuditToOverview } from './HealthAuditPage';
+import HealthAuditPage, { HealthAuditJsonSchemas, HealthAuditNodeStatus, HealthAuditOverviewTab, HealthAuditPart, HealthAuditToOverview } from './HealthAuditPage';
 import RelationshipPage from './RelationshipPage';
 import SearchResultsPage from './SearchResultsPage';
 
@@ -105,7 +105,7 @@ const explorerRoutes = [
     element: <HealthAuditPage />,
     children: [
       { index: true, element: <HealthAuditOverviewTab /> },
-      { path: 'node-status', element: <HealthAuditPart part="node-status" /> },
+      { path: 'node-status', element: <HealthAuditNodeStatus /> },
       { path: 'json-schemas', element: <HealthAuditJsonSchemas /> },
       { path: 'node-reduction', element: <HealthAuditPart part="node-reduction" /> },
       { path: '*', element: <HealthAuditToOverview /> },
