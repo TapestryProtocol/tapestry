@@ -1,7 +1,7 @@
 'use strict';
 /**
- * POST /api/normalize/create-property hangs a property under its concept's primary property, never on its JSON schema
- * node, and POST /api/normalize/enumerate is closed (410) — run by test/operations.test.js.
+ * Today's POST /api/normalize/enumerate and POST /api/normalize/create-property hang a property under its concept's
+ * primary property, never on its JSON schema node — run by test/operations.test.js.
  *   Story: engineering-team/stories/graph-operations-first-slice/45-property-has-one-parent.md (AC6, AC7)
  *   ADR:   engineering-team/decisions/graph-operations-first-slice/0045-property-has-one-parent.md (Decisions 11, 12)
  *   Plan:  engineering-team/stories/graph-operations-first-slice/45-property-has-one-parent.test-plan.md
@@ -16,9 +16,12 @@
  * it, with no event), robot (its schema and primary property), project (the source concept, with its superset), and
  * kiosk (a schema, no primary property).
  *
- *   OR1 [AC6] enumerate on a property under its primary property: 410 naming graph enumerate, and nothing written
- *   OR2 [AC6] enumerate with createProperty: the same
- *   OR3 [AC6] enumerate with createProperty on a concept with no primary property: the same
+ *   OR1 [AC6] enumerate on a property under its primary property: the ENUMERATES and its event, as today, and no
+ *       IS_A_PROPERTY_OF to a JSON schema node written or signed; schemaWired is false
+ *   OR2 [AC6] enumerate with createProperty: the new property's address comes from grok bot's primary property, it is
+ *       hung under that, never on the schema, and no relationship event is signed for that link
+ *   OR3 [AC6] enumerate with createProperty on a concept with no primary property: refused, naming the concept and
+ *       POST /api/normalize/skeleton, before anything is signed or written
  *   OR4 [AC7] create-property with no parent: hung under the primary property, its address from it, never on the
  *       schema; the answer's target is the primary property
  *   OR5 [AC7] create-property with a parent: its address from that parent
@@ -29,7 +32,7 @@
  *   OR8 [AC7] create-property of a name that slugs like a property already under the parent (first-name beside
  *       first_name, which graph add-property made with no event): refused, naming the node that holds the address,
  *       before anything is signed or written, so that node's tags and JSON stay as they are
- *   OR9 [AC6] enumerate with createProperty of the same name: 410, and nothing written
+ *   OR9 [AC6] enumerate with createProperty of the same name: refused the same way
  */
 
 const fs = require('fs');
@@ -40,7 +43,7 @@ const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 
 const { ROOT, assert, show } = S;
-const { test, run } = S.makeSuite('operations: create-property hangs a property under its primary property, and the old enumerate route is closed');
+const { test, run } = S.makeSuite('operations: the old enumerate and create-property routes hang a property under its primary property');
 
 const CHILD = path.join(ROOT, 'test/helpers/saveSchemaChild.js');
 const MEMBER = 'IS_A_PROPERTY_OF';
@@ -134,25 +137,34 @@ const relationshipEvents = (out, type) => out.published.filter((e) => tagOf(e, '
 const propertyEvents = (out) => out.published.filter((e) => tagOf(e, 'z') === U.property);
 const said = (x) => show(x).slice(0, 700);
 
-test('OR1 [AC6, Decision 11]: POST /api/normalize/enumerate is closed (410) naming graph enumerate and writes nothing', () => {
+test('OR1 [AC6, Decision 11]: enumerate on a property under its primary property hangs nothing on the JSON schema', () => {
   const out = child([{ route: ENUMERATE, body: { enumeratingConcept: 'project', property: 'project', targetConcept: 'grok bot' } }]);
   const res = out.results[0];
-  assert(res.statusCode === 410 && res.body && res.body.success === false && /graph enumerate/i.test(res.body.error || ''), `closed 410 naming graph enumerate; got ${said(res)}`);
-  assert(out.published.length === 0 && out.writes.length === 0, `nothing signed, nothing written; got ${said({ published: out.published.length, writes: out.writes.length })}`);
+  assert(res.statusCode === 200 && res.body.success === true, `the link is made; got ${said(res)}`);
+  assert(relationshipEvents(out, 'ENUMERATES').length === 1 && out.writes.some((w) => w.cypher.includes('ENUMERATES') && valuesOf(w).includes(U.projectSuperset) && valuesOf(w).includes(U.project)),
+    `the ENUMERATES from project's superset to project, and its event, as today (D15); got events ${said(out.published.map((e) => tagOf(e, 'relationshipType')))}`);
+  assert(onASchema(out).length === 0, `no IS_A_PROPERTY_OF to a JSON schema node is written; got ${said(onASchema(out))}`);
+  assert(relationshipEvents(out, MEMBER).length === 0, `no relationship event is signed for IS_A_PROPERTY_OF; got ${said(relationshipEvents(out, MEMBER).map((e) => e.tags))}`);
+  assert(res.body.schemaWired === false, `schemaWired stays in the answer, false; got ${show(res.body.schemaWired)}`);
 });
 
-test('OR2 [AC6, Decision 11]: enumerate with createProperty is closed (410) and writes nothing', () => {
+test('OR2 [AC6, Decision 11]: enumerate with createProperty hangs the new property under the target\'s primary property, its address from it', () => {
   const out = child([{ route: ENUMERATE, body: { enumeratingConcept: 'project', property: 'sponsor', targetConcept: 'grok bot', createProperty: true } }]);
   const res = out.results[0];
-  assert(res.statusCode === 410 && res.body && res.body.success === false && /graph enumerate/i.test(res.body.error || ''), `closed 410 naming graph enumerate; got ${said(res)}`);
-  assert(out.published.length === 0 && out.writes.length === 0, `nothing signed, nothing written; got ${said({ published: out.published.length, writes: out.writes.length })}`);
+  assert(res.statusCode === 200 && res.body.success === true, `the property is made and linked; got ${said(res)}`);
+  const want = `39999:${TA}:${childD('sponsor', U.grokPP)}`;
+  const made = propertyEvents(out);
+  assert(made.length === 1 && tagOf(made[0], 'd') === want.split(':')[2], `the new property's d-tag comes from grok bot's primary property (${want.split(':')[2]}); got ${said(made.map((e) => tagOf(e, 'd')))}`);
+  assert(res.body.property && res.body.property.uuid === want, `the answer names the new property at that address; got ${said(res.body.property)}`);
+  assert(hangs(out, want, U.grokPP).length >= 1, `it is hung under grok bot's primary property; got writes ${said(out.writes.filter((w) => w.cypher.includes(MEMBER)))}`);
+  assert(onASchema(out).length === 0 && relationshipEvents(out, MEMBER).length === 0, `never on a schema node, and no relationship event for the link; got ${said({ writes: onASchema(out), events: relationshipEvents(out, MEMBER).length })}`);
 });
 
-test('OR3 [AC6, Decision 11]: enumerate with createProperty on a concept with no primary property is closed (410) and writes nothing', () => {
+test('OR3 [AC6, Decision 11]: enumerate with createProperty on a concept with no primary property is refused before anything is signed', () => {
   const out = child([{ route: ENUMERATE, body: { enumeratingConcept: 'project', property: 'stall', targetConcept: 'kiosk', createProperty: true } }]);
   const res = out.results[0];
-  assert(res.statusCode === 410 && res.body && res.body.success === false && /graph enumerate/i.test(res.body.error || ''), `closed 410 naming graph enumerate; got ${said(res)}`);
-  assert(out.published.length === 0 && out.writes.length === 0, `nothing signed, nothing written; got ${said({ published: out.published.length, writes: out.writes.length })}`);
+  assert(res.body && res.body.success === false && /kiosk/.test(res.body.error) && /normalize\/skeleton/.test(res.body.error), `refused, naming kiosk and POST /api/normalize/skeleton; got ${said(res)}`);
+  assert(out.published.length === 0 && out.writes.length === 0, `nothing signed, nothing written; got ${said({ published: out.published.length, writes: out.writes.map((w) => w.cypher.slice(0, 80)) })}`);
 });
 
 test('OR4 [AC7, Decision 12]: create-property with no parent hangs the property under the primary property, its address from it', () => {
@@ -196,11 +208,11 @@ test('OR8 [AC7, Amendment 2]: create-property of a name that slugs like a proper
   assert(out.published.length === 0 && out.writes.length === 0, `nothing signed, nothing written, so first_name's tags and JSON stay as they are; got ${said({ published: out.published.length, writes: out.writes.map((w) => w.cypher.slice(0, 80)) })}`);
 });
 
-test('OR9 [AC6, Amendment 2]: enumerate with createProperty of a clashing name is closed (410) and writes nothing', () => {
+test('OR9 [AC6, Amendment 2]: enumerate with createProperty of that name is refused the same way, before anything is signed', () => {
   const out = child([{ route: ENUMERATE, body: { enumeratingConcept: 'project', property: 'first-name', targetConcept: 'grok bot', createProperty: true } }]);
   const res = out.results[0];
-  assert(res.statusCode === 410 && res.body && res.body.success === false && /graph enumerate/i.test(res.body.error || ''), `closed 410 naming graph enumerate; got ${said(res)}`);
-  assert(out.published.length === 0 && out.writes.length === 0, `nothing signed, nothing written; got ${said({ published: out.published.length, writes: out.writes.length })}`);
+  assert(res.body && res.body.success === false && res.body.error.includes(U.firstName) && /first_name/.test(res.body.error), `refused, naming the node that holds the address; got ${said(res)}`);
+  assert(out.published.length === 0 && out.writes.length === 0, `nothing signed, nothing written; got ${said({ published: out.published.length, writes: out.writes.map((w) => w.cypher.slice(0, 80)) })}`);
 });
 
 module.exports = { run };

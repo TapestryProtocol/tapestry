@@ -1465,42 +1465,141 @@ paths:
   /api/normalize/link-concepts:
     post:
       tags: [Normalize]
-      summary: Closed. Use graph link-set instead
+      summary: Create IS_A_SUPERSET_OF between concepts
       description: >-
-        Closed (410): this route is retired and writes nothing. Use `graph link-set` instead.
+        Open for now, to be closed: use `graph link-set`. Links the child concept's superset under the parent's.
         The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
         403 for any other signed-in person.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [parent, child]
+              properties:
+                parent:
+                  type: string
+                  description: Name of the parent concept
+                child:
+                  type: string
+                  description: Name of the concept to link under it
       responses:
+        '400':
+          description: >-
+            `parent` or `child` is missing. With `code` `invalid-event`, a superset has no address; nothing was signed,
+            published or written
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not the owner
-        '410':
-          description: Route is closed. Use graph link-set instead. Nothing changes.
+        '409':
+          description: Refused by the firmware lock (firmware-link, firmware-node, firmware-record, or firmware-unlisted)
+        '200':
+          description: >-
+            Concepts linked. success is false, with an error, when a concept isn't found or has no superset, or the link is there already
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  error:
+                    type: string
+                  parent:
+                    type: object
+                    properties:
+                      concept:
+                        type: string
+                      supersetUuid:
+                        type: string
+                  child:
+                    type: object
+                    properties:
+                      concept:
+                        type: string
+                      supersetUuid:
+                        type: string
 
   /api/normalize/enumerate:
     post:
       tags: [Normalize]
-      summary: Closed. Use graph enumerate instead
+      summary: Create ENUMERATES relationship
       description: >-
-        Closed (410): this route is retired and writes nothing. Use `graph enumerate` instead.
+        Open for now, to be closed: use `graph enumerate`. Links the enumerating concept's superset to the property, and
+        makes the property first when `createProperty` is true and none has the name.
         The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
         403 for any other signed-in person.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enumeratingConcept, property, targetConcept]
+              properties:
+                enumeratingConcept:
+                  type: string
+                  description: Name of the concept whose elements are the allowed values
+                property:
+                  type: string
+                  description: Name of the property
+                targetConcept:
+                  type: string
+                  description: Name of the concept a new property goes in
+                propertyType:
+                  type: string
+                  default: string
+                  description: Type of a new property
+                createProperty:
+                  type: boolean
+                  description: Make the property when none has the name
       responses:
+        '400':
+          description: >-
+            `enumeratingConcept`, `property` or `targetConcept` is missing. With `code` `invalid-event`, a node has no
+            address or a value isn't text; nothing was signed, published or written
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not the owner
-        '410':
-          description: Route is closed. Use graph enumerate instead. Nothing changes.
+        '409':
+          description: Refused by the firmware lock (firmware-node, firmware-concept, firmware-record, or firmware-unlisted)
+        '200':
+          description: >-
+            Enumeration created. success is false, with an error, when a concept or the property isn't found, a new
+            property's address is taken, or the link is there already
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  error:
+                    type: string
+                  enumerating:
+                    type: object
+                    properties:
+                      concept:
+                        type: string
+                      supersetUuid:
+                        type: string
+                  property:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                      uuid:
+                        type: string
+                  schemaWired:
+                    type: boolean
+                    description: Always false
 
   /api/normalize/set-slug:
     post:
@@ -1671,22 +1770,45 @@ paths:
   /api/normalize/set-json-tag:
     post:
       tags: [Normalize]
-      summary: Closed. Use graph update-node instead
+      summary: Set or update any node's json tag
       description: >-
-        Closed (410): this route is retired and writes nothing. Use `graph update-node` instead.
+        Open for now, to be closed: use `graph update-node`.
         The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
         403 for any other signed-in person.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [uuid]
+              properties:
+                uuid:
+                  type: string
+                json:
+                  description: The new JSON, an object or its text. Required unless `remove` is true
+                  oneOf:
+                    - type: object
+                    - type: string
+                remove:
+                  type: boolean
+                  description: Take the json tag out
       responses:
+        '400':
+          description: >-
+            `uuid` is missing, or both `json` and `remove` are
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not the owner
-        '410':
-          description: Route is closed. Use graph update-node instead. Nothing changes.
+        '409':
+          description: Refused by the firmware lock (firmware-node, firmware-record, or firmware-unlisted)
+        '200':
+          description: JSON tag set
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/SuccessResponse'
 
   /api/normalize/set-b-tag:
     post:

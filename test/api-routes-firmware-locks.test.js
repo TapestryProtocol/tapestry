@@ -2,7 +2,7 @@
 /**
  * Firmware safety locks on write routes outside the operations list:
  *   - POST /api/normalize/save-element-json
- *   - POST /api/normalize/set-json-tag (closed 410)
+ *   - POST /api/normalize/set-json-tag
  *   - POST /api/tapestry-key/:key (closed 410)
  *   - POST /api/normalize/set-b-tag
  *   - POST /api/normalize/set-slug (closed 410)
@@ -19,7 +19,8 @@
  *   RL1  POST /api/normalize/save-element-json: firmware node follows safety switch (409 on, 200 off);
  *        installed-firmware record stays locked with safety on (firmware-node) and off (firmware-record);
  *        ordinary node writes cleanly in both modes; stored JSON stays unchanged on every refusal.
- *   RL2  POST /api/normalize/set-json-tag: closed (410) naming graph update-node, writing nothing.
+ *   RL2  POST /api/normalize/set-json-tag: same matrix for firmware node, installed-firmware record,
+ *        and ordinary node, with stored JSON unchanged on every refusal.
  *   RL3  POST /api/tapestry-key/:key: closed (410) naming graph update-node and cache derive, writing nothing.
  *   RL4  POST /api/normalize/set-b-tag: same matrix for firmware node, installed-firmware record,
  *        and ordinary node, with tags and stored JSON unchanged on every refusal.
@@ -28,13 +29,13 @@
  *        (409 on, 200 off); ordinary concept schema writes cleanly in both modes; schema JSON unchanged on refusal.
  *   RL7  ADR 0005 names these routes, and says which read the firmware lock and which are closed.
  *   RL8  The address a write lands on is checked as well as the node it names.
- *   RL9  Firmware and no installed list: a node under the owner's Assistant is refused on the three open routes, and
- *        the three closed ones answer 410.
+ *   RL9  Firmware and no installed list: a node under the owner's Assistant is refused on the four open routes, and
+ *        the two closed ones answer 410.
  *   RL10 The two closed routes that find nodes by tapestryKey or concept name answer 410 when several match.
  *   RL11 Removing a b tag, an installed list that can't be read, and a firmware schema on an ordinary header.
  *   RL12 The sharing routes: concept headers only, by their first d tag.
- *   RL13 Firmware and no installed list: another author's node on the three open routes, by where the write lands,
- *        and a node whose address names no author. set-b-tag takes only a node with a d tag. The three closed routes
+ *   RL13 Firmware and no installed list: another author's node on the four open routes, by where the write lands,
+ *        and a node whose address names no author. set-b-tag takes only a node with a d tag. The two closed routes
  *        answer 410 for the same nodes.
  *   RL14 Firmware and no installed list: the sharing routes take a concept header and refuse every other node.
  *   RL15 set-b-tag signs only an event the graph import takes: one with a d tag and only text in its tags.
@@ -981,16 +982,48 @@ test('RL1: POST /api/normalize/save-element-json locks firmware nodes by switch,
   }
 });
 
-test('RL2: POST /api/normalize/set-json-tag is closed (410) naming graph update-node and writes nothing', () => {
+test('RL2: POST /api/normalize/set-json-tag locks firmware nodes by switch, keeps the installed-firmware record locked in both modes, and allows ordinary nodes', () => {
   const payload = { word: { slug: 'edited', name: 'Edited', wordTypes: ['word'] } };
+
+  assertFirmwareRefused(runCase({
+    route: '/api/normalize/set-json-tag',
+    safetyOn: true,
+    body: { uuid: 'fwElemUuid', json: payload },
+    watchUuid: 'fwElemUuid',
+  }), 'set-json-tag firmware safety=on');
+
+  const fwOff = runCase({
+    route: '/api/normalize/set-json-tag',
+    safetyOn: false,
+    body: { uuid: 'fwElemUuid', json: payload },
+    watchUuid: 'fwElemUuid',
+  });
+  assertAllowed(fwOff, 'set-json-tag firmware safety=off');
+  assert(fwOff.after.jsonTag !== fwOff.before.jsonTag, 'set-json-tag updated firmware node json tag when safety is off');
+
+  assertRecordRefused(runCase({
+    route: '/api/normalize/set-json-tag',
+    safetyOn: true,
+    body: { uuid: 'recordUuid', json: payload },
+    watchUuid: 'recordUuid',
+  }), true, 'set-json-tag record safety=on');
+
+  assertRecordRefused(runCase({
+    route: '/api/normalize/set-json-tag',
+    safetyOn: false,
+    body: { uuid: 'recordUuid', remove: true },
+    watchUuid: 'recordUuid',
+  }), false, 'set-json-tag record remove safety=off');
+
   for (const safetyOn of [true, false]) {
-    for (const uuid of ['fwElemUuid', 'recordUuid', 'ordElemUuid']) {
-      const r = runCase({ route: '/api/normalize/set-json-tag', safetyOn, body: { uuid, json: payload }, watchUuid: uuid });
-      assert(r.status === 410 && r.body && r.body.success === false && /graph update-node/i.test(String(r.body.error || '')),
-        `set-json-tag ${uuid} safety=${safetyOn}: expected 410 naming graph update-node; got ${r.status} ${show(r.body)}`);
-      assert(r.writes === 0 && r.published === 0 && show(r.before) === show(r.after),
-        `set-json-tag ${uuid} safety=${safetyOn}: must write nothing`);
-    }
+    const ord = runCase({
+      route: '/api/normalize/set-json-tag',
+      safetyOn,
+      body: { uuid: 'ordElemUuid', json: payload },
+      watchUuid: 'ordElemUuid',
+    });
+    assertAllowed(ord, `set-json-tag ordinary safety=${safetyOn}`);
+    assert(ord.after.jsonTag !== ord.before.jsonTag, `set-json-tag updated ordinary node json tag (safety=${safetyOn})`);
   }
 });
 
@@ -1129,11 +1162,12 @@ test('RL8: landing-address lock refuses writes to another author\'s node that wo
   assertRecordRefused(runCase({ route: '/api/normalize/save-element-json', safetyOn: false, body: { uuid: 'foreignRecordUuid', json: payload }, watchUuid: 'recordUuid' }), false, 'save-element-json foreign->record safety=off');
   assertAllowed(runCase({ route: '/api/normalize/save-element-json', safetyOn: true, body: { uuid: 'foreignOrdElemUuid', json: payload } }), 'save-element-json foreign->ordinary safety=on');
 
-  // 2. set-json-tag (closed 410)
-  for (const uuid of ['foreignFwElemUuid', 'foreignRecordUuid', 'foreignOrdElemUuid']) {
-    const r = runCase({ route: '/api/normalize/set-json-tag', safetyOn: true, body: { uuid, json: payload } });
-    assert(r.status === 410 && r.writes === 0 && r.published === 0, `set-json-tag ${uuid} must answer 410 and write nothing`);
-  }
+  // 2. set-json-tag
+  assertFirmwareRefused(runCase({ route: '/api/normalize/set-json-tag', safetyOn: true, body: { uuid: 'foreignFwElemUuid', json: payload }, watchUuid: 'fwElemUuid' }), 'set-json-tag foreign->fw safety=on');
+  assertAllowed(runCase({ route: '/api/normalize/set-json-tag', safetyOn: false, body: { uuid: 'foreignFwElemUuid', json: payload }, watchUuid: 'fwElemUuid' }), 'set-json-tag foreign->fw safety=off');
+  assertRecordRefused(runCase({ route: '/api/normalize/set-json-tag', safetyOn: true, body: { uuid: 'foreignRecordUuid', json: payload }, watchUuid: 'recordUuid' }), true, 'set-json-tag foreign->record safety=on');
+  assertRecordRefused(runCase({ route: '/api/normalize/set-json-tag', safetyOn: false, body: { uuid: 'foreignRecordUuid', json: payload }, watchUuid: 'recordUuid' }), false, 'set-json-tag foreign->record safety=off');
+  assertAllowed(runCase({ route: '/api/normalize/set-json-tag', safetyOn: true, body: { uuid: 'foreignOrdElemUuid', json: payload } }), 'set-json-tag foreign->ordinary safety=on');
 
   // 3. set-b-tag
   assertFirmwareRefused(runCase({ route: '/api/normalize/set-b-tag', safetyOn: true, body: { uuid: 'foreignFwElemUuid', target }, watchUuid: 'fwElemUuid' }), 'set-b-tag foreign->fw safety=on');
@@ -1158,9 +1192,10 @@ test('RL8: landing-address lock refuses writes to another author\'s node that wo
   // The named node is checked as well as the landing address: a firmware node whose event has an ordinary d-tag is refused.
   assertFirmwareRefused(runCase({ route: '/api/normalize/save-element-json', safetyOn: true, body: { uuid: 'fwDiffDTagUuid', json: payload }, watchUuid: 'fwDiffDTagUuid' }), 'save-element-json named fw with ordinary d-tag safety=on');
 
-  // Kind-39998 headers: active save-element-json and set-b-tag must preserve kind 39998 when computing landing address.
+  // Kind-39998 headers: save-element-json, set-json-tag, and set-b-tag must preserve kind 39998 when computing landing address.
   for (const [label, route, extra] of [
     ['save-element-json', '/api/normalize/save-element-json', { json: payload }],
+    ['set-json-tag', '/api/normalize/set-json-tag', { json: payload }],
     ['set-b-tag', '/api/normalize/set-b-tag', { target }],
   ]) {
     assertFirmwareRefused(
@@ -1176,18 +1211,14 @@ test('RL8: landing-address lock refuses writes to another author\'s node that wo
       `${label} foreign kind-39998->ordinary safety=on`,
     );
   }
-  for (const uuid of ['foreignWordHeaderUuid', 'foreignOrdHeaderUuid']) {
-    const r = runCase({ route: '/api/normalize/set-json-tag', safetyOn: true, body: { uuid, json: payload } });
-    assert(r.status === 410 && r.writes === 0 && r.published === 0 && r.signings === 0,
-      `set-json-tag kind-39998 ${uuid} must answer 410 and sign/publish/write nothing`);
-  }
 });
 
-test('RL9: with firmware and no installed list, the three open routes refuse a node under the owner\'s Assistant with firmware-unlisted naming the migration (safety on and off), the three closed ones answer 410, and ElementDetail.jsx displays data.error', () => {
+test('RL9: with firmware and no installed list, the four open routes refuse a node under the owner\'s Assistant with firmware-unlisted naming the migration (safety on and off), the two closed ones answer 410, and ElementDetail.jsx displays data.error', () => {
   const payload = { word: { slug: 'edited', name: 'Edited', wordTypes: ['word'] } };
   const target = '39999:' + 'bb'.repeat(32) + ':t';
   const activeCases = [
     { label: 'save-element-json', route: '/api/normalize/save-element-json', body: { uuid: 'ordElemUuid', json: payload }, watchUuid: 'ordElemUuid' },
+    { label: 'set-json-tag', route: '/api/normalize/set-json-tag', body: { uuid: 'ordElemUuid', json: payload }, watchUuid: 'ordElemUuid' },
     { label: 'set-b-tag', route: '/api/normalize/set-b-tag', body: { uuid: 'ordElemUuid', target }, watchUuid: 'ordElemUuid' },
     { label: 'generate-json-schema', route: '/api/property/generate-json-schema', body: { concept: 'note' }, watchUuid: 'noteSchemaUuid' },
   ];
@@ -1205,7 +1236,6 @@ test('RL9: with firmware and no installed list, the three open routes refuse a n
     }
   }
   const closedCases = [
-    { label: 'set-json-tag', route: '/api/normalize/set-json-tag', body: { uuid: 'ordElemUuid', json: payload }, watchUuid: 'ordElemUuid' },
     { label: 'tapestry-key', route: '/api/tapestry-key/:key', params: { key: 'ordElemKey' }, body: { data: payload }, watchKey: 'ordElemKey' },
     { label: 'set-slug', route: '/api/normalize/set-slug', body: { concept: 'note', slug: 'note-unlisted' }, watchUuid: 'noteHeaderUuid' },
   ];
@@ -1263,11 +1293,11 @@ test('RL11: set-b-tag remove, an installed list that can\'t be read on open and 
   const target = '39999:' + 'cc'.repeat(32) + ':t';
   const active = [
     { label: 'save-element-json', route: '/api/normalize/save-element-json', body: { uuid: 'ordElemUuid', json: payload }, watchUuid: 'ordElemUuid' },
+    { label: 'set-json-tag', route: '/api/normalize/set-json-tag', body: { uuid: 'ordElemUuid', json: payload }, watchUuid: 'ordElemUuid' },
     { label: 'set-b-tag', route: '/api/normalize/set-b-tag', body: { uuid: 'ordElemUuid', target }, watchUuid: 'ordElemUuid' },
     { label: 'generate-json-schema', route: '/api/property/generate-json-schema', body: { concept: 'note' }, watchUuid: 'noteSchemaUuid' },
   ];
   const closed = [
-    { label: 'set-json-tag', route: '/api/normalize/set-json-tag', body: { uuid: 'ordElemUuid', json: payload }, watchUuid: 'ordElemUuid' },
     { label: 'tapestry-key', route: '/api/tapestry-key/:key', params: { key: 'ordElemKey' }, body: { data: payload }, watchKey: 'ordElemKey' },
     { label: 'set-slug', route: '/api/normalize/set-slug', body: { concept: 'note', slug: 'note-unreadable' }, watchUuid: 'noteHeaderUuid' },
   ];
@@ -1411,7 +1441,7 @@ test('RL12: sharing routes allow concept headers only (exact first d tag), lock 
   }
 });
 
-test('RL13: with firmware and no installed list, the three open routes take another author\'s node when the write lands on that node (set-b-tag asks for a d tag), and refuse one that lands under the owner\'s Assistant or whose address names no author, while the three closed ones answer 410 for the same nodes (safety on and off)', () => {
+test('RL13: with firmware and no installed list, the four open routes take another author\'s node when the write lands on that node (set-b-tag asks for a d tag), and refuse one that lands under the owner\'s Assistant or whose address names no author, while the two closed ones answer 410 for the same nodes (safety on and off)', () => {
   const json = { word: { slug: 'edited', name: 'Edited', wordTypes: ['word'] } };
   const target = '39999:' + 'bb'.repeat(32) + ':t';
   const element = (label, route, extra) => ({
@@ -1423,6 +1453,7 @@ test('RL13: with firmware and no installed list, the three open routes take anot
   });
   const open = [
     element('save-element-json', '/api/normalize/save-element-json', { json }),
+    element('set-json-tag', '/api/normalize/set-json-tag', { json }),
     { ...element('set-b-tag', '/api/normalize/set-b-tag', { target }), needsD: true },
     {
       label: 'generate-json-schema',
@@ -1433,7 +1464,6 @@ test('RL13: with firmware and no installed list, the three open routes take anot
     },
   ];
   const closed = [
-    element('set-json-tag', '/api/normalize/set-json-tag', { json }),
     {
       label: 'tapestry-key',
       route: '/api/tapestry-key/:key',

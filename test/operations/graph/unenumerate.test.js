@@ -9,7 +9,7 @@
  *
  * Stack-free: the real catalog, over test/helpers/enumerationGraph.js's seed (it says what the graph holds), with the
  * spy on. The suite makes these links by hand first, as today's routes leave them: projects, from project's superset,
- * with the relationship event the closed enumerate route signed for it; sponsor, twice, from project's superset and from person's;
+ * with the relationship event today's route signs for it; sponsor, twice, from project's superset and from person's;
  * flag, from the flagship set; cliField and adminField, from project's superset; grok bot's project, from project's
  * superset (its tree tangled, the seed's); and firmware's shape, person's superset to bot's JSON schema node. Then U0
  * links bot's project with graph enumerate; U1 takes that link out alone, so the graph before and after it can be
@@ -23,7 +23,7 @@
  *   UE3  graph history finds the entry by the property, the source, the superset and the property's concept;
  *        list-relationships on the property lists no link
  *   UE4  the property's values are judged by its schema alone again: an element whose value is a name is made
- *   UE5  a letter the closed enumerate route signed for the link: the answer names it, and says what it searched
+ *   UE5  a letter today's route signed for the link: the answer names it, and says what it searched
  *   UE6  every ENUMERATES into the property goes, whatever its start: two, counted; one from a set
  *   UE7  called again, or on a property with no link: not-enumerated, change null, source null, nothing recorded
  *   UE8  a property with no link whose tree is out of line with its schema: not-enumerated, the catching up recorded
@@ -216,7 +216,7 @@ test('UE4 [AC5]: the property\'s values are judged by its schema alone again: an
 test('UE5 [AC5, Decision 5]: a letter today\'s route signed for the link: the answer names it, and says what it searched', async () => {
   const { u2, letter, ctx, afterU2 } = await main();
   const d = ok(u2, 'projects');
-  assert(d.outcome === 'unenumerated' && d.removed === 1 && EG.linksInto(afterU2, ctx.f.bot.projects).length === 0, `projects' link, the closed route's, is taken out; got ${show({ outcome: d.outcome, removed: d.removed })}`);
+  assert(d.outcome === 'unenumerated' && d.removed === 1 && EG.linksInto(afterU2, ctx.f.bot.projects).length === 0, `projects' link, today's route's, is taken out; got ${show({ outcome: d.outcome, removed: d.removed })}`);
   assert(d.letters && show(d.letters.addresses) === show([letter]), `the relationship event that still claims it is named by its address; got ${show(d.letters)}`);
   assert(d.letters.searched !== undefined && d.letters.searched !== null, `and the answer says what the search covered; got ${show(d.letters)}`);
   assert(afterU2.nodes.some((n) => n.props.uuid === letter), 'the letter itself is left as it is: taking it back is export nostr\'s (A10.34)');

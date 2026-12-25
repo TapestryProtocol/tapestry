@@ -86,7 +86,7 @@
     "src/api/neo4j-logs/index.js": 1,
     "src/api/neo4j/commands/setupConstraintsAndIndexes.js": 3,
     "src/api/neo4j/queryPost.js": 1,
-    "src/api/normalize/index.js": 31,
+    "src/api/normalize/index.js": 34,
     "src/api/normalize/relationships.js": 2,
     "src/api/notes/profileContentReadPath.js": 1,
     "src/api/notes/userNotesReadPath.js": 1,

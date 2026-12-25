@@ -10,8 +10,7 @@
  * up to its schema when they aren't in line (ADR 0018 Decision 6), and refuses what the property writes refuse. Then it
  * takes out every ENUMERATES into the property, from a superset or from anywhere else, and counts them. Nothing else
  * changes: no element changes, and the property's values are judged by its schema alone again. It names the
- * instance's own letters that still claim a link it took out, the relationship events the closed POST
- * /api/normalize/enumerate (410) signed, which
+ * instance's own letters that still claim a link it took out, the relationship events today's route signs, which
  * nothing makes an edge from again (ADR 0022 Amendment 2, item 4); taking a letter back is export retract's, to come. A
  * property with no link answers not-enumerated. It signs nothing.
  */
@@ -38,8 +37,8 @@ module.exports = {
   access: 'owner-and-admins',
   summary: "Take a property's link to another concept back: every ENUMERATES into the property, with no event",
   description: [
-    "Takes out every ENUMERATES into the property whose tapestryKey is `property`, one of the fields of one of this instance's own concepts, whichever operation or route made it: `graph enumerate`, the closed `POST /api/normalize/enumerate` (410; only the owner can call), or a link from a set. Nothing else changes: the property stays where it is, no element changes, and its values are judged by its schema alone again. Nothing is signed or sent anywhere.",
-    "`source` is the concept the property was linked to, when its link ran from one concept's superset; `removed` counts the links taken out, and the change entry names each one's start. `letters` names the instance's own letters that still claim a link it took out: the relationship events the closed route formerly signed, which nothing makes a link from again. `export retract` (to come) takes one back.",
+    "Takes out every ENUMERATES into the property whose tapestryKey is `property`, one of the fields of one of this instance's own concepts, whichever operation or route made it: `graph enumerate`, today's `POST /api/normalize/enumerate` (a route only the owner can call), or a link from a set. Nothing else changes: the property stays where it is, no element changes, and its values are judged by its schema alone again. Nothing is signed or sent anywhere.",
+    "`source` is the concept the property was linked to, when its link ran from one concept's superset; `removed` counts the links taken out, and the change entry names each one's start. `letters` names the instance's own letters that still claim a link it took out: the relationship events today's route signs, which nothing makes a link from again. `export retract` (to come) takes one back.",
     "As every property write, it first brings the concept's property nodes in line with its schema when they aren't (`caughtUp`), and reports on the concept's elements as the rule `element-fits-schema` judges them (`elements`). Safe to repeat: a property with no link changes nothing, records nothing and answers `not-enumerated`. Only this instance's own concepts change, firmware's aside, and a concept whose property tree isn't a tree is refused (`tangled-tree`), its link left as it is. After the commit, the JSON the Tapestry LMDB holds for each node the write changed is built again from the graph; `cacheNotRebuilt` names each one still behind, and why.",
   ].join('\n\n'),
   inputs: {

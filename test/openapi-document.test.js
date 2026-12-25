@@ -280,11 +280,13 @@ test('N5: where BIBLE §11 has a row for the route, the entry names every status
 test('F1: active firmware-locked routes declare 409, retired routes declare 410, and save-element-json lists uuid and json body fields', () => {
   const activeRoutes = [
     ['POST', '/api/normalize/save-element-json'],
+    ['POST', '/api/normalize/set-json-tag'],
+    ['POST', '/api/normalize/enumerate'],
+    ['POST', '/api/normalize/link-concepts'],
     ['POST', '/api/normalize/set-b-tag'],
     ['POST', '/api/property/generate-json-schema'],
   ];
   const retiredRoutes = [
-    ['POST', '/api/normalize/set-json-tag'],
     ['POST', '/api/tapestry-key/{key}'],
     ['POST', '/api/normalize/set-slug'],
   ];

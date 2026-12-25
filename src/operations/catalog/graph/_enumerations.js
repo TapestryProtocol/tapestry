@@ -275,8 +275,7 @@ async function sourceOf(read, key) {
 /**
  * Every ENUMERATES into the node keyed `property`, one for each start, by the start's tapestryKey → [{ start, uuid,
  * name, superset, set (whether the start is a superset, or a set), concept (the header of the concept it is the
- * superset of, or null) }]. Read whatever made the link: graph enumerate, the closed POST
- * /api/normalize/enumerate (410), or a set as its start.
+ * superset of, or null) }]. Read whatever made the link: graph enumerate, today's route, or a set as its start.
  */
 async function linksInto(read, property) {
   const { ENUM, INIT } = K.rel();
@@ -852,7 +851,7 @@ const VALUES = Object.freeze({
 const LETTERS_ENUM = Object.freeze({
   type: 'object',
   required: ['addresses', 'searched'],
-  description: "The instance's own letters that still claim a link this call took out: the relationship events that the closed POST /api/normalize/enumerate (410; only the owner can call) formerly signed. Nothing makes a link again from one; export retract (to come) is what takes a letter back",
+  description: "The instance's own letters that still claim a link this call took out: the relationship events that today's POST /api/normalize/enumerate, a route only the owner can call, signs. Nothing makes a link again from one; export retract (to come) is what takes a letter back",
   properties: {
     addresses: { type: 'array', items: { type: 'string' }, description: "Each such letter's address" },
     searched: { type: 'string', description: 'What the search covered, in words' },
@@ -860,7 +859,7 @@ const LETTERS_ENUM = Object.freeze({
 });
 
 /** What the letters' search covers (Decision 5), as _memberships.js's LETTERS says it. */
-const SEARCHED = "The instance's own relationship events among the elements of its relationship concept, through its class thread, that name a removed link's start, the property and ENUMERATES. One signed before POST /api/normalize/enumerate (only the owner can call) was closed (410) and after the last firmware reinstall can be missing until a reinstall wires it into that concept";
+const SEARCHED = "The instance's own relationship events among the elements of its relationship concept, through its class thread, that name a removed link's start, the property and ENUMERATES. One signed since the last firmware reinstall, as today's POST /api/normalize/enumerate signs one (only the owner can call that route), can be missing until a reinstall wires it into that concept";
 const NOT_SEARCHED = 'Nothing: no link was taken out, so no letter was looked for';
 
 module.exports = {

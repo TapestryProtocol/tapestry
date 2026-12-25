@@ -134,7 +134,7 @@ test('NR1 [AC2, AC5, AC10]: no folder, an empty graph: every route registers, an
 });
 
 /** The routes under /api/normalize that answer 410. They read nothing, so they come ahead of the loader. */
-const CLOSED = ['add-subset', 'enumerate', 'link-concepts', 'set-json-tag', 'set-slug'].map((r) => `/api/normalize/${r}`);
+const CLOSED = ['add-subset', 'set-slug'].map((r) => `/api/normalize/${r}`);
 
 test('NR2 [AC2, AC5; Decisions 2 and 6]: registerNormalizeRoutes loads the reader on /api/normalize ahead of every route but the closed ones, registers only under it, and names no install route', () => {
   const out = routes(empty(), []);

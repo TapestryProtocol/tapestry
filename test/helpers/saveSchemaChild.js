@@ -11,7 +11,7 @@
  *                               control panel are answered in-process: POST /api/neo4j/query by the fake graph, and
  *                               POST /api/normalize/save-schema by the real handler
  *   kind 'route'              — each of `calls`, [{ route, body }], in order: any route registerNormalizeRoutes
- *                               registers, such as 'POST /api/normalize/create-property' (graph-operations-first-slice #45)
+ *                               registers, such as 'POST /api/normalize/enumerate' (graph-operations-first-slice #45)
  * stdout: one line `@@RESULT@@<json>` with { results, writes, published, unread, log }.
  *
  * The stubs:

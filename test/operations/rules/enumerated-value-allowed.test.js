@@ -9,7 +9,7 @@
  * Stack-free. The rule's one definition, violations(items, read), is called directly, in a child process with the TA
  * and the owner set (test/helpers/graphOpsSuite.js's childEnv), over the graph test/helpers/enumerationGraph.js seeds
  * (it says what the graph holds), through graphFake's readerOver, as the element writes call it, with { concept, json }
- * items. The links are made first, as the closed enumerate route made them: project's superset to bot's project, projects,
+ * items. The links are made first, as today's route makes them: project's superset to bot's project, projects,
  * nickname and pastProjects (a list whose items may be null); person's superset to bot's team.lead and to person's
  * mentor; project's superset to grok bot's project, whose tree is tangled, its property also IS_A_PROPERTY_OF its JSON
  * schema node (Grok Bots' shape); firmware's shape, person's superset to bot's JSON schema node, with a destinationPath
