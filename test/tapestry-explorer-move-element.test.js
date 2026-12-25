@@ -1713,6 +1713,33 @@ test('MB8: when list-element-moves does not offer firmware\'s set from the set R
   assert(wrong.length === 0, `MB8 (story AC-11; ${RESTORE_ADR} § 5c: the move back shows only where list-element-moves offers the move to firmware's set; review round 1, finding 11): ${wrong.join('; ')}`);
 });
 
+// An answer the graph gives when it can't confirm a commit: the change may be there or not.
+const UNKNOWN_WORDS = 'The write commit could not be confirmed, so the change may or may not be saved. Look in graph history before you try again.';
+const UNKNOWN = { __status: 500, body: { success: false, code: 'outcome-unknown', error: UNKNOWN_WORDS } };
+/** What is wrong with the panel of such an answer: its title, its sentence, and no "Try again". */
+function unknownWrong(panel, retry) {
+  if (!panel) return ['a failure panel'];
+  const words = flat(vtext(panel));
+  return [
+    ...(words.includes('Outcome unknown') && words.includes(UNKNOWN_WORDS) ? [] : [`titled "Outcome unknown", with the graph's sentence; got ${show(words)}`]),
+    ...(buttonNamed(panel, retry) ? ['no "Try again"'] : []),
+  ];
+}
+
+test('MV13: a move whose commit is not confirmed: the panel says so, with no Try again, and the card reads both reads again', async () => {
+  const wrong = [];
+  await withPage({ answers: { move: UNKNOWN } }, async (p) => {
+    const counts = () => ['nodeConcepts', 'moves'].map((k) => reads(p, k).length);
+    const before = counts();
+    await moveTo(p, 'show dogs', 'dogs', 'MV13');
+    const panel = panelOf(p.env.tree);
+    for (const w of unknownWrong(panel && panel.alert, W().X33[0])) wrong.push(w);
+    if (show(counts()) !== show(before.map((n) => n + 1))) wrong.push(`both reads run again; got ${show(before)} then ${show(counts())}`);
+    if (reads(p, 'move').length !== 1) wrong.push('one POST');
+  });
+  assert(wrong.length === 0, `MV13: ${wrong.join('; ')}`);
+});
+
 // ── runner ──
 async function run() {
   let pass = 0;

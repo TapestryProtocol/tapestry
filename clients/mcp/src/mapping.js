@@ -353,12 +353,12 @@ export function formatToolError(code, error) {
 
 /**
  * Whether an HTTP response matches one of the operation's declared refusals by both HTTP status and code.
- * An HTTP 500 `failed` answer always counts as undeclared, whatever the body or declaration says.
+ * HTTP 500 `failed` and `outcome-unknown` answers always count as undeclared, whatever the body or declaration says.
  */
 export function isDeclaredRefusal(op, status, json) {
   const code = json && typeof json === 'object' && typeof json.code === 'string' && json.code ? json.code : null;
   if (!code || !Array.isArray(op && op.refusals)) return false;
-  if (status === 500 && code === 'failed') return false;
+  if (status === 500 && (code === 'failed' || code === 'outcome-unknown')) return false;
   return op.refusals.some((r) => r && r.status === status && r.code === code);
 }
 
