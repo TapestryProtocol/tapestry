@@ -45,7 +45,7 @@ const setsOf = (T) => `${setsWalk(T)}
      RETURN s.tapestryKey AS tapestryKey, coalesce(s.tapestryValue, s.name) AS name`;
 
 const NODE_REFUSALS = ['not-installed', 'tag-node', 'made-elsewhere'];
-const FROM_REFUSALS = ['not-a-set', 'properties-set', 'firmware-membership', 'author-claim'];
+const FROM_REFUSALS = ['not-a-set', 'properties-set', 'firmware-membership', 'firmware-record', 'author-claim'];
 
 const TO_ROW = {
   type: 'object',
@@ -61,7 +61,7 @@ const MOVE_ROW = {
   required: ['from', 'refused', 'author', 'to'],
   properties: {
     from: { type: 'string', description: 'The tapestryKey of a set or superset of the concept that holds the node directly' },
-    refused: { type: 'string', nullable: true, enum: [...FROM_REFUSALS, null], description: 'What graph move-element refuses a move out of it with, to any set of the concept it would otherwise take: not-a-set, properties-set, firmware-membership or author-claim; null when it takes one' },
+    refused: { type: 'string', nullable: true, enum: [...FROM_REFUSALS, null], description: 'What graph move-element refuses a move out of it with, to any set of the concept it would otherwise take: not-a-set, properties-set, firmware-membership, firmware-record or author-claim; null when it takes one' },
     author: { type: 'string', nullable: true, description: "The node's author, whose letter claims the link, when refused is author-claim; null otherwise" },
     to: { type: 'array', items: TO_ROW, description: 'Each set of the concept that graph move-element moves the node into from here: the superset first, then by name; empty when refused' },
   },
@@ -116,9 +116,13 @@ module.exports = {
     const word = await wordOf(read, key, { keys: true });
     const facts = await N.whoseNode(read, key);
     if (!facts) throw refusal(UNKNOWN_NODE.code, `No node of this graph has the tapestryKey ${key}, which node names.`, { input: 'node' });
-    if (facts.labels.includes('NostrEventTag')) return none('tag-node');
+    // move-element's firmware lock follows the owner's firmware safety switch (ADR firmware-safety-switch/0002 § 4).
+    const firmwareLocked = FS.firmwareLocked();
+    const recCode = FS.installedRecordCode(facts.uuid, M.FIRMWARE_MEMBERSHIP.code, { locked: firmwareLocked });
+    const isRecord = Boolean(recCode);
+    if (!isRecord && facts.labels.includes('NostrEventTag')) return none('tag-node');
     const { hit, conceptKeys: before } = await M.lookedAfterElsewhere(read, facts);
-    if (hit) return none('made-elsewhere');
+    if (!isRecord && hit) return none('made-elsewhere');
 
     // What each lookup gives, read once: a node, whether it is a Properties Set, the concepts reaching it, a header.
     const memo = (fn) => { const m = new Map(); return (k) => { if (!m.has(k)) m.set(k, fn(k)); return m.get(k); }; };
@@ -136,8 +140,6 @@ module.exports = {
     };
     const tags = await M.tagsOf(read, key);
     const T = types();
-    // move-element's firmware lock follows the owner's firmware safety switch (ADR firmware-safety-switch/0002 § 4).
-    const firmwareLocked = FS.firmwareLocked();
 
     const concepts = [];
     for (const c of word.concepts) {
@@ -151,6 +153,7 @@ module.exports = {
         const fromNode = await nodeOf(from);
         if (!fromNode) continue;
         const row = (refused, author = null) => moves.push({ from, refused, author, to: [] });
+        if (recCode) { row(recCode); continue; }
         if (S.kindOf(fromNode) === 'other') { row('not-a-set'); continue; }
         if (await propertiesSet(from)) { row('properties-set'); continue; }
         const ways = (await M.waysIn(read, { anchor: from, node: key })).filter((w) => w.from === from);

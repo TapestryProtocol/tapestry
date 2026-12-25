@@ -125,14 +125,25 @@ function strayStores(dir) {
  * (update-node, create-element, add-to-concept) meets a stand-in for src/lib/tapestry-derive.js's refreshFromGraph,
  * which reads through neo4j-driver and the LMDB, never the graph fake. It answers spec.refreshStub's outcome, 'refreshed'
  * by default, and records each call in the result's runs.refreshFromGraph. spec.refreshStub 'real' leaves it out.
+ *
+ * Every run has two time limits. The harness's own timer, spec.timeoutMs or INNER_MS, ends a run that waits, and writes
+ * what it has. The child's, which stops a run that keeps the process busy, is `timeout` when the call gives one, and
+ * otherwise OUTER_MS, or MARGIN_MS above the harness's own when that is later. spawnSync reads 0 as no limit, so only a
+ * number above 0 counts as given.
  */
+const INNER_MS = 100000;
+const OUTER_MS = 120000;
+const MARGIN_MS = 20000;
+const msGiven = (v) => (Number.isFinite(v) && v > 0 ? v : null);
 const REFRESH_STUB = path.join(ROOT, 'test/helpers/refreshFromGraphStub.js');
-function runHarness(spec, { dir = tmp('graph-ops-'), env = null, timeout = 120000, killSignal = 'SIGTERM' } = {}) {
+function runHarness(spec, { dir = tmp('graph-ops-'), env = null, timeout = null, killSignal = 'SIGTERM' } = {}) {
   const specFile = path.join(dir, 'spec.json');
   const outFile = path.join(dir, 'out.json');
   const preload = spec.refreshStub === 'real' ? spec.preload : [REFRESH_STUB, ...(Array.isArray(spec.preload) ? spec.preload : [])];
-  fs.writeFileSync(specFile, JSON.stringify({ owner: OWNER, admin: ADMIN, stranger: STRANGER, timeoutMs: 100000, ...spec, ...(preload ? { preload } : {}) }));
-  const child = spawnSync(process.execPath, [HARNESS, specFile, outFile], { ...SPAWN, cwd: ROOT, env: env || childEnv(dir), timeout, killSignal });
+  const innerTimeout = msGiven(spec.timeoutMs) || INNER_MS;
+  const outerTimeout = msGiven(timeout) || Math.max(OUTER_MS, innerTimeout + MARGIN_MS);
+  fs.writeFileSync(specFile, JSON.stringify({ owner: OWNER, admin: ADMIN, stranger: STRANGER, ...spec, timeoutMs: innerTimeout, ...(preload ? { preload } : {}) }));
+  const child = spawnSync(process.execPath, [HARNESS, specFile, outFile], { ...SPAWN, cwd: ROOT, env: env || childEnv(dir), timeout: outerTimeout, killSignal });
   let data = null;
   try { data = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch { /* reported by the caller */ }
   return { child, data, dir };
@@ -143,7 +154,11 @@ function runHarness(spec, { dir = tmp('graph-ops-'), env = null, timeout = 12000
  * if it stopped partway. `req(id)` and `cmd(id)` throw, naming that error, when the one asked for never ran.
  */
 function answered(r) {
-  assert(r.data, `the harness wrote no result: ${(r.child.stderr || '').split(NL).slice(-8).join(' | ')}`);
+  const timedOut = r.child && r.child.error && r.child.error.code === 'ETIMEDOUT';
+  const tail = (r.child && r.child.stderr ? r.child.stderr : '').split(NL).slice(-8).join(' | ');
+  assert(r.data, timedOut
+    ? `the harness timed out (${r.child.error.message || 'ETIMEDOUT'}): ${tail}`
+    : `the harness wrote no result${r.child && r.child.error ? ` (${r.child.error.message || r.child.error.code})` : ''}: ${tail}`);
   const requests = {};
   const cli = {};
   for (const s of r.data.scenarios || []) {

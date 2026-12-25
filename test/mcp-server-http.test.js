@@ -12669,6 +12669,7 @@ test('OP6: every pairing and owner-page next step leads to a working page, every
     'enumerated-field': 'this change would leave a field unable to hold what it points to',
     'firmware-concept': 'built-in category is locked',
     'firmware-node': 'built-in item is locked',
+    'firmware-record': 'built-in record is locked',
     'firmware-unlisted': 'built-in item list could not be checked',
     'has-atoms': 'cannot change because sub-items exist',
     'has-properties': 'cannot change because fields exist',
@@ -14297,6 +14298,18 @@ test('HW21: codeless 401 and 403 over HTTP give reads sign-in-required or not-al
       { code: 'not-found', status: 404, when: 'Missing item' },
     ],
   };
+  const otherCodesRead = {
+    ...readOp, name: 'other-codes-read', route: '/api/tapestry/graph/other-codes-read',
+    refusals: [{ code: 'key-expired', status: 401, when: 'Another code' }, { code: 'plan-limit', status: 403, when: 'Another code' }],
+  };
+  const otherStatusesRead = {
+    ...readOp, name: 'other-statuses-read', route: '/api/tapestry/graph/other-statuses-read',
+    refusals: [{ code: 'sign-in-required', status: 400, when: 'Another status' }, { code: 'not-allowed', status: 409, when: 'Another status' }],
+  };
+  const sentences = {
+    'sign-in-required': "Read 'graph probe-read' was refused because sign-in is required.",
+    'not-allowed': "Read 'graph probe-read' was refused because this account is not allowed to run it.",
+  };
   const writeOp = {
     group: 'graph', name: 'create-element', kind: 'write', access: 'owner-and-admins',
     method: 'POST', route: '/api/tapestry/graph/create-element', summary: 'Create', description: 'Create',
@@ -14319,7 +14332,7 @@ test('HW21: codeless 401 and 403 over HTTP give reads sign-in-required or not-al
     client: {
       origin: 'http://127.0.0.1:9',
       async fetchOperations() {
-        return { caller: { role: 'admin', pubkey: ADMIN.pubkey }, operations: [readOp, writeOp] };
+        return { caller: { role: 'admin', pubkey: ADMIN.pubkey }, operations: [readOp, otherCodesRead, otherStatusesRead, writeOp] };
       },
       async callOperation() {
         return nextResponse;
@@ -14351,20 +14364,26 @@ test('HW21: codeless 401 and 403 over HTTP give reads sign-in-required or not-al
   try {
     // Reads: codeless 401/403 -> declared codes; undeclared 403 and codeless 404/500 -> failed / unexpected answer.
     let id = 1;
-    for (const [label, resp, wantCode, needle, expectUnexpected] of [
+    for (const [label, resp, wantCode, needle, expectUnexpected, tool = 'graph_probe_read'] of [
       ['read codeless 401', { status: 401, json: { success: false, error: 'Sign in at 10.9.8.7:7778 HTTP_401_DETAIL' } }, 'sign-in-required', 'HTTP_401_DETAIL', false],
       ['read codeless 403', { status: 403, json: { success: false, error: 'Denied at 10.9.8.7:7778 HTTP_403_DETAIL' } }, 'not-allowed', 'HTTP_403_DETAIL', false],
       ['read undeclared 403', { status: 403, json: { success: false, code: 'proxy-403', error: 'HTTP_UNDECL_403 10.9.8.7:7778' } }, 'failed', 'HTTP_UNDECL_403', true],
       ['read codeless 404', { status: 404, json: { success: false, error: 'HTTP_CODELESS_404 10.9.8.7:7778' } }, 'failed', 'HTTP_CODELESS_404', true],
       ['read codeless 500', { status: 500, json: { success: false, error: 'HTTP_CODELESS_500 10.9.8.7:7778' } }, 'failed', 'HTTP_CODELESS_500', true],
+      ['read declaring another code at 401', { status: 401, json: { success: false, error: 'HTTP_OTHER_CODE_401 10.9.8.7:7778' } }, 'failed', 'HTTP_OTHER_CODE_401', true, 'graph_other_codes_read'],
+      ['read declaring another code at 403', { status: 403, json: { success: false, error: 'HTTP_OTHER_CODE_403 10.9.8.7:7778' } }, 'failed', 'HTTP_OTHER_CODE_403', true, 'graph_other_codes_read'],
+      ['read declaring sign-in-required at another status', { status: 401, json: { success: false, error: 'HTTP_OTHER_STATUS_401 10.9.8.7:7778' } }, 'failed', 'HTTP_OTHER_STATUS_401', true, 'graph_other_statuses_read'],
+      ['read declaring not-allowed at another status', { status: 403, json: { success: false, error: 'HTTP_OTHER_STATUS_403 10.9.8.7:7778' } }, 'failed', 'HTTP_OTHER_STATUS_403', true, 'graph_other_statuses_read'],
     ]) {
       const logsBefore = errLogs.length;
       nextResponse = resp;
-      const parsed = await callTool('graph_probe_read', {}, id++);
+      const parsed = await callTool(tool, {}, id++);
       assert(parsed.isError === true && parsed.json && parsed.json.code === wantCode,
         `${label}: expected code ${wantCode}; got ${show(parsed)}`);
       if (expectUnexpected) {
         assert(/unexpected answer/i.test(parsed.json.error), `${label}: expected unexpected answer; got ${show(parsed.json)}`);
+      } else {
+        assert(parsed.json.error === sentences[wantCode], `${label}: expected exactly its fixed sentence; got ${show(parsed.json)}`);
       }
       assert(!parsed.text.includes(needle) && !parsed.text.includes('10.9.8.7:7778'),
         `${label}: must not leak upstream body text; got ${show(parsed.text)}`);

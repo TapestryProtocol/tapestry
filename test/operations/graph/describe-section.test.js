@@ -180,7 +180,7 @@ test('DS1: one of the instance\'s own words: its node, its concept, json-tag, ow
   assert(d.node.tapestryKey === k.rover && d.node.name === 'Rover' && d.node.own === true && d.node.author === TA, `DS1: node is rover, the instance's own, named Rover ("tapestryValue first, then name"), its author the assistant; got ${show(d.node)}`);
   assert(typeof d.node.address === 'string' && d.node.address.startsWith('39999:'), `DS1: node.address is its address; got ${show(d.node.address)}`);
   assert(d.concept && d.concept.tapestryKey === k.beagle && d.concept.key === 'beagle' && d.concept.name === 'beagle', `DS1: concept {tapestryKey, name, key} is beagle's; got ${show(d.concept)}`);
-  assert(d.keptIn === 'json-tag' && d.whose === 'own', `DS1: keptIn json-tag, whose own; got ${show({ keptIn: d.keptIn, whose: d.whose })}`);
+  assert(d.keptIn === 'json-tag' && d.whose === 'own' && d.installedRecord === false, `DS1: keptIn json-tag, whose own, installedRecord false; got ${show({ keptIn: d.keptIn, whose: d.whose, installedRecord: d.installedRecord })}`);
   assert(d.fields === 'yes' && d.rename === 'yes', `DS1: fields yes, rename yes; got ${show({ fields: d.fields, rename: d.rename })}`);
   assert(show(d.section) === show(sectionOf(before, k.rover, 'beagle')), `DS1 ("the section as update-node merges into it (the json tag's ...)"): the json tag's beagle section; got ${show(d.section)}, want ${show(sectionOf(before, k.rover, 'beagle'))}`);
   const p = answerFor(a, 'patch');
@@ -327,6 +327,54 @@ test('DS9: parity: describe-section\'s fields and rename are the codes update-no
   }
   assert(pairs.length >= 30, `DS9: the parity covers at least 30 pairs; it has ${pairs.length}`);
   assert(off.length === 0, `DS9 (${ADR}: "The order is update-node's, and the parity suite holds it"): ${compared} of ${pairs.length} compared; ${off.length} differ:\n          ${off.slice(0, 12).join('\n          ')}`);
+});
+
+test('DS10: the installed-firmware record answers firmware-node with safety on and firmware-record with safety off, matching update-node', async () => {
+  const seed = await seeded();
+  const G = require(path.join(ROOT, 'test/helpers/graphFake.js'));
+  const IF = require(path.join(ROOT, 'test/helpers/installedFirmwareGraph.js'));
+  const k = seed.keys;
+  for (const [mode, want] of [['on', 'firmware-node'], ['off', 'firmware-record']]) {
+    const dir = tmp(`describe-section-record-${mode}-`);
+    const file = seed.file(dir);
+    IF.addDefaultList(G, file, { ta: TA, given: M.firmwareListOf(S.readState(file)) });
+    const st = S.readState(file);
+    const rec = st.nodes.find((n) => n.props && n.props.uuid === `39999:${TA}:installed-firmware` && !n.labels.includes('NostrEventTag'));
+    assert(rec && rec.props.tapestryKey, 'setup: graph holds the installed-firmware record');
+    rec.labels = rec.labels.filter((l) => l !== 'NostrEvent');
+    const recJsonTag = st.rels.filter((rel) => rel.from === rec.eid && rel.type === 'HAS_TAG')
+      .map((rel) => st.nodes.find((n) => n.eid === rel.to))
+      .find((t) => t && t.props && t.props.type === 'json');
+    if (recJsonTag) {
+      if (!recJsonTag.props.tapestryKey) recJsonTag.props.tapestryKey = require('crypto').randomUUID();
+      const j = JSON.parse(recJsonTag.props.value);
+      j.beagle = { name: 'installed firmware', slug: 'installed-firmware', description: 'record' };
+      recJsonTag.props.value = JSON.stringify(j);
+    }
+    const beagleSup = st.nodes.find((n) => n.props && n.props.tapestryKey === k.beagleSuperset);
+    if (beagleSup) st.rels.push({ eid: st.nextEid++, type: 'HAS_ELEMENT', from: beagleSup.eid, to: rec.eid, props: {} });
+    G.writeState(file, st);
+    const settingsDir = tmp(`describe-section-record-settings-${mode}-`);
+    const settings = path.join(settingsDir, 'settings.json');
+    fs.writeFileSync(settings, JSON.stringify({ adminPubkeys: [S.ADMIN], firmwareSafety: { on: mode === 'on' } }, null, 2) + '\n');
+    const env = { ...S.childEnv(dir), TAPESTRY_SETTINGS_PATH: settings };
+    const r = S.runHarness({
+      scenarios: [{
+        graphFake: { stateFile: file },
+        requests: [
+          get('desc', { node: rec.props.tapestryKey, concept: k.beagle }),
+          post('upd-fields', { node: rec.props.tapestryKey, concept: k.beagle, fields: { description: 'edited' }, tolerate: true }),
+          post('upd-name', { node: rec.props.tapestryKey, name: 'Renamed Record' }),
+        ],
+      }],
+    }, { dir, env });
+    const a = S.answered(r);
+    const d = read(a, 'desc');
+    assert(d.fields === want && d.rename === want && d.section === null && d.installedRecord === true,
+      `DS10 (safety ${mode}): describe-section answers fields=${want}, rename=${want}, section=null, installedRecord=true; got ${show({ fields: d.fields, rename: d.rename, section: d.section, installedRecord: d.installedRecord })}`);
+    assert(codeOf(a.req('upd-fields')) === want && codeOf(a.req('upd-name')) === want,
+      `DS10 (safety ${mode}): update-node answers ${want} for both fields and rename; got fields=${codeOf(a.req('upd-fields'))}, rename=${codeOf(a.req('upd-name'))}`);
+  }
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

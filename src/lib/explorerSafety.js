@@ -179,7 +179,12 @@ function lockFollow({ role, sentOff } = {}, WORDS) {
   return out;
 }
 
+/** Whether a word's describe-section refusal should offer the firmware safety switch (never for the installed-firmware record). */
+function sectionOffersSwitch(section) {
+  return isObject(section) && section.fields === 'firmware-node' && section.installedRecord !== true;
+}
+
 module.exports = {
   safetyStart, locked, safetyRead, gateStatus, changeAsked, changeKept, changeSent, changeDone, groupView,
-  LOCK_CODES, lockSentence, lockFollow,
+  LOCK_CODES, lockSentence, lockFollow, sectionOffersSwitch,
 };

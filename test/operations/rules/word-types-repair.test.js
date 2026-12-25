@@ -583,5 +583,51 @@ test('WR17 [story #106 review, finding 2]: a scope repair locks each node it fix
   assert(again.length > 0, `the findings are read again after the last lock and before the first write; got ${show(steps.slice(lastLock + 1, firstWrite).map((st) => st.query.slice(0, 60)))}`);
 });
 
+test('WR18: rules repair leaves the installed-firmware record untouched and says why, with safety on and with safety off', async () => {
+  const { ctx, file } = await copy();
+  const s = S.readState(file);
+  const b = P.over(s);
+  const rec = s.nodes.find((n) => n.props && n.props.uuid === `39999:${TA}:installed-firmware` && !n.labels.includes('NostrEventTag'));
+  assert(rec && rec.props.tapestryKey, 'setup: graph holds the installed-firmware record');
+  // Shape the record as lifecycle seed-firmware writes it (eventless ListItem, keyed json tag) so it is not treated as a placeholder.
+  rec.labels = rec.labels.filter((l) => l !== 'NostrEvent');
+  const recTag = b.tagsOf(rec).find((t) => t.props.type === 'json');
+  if (recTag && !recTag.props.tapestryKey) recTag.props.tapestryKey = crypto.randomUUID();
+  const recKey = rec.props.tapestryKey;
+  // Make the record an element of hound so word-types-hold-concept-keys reports a missing 'hound' key on it.
+  b.link(b.byKey(ctx.k.houndSuperset), 'HAS_ELEMENT', rec);
+  G.writeState(file, s);
+  const beforeJson = show(jsonIn(s, recKey));
+
+  for (const mode of ['on', 'off']) {
+    const dir = tmp(`wt-repair-record-${mode}-`);
+    const copyFile = path.join(dir, 'graph.json');
+    fs.copyFileSync(file, copyFile);
+    const settings = path.join(dir, `wr18-safety-${mode}.json`);
+    fs.writeFileSync(settings, JSON.stringify({ adminPubkeys: [S.ADMIN], firmwareSafety: { on: mode === 'on' } }, null, 2) + '\n');
+    const env = { ...S.childEnv(dir), TAPESTRY_SETTINGS_PATH: settings };
+    assert(JSON.parse(fs.readFileSync(settings, 'utf8')).firmwareSafety.on === (mode === 'on'),
+      `WR18 (${mode}): settings file must keep firmwareSafety.on=${mode === 'on'} after childEnv`);
+    const r = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: copyFile }, requests: [
+      { id: 'probe', method: 'GET', url: `/api/tapestry/graph/describe-section?node=${recKey}&concept=${ctx.k.hound}`, caller: 'owner' },
+      get('check', { scope: recKey }),
+      post('repair', { rule: RULE, scope: recKey }),
+    ], cli: [] }] }, { dir, env }));
+    const probe = r.req('probe');
+    const wantProbe = mode === 'on' ? 'firmware-node' : 'firmware-record';
+    assert(probe.status === 200 && probe.body && probe.body.data && probe.body.data.fields === wantProbe,
+      `WR18 (${mode}): switch probe inside harness must confirm safety ${mode} (describe-section fields=${wantProbe}); got ${probe.status} ${show(probe.body).slice(0, 300)}`);
+    const vs = ok(r, 'check').violations;
+    const finding = vs.find((v) => v.node && v.node.tapestryKey === recKey && v.key === 'hound');
+    assert(finding && finding.fix === null && finding.choice && /record of the firmware installed/i.test(finding.choice.why),
+      `WR18 (${mode}): rules check gives the record no fix and a choice explaining it is the installed-firmware record; got ${show(finding && { fix: finding.fix, choice: finding.choice })}`);
+    const d = ok(r, 'repair');
+    assert(d.outcome === 'left' && show(d.fixed) === show([]) && d.change === null && d.left.length === 1 && /record of the firmware installed/i.test(d.left[0].why),
+      `WR18 (${mode}): rules repair leaves the record and says why; got ${show(d).slice(0, 600)}`);
+    assert(show(jsonIn(S.readState(copyFile), recKey)) === beforeJson,
+      `WR18 (${mode}): the installed-firmware record's JSON is unchanged after repair`);
+  }
+});
+
 module.exports = { run };
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
