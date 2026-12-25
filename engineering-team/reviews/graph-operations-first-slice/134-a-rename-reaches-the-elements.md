@@ -1,0 +1,70 @@
+# Review: Story 134, a rename reaches the concept's elements
+
+**Reviewer:** two Claude agents acting as Reviewers, one a round. Neither wrote any of the diff. Each was given the diff and the documents, not the builder's conclusions.
+**Date:** 2026-12-25
+**Diff:** `git diff c38a05d70..HEAD` on `fix/rename-reaches-elements`: the story, design, test plan and failing tests (`956d9a6de`), the code (`cb2a14500`), the first round's fixes (`51931e372`), the second round's (`ddbd1bbba`). `c38a05d70` was staging's tip. The rounds read the same commits before they were put on that tip.
+**Written down by:** the builder, from the reviewers' reports, with what was done about each finding.
+
+## Quality gates
+
+- [x] `npm test` on `ddbd1bbba`, read with `npm run gate:status`: run `20261225T004254Z-27211-05d7`, FAIL: 811 of 811 suites run, 14,679 tests passed, 1 failed, 674 skipped. The failure was `mcp-server-http` HW8, whose stand-in server closes its port between two requests and answered one more on the busy machine. Nothing this story changes runs in it. Run again alone on the same commit, and on staging's tip, the whole suite passed both times. The skipped tests are the same number as in story 133's run, many because they need a live stack.
+- [x] `bash scripts/harness-lint.sh`: clean, 0 violations.
+- [x] Real Neo4j 5.26, in a container on the builder's cloud computer: see Time, and the runs marked below.
+
+## Findings, first round
+
+| # | Severity | Finding | What was done |
+|---|---|---|---|
+| 1 | Must fix | `loops-sweep` SW24 failed: `update-concept` now walks a class thread and wasn't on the sweep's list | Listed, with a rename over the loops (SW48). An existing suite that changes and that the approved plan didn't name: reported to the owner |
+| 2 | Must fix | One of firmware's own nodes, added to an own concept, could be renamed with it while firmware safety is on (Neo4j) | It stays, as `update-node` refuses it (RE24; run again on Neo4j) |
+| 3 | Must fix | An element made in a concept that took this one's old name and slug, then shared with this one, was renamed with it (Neo4j) | Its address tells where it was made (RE23, RE29; run again on Neo4j) |
+| 4 | Should fix | A word-block field named `constructor` or `toString` was overwritten | Fixed (RE25) |
+| 5 | Should fix | The operation's description said in one paragraph that such a call changes nothing, and in the next that it can | Fixed |
+| 6 | Should fix | With a title written by hand, the same names again changed every element's title and recorded one name as both old and new | Fixed (RE26) |
+| 7 | Nit | The name a concept holds, given with a new plural as the Explorer's form gives them, mended nothing | It mends and retries now (RE27) |
+| 8 | Nit | An `lmdb:` json tag gets its JSON written inline, derived data with it | Left: `update-node` does the same. ADR 0134 Amendment 1, item 6 |
+| 9 | Nit | An admin's repeat of the same names can now be refused | Written down: Amendment 1, item 5 |
+| 10 | Nit | The change entries are read by a scan | Left: `graph history` reads them the same way |
+| 11 | Nit | RE21 marked the name alone | It marks the title too |
+
+## Findings, second round
+
+| # | Severity | Finding | What was done |
+|---|---|---|---|
+| 1 | Should fix | The first fix for finding 3 read the first key in `wordTypes`: an element taken out and put back stopped following, and one made in another author's twin concept still followed (Neo4j) | The element's address decides, as the reviewer suggested; the slug and `wordTypes` only where the address says nothing (RE28, RE29). Of 1,527 elements on the reviewer's graph that held their concept's name, 1,524 have that concept's address ending, two were made elsewhere, and one, the installed-firmware list, has an address that says nothing |
+| 2 | Should fix | No test for a header with no key | RE30 |
+| 3 | Should fix | RE20 could pass the harness's time limit on a busy machine | 2,001 elements instead of 2,500, still three batches, and a longer limit for that test |
+| 4 | Nits | Amendment 1, items 5 and 6 said too little | Fixed |
+
+Nobody but the builder has read the second round's fixes. RE28 to RE30 cover them, and the full run came after them.
+
+## Time, on a real Neo4j
+
+A concept with no elements, then 10, 100, 300 and 1,000, on a graph of 117,000 nodes; the whole call in milliseconds, the final code. The code before this story takes about 300 for each.
+
+| Elements | Rename | Of it, the write | The same names again |
+|---|---|---|---|
+| 0 | 1,244 | 1,033 | 261 |
+| 10 | 428 | 196 | 287 |
+| 100 | 1,344 | 331 | 355 |
+| 300 | 2,740 | 350 | 380 |
+| 1,000 | 7,288 | 328 | 406 |
+
+The first call of a process is slower, which is the first row. Three earlier rounds gave 7,769 to 7,955 for 1,000. The rest of the time is the refresh after the commit, about 7 ms an element. The estimate was 12 to 62 ms, from production's own figures, so a live instance may well be slower than this machine.
+
+## Checked and found sound
+
+- **Deadlocks.** Four renames at once with 20 `update-node` and 20 `add-to-concept` calls on 40 elements (Neo4j): no errors, one name on every element, none behind.
+- **The walk** prunes: 14 layered diamonds took 421 database hits. The reads and locks use the `tapestryKey` index.
+- **Refusals** come before any write, or roll back. No dry run, and not a batch step.
+- **Every writer of `wordTypes`,** and firmware's 62 element files named "concept: element".
+
+## Not checked
+
+- Any live instance, and the Explorer in a browser.
+- More than 1,000 elements on a real Neo4j.
+- An admin and a protected concept, or a firmware concept with firmware safety off, on a real Neo4j: both by tests alone.
+
+## Where it stands
+
+No blocking finding is left after the two rounds' fixes. The story stays In Progress until the owner has seen what differs from the approved draft (ADR 0134 Amendment 1). Firmware reinstall: not needed.
