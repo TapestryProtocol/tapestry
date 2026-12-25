@@ -314,10 +314,20 @@ test('LR4 [AC2]: an admin\'s write on POST /api/neo4j/query is 403, and nothing 
 });
 
 test('LR5 [AC2]: the owner\'s write and a direct-local write run', async () => {
-  for (const [label, over] of [['the owner', as(OWNER)], ['a direct-local caller', { localTrusted: true }]]) {
-    const q = await query(WRITE, over);
-    assert(q.res.statusCode === 200 && q.res.body && q.res.body.success === true, `${label}'s write must run; got ${q.res.statusCode} ${show(q.res.body)}`);
-    assert(q.wrote, `${label}'s write did not reach writeCypher: ${show(q.fns)}`);
+  const settingsPath = process.env.TAPESTRY_SETTINGS_PATH;
+  const origSettings = settingsPath && fs.existsSync(settingsPath) ? fs.readFileSync(settingsPath, 'utf8') : null;
+  if (settingsPath) {
+    const cur = origSettings ? JSON.parse(origSettings) : {};
+    fs.writeFileSync(settingsPath, JSON.stringify({ ...cur, firmwareSafety: { on: false } }));
+  }
+  try {
+    for (const [label, over] of [['the owner', as(OWNER)], ['a direct-local caller', { localTrusted: true }]]) {
+      const q = await query(WRITE, over);
+      assert(q.res.statusCode === 200 && q.res.body && q.res.body.success === true, `${label}'s write must run; got ${q.res.statusCode} ${show(q.res.body)}`);
+      assert(q.wrote, `${label}'s write did not reach writeCypher: ${show(q.fns)}`);
+    }
+  } finally {
+    if (settingsPath && origSettings !== null) fs.writeFileSync(settingsPath, origSettings);
   }
 });
 

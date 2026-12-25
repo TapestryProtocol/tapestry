@@ -17,6 +17,8 @@
  *   FV7  rules check-wire says tight, then names each broken end with its sentence
  *   FV8  create-concept and create-element are kept, and leave the graph tight
  *   FV9  with CHECK_WIRE not set, a write that adds a broken end is refused, with the ends, and nothing is kept
+ *   FV63 the locks go by the warp: a warp node and the installed-firmware record's address are locked, a weft's node and one
+ *        made here are not; and a warp another process wrote is loaded by the next call that asks for the current list
  *   FV10 the screens' reader of broken ends keeps what it can show and drops the rest
  *   FV11 a weft on another warp, a weft naming a number nobody defines, and two wefts of one name are refused
  *   FV12 every name the rules use is bound to the number rules.dl gives it
@@ -191,6 +193,44 @@ test('FV9 with CHECK_WIRE not set, a write that adds a broken end is refused wit
   const body = F.refused(a, 'bad', 409, 'broken-end');
   assert(body.brokenEnds.length > 0 && body.brokenEnds.every((e) => /^r\d+$/.test(e.rule) && typeof e.says === 'string' && typeof e.inGraph === 'boolean'), show(body.brokenEnds));
   assert(!JSON.stringify(a.state().nodes).includes('Tizio'), 'nothing of it is kept');
+});
+
+test('FV63 the route locks go by the warp, also with no installed-firmware record, and a warp written elsewhere is loaded', () => {
+  const nodes = [['relationship-type', 'a'.repeat(64)], ['superset', 'a'.repeat(64)]];
+  // A process of its own: the reader keeps one snapshot, and the safety setting is a file.
+  const code = `
+    const ta = ${JSON.stringify(TA)};
+    require('./src/utils/assistantKeys').getOwnerAssistantPubkey = () => ta;
+    const safety = require('./src/api/firmware-safety');
+    let on = true; safety.isFirmwareSafetyOn = () => on;
+    const R = require('./src/lib/installedFirmware'), L = require('./src/lib/routeFirmwareLock');
+    let nodes = ${JSON.stringify(nodes)}; const log = [];
+    const read = async (q, p) => { log.push(q); const rows = nodes.map(([slug, warp]) => ({ uuid: '39998:' + ta + ':' + slug, warp }));
+      if (q.includes('n.warp IS NOT NULL')) return rows;
+      if (q.includes('RETURN n.warp AS warp')) return rows.filter((n) => n.uuid === p.uuid);
+      return []; };
+    const code = (kind, d, author = ta) => { const e = L.addressesLockRefusal([kind + ':' + author + ':' + d]); return e ? e.code : null; };
+    const all = () => [code(39998, 'superset'), code(39998, 'nostr-relay'), code(39998, 'lamp'), code(39999, 'installed-firmware')];
+    (async () => {
+      const out = {};
+      out.unread = all();
+      await R.ensure(read, { current: true }); out.on = all(); on = false; out.off = all(); on = true;
+      const state = R.firmwareState();
+      let n = log.length; await R.ensure(read, { current: true }); out.same = log.length - n;
+      nodes = [['relationship-type', 'b'.repeat(64)], ['superset', 'b'.repeat(64)], ['nostr-relay', 'b'.repeat(64)]];
+      await R.ensure(read, { current: true }); out.newer = all();
+      process.stdout.write('RESULT:' + JSON.stringify({ state, ...out }));
+    })();`;
+  const env = { ...process.env, TAPESTRY_FIRMWARE: 'v2' };
+  const out = JSON.parse(require('child_process').execFileSync(process.execPath, ['-e', code], { cwd: require('path').join(__dirname, '../..'), env, encoding: 'utf8' }).split('RESULT:')[1]);
+  assert(show(out) === show({
+    state: 'listed',
+    unread: ['firmware-node', 'firmware-node', 'firmware-node', 'firmware-node'],
+    on: ['firmware-node', null, null, 'firmware-node'],
+    off: [null, null, null, 'firmware-record'],
+    same: 1,
+    newer: ['firmware-node', 'firmware-node', null, 'firmware-node'],
+  }), show(out));
 });
 
 test('FV10 the reader of broken ends keeps what it can show and drops the rest', async () => {

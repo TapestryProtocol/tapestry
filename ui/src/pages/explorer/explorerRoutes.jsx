@@ -21,7 +21,7 @@ import FindingsPage from './FindingsPage';
 import WeftsPage from './WeftsPage';
 import SetupPage from './SetupPage';
 import ExplorerStart from './ExplorerStart';
-import HealthAuditPage, { HealthAuditJsonSchemas, HealthAuditPart, HealthAuditToOverview } from './HealthAuditPage';
+import HealthAuditPage, { HealthAuditJsonSchemas, HealthAuditNodeStatus, HealthAuditOverviewTab, HealthAuditPart, HealthAuditToOverview } from './HealthAuditPage';
 import RelationshipPage from './RelationshipPage';
 import SearchResultsPage from './SearchResultsPage';
 
@@ -38,7 +38,7 @@ import SearchResultsPage from './SearchResultsPage';
  *   /explorer/findings                 the Findings page: where the graph breaks the firmware's rules
  *   /explorer/wefts                    the Wefts page: the loaded .weft files, to load and export
  *   /explorer/setup                    the Set up page: a first install, step by step
- *   /explorer/health-audit             the Health Audit page on "Overview": K1's head and a placeholder card, for now;
+ *   /explorer/health-audit             the Health Audit page on "Overview": K1's head and the audit's checks;
  *                                      /node-status, /json-schemas and /node-reduction open its other sub-tabs; any
  *                                      other path under it opens "Overview", with replace and the query kept
  *   /explorer/concept/{key}            one concept on "Overview"; /elements, /sets, /properties, /core and
@@ -114,8 +114,8 @@ const explorerRoutes = [
     path: 'health-audit',
     element: <HealthAuditPage />,
     children: [
-      { index: true, element: <HealthAuditPart part="overview" /> },
-      { path: 'node-status', element: <HealthAuditPart part="node-status" /> },
+      { index: true, element: <HealthAuditOverviewTab /> },
+      { path: 'node-status', element: <HealthAuditNodeStatus /> },
       { path: 'json-schemas', element: <HealthAuditJsonSchemas /> },
       { path: 'node-reduction', element: <HealthAuditPart part="node-reduction" /> },
       { path: '*', element: <HealthAuditToOverview /> },

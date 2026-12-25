@@ -799,6 +799,15 @@ const suites = [
   // via test/helpers/jsxRender.js. The read graph check-json-schemas has its own suite under test/operations/graph/.
   { file: 'graph-health-audit-lib.test.js' },
   { file: 'graph-health-audit.test.js' },
+  // graph-health-overview #1 and #3 (ADRs graph-health-overview/0001 and 0003): the whole graph's "Overview". Its words, the graph's mark
+  // and its pure module explorerGraphHealth.js, and HealthAuditOverview rendered in Node via test/helpers/jsxRender.js.
+  { file: 'graph-health-overview-lib.test.js' },
+  { file: 'graph-health-overview.test.js' },
+  // graph-health-overview #2 (ADR graph-health-overview/0002): the whole graph's sub-tab "Node Status". Its words and pure
+  // module explorerNodeStatus.js, and NodeStatus rendered in Node via test/helpers/jsxRender.js. The reads graph
+  // list-node-status and graph check-validation have their own suites under test/operations/graph/.
+  { file: 'graph-node-status-lib.test.js' },
+  { file: 'graph-node-status.test.js' },
   // node-reduction-verdict #3 (ADR node-reduction-verdict/0003): a word's tab "Graphical View". Its pure module
   // (explorerWordAtoms.js, the words AT1 to AT11 and the address), and the tab rendered in Node. The read graph
   // describe-atoms has its own suite under test/operations/graph/.
@@ -879,6 +888,21 @@ const suites = [
   // through test/helpers/accessHarness.js, the general settings routes that never write it, and the docs. The locks,
   // reads, load-bearing few and delete notes are test/operations/graph/firmware-safety-locks.test.js. Stack-free.
   { file: 'firmware-safety-switch.test.js' },
+  // Firmware safety locks and installed-firmware record lock on write routes outside the operations list
+  // (ADR firmware-safety-switch/0005). Stack-free.
+  { file: 'api-routes-firmware-locks.test.js' },
+  // Per-call internal install mark and firmware locks on write routes (ADR firmware-safety-switch/0006). Stack-free.
+  { file: 'api-routes-firmware-locks-install-and-writes.test.js' },
+  // What the zip import, event-update and strfry/publish write, checked against the firmware locks with the whole graph
+  // compared before and after (ADR firmware-safety-switch/0006). Stack-free: test/helpers/importLockChild.js.
+  { file: 'api-routes-firmware-locks-imports.test.js' },
+  // End-to-end POST /api/firmware/install through real route & internal bridge with safety on (ADR firmware-safety-switch/0006).
+  // Three suites over the cases of test/helpers/firmwareInstallCases.js, so each stays inside a CI part's time. Stack-free.
+  { file: 'firmware-install-e2e.test.js' },
+  { file: 'firmware-install-e2e-reinstall.test.js' },
+  { file: 'firmware-install-e2e-restore.test.js' },
+  // UI refusal rendering on ImportPage, DListOverview, and DatabaseSettings (ADR firmware-safety-switch/0006). Stack-free.
+  { file: 'firmware-refusal-pages.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

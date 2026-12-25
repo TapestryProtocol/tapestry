@@ -193,6 +193,15 @@ function previewSummaryKind(target) {
   return target.kind;
 }
 
+/**
+ * A set's row for its preview: the row as graph list-sets answers it, with `setsInside`, how many of the concept's sets
+ * (`rows`, every page of that read) sit directly inside it. The read gives each set the sets that hold it, not a count.
+ */
+function setPreviewRow(row, rows) {
+  const holds = (r) => Array.isArray(r.inside) && r.inside.some((s) => s && s.tapestryKey === row.tapestryKey);
+  return { ...row, setsInside: rows.filter(holds).length };
+}
+
 function cutValue300(text) {
   if (typeof text !== 'string') return '';
   if (text.length <= 300) return text;
@@ -223,6 +232,7 @@ module.exports = {
   panelLayoutMode,
   previewRowKey,
   previewSummaryKind,
+  setPreviewRow,
   cutValue300,
   cutPubkey8,
 };

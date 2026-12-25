@@ -757,6 +757,60 @@ test('FB4: sectionEdit(answer, WORDS, locked): firmware\'s element, unlocked, ha
   assert(wrong.length === 0, `FB4 (${ADR} § 3, sectionEdit(answer, WORDS, locked = true); story AC-6, AC-9): ${wrong.join('; ')}`);
 });
 
+test('FB7: installed-firmware record gives its own refusal sentence and offers no safety switch (safety on and off), while another firmware node still gets CH337 and the switch link', () => {
+  const { LOCK_CODES, lockSentence, sectionOffersSwitch } = safety('FB7', 'LOCK_CODES', 'lockSentence', 'sectionOffersSwitch');
+  const sectionEdit = change('FB7', 'sectionEdit');
+  const W = wordsIn();
+  const RECORD_WHY = 'This node is the record of the firmware installed here. It changes only when firmware is installed.';
+  const wrong = [];
+
+  if (LOCK_CODES.includes('firmware-record')) wrong.push('LOCK_CODES must not include firmware-record');
+  if (lockSentence('firmware-record', null, { name: 'installed firmware' }, W) !== null) {
+    wrong.push('lockSentence must return null for firmware-record');
+  }
+
+  const onRecord = sectionAnswer({
+    node: { tapestryKey: 'tk-rec', name: 'installed firmware', address: `39999:${FIRMWARE_AUTHOR}:ordinary-looking`, author: FIRMWARE_AUTHOR, own: true },
+    installedRecord: true, fields: 'firmware-node', rename: 'firmware-node', section: null,
+  });
+  const offRecord = sectionAnswer({
+    node: { tapestryKey: 'tk-rec', name: 'installed firmware', address: `39999:${FIRMWARE_AUTHOR}:ordinary-looking`, author: FIRMWARE_AUTHOR, own: true },
+    installedRecord: true, fields: 'firmware-record', rename: 'firmware-record', section: null,
+  });
+  const offRecordCodeOnly = sectionAnswer({
+    node: { tapestryKey: 'tk-rec', name: 'installed firmware', address: `39999:${FIRMWARE_AUTHOR}:ordinary-looking`, author: FIRMWARE_AUTHOR, own: true },
+    fields: 'firmware-record', rename: 'firmware-record', section: null,
+  });
+  for (const [label, ans, locked] of [
+    ['record with safety on', onRecord, true],
+    ['record with safety off', offRecord, false],
+    ['record with safety off (code only)', offRecordCodeOnly, false],
+  ]) {
+    const ed = sectionEdit(ans, W, locked);
+    if (!ed || ed.control !== false || flat(ed.why) !== RECORD_WHY) {
+      wrong.push(`${label}: want control=false and installed-record sentence; got ${show(ed)}`);
+    }
+    if (sectionOffersSwitch(ans) !== false) {
+      wrong.push(`${label}: sectionOffersSwitch must be false; got ${show(sectionOffersSwitch(ans))}`);
+    }
+  }
+
+  // Ordinary firmware node (even if its address ends :installed-firmware, Explorer never inspects addresses) still gets CH337 + switch link.
+  const otherFw = sectionAnswer({
+    node: { tapestryKey: 'tk-fw', name: 'Rover', address: `39999:${FIRMWARE_AUTHOR}:installed-firmware`, author: FIRMWARE_AUTHOR, own: true },
+    installedRecord: false, fields: 'firmware-node', rename: 'firmware-node', section: null,
+  });
+  const fwEd = sectionEdit(otherFw, W, true);
+  const CH337 = fill(ONE('CH337'), { name: 'Rover', 'concept key': 'dog' });
+  if (!fwEd || fwEd.control !== false || flat(fwEd.why) !== CH337) {
+    wrong.push(`other firmware node: want CH337 (${show(CH337)}); got ${show(fwEd)}`);
+  }
+  if (sectionOffersSwitch(otherFw) !== true) {
+    wrong.push(`other firmware node: sectionOffersSwitch must be true; got ${show(sectionOffersSwitch(otherFw))}`);
+  }
+  assert(wrong.length === 0, `FB7: ${wrong.join('; ')}`);
+});
+
 /** PLACE_WORDS: the export when there is one, else the object literal read from explorerChange.js's source. */
 function placeWords(id) {
   const m = changeModule();

@@ -38,6 +38,13 @@ const FIRMWARE_NOTE = "It is one of firmware's own, so the next firmware install
 /** What each of the four locks' declarations adds to its `when` (ADR § 5): the catalog and --help show it. */
 const LOCK_WHEN = "only while firmware safety is on, as it is by default: the owner turns it off with PUT /api/firmware-safety, and the lock then opens for everyone who can write";
 
+const FIRMWARE_RECORD = Object.freeze({
+  code: 'firmware-record',
+  status: 409,
+  when: 'The node that holds the record of the firmware installed here: it changes only when firmware is installed',
+});
+const RECORD_WORDS = 'This node is the record of the firmware installed here. It changes only when firmware is installed.';
+
 const LOAD_BEARING = Object.freeze({
   code: 'load-bearing',
   status: 409,
@@ -64,6 +71,98 @@ function firmwareLocked() {
 /** One of the four locks' refusals: the site's own words, then the line, once. */
 function lockRefusal(code, message, extra) {
   return refusal(code, `${message} ${SAFETY_LINE}`, extra);
+}
+
+/**
+ * The refusal code when `address` is the installed-firmware record, or null for any other address.
+ * With safety on and `onCode` given (firmware-node or firmware-membership), answers `onCode`;
+ * otherwise answers `firmware-record`. Pass `{ locked }` when the caller already read `firmwareLocked()`.
+ */
+function installedRecordCode(address, onCode = null, { locked = null } = {}) {
+  if (!reader().isInstalledRecord(address)) return null;
+  const isLocked = locked === null ? firmwareLocked() : Boolean(locked);
+  return onCode && isLocked ? onCode : FIRMWARE_RECORD.code;
+}
+
+/**
+ * Refusal object for a write targeting the installed-firmware record, or null for any other address.
+ * Never ends with SAFETY_LINE and never mentions the safety switch.
+ */
+function installedRecordRefusal(address, { onCode = null, input = 'node' } = {}) {
+  const code = installedRecordCode(address, onCode);
+  if (!code) return null;
+  return refusal(code, RECORD_WORDS, input ? { input } : undefined);
+}
+
+/** Throws installedRecordRefusal when `address` is the installed-firmware record. */
+function refuseInstalledRecord(address, opts) {
+  const err = installedRecordRefusal(address, opts);
+  if (err) throw err;
+}
+
+function underOtherAuthor(address) {
+  const ta = assistant();
+  if (!ta) return false;
+  const m = /^\d+:([0-9a-f]{64}):/.exec(address);
+  return !!(m && m[1] !== ta);
+}
+
+/**
+ * Refusal object for a write route outside the operations list targeting `address`, or null when allowed:
+ * the installed-firmware record stays locked with safety on (firmware-node) or off (firmware-record), and
+ * any other firmware node follows the owner's firmware safety switch (firmware-node ending with SAFETY_LINE).
+ * On an instance with firmware and no installed list, nodes authored by another Assistant cannot be
+ * firmware's and skip the unlisted refusal.
+ */
+function routeNodeLockRefusal(address, { name = null, conceptCode = null } = {}) {
+  if (typeof address !== 'string' || !address) return null;
+  const recordErr = installedRecordRefusal(address, { onCode: 'firmware-node', input: null });
+  if (recordErr) return recordErr;
+  if (!underOtherAuthor(address)) {
+    try {
+      require('../../index').refuseUnlisted();
+    } catch (err) {
+      if (err && err.code === 'firmware-unlisted') return err;
+      throw err;
+    }
+  }
+  if (firmwareLocked() && reader().isFirmwareNode(address)) {
+    const label = name ? `"${name}" (${address})` : address;
+    const isConcept = Boolean(conceptCode) && Number(address.split(':')[0]) === reader().KERNEL.headerKind;
+    if (isConcept) {
+      return lockRefusal(conceptCode, `${label} is a firmware concept, which a firmware reinstall rebuilds from its definition. Nothing changed.`);
+    }
+    return lockRefusal('firmware-node', `${label} is one of firmware's own nodes, so its fields and tags stay as the firmware installed them. Nothing changed.`);
+  }
+  return null;
+}
+
+/**
+ * Refusal object for a relationship write outside the operations list between `fromAddress` and `toAddress`:
+ * any link touching the installed-firmware record stays refused (safety on or off); unlisted firmware fails closed;
+ * and with safety on, a link between two of firmware's own nodes is refused `firmware-link` ending with SAFETY_LINE.
+ */
+function routeLinkLockRefusal(fromAddress, toAddress, relType = null) {
+  for (const addr of [fromAddress, toAddress]) {
+    if (typeof addr !== 'string' || !addr) continue;
+    const recordErr = installedRecordRefusal(addr, { onCode: 'firmware-node', input: null });
+    if (recordErr) return recordErr;
+  }
+  try {
+    require('../../index').refuseUnlisted();
+  } catch (err) {
+    if (err && err.code === 'firmware-unlisted') return err;
+    throw err;
+  }
+  if (firmwareLocked()
+    && typeof fromAddress === 'string' && fromAddress
+    && typeof toAddress === 'string' && toAddress
+    && reader().isFirmwareNode(fromAddress)
+    && reader().isFirmwareNode(toAddress)) {
+    const typeText = relType ? ` (${relType})` : '';
+    return lockRefusal('firmware-link', `The link${typeText} between ${fromAddress} and ${toAddress} is between two of firmware's own nodes, so it stays as firmware installed it. Nothing changed.`);
+  }
+  return null;
 }
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -146,6 +245,6 @@ function loadBearing(message, facts) {
 }
 
 module.exports = {
-  SAFETY_LINE, FIRMWARE_NOTE, LOCK_WHEN, LOAD_BEARING, ACCEPT_BREAKING, CASES, LOAD_BEARING_ANSWER,
-  firmwareLocked, lockRefusal, kernelConcept, kernelType, kernelSection, typeBreaks, loadBearingSet, loadBearing,
+  SAFETY_LINE, FIRMWARE_NOTE, LOCK_WHEN, FIRMWARE_RECORD, RECORD_WORDS, LOAD_BEARING, ACCEPT_BREAKING, CASES, LOAD_BEARING_ANSWER,
+  firmwareLocked, lockRefusal, installedRecordCode, installedRecordRefusal, refuseInstalledRecord, routeNodeLockRefusal, routeLinkLockRefusal, kernelConcept, kernelType, kernelSection, typeBreaks, loadBearingSet, loadBearing,
 };

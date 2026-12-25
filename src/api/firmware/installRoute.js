@@ -37,7 +37,7 @@
 
 const { localTrustOn } = require('../../lib/instance-access');
 const { answerFailure } = require('../../lib/answer-failure');
-const { isV2 } = require('../../lib/installedFirmware');
+const installedFirmware = require('../../lib/installedFirmware');
 const { NOT_ON_V2, handleFirmwareInstall } = require('../../firmware/install');
 
 const LOCAL_TRUST_OFF = 'Firmware was not installed. This route installs through calls the server makes to itself, which '
@@ -132,6 +132,8 @@ async function keepEdits(req, res, edits) {
   } catch (err) {
     answerFailure(res, err, { label: 'firmware install keep edits', body: { success: false, code: 'list-not-written', error: keptNotWritten('lifecycle seed-firmware failed'), edits } });
     return undefined;
+  } finally {
+    installedFirmware.invalidate();
   }
   const { op, answer, runAfterAnswer } = run;
   const body = answer.body || {};
@@ -150,7 +152,7 @@ function keptNotWritten(why) {
 }
 
 async function firmwareInstallRoute(req, res) {
-  if (isV2()) return res.status(409).json({ success: false, code: 'not-v1', error: NOT_ON_V2 });
+  if (installedFirmware.isV2()) return res.status(409).json({ success: false, code: 'not-v1', error: NOT_ON_V2 });
   if (!localTrustOn()) {
     return res.status(409).json({ success: false, code: 'local-trust-off', error: LOCAL_TRUST_OFF });
   }
@@ -175,30 +177,34 @@ async function firmwareInstallRoute(req, res) {
   }
 
   const held = heldResponse();
-  await handleFirmwareInstall(req, held);
-  const install = held.body;
-  if (held.statusCode >= 400 || !install || install.success !== true) return res.status(held.statusCode).json(install);
-
-  const why = notRun(req.body);
-  if (why) return res.status(held.statusCode).json({ ...install, list: { state: 'not-run', why }, ...(dryRun && edited ? { edits } : {}) });
-
-  let run;
   try {
-    run = await seedFirmware(req);
-  } catch (err) {
-    // A throw's words stay in the server's log (ADR security-auth-exposure/0008): the answer is a fixed sentence.
-    answerFailure(res, err, { label: 'firmware install list', body: { success: false, code: 'list-not-written', error: notWritten('lifecycle seed-firmware failed'), install } });
+    await handleFirmwareInstall(req, held);
+    const install = held.body;
+    if (held.statusCode >= 400 || !install || install.success !== true) return res.status(held.statusCode).json(install);
+
+    const why = notRun(req.body);
+    if (why) return res.status(held.statusCode).json({ ...install, list: { state: 'not-run', why }, ...(dryRun && edited ? { edits } : {}) });
+
+    let run;
+    try {
+      run = await seedFirmware(req);
+    } catch (err) {
+      // A throw's words stay in the server's log (ADR security-auth-exposure/0008): the answer is a fixed sentence.
+      answerFailure(res, err, { label: 'firmware install list', body: { success: false, code: 'list-not-written', error: notWritten('lifecycle seed-firmware failed'), install } });
+      return undefined;
+    }
+    const { op, answer, runAfterAnswer } = run;
+    const body = answer.body || {};
+    if (answer.status !== 200 || body.success !== true) {
+      res.status(500).json({ success: false, code: 'list-not-written', error: notWritten(body.error || `seed-firmware answered ${answer.status}`), install });
+    } else {
+      res.status(held.statusCode).json({ ...install, list: listOf(body) });
+    }
+    afterResponse(res, answer.after, op, runAfterAnswer);
     return undefined;
+  } finally {
+    installedFirmware.invalidate();
   }
-  const { op, answer, runAfterAnswer } = run;
-  const body = answer.body || {};
-  if (answer.status !== 200 || body.success !== true) {
-    res.status(500).json({ success: false, code: 'list-not-written', error: notWritten(body.error || `seed-firmware answered ${answer.status}`), install });
-  } else {
-    res.status(held.statusCode).json({ ...install, list: listOf(body) });
-  }
-  afterResponse(res, answer.after, op, runAfterAnswer);
-  return undefined;
 }
 
 module.exports = { firmwareInstallRoute };
