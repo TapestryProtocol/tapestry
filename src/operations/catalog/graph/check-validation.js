@@ -19,7 +19,7 @@ const { storedCheckOf } = require('./_storedSchema');
 const { KIND, placementFor, conceptsFor } = require('./_nodeRows');
 
 const MAX_NODES = 100;
-const CAUSES = ['no-json', 'does-not-fit', 'schema', 'unreadable-json', 'no-document'];
+const CAUSES = ['no-json', 'does-not-fit', 'schema', 'unreadable-json', 'no-document', 'no-word'];
 const text = (x) => (typeof x === 'string' && x !== '' ? x : null);
 const keyed = (k) => typeof k === 'string' && k !== '' && k !== '{}';
 
@@ -29,7 +29,7 @@ const FACTS = `UNWIND $keys AS k
      WITH n WHERE ${KIND} IS NULL
      RETURN n.tapestryKey AS key, EXISTS { MATCH (n)-[:HAS_TAG]->(:NostrEventTag {type: 'json'}) } AS jsonTag`;
 
-const NOTHING = (node) => ({ node, outcome: null, causes: [], concepts: [] });
+const NOTHING = (node, causes = []) => ({ node, outcome: null, causes, concepts: [] });
 
 /** What a word's checks add up to: a failure wins, then a check that could not be made. */
 function verdictOf(node, checks) {
@@ -50,7 +50,7 @@ module.exports = {
   description: [
     "Check the words `nodes` names (1 to 100 tapestryKeys, one value each) against each JSON Schema of each of their concepts. The word's Tapestry JSON and the JSON Schema both come from the Tapestry LMDB. `graph check-nodes` makes the same checks with the JSON Schema in the graph's json tag nodes, and gives every finding.",
     "`entries` holds one entry for each key asked, once, in the order first asked: { node, outcome, causes, concepts }. `outcome` is fails when any check fails; else unchecked when any could not be made; else passes; and null when there is nothing to check: the key is no word's, or no concept of the word has a JSON Schema.",
-    "`causes` says why, for fails: `no-json`, the store holds no Tapestry JSON for the word, or `does-not-fit`; for unchecked: `schema`, a JSON Schema can't be used, `unreadable-json`, the word's Tapestry JSON can't be read, or `no-document`, a relationship record that holds no JSON document. `concepts` names the concepts whose JSON Schemas it doesn't fit, or can't be used, most specific first.",
+    "`causes` says why, for fails: `no-json`, the store holds no Tapestry JSON for the word, or `does-not-fit`; for unchecked: `schema`, a JSON Schema can't be used, `unreadable-json`, the word's Tapestry JSON can't be read, or `no-document`, a relationship record that holds no JSON document. With a null outcome it is `no-word` when no word labelled TapestryNode has the key, and empty when no concept of the word has a JSON Schema. `concepts` names the concepts whose JSON Schemas it doesn't fit, or can't be used, most specific first.",
     "Read from a point of view, the owner's by default or `pov=everyone`. The point of view decides nothing here, and the answer says which it read from. No paging. It changes nothing.",
   ].join('\n\n'),
   inputs: {
@@ -75,7 +75,7 @@ module.exports = {
             properties: {
               node: { type: 'string', description: 'The tapestryKey asked' },
               outcome: { type: 'string', nullable: true, enum: ['passes', 'fails', 'unchecked', null], description: 'What its checks add up to; null with nothing to check' },
-              causes: { type: 'array', items: { type: 'string', enum: CAUSES }, description: 'Why it fails, or could not be checked; empty otherwise' },
+              causes: { type: 'array', items: { type: 'string', enum: CAUSES }, description: 'Why it fails, or could not be checked, or that the key is no word\'s; empty otherwise' },
               concepts: {
                 type: 'array', description: "The concepts whose JSON Schemas it doesn't fit, or can't be used, most specific first, each once",
                 items: { type: 'object', required: ['tapestryKey', 'name'], properties: { tapestryKey: { type: 'string', description: "The concept header's tapestryKey" }, name: { type: 'string', nullable: true, description: 'Its name; null with none' } } },
@@ -106,7 +106,7 @@ module.exports = {
     const held = new Map();
     const storedOf = (k) => { if (!held.has(k)) held.set(k, storedJsonOf(k)); return held.get(k); };
     const entryOf = (k) => {
-      if (!words.has(k)) return NOTHING(k);
+      if (!words.has(k)) return NOTHING(k, ['no-word']);
       const concepts = ordered(k).map((c) => {
         const h = header.get(c.tapestryKey);
         return { ...c, key: (h && text(h.oKey)) || null, uuid: (h && text(h.uuid)) || null };

@@ -259,11 +259,12 @@ const WORDS = {
   HA47: ['All {n}', 'Orphans {n}', "Don't validate {n}", "Can't be checked {n}", 'tapestryKey problems {n}', 'Reduced {n}'],
   HA48: ['Node', 'Orphan', 'Validation', 'tapestryKey', 'Reduced'],
   HA49: ['Orphan', 'No', 'Not checked yet', 'No JSON Schema to check against', "Can't be checked", 'Missing', 'Not unique', 'Unique', 'Reduced', 'Not reduced'],
-  HA50: ['Outside every concept', 'It has no Tapestry JSON.', "Doesn't fit {names}.", "The JSON Schema of {names} can't be used.", "The JSON Schemas of {names} can't be used.", "Its Tapestry JSON can't be read.", 'It holds no JSON document.', 'It has no tapestryKey.', '{n} nodes have it.'],
+  HA50: ['Outside every concept', 'It has no Tapestry JSON.', "Doesn't fit {names}.", "The JSON Schema of {names} can't be used.", "The JSON Schemas of {names} can't be used.", "Its Tapestry JSON can't be read.", 'It holds no JSON document.', 'It has no tapestryKey.', '{n} nodes have it.', 'Its tapestryKey is too long to check.', 'The Explorer could not find it to check.'],
   HA51: ['Concept', 'Reduced first', 'Reduced last', 'No node fits these filters.', 'a concept with no name'],
   HA52: ['{n} nodes', '1 node', 'nodes', 'the nodes of this graph'],
   HA53: '{a} to {b} of {m} that fit the filters, of {n}',
   HA54: 'The Explorer could not check every word.',
+  HA55: 'You can use this when the Explorer has checked every word.',
   // ADR tapestry-explorer-nodes/0001 Amendment 3 (PRD D60): a graph too large to list at once. X244 stands in the
   // table's place with no label pressed, X245 with labels pressed; X246 under the label buttons on such a graph.
   X244: ["Too many nodes to list at once.", "This graph holds {n} nodes. The table lists up to {bound} at a time, so press a label that holds no more than that."],

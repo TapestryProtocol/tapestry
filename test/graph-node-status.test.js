@@ -27,6 +27,9 @@
  *   NU9  [AC8]       GETs alone; leaving the page stops the requests
  *   NU10             two rows with one tapestryKey; a graph with no words; too many to list
  *
+ *   NU11 [AC4, AC5]  from the review: an address that asks for "Don't validate" on a page, while validation runs
+ *   NU12 [AC4]       from the review: a screen reader hears that validation is done, and why a choice waits
+ *
  * EXPECTED NOW (pre-implementation): all FAIL. There is no NodeStatus.jsx.
  */
 
@@ -385,6 +388,48 @@ test('NU10: two words with one tapestryKey are two rows with one result; a graph
   await withTab({ graph: GRAPH({ words: 60000, rows: [], concepts: [], listed: false }) }, async (p) => {
     assert(p.checks.length === 0 && page(p).includes('too many to list here.') && rowsOf(p).length === 0 && choices(p).length === 0 && !buttons(p).length, show(page(p)));
     assert(same(checksOf(p).map((c) => c.marks), [['Fails'], [], ['Passes'], []]) && said(validation(p).li).includes('Not checked, because'), 'the counts stand');
+  });
+});
+
+test('NU11 [AC4, AC5]: opened at "Don\'t validate" on page 2, the address keeps both while validation runs, that button stands pressed, no row moves and nothing says that no node fits; once it is done, page 2 of the failures shows', async () => {
+  const graph = GRAPH();
+  const failing = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [uuid(5 * i + 1), { outcome: 'fails', causes: ['no-json'], concepts: [] }]));
+  const kept = { ...RESULT };
+  Object.assign(RESULT, failing);
+  try {
+    await withTab({ graph, hold: true, search: 'choice=fails&page=2' }, async (p) => {
+      const pressed = () => choices(p).filter((b) => String(b.props['aria-pressed']) === 'true').map(said);
+      const start = names(p);
+      for (let i = 0; i < 4; i++) {
+        assert(p.params.toString() === 'choice=fails&page=2' && same(pressed(), ["Don't validate"]) && start.length === 25 && same(names(p), start) && !page(p).includes(WORDS.HA51[3]), `after ${i} answers: ${show([p.params.toString(), pressed(), names(p).slice(0, 3)])}`);
+        await letGo(p, 1);
+      }
+      assert(p.params.toString() === 'choice=fails&page=2' && same(pressed(), ["Don't validate 61"]) && foot(p) === '26 to 50 of 61 that fit the filters, of 352', show([p.params.toString(), pressed(), foot(p)]));
+      assert(rowsOf(p).every((tr) => cellsOf(tr)[2].startsWith('Fails')), 'failures alone');
+    });
+    // Stopped partway, the choice shows what is known, and the page's own line says that not every word was checked.
+    await withTab({ graph, checkReplies: (i) => (i === 2 ? 500 : 200), search: 'choice=fails' }, async (p) => {
+      assert(page(p).includes(STOPPED) && rowsOf(p).length > 0 && rowsOf(p).every((tr) => cellsOf(tr)[2].startsWith('Fails')), show(names(p).slice(0, 4)));
+    });
+  } finally { for (const k of Object.keys(RESULT)) delete RESULT[k]; Object.assign(RESULT, kept); }
+});
+
+test('NU12 [AC4]: while validation runs, "Don\'t validate" and "Can\'t be checked" show no count, a press does nothing, and a description says when they can be used; when it is done, a status region that stood all along says its sentence', async () => {
+  await withTab({ hold: true }, async (p) => {
+    const regions = () => find(p.env.tree, (x) => x.props.role === 'status').map(said).filter(Boolean);
+    const b = button(p, "Don't validate");
+    assert(String(b.props['aria-disabled']) === 'true' && !b.props.disabled && button(p, "Can't be checked"), show(b.props));
+    // The description is hidden, so it is looked for in the whole tree.
+    const all = (x) => (!x || typeof x === 'string' ? [] : [x, ...(x.children || []).flatMap(all)]);
+    const note = all(p.env.tree).filter((x) => x.props && x.props.id !== undefined && x.props.id === b.props['aria-describedby']);
+    assert(note.length === 1 && show(note[0].children).includes('You can use this when the Explorer has checked every word.'), show(note));
+    const start = names(p);
+    if (b.props.onClick) await press(p, b);
+    assert(p.params.toString() === '' && same(names(p), start) && !regions().length, show([p.params.toString(), regions()]));
+    const stood = find(p.env.tree, (x) => x.props.role === 'status').length;
+    await letGo(p, 4);
+    const sentence = "1 of 350 words doesn't validate. 1 can't be checked.";
+    assert(same(regions(), [sentence]) && find(p.env.tree, (x) => x.props.role === 'status').length === stood, show(regions()));
   });
 });
 

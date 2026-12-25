@@ -39,6 +39,8 @@
  *   NL11 [AC4] while validation runs, its results change no order
  *   NL12 [AC5] each choice, the concept and the name keep the rows they say
  *   NL13 [AC2] too many to list
+ *   NL15 [AC2, AC3, AC5] from the review: a node in a concept that is no word; a tapestryKey too long to send; a word
+ *        check-validation doesn't find; a concept with an empty tapestryKey
  *   NL14 which words are sent; two nodes with one key; nothing given is changed; the Vite alias
  *
  * EXPECTED NOW (pre-implementation): all FAIL. WORDS has no HA40 to HA54, and there is no explorerNodeStatus.js.
@@ -67,11 +69,12 @@ const T = {
   HA47: ['All {n}', 'Orphans {n}', "Don't validate {n}", "Can't be checked {n}", 'tapestryKey problems {n}', 'Reduced {n}'],
   HA48: ['Node', 'Orphan', 'Validation', 'tapestryKey', 'Reduced'],
   HA49: ['Orphan', 'No', 'Not checked yet', 'No JSON Schema to check against', "Can't be checked", 'Missing', 'Not unique', 'Unique', 'Reduced', 'Not reduced'],
-  HA50: ['Outside every concept', 'It has no Tapestry JSON.', "Doesn't fit {names}.", "The JSON Schema of {names} can't be used.", "The JSON Schemas of {names} can't be used.", "Its Tapestry JSON can't be read.", 'It holds no JSON document.', 'It has no tapestryKey.', '{n} nodes have it.'],
+  HA50: ['Outside every concept', 'It has no Tapestry JSON.', "Doesn't fit {names}.", "The JSON Schema of {names} can't be used.", "The JSON Schemas of {names} can't be used.", "Its Tapestry JSON can't be read.", 'It holds no JSON document.', 'It has no tapestryKey.', '{n} nodes have it.', 'Its tapestryKey is too long to check.', 'The Explorer could not find it to check.'],
   HA51: ['Concept', 'Reduced first', 'Reduced last', 'No node fits these filters.', 'a concept with no name'],
   HA52: ['{n} nodes', '1 node', 'nodes', 'the nodes of this graph'],
   HA53: '{a} to {b} of {m} that fit the filters, of {n}',
   HA54: 'The Explorer could not check every word.',
+  HA55: 'You can use this when the Explorer has checked every word.',
 };
 
 function lib(name, wanted = []) {
@@ -215,10 +218,14 @@ test('NL8 [AC2, AC3]: a row says its concepts or that it is outside every concep
   assert(same([unknown.mark, unknown.words], ['unchecked', "Can't be checked"]), show(unknown));
 });
 
-test('NL9 [AC5]: the choices are All, Orphans, Don\'t validate, Can\'t be checked, tapestryKey problems and Reduced, each counting its rows; one with no rows is left out, All apart; while validation runs they count what is known', () => {
+test('NL9 [AC5]: the choices are All, Orphans, Don\'t validate, Can\'t be checked, tapestryKey problems and Reduced, each counting its rows; one with no rows is left out, All apart; while validation runs, the two that read it stand with no count and can\'t be used, and once it has stopped they count what is known', () => {
   const said = (s) => s.choices.map((c) => c.template.replace('{n}', c.count));
   assert(same(said(status(MIXED(), RESULTS())), ['All 8', 'Orphans 2', "Don't validate 1", "Can't be checked 2", 'tapestryKey problems 2', 'Reduced 1']), show(said(status(MIXED(), RESULTS()))));
-  assert(same(said(status(MIXED(), new Map(), 'checking')), ['All 8', 'Orphans 2', "Can't be checked 1", 'tapestryKey problems 2', 'Reduced 1']), show(said(status(MIXED(), new Map(), 'checking'))));
+  for (const results of [new Map(), RESULTS()]) {
+    const { choices } = status(MIXED(), results, 'checking');
+    assert(same(choices.map((c) => [c.key, c.count, c.off === true]), [['all', 8, false], ['orphan', 2, false], ['fails', null, true], ['unchecked', null, true], ['key', 2, false], ['reduced', 1, false]]), show(choices));
+  }
+  assert(same(said(status(MIXED(), new Map(), 'failed')), ['All 8', 'Orphans 2', "Can't be checked 1", 'tapestryKey problems 2', 'Reduced 1']), show(said(status(MIXED(), new Map(), 'failed'))));
   assert(same(said(status(answerOf([]))), ['All 0']), 'an empty graph');
 });
 
@@ -274,6 +281,26 @@ test('NL14: each word\'s key is sent once, an orphan\'s and a missing one not; t
   assert(checks[1].line === "2 of 4 words don't validate. 1 can't be checked.", checks[1].line);
   const vite = fs.readFileSync(path.join(ROOT, 'ui/vite.config.js'), 'utf8');
   assert(/'@tapestry\/explorerNodeStatus':/.test(vite) && vite.includes('/src\\/lib\\/explorerNodeStatus'), 'ui/vite.config.js has the alias and the commonjs include');
+});
+
+test('NL15 [AC2, AC3, AC5]: a node that a concept reaches and that is no word doesn\'t say it is outside every concept; a word whose tapestryKey is too long is not sent, and one that check-validation finds no word for can\'t be checked, each with its reason; a concept with an empty tapestryKey is no choice, so a plain address filters nothing', () => {
+  const [longest, long] = ['x'.repeat(100), 'x'.repeat(101)];
+  const answer = answerOf([
+    row(1, 'plain'), row(2, 'gone'), row(3, 'long', { tapestryKey: long }), row(4, 'longest', { tapestryKey: longest }),
+    row(null, 'held tag', { tapestryKey: null, kind: 'tag-node', concepts: [], key: 'missing' }), orphan(5, 'stray'),
+  ]);
+  answer.concepts = [...answer.concepts, { tapestryKey: '', name: 'keyless' }];
+  answer.rows[0].concepts = [answer.concepts.length - 1];
+  assert(same(mod().wordKeys(answer), [uuid(1), uuid(2), longest]), show(mod().wordKeys(answer).map((k) => k.length)));
+  const s = status(answer, new Map([[uuid(1), { node: uuid(1), ...PASS }], [uuid(2), { node: uuid(2), outcome: null, causes: ['no-word'], concepts: [] }], [longest, { node: longest, ...PASS }]]));
+  const of = (name) => s.rows.find((r) => r.name === name);
+  assert(same([of('held tag').under, of('held tag').orphan.words, of('stray').under], [null, 'No', 'Outside every concept']), show([of('held tag').under, of('stray').under]));
+  const said = (name) => [of(name).validation.mark, of(name).validation.words, of(name).validation.line];
+  assert(same(said('long'), ['unchecked', "Can't be checked", 'Its tapestryKey is too long to check.']), show(said('long')));
+  assert(same(said('gone'), ['unchecked', "Can't be checked", 'The Explorer could not find it to check.']), show(said('gone')));
+  assert(same(check(s, 'validation'), ['unchecked', "No word fails its JSON Schemas. 2 can't be checked."]), show(check(s, 'validation')));
+  assert(same(check(status(answer, new Map(), 'checking'), 'validation'), [null, "Checked 1 of 4 words. 0 don't validate so far."]), 'the one not sent counts as checked, so the count ends at every word');
+  assert(s.concepts.every((c) => c.key !== '') && view(s).length === 6 && of('plain').under === 'keyless', show([s.concepts, view(s)]));
 });
 
 async function run() {

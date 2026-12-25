@@ -5,7 +5,7 @@
  * Node Status reads it. A read: it opens no write transaction and writes nothing.
  *
  * A word is graph list-words' (_nodeRows.js's threadDown and KIND), and also a node that would be one but has no usable
- * tapestryKey; so nodes are told apart by elementId here, which leaves no answer. An orphan is any node that no concept's
+ * tapestryKey, or lacks the label TapestryNode; so nodes are told apart by elementId here, which leaves no answer. An orphan is any node that no concept's
  * class thread reaches, atom's and tapestry value's included. Tags, change entries, people and score cards are counted and
  * get no row, unless their tapestryKey is missing or shared.
  *
@@ -101,7 +101,7 @@ module.exports = {
   access: 'owner-and-admins',
   summary: 'Every word and orphan of the graph with its concepts, its tapestryKey and whether it is reduced, and the counts of the whole graph, in one answer',
   description: [
-    'The health of the whole graph\'s nodes. `total` counts every node, `words` the words `graph list-words` lists and the nodes that would be words but have no usable tapestryKey, and `reduced` the words that have an Atom. `graph check-validation` checks the words against their JSON Schemas.',
+    'The health of the whole graph\'s nodes. `total` counts every node, `words` the words `graph list-words` lists and the nodes that would be words but have no usable tapestryKey or lack the label TapestryNode, and `reduced` the words that have an Atom. `graph check-validation` checks the words against their JSON Schemas.',
     '`orphans` counts the nodes that no concept\'s class thread reaches, whatever their kind: `tags`, `changes` (change entries), `people`, `cards` (score cards), `others`, and `total` of them all. This is wider than the kind outside of `graph list-nodes`, which leaves the first three and placeholders out.',
     "`keys` says whether every node has a tapestryKey of its own: `missing` counts the nodes with none, an empty one or {}, `shared` the tapestryKeys on more than one node, and `sharers` those nodes. `outcome` is fails with any of them. Where the instance has no uniqueness rule for tapestryKeys and holds more than 50,000 nodes, shared ones are not looked for: `shared` and `sharers` are null, and `outcome` is unchecked unless one is missing.",
     '`rows` has one for each word and for each orphan of the kind others, and up to 200 more for each kind of tapestryKey problem on other nodes: { tapestryKey, name, kind, concepts, orphan, key, holders, reduced }. `concepts` holds places in the list `concepts`, most specific first. With more than 50,000 words and orphans to list, `listed` is false and `rows` and `concepts` are empty; the counts stand.',

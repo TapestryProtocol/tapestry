@@ -19,7 +19,8 @@ import { useTrailLinks } from './useTrail';
  *
  * It shows nothing of the graph until list-node-status is in. Then three checks and the table stand, and Validation counts
  * on as check-validation answers; no row moves until the last word is in. When a request fails, what arrived stays, and
- * "Try again" asks for the rest. A 401 or a 403 goes to the gate. It only reads, and keeps nothing.
+ * "Try again" asks for the rest. A status region says Validation's sentence once it is done, for a screen reader. A 401 or
+ * a 403 goes to the gate. It only reads, and keeps nothing.
  *
  * The table's view stands in the address, as the JSON Schemas table's does. A row's one link is its name, to the node's own
  * page; a node whose tapestryKey is missing, or is no UUID, has no such page and no link.
@@ -65,7 +66,7 @@ function NameCell({ row, link }) {
   return (
     <span className="explorer-mark-cell">
       {row.node && isNodeKey(row.node) ? <Link {...link({ node: row.node }, { name: row.name })} className="explorer-link">{name}</Link> : <span>{name}</span>}
-      <span className="caption">{row.under}</span>
+      {row.under && <span className="caption">{row.under}</span>}
     </span>
   );
 }
@@ -88,6 +89,7 @@ function Checks({ checks, state, onTryAgain }) {
 }
 
 function Nodes({ status }) {
+  const describedBy = useId();
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const { link } = useTrailLinks();
@@ -102,6 +104,9 @@ function Nodes({ status }) {
     };
     return COLUMNS.map((c) => ({ ...c, cell: cells[c.key] || ((row) => <Cell cell={row[c.key]} />) }));
   }, [link]);
+  // Until every word is in, the choices that read validation wait, and a view that asks for one shows every row.
+  const choices = useMemo(() => status.choices.map((c) => (c.off ? { ...c, describedBy } : c)), [status.choices, describedBy]);
+  const waits = choices.some((c) => c.off);
   const controls = (change) => (
     <>
       <Select label={CONCEPT} value={view.which} options={[['all', ALL_CONCEPTS], ...status.concepts.map((c) => [c.key, c.words])]} onChange={(which) => change({ which, page: 1 })} />
@@ -111,22 +116,26 @@ function Nodes({ status }) {
     </>
   );
   return (
-    <ExplorerTable
-      rows={status.rows}
-      view={view}
-      onView={onView}
-      spec={spec}
-      columns={columns}
-      choices={status.choices}
-      filterLabel={WORDS.X79[1]}
-      noun={NOUN}
-      rowKey={(row) => row.id}
-      rowName={nameOf}
-      describe={noDescription}
-      wide
-      address={location.key}
-      panel={{ ...PANEL_WORDS, controls }}
-    />
+    <>
+      {waits && <span id={describedBy} className="explorer-sr-only" hidden>{WORDS.HA55}</span>}
+      <ExplorerTable
+        rows={status.rows}
+        view={view}
+        onView={onView}
+        spec={spec}
+        columns={columns}
+        choices={choices}
+        holdChoice={choices.some((c) => c.off && c.key === view.choice)}
+        filterLabel={WORDS.X79[1]}
+        noun={NOUN}
+        rowKey={(row) => row.id}
+        rowName={nameOf}
+        describe={noDescription}
+        wide
+        address={location.key}
+        panel={{ ...PANEL_WORDS, controls }}
+      />
+    </>
   );
 }
 
@@ -134,6 +143,7 @@ function Shown({ answer, checked, state, retryWords }) {
   const status = useMemo(() => statusOf(answer, checked, state, WORDS), [answer, checked, state]);
   return (
     <>
+      <p role="status" className="explorer-sr-only">{answer.listed && state === 'in' ? status.checks[1].line : null}</p>
       <Checks checks={status.checks} state={state} onTryAgain={retryWords} />
       {status.lines.map((line) => <p key={line} className="body-small explorer-audit-without">{line}</p>)}
       {answer.listed && <Nodes status={status} />}

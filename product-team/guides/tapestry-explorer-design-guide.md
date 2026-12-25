@@ -1992,7 +1992,7 @@ The Pictures tab follows B22.
 - Four checks first, in the look of the Overview's rows: "Orphans", "Validation", "Uniqueness" and "Reduction". "Reduction" is a plain fact and never has a mark.
 - An orphan is any node that no concept reaches, whatever its kind. Tags, change entries, people and score cards are counted by kind and have no row; the owner means to give score cards a concept later.
 - One row for each word and each other orphan: its name over its concepts, then a pill or plain words for each check. Why a word doesn't validate stands under its pill, and its own page has the rest.
-- Validation runs when the tab opens and counts as it goes, with no mark until it is done. The rest can be used meanwhile, and no row moves until the last word is in.
+- Validation runs when the tab opens and counts as it goes, with no mark until it is done. The rest can be used meanwhile, and no row moves until the last word is in. The buttons "Don't validate" and "Can't be checked" wait for that, with no count, as the marks' buttons over a concept's elements do; an address that asks for one shows every row until then, and keeps its page.
 - It opens with problems first: orphans, tapestryKey problems, words that don't validate, words that can't be checked, then the rest, each by name. A button for each kind of problem and the panel (Table card, rule 16) narrow it.
 - A name opens that node's own page. A node whose tapestryKey is missing or is no UUID has no page, and its name is plain text.
 

@@ -14,7 +14,7 @@
  *   CV1 [AC3] every word's outcome, causes and concepts, by hand
  *   CV2 [AC3] the JSON Schema is the Tapestry LMDB's: tom fails, though graph check-node, which reads the json tag, passes it
  *   CV3 [AC3] where the two copies are the same, the outcome is the one graph check-nodes' checks add up to
- *   CV4       an entry for each key asked, once, in order; a key that is no word's has a null outcome
+ *   CV4       an entry for each key asked, once, in order; a key that is no word's has a null outcome, and says so
  *   CV5 [AC8] it only reads, the store included; as many statements for 3 keys as for 100, six at most
  *   CV6       1 to 100 keys; who may read; refusals; the point of view decides nothing
  *   CV7       the declared result; the command; the catalog; no hex key
@@ -121,11 +121,12 @@ test('CV3 [AC3]: for a word whose JSON Schemas have two equal copies, the outcom
   assert(seen.size === 4, `guard: each outcome is met; got ${show([...seen])}`);
 });
 
-test('CV4: entries holds one for each key asked, once, in the order first asked; a key no node has, text that is no UUID, an Atom, a value, a person, a tag, a placeholder and an orphan have a null outcome, no cause and no concept', () => {
+test('CV4: entries holds one for each key asked, once, in the order first asked; a key no node has, text that is no UUID, an Atom, a value, a person, a tag, a placeholder and an orphan have a null outcome, the cause no-word and no concept, which a word with no JSON Schema doesn\'t have', () => {
   const { k, unknown } = main();
   const got = entries('mixed');
   assert(same(got.map((e) => e.node), [k.tom, unknown, 'no uuid', k.rex, ...STRANGERS.map((id) => k[id])]), show(got.map((e) => e.node)));
-  for (const e of got.filter((x) => ![k.tom, k.rex].includes(x.node))) assert(same([e.outcome, e.causes, e.concepts], [null, [], []]), show(e));
+  for (const e of got.filter((x) => ![k.tom, k.rex].includes(x.node))) assert(same([e.outcome, e.causes, e.concepts], [null, ['no-word'], []]), show(e));
+  assert(same(entryOf('loose').causes, []), show(entryOf('loose')));
 });
 
 test('CV5 [AC8]: it changes neither the graph nor the store, and sends the same statements, six at most and all reads, for 3 keys as for almost a hundred', () => {

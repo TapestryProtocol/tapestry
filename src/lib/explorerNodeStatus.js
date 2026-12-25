@@ -4,16 +4,19 @@
  * graph-health-overview/0002 Decision 5). graph list-node-status lists and counts the nodes, graph check-validation checks
  * the words; this module turns both answers into what the tab draws.
  *
- *   wordKeys(answer)  the tapestryKeys to send to check-validation: each word's, once, none for a word without one
+ *   wordKeys(answer)  the tapestryKeys to send to check-validation: each word's, once, none for a word without one, or with
+ *                     one longer than LONGEST, which could fail its whole request
  *   statusOf(answer, checked, state, WORDS)  answer, list-node-status'; checked, a Map from tapestryKey to
  *                     check-validation's entry, what has arrived; state, 'checking', 'in' or 'failed'
  *                     → { checks, lines, choices, concepts, rows }
  *     checks    the four checks, each { id, label, mark, line }: mark null for none
  *     lines     the text over the table: what it leaves out
- *     choices   the table's buttons, each { key, template, count }; one with no rows is left out, "All" apart
- *     concepts  { key, words } for each concept, A to Z, one with no name last
+ *     choices   the table's buttons, each { key, template, count }; one with no rows is left out, "All" apart.
+ *               While the words are checked, the two that read validation have a null count and `off`
+ *     concepts  { key, words } for each concept, A to Z, one with no name last. A concept with an empty tapestryKey is
+ *               left out: an address without `which` would name it
  *     rows      by name without case, one with no name last: id, the row's own; node, its tapestryKey or null; name;
- *               under, its concepts; orphan, validation and unique, a cell each, { mark, words, line }; reduced,
+ *               under, its concepts, or null for a node in one that is no word; orphan, validation and unique, a cell each, { mark, words, line }; reduced,
  *               { is, words }; places, its concepts' keys; and problem and result, what the table sorts by
  *   tableOf(status)   the table's spec, as explorerTable.js reads one; its `which` is the concept
  *
@@ -32,9 +35,12 @@ const byName = (a, b) => (a === null || b === null ? (a === null) - (b === null)
 const listOf = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
 
 const isWord = (row) => row.kind === 'word';
+const LONGEST = 100;
+/** Whether check-validation is asked about a word. */
+const asked = (row) => isWord(row) && row.tapestryKey !== null && row.tapestryKey.length <= LONGEST;
 
 function wordKeys(answer) {
-  return [...new Set(answer.rows.filter((r) => isWord(r) && r.tapestryKey !== null).map((r) => r.tapestryKey))];
+  return [...new Set(answer.rows.filter(asked).map((r) => r.tapestryKey))];
 }
 
 function orphansCheck({ total, tags, changes, people, cards, others }, WORDS) {
@@ -99,7 +105,9 @@ function validationCell(row, entry, nameOf, WORDS) {
   const none = { mark: null, words: nothing, line: null };
   if (!isWord(row)) return none;
   if (row.tapestryKey === null) return { mark: 'unchecked', words: cant, line: WORDS.HA50[7] };
+  if (!asked(row)) return { mark: 'unchecked', words: cant, line: WORDS.HA50[9] };
   if (!entry) return { mark: null, words: notYet, line: null };
+  if (entry.causes.includes('no-word')) return { mark: 'unchecked', words: cant, line: WORDS.HA50[10] };
   if (entry.outcome === null) return none;
   if (entry.outcome === 'passes') return { mark: 'passes', words: WORDS.W3[0], line: null };
   return { mark: entry.outcome, words: entry.outcome === 'fails' ? WORDS.W3[1] : cant, line: whyOf(entry, nameOf, WORDS) };
@@ -132,9 +140,9 @@ function rowsOf(answer, checked, state, WORDS) {
         node: r.tapestryKey,
         name: r.name,
         isWord: isWord(r),
-        checked: isWord(r) && (r.tapestryKey === null || !!entry),
+        checked: isWord(r) && (!asked(r) || !!entry),
         places: r.concepts.map((c) => answer.concepts[c].tapestryKey),
-        under: r.concepts.length ? r.concepts.map((c) => nameOf(answer.concepts[c].name)).join(' · ') : WORDS.HA50[0],
+        under: r.concepts.length ? r.concepts.map((c) => nameOf(answer.concepts[c].name)).join(' · ') : r.orphan ? WORDS.HA50[0] : null,
         orphan: r.orphan ? { mark: 'fails', words: WORDS.HA49[0], line: null } : { mark: 'passes', words: WORDS.HA49[1], line: null },
         validation: validationCell(r, entry, nameOf, WORDS),
         unique: uniqueCell(r, WORDS),
@@ -159,9 +167,11 @@ function statusOf(answer, checked, state, WORDS) {
     ],
     lines: linesOf(answer, WORDS),
     choices: answer.listed ? Object.keys(KEEPS)
-      .map((key, i) => ({ key, template: WORDS.HA47[i], count: rows.filter(KEEPS[key]).length }))
-      .filter((c) => c.key === 'all' || c.count) : [],
-    concepts: [...answer.concepts].sort((a, b) => byName(a.name, b.name) || byCode(a.tapestryKey, b.tapestryKey)).map((c) => ({ key: c.tapestryKey, words: c.name || WORDS.HA51[4] })),
+      .map((key, i) => (state === 'checking' && (key === 'fails' || key === 'unchecked')
+        ? { key, template: WORDS.HA47[i], count: null, off: true }
+        : { key, template: WORDS.HA47[i], count: rows.filter(KEEPS[key]).length }))
+      .filter((c) => c.key === 'all' || c.off || c.count) : [],
+    concepts: answer.concepts.filter((c) => c.tapestryKey !== '').sort((a, b) => byName(a.name, b.name) || byCode(a.tapestryKey, b.tapestryKey)).map((c) => ({ key: c.tapestryKey, words: c.name || WORDS.HA51[4] })),
     rows,
   };
 }

@@ -108,3 +108,16 @@ It takes tapestryKeys (any text, so that one word with an odd key can't fail its
 ## Out of scope
 
 - The Overview's summary, one tapestry's Node Status, whether a word is ready to be reduced, the kinds of tapestryKeys, and mending anything.
+
+## Amendment 1 (2026-12-25, at the review)
+
+The owner approved fixing all of the review's findings: "Yes, fix the findings and then finish the review."
+
+- **Decision 5, the choices.** While the words are checked, "Don't validate" and "Can't be checked" show no count and can't be pressed. A view that asks for one shows every row meanwhile, and keeps its page. The marks' choices over a concept's elements work the same way. After a stop, both choices work over what is known.
+- **Decision 5, a screen reader** hears Validation's sentence when it is done.
+- **Decision 4, a long tapestryKey.** `check-validation` refuses a request with a key over 1,000 characters, and a very long address can fail on its way. So the page doesn't send a key over 100 characters, and says that the word can't be checked.
+- **Decision 4, a key that is no word's** keeps its null outcome, with the cause `no-word`. `check-validation` looks for words by the label TapestryNode, so a word without that label ends here. The page says it can't be checked.
+- **Decision 1, words.** They also hold a node that would be one but lacks the label TapestryNode.
+- **A concept with an empty tapestryKey** is no choice in the panel, since an address with no concept would name it.
+- **"Outside every concept"** stands only under a node that no concept reaches.
+- **Implementation notes.** `explorerTable.js` and `JsonSchemasAudit.jsx` didn't need to change: `ExplorerTable.jsx` picks the count line for every table with a panel.
