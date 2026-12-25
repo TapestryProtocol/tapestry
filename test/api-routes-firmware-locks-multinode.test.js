@@ -1321,7 +1321,8 @@ test('MN13: skeleton, create-property and generate-property-tree ask the link lo
   both({ ...skeleton, ...asSuperset('properties-set') }, 'skeleton, the superset the new node goes under');
   const schema = { ...skeleton, body: { concept: 'gem', node: 'primary-property' }, addLabels: [[RECORD, 'JSONSchema']], addRels: [['IS_THE_JSON_SCHEMA_FOR', RECORD, at('gem', 39998)]] };
   both(schema, 'skeleton, the schema the primary property goes under');
-  both({ route: '/api/normalize/create-property', body: { concept: 'note', name: 'extraProp', type: 'string' }, dropRels, ...asSuperset('property') }, 'create-property, the superset the property goes under');
+  both({ route: '/api/normalize/create-property', body: { concept: 'note', name: 'extraProp', type: 'string' }, dropRels, ...asSuperset('property') }, 'create-property, the only superset the property goes under');
+  both({ route: '/api/normalize/create-property', body: { concept: 'note', name: 'extraProp', type: 'string' }, ...asSuperset('property') }, 'create-property, a second superset beside an ordinary one');
   const tree = gemTree({}, []);
   const sup = asSuperset('property');
   both({ ...tree, dropRels, ...sup, addRels: [...tree.addRels, ...sup.addRels] }, 'generate-property-tree, the superset the properties go under');
