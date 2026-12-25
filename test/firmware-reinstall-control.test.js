@@ -13,6 +13,8 @@
  *   Story: engineering-team/stories/firmware-safety-switch/1-reinstall-stops-for-firmware-edits.md
  *   ADR:   engineering-team/decisions/firmware-safety-switch/0001-reinstall-stops-for-firmware-edits.md (Decision 4)
  *   Plan:  engineering-team/stories/firmware-safety-switch/1-reinstall-stops-for-firmware-edits.test-plan.md
+ *
+ * FR8-FR11: an install that finished with steps that failed or can't be confirmed: what the page says and names.
  */
 
 const fs = require('fs');
@@ -272,6 +274,63 @@ test('FR7 [AC-6; Decision 4]: any other failed reinstall shows the plain error, 
   assert(copy && typeof copy.stoppedHeading === 'string' && copy.stoppedHeading.length > 0, 'FirmwareExplorer exports FIRMWARE_REINSTALL_COPY.stoppedHeading');
   const t = text(env.tree);
   assert(t.includes('Simulated list failure') && !t.includes(copy.stoppedHeading), `the plain error shows and the stop's heading doesn't; got ${show(t)}`);
+});
+
+// ── An install that finished with steps that failed or can't be confirmed ──
+const entry = (step, slug, more = {}) => ({ step, slug, error: 'This step failed, so its change was not saved.', ...more });
+const partial = (over) => ({ success: true, pass1: { results: { a: {}, b: {} }, errors: [] }, pass2: { updated: ['word'], errors: [] }, ...over });
+
+test('FR8: an install with a failed or unconfirmed step, or a failed community link, is not shown as a clean one: the page names each step in plain words and says running again is safe', async () => {
+  const cases = [
+    ['a failed step', partial({ pass1: { results: { a: {} }, errors: [entry('1d-core-has-element', `dog:39999:${'ab'.repeat(32)}:one`)] } }), 'Adding nodes to the concepts they belong to', 'dog:one', 'failed'],
+    ['an unconfirmed step', partial({ pass1: { results: { a: {} }, errors: [], unconfirmed: [entry('1d¾-enumerates', 'a->b', { code: 'outcome-unknown' })] } }), 'Linking a concept to the schema whose values it lists', 'a->b', 'unconfirmed'],
+    ['a failed community link', partial({ communityReferences: { errors: [entry('community-superset-edge', 'nostr-relay')] } }), 'Linking a superset to its community version', 'nostr-relay', 'failed'],
+    ['an unconfirmed community link', partial({ communityReferences: { unconfirmed: [entry('community-references-edge', 'nostr-relay', { code: 'outcome-unknown' })] } }), 'Linking a concept to its community version', 'nostr-relay', 'unconfirmed'],
+    ['a pass 2 error', partial({ pass2: { updated: [], errors: [{ slug: 'word', error: 'raw words' }] } }), 'Updating a concept\'s JSON Schema', 'word', 'failed'],
+    ['a pass 1 error with no step', partial({ pass1: { results: {}, errors: [{ slug: 'rover', error: 'raw words' }] } }), 'Creating or linking a concept\'s nodes', 'rover', 'failed'],
+    ['a refused concept', partial({ pass1: { results: { a: {}, rover: { existing: true, error: 'raw words' } }, errors: [] } }), 'Creating or linking a concept\'s nodes', 'rover', 'failed'],
+    ['a step the page has no words for', partial({ pass1: { results: {}, errors: [entry('9z-new-step', 'x')] } }), '9z-new-step', 'x', 'failed'],
+  ];
+  for (const [what, body, words, slug, kind] of cases) {
+    const { env, mod } = await confirmReinstall({ installResponse: { ok: true, status: 200, body } });
+    const copy = mod.FIRMWARE_REINSTALL_COPY;
+    const t = text(env.tree);
+    assert(!t.includes(copy.reinstalledHeading) && !t.includes('✅ Firmware installed!'), `[${what}] no clean-install heading; got ${show(t)}`);
+    assert(copy.incompleteHeading && t.includes(copy.incompleteHeading), `[${what}] the heading says steps need another run; got ${show(t)}`);
+    assert(/running the install again is safe/i.test(t), `[${what}] it says running again is safe; got ${show(t)}`);
+    const item = all(env.tree, (n) => n.type === 'li').map(text).find((x) => x.includes(words));
+    assert(item && item.includes(slug), `[${what}] a line names the step (${words}) and what it was for (${slug}); got ${show(t)}`);
+    const lead = kind === 'failed' ? copy.failedSteps : copy.unconfirmedSteps;
+    const other = kind === 'failed' ? copy.unconfirmedSteps : copy.failedSteps;
+    assert(lead && t.includes(lead) && !t.includes(other), `[${what}] it stands under ${show(lead)} alone; got ${show(t)}`);
+    assert(!t.includes('raw words'), `[${what}] an older entry's raw words stay off the page; got ${show(t)}`);
+  }
+});
+
+test('FR9: many entries of one step are one line, with the first three names and how many more', async () => {
+  const errors = ['a', 'b', 'c', 'd', 'e'].map((n) => entry('1d-core-has-element', `dog:${n}`));
+  const { env } = await confirmReinstall({ installResponse: { ok: true, status: 200, body: partial({ pass1: { results: {}, errors } }) } });
+  const items = all(env.tree, (n) => n.type === 'li').map(text);
+  assert(items.length === 1 && items[0].includes('dog:a, dog:b, dog:c and 2 more') && !items[0].includes('dog:d'), `one line; got ${show(items)}`);
+});
+
+test('FR10: a 500 that holds an install with failed steps shows the error and the steps', async () => {
+  const install = partial({ pass1: { results: { a: {} }, errors: [entry('1e-prune-superset-of', 'word:x')] } });
+  const { env, mod } = await confirmReinstall({ installResponse: { ok: false, status: 500, body: { success: false, code: 'list-not-written', error: 'The list was not written.', install } } });
+  const t = text(env.tree);
+  assert(t.includes('The list was not written.') && t.includes(mod.FIRMWARE_REINSTALL_COPY.incompleteHeading) && t.includes('word:x'), `both show; got ${show(t)}`);
+  const whole = await confirmReinstall({ installResponse: { ok: false, status: 500, body: { success: false, code: 'list-not-written', error: 'The list was not written.', install: partial({}) } } });
+  const w = text(whole.env.tree);
+  assert(w.includes('The list was not written.') && !w.includes(mod.FIRMWARE_REINSTALL_COPY.reinstalledHeading), `a whole install under a 500 shows the error alone; got ${show(w)}`);
+});
+
+test('FR11: the page has words of its own for every step the install names', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'src/firmware/install.js'), 'utf8');
+  const steps = new Set([...src.matchAll(/recordWriteOutcome\(\w+, \w+, '([^']+)'/g)].map((m) => m[1]));
+  assert(steps.size === 12, `the install names twelve steps; got ${show([...steps])}`);
+  const { STEP_WORDS } = jsxEnv({}).load(path.join(ROOT, 'ui/src/utils/firmwareInstallSteps.js'));
+  const without = [...steps].filter((s) => !STEP_WORDS[s]);
+  assert(without.length === 0, `steps with no words: ${show(without)}`);
 });
 
 async function run() {
