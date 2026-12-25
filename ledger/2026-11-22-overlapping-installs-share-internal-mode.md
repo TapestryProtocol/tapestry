@@ -3,8 +3,8 @@
 **Id:** 2026-11-22-overlapping-installs-share-internal-mode
 **Type:** bug
 **Opened:** 2026-11-22 (story deploy-safety-gate #4, Architecture; ADR `deploy-safety-gate/0004`, Consequences)
-**Status:** OPEN
-**Done:** —
+**Status:** DONE
+**Done:** 2026-12-24 — `handleFirmwareInstall` binds each install's bridge inside `AsyncLocalStorage` (`bridgeStore`), and the module-wide `_internalMode` / `_internalHandlers` state was removed (ADR `firmware-safety-switch/0006`).
 
 **What was found.** This was read in the code, not seen on any instance. `handleFirmwareInstall` (`src/firmware/install.js`) runs an install with state that belongs to the whole module.
 - **It switches the module into internal mode.** It sets `_internalMode` and `_internalHandlers` (`enableInternalMode`), so every `apiPost`, `apiGet` and `runCypherApi` call goes straight to the Express routes in the same process. When its install ends, it switches them back.

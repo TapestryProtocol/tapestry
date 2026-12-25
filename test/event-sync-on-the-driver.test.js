@@ -84,7 +84,7 @@ let TMP;
 let CONF;
 let sd;
 let cp;
-const ENV_KEYS = ['BRAINSTORM_CONF_PATH', 'BRAINSTORM_LOG_DIR', 'NEO4J_URI', 'NEO4J_USER', 'NEO4J_PASSWORD', 'NEO4J_USERNAME', 'NEO4J_ADDRESS'];
+const ENV_KEYS = ['BRAINSTORM_CONF_PATH', 'BRAINSTORM_LOG_DIR', 'NEO4J_URI', 'NEO4J_USER', 'NEO4J_PASSWORD', 'NEO4J_USERNAME', 'NEO4J_ADDRESS', 'TA_PUBKEY'];
 const SAVED_ENV = {};
 
 function setUp() {
@@ -94,6 +94,7 @@ function setUp() {
   fs.writeFileSync(CONF, `export NEO4J_URI="bolt://s22-conf-host.invalid:7687"${NL}export NEO4J_USER="s22-user"${NL}export NEO4J_PASSWORD="${PASSWORD}"${NL}`);
   process.env.BRAINSTORM_CONF_PATH = CONF;
   process.env.BRAINSTORM_LOG_DIR = path.join(TMP, 'no-logs-here');
+  process.env.TA_PUBKEY = 'ff'.repeat(32);
   cp = FCP.install({ marker: MARK, kind: null, stderr: true, rules: [] });
   sd = SD.install({ marker: MARK });
 }

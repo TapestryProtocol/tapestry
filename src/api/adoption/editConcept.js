@@ -66,7 +66,7 @@ function defaultDeps() {
       const firmware = require('../../lib/routeFirmware');
       const firmwareLock = require('../../lib/routeFirmwareLock');
       await firmware.load();
-      const err = firmwareLock.writeLockRefusal(coord, template, { pubkey: keys && keys.pubkey });
+      const err = firmwareLock.writeLockRefusal(coord, template, { pubkey: keys && keys.pubkey }) || firmwareLock.recordReferenceRefusal(template.tags);
       return err ? { status: 409, body: { success: false, code: err.code, error: err.message } } : null;
     },
     now: d.now,

@@ -12,6 +12,7 @@
 
 const { runCypher, explainCypher, writeCypher } = require('../../lib/neo4j-driver');
 const { isOwnerSession } = require('../../middleware/auth');
+const firmwareLock = require('../../lib/routeFirmwareLock');
 
 // Detect write operations that require WRITE access mode
 const WRITE_KEYWORDS = /\b(CREATE|MERGE|DELETE|SET|REMOVE|DETACH|DROP|CALL\s*\{)\b/i;
@@ -87,6 +88,10 @@ async function queryPost(req, res) {
         // open: this endpoint is the read backbone of the browsing UI.
         if (isWrite && !isOwnerSession(req) && !req.localTrusted) {
             return res.status(403).json({ success: false, error: 'Write queries require owner authentication' });
+        }
+
+        if (isWrite && firmwareLock.refuseNeo4jWrite(req, res)) {
+            return;
         }
 
         // The owner's session and a direct-local caller read without the plan check. Everyone else, an admin

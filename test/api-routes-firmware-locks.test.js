@@ -35,8 +35,10 @@
  *   RL11 Removing a b tag, an installed list that can't be read, and a firmware schema on an ordinary header.
  *   RL12 The sharing routes: concept headers only, by their first d tag.
  *   RL13 Firmware and no installed list: another author's node on all six routes, by where the write lands,
- *        and a node whose address names no author.
+ *        and a node whose address names no author. set-b-tag takes only a node with a d tag.
  *   RL14 Firmware and no installed list: the sharing routes take a concept header and refuse every other node.
+ *   RL15 set-b-tag signs only an event the graph import takes: one with a d tag and only text in its tags.
+ *   RL16 concept b-append never points a header at the installed-firmware record.
  */
 
 const fs = require('fs');
@@ -875,6 +877,16 @@ function assertAllowed(r, label) {
     `${label}: expected 200 success; got ${r.status} ${show(r.body)}`);
 }
 
+/** set-b-tag's answer for an event the graph import wouldn't take, given before anything is signed or written. */
+function assertInvalidEvent(r, reason, label) {
+  assert(r.status === 400 && r.body && r.body.success === false && r.body.code === 'invalid-event',
+    `${label}: expected 400 invalid-event; got ${r.status} ${show(r.body)}`);
+  assert(reason.test(String(r.body.error || '')) && /Nothing changed\.$/.test(r.body.error),
+    `${label}: the answer gives the reason and says nothing changed; got ${show(r.body.error)}`);
+  assert(r.signings === 0 && r.published === 0 && r.writes === 0 && show(r.before) === show(r.after),
+    `${label}: nothing signed, published or written; got signings=${r.signings} published=${r.published} writes=${r.writes}`);
+}
+
 function assertUnlistedRefused(r, label) {
   assert(r.status === 409 && r.body && r.body.success === false && r.body.code === 'firmware-unlisted',
     `${label}: expected 409 firmware-unlisted; got ${r.status} ${show(r.body)}`);
@@ -1452,7 +1464,7 @@ test('RL12: sharing routes allow concept headers only (exact first d tag), lock 
   }
 });
 
-test('RL13: with firmware and no installed list, all six routes write another author\'s node when the write lands on that node, and refuse one that lands under the owner\'s Assistant or whose address names no author (safety on and off)', () => {
+test('RL13: with firmware and no installed list, the six routes take another author\'s node when the write lands on that node (set-b-tag asks for a d tag), and refuse one that lands under the owner\'s Assistant or whose address names no author (safety on and off)', () => {
   const json = { word: { slug: 'edited', name: 'Edited', wordTypes: ['word'] } };
   const target = '39999:' + 'bb'.repeat(32) + ':t';
   const element = (label, route, extra) => ({
@@ -1465,7 +1477,7 @@ test('RL13: with firmware and no installed list, all six routes write another au
   const six = [
     element('save-element-json', '/api/normalize/save-element-json', { json }),
     element('set-json-tag', '/api/normalize/set-json-tag', { json }),
-    element('set-b-tag', '/api/normalize/set-b-tag', { target }),
+    { ...element('set-b-tag', '/api/normalize/set-b-tag', { target }), needsD: true },
     {
       label: 'tapestry-key',
       route: '/api/tapestry-key/:key',
@@ -1494,10 +1506,14 @@ test('RL13: with firmware and no installed list, all six routes write another au
     for (const c of six) {
       const at = (sample) => runCase({ route: c.route, safetyOn, listMode: 'unlisted', ...c[sample] });
       const own = at('onNode');
-      assertAllowed(own, `${c.label} other author's node, landing on it, safety=${safetyOn}`);
-      const signed = c.signs === false ? 0 : 1;
-      assert(own.signings === signed && own.published === signed && own.writes > 0 && show(own.before) !== show(own.after),
-        `${c.label} other author's node, landing on it, safety=${safetyOn}: expected the write; got writes=${own.writes} published=${own.published} signings=${own.signings}`);
+      if (c.needsD) {
+        assertInvalidEvent(own, /requires a d tag/, `${c.label} other author's node with no d tag, safety=${safetyOn}`);
+      } else {
+        assertAllowed(own, `${c.label} other author's node, landing on it, safety=${safetyOn}`);
+        const signed = c.signs === false ? 0 : 1;
+        assert(own.signings === signed && own.published === signed && own.writes > 0 && show(own.before) !== show(own.after),
+          `${c.label} other author's node, landing on it, safety=${safetyOn}: expected the write; got writes=${own.writes} published=${own.published} signings=${own.signings}`);
+      }
       assertUnlistedRefused(at('underAssistant'), `${c.label} landing under the owner's Assistant, safety=${safetyOn}`);
       assertUnlistedRefused(at('noAuthor'), `${c.label} address that names no author, safety=${safetyOn}`);
     }
@@ -1523,6 +1539,35 @@ test('RL14: with firmware and no installed list, the sharing routes take a conce
           `my-assistant ${action} ${handle} safety=${safetyOn}: expected 400 with nothing signed/written; got ${mine.status} ${show(mine.body)}`);
       }
       assertRecordRefused(send('/api/concept', 'recordUuid'), safetyOn, `concept ${action} record address safety=${safetyOn}`);
+    }
+  }
+});
+
+test('RL15: set-b-tag refuses a node with no d tag, and a target or marker that isn\'t text, before it signs, publishes or writes anything (safety on and off)', () => {
+  const target = '39999:' + 'bb'.repeat(32) + ':t';
+  const send = (safetyOn, uuid, body) => runCase({ route: '/api/normalize/set-b-tag', safetyOn, body: { uuid, ...body }, watchUuid: uuid });
+  for (const safetyOn of [true, false]) {
+    for (const [label, uuid, body, reason] of [
+      ["another author's node with no d tag", 'otherNoDElemUuid', { target }, /requires a d tag/],
+      ["another author's header with no d tag", 'otherNoDHeaderUuid', { target }, /requires a d tag/],
+      ['a node with no d tag, removing a b tag', 'otherNoDElemUuid', { target, remove: true }, /requires a d tag/],
+      ['a number as target', 'ordElemUuid', { target: 5 }, /must be a string/],
+      ['true as target', 'ordElemUuid', { target: true }, /must be a string/],
+      ['a list as target', 'ordElemUuid', { target: [target] }, /must be a string/],
+      ['a number as marker', 'ordElemUuid', { target, marker: 5 }, /must be a string/],
+    ]) assertInvalidEvent(send(safetyOn, uuid, body), reason, `set-b-tag ${label}, safety=${safetyOn}`);
+    const ordinary = send(safetyOn, 'ordElemUuid', { target, marker: 'pointer', note: 'a note' });
+    assertAllowed(ordinary, `set-b-tag ordinary node, safety=${safetyOn}`);
+    assert(ordinary.signings === 1 && ordinary.published === 1 && ordinary.writes > 0, `set-b-tag ordinary node, safety=${safetyOn}: signed, published and written`);
+  }
+});
+
+test('RL16: concept b-append refuses the installed-firmware record as its target, from an ordinary and a firmware header, before it signs or publishes (safety on and off)', () => {
+  const send = (safetyOn, handle, target) => runCase({ route: '/api/concept/:handle/b-append', safetyOn, params: { handle }, body: { target }, watchUuid: handle });
+  for (const safetyOn of [true, false]) {
+    for (const handle of ['noteHeaderUuid', 'wordHeaderUuid']) {
+      assertRecordRefused(send(safetyOn, handle, 'recordUuid'), safetyOn, `b-append from ${handle} to the record, safety=${safetyOn}`);
+      assertAllowed(send(safetyOn, handle, 'shareTarget'), `b-append from ${handle} to a shared concept, safety=${safetyOn}`);
     }
   }
 });
