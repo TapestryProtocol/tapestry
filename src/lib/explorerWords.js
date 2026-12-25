@@ -533,6 +533,10 @@ const WORDS = {
   AT11: ['Field', 'Value'],
   AT12: 'It has no Atoms yet, and none are proposed here.',
   AT13: ['{n} of its Atoms belong to none of its concepts.', '1 of its Atoms belongs to none of its concepts.'],
+  // Story node-reduction-verdict #5 (ADR node-reduction-verdict/0004 Decision 3): "Create its Atoms…" on this tab. AT14 in
+  // its card, AT15 in place of CH368.
+  AT14: 'This makes the Atoms for all of its concepts, not only **{concept}**.',
+  AT15: "{name} can't be reduced now.",
   // Story tapestry-explorer-finish #3 (ADR tapestry-explorer-finish/0002): P15 graph failure page and three-state words.
   X30: 'The Explorer could not read the graph.',
   X31: 'Neo4j did not answer.',
@@ -895,9 +899,9 @@ const WORDS = {
   CH356: ["Move it back","Move {name} back to {set}"],
   CH357: ["{name} also goes back into {set}, where firmware puts it.","{name} also goes back into {count} sets firmware puts it in: {sets}."],
   CH358: ["Restoring also puts back 1 firmware item that was deleted on this graph, as the next firmware install would.","Restoring also puts back {count} firmware items that were deleted on this graph, as the next firmware install would."],
-  // Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decision 9): making a word's Atoms, on its tab "Node
-  // reduction". CH361 to CH364 the card, with CH27; CH365 the toast; CH366 to CH368 a refusal; CH369 a delete that Atoms
-  // stop. CH362 [Atoms, value nodes to make, values that have one].
+  // Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decision 9): making a word's Atoms, on its tabs "Node
+  // reduction" and, since story #5, "Graphical View". CH361 to CH364 the card, with CH27; CH365 the toast; CH366 to CH368 a
+  // refusal; CH369 a delete that Atoms stop. CH362 [Atoms, value nodes to make, values that have one].
   CH360: 'Create its Atoms…',
   CH361: 'Create the Atoms of {name}?',
   CH362: ['Atoms to make: {n}', 'Value nodes to make: {n}', 'Values that already have a node: {n}'],

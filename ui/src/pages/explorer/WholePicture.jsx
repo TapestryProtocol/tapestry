@@ -7,7 +7,7 @@ import { usePanels } from './PanelsContext';
 /**
  * What the two tabs "Graphical View" share, a concept's (ADR concept-graphical-view/0001) and a word's (ADR
  * node-reduction-verdict/0003): the zoom and "Put back" controls, the drawing, and what a press selects. A reader's drags
- * live here, by tapestryKey, until "Put back" or the next visit. Nothing is written.
+ * live here, by tapestryKey, until "Put back" or the next visit. The drawing writes nothing.
  *
  *   previewOf(node), previewOfLine(edge)   what the preview panel opens for each
  *   status, note                           what stands beside the controls, and between them and the drawing

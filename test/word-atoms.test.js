@@ -17,13 +17,14 @@
  *
  * Story: engineering-team/stories/node-reduction-verdict/5-create-atoms-from-the-picture.md
  * ADR:   engineering-team/decisions/node-reduction-verdict/0004-one-create-atoms-control-on-two-tabs.md
- * Plan:  engineering-team/stories/node-reduction-verdict/5-create-atoms-from-the-picture.test-plan.md (WA-U15 to WA-U31)
+ * Plan:  engineering-team/stories/node-reduction-verdict/5-create-atoms-from-the-picture.test-plan.md (WA-U15 to WA-U32)
  *
  * The stand-in server answers graph create-atoms too, and gives the word its Atoms once a change is sent. The outlet's
  * refreshWord raises `version`, as the word page's does; the page draws the real toast; and each ref records its focus.
  * "Node reduction" keeps its own suite, tapestry-explorer-node-reduction, which that story leaves as it is.
  *
  * EXPECTED before story 5 is built: WA-U15 to WA-U31 FAIL, each for want of the button or its words; the rest pass.
+ * WA-U32 was added while building.
  */
 
 const fs = require('fs');
@@ -674,6 +675,17 @@ test('WA-U31 (#5 AC4): no answer shows the same title with "Try again", which se
   }
   await onCard({ create: [no(401, 'sign-in-required')] }, async (p) => assert(p.statusSeen.includes(401), `a 401 goes to the gate; got ${show(p.statusSeen)}`));
 });
+
+test('WA-U32 (#5 AC3; added while building): a dashed Atom opened while the word is being read again closes too, so its preview never goes on calling it proposed; once the Atoms are drawn, one opened stays', () => onCard({}, async (p) => {
+  const letGo = p.holdBack('describe-atoms');
+  await pressOn(p, makeButton(p), WORDS.CH364);
+  assert(p.posts.length === 2 && dashed(p) === 6 && p.opened.length === 0, 'guard: made, and the old picture still stands');
+  await pressOn(p, named(p, 'atom', 'slug'), 'slug');
+  assert(p.opened.length === 2 && p.opened[0].key === null && p.opened[1] === null, `it closes; got ${show(p.opened)}`);
+  await letGo();
+  await pressOn(p, named(p, 'atom', 'slug'), 'slug');
+  assert(solid(p) === 6 && p.opened.length === 3 && p.opened[2].key === F.ATOM('externalSource.slug'), `the Atom made opens and stays; got ${show(p.opened.slice(2))}`);
+}));
 
 async function run() {
   let passed = 0;

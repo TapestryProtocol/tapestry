@@ -1,9 +1,12 @@
-import { Fragment, useCallback, useMemo } from 'react';
+import { Fragment, useCallback, useEffect, useMemo } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { ADVANCED_TABS, setsPath } from '@tapestry/explorerAddress';
+import { canChange } from '@tapestry/explorerChange';
 import { GRAPHICAL_WORDS as OWN } from '@tapestry/explorerConceptGraph';
 import { WORDS, fill, parts } from '@tapestry/explorerWords';
 import { atomLines, buildWordAtoms, layoutWordAtoms, nodeKeyOf } from '@tapestry/explorerWordAtoms';
+import { CreateAtoms, useCreateAtoms } from './CreateAtoms';
+import { usePanels } from './PanelsContext';
 import Parts from './Parts';
 import PictureCard from './PictureCard';
 import WholePicture, { WholeKey } from './WholePicture';
@@ -18,7 +21,13 @@ import './explorer-graphical.css';
  *
  * Three reads, from everyone's point of view: graph describe-atoms, which holds every concept of the word, and the
  * concept's core nodes and properties. "Seen from" sends the last two again. The first goes again when the word is read
- * again, as after an edit, with the picture kept until the answer comes. Nothing is written.
+ * again, as after an edit, with the picture kept until the answer comes.
+ *
+ * It changes one thing (story node-reduction-verdict #5; ADR node-reduction-verdict/0004 Decision 2): the owner or an admin
+ * can create the Atoms of a word that can be reduced and has none, with "Node reduction"'s button and card
+ * (CreateAtoms.jsx). They are made for all of the word's concepts, so the card says so when there are several (AT14). The
+ * card is held here, above the one concept drawn, so choosing another keeps it. Once they are made the whole word is read
+ * again, for the head's "Delete {name}…" too, and a preview of an Atom or a value that was still proposed closes.
  */
 
 const ATOMS = '/api/tapestry/graph/describe-atoms';
@@ -28,6 +37,8 @@ const REDUCTION = ADVANCED_TABS[2];
 // The reasons graph describe-atoms gives, in the order of AT7's words.
 const WHY = ['not-filled', 'rebuilt', 'list', 'no-value', 'no-atom', 'no-property'];
 const CUT = 80;
+// What the preview panel holds for an Atom or a value of the picture.
+const ATOM_PREVIEWS = ['word-atom', 'word-value'];
 
 const pickOut = (data) => (data && Array.isArray(data.concepts) ? data : null);
 const nameOf = (n) => n.name || WORDS.X84;
@@ -45,14 +56,19 @@ const roleOf = (kind, proposed) => {
 };
 
 export default function WordGraphical() {
-  const { nodeKey, data, seen, version, onReadStatus } = useOutletContext();
+  const { nodeKey, data, seen, version, role, refreshWord, onReadStatus } = useOutletContext();
   const atoms = useReadOne(ATOMS, { node: nodeKey, pov: 'everyone' }, pickOut, onReadStatus, { again: version });
+  const making = useCreateAtoms({ nodeKey, name: nameOf(data.node), known: atoms.value ? atoms.value.concepts : [], onReadStatus, again: refreshWord, answer: atoms.value });
+  // Until the new answer is drawn, every Atom and value of the picture without a key is one that was proposed.
+  const { preview, closePreview } = usePanels();
+  const stale = making.settling && !!preview && ATOM_PREVIEWS.includes(preview.kind) && preview.key === null;
+  useEffect(() => { if (stale) closePreview(); }, [stale, closePreview]);
   const concept = data.concepts.find((c) => c.tapestryKey === seen);
   if (!concept) return null;
-  return <SeenFrom key={seen} concept={{ key: seen, name: concept.name }} word={{ key: nodeKey, name: data.node.name }} atoms={atoms} onReadStatus={onReadStatus} />;
+  return <SeenFrom key={seen} concept={{ key: seen, name: concept.name }} word={{ key: nodeKey, name: data.node.name }} atoms={atoms} making={making} may={canChange('owner-and-admins', role)} onReadStatus={onReadStatus} />;
 }
 
-function SeenFrom({ concept, word, atoms, onReadStatus }) {
+function SeenFrom({ concept, word, atoms, making, may, onReadStatus }) {
   const { nodeTab, advanced } = useTrailLinks();
   const { key: conceptKey, name: conceptName } = concept;
   const { key: wordKey, name: wordName } = word;
@@ -113,12 +129,14 @@ function SeenFrom({ concept, word, atoms, onReadStatus }) {
   const tablePath = nodeTab('relationships', wordKey, conceptKey);
   const lines = graph ? atomLines(answer, conceptKey, WORDS) : [];
   const link = lines.map((l) => l.reduction).lastIndexOf(true);
+  const toReduction = <Link to={advanced(wordKey, conceptKey, REDUCTION)} className="explorer-picture-table-link">{WORDS.X198[2]}</Link>;
   const drawnKeys = graph ? new Set(graph.nodes.filter((n) => n.proposed).map((n) => n.kind)) : null;
 
   return (
     <div className="explorer-whole">
       <PictureCard
         title={title}
+        titleRef={making.headingRef}
         state={failed ? 'failed' : ready ? 'ready' : 'reading'}
         readingCaption={fill(WORDS.X189, { name })}
         failedText={fill(WORDS.X45[0], { table: tableName })}
@@ -145,11 +163,20 @@ function SeenFrom({ concept, word, atoms, onReadStatus }) {
                   <Fragment key={l.text}>
                     {i ? ' ' : null}
                     <Parts of={parts(l.text, l.values)} />
-                    {i === link ? <>{' '}<Link to={advanced(wordKey, conceptKey, REDUCTION)} className="explorer-picture-table-link">{WORDS.X198[2]}</Link></> : null}
+                    {i === link ? <>{' '}{toReduction}</> : null}
                   </Fragment>
                 ))}
               </p>
             )}
+            <div className="explorer-whole-create">
+              <CreateAtoms
+                making={making}
+                name={name}
+                offered={may && answer.state === 'proposed' && answer.reducible === 'passes'}
+                covers={answer.concepts.length > 1 ? <Parts of={parts(WORDS.AT14, { concept: nameOf(concept) })} /> : null}
+                notReducible={{ sentence: fill(WORDS.AT15, { name }), action: <p className="body-small">{toReduction}</p> }}
+              />
+            </div>
             <WholePicture title={title} graph={graph} layout={layout} words={words} previewOf={previewOf} previewOfLine={previewOfLine} />
           </>
         )}

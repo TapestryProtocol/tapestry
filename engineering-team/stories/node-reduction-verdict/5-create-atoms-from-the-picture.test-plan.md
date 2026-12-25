@@ -3,11 +3,11 @@
 **Story:** `engineering-team/stories/node-reduction-verdict/5-create-atoms-from-the-picture.md`
 **ADR:** `engineering-team/decisions/node-reduction-verdict/0004-one-create-atoms-control-on-two-tabs.md`
 **Date:** 2026-12-25
-**Status:** Proposed
+**Status:** Approved (by the owner, 2026-12-25: "Approved. Proceed.", with installing the project's listed packages)
 
 ## Coverage map
 
-19 new tests, and one that gains two sentences.
+19 new tests, as approved, and one that gains two sentences. One more was added since ("Added while building").
 
 | Criterion | Tests | File | Level |
 |---|---|---|---|
@@ -38,8 +38,12 @@ The ADR's five points under "Settled here":
 - [x] The counts come after "Cancel" (WA-U21).
 - [x] A word with no name (WA-U19).
 - [x] A role that is missing (WA-U15).
-- [ ] **By eye, at implementation,** in a browser on the built app: the button and the card under the line, in Light and Dark, at 1,280 px and 390 px. No test here sees spacing.
+- [x] **By eye, at implementation,** in a browser on the built app over a stand-in server: the button, the card, the refusals and the picture once made, in Light and Dark, at 1,280 px and 390 px, with the focus, Esc and the preview. At 390 px the page scrolls sideways, as every Explorer page does: it is never narrower than 760 px.
 - [ ] **On the owner's instance,** after a push: a word there that can be reduced and has no Atoms. That one makes real Atoms, which can't be taken out yet, so the owner does it or says yes first.
+
+## Added while building
+
+- **WA-U32:** a dashed Atom opened while the word is being read again closes too. Seen failing with that line of code taken out.
 
 ## Harness changes
 

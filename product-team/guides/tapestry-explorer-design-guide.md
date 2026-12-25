@@ -2044,7 +2044,8 @@ While the mark for the concept seen from has not arrived, the tier line reads TL
 - The Atoms run left from the word, each straight below its property, so the two trees match row for row. A value is a node of its own at their left, and two Atoms with one value share it.
 - An Atom is a teal pill and a value a small cream circle. An Atom's line to its property is dotted. A proposed Atom, its value and its lines are dashed. A property with no Atom keeps a dotted, empty pill with the reason under its name (AT7).
 - One line of text over the picture says how many of the word's Atoms are drawn and who has the rest, that they are proposed, or that they no longer match (AT1 to AT6, AT9). It links to "Node reduction" when that tab says more.
-- Pressing an Atom or a value opens the preview panel with its field and its whole value. The tab has no control that changes the graph.
+- Pressing an Atom or a value opens the preview panel with its field and its whole value.
+- For a word that can be reduced and has no Atoms, the owner and an admin get "Create its Atoms…" under the line over the picture (2026-12-25; story `node-reduction-verdict` #5). It is the button and the card of "Node reduction" (CH360 to CH367). The card adds that it makes the Atoms for all of the word's concepts, not only the one drawn (AT14). Once they are made the picture is drawn again in place, its dashed Atoms solid. Nothing else on the tab changes the graph.
 - A node that is no word doesn't have the tab.
 
 **B12 · Field values and links by key.**

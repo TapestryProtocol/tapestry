@@ -59,6 +59,10 @@ None. Two calls were stated in the approved design:
 1. **This is #5, though the folder's next number is 4.** The epic, story 3 and ADR 0003 all call the names for Atoms "story 4".
 2. **"Node reduction" doesn't get the new sentence,** since it shows no single concept.
 
+## Deviations
+
+- **A preview opened on a dashed Atom while the new Atoms are being read closes too** (WA-U32). The ADR's "Settled here", point 4, speaks only of one open when they are made. AC3 says nothing on the page still calls an Atom proposed, and that one would have.
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/node-reduction-verdict/0004-one-create-atoms-control-on-two-tabs.md`
 - Test plan: `engineering-team/stories/node-reduction-verdict/5-create-atoms-from-the-picture.test-plan.md`
