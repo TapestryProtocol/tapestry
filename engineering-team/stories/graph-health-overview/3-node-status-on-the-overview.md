@@ -1,6 +1,7 @@
 # Story 3: The Overview shows Node Status's results, and one line for all the checks
 
-**Status:** Draft
+**Status:** Approved
+**Approved:** by the owner, 2026-12-25: "Approved. Proceed."
 **Created:** 2026-12-25
 **Type:** Feature
 
@@ -73,6 +74,6 @@ Each has a pick, which stands unless the owner says otherwise.
 3. **Should the overall line carry a mark of its own?** *Pick: no. The rows' marks stand right under it.*
 
 ## Linked artifacts
-- ADR: (filled in after Architecture)
+- ADR: `engineering-team/decisions/graph-health-overview/0003-the-overview-runs-node-status-own-reader.md`
 - Test plan: (filled in after Test Design)
 - Review: (filled in after Review phase)
