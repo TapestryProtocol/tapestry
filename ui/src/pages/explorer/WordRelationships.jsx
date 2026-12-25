@@ -335,6 +335,8 @@ export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: prop
       setFocusTo('head');
       return;
     }
+    // The removal may be saved: the tables are read again, with the panel over them.
+    if (o.kind === 'unknown') retry();
     setRemoval({ ...these, inputs, shown: await failureOf(o, known) });
   };
   const onRemove = (row) => {
@@ -403,6 +405,7 @@ export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: prop
         batch={batch}
         removing={removing !== null}
         onDone={moved}
+        onUnknown={retry}
         onCancel={() => cancelMove(row)}
         onReadStatus={onReadStatus}
       />
@@ -439,6 +442,7 @@ export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: prop
       known={known}
       types={types}
       onDone={added}
+      onUnknown={retry}
       onCancel={closeForm}
       onReadStatus={onReadStatus}
     />

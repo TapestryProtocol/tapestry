@@ -77,7 +77,7 @@ function TypePart({ types, type, onType, disabled }) {
   );
 }
 
-export default function NewRelationshipForm({ word, wordName, known, types, onDone, onCancel, onReadStatus }) {
+export default function NewRelationshipForm({ word, wordName, known, types, onDone, onUnknown, onCancel, onReadStatus }) {
   const [direction, setDirection] = useState('out');
   const [type, setType] = useState(null);
   const [other, setOther] = useState(null);
@@ -101,6 +101,7 @@ export default function NewRelationshipForm({ word, wordName, known, types, onDo
     const o = relationshipOutcome(answer);
     if (o.kind === 'gate') { onReadStatus(o.status); return; }
     if (o.kind === 'added' || o.kind === 'there') { onDone(o, these); return; }
+    if (o.kind === 'unknown') onUnknown();
     if (lostEnd(o, these.otherEnd)) { setFailure({ answer: o, lost: these.otherName }); return; }
     setFailure(await failureOf(o, these.known));
   };

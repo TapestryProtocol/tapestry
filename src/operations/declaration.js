@@ -45,8 +45,9 @@ const METHODS = Object.freeze({ read: 'GET', write: 'POST' });
 const ACCESS = Object.freeze(['owner-and-admins', 'owner-only']);
 
 /**
- * The refusals the module itself returns, and which operations can get each (Decision 4). `failed` is reserved: it is
- * the code of a failure (500), never a refusal an operation declares.
+ * The refusals the module itself returns, and which operations can get each (Decision 4). `failed` and
+ * `outcome-unknown` are reserved: they are HTTP 500 answers (a failure, or a write whose commit could not be
+ * confirmed so the change may or may not be saved), never refusals an operation declares.
  */
 const BUILT_IN_REFUSALS = Object.freeze([
   { code: 'unknown-input', status: 400, when: 'An input the operation does not take', applies: () => true },
@@ -69,7 +70,7 @@ const BUILT_IN_REFUSALS = Object.freeze([
 // graph-operations-foundation/0002 Decision 1), and `wrong-content-type` is every write's (ADR 0004 Decision 8).
 // Every other built-in code is reserved everywhere.
 const WHERE_THEY_APPLY = new Set(['wrong-content-type', 'too-large']);
-const RESERVED_CODES = new Set([...BUILT_IN_REFUSALS.map((r) => r.code).filter((c) => !WHERE_THEY_APPLY.has(c)), 'failed']);
+const RESERVED_CODES = new Set([...BUILT_IN_REFUSALS.map((r) => r.code).filter((c) => !WHERE_THEY_APPLY.has(c)), 'failed', 'outcome-unknown']);
 const reservedFor = (decl) => new Set([...RESERVED_CODES,
   ...(decl.kind === 'write' ? ['wrong-content-type'] : []),
   ...(hasFileBody(decl) ? ['too-large'] : [])]);

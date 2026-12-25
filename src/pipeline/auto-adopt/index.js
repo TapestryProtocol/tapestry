@@ -55,6 +55,8 @@ function problemOf(answer) {
   const body = (answer && answer.body) || {};
   const words = typeof body.error === 'string' && body.error ? body.error : `graph adopt answered ${answer && answer.status}`;
   if (body.code === 'not-set-up') return { code: 'not-set-up', words };
+  // The item may or may not be adopted: no line says it failed. A later sweep asks graph adopt again, which reads the graph.
+  if (body.code === 'outcome-unknown') return { code: 'outcome-unknown', words };
   if (answer && answer.status === 500 && /couldn't be reached/.test(words)) return { code: 'relay-unreachable', words };
   return { code: 'adopt-failed', words };
 }

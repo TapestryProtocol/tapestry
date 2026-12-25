@@ -169,6 +169,17 @@ export default function SetsTable() {
     setHeld(shown.concept);
     setPhase('failed');
     setFocus('place');
+    // A delete that may or may not be saved: one more dry run looks, as useConfirmDelete's does.
+    if (o.kind === 'unknown' && last.current === 'delete') {
+      const look = dry.send({ set: row.tapestryKey, dryRun: true, acceptBreaking: true });
+      dryOut.current = look;
+      const seen = await look;
+      if (dryOut.current === look) dryOut.current = null;
+      if (seen === null || mine !== run.current || !mounted.current) return;
+      const now = setOutcome(seen);
+      if (now.kind === 'gate') onReadStatus(now.status);
+      else if (now.kind === 'gone') deleted(row, now);
+    }
   };
   // The key of the card kept past its control, else null (ADR firmware-safety-switch/0003 Amendment 2). A card is kept
   // for one send (item 5): a new card, or a new send from it, starts unkept, unless the send goes while the control is

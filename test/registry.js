@@ -465,6 +465,8 @@ const suites = [
   // Drives clients/mcp/bin/tapestry-mcp.js --http over loopback against externalCliServer.js children.
   // Its tests take longer than a CI part should, so it runs in shares (ADR test-gate-speed/0001 Amendment 6).
   { file: 'mcp-server-http.test.js', shares: 4 },
+  // Standalone MCP HTTP commit confirmation checks (kept separate from mcp-server-http.test.js).
+  { file: 'mcp-server-http-commit-confirmation.test.js' },
   // graph-operations-foundation #8: a firmware install's Pass 3 rebuilds only the nodes with an address, and no rebuild
   // reads the whole graph. Stack-free in every run; its live checks run only against a scratch container (tapestry-scratch…).
   { file: 'pass-3-finishes-in-minutes.test.js' },
