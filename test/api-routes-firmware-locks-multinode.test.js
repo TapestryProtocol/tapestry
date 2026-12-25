@@ -35,6 +35,7 @@
  *        checks, under a property, a list item or a node without an address, and on random trees.
  *   MN9  POST /api/normalize/apply-enumerations: the pre-check looks at the header, schema node and primary property
  *        the save writes, on a header with two schema nodes and on a header the save finds by name.
+ *   MN10 POST /api/normalize/add-to-set: the address the item's new event lands on is checked before it is signed.
  */
 
 const fs = require('fs');
@@ -553,6 +554,10 @@ async function main() {
   seedRelay('fw-sample-elem', 'FW Elem');
   seedRelay('ord-sample-elem-2', 'Ord Elem 2');
   seedRelay('installed-firmware', 'installed firmware');
+  // An item's relay event with the d tags a case gives.
+  if (spec.itemEvent) {
+    relayEvents.set('39999:' + TA_PUB + ':' + spec.itemEvent.d, signEv(TA_PRIV, { kind: 39999, tags: [...spec.itemEvent.dTags.map((d) => ['d', d]), ['name', spec.itemEvent.name]] }));
+  }
 
   childProcess.exec = function fakeExec(cmd, opts, cb) {
     if (typeof opts === 'function') { cb = opts; opts = {}; }
@@ -1199,6 +1204,19 @@ test('MN9: apply-enumerations checks the header, schema node and primary propert
   assertRefused(runChild({ ...byName, extraFwNodes: [at('gem', 39998)] }), 'firmware-concept', 'the header found by name is locked');
   assertRefused(runChild({ ...byName, extraFwNodes: [at('gem-schema')] }), 'firmware-node', 'its schema node is locked');
   assertRefused(runChild({ ...byName, extraFwNodes: [at('gem-primary-property')] }), 'firmware-node', 'its primary property is locked');
+});
+
+test('MN10: add-to-set checks the address the item\'s new event lands on before it signs', () => {
+  const add = (dTags) => ({ route: '/api/normalize/add-to-set', body: { setName: 'Ord Set', itemName: 'Ord Elem 2' }, itemEvent: { d: 'ord-sample-elem-2', dTags, name: 'Ord Elem 2' } });
+  assertRefused(runChild(add(['fw-sample-set', 'ord-sample-elem-2'])), 'firmware-node', 'the event lands on a firmware address, safety=true');
+  const off = runChild(add(['fw-sample-set', 'ord-sample-elem-2']), { safetyOn: false });
+  assertDone(off, 'the event lands on a firmware address, safety=false');
+  assert(off.pubDTags[0] === 'fw-sample-set', `the first d tag is the address signed; published ${JSON.stringify(off.pubDTags)}`);
+  assertRefused(runChild(add(['installed-firmware', 'ord-sample-elem-2'])), 'firmware-node', 'the event lands on the installed-firmware record, safety=true');
+  assertRefused(runChild(add(['installed-firmware', 'ord-sample-elem-2']), { safetyOn: false }), 'firmware-record', 'the event lands on the installed-firmware record, safety=false');
+  const own = runChild(add(['ord-sample-elem-2', 'fw-sample-set']));
+  assertDone(own, 'the event lands on the item\'s own address');
+  assert(own.pubDTags[0] === 'ord-sample-elem-2', `the item is signed at its own address; published ${JSON.stringify(own.pubDTags)}`);
 });
 
 async function run() {

@@ -4826,9 +4826,10 @@ async function handleAddToSet(req, res) {
     if (isLockedFirmwareItem) {
       console.warn(`[normalize/add-to-set] item ${item.uuid} is firmware's own while safety is on — skipping n-tag republish; descriptor event still emitted`);
     } else if (itemAuthor === localTApubkey) {
+      const itemKind = parseInt(itemParts[0], 10);
+      const itemDTag = itemParts.slice(2).join(':');
+      let replacement = null;
       try {
-        const itemKind = parseInt(itemParts[0], 10);
-        const itemDTag = itemParts.slice(2).join(':');
         const existingEv = await new Promise((resolve, reject) => {
           const filter = JSON.stringify({ kinds: [itemKind], authors: [itemAuthor], '#d': [itemDTag] });
           const safeFilter = filter.replace(/'/g, "'\\''");
@@ -4842,19 +4843,28 @@ async function handleAddToSet(req, res) {
         if (existingEv) {
           // Build replacement with `n` tag appended. Preserve existing kind /
           // d-tag / content / all tags (replaceable event replaces by d-tag).
-          const newTags = [...(existingEv.tags || []), ['n', s.uuid]];
-          const replacement = signAndFinalize({
+          replacement = {
             kind: itemKind,
             content: existingEv.content || '',
-            tags: newTags,
-          });
-          await publishToStrfry(replacement);
-          await importEventDirect(replacement, item.uuid);
+            tags: [...(existingEv.tags || []), ['n', s.uuid]],
+          };
         } else {
           console.warn(`[normalize/add-to-set] item ${item.uuid} not found in strfry — skipping n-tag republish (descriptor event still emitted; ADR 0011 §"Emission in handleAddToSet")`);
         }
       } catch (err) {
         console.warn(`[normalize/add-to-set] n-tag republish failed for ${item.uuid}: ${err.message} — descriptor event still emitted (ADR 0011 dual-emit graceful)`);
+      }
+      // The address comes from the event's own tags, so it is checked on the tags about to be signed. Outside the
+      // try blocks: a refusal ends the request, before anything is signed.
+      if (replacement && firmwareLock.refuseLockedWrite(res, null, replacement, { req, pubkey: localTApubkey, name: item.name })) return;
+      if (replacement) {
+        try {
+          const signed = signAndFinalize(replacement);
+          await publishToStrfry(signed);
+          await importEventDirect(signed, item.uuid);
+        } catch (err) {
+          console.warn(`[normalize/add-to-set] n-tag republish failed for ${item.uuid}: ${err.message} — descriptor event still emitted (ADR 0011 dual-emit graceful)`);
+        }
       }
     } else {
       console.warn(`[normalize/add-to-set] item ${item.uuid} authored by ${itemAuthor} (not local TA ${localTApubkey}) — skipping n-tag republish per ADR 0011; descriptor event still emitted`);
