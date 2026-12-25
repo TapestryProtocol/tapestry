@@ -1,6 +1,6 @@
 # Story 3: The Overview shows Node Status's results, and one line for all the checks
 
-**Status:** Approved
+**Status:** Done
 **Approved:** by the owner, 2026-12-25: "Approved. Proceed."
 **Created:** 2026-12-25
 **Type:** Feature
@@ -31,9 +31,9 @@ As the owner or an admin of an instance, I want the Health Audit's Overview to s
 
 ## Acceptance criteria
 
-- [ ] **AC1. The four rows.** With the whole graph in view, "Orphans", "Validation", "Uniqueness" and "Reduction" each show the mark and the sentence that Node Status shows. "Not built yet" is gone from them. Reduction carries no mark. The order of the five rows stays.
+- [x] **AC1. The four rows.** With the whole graph in view, "Orphans", "Validation", "Uniqueness" and "Reduction" each show the mark and the sentence that Node Status shows. "Not built yet" is gone from them. Reduction carries no mark. The order of the five rows stays.
 
-- [ ] **AC2. The way to the problem.** Under a row's sentence stand links in the words of Node Status's buttons, each with its count, and each opening Node Status on those rows alone:
+- [x] **AC2. The way to the problem.** Under a row's sentence stand links in the words of Node Status's buttons, each with its count, and each opening Node Status on those rows alone:
   - Orphans: "Orphans {n}"
   - Validation: "Don't validate {n}" and "Can't be checked {n}"
   - Uniqueness: "tapestryKey problems {n}"
@@ -41,19 +41,19 @@ As the owner or an admin of an instance, I want the Health Audit's Overview to s
 
   A link with no rows to show is left out.
 
-- [ ] **AC3. The overall line.** Above the rows, one line sums up the checks that carry a mark. Reduction never counts.
+- [x] **AC3. The overall line.** Above the rows, one line sums up the checks that carry a mark. Reduction never counts.
   - "All {m} checks pass." *(new words)*
   - "{n} of {m} checks don't pass.", or "1 of {m} checks doesn't pass." *(new words)*, counting the rows marked "Fails".
   - "{n} couldn't be checked." *(new words)* follows, or stands alone when nothing fails, for rows marked "Could not be checked" or "Can't be checked" and for rows whose read failed.
   - A check with nothing to check, such as JSON Schemas in a graph with none, isn't counted in {m}.
 
-- [ ] **AC4. While it runs.** Each row shows its result as soon as it is in, without waiting for the others. Validation counts on, as on Node Status, with no mark until it is done. Until every check has ended, the overall line says "Checking…" *(new words)* and gives no count.
+- [x] **AC4. While it runs.** Each row shows its result as soon as it is in, without waiting for the others. Validation counts on, as on Node Status, with no mark until it is done. Until every check has ended, the overall line says "Checking…" *(new words)* and gives no count.
 
-- [ ] **AC5. When a read fails.** The rows that depend on it say so and offer "Try again", with no mark. The other rows keep their results. When validation stops partway, its row says how far it got, and "Try again" goes on from there.
+- [x] **AC5. When a read fails.** The rows that depend on it say so and offer "Try again", with no mark. The other rows keep their results. When validation stops partway, its row says how far it got, and "Try again" goes on from there.
 
-- [ ] **AC6. The same numbers.** On an unchanged graph, every mark, sentence and count agrees with the sub-tab it comes from.
+- [x] **AC6. The same numbers.** On an unchanged graph, every mark, sentence and count agrees with the sub-tab it comes from.
 
-- [ ] **AC7. What stays.** The row "JSON Schemas and Property Trees", the database stats, the sub-tabs, and a tapestry's Overview don't change. The Overview only reads: it changes nothing and keeps no result.
+- [x] **AC7. What stays.** The row "JSON Schemas and Property Trees", the database stats, the sub-tabs, and a tapestry's Overview don't change. The Overview only reads: it changes nothing and keeps no result.
 
 ## Concepts touched
 
@@ -76,4 +76,4 @@ Each has a pick, which stands unless the owner says otherwise.
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-health-overview/0003-the-overview-runs-node-status-own-reader.md`
 - Test plan: `engineering-team/stories/graph-health-overview/3-node-status-on-the-overview.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/graph-health-overview/3-node-status-on-the-overview.md` (PASS)
