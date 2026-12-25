@@ -13,7 +13,7 @@ The Overview's two suites from story #1 grow: the words and rows (OL, `test/grap
 | AC1, the four rows | OL2, OL10 | OU2, OU11, PP1a |
 | AC2, the way to the problem | OL10 | OU11 |
 | AC3, the overall line | OL9, OL12, OL13 | OU11, OU13 to OU15 |
-| AC4, while it runs | OL11, OL12 | OU13 |
+| AC4, while it runs | OL11, OL12 | OU13, OU17 (added at the review) |
 | AC5, when a read fails | OL11, OL12 | OU14, OU15, OU16, PP1c |
 | AC6, the same numbers | OL10 (over `statusOf`'s own answer) | OU1, OU12 (both tabs drawn over one graph) |
 | AC7, what stays | OL3 to OL8 | OU3 to OU10, PP1c (a tapestry's Overview) |

@@ -4,7 +4,7 @@
  * while it reads and when a read fails.
  *
  *   Story: engineering-team/stories/graph-health-overview/1-json-schemas-on-the-overview.md (OU1 to OU10), and
- *          engineering-team/stories/graph-health-overview/3-node-status-on-the-overview.md (OU11 to OU16)
+ *          engineering-team/stories/graph-health-overview/3-node-status-on-the-overview.md (OU11 to OU17)
  *   ADR:   engineering-team/decisions/graph-health-overview/0001-the-overview-counts-with-the-sub-tabs-own-module.md
  *          engineering-team/decisions/graph-health-overview/0003-the-overview-runs-node-status-own-reader.md
  *   Plan:  beside each story, …test-plan.md
@@ -33,7 +33,9 @@
  *   OU13 [AC3, AC4] each row shows as soon as it is in; validation counts on; the overall line, a status region
  *   OU14 [AC5]      the nodes can't be read: four rows say so, one alert, and any "Try again" reads once for all
  *   OU15 [AC5]      validation stops: the count stays, and "Try again" goes on from there
- *   OU16 [AC5, AC7] a 401 or a 403 of any read goes to the gate; every request is a GET
+ *   OU16 [AC5, AC7] a 401 or a 403 of either of Node Status's reads goes to the gate, and no request follows
+ *   OU17 [AC4]      the overall line's region stands empty for a render, so a screen reader hears "Checking…" (added at
+ *                   the review, finding 1)
  *
  * EXPECTED NOW (before story #3's implementation): OU1, OU2 and OU11 to OU16 FAIL; OU3 to OU10 PASS. The Overview reads the
  * JSON Schemas alone, and four of its rows say "Not built yet".
@@ -113,7 +115,7 @@ const pagesOf = (c) => (c.length > 50 ? [pageOf(c.slice(0, 50), 'c50', c.length)
  * whose reads `rowReplies` (a status or { status, hold }, in turn) and `checkReplies(i)` (a status) answer. With `hold`,
  * each check-validation waits in p.held until it is let go. p.calls are check-json-schemas', p.nodeCalls the other two's.
  */
-async function withTab({ concepts = GRAPH(), replies = pagesOf(concepts), nodes = NODES(), rowReplies = [200], checkReplies = () => 200, hold = false, file = TAB } = {}, body) {
+async function withTab({ concepts = GRAPH(), replies = pagesOf(concepts), nodes = NODES(), rowReplies = [200], checkReplies = () => 200, hold = false, onCommit = null, file = TAB } = {}, body) {
   assert(fs.existsSync(file), `ui/src/pages/explorer/${path.basename(file)} does not exist yet (ADR graph-health-overview/0001 Decision 4)`);
   const p = { calls: [], nodeCalls: [], held: [], statusSeen: [] };
   const reply = (status, data) => {
@@ -145,6 +147,7 @@ async function withTab({ concepts = GRAPH(), replies = pagesOf(concepts), nodes 
   const onReadStatus = (s) => p.statusSeen.push(s);
   const params = new URLSearchParams();
   const env = jsxEnv({
+    onCommit,
     stubs: (h) => {
       const A = ({ to, children, state, replace, end, ...rest }) => h('a', { ...rest, href: typeof to === 'string' ? to : `${to.pathname}${to.search || ''}`, 'data-replace': replace ? 'yes' : undefined }, children);
       return { 'react-router-dom': {
@@ -297,6 +300,7 @@ test('OU7 [AC6]: when a page fails, the first or the second, the row says "The E
     assert(same(rowsOf(p).map((x) => x.name), NAMES) && page(p).includes('Database stats'), `${label}: the rest shows`);
     const again = find(r.li, (x) => x.type === 'button' && said(x) === 'Try again');
     assert(again.length === 1, `${label}: the row offers "Try again"`);
+    assert(find(r.li, (x) => x.props.role === 'alert').length === 1, `${label}: a screen reader hears it`);
     await again[0].props.onClick({ preventDefault() {}, stopPropagation() {} });
     await p.settle();
     assert(same(jsonRow(p).marks, ['Fails']) && p.calls.length === replies.length && !p.calls[replies.length - 2].query.cursor, `${label}: it reads it all; got ${show(p.calls.map((x) => x.query))}`);
@@ -416,6 +420,7 @@ test('OU15 [AC5]: when validation stops partway, its row keeps the count so far,
     const r = rowNamed(p, 'Validation');
     assert(/^Validation Checked \d+ of 351 words\./.test(said(r.li)) && said(r.li).endsWith(`${STOPPED} Try again`) && !r.marks.length && !r.links.length, show(said(r.li)));
     assert(same(['Orphans', 'Uniqueness', NAMES[3]].map((n) => rowNamed(p, n).marks), [['Fails'], ['Fails'], ['Fails']]) && said(overall(p)) === "3 of 4 checks don't pass. 1 couldn't be checked.", show(said(overall(p))));
+    assert(find(r.li, (x) => x.props.role === 'alert').length === 1, 'a screen reader hears that it stopped');
     const before = p.nodeCalls.filter((c) => c.path === CHECK);
     const kept = Number(said(r.li).match(/Checked (\d+)/)[1]) - 1;
     await press(p, againIn(r)[0]);
@@ -425,10 +430,16 @@ test('OU15 [AC5]: when validation stops partway, its row keeps the count so far,
   });
 });
 
-test('OU16 [AC5, AC7]: a 401 or a 403 of either of Node Status\'s reads goes to the gate', async () => {
+test('OU16 [AC5, AC7]: a 401 or a 403 of either of Node Status\'s reads goes to the gate, and no request follows', async () => {
   for (const status of [401, 403]) for (const o of [{ rowReplies: [status] }, { checkReplies: () => status }]) {
-    await withTab(o, async (p) => { assert(p.statusSeen.length > 0 && p.statusSeen.every((x) => x === status), `${status} goes to the gate; got ${show(p.statusSeen)}`); });
+    await withTab(o, async (p) => { assert(p.statusSeen.length > 0 && p.statusSeen.every((x) => x === status), `${status} goes to the gate; got ${show(p.statusSeen)}`); assert(p.nodeCalls.length === (o.rowReplies ? 1 : 4), `only what was on its way; got ${p.nodeCalls.length}`); });
   }
+});
+
+test('OU17 [AC4]: the overall line\'s status region first stands empty, then takes "Checking…", so a screen reader hears it', async () => {
+  const lines = [];
+  const onCommit = (tree) => { const [x] = find(tree, (y) => /(^| )explorer-audit-line( |$)/.test(String(y.props.className))); lines.push(x && x.props.role === 'status' ? said(x) : 'no region'); };
+  await withTab({ hold: true, onCommit }, async () => { assert(lines[0] === '' && lines[1] === 'Checking…', show(lines.slice(0, 4))); });
 });
 
 async function run() {

@@ -1985,7 +1985,7 @@ The Pictures tab follows B22.
 - Each row shows its sub-tab's own sentence and a link for each kind of problem, which opens the sub-tab on those rows alone. The Overview and the sub-tabs always count alike.
 - Under the title, one line says how many checks don't pass, or that all do. "Reduction" never counts, as it has no mark. The line has no mark of its own, since the rows' marks stand under it. It says "Checking…" until every check has ended.
 - "JSON Schemas and Property Trees" fails when any result of any JSON Schema fails, or a concept has more than one. A concept with no JSON Schema is no fault, and is not mentioned.
-- Each row shows its result as soon as it is in. While a read is out, and when it fails, the rows that need it say so, with no mark and no count. One read answers the four rows of Node Status, so "Try again" in any of them reads for all four.
+- Each row shows its result as soon as it is in. While a read is out, and when it fails, the rows that need it say so, with no mark and no count. "Validation" counts on as it checks each word, with no mark until it is done. When it stops partway it keeps its count, and "Try again" goes on from there. One read answers the four rows of Node Status, so "Try again" in any of them reads for all four.
 - The planned database stats stand below the rows.
 
 **The whole graph's "Node Status"** (2026-12-24; story `graph-health-overview` #2, words 5.27). A sub-tab of the graph's own "Health Audit". The owner settled its design on a mockup on 2026-12-24, and then widened what counts as an orphan.

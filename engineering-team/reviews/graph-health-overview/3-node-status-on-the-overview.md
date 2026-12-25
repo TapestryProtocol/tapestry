@@ -2,7 +2,7 @@
 
 **Reviewer:** Claude (acting as Reviewer), with an independent reader who saw the diff, the story, the ADR and the plan, and not this review
 **Date:** 2026-12-25
-**Diff:** `git diff 14e07bc1f...HEAD`, code at `0d309d114`
+**Diff:** `git diff 14e07bc1f...HEAD`. Round 1 at `0d309d114`; round 2 with the small fixes and staging merged in
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -49,6 +49,20 @@ None.
 
 ### Harness friction
 None.
+
+## Round 2: the small fixes
+
+The owner approved them after the verdict. The session that wrote them also made this re-check; the independent reader saw round 1 only.
+
+| Finding | Now | Test |
+|---|---|---|
+| 1 | The line stands empty for a render, then says "Checking…". It draws `Status`, which takes its classes. | OU17 |
+| 2 | Ledger row `2026-12-25-validation-recounts-every-row` | |
+| 3 | The design guide says that Validation counts on and keeps its count. | |
+| 4 | The header of `useNodeStatus.js` and X104's row name both users. | |
+| 5 | OU7 and OU15 want the alert. OU16 wants no request after a refusal, and its header line says what it checks. | OU7, OU15, OU16 |
+
+Each fix or guarded behavior was undone in turn, four in all, and a test failed each time.
 
 **Not checked:** a real screen reader, and a live instance, since the change isn't deployed.
 

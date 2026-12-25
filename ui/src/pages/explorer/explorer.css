@@ -835,6 +835,10 @@
   gap: var(--space-3);
   padding: var(--space-4);
 }
+/* The line stands empty for a render, so a screen reader hears it; it keeps its height. */
+.explorer .explorer-audit-overview > .explorer-audit-line {
+  min-height: 1lh;
+}
 .explorer .explorer-audit-overview > .explorer-audit-line,
 .explorer .explorer-audit-overview > h2,
 .explorer .explorer-audit-overview > h3 {

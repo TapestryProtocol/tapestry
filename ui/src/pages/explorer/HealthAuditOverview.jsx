@@ -77,7 +77,7 @@ export default function HealthAuditOverview({ onReadStatus }) {
   return (
     <div className="explorer-audit-overview">
       <h2 className="h4">{WORDS.HA2[0]}</h2>
-      <p role="status" className="body explorer-audit-line">{line}</p>
+      <Status look="body explorer-audit-line" caption={line} />
       <ol className="explorer-reduction-rows explorer-health-rows">
         {rows.map((row) => (
           <li key={row.id} className={row.mark ? 'explorer-reduction-row' : 'explorer-reduction-row explorer-audit-row-stacked'}>

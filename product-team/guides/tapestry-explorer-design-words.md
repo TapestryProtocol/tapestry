@@ -1335,7 +1335,7 @@ See [R3-DogElements](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-
 |---|---|---|---|
 | X102 | column headings | "Name" · "Directly in these sets" · "Checked against the JSON Schema of **{concept}**" | {concept}: the table's concept |
 | X103 | filter choices | "All {n}" · "Passes {n}" · "Fails {n}" · "Could not be checked {n}" | none |
-| X104 | a cell whose mark has not arrived; the filter meanwhile | "Checking…" · "Checked {m} of {n}" | as in "Checked 12 of 55" |
+| X104 | a cell whose mark has not arrived, and the overall line of the whole graph's Overview until every check has ended (5.26); the filter meanwhile | "Checking…" · "Checked {m} of {n}" | as in "Checked 12 of 55" |
 | X105 | hint on a mark choice the reader cannot use yet | "You can use this when the Explorer has checked every element." | none |
 | X243 | the sort button of the marks column on the sorted column: after the first press, then after the next (PRD D56) | "Fails first" · "Passes first" | accessible name: AN3, as in "Sort by Checked against the JSON Schema of dog, Fails first" |
 | X106 | under the first reason of a Fails | "and 1 more reason" · "and {n} more reasons" | none |
