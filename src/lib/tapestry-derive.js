@@ -108,15 +108,6 @@ async function findByKey(tapestryKey) {
 }
 
 /**
- * Derive tapestryJSON for a single node.
- * @param {{ tapestryKey: string, uuid: string, labels: string[], elementId?: string, ... }} node
- * @param {{ judge?: object, fromGraph?: boolean }} [ctx] what a derive pass shares with each node's deriver: one
- *   _schemas.js judge, so each concept's schema is read and compiled once a pass (ADR graph-operations-first-slice/0042
- *   Decision 6). fromGraph: the word deriver builds its base from the node's json tag, never from the stored entry
- *   (refreshFromGraph below; ADR tapestry-explorer-change/0020 Decision 2)
- * @returns {{ tapestryKey, derivedBy, envelope }|null}
- */
-/**
  * Compare two derived Tapestry JSON objects, ignoring only the two build timestamps:
  * graphContext.derivedAt and graphContext.parentJsonSchemas[i].lastValidated.
  */
@@ -157,6 +148,15 @@ async function writeDerived(node, deriverLabel, data) {
   return { tapestryKey: node.tapestryKey, derivedBy: deriverLabel, envelope };
 }
 
+/**
+ * Derive tapestryJSON for a single node.
+ * @param {{ tapestryKey: string, uuid: string, labels: string[], elementId?: string, ... }} node
+ * @param {{ judge?: object, fromGraph?: boolean }} [ctx] what a derive pass shares with each node's deriver: one
+ *   _schemas.js judge, so each concept's schema is read and compiled once a pass (ADR graph-operations-first-slice/0042
+ *   Decision 6). fromGraph: the word deriver builds its base from the node's json tag, never from the stored entry
+ *   (refreshFromGraph below; ADR tapestry-explorer-change/0020 Decision 2)
+ * @returns {{ tapestryKey, derivedBy, envelope }|null}
+ */
 async function deriveNode(node, ctx = {}) {
   const deriver = pickDeriver(node.labels || []);
   if (!deriver) return null;
