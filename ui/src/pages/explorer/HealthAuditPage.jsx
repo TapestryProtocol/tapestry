@@ -9,13 +9,15 @@ import GraphHead from './GraphHead';
 import GraphTabs from './GraphTabs';
 import HealthAuditOverview from './HealthAuditOverview';
 import JsonSchemasAudit from './JsonSchemasAudit';
+import NodeStatus from './NodeStatus';
 import NoNode from './NoNode';
 
 /**
  * /explorer/health-audit (with optional `?graph={tapestryKey}`): GraphHead + GraphTabs and a card whose top row holds
  * the Health Audit's sub-tabs, "Overview", "Node Status", "JSON Schemas and Property Trees" and "Node Reduction" (HA2),
- * and under it the sub-tab in view, through <Outlet>. For the whole graph, "Overview" (HealthAuditOverview.jsx) and
- * "JSON Schemas and Property Trees" (JsonSchemasAudit.jsx) are built. Each other sub-tab, and every one of a tapestry, is a placeholder until it is designed.
+ * and under it the sub-tab in view, through <Outlet>. For the whole graph, "Overview" (HealthAuditOverview.jsx), "Node
+ * Status" (NodeStatus.jsx) and "JSON Schemas and Property Trees" (JsonSchemasAudit.jsx) are built. "Node Reduction", and
+ * every sub-tab of a tapestry, is a placeholder until it is designed.
  * The page reads nothing of its own, so a tapestry that is not found, or a graph the Explorer cannot reach, shows what
  * the other graph tabs show.
  */
@@ -109,6 +111,13 @@ export function HealthAuditOverviewTab() {
   const { graphKey } = useGraph();
   const { onReadStatus } = useOutletContext();
   return graphKey ? <HealthAuditPart part="overview" /> : <HealthAuditOverview onReadStatus={onReadStatus} />;
+}
+
+/** "Node Status": every word and orphan for the whole graph, and the placeholder with a tapestry in view. */
+export function HealthAuditNodeStatus() {
+  const { graphKey } = useGraph();
+  const { onReadStatus } = useOutletContext();
+  return graphKey ? <HealthAuditPart part="node-status" /> : <NodeStatus onReadStatus={onReadStatus} />;
 }
 
 /** "JSON Schemas and Property Trees": the audit for the whole graph, and the placeholder with a tapestry in view. */

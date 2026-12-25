@@ -10943,13 +10943,9 @@ test('HW8: writes distinguish not-sent, refused, and unknown outcomes, hide mach
   let mockClosed = false;
   let dropAfterRoleArmed = false;
   const mockInst = http.createServer((req, res) => {
-    if (!openSockets.has(req.socket)) {
-      openSockets.add(req.socket);
-      req.socket.once('close', () => openSockets.delete(req.socket));
-    }
     let raw = '';
     req.on('data', (c) => { raw += c; });
-    req.on('end', () => {
+    req.on('end', async () => {
       if (req.url === '/api/auth/verify-user') {
         if (authMode === 'refuse') {
           res.writeHead(403, { 'Content-Type': 'application/json' });
@@ -10970,6 +10966,10 @@ test('HW8: writes distinguish not-sent, refused, and unknown outcomes, hide mach
         if (closeNow) {
           mockClosed = true;
           mockInst.close();
+          // close() leaves open connections open, and the client can send its write on one of them. So each other
+          // connection is ended, and seen closed from both sides, before this answer lets the client go on.
+          const others = [...openSockets].filter((s) => s !== req.socket);
+          await Promise.all(others.map((s) => new Promise((done) => { s.once('close', done); s.end(); })));
         }
         res.writeHead(200, { 'Content-Type': 'application/json', ...(closeNow ? { Connection: 'close' } : {}) });
         res.end(JSON.stringify({
@@ -11055,6 +11055,11 @@ test('HW8: writes distinguish not-sent, refused, and unknown outcomes, hide mach
       res.writeHead(404, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'not_found' }));
     });
+  });
+  // Every connection counts, one that has sent no request yet included.
+  mockInst.on('connection', (socket) => {
+    openSockets.add(socket);
+    socket.once('close', () => openSockets.delete(socket));
   });
   await new Promise((r) => mockInst.listen(0, '127.0.0.1', r));
   const instUrl = `http://127.0.0.1:${mockInst.address().port}`;

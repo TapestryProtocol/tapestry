@@ -876,6 +876,13 @@
 .explorer .explorer-audit .explorer-table .explorer-row-of {
   white-space: nowrap;
 }
+/* "Node Status" for the whole graph (ADR graph-health-overview/0002 Decision 5): the checks, inset as the title is. */
+.explorer .explorer-audit > .explorer-status-checks {
+  padding: 0 var(--space-4) var(--space-4);
+}
+.explorer .explorer-status-checks > li:first-child {
+  border-top: none;
+}
 /* A table's panel for sorting and filtering: its controls in a row that wraps, each with its label over it. */
 .explorer .explorer-table-panel {
   display: flex;
