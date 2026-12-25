@@ -38,6 +38,7 @@
  *        and a node whose address names no author. set-b-tag takes only a node with a d tag.
  *   RL14 Firmware and no installed list: the sharing routes take a concept header and refuse every other node.
  *   RL15 set-b-tag signs only an event the graph import takes: one with a d tag and only text in its tags.
+ *   RL16 concept b-append never points a header at the installed-firmware record.
  */
 
 const fs = require('fs');
@@ -1558,6 +1559,16 @@ test('RL15: set-b-tag refuses a node with no d tag, and a target or marker that 
     const ordinary = send(safetyOn, 'ordElemUuid', { target, marker: 'pointer', note: 'a note' });
     assertAllowed(ordinary, `set-b-tag ordinary node, safety=${safetyOn}`);
     assert(ordinary.signings === 1 && ordinary.published === 1 && ordinary.writes > 0, `set-b-tag ordinary node, safety=${safetyOn}: signed, published and written`);
+  }
+});
+
+test('RL16: concept b-append refuses the installed-firmware record as its target, from an ordinary and a firmware header, before it signs or publishes (safety on and off)', () => {
+  const send = (safetyOn, handle, target) => runCase({ route: '/api/concept/:handle/b-append', safetyOn, params: { handle }, body: { target }, watchUuid: handle });
+  for (const safetyOn of [true, false]) {
+    for (const handle of ['noteHeaderUuid', 'wordHeaderUuid']) {
+      assertRecordRefused(send(safetyOn, handle, 'recordUuid'), safetyOn, `b-append from ${handle} to the record, safety=${safetyOn}`);
+      assertAllowed(send(safetyOn, handle, 'shareTarget'), `b-append from ${handle} to a shared concept, safety=${safetyOn}`);
+    }
   }
 });
 

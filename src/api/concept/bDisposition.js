@@ -169,6 +169,7 @@ async function handleBAppend(req, res) {
     if (target === selfCoord) {
       return res.status(400).json({ success: false, error: 'the self-pointing b is self-declare\'s lane — use /self-declare' });
     }
+    if (await firmwareLock.refuseRecordReference(res, [['b', target]])) return;
 
     const alreadyWired = (header.tags || []).some((t) => t[0] === 'b' && t[1] === target);
     if (alreadyWired) {

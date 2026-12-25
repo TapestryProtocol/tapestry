@@ -113,6 +113,7 @@ async function handlePublishEvent(req, res) {
         if (firmwareLock.refuseLockedWrite(res, null, template, { req, pubkey: taPubkey })) return;
       }
       if (await refuseFirmwareDeletion(res, template, req)) return;
+      if (await firmwareLock.refuseRecordReference(res, template.tags, { req })) return;
 
       signedEvent = nt.finalizeEvent(template, privBytes);
       
@@ -143,6 +144,7 @@ async function handlePublishEvent(req, res) {
             if (firmwareLock.refuseLockedWrite(res, null, signedEvent, { req, pubkey: taPub })) return;
           }
           if (await refuseFirmwareDeletion(res, signedEvent, req)) return;
+          if (await firmwareLock.refuseRecordReference(res, signedEvent.tags, { req })) return;
         }
       }
     } else {

@@ -360,7 +360,7 @@ test('E12: core firmware headers follow the firmware safety switch, ordinary hea
     };
     const sourceEv = {
       id: '7'.repeat(64), kind: 39998, pubkey: SHARER, created_at: 1700000001, content: '', sig: 'a'.repeat(128),
-      tags: [['d', dTag], ['names', dTag, dTag + 's'], ['description', 'Updated from shared.'], ['b', sharedAddr, 'pointer']],
+      tags: [['d', dTag], ['names', dTag, dTag + 's'], ['description', 'Updated from shared.'], ['b', sharedAddr, 'pointer'], ...(mode.sourceNamesRecord ? [['a', recordAddr]] : [])],
     };
     let signed = 0, published = 0, imported = 0;
     const handler = resyncMod.createResyncConceptHandler({
@@ -417,6 +417,11 @@ test('E12: core firmware headers follow the firmware safety switch, ordinary hea
     const ord = runChild({ target: 'note', safetyOn });
     assert(ord.status === 200 && ord.body && ord.body.success === true && ord.signed === 1,
       `resync ordinary header safety=${safetyOn} must succeed: ${show(ord)}`);
+  }
+  for (const safetyOn of [true, false]) {
+    const naming = runChild({ target: 'note', safetyOn, sourceNamesRecord: true });
+    assert(naming.status === 409 && naming.body && naming.body.code === (safetyOn ? 'firmware-node' : 'firmware-record') && naming.signed === 0 && naming.published === 0 && naming.imported === 0,
+      `resync with an a tag naming the record safety=${safetyOn} must refuse 409 before signing: ${show(naming)}`);
   }
   for (const safetyOn of [true, false]) {
     const rec = runChild({ target: 'record', safetyOn });

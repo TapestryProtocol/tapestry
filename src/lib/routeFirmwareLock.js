@@ -20,6 +20,8 @@
  *   refuseLockedAddresses(res, addresses, opts)    writes 409 if any target address is locked
  *   refuseLockedLink(res, from, to, relType, opts) writes 409 if the link is locked
  *   refuseInstalledRecordWrite(res, named, ev, o)  installed-firmware record lock only
+ *   recordReferenceRefusal(tags)                   refusal object or null when an a, b or e tag holds the record's address
+ *   refuseRecordReference(res, tags, opts)         writes 409 for that; loads the reader only when one does
  *   refuseSharingWrite(res, named, ev, o)          record lock always; non-header nodes follow safety switch
  *   refuseNeo4jWrite(req, res)                     writes 409 for raw Cypher writes while firmware safety is on
  */
@@ -250,6 +252,30 @@ async function refuseInstalledRecordWrite(res, namedAddress, event = null, opts 
   return false;
 }
 
+/** The tag of `tags` whose a, b or e value is the installed-firmware record's address, or undefined. */
+function recordReference(tags) {
+  const recAddr = reader.listAddress();
+  return recAddr ? (Array.isArray(tags) ? tags : []).find((t) => Array.isArray(t) && ['a', 'b', 'e'].includes(t[0]) && t[1] === recAddr) : undefined;
+}
+
+/**
+ * The installed-firmware record's lock on the tags of an event that a route publishes in the assistant's name without
+ * making the graph's links itself: a tag that names the record is refused, with safety on or off. The caller loads the
+ * installed firmware first.
+ */
+function recordReferenceRefusal(tags) {
+  const named = recordReference(tags);
+  if (!named) return null;
+  return require('../operations/catalog/graph/_firmwareSafety').installedRecordRefusal(named[1], { onCode: 'firmware-node', input: null });
+}
+
+async function refuseRecordReference(res, tags, { req = null } = {}) {
+  if (isInstallRequest(req) || !recordReference(tags)) return false;
+  await firmware.load();
+  const err = recordReferenceRefusal(tags);
+  return err ? sendLockRefusal(res, err) : false;
+}
+
 /**
  * Sharing-route lock: core concept headers (kind `KERNEL.headerKind`) stay an exception to the
  * firmware safety switch because sharing only adds or updates a pointer tag. The installed-firmware
@@ -311,6 +337,8 @@ module.exports = {
   refuseLockedAddresses,
   refuseLockedLink,
   refuseInstalledRecordWrite,
+  recordReferenceRefusal,
+  refuseRecordReference,
   refuseSharingWrite,
   refuseNeo4jWrite,
 };
