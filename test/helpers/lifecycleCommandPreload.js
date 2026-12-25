@@ -13,6 +13,7 @@
  * nothing. test/helpers/installWorld.js makes both files and the environment. It opens no Neo4j and no network.
  */
 
+const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -22,6 +23,12 @@ const systemFile = process.env.TAPESTRY_TEST_SYSTEM;
 function replace(rel, exports) {
   const file = path.join(ROOT, rel);
   require.cache[file] = { id: file, filename: file, loaded: true, children: [], paths: [], exports };
+}
+
+/** The value, with every object in it frozen: a write to any of them throws. */
+function frozen(value) {
+  if (value && typeof value === 'object') { Object.values(value).forEach(frozen); Object.freeze(value); }
+  return value;
 }
 
 function readAll(stream) {
@@ -79,17 +86,28 @@ function sharedSystem(CG, LF) {
 if (graphFile) {
   const CG = require('./cypherGraphFake');
   const LF = require('./lifecycleFakes');
-  const statement = (write) => async (cypher, params) => {
+  // Each statement reads the file, so it meets what another process wrote. A read over the same bytes as the last one runs
+  // over the graph parsed then: an install on an empty graph makes nearly four thousand reads, of a file that grows to
+  // 3 MB, and parsing it for each took about half of the install's time. That graph is frozen, and the rows are the caller's own
+  // copy, so no read can change what the next one meets.
+  let last = null;
+  const graphToRead = () => {
+    const bytes = fs.readFileSync(graphFile);
+    if (!last || !last.bytes.equals(bytes)) last = { bytes, state: frozen(JSON.parse(bytes.toString('utf8'))) };
+    return last.state;
+  };
+  const read = async (cypher, params) => structuredClone(CG.exec(graphToRead(), cypher, params || {}, { write: false }).rows);
+  const write = async (cypher, params) => {
     const s = CG.readState(graphFile);
-    const { rows } = CG.exec(s, cypher, params || {}, { write });
-    if (write) CG.writeState(graphFile, s);
+    const { rows } = CG.exec(s, cypher, params || {}, { write: true });
+    CG.writeState(graphFile, s);
     return rows;
   };
   replace('src/operations/graph.js', CG.fakeGraph(graphFile));
   replace('src/lib/neo4j-driver.js', {
-    runCypher: statement(false),
-    writeCypher: statement(true),
-    streamCypher: async (cypher, params, onRow) => { for (const row of await statement(false)(cypher, params)) onRow(row); },
+    runCypher: read,
+    writeCypher: write,
+    streamCypher: async (cypher, params, onRow) => { for (const row of await read(cypher, params)) onRow(row); },
     getDriver: () => { throw new Error('lifecycleCommandPreload: there is no driver in a test run'); },
     closeDriver: async () => {},
     toJS: (x) => x,

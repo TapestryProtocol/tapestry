@@ -23,6 +23,8 @@
 
 **Done so far.** 2026-12-25: `timeout-minutes` raised from 40 to 60 in `.github/workflows/test.yml`, with W7 and W10 in `test/ci-test-job.test.js` and OPERATIONS.md §15 (ADR test-hermeticity-ci/0001, Amendment 5). That is half as much time again. It doesn't make the part any shorter.
 
-**What is left.** Run `mcp-server-http` as several suites, so that no one suite sets a part's time. The audit `engineering-team/audits/test-gate-speed/audit.md` lists a time limit for each suite as not built (§4 #9).
+2026-12-25: `mcp-server-http` runs as four suites (`shares: 4` in `test/registry.js`), and FG6, its longest test, is four tests, one in each (ADR test-gate-speed/0001, Amendment 6).
 
-**Pointer:** `.github/workflows/test.yml` (`stack-free-part`); `test/mcp-server-http.test.js`; `test/gate-timings.json`; OPERATIONS.md §15; ADR test-hermeticity-ci/0001, Amendment 5.
+**What is left.** Read the parts' times on a few CI runs with the shares, and refresh `test/gate-timings.json` from the green ones. Close this row if no part comes near the limit. The audit `engineering-team/audits/test-gate-speed/audit.md` lists a time limit for each suite as not built (§4 #9).
+
+**Pointer:** `.github/workflows/test.yml` (`stack-free-part`); `test/mcp-server-http.test.js`; `test/gate-timings.json`; OPERATIONS.md §15; ADR test-hermeticity-ci/0001, Amendment 5; ADR test-gate-speed/0001, Amendment 6.
