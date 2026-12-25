@@ -17,14 +17,22 @@ A module-wide flag (such as `_internalMode` or `src/firmware/inFlight.js`) canno
    - `isInstallRequest(req)` returns `true` only while that exact request object is in `INSTALL_REQUESTS`. It never reads headers, body fields, query parameters, cookies, sessions, `_internalMode`, or `src/firmware/inFlight.js`.
    - Only `createInternalBridge(app)` in `src/firmware/install.js` (and `handleApplyEnumerations` when forwarding an already-marked install request to its internal `handleSaveSchema` helper) marks a synthetic request right before dispatch and calls `unmark()` as soon as the response settles or throws.
    - `handleFirmwareInstall` binds each install's bridge inside an `AsyncLocalStorage` store (`bridgeStore`) so two concurrent installs do not overwrite or clear each other's bridge.
-   - Running `node src/firmware/install.js` directly from another process cannot carry the in-memory mark; when firmware safety is on (and `--dry-run` is not set), the CLI exits before its first write with a plain message pointing to `POST /api/firmware/install` and `lifecycle seed-firmware`. With firmware safety off, the CLI runs as before.
+   - Running `node src/firmware/install.js` directly from another process cannot carry the in-memory mark; when firmware safety is on (and `--dry-run` is not set), the CLI exits before its first write with a plain message pointing to `POST /api/firmware/install` and `lifecycle seed-firmware`. With firmware safety off, the CLI runs.
 
 2. **Routes checking the mark and locks.**
    `POST /api/normalize/create-element`, `POST /api/normalize/create-concept`, `POST /api/normalize/save-schema`, `POST /api/strfry/publish`, `POST /api/neo4j/event-update`, `POST /api/io/imports/:tempId/execute`, and `POST /api/neo4j/query` all check the firmware lock through `src/lib/routeFirmwareLock.js` before writing, letting only requests carrying the in-memory install mark pass while firmware safety is on.
    - `POST /api/normalize/create-element` checks the landing address before signing or writing: the installed-firmware record is refused with safety on and off, firmware nodes follow the switch, and new ordinary elements (including inside firmware concepts) remain allowed.
    - `POST /api/normalize/create-concept` checks the header and all seven core node landing addresses before the first write, and `POST /api/normalize/save-schema` checks the concept header, JSON schema node (and landing address), and primary property node (and landing address) before writing; firmware concepts refuse with `firmware-concept` and firmware non-header nodes refuse with `firmware-node`.
-   - `POST /api/strfry/publish` checks the landing address for assistant-authored replaceable events on both the server-signed (`signAs: 'assistant'`) and pre-signed (`signAs: 'client'`) paths before publishing to strfry, and refuses assistant-authored kind-5 deletions targeting firmware nodes (safety on) or the installed-firmware record (safety on and off) by address (`a` tag) or event id (`e` tag); ordinary events and other authors' events stay open.
-   - `POST /api/neo4j/event-update` refuses locked addresses (including by event id when the event's landing address is locked) before writing to Neo4j. `POST /api/io/imports/:tempId/execute` checks each zip item before writing to strfry or Neo4j, skips locked items while importing ordinary items, enforces link and label locks in phases 2 and 3, and reports refused items and links with reasons.
+   - `POST /api/strfry/publish` checks the landing address for assistant-authored replaceable events on both the server-signed (`signAs: 'assistant'`) and pre-signed (`signAs: 'client'`) paths before publishing to strfry, and refuses assistant-authored kind-5 deletions targeting firmware nodes (safety on) or the installed-firmware record (safety on and off) by address (`a` tag) or event id (`e` tag); ordinary events, and events by other authors, are published.
+   - `POST /api/io/imports/:tempId/execute` and `POST /api/neo4j/event-update` ask one function, `importEventRefusal` in `src/lib/importEventLock.js`, before they write an event, whoever its author is. An event is refused when:
+     - its landing address, a node that holds its event id, or a node that holds one of the tag nodes it would write is locked;
+     - a `b` tag makes a link that the link lock refuses;
+     - an `a` tag names the installed-firmware record, or an `e` tag names the record by event id, with safety on and off. An `a` or `e` tag that names another firmware node is an ordinary reference and goes in;
+     - an `e` tag holds a locked node's address where an event id belongs;
+     - it is the assistant's kind-5 deletion of a locked node, by the same check as `strfry/publish` (`src/lib/firmwareDeletionLock.js`).
+   - Both routes take only events whose tag values and content are text, so the value a check reads is the value that is written. An event with an empty `d` tag is ordinary.
+   - `event-update` also checks the address it is asked for, and the other holders of the tag nodes it deletes.
+   - The zip import checks each item before writing to strfry or Neo4j, skips locked items while importing ordinary items, and enforces the label lock in phase 2 and the link lock in phases 2 and 3. In phase 3 a tag node counts as the node that holds it, and a relationship whose slug, uuid or type isn't text is skipped. The answer lists refused items and links under `refused` and skipped relationships under `skippedRelationships`, each with its reason; a malformed item is `failed`.
 
 3. **Raw queries on `POST /api/neo4j/query`.**
    Arbitrary Cypher cannot be inspected node by node, so `POST /api/neo4j/query` refuses queries matching its `WRITE_KEYWORDS` check whenever firmware safety is on and the request does not carry the internal install mark; reads remain unchanged.
@@ -32,7 +40,7 @@ A module-wide flag (such as `_internalMode` or `src/firmware/inFlight.js`) canno
 ## Modularity and Cost
 
 - **Replaceability:** `markInstallRequest` and `isInstallRequest` in `src/lib/routeFirmwareLock.js` are the single implementation of the mark, and every route lock checks them in one module. Replacing the older install route with `lifecycle seed-firmware` removes `createInternalBridge` and the `WeakSet` cleanly without touching individual routes' lock semantics.
-- **Cost:** One `WeakSet` lookup per write request; zero extra network or database calls on marked install requests or non-replaceable events.
+- **Cost:** One `WeakSet` lookup per write request, and no lock query for a marked install request. The zip import and `event-update` read the graph two or three times for each event they write, and `event-update` once more for the tag nodes it deletes. A deletion by event id also asks the relay.
 
 ## Consequences
 
