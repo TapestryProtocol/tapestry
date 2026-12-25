@@ -13,8 +13,9 @@
  *       - an a tag that names the installed-firmware record, or an e tag that names it by event id. Those that name
  *         another firmware node are ordinary references;
  *       - an e tag that holds a locked address in place of an event id;
- *       - a deletion by `assistant` that names a locked node (src/lib/firmwareDeletionLock.js). With no `assistant`
- *         known, any author's deletion is checked.
+ *       - a deletion by `assistant` that names a locked node (src/lib/firmwareDeletionLock.js).
+ *     `assistant` is the assistant's public key. With none, no address can be told to be firmware's, so every event is
+ *     refused with firmware-check-unavailable.
  *   graphLinkLock(read, uuids)
  *     → (from, to, type) => the refusal of a link between two of `uuids`, or null. A tag node counts as the node that
  *     holds it, and a HAS_TAG link counts as a change to both ends.
@@ -63,7 +64,10 @@ function referenceRefusal(event, target) {
 
 async function importEventRefusal(event, target, { req = null, read, scanIds, assistant = null }) {
   if (firmwareLock.isInstallRequest(req)) return null;
-  if (!assistant || target.pubkey === assistant) {
+  if (!assistant) {
+    return { status: 409, code: 'firmware-check-unavailable', message: 'Could not read the Tapestry Assistant pubkey to verify firmware safety. Nothing changed.' };
+  }
+  if (target.pubkey === assistant) {
     const deletion = await deletionLockRefusal(event, { read, scanIds });
     if (deletion) return deletion;
   }

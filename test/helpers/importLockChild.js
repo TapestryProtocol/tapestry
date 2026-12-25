@@ -18,6 +18,7 @@
  *   without        addresses whose nodes, tags and links are left out of the graph
  *   listed         false: the graph holds no installed-firmware record, so firmware is unlisted
  *   sharedTag      { by, of }: the node at `by` also holds the first tag node of the node at `of`
+ *   noAssistantKey    true: the assistant's public key can't be read
  *   relayAnswersAny   true: the relay answers its events for any filter
  *   relayFails, graphIdReadFails   true: the relay's scan, or the graph's read by event id, fails
  *
@@ -186,7 +187,7 @@ async function child() {
     getDriver: () => { throw new Error('no live driver'); }, closeDriver: async () => {}, toJS: (x) => x,
   });
   require(path.join(ROOT, 'src/operations/graph')).read = read;
-  stub('src/utils/assistantKeys', { getOwnerAssistantKeys: async () => ({ privkey: TA_PRIV, pubkey: TA }), getOwnerAssistantPubkey: () => TA });
+  stub('src/utils/assistantKeys', { getOwnerAssistantKeys: async () => ({ privkey: TA_PRIV, pubkey: TA }), getOwnerAssistantPubkey: () => (spec.noAssistantKey ? null : TA) });
 
   childProcess.exec = (cmd, opts, cb) => {
     const done = typeof opts === 'function' ? opts : cb;

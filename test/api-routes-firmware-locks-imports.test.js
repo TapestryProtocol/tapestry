@@ -9,7 +9,7 @@
  *   IM3  A zip's graph relationships: none reaches the installed-firmware record, none joins two firmware nodes while
  *        safety is on, a value that isn't text is skipped with a reason, and ordinary ones are made.
  *   IM4  Deletions: refused for the installed-firmware record always and for firmware's nodes while safety is on, by
- *        address and by event id, at any place in the event; ordinary ones go through.
+ *        address and by event id, at any place in the event; ordinary ones, and other authors', go through.
  *   IM5  event-update checks the address it is asked for, and the nodes whose tags its delete reaches.
  *   IM6  strfry/publish finds a deletion's target through the relay alone, and refuses when nothing answers.
  *   IM7  Each item of a zip counts once: a malformed one as failed, a locked one as refused.
@@ -140,6 +140,8 @@ test('IM2: ordinary events go in through the zip import and event-update, with a
         const what = `${route}: ${name}, safety=${safetyOn}`;
         assert(route === 'zip' ? r.body.imported === 1 && r.body.refusedCount === 0 && r.published === 1 : r.status === 200 && r.body.success === true, `${what}: goes in; got ${show(r.body)}`);
         assert(r.graph.nodes.some((n) => n.places.includes(addressOf(ev))), `${what}: its node is written at ${addressOf(ev)}; got ${show(r.graph.nodes)}`);
+        ev.tags.forEach((t, i) => assert(r.graph.nodes.some((n) => n.change === 'added' && n.places[0] === tagNode(ev.id, i, t[0])),
+          `${what}: tag ${i} is written at ${tagNode(ev.id, i, t[0])}, the address the lock checks; got ${show(r.graph.nodes)}`));
         assertLocked(r, what, safetyOn);
         for (const [type, to] of links) assert(r.graph.links.some((l) => l.change === 'added' && l.type === type && l.to.includes(to)), `${what}: a ${type} link to ${to}; got ${show(r.graph.links)}`);
       }
@@ -224,6 +226,8 @@ test('IM4: a deletion in the assistant\'s name that names the installed-firmware
     ['a tag, ordinary', del([['a', U.ordOne]]), false, false],
     ['e tag, ordinary', del([['e', ID.ordOne]]), false, false],
     ['another author\'s, of its own', del([['a', at(39999, 'own', OTHER)]], { pubkey: OTHER }), false, false],
+    ['another author\'s, naming a firmware node', del([['a', U.fwOne]], { pubkey: OTHER }), false, false],
+    ['no assistant key', del([['a', U.fwOne]]), true, true, { noAssistantKey: true }],
   ];
   for (const safetyOn of [true, false]) {
     const cases = DELETIONS.flatMap(([name, ev, , , more = {}]) => [
@@ -238,11 +242,12 @@ test('IM4: a deletion in the assistant\'s name that names the installed-firmware
       const what = `${name}, safety=${safetyOn}`;
       if (refused) {
         assert(z.published === 0 && z.graph.same && z.body.results[0].status === 'refused' && z.body.refusedCount === 1 && z.body.refused[0].reason, `zip: ${what}: listed as refused, nothing published; got published=${z.published} ${show(z.body)}`);
-        assert(more.relayFails || (u.status === 409 && u.graph.same), `event-update: ${what}: refused, graph unchanged; got ${show(u && u.body)}`);
+        assert(!u || (u.status === 409 && u.graph.same), `event-update: ${what}: refused, graph unchanged; got ${show(u && u.body)}`);
       } else {
         assert(z.published === 1 && z.body.imported === 1 && z.body.refusedCount === 0, `zip: ${what}: goes through; got ${show(z.body)}`);
-        assert(u.status === 200 && u.body.success === true, `event-update: ${what}: goes through; got ${show(u.body)}`);
         assertLocked(z, `zip: ${what}`, safetyOn);
+        if (!u) continue;
+        assert(u.status === 200 && u.body.success === true, `event-update: ${what}: goes through; got ${show(u.body)}`);
         assertLocked(u, `event-update: ${what}`, safetyOn);
       }
     }
@@ -285,11 +290,14 @@ test('IM6: strfry/publish finds the target of a deletion by event id through the
       del('nothing answers', relay[2].id, { relayFails: true, graphIdReadFails: true }),
       del('the graph alone answers', ID.ordOne, { relayFails: true }),
       del('the relay alone answers', relay[2].id, { graphIdReadFails: true }),
+      { name: 'target not text', run: 'publish', event: { kind: 5, content: '', tags: [['a', [U.fwOne]]] } },
+      { name: 'target empty', run: 'publish', event: { kind: 5, content: '', tags: [['e', '']] } },
     ], { safetyOn });
     const refused = { firmware: safetyOn, record: true, 'nothing answers': true };
     for (const [name, r] of Object.entries(got)) {
       const what = `${name}, safety=${safetyOn}: published=${r.published} ${show(r.body).slice(0, 300)}`;
-      if (refused[name]) assert(r.status === 409 && r.published === 0, `refused and not published: ${what}`);
+      if (name.startsWith('target ')) assert(r.status === 400 && r.published === 0, `malformed and not published: ${what}`);
+      else if (refused[name]) assert(r.status === 409 && r.published === 0, `refused and not published: ${what}`);
       else assert(r.status === 200 && r.published === 1, `published: ${what}`);
     }
     assert(got['nothing answers'].body.code === 'firmware-check-unavailable', `the refusal says the check couldn't be made; got ${show(got['nothing answers'].body)}`);

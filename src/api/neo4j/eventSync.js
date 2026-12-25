@@ -425,20 +425,12 @@ async function handleEventUpdate(req, res) {
     }
 
     if (!firmwareLock.isInstallRequest(req)) {
-      const taPub = readTAPubkeyQuiet();
-      if (!taPub) {
-        return res.status(409).json({
-          success: false,
-          code: 'firmware-check-unavailable',
-          error: 'Could not read the Tapestry Assistant pubkey to verify firmware safety. Nothing changed.',
-        });
-      }
       await firmware.load();
       const read = async (cypher, params) => (await driver().runCypher(cypher, params, READ_TIMEOUT)) || [];
       // The delete below takes the tag nodes of the node at `uuid`, so that address is checked beside the event's own,
       // and so are the other nodes that hold one of them.
       if (uuid !== target.uuid && firmwareLock.refuseLockedNode(res, uuid)) return;
-      const refusal = await importEventRefusal(strfryEvent, target, { req, read, scanIds: (ids) => strfryScan({ ids }), assistant: taPub });
+      const refusal = await importEventRefusal(strfryEvent, target, { req, read, scanIds: (ids) => strfryScan({ ids }), assistant: readTAPubkeyQuiet() });
       if (refusal) {
         return res.status(refusal.status).json({ success: false, code: refusal.code, error: refusal.message });
       }
