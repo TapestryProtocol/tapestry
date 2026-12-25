@@ -774,6 +774,35 @@ for (const [where, mode] of [['at a statement', 'deadlock-on-run'], ['at COMMIT'
   });
 }
 
+/** Runs fn(advance) with Date.now standing still but for the ms given to advance, and puts the real clock back. */
+async function withClock(fn) {
+  const real = Date.now;
+  let ms = real();
+  Date.now = () => ms;
+  try { return await fn((later) => { ms += later; }); } finally { Date.now = real; }
+}
+
+for (const [where, mode] of [['at a statement', 'deadlock-on-run'], ['at COMMIT', 'deadlock-on-commit']]) {
+  test(`time limit: with the limit the app uses, a deadlock ${where} is tried again until 30 seconds after the first one, and not later`, async () => {
+    for (const [later, saved] of [[30000, true], [30001, false]]) {
+      await withStandIn({ planTransaction: (i) => (i < 2 ? mode : 'confirm'), onRun: ONE_ROW }, async ({ standIn, graph }) => {
+        // Only the waits are short here. The limit is the one in graph.js.
+        graph._retryConfig = { initialRetryDelayMs: 1, multiplier: 1, jitterFactor: 0 };
+        let attempts = 0;
+        const caught = await withClock((advance) => rejection(graph.writeTransaction((tx) => {
+          attempts += 1;
+          if (attempts === 2) advance(later);
+          return CREATE_ITEM(tx);
+        })));
+        if (saved) assert.strictEqual(caught, null, `${later} ms after the first deadlock it is tried again, got ${caught && caught.code}`);
+        else assert.ok(caught && caught.code === 'Neo.TransientError.Transaction.DeadlockDetected', `${later} ms after the first deadlock it ends in the deadlock, got ${caught && caught.code}`);
+        assert.strictEqual(standIn.txCount, saved ? 3 : 2);
+        assert.strictEqual(standIn.committedCount, saved ? 1 : 0);
+      });
+    }
+  });
+}
+
 test('waits: each new attempt waits, and the second wait is longer than the first', async () => {
   await withStandIn({ planTransaction: (i) => (i < 2 ? 'deadlock-on-run' : 'confirm'), onRun: ONE_ROW }, async ({ standIn, graph }) => {
     graph._retryConfig = { maxRetryTimeMs: 5000, initialRetryDelayMs: 60, multiplier: 5, jitterFactor: 0 };
