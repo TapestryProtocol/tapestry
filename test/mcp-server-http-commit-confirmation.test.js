@@ -36,6 +36,11 @@ test('isDeclaredRefusal never treats HTTP 500 outcome-unknown as a declared refu
   assert.strictEqual(mapping.isDeclaredRefusal(forgedOp, 400, { success: false, code: 'bad-name', error: 'bad' }), true);
 });
 
+test('the owner page and the writes list say of outcome-unknown that nobody knows whether it was saved', async () => {
+  const words = await import(pathToFileURL(path.join(ROOT, 'clients/mcp/src/oauth/plain-words.js')).href);
+  assert.strictEqual(words.ERROR_CODE_LABELS['outcome-unknown'], 'may or may not be saved');
+});
+
 test('MCP factory maps brain HTTP 500 outcome-unknown to outcome-unknown tool error and unknown write audit entry', async () => {
   const serverMod = await import(pathToFileURL(path.join(ROOT, 'clients/mcp/src/server.js')).href);
   const auditMod = await import(pathToFileURL(path.join(ROOT, 'clients/mcp/src/oauth/write-audit.js')).href);
@@ -135,6 +140,8 @@ test('MCP factory maps brain HTTP 500 outcome-unknown to outcome-unknown tool er
     assert.strictEqual(body.code, 'outcome-unknown', `expected outcome-unknown, got ${JSON.stringify(body)}`);
     assert.ok(body.error.includes('graph history'), `expected graph history advice, got ${body.error}`);
     assert.ok(!/nothing changed/i.test(body.error), `must not say nothing changed: ${body.error}`);
+    assert.ok(body.error.includes('The write commit could not be confirmed, so the change may or may not be saved.'), `expected the brain's own sentence, got ${body.error}`);
+    assert.ok(!/no clear answer/i.test(body.error), `an answer did arrive, and says so itself: ${body.error}`);
 
     const entries = auditMod.readWriteAuditEntries(auditFile);
     const final = entries.find((e) => e.outcome === 'unknown');
