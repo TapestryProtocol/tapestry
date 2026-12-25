@@ -4882,8 +4882,8 @@ async function handleForkNode(req, res) {
 //   'inherit' -> INHERITS_FROM, anything else -> REFERENCES{source:'b-tag'});
 //   until now b tags were only written by the firmware-install and
 //   community-adoption flows, so there was no way to author "this node
-//   points, non-committally, at that node" directly. Mirrors
-//   handleSetJsonTag: rebuild tags from Neo4j, re-sign, republish, import.
+//   points, non-committally, at that node" directly. It rebuilds the
+//   tags from Neo4j, re-signs, republishes and imports.
 //   One b tag per (event, target); other b tags on the event are preserved.
 //   An optional note rides in the tag's 4th position (stored as value2).
 // ══════════════════════════════════════════════════════════════
@@ -5783,6 +5783,14 @@ async function registerNormalizeRoutes(app) {
   // Load TA signing key from secure storage at startup
   await loadTAKey();
 
+  // The closed routes answer ahead of the loader, so nothing is read for them.
+  const { handleAddSubset } = require('./nodes');
+  app.post('/api/normalize/link-concepts', handleLinkConcepts);
+  app.post('/api/normalize/enumerate', handleEnumerate);
+  app.post('/api/normalize/set-slug', handleSetSlug);
+  app.post('/api/normalize/set-json-tag', handleSetJsonTag);
+  app.post('/api/normalize/add-subset', handleAddSubset);
+
   // Every route below reads the installed firmware's names and addresses, so the reader loads before each request
   // (ADR graph-operations-first-slice/0112 Decision 2). A failed load is logged and the request goes on.
   app.use('/api/normalize', firmware.loadFirst);
@@ -5813,13 +5821,9 @@ async function registerNormalizeRoutes(app) {
   app.post('/api/normalize/add-node-as-element', handleAddNodeAsElement);
   app.post('/api/normalize/migrate-primary-property-ztags', handleMigratePrimaryPropertyZTags);
   // Phase 2 endpoints
-  app.post('/api/normalize/link-concepts', handleLinkConcepts);
-  app.post('/api/normalize/enumerate', handleEnumerate);
-  app.post('/api/normalize/set-slug', handleSetSlug);
   app.post('/api/normalize/create-set', handleCreateSet);
   app.post('/api/normalize/add-to-set', handleAddToSet);
   app.post('/api/normalize/fork-node', handleForkNode);
-  app.post('/api/normalize/set-json-tag', handleSetJsonTag);
   app.post('/api/normalize/set-b-tag', handleSetBTag);
   app.post('/api/normalize/prune-superset-edges', handlePruneSupersetEdges);
   app.post('/api/normalize/apply-enumerations', handleApplyEnumerations);
@@ -5836,12 +5840,6 @@ async function registerNormalizeRoutes(app) {
   // (ADR relationship-primitives/0002; evidence-only — NOT a health endpoint)
   const { handleRelationshipPrimitivesProbe } = require('./probe');
   app.get('/api/normalize/relationship-primitives', handleRelationshipPrimitivesProbe);
-
-  // Node primitives — strfry-free, event-less node creation (ADR
-  // node-primitives/0001; separate module so its import surface stays
-  // auditable, as with the relationship primitives above)
-  const { handleAddSubset } = require('./nodes');
-  app.post('/api/normalize/add-subset', handleAddSubset);
 
   // Read-only deployment probe for the node-primitives surface
   // (evidence-only — NOT a health endpoint)

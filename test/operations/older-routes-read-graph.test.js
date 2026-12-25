@@ -133,12 +133,17 @@ test('NR1 [AC2, AC5, AC10]: no folder, an empty graph: every route registers, an
   assert(out.relNameCallsAtLoad === 0, `requiring and registering them reads no relationship name; read ${out.relNameCallsAtLoad}`);
 });
 
-test('NR2 [AC2, AC5; Decisions 2 and 6]: registerNormalizeRoutes loads the reader on /api/normalize first, registers only under it, and names no install route', () => {
+/** The routes under /api/normalize that answer 410. They read nothing, so they come ahead of the loader. */
+const CLOSED = ['add-subset', 'enumerate', 'link-concepts', 'set-json-tag', 'set-slug'].map((r) => `/api/normalize/${r}`);
+
+test('NR2 [AC2, AC5; Decisions 2 and 6]: registerNormalizeRoutes loads the reader on /api/normalize ahead of every route but the closed ones, registers only under it, and names no install route', () => {
   const out = routes(empty(), []);
   const mine = out.registrations.filter((r) => r.by === 'registerNormalizeRoutes');
   assert(mine.length > 1, `registerNormalizeRoutes registers its routes; got ${show(mine).slice(0, 300)}`);
-  assert(show(mine[0]) === show({ by: 'registerNormalizeRoutes', kind: 'use', path: '/api/normalize' }), `its first registration is app.use('/api/normalize', …); got ${show(mine[0])}`);
-  const outside = mine.slice(1).filter((r) => !r.path.startsWith('/api/normalize/'));
+  const loader = mine.findIndex((r) => r.kind === 'use');
+  assert(show(mine[loader]) === show({ by: 'registerNormalizeRoutes', kind: 'use', path: '/api/normalize' }), `it registers app.use('/api/normalize', …); got ${show(mine[loader])}`);
+  assert(show(mine.slice(0, loader).map((r) => r.path).sort()) === show(CLOSED), `ahead of it are the closed routes and no other; got ${show(mine.slice(0, loader))}`);
+  const outside = mine.filter((r, i) => i !== loader).filter((r) => !r.path.startsWith('/api/normalize/'));
   assert(outside.length === 0, `every other route it registers is under /api/normalize/; got ${show(outside)}`);
   assert(!mine.some((r) => r.path === '/api/firmware/install'), 'it registers no /api/firmware/install');
   assert(!source(NORMALIZE).includes('installRoute'), 'src/api/normalize/index.js names no installRoute');
