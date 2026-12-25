@@ -9680,13 +9680,9 @@ test('HW8: writes distinguish not-sent, refused, and unknown outcomes, hide mach
   let mockClosed = false;
   let dropAfterRoleArmed = false;
   const mockInst = http.createServer((req, res) => {
-    if (!openSockets.has(req.socket)) {
-      openSockets.add(req.socket);
-      req.socket.once('close', () => openSockets.delete(req.socket));
-    }
     let raw = '';
     req.on('data', (c) => { raw += c; });
-    req.on('end', () => {
+    req.on('end', async () => {
       if (req.url === '/api/auth/verify-user') {
         if (authMode === 'refuse') {
           res.writeHead(403, { 'Content-Type': 'application/json' });
@@ -9707,6 +9703,10 @@ test('HW8: writes distinguish not-sent, refused, and unknown outcomes, hide mach
         if (closeNow) {
           mockClosed = true;
           mockInst.close();
+          // close() leaves open connections open, and the client can send its write on one of them. So each other
+          // connection is ended, and seen closed from both sides, before this answer lets the client go on.
+          const others = [...openSockets].filter((s) => s !== req.socket);
+          await Promise.all(others.map((s) => new Promise((done) => { s.once('close', done); s.end(); })));
         }
         res.writeHead(200, { 'Content-Type': 'application/json', ...(closeNow ? { Connection: 'close' } : {}) });
         res.end(JSON.stringify({
@@ -9792,6 +9792,11 @@ test('HW8: writes distinguish not-sent, refused, and unknown outcomes, hide mach
       res.writeHead(404, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'not_found' }));
     });
+  });
+  // Every connection counts, one that has sent no request yet included.
+  mockInst.on('connection', (socket) => {
+    openSockets.add(socket);
+    socket.once('close', () => openSockets.delete(socket));
   });
   await new Promise((r) => mockInst.listen(0, '127.0.0.1', r));
   const instUrl = `http://127.0.0.1:${mockInst.address().port}`;
@@ -14293,6 +14298,18 @@ test('HW21: codeless 401 and 403 over HTTP give reads sign-in-required or not-al
       { code: 'not-found', status: 404, when: 'Missing item' },
     ],
   };
+  const otherCodesRead = {
+    ...readOp, name: 'other-codes-read', route: '/api/tapestry/graph/other-codes-read',
+    refusals: [{ code: 'key-expired', status: 401, when: 'Another code' }, { code: 'plan-limit', status: 403, when: 'Another code' }],
+  };
+  const otherStatusesRead = {
+    ...readOp, name: 'other-statuses-read', route: '/api/tapestry/graph/other-statuses-read',
+    refusals: [{ code: 'sign-in-required', status: 400, when: 'Another status' }, { code: 'not-allowed', status: 409, when: 'Another status' }],
+  };
+  const sentences = {
+    'sign-in-required': "Read 'graph probe-read' was refused because sign-in is required.",
+    'not-allowed': "Read 'graph probe-read' was refused because this account is not allowed to run it.",
+  };
   const writeOp = {
     group: 'graph', name: 'create-element', kind: 'write', access: 'owner-and-admins',
     method: 'POST', route: '/api/tapestry/graph/create-element', summary: 'Create', description: 'Create',
@@ -14315,7 +14332,7 @@ test('HW21: codeless 401 and 403 over HTTP give reads sign-in-required or not-al
     client: {
       origin: 'http://127.0.0.1:9',
       async fetchOperations() {
-        return { caller: { role: 'admin', pubkey: ADMIN.pubkey }, operations: [readOp, writeOp] };
+        return { caller: { role: 'admin', pubkey: ADMIN.pubkey }, operations: [readOp, otherCodesRead, otherStatusesRead, writeOp] };
       },
       async callOperation() {
         return nextResponse;
@@ -14347,20 +14364,26 @@ test('HW21: codeless 401 and 403 over HTTP give reads sign-in-required or not-al
   try {
     // Reads: codeless 401/403 -> declared codes; undeclared 403 and codeless 404/500 -> failed / unexpected answer.
     let id = 1;
-    for (const [label, resp, wantCode, needle, expectUnexpected] of [
+    for (const [label, resp, wantCode, needle, expectUnexpected, tool = 'graph_probe_read'] of [
       ['read codeless 401', { status: 401, json: { success: false, error: 'Sign in at 10.9.8.7:7778 HTTP_401_DETAIL' } }, 'sign-in-required', 'HTTP_401_DETAIL', false],
       ['read codeless 403', { status: 403, json: { success: false, error: 'Denied at 10.9.8.7:7778 HTTP_403_DETAIL' } }, 'not-allowed', 'HTTP_403_DETAIL', false],
       ['read undeclared 403', { status: 403, json: { success: false, code: 'proxy-403', error: 'HTTP_UNDECL_403 10.9.8.7:7778' } }, 'failed', 'HTTP_UNDECL_403', true],
       ['read codeless 404', { status: 404, json: { success: false, error: 'HTTP_CODELESS_404 10.9.8.7:7778' } }, 'failed', 'HTTP_CODELESS_404', true],
       ['read codeless 500', { status: 500, json: { success: false, error: 'HTTP_CODELESS_500 10.9.8.7:7778' } }, 'failed', 'HTTP_CODELESS_500', true],
+      ['read declaring another code at 401', { status: 401, json: { success: false, error: 'HTTP_OTHER_CODE_401 10.9.8.7:7778' } }, 'failed', 'HTTP_OTHER_CODE_401', true, 'graph_other_codes_read'],
+      ['read declaring another code at 403', { status: 403, json: { success: false, error: 'HTTP_OTHER_CODE_403 10.9.8.7:7778' } }, 'failed', 'HTTP_OTHER_CODE_403', true, 'graph_other_codes_read'],
+      ['read declaring sign-in-required at another status', { status: 401, json: { success: false, error: 'HTTP_OTHER_STATUS_401 10.9.8.7:7778' } }, 'failed', 'HTTP_OTHER_STATUS_401', true, 'graph_other_statuses_read'],
+      ['read declaring not-allowed at another status', { status: 403, json: { success: false, error: 'HTTP_OTHER_STATUS_403 10.9.8.7:7778' } }, 'failed', 'HTTP_OTHER_STATUS_403', true, 'graph_other_statuses_read'],
     ]) {
       const logsBefore = errLogs.length;
       nextResponse = resp;
-      const parsed = await callTool('graph_probe_read', {}, id++);
+      const parsed = await callTool(tool, {}, id++);
       assert(parsed.isError === true && parsed.json && parsed.json.code === wantCode,
         `${label}: expected code ${wantCode}; got ${show(parsed)}`);
       if (expectUnexpected) {
         assert(/unexpected answer/i.test(parsed.json.error), `${label}: expected unexpected answer; got ${show(parsed.json)}`);
+      } else {
+        assert(parsed.json.error === sentences[wantCode], `${label}: expected exactly its fixed sentence; got ${show(parsed.json)}`);
       }
       assert(!parsed.text.includes(needle) && !parsed.text.includes('10.9.8.7:7778'),
         `${label}: must not leak upstream body text; got ${show(parsed.text)}`);
