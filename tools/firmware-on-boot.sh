@@ -24,16 +24,13 @@
 # edits the route installs as it did.
 #
 # An install can finish with steps that failed or whose commit can't be confirmed: its answer starts {"success":true and
-# holds "incomplete" with the counts. That is not a finished install, so no marker is written and the install runs again,
-# which is safe: each run goes through every step. After FIRMWARE_ON_BOOT_INCOMPLETE_TRIES such installs (3) it stops, and
-# the next start tries again.
+# holds "incomplete" with the counts. It ran to its end, so the marker is written and the start goes on as for any
+# success, and one line gives the counts and says to run the install again.
 
 API="http://127.0.0.1:${CONTROL_PANEL_PORT:-7778}"
 MARKER="${FIRMWARE_ON_BOOT_MARKER:-/var/lib/brainstorm/firmware-on-boot.installed}"
 WAIT_SECONDS="${FIRMWARE_ON_BOOT_WAIT_SECONDS:-5}"
 TRIES="${FIRMWARE_ON_BOOT_TRIES:-120}"
-INCOMPLETE_TRIES="${FIRMWARE_ON_BOOT_INCOMPLETE_TRIES:-3}"
-INCOMPLETE=0
 MIGRATE_TRIES="${FIRMWARE_ON_BOOT_MIGRATE_TRIES:-120}"
 
 # POSTs one migration, waiting up to 600 s for its job; prints the answer, or nothing.
@@ -87,19 +84,14 @@ for ((try = 1; try <= TRIES; try++)); do
       echo "[firmware-on-boot] installing firmware $VERSION (try $try)"
       RESULT="$(curl -s --max-time 900 -X POST -H 'Content-Type: application/json' -d '{"keepFirmwareEdits":true}' "$API/api/firmware/install" || true)"
       case "$RESULT" in
-        '{"success":true'*'"incomplete":{"failed":'*)
-          INCOMPLETE=$((INCOMPLETE + 1))
-          COUNTS="$(printf '%s' "$RESULT" | sed -n 's/.*"incomplete":{"failed":\([0-9]*\),"unconfirmed":\([0-9]*\)}.*/\1 failed, \2 not confirmed/p')"
-          echo "[firmware-on-boot] the install finished with steps that failed or can't be confirmed (${COUNTS:-count unknown}); the app's log names them. Installing again is safe"
-          if [ "$INCOMPLETE" -ge "$INCOMPLETE_TRIES" ]; then
-            echo "[firmware-on-boot] stopped after $INCOMPLETE such installs: firmware $VERSION is not recorded as installed. The next start tries again, or run the install from Settings, Firmware"
-            exit 1
-          fi
-          ;;
         '{"success":true'*)
           printf '%s' "$VERSION" > "$MARKER"
           case "$RESULT" in
             *'"skipped":"firmware-edits"'*) echo "[firmware-on-boot] kept the owner's firmware edits: ran lifecycle seed-firmware alone, not the older install" ;;
+            *'"incomplete":{"failed":'*)
+              COUNTS="$(printf '%s' "$RESULT" | sed -n 's/.*"incomplete":{"failed":\([0-9]*\),"unconfirmed":\([0-9]*\)}.*/\1 failed, \2 not confirmed/p')"
+              echo "[firmware-on-boot] the install finished with steps that failed or can't be confirmed (${COUNTS:-counts not read}); the app's log names them. Run the install again from Settings, Firmware: that is safe"
+              ;;
           esac
           ;;
         *) echo "[firmware-on-boot] the install did not finish, trying again" ;;

@@ -1,17 +1,16 @@
 'use strict';
 /**
- * The scripts that start a firmware install and read its answer: an install that names failed or unconfirmed steps
- * (`incomplete` in the answer) is not counted as done.
+ * The scripts that start a firmware install and read its answer: what each does with one that names failed or unconfirmed
+ * steps (`incomplete` in the answer).
  *
  * Stack-free: tools/firmware-on-boot.sh runs whole with a stand-in curl first on PATH and a marker file of its own. Of
  * scripts/scratch-stack.sh and scripts/brain-drill.sh only the lines that judge the answer run, cut from the file, since
  * the rest of each needs containers.
  *
- *   FC1  tools/firmware-on-boot.sh: an incomplete install writes no marker, is logged, and is run again; the marker comes
- *        with the first whole install
- *   FC2  it stops after FIRMWARE_ON_BOOT_INCOMPLETE_TRIES incomplete installs (3 when not given): exit 1, no marker, and
- *        a line that says what to do. No migration runs
- *   FC3  a whole install, and one that kept the owner's edits, count as before
+ *   FC1  tools/firmware-on-boot.sh: an incomplete install writes the marker and runs the migrations as a whole one does,
+ *        with one install, and one log line gives the counts and says to run the install again from Settings, Firmware
+ *   FC2  an install that failed is tried again and writes no marker
+ *   FC3  a whole install, and one that kept the owner's edits, log no such line
  *   FC4  scripts/scratch-stack.sh and scripts/brain-drill.sh take a whole install and stop at an incomplete one, a failed
  *        one, and a failure that holds an install's own success further in
  */
@@ -36,7 +35,7 @@ const NESTED = '{"success":false,"code":"list-not-written","error":"x","install"
 const FAILED = '{"success":false,"error":"x"}';
 
 /** tools/firmware-on-boot.sh with a curl that answers install-status as installed and the installs from `installs`, the last repeating. */
-function boot(installs, { tries = 8, incompleteTries } = {}) {
+function boot(installs, { tries = 8 } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'install-callers-'));
   try {
     const marker = path.join(dir, 'marker');
@@ -58,7 +57,6 @@ esac
       timeout: 60000,
       env: {
         ...env, PATH: `${dir}:${process.env.PATH}`, FIRMWARE_ON_BOOT_MARKER: marker, FIRMWARE_ON_BOOT_WAIT_SECONDS: '0', FIRMWARE_ON_BOOT_TRIES: String(tries),
-        ...(incompleteTries ? { FIRMWARE_ON_BOOT_INCOMPLETE_TRIES: String(incompleteTries) } : {}),
       },
     });
     const calls = fs.existsSync(path.join(dir, 'calls')) ? fs.readFileSync(path.join(dir, 'calls'), 'utf8').trim().split('\n') : [];
@@ -69,22 +67,21 @@ esac
   }
 }
 
-test('FC1: an incomplete install writes no marker and is run again; the marker comes with the first whole one', () => {
-  const r = boot([INCOMPLETE, WHOLE]);
-  assert(r.installs === 2, `two installs; got ${r.installs}: ${r.stdout}`);
-  assert(r.status === 0 && r.marker === 'v2' && r.migrations === 2, `then done, with the marker and the migrations; got ${JSON.stringify(r)}`);
-  assert(/failed or can't be confirmed/.test(r.stdout) && /again is safe/.test(r.stdout), `the log says why it installs again; got ${r.stdout}`);
+test('FC1: an incomplete install goes on as a whole one does, and one line gives its counts and says to run it again', () => {
+  const whole = boot([WHOLE]);
+  const r = boot([INCOMPLETE]);
+  const { stdout, ...did } = r;
+  const { stdout: wholeOut, ...wholeDid } = whole;
+  assert(JSON.stringify(did) === JSON.stringify(wholeDid), `same exit, installs, migrations and marker as after a whole install; got ${JSON.stringify(did)}, want ${JSON.stringify(wholeDid)}`);
+  assert(did.status === 0 && did.installs === 1 && did.migrations === 2 && did.marker === 'v2', `one install, the marker, both migrations; got ${JSON.stringify(did)}`);
+  const extra = stdout.split('\n').filter((l) => !wholeOut.split('\n').includes(l));
+  assert(extra.length === 1 && extra[0].includes("steps that failed or can't be confirmed (0 failed, 1 not confirmed)") && extra[0].includes('Run the install again from Settings, Firmware'),
+    `one more line in the log, with the counts and what to do; got ${JSON.stringify(extra)}`);
 });
 
-test('FC2: it stops after the given number of incomplete installs, three by default, with no marker', () => {
-  for (const [incompleteTries, want] of [[undefined, 3], [2, 2]]) {
-    const r = boot([INCOMPLETE], { incompleteTries });
-    assert(r.installs === want, `${want} installs; got ${r.installs}: ${r.stdout}`);
-    assert(r.status === 1 && r.marker === null && r.migrations === 0, `exit 1, no marker, no migration; got ${JSON.stringify(r)}`);
-    assert(/not recorded as installed/.test(r.stdout) && /Settings/.test(r.stdout), `the log says where that leaves it; got ${r.stdout}`);
-  }
+test('FC2: an install that failed is tried again and writes no marker', () => {
   const failed = boot([FAILED], { tries: 5 });
-  assert(failed.installs === 5 && failed.marker === null, `an install that failed is tried as before; got ${JSON.stringify(failed)}`);
+  assert(failed.installs === 5 && failed.marker === null && failed.migrations === 0 && failed.status === 1, `tried each time; got ${JSON.stringify(failed)}`);
 });
 
 test('FC3: a whole install, one that kept the edits, and one whose texts quote the field are each done at once', () => {
