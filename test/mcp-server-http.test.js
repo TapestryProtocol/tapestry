@@ -46,6 +46,7 @@ const crypto = require('crypto');
 const vm = require('vm');
 const { spawn, execFileSync } = require('child_process');
 const { pathToFileURL } = require('url');
+const { takeShare } = require('./helpers/suiteShares');
 
 const ROOT = path.resolve(__dirname, '..');
 const NL = '\n';
@@ -8823,7 +8824,8 @@ test('FG5 (HTTP write input type validation): every input of all seven writes re
   }
 });
 
-test('FG6 (installed-firmware record sweep): every node named by the installed-firmware record stays locked across all seven HTTP writes, both safety states, and both phases', async () => {
+// A test for each safety state and phase, so that the sweep, the suite's longest work, is shared out over its shares.
+for (const [safetyOn, phase] of [[true, 'p1'], [true, 'p2'], [false, 'p1'], [false, 'p2']]) test(`FG6 (installed-firmware record sweep): every node named by the installed-firmware record stays locked across all seven HTTP writes, with safety ${safetyOn ? 'on' : 'off'} and a phase-${phase === 'p1' ? 1 : 2} approval`, async () => {
   const SF = require(path.join(ROOT, 'test/helpers/seedFirmwareFixtures.js'));
   const GF = require(path.join(ROOT, 'test/helpers/graphFake.js'));
   const S = require(path.join(ROOT, 'test/helpers/graphOpsSuite.js'));
@@ -9101,7 +9103,7 @@ test('FG6 (installed-firmware record sweep): every node named by the installed-f
     const namedConceptKey = addrToKey.get(namedConceptAddr);
     const recordKey = addrToKey.get(recordAddr);
 
-    const linkedConcepts = new Set(); // the concepts the owner's note was placed in, over the whole sweep
+    const linkedConcepts = new Set(); // the concepts the owner's note was placed in
     const supersetOf = (addr) => sweepState.nodes.find((n) => n.props && n.props.uuid === `${addr.replace(/^39998:/, '39999:')}-superset`);
     /** Whether an element of the concept at `lower` is one of the concept at `upper` too, by the supersets between them. */
     const isUnder = (lower, upper) => {
@@ -9110,8 +9112,8 @@ test('FG6 (installed-firmware record sweep): every node named by the installed-f
       for (const eid of seen) for (const r of sweepState.rels) if (r.type === 'IS_A_SUPERSET_OF' && r.from === eid) seen.add(r.to);
       return !!from && !!to && seen.has(to.eid);
     };
-    // Sweep BOTH safety ON and OFF, and BOTH phase-1 and phase-2 grants across EVERY named node.
-    for (const safetyOn of [true, false]) {
+    // This test's safety state and phase, across EVERY named node.
+    {
       realInst.setFirmwareSafety(safetyOn);
       await renewTokens();
       const sLabel = safetyOn ? 'safety=ON' : 'safety=OFF';
@@ -9147,7 +9149,7 @@ test('FG6 (installed-firmware record sweep): every node named by the installed-f
         }
       }
 
-      for (const phase of ['p1', 'p2']) {
+      {
         await renewTokens();
         const pLabel = `${sLabel}/${phase}`;
 
@@ -9283,9 +9285,8 @@ test('FG6 (installed-firmware record sweep): every node named by the installed-f
             assert(atcConcept.isError && atcConcept.json.code === meta.addition,
               `[${pLabel}] add-to-concept concept=${addr} must fail ${meta.addition}; got ${show(atcConcept)}`);
           } else {
-            const outcome = linkedConcepts.has(addr) ? 'already-element' : 'added';
-            assert(!atcConcept.isError && atcConcept.json.data.outcome === outcome,
-              `[${pLabel}] add-to-concept concept=${addr} must succeed ${outcome}; got ${show(atcConcept)}`);
+            assert(!atcConcept.isError && atcConcept.json.data.outcome === 'added',
+              `[${pLabel}] add-to-concept concept=${addr} must succeed added; got ${show(atcConcept)}`);
             linkedConcepts.add(addr);
             const stNow = GF.readState(stateFile);
             const noteObj = stNow.nodes.find((n) => n.props && n.props.tapestryKey === ownNoteKey);
@@ -9304,12 +9305,60 @@ test('FG6 (installed-firmware record sweep): every node named by the installed-f
             assert(!updLinked.isError && updLinked.json.data.outcome === 'updated',
               `[${pLabel}] update-node concept=${addr}, a note in it, must succeed updated; got ${show(updLinked)}`);
           } else {
-            // A concept above one the note was placed in reaches the note, which has no section of that concept's.
+            // A concept above one the note was placed in reaches the note, which has no section of that concept's. Whether
+            // one is met here depends on the list's order; the calls after the sweep try each.
             const reached = notItsConcept === 'not-its-concept' && [...linkedConcepts].some((l) => isUnder(l, addr));
             const code = phase === 'p1' ? 'tool-not-offered' : (reached ? 'no-section' : notItsConcept);
             assert(updLinked.isError && updLinked.json.code === code,
               `[${pLabel}] update-node concept=${addr}, a note that could not be placed in it, must fail ${code}; got ${show(updLinked)}`);
           }
+        }
+
+        // A few calls on the graph the phase-2 sweep leaves, with the safety switched the other way.
+        if (phase === 'p2') {
+          await ensureFreshTokens();
+          realInst.setFirmwareSafety(!safetyOn);
+          const after = `${pLabel}, then safety=${safetyOn ? 'OFF' : 'ON'}`;
+
+          // One node of each kind the expected answers tell apart is still locked.
+          const kinds = new Map(namedAddrs.map((a) => {
+            const { isAssistant, addition, placing } = addrToNodeMeta.get(a);
+            return [`${isAssistant} ${addition} ${placing}`, a];
+          }));
+          for (const addr of kinds.values()) {
+            const renamed = await checkedCall(phase, 'graph_update_node', { node: addrToKey.get(addr), name: 'Renamed' });
+            assert(renamed.isError && renamed.json.code === 'firmware-locked',
+              `[${after}] update-node rename on ${addr} must fail firmware-locked; got ${show(renamed)}`);
+            const intoIt = await checkedCall(phase, 'graph_add_to_concept', { node: ownNoteKey, concept: ownSweepConceptKey, set: addrToKey.get(addr), fields: {} });
+            assert(intoIt.isError && intoIt.json.code === 'firmware-locked',
+              `[${after}] add-to-concept set=${addr} must fail firmware-locked; got ${show(intoIt)}`);
+          }
+
+          // The note again, now that every concept that takes it holds it: placing it twice changes nothing, and a
+          // concept above one of those reaches it, wherever the two sit in the list.
+          for (const addr of linkedConcepts) {
+            const again = await checkedCall(phase, 'graph_add_to_concept', { node: ownNoteKey, concept: addrToKey.get(addr), fields: {} });
+            assert(!again.isError && again.json.data.outcome === 'already-element',
+              `[${after}] add-to-concept concept=${addr}, which holds the note, must succeed already-element; got ${show(again)}`);
+          }
+          const above = namedAddrs.filter((a) => addrToNodeMeta.get(a).isConceptHeader && !linkedConcepts.has(a)
+            && addrToNodeMeta.get(a).addition !== 'reserved-key' && [...linkedConcepts].some((l) => isUnder(l, a)));
+          assert(above.length > 0, `[${after}] the record must name a concept above one the note was placed in`);
+          for (const addr of above) {
+            const reached = await checkedCall(phase, 'graph_update_node', { node: ownNoteKey, concept: addrToKey.get(addr), description: 'x' });
+            assert(reached.isError && reached.json.code === 'no-section',
+              `[${after}] update-node concept=${addr}, which reaches the note and gave it no section, must fail no-section; got ${show(reached)}`);
+          }
+
+          // The firmware concept the two-step check placed in one owner's concept goes into a second, and stays locked.
+          const baseOwnSupersetKey = (await checkedCall(phase, 'graph_describe_concept', { concept: baseOwnConceptKey })).json.data.superset.tapestryKey;
+          const second = await checkedCall(phase, 'graph_add_to_concept', { node: namedConceptKey, concept: baseOwnConceptKey, fields: { description: 'd' } });
+          assert(!second.isError && second.json.data.outcome === 'added' && second.json.data.kept === 'beside',
+            `[${after}] named-concept in a second owner's concept must be added, its section kept beside; got ${show(second)}`);
+          allowedAddedLinks.add(`${baseOwnSupersetKey}|HAS_ELEMENT|${namedConceptKey}`);
+          const secondEdit = await checkedCall(phase, 'graph_update_node', { node: namedConceptKey, concept: baseOwnConceptKey, description: 'edited' });
+          assert(secondEdit.isError && secondEdit.json.code === 'firmware-locked',
+            `[${after}] named concept header edit through a second owner's concept must fail firmware-locked; got ${show(secondEdit)}`);
         }
       }
 
@@ -9319,7 +9368,7 @@ test('FG6 (installed-firmware record sweep): every node named by the installed-f
     }
 
     const elapsedSec = ((Date.now() - sweepStart) / 1000).toFixed(1);
-    console.log(`    [FG6 sweep] ${namedAddrs.length} named nodes (${otherAuthorAddrs.length} other-author), ${totalCalls} MCP calls across 2 safety states x 2 phases in ${elapsedSec}s`);
+    console.log(`    [FG6 sweep] ${namedAddrs.length} named nodes (${otherAuthorAddrs.length} other-author), ${totalCalls} MCP calls with safety ${safetyOn ? 'on' : 'off'}, ${phase} in ${elapsedSec}s`);
   } finally {
     if (mcp) await mcp.close();
     realInst.close();
@@ -16241,13 +16290,14 @@ async function teardown() {
   }
 }
 
-async function run() {
+async function run(options) {
+  const mine = takeShare(tests, options);
   let pass = 0;
   let fail = 0;
   const failures = [];
   try {
     await setup();
-    for (const [name, fn] of tests) {
+    for (const [name, fn] of mine.tests) {
       try {
         await fn();
         pass += 1;
@@ -16263,7 +16313,7 @@ async function run() {
     await teardown();
   }
   console.log(`mcp-server-http: ${pass} passed, ${fail} failed, 0 skipped`);
-  return { pass, fail, failures, skipped: 0 };
+  return { pass, fail, failures, skipped: 0, share: mine.share };
 }
 
 module.exports = { run };

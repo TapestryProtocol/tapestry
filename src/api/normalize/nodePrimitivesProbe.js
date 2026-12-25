@@ -5,13 +5,15 @@
  * decision 1, under ADR relationship-primitives/0002's contract). NOT a
  * health/monitoring/status endpoint — do not add version, uptime, counts, or any
  * computed field.
+ * POST /api/normalize/add-subset is closed (410), so `operations` is empty and
+ * no active node-primitive write route is advertised.
  * Zero requires BY CONTRACT: this module must never import anything —
  * the empty import surface IS the zero-side-effect guarantee.
  */
 const PROBE_RESPONSE = {
   success: true,
   surface: 'node-primitives',
-  operations: ['add-subset'],
+  operations: [],
 };
 
 function handleNodePrimitivesProbe(req, res) {
