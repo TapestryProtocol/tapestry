@@ -10,7 +10,7 @@
  * an in-memory strfry capture, an in-memory LMDB map, and a temp TAPESTRY_SETTINGS_PATH.
  *
  *   MN1  POST /api/normalize/json & POST /api/normalize/skeleton: every one of the 7 roles
- *        individually locked, ordered d-tag matching (firmware first vs ordinary first vs
+ *        individually locked, d tags in either order (firmware first vs ordinary first vs
  *        record with safety off), firmware concept on/off, and ordinary concept on.
  *   MN2  POST /api/normalize/generate-property-tree & POST /api/normalize/create-property:
  *        planned properties, existing and newly-joined orphans, two property-tree graphs
@@ -35,7 +35,8 @@
  *        checks, under a property, a list item or a node without an address, and on random trees.
  *   MN9  POST /api/normalize/apply-enumerations: the pre-check looks at the header, schema node and primary property
  *        the save writes, on a header with two schema nodes and on a header the save finds by name.
- *   MN10 POST /api/normalize/add-to-set: the address the item's new event lands on is checked before it is signed.
+ *   MN10 POST /api/normalize/add-to-set: every address the item's new event names in a d tag is checked before it is
+ *        signed.
  *   MN11 One lock at a time: a case for each check that no other check of its route answers.
  *   MN12 POST /api/normalize/wire-implicit-elements: a link one concept's turn takes away is gone for the next.
  */
@@ -713,6 +714,12 @@ function runChild(spec, { safetyOn = true } = {}) {
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
 
+/** A node whose second d tag names a firmware node: refused with safety on, done with safety off. */
+function assertFurtherDTag(spec, label) {
+  assertRefused(runChild(spec), 'firmware-node', `${label}, a further d tag names a firmware node, safety=true`);
+  assertDone(runChild(spec, { safetyOn: false }), `${label}, a further d tag names a firmware node, safety=false`);
+}
+
 test('MN1: normalize/json and normalize/skeleton check every role individually and match signing d-tag order', () => {
   // normalize/json: firmware concept 'word' -> 409 on, 200 off; ordinary 'note' -> 200 on; sharedtree -> 409
   const jFwOn = runChild({ route: '/api/normalize/json', body: { concept: 'word' } }, { safetyOn: true });
@@ -730,11 +737,10 @@ test('MN1: normalize/json and normalize/skeleton check every role individually a
     assert(r.res.status === 409 && r.publishedDelta === 0 && r.writesDelta === 0, `json lock ${roleKey}: 409 & zero writes; got ${JSON.stringify(r)}`);
   }
 
-  // Two d tags on json: fw sorts first -> 409; ord sorts first -> 200; record sorts first safety off -> 409
+  // Two d tags on json: one names a firmware node -> 409 with safety on, in either order; the record -> 409 with safety off too
   const j2Fw = runChild({ route: '/api/normalize/json', body: { concept: 'twod' }, scenario: 'twod-fw-first' }, { safetyOn: true });
   assert(j2Fw.res.status === 409 && j2Fw.publishedDelta === 0 && j2Fw.writesDelta === 0, `json 2d fw first: 409; got ${JSON.stringify(j2Fw)}`);
-  const j2Ord = runChild({ route: '/api/normalize/json', body: { concept: 'twod' }, scenario: 'twod-ord-first' }, { safetyOn: true });
-  assert(j2Ord.res.status === 200 && j2Ord.res.body.success === true, `json 2d ord first: 200; got ${JSON.stringify(j2Ord.res)}`);
+  assertFurtherDTag({ route: '/api/normalize/json', body: { concept: 'twod' }, scenario: 'twod-ord-first' }, 'json');
   const j2Rec = runChild({ route: '/api/normalize/json', body: { concept: 'twod' }, scenario: 'twod-rec-first' }, { safetyOn: false });
   assert(j2Rec.res.status === 409 && j2Rec.res.body.code === 'firmware-record' && j2Rec.publishedDelta === 0 && j2Rec.writesDelta === 0, `json 2d record off: 409 firmware-record; got ${JSON.stringify(j2Rec)}`);
 
@@ -776,8 +782,7 @@ test('MN2: generate-property-tree and create-property cover planned props, orpha
   // Two d tags on propGraphUuid
   const g2Fw = runChild({ route: '/api/normalize/generate-property-tree', body: { concept: 'twod' }, scenario: 'twod-fw-first' }, { safetyOn: true });
   assert(g2Fw.res.status === 409 && g2Fw.publishedDelta === 0 && g2Fw.writesDelta === 0, `gen-prop-tree 2d fw first: 409; got ${JSON.stringify(g2Fw)}`);
-  const g2Ord = runChild({ route: '/api/normalize/generate-property-tree', body: { concept: 'twod' }, scenario: 'twod-ord-first' }, { safetyOn: true });
-  assert(g2Ord.res.status === 200 && g2Ord.res.body.success === true, `gen-prop-tree 2d ord first: 200; got ${JSON.stringify(g2Ord.res)}`);
+  assertFurtherDTag({ route: '/api/normalize/generate-property-tree', body: { concept: 'twod' }, scenario: 'twod-ord-first' }, 'gen-prop-tree');
   const g2Rec = runChild({ route: '/api/normalize/generate-property-tree', body: { concept: 'twod' }, scenario: 'twod-rec-first' }, { safetyOn: false });
   assert(g2Rec.res.status === 409 && g2Rec.res.body.code === 'firmware-record' && g2Rec.publishedDelta === 0 && g2Rec.writesDelta === 0, `gen-prop-tree 2d record off: 409; got ${JSON.stringify(g2Rec)}`);
 
@@ -804,8 +809,7 @@ test('MN2: generate-property-tree and create-property cover planned props, orpha
   // Two d tags on propGraphUuid
   const pd2Fw = runChild({ route: '/api/normalize/create-property', body: { concept: 'twod', name: 'extraProp', type: 'string' }, scenario: 'twod-fw-first' }, { safetyOn: true });
   assert(pd2Fw.res.status === 409 && pd2Fw.publishedDelta === 0 && pd2Fw.writesDelta === 0, `create-property 2d fw first: 409; got ${JSON.stringify(pd2Fw)}`);
-  const pd2Ord = runChild({ route: '/api/normalize/create-property', body: { concept: 'twod', name: 'extraProp', type: 'string' }, scenario: 'twod-ord-first' }, { safetyOn: true });
-  assert(pd2Ord.res.status === 200 && pd2Ord.res.body.success === true, `create-property 2d ord first: 200; got ${JSON.stringify(pd2Ord.res)}`);
+  assertFurtherDTag({ route: '/api/normalize/create-property', body: { concept: 'twod', name: 'extraProp', type: 'string' }, scenario: 'twod-ord-first' }, 'create-property');
   const pd2Rec = runChild({ route: '/api/normalize/create-property', body: { concept: 'twod', name: 'extraProp', type: 'string' }, scenario: 'twod-rec-first' }, { safetyOn: false });
   assert(pd2Rec.res.status === 409 && pd2Rec.res.body.code === 'firmware-record' && pd2Rec.publishedDelta === 0 && pd2Rec.writesDelta === 0, `create-property 2d record off: 409; got ${JSON.stringify(pd2Rec)}`);
 });
@@ -823,8 +827,7 @@ test('MN3: add-node-as-element pre-checks concept graph and ordered d-tags, open
   assert(aOrdOn.res.status === 200 && aOrdOn.res.body.success === true, `add-node-as-element ordinary on: 200; got ${JSON.stringify(aOrdOn.res)}`);
   const a2Fw = runChild({ route: '/api/normalize/add-node-as-element', body: { conceptUuid: '$U.twoDH', nodeUuid: '$U.ordElem2' }, scenario: 'twod-fw-first' }, { safetyOn: true });
   assert(a2Fw.res.status === 409 && a2Fw.publishedDelta === 0 && a2Fw.writesDelta === 0, `add-node-as-element 2d fw first: 409; got ${JSON.stringify(a2Fw)}`);
-  const a2Ord = runChild({ route: '/api/normalize/add-node-as-element', body: { conceptUuid: '$U.twoDH', nodeUuid: '$U.ordElem2' }, scenario: 'twod-ord-first' }, { safetyOn: true });
-  assert(a2Ord.res.status === 200 && a2Ord.res.body.success === true, `add-node-as-element 2d ord first: 200; got ${JSON.stringify(a2Ord.res)}`);
+  assertFurtherDTag({ route: '/api/normalize/add-node-as-element', body: { conceptUuid: '$U.twoDH', nodeUuid: '$U.ordElem2' }, scenario: 'twod-ord-first' }, 'add-node-as-element');
   const a2Rec = runChild({ route: '/api/normalize/add-node-as-element', body: { conceptUuid: '$U.twoDH', nodeUuid: '$U.ordElem2' }, scenario: 'twod-rec-first' }, { safetyOn: false });
   assert(a2Rec.res.status === 409 && a2Rec.res.body.code === 'firmware-record' && a2Rec.publishedDelta === 0 && a2Rec.writesDelta === 0, `add-node-as-element 2d record off: 409; got ${JSON.stringify(a2Rec)}`);
   for (const safetyOn of [true, false]) {
@@ -989,8 +992,7 @@ test('MN6: apply-enumerations and wire-implicit-elements refuse before the first
   // Ordered d-tags on schema / primary property
   const ae2Fw = runChild({ route: '/api/normalize/apply-enumerations', body: { concept: 'twod' }, scenario: 'twod-fw-first' }, { safetyOn: true });
   assert(ae2Fw.res.status === 409 && ae2Fw.writesDelta === 0 && ae2Fw.publishedDelta === 0, `apply-enumerations 2d fw first: 409; got ${JSON.stringify(ae2Fw)}`);
-  const ae2Ord = runChild({ route: '/api/normalize/apply-enumerations', body: { concept: 'twod' }, scenario: 'twod-ord-first' }, { safetyOn: true });
-  assert(ae2Ord.res.status === 200 && ae2Ord.res.body.success === true, `apply-enumerations 2d ord first: 200; got ${JSON.stringify(ae2Ord.res)}`);
+  assertFurtherDTag({ route: '/api/normalize/apply-enumerations', body: { concept: 'twod' }, scenario: 'twod-ord-first' }, 'apply-enumerations');
   const ae2Rec = runChild({ route: '/api/normalize/apply-enumerations', body: { concept: 'twod' }, scenario: 'twod-rec-first' }, { safetyOn: false });
   assert(ae2Rec.res.status === 409 && ae2Rec.res.body.code === 'firmware-record' && ae2Rec.writesDelta === 0 && ae2Rec.publishedDelta === 0, `apply-enumerations 2d record off: 409; got ${JSON.stringify(ae2Rec)}`);
 
@@ -1212,7 +1214,7 @@ test('MN9: apply-enumerations checks the header, schema node and primary propert
   assertRefused(runChild({ ...byName, extraFwNodes: [at('gem-primary-property')] }), 'firmware-node', 'its primary property is locked');
 });
 
-test('MN10: add-to-set checks the address the item\'s new event lands on before it signs', () => {
+test('MN10: add-to-set checks every address the item\'s new event names in a d tag before it signs', () => {
   const add = (dTags) => ({ route: '/api/normalize/add-to-set', body: { setName: 'Ord Set', itemName: 'Ord Elem 2' }, itemEvent: { d: 'ord-sample-elem-2', dTags, name: 'Ord Elem 2' } });
   assertRefused(runChild(add(['fw-sample-set', 'ord-sample-elem-2'])), 'firmware-node', 'the event lands on a firmware address, safety=true');
   const off = runChild(add(['fw-sample-set', 'ord-sample-elem-2']), { safetyOn: false });
@@ -1220,7 +1222,10 @@ test('MN10: add-to-set checks the address the item\'s new event lands on before 
   assert(off.pubDTags[0] === 'fw-sample-set', `the first d tag is the address signed; published ${JSON.stringify(off.pubDTags)}`);
   assertRefused(runChild(add(['installed-firmware', 'ord-sample-elem-2'])), 'firmware-node', 'the event lands on the installed-firmware record, safety=true');
   assertRefused(runChild(add(['installed-firmware', 'ord-sample-elem-2']), { safetyOn: false }), 'firmware-record', 'the event lands on the installed-firmware record, safety=false');
-  const own = runChild(add(['ord-sample-elem-2', 'fw-sample-set']));
+  assertRefused(runChild(add(['ord-sample-elem-2', 'fw-sample-set'])), 'firmware-node', 'a further d tag names a firmware node, safety=true');
+  assertDone(runChild(add(['ord-sample-elem-2', 'fw-sample-set']), { safetyOn: false }), 'a further d tag names a firmware node, safety=false');
+  assertRefused(runChild(add(['ord-sample-elem-2', 'installed-firmware']), { safetyOn: false }), 'firmware-record', 'a further d tag names the installed-firmware record, safety=false');
+  const own = runChild(add(['ord-sample-elem-2', 'ord-sample-other']));
   assertDone(own, 'the event lands on the item\'s own address');
   assert(own.pubDTags[0] === 'ord-sample-elem-2', `the item is signed at its own address; published ${JSON.stringify(own.pubDTags)}`);
 });
