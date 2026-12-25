@@ -204,6 +204,10 @@ async function callOperation(op, raw, context, { source = 'query' } = {}) {
         after,
       };
     }
+    const { isCommitOutcomeUnknown, OUTCOME_UNKNOWN_CODE } = require('./graph');
+    if (isCommitOutcomeUnknown(err)) {
+      return { status: 500, body: { success: false, error: err.message, code: OUTCOME_UNKNOWN_CODE }, after };
+    }
     return { status: 500, body: { success: false, error: `${op.group} ${op.name} failed: ${failureMessage(err)}`, code: 'failed' }, after };
   }
 }

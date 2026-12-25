@@ -315,3 +315,22 @@ Decision 1 had the loader refuse a `graph` write that declares `run`. The loader
 The write path's suite (W1) checks both. Story 1's and story 6's suites are unchanged.
 
 *Exception (owner's ruling, 2026-12-09):* `graph adopt` declares `run` and no `apply`, because it writes one transaction per item, each through the write path. W1 names it, and it alone. See ADR dlist-watchlist/0004 Amendment 2.
+
+## Amendment 3 (2026-12-24, Proposed) — confirming the commit before answering saved
+
+**Status:** Proposed. Merging the pull request that holds this amendment does not accept it; the maintainers accept a decision record in a change of its own.
+
+A write through `writeTransaction` in `src/operations/graph.js` answers as saved only when the database confirms the commit. The proof lives in `confirmCommit(session, beforeBookmarks)` inside `src/operations/graph.js`, which checks that `session.lastBookmarks()` carries a non-empty string bookmark (and, when bookmarks existed on the session before the transaction, a bookmark set that differs from the earlier one). Because it is one standalone function, the confirmation rule can be replaced without changing callers.
+
+When a commit cannot be confirmed, `writeTransaction` throws `CommitOutcomeUnknown` with code `outcome-unknown` and the plain sentence: "The write commit could not be confirmed, so the change may or may not be saved. Look in graph history before you try again." `outcome-unknown` is reserved outside `BUILT_IN_REFUSALS` in `src/operations/declaration.js` (beside `failed`), maps to HTTP 500 in `src/operations/index.js`, and never counts as a declared refusal in `clients/mcp/src/mapping.js`. No `afterCommit` hook runs when it is thrown.
+
+Callers handle `outcome-unknown` without claiming that the write was saved or that nothing changed:
+
+- `src/operations/write.js` propagates it without running `afterCommit` or retrying.
+- `src/operations/catalog/import/file.js` propagates it before rebuilding cached JSON or reading back what landed.
+- `src/operations/catalog/import/nostr.js` stops the import and propagates it instead of recording a per-event failure and continuing.
+- `src/operations/catalog/export/nostr.js` propagates it with a message stating that letters may already have been sent to relays while the graph record commit could not be confirmed.
+- `src/operations/catalog/lifecycle/seed-firmware.js` clears the in-memory installed-firmware reader cache and propagates it while releasing the operation lock, without running cache refresh, reader reload, or rules check.
+- `src/operations/catalog/lifecycle/_seed.js` (`rulesCheck`) performs reads only and records the error in `problem`.
+- The CLI prints the server sentence and exits with code 3. The Explorer renders an "Outcome unknown" panel with the server sentence. The MCP server maps it to `outcome-unknown` and records `unknown` with no `changeId`.
+

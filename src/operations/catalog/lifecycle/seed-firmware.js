@@ -177,13 +177,22 @@ module.exports = {
     try {
       const at = new Date().toISOString();
       const caller = context && context.caller;
-      const { p, wrote } = await graph.writeTransaction(async (tx) => {
-        // The lock every concept write takes first, when the firmware's concept-header is there (Decision 10).
-        await tx.run('MATCH (n:NostrEvent|TapestryNode {uuid: $uuid}) SET n.tapestryLock = true REMOVE n.tapestryLock', { uuid: `39998:${ta}:concept-header` });
-        const state = await S.readState((cypher, params) => tx.read(cypher, params), target);
-        const planned = S.plan(target, state, { take: inputs.take, takeRelationships: inputs.takeRelationships, takeAll: inputs.takeAll === true });
-        return { p: planned, wrote: planned.writes ? await S.apply(tx, target, state, planned, { caller, at }) : null };
-      });
+      let txResult;
+      try {
+        txResult = await graph.writeTransaction(async (tx) => {
+          // The lock every concept write takes first, when the firmware's concept-header is there (Decision 10).
+          await tx.run('MATCH (n:NostrEvent|TapestryNode {uuid: $uuid}) SET n.tapestryLock = true REMOVE n.tapestryLock', { uuid: `39998:${ta}:concept-header` });
+          const state = await S.readState((cypher, params) => tx.read(cypher, params), target);
+          const planned = S.plan(target, state, { take: inputs.take, takeRelationships: inputs.takeRelationships, takeAll: inputs.takeAll === true });
+          return { p: planned, wrote: planned.writes ? await S.apply(tx, target, state, planned, { caller, at }) : null };
+        });
+      } catch (err) {
+        if (typeof graph.isCommitOutcomeUnknown === 'function' && graph.isCommitOutcomeUnknown(err)) {
+          try { require('../../../lib/installedFirmware').invalidate(); } catch { /* best-effort cache clear */ }
+        }
+        throw err;
+      }
+      const { p, wrote } = txResult;
       const cacheOutOfDate = wrote ? await S.refreshCache(wrote.written) : 0;
       // The rules run in the order of the rulebook just written, so the reader loads again first (ADR 0111 Decision 2).
       await reloadReader(graph);

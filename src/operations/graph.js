@@ -38,25 +38,68 @@ function countersOf(result) {
   };
 }
 
+const OUTCOME_UNKNOWN_CODE = 'outcome-unknown';
+const OUTCOME_UNKNOWN_MESSAGE = 'The write commit could not be confirmed, so the change may or may not be saved. Look in graph history before you try again.';
+
+class CommitOutcomeUnknown extends Error {
+  constructor(message = OUTCOME_UNKNOWN_MESSAGE, { cause } = {}) {
+    super(message, cause !== undefined ? { cause } : undefined);
+    this.name = 'CommitOutcomeUnknown';
+    this.code = OUTCOME_UNKNOWN_CODE;
+    this.isOutcomeUnknown = true;
+  }
+}
+
+function commitOutcomeUnknown(message = OUTCOME_UNKNOWN_MESSAGE, opts) {
+  return new CommitOutcomeUnknown(message, opts);
+}
+
+function isCommitOutcomeUnknown(err) {
+  return !!(err && err.isOutcomeUnknown === true && err.code === OUTCOME_UNKNOWN_CODE);
+}
+
+/**
+ * Confirm that the transaction's COMMIT returned a fresh bookmark from the database.
+ * On a session with no prior bookmark, any non-empty string bookmark confirms the commit;
+ * when prior bookmarks exist, the bookmark set must differ from before the commit.
+ * This check lives in one function so it can be replaced on its own.
+ */
+function confirmCommit(session, beforeBookmarks = []) {
+  const after = session && typeof session.lastBookmarks === 'function' ? session.lastBookmarks() : [];
+  if (!Array.isArray(after)) return false;
+  const nonEmpty = after.filter((b) => typeof b === 'string' && b.trim().length > 0);
+  if (!nonEmpty.length) return false;
+  const before = Array.isArray(beforeBookmarks)
+    ? beforeBookmarks.filter((b) => typeof b === 'string' && b.trim().length > 0)
+    : [];
+  if (!before.length) return true;
+  if (nonEmpty.length !== before.length) return true;
+  const beforeSet = new Set(before);
+  return nonEmpty.some((b) => !beforeSet.has(b));
+}
+
 const graph = {
   async writeTransaction(work) {
     const neo4j = require('neo4j-driver');
     const { getDriver, toJS } = require('../lib/neo4j-driver');
     const session = getDriver().session({ defaultAccessMode: neo4j.session.WRITE });
     try {
-      return await session.executeWrite(async (ntx) => {
+      const before = typeof session.lastBookmarks === 'function' ? session.lastBookmarks() : [];
+      const result = await session.executeWrite(async (ntx) => {
         const tx = {
           async run(cypher, params) {
-            const result = await ntx.run(cypher, params || {});
-            return { rows: rowsOf(result, toJS), counters: countersOf(result) };
+            const r = await ntx.run(cypher, params || {});
+            return { rows: rowsOf(r, toJS), counters: countersOf(r) };
           },
           async read(cypher, params) {
-            const result = await ntx.run(cypher, params || {});
-            return rowsOf(result, toJS);
+            const r = await ntx.run(cypher, params || {});
+            return rowsOf(r, toJS);
           },
         };
         return work(tx);
       });
+      if (!confirmCommit(session, before)) throw commitOutcomeUnknown();
+      return result;
     } finally {
       await session.close();
     }
@@ -66,6 +109,13 @@ const graph = {
     const { runCypher } = require('../lib/neo4j-driver');
     return runCypher(cypher, params || {});
   },
+
+  OUTCOME_UNKNOWN_CODE,
+  OUTCOME_UNKNOWN_MESSAGE,
+  CommitOutcomeUnknown,
+  commitOutcomeUnknown,
+  isCommitOutcomeUnknown,
+  confirmCommit,
 };
 
 module.exports = graph;

@@ -679,6 +679,10 @@ function refusalPanel(kind, outcome, ctx) {
   const odd = () => panel([WORDS.CH54], [{ label: WORDS.CH53[0], way: 'details' }]);
   const o = outcome || {};
   if (o.kind === 'held') return panel([WORDS.CH47[0], { concept: ctx.conceptName }]);
+  if (o.kind === 'unknown') {
+    const fallback = 'The write commit could not be confirmed, so the change may or may not be saved. Look in graph history before you try again.';
+    return panel([o.message || fallback], [{ label: WORDS.CH53[0], way: 'details' }], { title: 'Outcome unknown', titleRuns: [{ text: 'Outcome unknown', bold: false }] });
+  }
   if (o.kind === 'unreached') return panel([WORDS.CH52[0]], [{ label: WORDS.X33, way: 'retry' }]);
   if (o.kind === 'fields') {
     const n = Array.isArray(o.problems) ? o.problems.length : 0;
