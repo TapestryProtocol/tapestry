@@ -735,6 +735,39 @@ test('IF19 [0080 Amendment 1]: a stamp that can\'t be read never counts as the s
   assert(none.again === 0, `with no assistant key no statement runs; got ${none.again}`);
 });
 
+test('IF20 [0080 Amendment 1]: a snapshot taken with no assistant key never answers a call for the current list once there is one', () => {
+  const state = withList();
+  // Firmware with no list, so no stamp is there to differ.
+  const a = listChild(`
+    uninstall();
+    const key = process.env.TA_PUBKEY;
+    delete process.env.TA_PUBKEY;
+    out.none = await ran({ now: t, current: true });
+    process.env.TA_PUBKEY = key;
+    out.appeared = await ran({ now: t, current: true }); out.state = R.firmwareState();`, { state });
+  assert(a.none === 0, `with no assistant key nothing is read; got ${a.none}`);
+  assert(a.appeared === LOAD && a.state === 'unlisted', `once there is a key, the next call loads, with no read of a stamp first; got ${show(a)}`);
+});
+
+test('IF21 [0080 Amendment 1]: invalidate() called while the stamp is read makes that call load, though the stamp is the same', () => {
+  const a = listChild(`
+    await R.ensure(ctx.read, { now: t, current: true });
+    let n = 0;
+    const changed = async (cypher, params) => {
+      const rows = await ctx.read(cypher, params);
+      n += 1;
+      if (n === 1) {
+        const e = ctx.state.nodes.find((x) => x.props.uuid && x.props.uuid.endsWith(':class_thread_termination'));
+        const j = JSON.parse(tagOf(e).props.value); j.relationshipType.alias = 'HOLDS'; tagOf(e).props.value = JSON.stringify(j);
+        R.invalidate();
+      }
+      return rows;
+    };
+    out.statements = await ran({ now: t, current: true }, changed);
+    out.term = R.rel().TERM;`, { state: withList() });
+  assert(a.statements === 1 + LISTED_LOAD && a.term === 'HOLDS', `the stamp, then a load that reads the change; got ${show(a)}`);
+});
+
 // ── no firmware file is read ──
 
 test('IF14 [AC1; Decision 1]: with an empty firmware folder, the reader loads and answers without the files module or anything under src/firmware/', () => {
