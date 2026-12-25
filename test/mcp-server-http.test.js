@@ -9103,7 +9103,7 @@ for (const [safetyOn, phase] of [[true, 'p1'], [true, 'p2'], [false, 'p1'], [fal
     const namedConceptKey = addrToKey.get(namedConceptAddr);
     const recordKey = addrToKey.get(recordAddr);
 
-    const linkedConcepts = new Set(); // the concepts the owner's note was placed in, over the whole sweep
+    const linkedConcepts = new Set(); // the concepts the owner's note was placed in
     const supersetOf = (addr) => sweepState.nodes.find((n) => n.props && n.props.uuid === `${addr.replace(/^39998:/, '39999:')}-superset`);
     /** Whether an element of the concept at `lower` is one of the concept at `upper` too, by the supersets between them. */
     const isUnder = (lower, upper) => {
@@ -9285,9 +9285,8 @@ for (const [safetyOn, phase] of [[true, 'p1'], [true, 'p2'], [false, 'p1'], [fal
             assert(atcConcept.isError && atcConcept.json.code === meta.addition,
               `[${pLabel}] add-to-concept concept=${addr} must fail ${meta.addition}; got ${show(atcConcept)}`);
           } else {
-            const outcome = linkedConcepts.has(addr) ? 'already-element' : 'added';
-            assert(!atcConcept.isError && atcConcept.json.data.outcome === outcome,
-              `[${pLabel}] add-to-concept concept=${addr} must succeed ${outcome}; got ${show(atcConcept)}`);
+            assert(!atcConcept.isError && atcConcept.json.data.outcome === 'added',
+              `[${pLabel}] add-to-concept concept=${addr} must succeed added; got ${show(atcConcept)}`);
             linkedConcepts.add(addr);
             const stNow = GF.readState(stateFile);
             const noteObj = stNow.nodes.find((n) => n.props && n.props.tapestryKey === ownNoteKey);
@@ -9306,12 +9305,60 @@ for (const [safetyOn, phase] of [[true, 'p1'], [true, 'p2'], [false, 'p1'], [fal
             assert(!updLinked.isError && updLinked.json.data.outcome === 'updated',
               `[${pLabel}] update-node concept=${addr}, a note in it, must succeed updated; got ${show(updLinked)}`);
           } else {
-            // A concept above one the note was placed in reaches the note, which has no section of that concept's.
+            // A concept above one the note was placed in reaches the note, which has no section of that concept's. Whether
+            // one is met here depends on the list's order; the calls after the sweep try each.
             const reached = notItsConcept === 'not-its-concept' && [...linkedConcepts].some((l) => isUnder(l, addr));
             const code = phase === 'p1' ? 'tool-not-offered' : (reached ? 'no-section' : notItsConcept);
             assert(updLinked.isError && updLinked.json.code === code,
               `[${pLabel}] update-node concept=${addr}, a note that could not be placed in it, must fail ${code}; got ${show(updLinked)}`);
           }
+        }
+
+        // A few calls on the graph the phase-2 sweep leaves, with the safety switched the other way.
+        if (phase === 'p2') {
+          await ensureFreshTokens();
+          realInst.setFirmwareSafety(!safetyOn);
+          const after = `${pLabel}, then safety=${safetyOn ? 'OFF' : 'ON'}`;
+
+          // One node of each kind the expected answers tell apart is still locked.
+          const kinds = new Map(namedAddrs.map((a) => {
+            const { isAssistant, addition, placing } = addrToNodeMeta.get(a);
+            return [`${isAssistant} ${addition} ${placing}`, a];
+          }));
+          for (const addr of kinds.values()) {
+            const renamed = await checkedCall(phase, 'graph_update_node', { node: addrToKey.get(addr), name: 'Renamed' });
+            assert(renamed.isError && renamed.json.code === 'firmware-locked',
+              `[${after}] update-node rename on ${addr} must fail firmware-locked; got ${show(renamed)}`);
+            const intoIt = await checkedCall(phase, 'graph_add_to_concept', { node: ownNoteKey, concept: ownSweepConceptKey, set: addrToKey.get(addr), fields: {} });
+            assert(intoIt.isError && intoIt.json.code === 'firmware-locked',
+              `[${after}] add-to-concept set=${addr} must fail firmware-locked; got ${show(intoIt)}`);
+          }
+
+          // The note again, now that every concept that takes it holds it: placing it twice changes nothing, and a
+          // concept above one of those reaches it, wherever the two sit in the list.
+          for (const addr of linkedConcepts) {
+            const again = await checkedCall(phase, 'graph_add_to_concept', { node: ownNoteKey, concept: addrToKey.get(addr), fields: {} });
+            assert(!again.isError && again.json.data.outcome === 'already-element',
+              `[${after}] add-to-concept concept=${addr}, which holds the note, must succeed already-element; got ${show(again)}`);
+          }
+          const above = namedAddrs.filter((a) => addrToNodeMeta.get(a).isConceptHeader && !linkedConcepts.has(a)
+            && addrToNodeMeta.get(a).addition !== 'reserved-key' && [...linkedConcepts].some((l) => isUnder(l, a)));
+          assert(above.length > 0, `[${after}] the record must name a concept above one the note was placed in`);
+          for (const addr of above) {
+            const reached = await checkedCall(phase, 'graph_update_node', { node: ownNoteKey, concept: addrToKey.get(addr), description: 'x' });
+            assert(reached.isError && reached.json.code === 'no-section',
+              `[${after}] update-node concept=${addr}, which reaches the note and gave it no section, must fail no-section; got ${show(reached)}`);
+          }
+
+          // The firmware concept the two-step check placed in one owner's concept goes into a second, and stays locked.
+          const baseOwnSupersetKey = (await checkedCall(phase, 'graph_describe_concept', { concept: baseOwnConceptKey })).json.data.superset.tapestryKey;
+          const second = await checkedCall(phase, 'graph_add_to_concept', { node: namedConceptKey, concept: baseOwnConceptKey, fields: { description: 'd' } });
+          assert(!second.isError && second.json.data.outcome === 'added' && second.json.data.kept === 'beside',
+            `[${after}] named-concept in a second owner's concept must be added, its section kept beside; got ${show(second)}`);
+          allowedAddedLinks.add(`${baseOwnSupersetKey}|HAS_ELEMENT|${namedConceptKey}`);
+          const secondEdit = await checkedCall(phase, 'graph_update_node', { node: namedConceptKey, concept: baseOwnConceptKey, description: 'edited' });
+          assert(secondEdit.isError && secondEdit.json.code === 'firmware-locked',
+            `[${after}] named concept header edit through a second owner's concept must fail firmware-locked; got ${show(secondEdit)}`);
         }
       }
 
