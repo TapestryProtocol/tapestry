@@ -14278,6 +14278,116 @@ test('HW20: throwing firmware guard refuses and audits, unloaded-operations audi
 
 // ── Runner ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
+test('HW21: codeless 401 and 403 over HTTP give reads sign-in-required or not-allowed with fixed plain sentences and zero body text, leave undeclared codes and 404/500 as unexpected answer, and keep codeless 401/403 writes as outcome-unknown', async () => {
+  const serverMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/server.js')).href);
+  const { createMcpHandler } = await import(pathToFileURL(path.join(MCP_DIR, 'node_modules/@modelcontextprotocol/server/dist/index.mjs')).href);
+
+  const readOp = {
+    group: 'graph', name: 'probe-read', kind: 'read', access: 'owner-and-admins',
+    method: 'GET', route: '/api/tapestry/graph/probe-read', summary: 'Probe read', description: 'Probe read',
+    inputs: {},
+    refusals: [
+      { code: 'sign-in-required', status: 401, when: 'Caller not signed in' },
+      { code: 'not-allowed', status: 403, when: 'Caller not allowed' },
+      { code: 'not-found', status: 404, when: 'Missing item' },
+    ],
+  };
+  const writeOp = {
+    group: 'graph', name: 'create-element', kind: 'write', access: 'owner-and-admins',
+    method: 'POST', route: '/api/tapestry/graph/create-element', summary: 'Create', description: 'Create',
+    inputs: { name: { schema: { type: 'string' }, required: true } },
+    refusals: [
+      { code: 'sign-in-required', status: 401, when: 'Caller not signed in' },
+      { code: 'not-allowed', status: 403, when: 'Caller not allowed' },
+    ],
+  };
+
+  let nextResponse = { status: 401, json: { success: false, error: 'HTTP_401_DETAIL 10.9.8.7:7778' } };
+  const errLogs = [];
+  const auditEntries = [];
+  const auth = {
+    clientId: 'c-hw21',
+    scopes: ['mcp', 'mcp:write:phase-1'],
+    extra: { writes: 'phase-1', grantId: 'grant_hw21', clientName: 'AuthBot', pubkey: OWNER.pubkey },
+  };
+  const factory = serverMod.createTapestryMcpFactory({
+    client: {
+      origin: 'http://127.0.0.1:9',
+      async fetchOperations() {
+        return { caller: { role: 'admin', pubkey: ADMIN.pubkey }, operations: [readOp, writeOp] };
+      },
+      async callOperation() {
+        return nextResponse;
+      },
+    },
+    config: { policy: { writes: 'phase-1', allowedWrites: new Set(['graph create-element']), disallowedInputs: {}, defaults: { enabled: false } }, writesNote: '' },
+    getAuth: () => auth,
+    requireAuth: true,
+    firmwareGuard: { async checkWrite() { return { allow: true }; } },
+    writeAudit: {
+      preflight() {},
+      begin() { return 'w-hw21'; },
+      record(e) { auditEntries.push(e); },
+      list() { return auditEntries; },
+    },
+    verifyWriteCallerRole: async () => ({ ok: true, role: 'admin' }),
+    onWarning: () => {},
+    onError: (e) => errLogs.push(String((e && e.message) || e)),
+  });
+  const handler = createMcpHandler(factory, { onerror: () => {} });
+  async function callTool(name, args, id) {
+    const res = await handler.fetch(new Request('http://127.0.0.1/mcp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } }),
+    }), { authInfo: auth });
+    return parseToolResult(parseSseOrJson(await res.text()));
+  }
+  try {
+    // Reads: codeless 401/403 -> declared codes; undeclared 403 and codeless 404/500 -> failed / unexpected answer.
+    let id = 1;
+    for (const [label, resp, wantCode, needle, expectUnexpected] of [
+      ['read codeless 401', { status: 401, json: { success: false, error: 'Sign in at 10.9.8.7:7778 HTTP_401_DETAIL' } }, 'sign-in-required', 'HTTP_401_DETAIL', false],
+      ['read codeless 403', { status: 403, json: { success: false, error: 'Denied at 10.9.8.7:7778 HTTP_403_DETAIL' } }, 'not-allowed', 'HTTP_403_DETAIL', false],
+      ['read undeclared 403', { status: 403, json: { success: false, code: 'proxy-403', error: 'HTTP_UNDECL_403 10.9.8.7:7778' } }, 'failed', 'HTTP_UNDECL_403', true],
+      ['read codeless 404', { status: 404, json: { success: false, error: 'HTTP_CODELESS_404 10.9.8.7:7778' } }, 'failed', 'HTTP_CODELESS_404', true],
+      ['read codeless 500', { status: 500, json: { success: false, error: 'HTTP_CODELESS_500 10.9.8.7:7778' } }, 'failed', 'HTTP_CODELESS_500', true],
+    ]) {
+      const logsBefore = errLogs.length;
+      nextResponse = resp;
+      const parsed = await callTool('graph_probe_read', {}, id++);
+      assert(parsed.isError === true && parsed.json && parsed.json.code === wantCode,
+        `${label}: expected code ${wantCode}; got ${show(parsed)}`);
+      if (expectUnexpected) {
+        assert(/unexpected answer/i.test(parsed.json.error), `${label}: expected unexpected answer; got ${show(parsed.json)}`);
+      }
+      assert(!parsed.text.includes(needle) && !parsed.text.includes('10.9.8.7:7778'),
+        `${label}: must not leak upstream body text; got ${show(parsed.text)}`);
+      assert(errLogs.slice(logsBefore).some((m) => m.includes(needle)),
+        `${label}: onError must receive detail ${needle}; got ${show(errLogs.slice(logsBefore))}`);
+    }
+
+    // Writes: codeless 401 and 403 stay outcome-unknown (never recorded as refused).
+    for (const [label, status, needle] of [
+      ['write codeless 401', 401, 'HTTP_WRITE_401_DETAIL'],
+      ['write codeless 403', 403, 'HTTP_WRITE_403_DETAIL'],
+    ]) {
+      const auditBefore = auditEntries.length;
+      nextResponse = { status, json: { success: false, error: `${needle} 10.9.8.7:7778` } };
+      const parsed = await callTool('graph_create_element', { name: 'item' }, id++);
+      assert(parsed.isError === true && parsed.json && parsed.json.code === 'outcome-unknown',
+        `${label}: must remain outcome-unknown; got ${show(parsed)}`);
+      assert(!parsed.text.includes(needle) && !parsed.text.includes('10.9.8.7:7778'),
+        `${label}: must not leak upstream body text; got ${show(parsed.text)}`);
+      const added = auditEntries.slice(auditBefore);
+      assert(added.length === 1 && added[0].outcome === 'unknown' && added[0].errorCode === 'outcome-unknown',
+        `${label}: writeAudit must record outcome=unknown (never refused); got ${show(added)}`);
+    }
+  } finally {
+    await handler.close().catch(() => {});
+  }
+});
+
 async function teardown() {
   for (const close of closeables.splice(0)) {
     try { await close(); } catch { /* best-effort */ }
