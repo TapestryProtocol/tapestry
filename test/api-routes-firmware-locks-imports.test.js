@@ -80,6 +80,8 @@ const REFUSED = [
   ['e tag holding the record\'s address, the record an event', event('ord-new', [['e', U.record]]), BOTH, 'lock', { recordIsEvent: true }],
   ['e tag naming the record\'s event id', event('ord-new', [['e', ID.record]]), BOTH, 'lock', { recordIsEvent: true }],
   ['e tag holding a firmware node\'s address', event('ord-new', [['e', U.fwOne]]), ON, 'lock'],
+  ['e tag holding a record tag node\'s address', event('ord-new', [['e', tagNode(ID.record, 0, 'd')]]), BOTH, 'lock'],
+  ['e tag holding a firmware tag node\'s address', event('ord-new', [['e', tagNode(ID.fwOne, 0, 'd')]]), ON, 'lock'],
   // Values that aren't text.
   ['d tag holding a list, record', event(null, [['d', ['installed-firmware']]], { pubkey: TA }), BOTH, 'malformed'],
   ['d tag holding a list, firmware', event(null, [['d', ['fw-one']]], { pubkey: TA }), BOTH, 'malformed'],

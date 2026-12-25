@@ -12,7 +12,7 @@
  *       - a b tag whose link is locked;
  *       - an a tag that names the installed-firmware record, or an e tag that names it by event id. Those that name
  *         another firmware node are ordinary references;
- *       - an e tag that holds a locked address in place of an event id;
+ *       - an e tag that holds the address of a locked node, or of its tag node, in place of an event id;
  *       - a deletion by `assistant` that names a locked node (src/lib/firmwareDeletionLock.js).
  *     `assistant` is the assistant's public key. With none, no address can be told to be firmware's, so every event is
  *     refused with firmware-check-unavailable.
@@ -78,11 +78,12 @@ async function importEventRefusal(event, target, { req = null, read, scanIds, as
   const onNode = firmwareLock.addressesLockRefusal(held.map((r) => r.uuid));
   if (onNode) return refused(onNode);
 
-  const owners = await read(TAG_OWNERS, { uuids: [...target.tagUuids, target.id] });
+  // An e tag's value and the event's id each become a node's uuid, so neither may be a locked node's tag node.
+  const refs = event.tags.filter((t) => t[0] === 'e' && t[1]).map((t) => t[1]);
+  const owners = await read(TAG_OWNERS, { uuids: [...target.tagUuids, target.id, ...refs] });
   const onTags = firmwareLock.addressesLockRefusal(owners.map((r) => r.owner).filter((uuid) => uuid !== target.uuid));
   if (onTags) return refused(onTags);
 
-  const refs = event.tags.filter((t) => t[0] === 'e' && t[1]).map((t) => t[1]);
   if (!refs.length) return null;
   const referenced = await read(NODES_REFERENCED, { refs });
   return refused(recordRefusal(referenced.map((r) => r.uuid)));
