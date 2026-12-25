@@ -12647,7 +12647,7 @@ test('OP6: every pairing and owner-page next step leads to a working page, every
     'input-not-allowed': 'option not allowed here',
     'invalid-input-type': 'wrong input format',
     'rate-limited': 'write limit reached',
-    'outcome-unknown': 'may or may not be saved',
+    'outcome-unknown': 'could not be confirmed',
     'not-sent': 'could not reach the brain',
     'audit-unavailable': 'activity log unavailable',
     'caller-role-not-allowed': 'server account check failed',

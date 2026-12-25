@@ -38,7 +38,7 @@ test('isDeclaredRefusal never treats HTTP 500 outcome-unknown as a declared refu
 
 test('the owner page and the writes list say of outcome-unknown that nobody knows whether it was saved', async () => {
   const words = await import(pathToFileURL(path.join(ROOT, 'clients/mcp/src/oauth/plain-words.js')).href);
-  assert.strictEqual(words.ERROR_CODE_LABELS['outcome-unknown'], 'may or may not be saved');
+  assert.strictEqual(words.ERROR_CODE_LABELS['outcome-unknown'], 'could not be confirmed');
 });
 
 test('MCP factory maps brain HTTP 500 outcome-unknown to outcome-unknown tool error and unknown write audit entry', async () => {
