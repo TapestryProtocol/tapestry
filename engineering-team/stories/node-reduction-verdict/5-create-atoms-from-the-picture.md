@@ -66,4 +66,4 @@ None. Two calls were stated in the approved design:
 ## Linked artifacts
 - ADR: `engineering-team/decisions/node-reduction-verdict/0004-one-create-atoms-control-on-two-tabs.md`
 - Test plan: `engineering-team/stories/node-reduction-verdict/5-create-atoms-from-the-picture.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/node-reduction-verdict/5-create-atoms-from-the-picture.md`
