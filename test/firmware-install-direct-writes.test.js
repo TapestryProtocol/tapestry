@@ -986,7 +986,7 @@ test('IW-TX-12: any other failure of add-node-as-element is counted by the route
         `[${id}] it is the one error; got ${JSON.stringify(out.answer.pass1.errors)}`);
       assert(JSON.stringify(out.answer.incomplete) === JSON.stringify({ failed: 1, unconfirmed: 0 }), `[${id}] and is counted; got ${JSON.stringify(out.answer.incomplete)}`);
       assert(!JSON.stringify(out.answer).includes('Neo.TransientError'), `[${id}] the answer holds none of the database's words`);
-      assert(/\[failure\] firmware install element: .*Neo\.TransientError/.test(`${out.logs.join('\n')}${out.stderr}`), `[${id}] the install's own log line says why`);
+      assert(out.logs.some((l) => /❌ Neo\.TransientError/.test(l)), `[${id}] the install's own log line says why`);
     }
   }
   const cli = runCliWithPreload({ safetyOn: false, addNode: 'fails' });

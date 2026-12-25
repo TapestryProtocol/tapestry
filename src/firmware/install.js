@@ -486,8 +486,7 @@ async function pass1_bootstrap(opts = {}) {
           if (!result.success) throw new Error(result.error);
           console.log(`       ✅ Wired as element`);
         } catch (err) {
-          console.log(`       ❌ ${ELEMENT_NOT_CONFIRMED_MESSAGE}`);
-          logFailure('firmware install element', err);
+          console.log(`       ❌ ${err.message}`);
           errors.push({ slug: `${targetConcept}:${coreNodeType}`, error: ELEMENT_NOT_CONFIRMED_MESSAGE });
         }
       }

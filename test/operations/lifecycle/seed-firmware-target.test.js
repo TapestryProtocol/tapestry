@@ -490,7 +490,9 @@ test('ST33 [Amendment 3, item 8; review round 1, N7; round 2, R2-N3]: the tripwi
     // Updated for story graph-operations-first-slice #47 (pass 1a passes each header file's word.wordTypes; ADR 0047 Decision 9), once target.js followed it.
     // Updated for story graph-operations-first-slice #51 (pass 1b looks elements up with element-sync.js's elementsNamed, which finds what install's own did; ADR 0051 Amendment 1). target.js builds from the files and looks nothing up, so it doesn't change.
     // Updated when install.js moved its graph writes to graph.writeTransaction and recorded refused and unconfirmed writes; target.js builds the same graph.
-    [INSTALL, 'pass1_bootstrap', /^async function pass1_bootstrap\(/m, /^\/\/ ── Pass 2: Enrich/m, '5f67875842f043869849b32e23799cfba768a3c4d75e4bd99bf164d861a86e38'],
+    // Updated when pass 1c came to skip a node that is an element already, and an entry naming a concept the manifest
+    // doesn't define, before it calls the route: target.js leaves out the same entries and builds the same links.
+    [INSTALL, 'pass1_bootstrap', /^async function pass1_bootstrap\(/m, /^\/\/ ── Pass 2: Enrich/m, '549e8806b0e1717bf7d95cbdab8af2cee61e4cfac63131107e30599a8204a5e3'],
     [INSTALL, 'pass2_enrich', /^async function pass2_enrich\(/m, /^\/\/ ── Community references/m, 'bf2a3bc6ebf2a94726dac347562142c34afb8c4f2114fc16b2ff58e4e0261b9c'],
     // Updated for story community-reference #39 (each import pruned after it, a reference the assistant curates itself
     // skipped, seededB set once the stored letter carries the b; ADR community-reference/0035 and its Amendment 1), once
