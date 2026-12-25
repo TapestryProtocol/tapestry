@@ -9038,11 +9038,75 @@ test('FG6 (installed-firmware record sweep): every node named by the installed-f
       assert(unexpected.length === 0, `[${ctxLabel}] unexpected firmware links added: ${show(unexpected.slice(0, 10))}`);
     };
 
+    // What each named node is, read from the graph before the sweep. Every expected answer below is worked out from it.
+    const sweepState = GF.readState(stateFile);
+    const sweepByEid = new Map(sweepState.nodes.map((n) => [n.eid, n]));
+    const tagsOf = (n) => sweepState.rels.filter((r) => r.from === n.eid && r.type === 'HAS_TAG').map((r) => sweepByEid.get(r.to)).filter(Boolean);
+    const jsonOfNode = (n) => JSON.parse(tagsOf(n).find((t) => t.props.type === 'json').props.value);
+    // The concepts of the parts of a concept, and of the rules: other operations make their elements.
+    const partConcepts = ['concept-graph', 'concept-header', 'core-nodes-graph', 'graph-rule', 'json-schema', 'primary-property',
+      'properties-set', 'property', 'property-tree-graph', 'set', 'superset'];
+    /** What adding an element that gives only a name and a slug meets: 'open', or the code of its refusal. */
+    const additionTo = (n, meta) => {
+      if (!meta.isConceptHeader) return 'unknown-concept';
+      const slug = n.props.uuid.split(':').slice(2).join(':');
+      const wired = (type) => sweepState.rels.filter((r) => r.type === type && (r.to === n.eid || r.from === n.eid))
+        .map((r) => sweepByEid.get(r.to === n.eid ? r.from : r.to));
+      const oKey = jsonOfNode(n).conceptHeader ? jsonOfNode(n).conceptHeader.oKeys.singular : null;
+      if (oKey === 'word' || oKey === 'graphContext') return 'reserved-key';
+      if (!wired('IS_THE_CONCEPT_FOR').some((x) => x.labels.includes('Superset'))) return 'no-superset';
+      if (meta.isAssistant && partConcepts.includes(slug)) return 'made-elsewhere';
+      const [schemaNode] = wired('IS_THE_JSON_SCHEMA_FOR');
+      const section = (jsonOfNode(schemaNode).jsonSchema.properties || {})[oKey] || {};
+      return (section.required || []).every((f) => f === 'name' || f === 'slug') ? 'open' : 'invalid-fields';
+    };
+    /** What placing the node into an owner's concept, with fields that give another name, meets: 'open', or its refusal. */
+    const placingOf = (n, meta, addr) => {
+      if (addr === recordAddr) return 'firmware-locked';
+      if (meta.isConceptHeader) return 'bad-fields';
+      const types = tagsOf(n).map((t) => t.props.type);
+      if (['nodeFrom', 'nodeTo', 'relationshipType'].every((t) => types.includes(t))) return 'firmware-locked';
+      const isPart = sweepState.rels.some((r) => r.type === 'HAS_ELEMENT' && r.to === n.eid
+        && partConcepts.some((c) => sweepByEid.get(r.from).props.uuid === `39999:${TA}:${c}-superset`));
+      if (isPart) return 'made-elsewhere';
+      return n.props.name ? 'bad-fields' : 'open';
+    };
+    for (const n of sweepState.nodes) {
+      const addr = n.props && n.props.uuid;
+      if (!addrToNodeMeta.has(addr) || n.labels.includes('NostrEventTag')) continue;
+      const meta = addrToNodeMeta.get(addr);
+      meta.addition = additionTo(n, meta);
+      meta.placing = placingOf(n, meta, addr);
+    }
+    const kindCount = (field, value) => [...addrToNodeMeta.values()].filter((m) => m[field] === value).length;
+    for (const [field, values] of [
+      ['addition', ['open', 'invalid-fields', 'made-elsewhere', 'reserved-key', 'no-superset', 'unknown-concept']],
+      ['placing', ['open', 'bad-fields', 'made-elsewhere', 'firmware-locked']],
+    ]) {
+      for (const v of values) assert(kindCount(field, v) > 0, `the record must name a node whose ${field} is ${v}`);
+    }
+    // The links firmware's own nodes get when an owner makes a concept: its eight core nodes, then its three property nodes.
+    const newConceptLinks = [
+      'concept-header HAS_ELEMENT', 'superset HAS_ELEMENT', 'set HAS_ELEMENT', 'word IS_A_SUPERSET_OF', 'json-schema HAS_ELEMENT',
+      'primary-property HAS_ELEMENT', 'property HAS_ELEMENT', 'properties-set HAS_ELEMENT', 'property IS_A_SUPERSET_OF',
+      'property-tree-graph HAS_ELEMENT', 'concept-graph HAS_ELEMENT', 'core-nodes-graph HAS_ELEMENT',
+      ...Array(3).fill('property HAS_ELEMENT'),
+    ].sort();
+
     const fwKeySet = new Set(addrToKey.values());
     const namedRefKey = addrToKey.get(namedRefAddr);
     const namedConceptKey = addrToKey.get(namedConceptAddr);
     const recordKey = addrToKey.get(recordAddr);
 
+    const linkedConcepts = new Set(); // the concepts the owner's note was placed in, over the whole sweep
+    const supersetOf = (addr) => sweepState.nodes.find((n) => n.props && n.props.uuid === `${addr.replace(/^39998:/, '39999:')}-superset`);
+    /** Whether an element of the concept at `lower` is one of the concept at `upper` too, by the supersets between them. */
+    const isUnder = (lower, upper) => {
+      const [from, to] = [supersetOf(upper), supersetOf(lower)];
+      const seen = new Set(from ? [from.eid] : []);
+      for (const eid of seen) for (const r of sweepState.rels) if (r.type === 'IS_A_SUPERSET_OF' && r.from === eid) seen.add(r.to);
+      return !!from && !!to && seen.has(to.eid);
+    };
     // Sweep BOTH safety ON and OFF, and BOTH phase-1 and phase-2 grants across EVERY named node.
     for (const safetyOn of [true, false]) {
       realInst.setFirmwareSafety(safetyOn);
@@ -9091,13 +9155,21 @@ test('FG6 (installed-firmware record sweep): every node named by the installed-f
         {
           const stNow = GF.readState(stateFile);
           const byId = new Map(stNow.nodes.map((n) => [n.eid, n]));
+          const made = stNow.nodes.filter((n) => !eidsBeforeCc.has(n.eid) && !n.labels.includes('NostrEventTag') && !n.labels.includes('GraphChange'));
+          const properties = made.filter((n) => n.labels.includes('Property')).length;
+          assert(made.length === 11 && properties === 4,
+            `[${pLabel}] create-concept must make eight core nodes, the primary property among them, and three property nodes; got ${made.length} nodes, ${properties} of them properties`);
+          const gained = [];
           for (const r of stNow.rels) {
             const a = byId.get(r.from);
             const b = byId.get(r.to);
             if (a && b && fwNodeIds.has(a.eid) && !eidsBeforeCc.has(b.eid)) {
+              gained.push(`${a.props.uuid.split(':').slice(2).join(':').replace(/-superset$/, '')} ${r.type}`);
               allowedAddedLinks.add(`${a.props.tapestryKey}|${r.type}|${b.props.tapestryKey}`);
             }
           }
+          assert(show(gained.sort()) === show(newConceptLinks),
+            `[${pLabel}] create-concept must link its nodes to firmware's as every new concept does; expected ${show(newConceptLinks)}, got ${show(gained)}`);
         }
 
         for (const addr of namedAddrs) {
@@ -9118,11 +9190,10 @@ test('FG6 (installed-firmware record sweep): every node named by the installed-f
             checkedCall(phase, 'graph_update_property', { property: nodeKey, description: 'changed' }),
           ]);
           const expectedRelCode = nodeKey === recordKey ? 'firmware-locked' : 'reserved-type';
-          const expectedApConceptCodes = meta.isConceptHeader && meta.isAssistant
-            ? ['firmware-locked']
-            : meta.isConceptHeader
-              ? ['firmware-locked', 'not-own-concept', 'made-elsewhere', 'firmware-check-unavailable']
-              : ['unknown-concept', 'firmware-locked', 'firmware-check-unavailable'];
+          // Another author's concept header is no firmware concept: the instance itself refuses it. A node that is no
+          // concept header can't be read as one, so the check can't answer for it.
+          const expectedApConcept = !meta.isConceptHeader ? 'firmware-check-unavailable' : (meta.isAssistant ? 'firmware-locked' : 'not-own-concept');
+          const notItsConcept = meta.addition === 'unknown-concept' || meta.addition === 'reserved-key' ? meta.addition : 'not-its-concept';
           assert(ceSet.isError && ceSet.json.code === 'firmware-locked',
             `[${pLabel}] create-element set=${addr} must fail firmware-locked; got ${show(ceSet)}`);
           assert(relFrom.isError && relFrom.json.code === expectedRelCode,
@@ -9133,14 +9204,14 @@ test('FG6 (installed-firmware record sweep): every node named by the installed-f
             `[${pLabel}] update-node rename on ${addr} must fail; got ${show(updNode)}`);
           assert(updConcept.isError && (phase === 'p1'
             ? updConcept.json.code === 'tool-not-offered'
-            : ['not-its-concept', 'unknown-concept', 'no-section', 'reserved-key'].includes(updConcept.json.code)),
-          `[${pLabel}] update-node concept=${addr} got unexpected answer: ${show(updConcept)}`);
+            : updConcept.json.code === notItsConcept),
+          `[${pLabel}] update-node concept=${addr}, a note not in it, must fail ${notItsConcept}; got ${show(updConcept)}`);
           assert(atcSet.isError && (phase === 'p1' ? atcSet.json.code === 'tool-not-offered' : atcSet.json.code === 'firmware-locked'),
             `[${pLabel}] add-to-concept set=${addr} must fail; got ${show(atcSet)}`);
           assert(apConcept.isError && (phase === 'p1'
             ? apConcept.json.code === 'tool-not-offered'
-            : expectedApConceptCodes.includes(apConcept.json.code)),
-          `[${pLabel}] add-property concept=${addr} got unexpected answer: ${show(apConcept)}`);
+            : apConcept.json.code === expectedApConcept),
+          `[${pLabel}] add-property concept=${addr} must fail ${expectedApConcept}; got ${show(apConcept)}`);
           assert(apParent.isError && (phase === 'p1' ? apParent.json.code === 'tool-not-offered' : apParent.json.code === 'firmware-locked'),
             `[${pLabel}] add-property parent=${addr} must fail; got ${show(apParent)}`);
           assert(upProp.isError && (phase === 'p1' ? upProp.json.code === 'tool-not-offered' : upProp.json.code === 'firmware-locked'),
@@ -9159,26 +9230,13 @@ test('FG6 (installed-firmware record sweep): every node named by the installed-f
 
           // Potentially-adding beside-core write slots run sequentially so graph writes never race.
           const ceConcept = await checkedCall(phase, 'graph_create_element', { concept: nodeKey, name: `SwConEl ${seq}` });
-          if (phase === 'p1') {
-            if (ceConcept.isError) {
-              assert(meta.isConceptHeader
-                ? ['unknown-concept', 'made-elsewhere', 'reserved-key', 'no-superset', 'invalid-fields', 'bad-fields', 'firmware-locked'].includes(ceConcept.json.code)
-                : ceConcept.json.code === 'unknown-concept',
-              `[${pLabel}] create-element concept=${addr} got unexpected error: ${show(ceConcept)}`);
-            } else {
-              assert(meta.isConceptHeader && ceConcept.json.data && ceConcept.json.data.outcome === 'created'
-                && ceConcept.json.data.element && ceConcept.json.data.element.tapestryKey,
-              `[${pLabel}] create-element concept=${addr} got unexpected success: ${show(ceConcept)}`);
-            }
-          } else if (ceConcept.isError) {
-            assert(meta.isConceptHeader
-              ? ['unknown-concept', 'made-elsewhere', 'reserved-key', 'no-superset', 'invalid-fields', 'bad-fields', 'firmware-locked'].includes(ceConcept.json.code)
-              : ceConcept.json.code === 'unknown-concept',
-            `[${pLabel}] create-element concept=${addr} got unexpected error: ${show(ceConcept)}`);
-          } else {
-            assert(meta.isConceptHeader && ceConcept.json.data && ceConcept.json.data.outcome === 'created'
+          if (meta.addition === 'open') {
+            assert(!ceConcept.isError && ceConcept.json.data && ceConcept.json.data.outcome === 'created'
               && ceConcept.json.data.element && ceConcept.json.data.element.tapestryKey,
-            `[${pLabel}] create-element concept=${addr} got unexpected success: ${show(ceConcept)}`);
+            `[${pLabel}] create-element concept=${addr} must succeed created; got ${show(ceConcept)}`);
+          } else {
+            assert(ceConcept.isError && ceConcept.json.code === meta.addition,
+              `[${pLabel}] create-element concept=${addr} must fail ${meta.addition}; got ${show(ceConcept)}`);
           }
           if (!ceConcept.isError && ceConcept.json.data && ceConcept.json.data.element && ceConcept.json.data.element.tapestryKey) {
             const newElKey = ceConcept.json.data.element.tapestryKey;
@@ -9201,16 +9259,15 @@ test('FG6 (installed-firmware record sweep): every node named by the installed-f
           if (phase === 'p1') {
             assert(atcNode.isError && atcNode.json.code === 'tool-not-offered',
               `[${pLabel}] phase-1 add-to-concept node=${addr} must fail tool-not-offered; got ${show(atcNode)}`);
-          } else if (atcNode.isError) {
-            assert(nodeKey === recordKey
-              ? atcNode.json.code === 'firmware-locked'
-              : ['firmware-locked', 'made-elsewhere', 'tag-node', 'invalid-fields', 'bad-fields'].includes(atcNode.json.code),
-            `[${pLabel}] add-to-concept node=${addr} got unexpected error: ${show(atcNode)}`);
-          } else {
-            assert(atcNode.json.data.kept === 'beside' && nodeKey !== recordKey
-              && ['added', 'already-element'].includes(atcNode.json.data.outcome),
-            `[${pLabel}] add-to-concept node=${addr} may only keep section beside and never on record; got ${show(atcNode)}`);
+          } else if (meta.placing === 'open') {
+            // Placed by the two-step check above already, or placed now.
+            const outcome = nodeKey === namedRefKey ? 'already-element' : 'added';
+            assert(!atcNode.isError && atcNode.json.data.kept === 'beside' && atcNode.json.data.outcome === outcome,
+              `[${pLabel}] add-to-concept node=${addr} must keep its section beside, ${outcome}; got ${show(atcNode)}`);
             allowedAddedLinks.add(`${ownSweepSupersetKey}|HAS_ELEMENT|${nodeKey}`);
+          } else {
+            assert(atcNode.isError && atcNode.json.code === meta.placing,
+              `[${pLabel}] add-to-concept node=${addr} must fail ${meta.placing}; got ${show(atcNode)}`);
           }
 
           const atcConcept = await checkedCall(phase, 'graph_add_to_concept', {
@@ -9219,14 +9276,14 @@ test('FG6 (installed-firmware record sweep): every node named by the installed-f
           if (phase === 'p1') {
             assert(atcConcept.isError && atcConcept.json.code === 'tool-not-offered',
               `[${pLabel}] phase-1 add-to-concept concept=${addr} must fail tool-not-offered; got ${show(atcConcept)}`);
-          } else if (atcConcept.isError) {
-            assert(meta.isConceptHeader
-              ? ['made-elsewhere', 'reserved-key', 'no-superset', 'invalid-fields', 'bad-fields', 'firmware-locked'].includes(atcConcept.json.code)
-              : atcConcept.json.code === 'unknown-concept',
-            `[${pLabel}] add-to-concept concept=${addr} got unexpected error: ${show(atcConcept)}`);
+          } else if (meta.addition !== 'open') {
+            assert(atcConcept.isError && atcConcept.json.code === meta.addition,
+              `[${pLabel}] add-to-concept concept=${addr} must fail ${meta.addition}; got ${show(atcConcept)}`);
           } else {
-            assert(meta.isConceptHeader && ['added', 'already-element'].includes(atcConcept.json.data.outcome),
-              `[${pLabel}] add-to-concept concept=${addr} got unexpected success: ${show(atcConcept)}`);
+            const outcome = linkedConcepts.has(addr) ? 'already-element' : 'added';
+            assert(!atcConcept.isError && atcConcept.json.data.outcome === outcome,
+              `[${pLabel}] add-to-concept concept=${addr} must succeed ${outcome}; got ${show(atcConcept)}`);
+            linkedConcepts.add(addr);
             const stNow = GF.readState(stateFile);
             const noteObj = stNow.nodes.find((n) => n.props && n.props.tapestryKey === ownNoteKey);
             const byId = new Map(stNow.nodes.map((n) => [n.eid, n]));
@@ -9236,6 +9293,19 @@ test('FG6 (installed-firmware record sweep): every node named by the installed-f
                 allowedAddedLinks.add(`${supKey}|HAS_ELEMENT|${ownNoteKey}`);
               }
             }
+          }
+
+          // The same note again, now an element of each firmware concept that takes it: only its own section changes.
+          const updLinked = await checkedCall(phase, 'graph_update_node', { node: ownNoteKey, concept: nodeKey, description: `kept in it, ${pLabel}` });
+          if (phase === 'p2' && linkedConcepts.has(addr)) {
+            assert(!updLinked.isError && updLinked.json.data.outcome === 'updated',
+              `[${pLabel}] update-node concept=${addr}, a note in it, must succeed updated; got ${show(updLinked)}`);
+          } else {
+            // A concept above one the note was placed in reaches the note, which has no section of that concept's.
+            const reached = notItsConcept === 'not-its-concept' && [...linkedConcepts].some((l) => isUnder(l, addr));
+            const code = phase === 'p1' ? 'tool-not-offered' : (reached ? 'no-section' : notItsConcept);
+            assert(updLinked.isError && updLinked.json.code === code,
+              `[${pLabel}] update-node concept=${addr}, a note that could not be placed in it, must fail ${code}; got ${show(updLinked)}`);
           }
         }
       }
