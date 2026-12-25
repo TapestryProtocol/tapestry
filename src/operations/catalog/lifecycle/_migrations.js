@@ -777,7 +777,7 @@ const MIGRATIONS = [
   },
   {
     name: 'event-less-nodes',
-    summary: 'Take the label NostrEvent off nodes that came from no event (sets made by add-subset), keeping their key and their other labels',
+    summary: 'Take the label NostrEvent off nodes that came from no event (sets made with no event), keeping their key and their other labels',
     requires: ['tapestry-keys'],
     plan: planEventLess,
     apply: applyEventLess,

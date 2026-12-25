@@ -157,10 +157,11 @@ function routeLinkLockRefusal(fromAddress, toAddress, relType = null) {
   if (firmwareLocked()
     && typeof fromAddress === 'string' && fromAddress
     && typeof toAddress === 'string' && toAddress) {
+    const { TERM, PROP } = reader().rel();
     const madeByFirmware = relType && reader().madeRelationship(relType, fromAddress, toAddress);
+    const madeRef = (relType === PROP || relType === 'IS_A_SUPERSET_OF') && reader().madeReference(fromAddress, toAddress);
     const bothFirmware = reader().isFirmwareNode(fromAddress) && reader().isFirmwareNode(toAddress);
-    if (madeByFirmware || bothFirmware) {
-      const { TERM } = reader().rel();
+    if (madeByFirmware || madeRef || bothFirmware) {
       const isMembership = relType === TERM || relType === 'HAS_ELEMENT';
       const code = isMembership ? 'firmware-membership' : 'firmware-link';
       const typeText = relType ? ` (${relType})` : '';

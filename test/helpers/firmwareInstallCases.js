@@ -333,4 +333,4 @@ function installSuite(file, ids) {
   return run;
 }
 
-module.exports = { installSuite };
+module.exports = { installSuite, runInstallCase, assertCleanInstall };
