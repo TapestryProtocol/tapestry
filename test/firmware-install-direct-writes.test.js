@@ -30,6 +30,8 @@
  *            log and not in the answer.
  *   IW-TX-9  An install with a failed or unconfirmed step answers `incomplete` with both
  *            counts, and its closing log says so; a clean one has no such field.
+ *   IW-TX-9b, IW-TX-9c A concept create-concept refused, and a schema pass 2 could
+ *            not save, are counted there too.
  *   IW-TX-10 The direct command exits 1 and says so when a step failed or can't be
  *            confirmed.
  */
@@ -171,6 +173,7 @@ function writeFixtureFirmware(dir, taPub) {
   });
 
   fs.writeFileSync(path.join(dir, 'concepts/parent-concept/concept-header.json'), headerJson('parent-concept', 'parent concept', 'parent concepts'));
+  fs.writeFileSync(path.join(dir, 'concepts/parent-concept/json-schema.json'), JSON.stringify({ jsonSchema: { type: 'object' } }));
   fs.writeFileSync(path.join(dir, 'concepts/parent-concept/manifest.json'), JSON.stringify({
     HAS_ELEMENT: [{ nodeFrom: 'child-set', nodeTo: 'child-elem' }],
   }));
@@ -183,6 +186,7 @@ function writeFixtureFirmware(dir, taPub) {
     ['class-thread-initiation', 'CLASS_THREAD_INITIATION', 'IS_THE_CONCEPT_FOR', 'concept'],
     ['class-thread-termination', 'CLASS_THREAD_TERMINATION', 'HAS_ELEMENT', 'concept'],
     ['class-thread-propagation', 'CLASS_THREAD_PROPAGATION', 'IS_A_SUPERSET_OF', 'concept'],
+    ['core-node-json-schema', 'CORE_NODE_JSON_SCHEMA', 'IS_THE_JSON_SCHEMA_FOR', 'coreNodeWiring'],
   ];
   for (const [fn, slug, alias, category] of relDefs) {
     fs.writeFileSync(path.join(dir, `relationship-types/${fn}.json`), JSON.stringify({
@@ -199,6 +203,7 @@ function writeFixtureFirmware(dir, taPub) {
         slug: 'parent-concept',
         dir: 'concepts/parent-concept',
         conceptHeader: 'concept-header.json',
+        jsonSchema: 'json-schema.json',
         communityReference: {
           headerATag: `39998:${taPub}:parent-concept`,
           relayHints: ['wss://relay.example.invalid'],
@@ -208,16 +213,19 @@ function writeFixtureFirmware(dir, taPub) {
         slug: 'child-concept',
         dir: 'concepts/child-concept',
         conceptHeader: 'concept-header.json',
+        jsonSchema: 'json-schema.json',
       },
       {
         slug: 'concept-header',
         dir: 'concepts/concept-header',
         conceptHeader: 'concept-header.json',
+        jsonSchema: 'json-schema.json',
       },
       {
         slug: 'ext-concept',
         dir: 'concepts/ext-concept',
         conceptHeader: 'concept-header.json',
+        jsonSchema: 'json-schema.json',
         communityReference: {
           headerATag: `39998:${CURATOR_PUB}:ext-concept`,
           relayHints: ['wss://relay.example.invalid'],
@@ -491,6 +499,7 @@ async function main() {
     if (endpoint === '/api/normalize/create-element') {
       return { status: 200, body: { success: true, element: { uuid: '39999:' + taPub + ':' + body.name } } };
     }
+    if (endpoint === '/api/normalize/save-schema' && spec.refuseSchema) return { status: 409, body: { success: false, error: 'refused' } };
     if (endpoint === '/api/normalize/save-schema') return { status: 200, body: { success: true } };
     if (endpoint === '/api/normalize/apply-enumerations') return { status: 200, body: { success: true, updated: 0 } };
     if (endpoint === '/api/normalize/wire-implicit-elements') return { status: 200, body: { success: true, wired: 0 } };
@@ -535,7 +544,7 @@ async function main() {
         status(c) { this.statusCode = c; return this; },
         json(o) { this.body = o; return this; },
       };
-      await installMod.handleFirmwareInstall({ app: fakeApp, body: { pass1: true, pass2: false, dryRun: !!spec.dryRun } }, res);
+      await installMod.handleFirmwareInstall({ app: fakeApp, body: { pass1: true, pass2: !!spec.refuseSchema, dryRun: !!spec.dryRun } }, res);
       if (res.statusCode >= 400) threw = res.body && res.body.error;
       else answer = res.body;
     } else {
@@ -878,6 +887,12 @@ test('IW-TX-9b: a concept create-concept refused counts as a failed step', () =>
   const r = out.answer.pass1.results['child-concept'];
   assert(r && r.error === 'refused', `the refusal is in pass 1's results, as before; got ${JSON.stringify(r)}`);
   assert(out.answer.incomplete && out.answer.incomplete.failed === 1 + out.answer.pass1.errors.length, `it is counted; got ${JSON.stringify(out.answer.incomplete)}`);
+});
+
+test('IW-TX-9c: a schema pass 2 could not save counts as a failed step', () => {
+  const out = runScenario({ mode: 'route', refuseSchema: true });
+  assert(JSON.stringify(out.answer.pass2.errors) === JSON.stringify([{ slug: 'parent-concept', error: 'refused' }]), `pass 2 lists the one refusal; got ${JSON.stringify(out.answer.pass2)}`);
+  assert(out.answer.pass1.errors.length === 0 && JSON.stringify(out.answer.incomplete) === JSON.stringify({ failed: 1, unconfirmed: 0 }), `and it alone is counted; got ${JSON.stringify(out.answer.incomplete)}`);
 });
 
 test('IW-TX-10: the direct command exits 1 and says so when a step failed or can\'t be confirmed', () => {

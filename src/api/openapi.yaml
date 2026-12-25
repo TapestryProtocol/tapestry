@@ -3574,8 +3574,8 @@ paths:
             Installation log. With keepFirmwareEdits and firmware edits in the graph: { success, skipped:
             'firmware-edits', note, edits, list }, from lifecycle seed-firmware run alone. A dry run over firmware
             edits runs as before and adds `edits`, the edits a real run would undo. An install can end with steps that
-            failed or whose commit couldn't be confirmed: the answer is then still 200 and holds `incomplete`, and
-            running the install again is safe.
+            failed or whose commit couldn't be confirmed: the answer is then still 200, lists them, and holds
+            `incomplete`; running the install again is safe. Failures in pass 3 are only logged.
           content:
             application/json:
               schema:
@@ -3590,9 +3590,10 @@ paths:
                   incomplete:
                     type: object
                     description: >-
-                      Only when a step failed or couldn't be confirmed: how many of each, over both passes and the
-                      community references. The entries are in the `errors` and `unconfirmed` of `pass1`, `pass2` and
-                      `communityReferences`; a concept that was refused has its error in `pass1.results`.
+                      Only when the answer lists steps that failed or couldn't be confirmed: how many of each it lists,
+                      over both passes and the community references. A failure that is only logged isn't counted.
+                      The entries are in the `errors` and `unconfirmed` of `pass1`, `pass2` and `communityReferences`; a
+                      concept that was refused has its error in `pass1.results`.
                     properties:
                       failed:
                         type: integer
