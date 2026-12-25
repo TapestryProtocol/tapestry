@@ -1,6 +1,6 @@
 # Story 5: Create a word's Atoms from its picture
 
-**Status:** Approved
+**Status:** Done
 **Approved:** David, 2026-12-25: "Approved. Proceed.", to the design as laid out in the session, with its two new sentences
 **Created:** 2026-12-25
 **Type:** Feature
@@ -28,15 +28,15 @@ As the owner or an admin looking at the Atoms a word would get, I want to create
 
 ## Acceptance criteria
 
-- [ ] **AC1. The button.** Given a word that can be reduced and has no Atoms, when the owner or an admin opens its Graphical View, then "Create its Atoms…" stands under the line over the picture, whichever concept the word is seen from. It stands there too when none of the dashed Atoms are this concept's. Nobody else is offered it. Nor is it offered for a word that has Atoms, that can't be reduced, or whose check didn't run. A word that can't be reduced keeps its link to "Node reduction".
+- [x] **AC1. The button.** Given a word that can be reduced and has no Atoms, when the owner or an admin opens its Graphical View, then "Create its Atoms…" stands under the line over the picture, whichever concept the word is seen from. It stands there too when none of the dashed Atoms are this concept's. Nobody else is offered it. Nor is it offered for a word that has Atoms, that can't be reduced, or whose check didn't run. A word that can't be reduced keeps its link to "Node reduction".
 
-- [ ] **AC2. The confirmation.** Pressing the button asks first, as on "Node reduction": the same title, the same three counts for the whole word, the same warning, "Create its Atoms" and "Cancel". For a word of several concepts it also says "This makes the Atoms for all of its concepts, not only **{concept}**." *(new words)*, naming the concept the word is seen from. A word of one concept doesn't get that sentence. Nothing is made until "Create its Atoms" is pressed.
+- [x] **AC2. The confirmation.** Pressing the button asks first, as on "Node reduction": the same title, the same three counts for the whole word, the same warning, "Create its Atoms" and "Cancel". For a word of several concepts it also says "This makes the Atoms for all of its concepts, not only **{concept}**." *(new words)*, naming the concept the word is seen from. A word of one concept doesn't get that sentence. Nothing is made until "Create its Atoms" is pressed.
 
-- [ ] **AC3. Once they are made.** The word has the same Atoms that "Node reduction" would have made, in each of its concepts. The toast is the one "Node reduction" shows. The picture stays and is drawn again from the graph, so the dashed Atoms turn solid, the button is gone, and the line over it reads as for any word with Atoms. Nothing on the page still calls an Atom proposed. Choosing another concept in "Seen from" shows the Atoms made there.
+- [x] **AC3. Once they are made.** The word has the same Atoms that "Node reduction" would have made, in each of its concepts. The toast is the one "Node reduction" shows. The picture stays and is drawn again from the graph, so the dashed Atoms turn solid, the button is gone, and the line over it reads as for any word with Atoms. Nothing on the page still calls an Atom proposed. Choosing another concept in "Seen from" shows the Atoms made there.
 
-- [ ] **AC4. When it is refused.** A refusal, or no answer, shows the same panel and the same words as on "Node reduction", with one exception. For a word that can't be reduced any more, "Check again" would name a button this tab doesn't have. So it says "{name} can't be reduced now." *(new words)*, with the link to "Node reduction", which says why.
+- [x] **AC4. When it is refused.** A refusal, or no answer, shows the same panel and the same words as on "Node reduction", with one exception. For a word that can't be reduced any more, "Check again" would name a button this tab doesn't have. So it says "{name} can't be reduced now." *(new words)*, with the link to "Node reduction", which says why.
 
-- [ ] **AC5. Nothing else changes.** On "Node reduction" the button, the confirmation, the toast and the refusals read and act as before. Opening the Graphical View, choosing another concept, and cancelling still change nothing in the graph.
+- [x] **AC5. Nothing else changes.** On "Node reduction" the button, the confirmation, the toast and the refusals read and act as before. Opening the Graphical View, choosing another concept, and cancelling still change nothing in the graph.
 
 ## Concepts touched
 

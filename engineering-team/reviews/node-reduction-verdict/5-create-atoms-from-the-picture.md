@@ -78,7 +78,51 @@ The app built from `9672fa23b`, over a stand-in server, in Chromium: the button,
 ### Harness friction
 1. none
 
-## Verdict
+## Verdict (round 1)
 **CHANGES_REQUESTED**
 
 Blocking 1.
+
+## Round 2
+
+**Date:** 2026-12-25
+**Diff:** `949cd4517..6c10dde2e`: staging merged in (`7fe9249c3`), the failing tests with ADR 0004's Amendment 1 (`4ab4779ad`), the fix (`6c10dde2e`)
+
+The same second reviewer read the fix, again without the Implementer's view.
+
+### Quality gates
+
+- [x] `npm test`, run whole by the Reviewer: `20261225T045234Z-1754-b9ef [review-round-2] on 6c10dde2 — PASS, exit 0, 14751 passed, 0 failed, 665 skipped, 814/814 suites`.
+- [x] The tests came first. WA-U33 to WA-U36 and WRP14 fail on `4ab4779ad`, each for the behavior it names. WA-U34 gained one case in the fix's commit, as the test plan says.
+- [x] "Node reduction"'s suite still has no edit.
+- [x] Eleven faults put into the fix, one at a time: each fails a test. The second reviewer put in eleven of its own, with the same result.
+- [x] The built app in Chromium: the card said 9, went when the firmware's version was restored, and said 6 when asked again, with nothing made in between. The focus stayed in the search box when the reader was there. No page errors.
+
+### Round 1's findings
+
+| Finding | Result |
+|---|---|
+| Blocking 1, a card with old counts | Fixed. The word read again closes the card or the panel, and an old dry run fills no new card. A card whose change is out stays, and "Try again" then counts first. WA-U33 to WA-U35, WRP14 |
+| Non-blocking 1, the focus | Fixed, for "Node reduction" too, whose heading shares the rule. A reader who has moved on is left there. WA-U36 |
+| Non-blocking 2, a test gap | Closed. WA-U37 |
+
+AC2 is met now, so all five are. Every point of Amendment 1 holds in the code.
+
+### Findings, round 2
+
+**Blocking:** none.
+
+**Non-blocking**
+
+1. **`ui/src/pages/explorer/useRestoreFirmware.js:110`: a restore closes the card only once it has answered.** With the card open already, "Create its Atoms" pressed while the restore is out sends the change on the old counts. If the restore's answer is lost, nothing is read again, and the card stays under "Not saved". Seen on the rendered page, both ways. It takes two confirmations at nearly the same time, or a lost answer. Any confirmation can also go out of date through an edit made elsewhere, on "Node reduction" too, since the operation compares no counts. Optional improvement: "Restore firmware's version…" closes this card as it opens its own, as it does the delete card.
+2. **`ui/src/pages/explorer/CreateAtoms.jsx:99`: a press that waits for an old dry run still sends its own if the reader has left the tab.** It makes nothing. Optional: stop once the page has gone, as `useConfirmDelete.js` does.
+3. **A change whose answer is lost, with the word read again meanwhile,** can leave "The Atoms of {name} are not created" over Atoms that were made. "Try again" counts first, and clears it.
+4. **"Node reduction" can still show a count asked for before "Check again".** It was so before this story, which leaves that tab's counts alone.
+
+### Harness friction
+1. none
+
+## Verdict
+**PASS**
+
+**Not seen:** a live instance. Making Atoms there is the owner's to do.
