@@ -6,7 +6,8 @@
  *   - DListOverview.jsx: full import shows how many items were refused by a firmware lock and how many failed another
  *     way, each item once, with every reason, from the import step and the wiring step.
  *   - DatabaseSettings.jsx: "Wipe Neo4j" shows the firmware-safety-off notice before press, names the place of the
- *     switch, and displays the refusal reason returned by the server.
+ *     switch, and displays the refusal reason returned by the server. When no answer it can read comes back it says the
+ *     wipe may or may not have happened, and reads the counts again.
  */
 
 const { jsxEnv, text, all, buttons, press } = require('./helpers/jsxRender');
@@ -194,8 +195,10 @@ async function runDatabaseSettingsWipe({ role = 'owner', wipeResponses, statsSeq
     if (u.includes('/api/neo4j/wipe')) {
       const idx = Math.min(wipeCalls, wipeResponses.length - 1);
       wipeCalls++;
-      const [status, body] = wipeResponses[idx];
-      return { ok: status < 400, status, json: async () => body };
+      const answer = wipeResponses[idx];
+      if (answer instanceof Error) throw answer;
+      const [status, body] = answer;
+      return { ok: status < 400, status, json: async () => { if (body instanceof Error) throw body; return body; } };
     }
     if (u.includes('/api/neo4j/query')) {
       const idx = Math.min(statsCalls, statsSequence.length - 1);
@@ -287,6 +290,28 @@ test('DatabaseSettings shows outcome-unknown message and re-reads database count
   assert(after.includes('may or may not have been wiped'), `outcome-unknown message must display; got: ${after}`);
   assert(statsCalls === 2, `outcome-unknown must re-read counts; got ${statsCalls}`);
   assert(after.includes('0'), `after must show refreshed count 0; got: ${after}`);
+});
+
+test('DatabaseSettings says a wipe may or may not have happened, and re-reads the counts, when no answer it can read comes back', async () => {
+  const notJson = () => new SyntaxError('Unexpected token < in JSON at position 0');
+  for (const [what, answer] of [
+    ['a proxy\'s 504 page', [504, notJson()]],
+    ['a 200 that is not JSON', [200, notJson()]],
+    ['a dropped connection', new TypeError('Failed to fetch')],
+    ['an empty JSON answer', [502, null]],
+    ['a proxy\'s own JSON', [504, { error: 'Gateway timeout' }]],
+  ]) {
+    const { after, statsCalls, wipeCalls } = await runDatabaseSettingsWipe({
+      role: 'owner',
+      statsSequence: [{ nodes: 5, rels: 8 }, { nodes: 0, rels: 0 }],
+      wipeResponses: [answer],
+    });
+    assert(wipeCalls === 1, `[${what}] the page doesn't wipe again by itself; got ${wipeCalls}`);
+    assert(/may or may not have been wiped/.test(after) && /may still be running/.test(after) && /wiping again is safe/i.test(after),
+      `[${what}] the page says what it knows and what to do; got: ${after}`);
+    assert(!/Unexpected token|Failed to fetch|Gateway timeout|Failed to wipe|nothing changed/i.test(after), `[${what}] and nothing else; got: ${after}`);
+    assert(statsCalls === 2, `[${what}] the counts are read again; got ${statsCalls}`);
+  }
 });
 
 test('DatabaseSettings shows deleted count and refreshes counts on successful wipe', async () => {

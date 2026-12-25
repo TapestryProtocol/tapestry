@@ -22,8 +22,12 @@
  *        wiping again is safe, and never says "nothing changed" or "graph history".
  *   NW7  installedFirmware.invalidate() runs after success, refusal, and
  *        outcome-unknown, so subsequent reads come from the graph.
+ *        It runs once, after the wipe has ended, so a list read while the wipe
+ *        ran doesn't stay.
  *   NW8  routeAccess.js, openapi.yaml, BIBLE.md, ADR 0004 Amendment 3, and
  *        ADR 0005 document POST /api/neo4j/wipe and Proposed status.
+ *   NW9  docker/nginx.conf gives the route the long wait the firmware install has,
+ *        and passes the caller's forwarding header on.
  */
 
 const fs = require('fs');
@@ -150,6 +154,7 @@ async function main() {
   const graph = require(path.join(ROOT, 'src/operations/graph'));
   const txCalls = [];
   const txStatements = [];
+  const order = [];
   graph.read = async (c, p) => runRead(c, p);
   graph.writeTransaction = async (fn) => {
     txCalls.push(1);
@@ -168,6 +173,11 @@ async function main() {
     };
     try {
       const out = await fn(tx);
+      // A list read while the wipe runs, by any other request: the graph it reads is the one before the wipe.
+      if (spec.readDuringWipe) {
+        installedFirmware.invalidate(); order.pop(); invalidateCount--;
+        await installedFirmware.ensure(async (c, p) => E.run(JSON.parse(JSON.stringify(snap)), c, p || {}, { write: false }).rows);
+      }
       if (spec.fault === 'unknown') {
         throw graph.commitOutcomeUnknown();
       }
@@ -177,6 +187,8 @@ async function main() {
         state = snap;
       }
       throw err;
+    } finally {
+      order.push('wipe ended');
     }
   };
 
@@ -185,6 +197,7 @@ async function main() {
   const origInvalidate = installedFirmware.invalidate.bind(installedFirmware);
   installedFirmware.invalidate = () => {
     invalidateCount++;
+    order.push('list dropped');
     return origInvalidate();
   };
 
@@ -249,6 +262,7 @@ async function main() {
     nodesLeft: state.nodes.length,
     relsLeft: state.rels.length,
     invalidateCount,
+    order,
     stateBefore,
     stateAfter,
     stderrText: stderrLines.join(''),
@@ -405,6 +419,15 @@ test('NW7: installedFirmware.invalidate() runs on success, refusal, and outcome-
     `outcome-unknown must call invalidate() so next read sees empty graph; got ${JSON.stringify({ before: unknown.stateBefore, after: unknown.stateAfter, invalidateCount: unknown.invalidateCount })}`);
 });
 
+test('NW7b: the list is dropped after the wipe has ended, so one read while it ran is not kept', () => {
+  for (const fault of [undefined, 'refuse', 'unknown']) {
+    const r = runCase({ proxied: true, session: { authenticated: true, pubkey: OWNER }, safetyOn: false, warmCache: true, fault });
+    assert(JSON.stringify(r.order) === JSON.stringify(['wipe ended', 'list dropped']), `[${fault || 'success'}] expected the wipe to end, then the list to be dropped once; got ${JSON.stringify(r.order)}`);
+  }
+  const during = runCase({ proxied: true, session: { authenticated: true, pubkey: OWNER }, safetyOn: false, warmCache: true, readDuringWipe: true });
+  assert(during.status === 200 && during.stateAfter === 'none', `a list read during the wipe is gone after it; got ${JSON.stringify({ status: during.status, after: during.stateAfter })}`);
+});
+
 test('NW8: routeAccess.js, openapi.yaml, BIBLE.md, ADR 0004, and ADR 0005 document POST /api/neo4j/wipe', () => {
   const { ROUTE_ACCESS, resolveRouteAccess } = require(path.join(ROOT, 'src/middleware/routeAccess'));
   const entry = ROUTE_ACCESS['POST /api/neo4j/wipe'];
@@ -429,6 +452,18 @@ test('NW8: routeAccess.js, openapi.yaml, BIBLE.md, ADR 0004, and ADR 0005 docume
   const adr0005 = fs.readFileSync(path.join(ROOT, 'engineering-team/decisions/firmware-safety-switch/0005-installed-firmware-record-stays-locked.md'), 'utf8');
   assert(adr0005.includes('/api/neo4j/wipe') && /Proposed/i.test(adr0005),
     'ADR 0005 must include a Proposed amendment naming /api/neo4j/wipe');
+});
+
+test('NW9: docker/nginx.conf waits as long for the wipe as for the firmware install, and keeps the forwarding header', () => {
+  const conf = fs.readFileSync(path.join(ROOT, 'docker/nginx.conf'), 'utf8');
+  const block = (route) => (conf.match(new RegExp(`location ${route} \\{([^}]*)\\}`)) || [])[1];
+  const wipe = block('/api/neo4j/wipe');
+  const install = block('/api/firmware/install');
+  assert(wipe && install, 'docker/nginx.conf has a block of its own for each of the two routes');
+  assert(wipe.replace(/\/api\/neo4j\/wipe/g, 'ROUTE') === install.replace(/\/api\/firmware\/install/g, 'ROUTE'), `the wipe's block is the install's, but for the route; got ${wipe}`);
+  for (const line of ['proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;', 'proxy_pass http://127.0.0.1:7778/api/neo4j/wipe;', 'proxy_read_timeout 600s;', 'proxy_send_timeout 600s;']) {
+    assert(wipe.includes(line), `the wipe's block has "${line}"; got ${wipe}`);
+  }
 });
 
 async function run() {

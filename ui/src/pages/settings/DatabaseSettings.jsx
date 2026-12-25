@@ -39,6 +39,20 @@ function useDatabaseStats() {
   return { stats, loading, refresh };
 }
 
+const WIPE_ANSWER_LOST =
+  "The answer to the wipe didn't reach this page, so Neo4j may or may not have been wiped, and the wipe may still be running. The counts below are being read again. If they aren't zero in a few minutes, wiping again is safe.";
+
+/** The wipe route's answer, or null when none this page can read came back: every answer of the route's says `success`. */
+async function askToWipeNeo4j() {
+  try {
+    const res = await fetch('/api/neo4j/wipe', { method: 'POST' });
+    const data = await res.json();
+    return typeof data?.success === 'boolean' ? { ok: res.ok, data } : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function DatabaseSettings() {
   const { user } = useAuth();
   const isOwner = user?.classification === 'owner' || user?.classification === 'admin';
@@ -63,13 +77,15 @@ export default function DatabaseSettings() {
     setWipingNeo4j(true);
     setError(null);
     try {
-      const res = await fetch('/api/neo4j/wipe', { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        if (data && data.code === 'outcome-unknown') {
-          refresh();
-        }
-        throw new Error((data && data.error) || 'Failed to wipe Neo4j');
+      const answer = await askToWipeNeo4j();
+      if (!answer) {
+        refresh();
+        throw new Error(WIPE_ANSWER_LOST);
+      }
+      const { ok, data } = answer;
+      if (!ok || !data.success) {
+        if (data.code === 'outcome-unknown') refresh();
+        throw new Error(data.error || 'Failed to wipe Neo4j');
       }
       flash(
         typeof data.deleted === 'number'
