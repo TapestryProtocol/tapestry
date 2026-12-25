@@ -1223,6 +1223,10 @@ paths:
                 json:
                   type: object
       responses:
+        '400':
+          description: >-
+            `concept` or `name` is missing, or the slug in `json` is a list or an object; nothing was signed, published
+            or written
         '401':
           description: Not signed in
         '403':
@@ -1731,6 +1735,10 @@ paths:
                   type: boolean
                   description: Delete the b tag for this target
       responses:
+        '400':
+          description: >-
+            `uuid` or `target` is missing, or `marker` is reserved. With `code` `invalid-event`, the event would have no
+            d tag or a tag value that isn't text; nothing was signed, published or written
         '401':
           description: Not signed in
         '403':

@@ -11,6 +11,7 @@
  *   eventLandingAddress(event, pubkey?)            replaceable-event address `kind:pubkey:d-tag` or null
  *   importTagUuid(eventId, i, type)                the uuid an imported event's tag node gets at index i
  *   importEventTarget(event)                       shared target derivation & validation for event import
+ *   unsignedEventError(template)                   why the event import wouldn't take `template` once signed, or null
  *   writeLockRefusal(namedAddress, event, opts)    refusal object or null across named + landing addresses
  *   addressesLockRefusal(addresses, opts)          refusal object or null across a list of target addresses
  *   linkLockRefusal(from, to, relType, opts)       refusal object or null for a link between two addresses
@@ -138,6 +139,16 @@ function importEventTarget(event) {
     aTag,
     tagUuids,
   };
+}
+
+/**
+ * Why importEventTarget would turn away the event a route is about to sign from `template` ({ kind, tags, content }), or
+ * null. A route that imports what it signs asks this first, so an event the graph can't take is never signed or
+ * published. The id and author are the signer's to give, so any text stands in for them here.
+ */
+function unsignedEventError(template) {
+  const target = importEventTarget({ ...template, id: 'unsigned', pubkey: 'unsigned' });
+  return target.valid ? null : target.error;
 }
 
 /**
@@ -291,6 +302,7 @@ module.exports = {
   eventLandingAddress,
   importTagUuid,
   importEventTarget,
+  unsignedEventError,
   addressesLockRefusal,
   writeLockRefusal,
   linkLockRefusal,

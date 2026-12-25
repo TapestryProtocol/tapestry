@@ -32,6 +32,7 @@ A module-wide flag (such as `_internalMode` or `src/firmware/inFlight.js`) canno
      - it is the assistant's kind-5 deletion of a locked node, by the same check as `strfry/publish` (`src/lib/firmwareDeletionLock.js`);
      - the assistant's public key can't be read (`firmware-check-unavailable`), since no address can then be told to be firmware's.
    - Both routes take only events whose tag values and content are text, so the value a check reads is the value that is written. An event with an empty `d` tag is ordinary.
+   - `POST /api/normalize/set-b-tag` imports the event it signs with the same importer, so it asks for the same shape first (`unsignedEventError` in `src/lib/routeFirmwareLock.js`). A node with no `d` tag, or a tag value that isn't text, answers 400 with `invalid-event` before anything is signed, published or written.
    - `event-update` also checks the address it is asked for, and the other holders of the tag nodes it deletes.
    - The zip import checks each item before writing to strfry or Neo4j, skips locked items while importing ordinary items, and enforces the label lock in phase 2 and the link lock in phases 2 and 3. In phase 3 a tag node counts as the node that holds it, and a relationship whose slug, uuid or type isn't text is skipped. The answer lists refused items and links under `refused` and skipped relationships under `skippedRelationships`, each with its reason; a malformed item is `failed`.
 

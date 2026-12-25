@@ -25,6 +25,8 @@
  *         and a read is answered.
  *   IW7   Proposed ADR 0006 records the install mark, who sets it, replacement, the routes it names,
  *         and POST /api/neo4j/query.
+ *   IW8   POST /api/normalize/create-element: a slug in the json that isn't text or a number is refused before
+ *         anything is signed, published or written.
  */
 
 const fs = require('fs');
@@ -1235,6 +1237,26 @@ test('IW7: Proposed ADR 0006 documents the install mark, who sets it, how to rep
   callers.sort();
   assert(JSON.stringify(callers) === JSON.stringify(['src/api/normalize/index.js', 'src/firmware/install.js', 'src/lib/routeFirmwareLock.js']),
     `markInstallRequest callers changed unexpectedly: ${JSON.stringify(callers)}`);
+});
+
+test('IW8: create-element refuses a json whose slug is a list or an object before it signs, publishes or writes anything, and takes a text slug (safety on and off)', () => {
+  for (const safetyOn of [true, false]) {
+    const create = (json) => runChild({ action: 'create-element', body: { concept: 'note', name: 'Slug Sample', json } }, { safetyOn }).results;
+    for (const [label, json] of [
+      ["an object as the word's slug", { word: { slug: { a: 1 } } }],
+      ["a list as the word's slug", { word: { slug: ['a', 1] } }],
+      ["an object as the section's slug", { word: { name: 'Slug Sample' }, note: { slug: { a: 1 } } }],
+    ]) {
+      const r = create(json);
+      assert(r.res.status === 400 && r.res.body.success === false && /slug/.test(r.res.body.error) && /Nothing changed\.$/.test(r.res.body.error),
+        `create-element ${label}, safety=${safetyOn}: expected 400 with the reason; got ${r.res.status} ${JSON.stringify(r.res.body)}`);
+      assert(r.publishedDelta === 0 && r.writesDelta === 0,
+        `create-element ${label}, safety=${safetyOn}: nothing published or written; got published=${r.publishedDelta} writes=${r.writesDelta}`);
+    }
+    const text = create({ word: { slug: 'slug-sample' } });
+    assert(text.res.status === 200 && text.res.body.success === true && text.publishedDelta === 1,
+      `create-element text slug, safety=${safetyOn}: expected the element; got ${text.res.status} ${JSON.stringify(text.res.body)}`);
+  }
 });
 
 async function run() {
