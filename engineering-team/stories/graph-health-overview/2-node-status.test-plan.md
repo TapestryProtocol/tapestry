@@ -97,3 +97,5 @@ operations: the catalog's counts: 14 passed, 1 failed
 | `check-validation`, every word | 6.6 s in 33 requests | 2.9 s in 6 requests |
 
 Missing tapestryKeys are now counted through the index, as said above. Nodes without the label TapestryNode are looked at one by one, and neither instance has any.
+
+**Added at Implementation, 2026-12-24:** SW48, in `test/operations/graph/loops-sweep.test.js`. The first full run, on `7ee60d08`, failed on SW24 alone (14672 passed, 1 failed; gate record `20261224T231935Z-1884-0441`): each file that walks a class thread must be on the sweep's list, and this plan had left the new one out. Both operations are now listed, and SW48 calls them over a graph whose sets loop. The product code did not change.
