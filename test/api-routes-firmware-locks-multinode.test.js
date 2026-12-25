@@ -1063,6 +1063,7 @@ test('MN7: prune-superset-edges judges a link to an element on paths that use no
     { label: 'a ring of three', links: [has('sup', 'a'), has('a', 'b'), has('b', 'sup'), has('sup', 'x')], left: ['a has b', 'b has sup', 'sup has a'] },
     { label: 'a set the superset holds in both ways', links: [has('sup', 'a'), over('sup', 'a')], left: ['sup has a', 'sup over a'] },
     { label: 'a set in both ways, with a ring back to it', links: [has('sup', 'a'), over('sup', 'a'), has('a', 'sup')], left: ['a has sup', 'sup over a'] },
+    { label: 'a set in both ways, whose other link leads to an element', links: [has('sup', 'a'), over('sup', 'a'), has('a', 'sup'), has('sup', 'x'), has('a', 'x')], left: ['a has sup', 'a has x', 'sup over a'] },
     { label: 'another way through a set', links: [has('sup', 'x'), over('sup', 'a'), has('a', 'x')], left: ['a has x', 'sup over a'] },
     { label: 'another way through a node without an address', links: [has('sup', 'x'), over('sup', 'bare'), has('bare', 'x')], left: ['bare has x', 'sup over bare'] },
     { label: 'no other way', links: [has('sup', 'x'), over('sup', 'a')], left: ['sup has x', 'sup over a'] },
@@ -1134,6 +1135,9 @@ test('MN8: generate-property-tree checks every node whose links it takes away, w
     assert(locked.res.status === 409 && locked.res.body.code === 'firmware-node' && locked.writesDelta === 0 && locked.publishedDelta === 0, `under ${label}: a locked property is refused, zero writes; got ${JSON.stringify(locked.res)} after ${locked.writesDelta} writes`);
     assert(nodesThatLostLinks(locked).length === 0, `under ${label}: every link of a locked property stays; got ${JSON.stringify(locked.links)}`);
   }
+  // A property under another property that doesn't lead to the root keeps its links.
+  const [apart] = runChild({ batch: [gemTree({ top: NODE.property, below: NODE.property }, [['below', 'top'], ['properties', 'below']])] }).outs;
+  assert(apart.res.status === 200 && nodesThatLostLinks(apart).length === 0, `a property outside the tree keeps its links; got ${JSON.stringify(apart.links)}`);
 
   // Random trees of properties and list items: lock each node in turn, and the call is refused exactly for the nodes
   // that lose a link when nothing is locked.
