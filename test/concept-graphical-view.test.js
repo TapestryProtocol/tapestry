@@ -172,7 +172,7 @@ test('CGV-U3 (AC-5, AC-7): each node is a toggle button named by its name and it
     assert(nodeNamed(p, 'Rover').props['aria-pressed'] === false && p.opened[p.opened.length - 1] === null, 'closed');
     await press(p.env, nodeNamed(p, 'good dogs'));
     const s = p.opened[p.opened.length - 1];
-    assert(s.kind === 'set' && s.conceptKey === DOG && s.row.elementsDirect === 60, `the set's preview has its counts; ${show(s)}`);
+    assert(s.kind === 'set' && s.conceptKey === DOG && s.row.elements === 60 && s.row.setsInside === 0, `the set's preview has its counts; ${show(s)}`);
     await press(p.env, nodeNamed(p, 'dog, '));
     assert(p.opened[p.opened.length - 1].kind === 'concept', 'the header opens a concept\'s preview');
     await press(p.env, nodeNamed(p, 'breed'));

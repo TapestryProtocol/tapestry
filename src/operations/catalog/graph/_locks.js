@@ -22,7 +22,8 @@
  *   lockReasons(read, { concept, set, held })  a page's reasons, from statements whose number doesn't depend on the
  *                                         page → { reasons, addRefused }; for the installed-firmware record, uses
  *                                         FS.installedRecordCode(..., { locked }) and lets node-has-a-concept's
- *                                         last-concept fire first on removeRefused when the guard runs
+ *                                         last-concept fire first on removeRefused when the guard runs, which for a
+ *                                         set's listing is when it runs for one of the concepts reaching the set
  *
  * Loading it opens nothing.
  */
@@ -206,7 +207,9 @@ async function lockReasons(read, { concept = null, set = null, held = new Map() 
         const perConcept = listed.map((l) => conceptRemoveRefusal({ oKey: keyOfListed(l), uuid: l.concept.uuid, nodeIsHeader: isHeader })
           || (s.tapestryKey !== l.superset && S.kindOf(setNode) === 'other' ? X.NOT_A_SET.code : null));
         if (recCode) {
-          const guardRuns = !stays.length && perConcept.length > 0 && perConcept.every((c) => !c);
+          // The guard judges a take-out from a concept that doesn't refuse the call itself. A set's listing names no
+          // concept, so one such concept is enough: a concept's own refusal counts only when each concept gives it.
+          const guardRuns = !stays.length && perConcept.some((c) => !c);
           removeRefused = guardRuns ? 'last-concept' : recCode;
         } else {
           const one = perConcept.length && perConcept.every((c) => c && c === perConcept[0]) ? perConcept[0] : null;

@@ -344,10 +344,41 @@ export function isDeclaredRefusal(op, status, json) {
   return op.refusals.some((r) => r && r.status === status && r.code === code);
 }
 
+const CODELESS_READ_ACCESS_REFUSALS = Object.freeze({
+  401: {
+    code: 'sign-in-required',
+    messageFor: (opLabel) => `Read '${opLabel}' was refused because sign-in is required.`,
+  },
+  403: {
+    code: 'not-allowed',
+    messageFor: (opLabel) => `Read '${opLabel}' was refused because this account is not allowed to run it.`,
+  },
+});
+
+/**
+ * When a read receives HTTP 401 or 403 without a `code` and the operation declares
+ * `sign-in-required` (401) or `not-allowed` (403), return `{ code, error }` with a fixed
+ * plain sentence carrying zero upstream body text; otherwise return null.
+ */
+export function codelessReadAccessRefusal(op, status, json) {
+  if (!op || op.kind !== 'read' || !Array.isArray(op.refusals)) return null;
+  const spec = CODELESS_READ_ACCESS_REFUSALS[status];
+  if (!spec) return null;
+  const hasCode = json !== null && typeof json === 'object' && !Array.isArray(json)
+    && Object.prototype.hasOwnProperty.call(json, 'code')
+    && json.code !== undefined && json.code !== null && json.code !== '';
+  if (hasCode) return null;
+  if (!op.refusals.some((r) => r && r.status === status && r.code === spec.code)) return null;
+  const opLabel = op.group && op.name ? `${op.group} ${op.name}` : 'operation';
+  return { code: spec.code, error: spec.messageFor(opLabel) };
+}
+
 /**
  * Format the instance's HTTP `{ status, json }` response as an MCP tool result (ADR 0001 Decision 8, ADR 0007).
  * Successful answers and declared refusals (matching both HTTP status and code, excluding 500 `failed`)
- * come back as compact JSON text; any undeclared error returns one plain sentence and sends details to `onError`.
+ * come back as compact JSON text. A read answered 401 or 403 without a `code` (when the operation declares
+ * `sign-in-required` or `not-allowed`) returns that code with a fixed plain sentence and zero body text;
+ * any other undeclared error returns `failed` with one plain sentence. In both cases details go to `onError`.
  */
 export function formatOperationResult(op, response, { onError } = {}) {
   const { status, json } = response;
@@ -370,8 +401,13 @@ export function formatOperationResult(op, response, { onError } = {}) {
   } catch {
     detail = String(json).slice(0, 300);
   }
+  const codeless = codelessReadAccessRefusal(op, status, json);
   if (typeof onError === 'function') {
-    onError(new Error(`${kindLabel} '${opLabel}' received undeclared HTTP ${status}: ${detail}`));
+    const tag = codeless ? `HTTP ${status} without code (${codeless.code})` : `undeclared HTTP ${status}`;
+    onError(new Error(`${kindLabel} '${opLabel}' received ${tag}: ${detail}`));
+  }
+  if (codeless) {
+    return formatToolError(codeless.code, codeless.error);
   }
   const plainLead = op && op.kind === 'read' ? `Read '${opLabel}'` : `Operation '${opLabel}'`;
   return formatToolError(
