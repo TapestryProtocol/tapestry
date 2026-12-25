@@ -390,8 +390,35 @@ function parse(q) {
   return { clauses, types, untyped };
 }
 
+const PARSE_CACHE = new Map();
+function parseCached(q) {
+  let plan = PARSE_CACHE.get(q);
+  if (!plan) {
+    plan = parse(q);
+    if (PARSE_CACHE.size >= 500) PARSE_CACHE.clear();
+    PARSE_CACHE.set(q, plan);
+  }
+  return plan;
+}
+
+const INDEX_CACHE = new WeakMap();
 // ── evaluation, with Cypher's three-valued logic ──
 function context(state, params, q) {
+  if (state && state._frozenForRead) {
+    let idx = INDEX_CACHE.get(state);
+    if (!idx) {
+      const nodes = state.nodes || [];
+      const rels = state.rels || [];
+      const byEid = new Map(nodes.map((n) => [n.eid, n]));
+      const out = new Map(), inc = new Map(), byProp = { tapestryKey: new Map(), uuid: new Map() };
+      const push = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
+      for (const r of rels) { push(out, r.from, r); push(inc, r.to, r); }
+      for (const n of nodes) for (const k of Object.keys(byProp)) if (typeof n.props[k] === 'string') push(byProp[k], n.props[k], n);
+      idx = { nodes, byEid, out, inc, byProp, byLabelProp: new Map(), isNode: new Set(nodes), isRel: new Set(rels) };
+      INDEX_CACHE.set(state, idx);
+    }
+    return { ...idx, params: params || {}, q, state };
+  }
   const nodes = state.nodes || [];
   const rels = state.rels || [];
   const byEid = new Map(nodes.map((n) => [n.eid, n]));
@@ -672,8 +699,30 @@ function* steps(node, rp, used, ctx) {
   }
   yield* dfs(node, []);
 }
+function whereKeyList(where, v, env, ctx) {
+  if (!where || !v) return null;
+  if (where.k === 'in' && where.l && where.l.k === 'prop' && where.l.v === v
+    && ctx.byProp[where.l.p]) {
+    const list = evaluate(where.r, env, ctx);
+    if (!Array.isArray(list)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const item of list) {
+      if (typeof item !== 'string') continue;
+      for (const n of (ctx.byProp[where.l.p].get(item) || [])) {
+        if (!seen.has(n)) { seen.add(n); out.push(n); }
+      }
+    }
+    return out;
+  }
+  if (where.k === 'and') {
+    return whereKeyList(where.l, v, env, ctx) || whereKeyList(where.r, v, env, ctx);
+  }
+  return null;
+}
+
 /** Every way the clause's paths match, extending env; a relationship isn't matched twice in one clause. */
-function matchPaths(paths, env, ctx) {
+function matchPaths(paths, env, ctx, where = null) {
   const out = [];
   const walkPath = (pi, e, used) => {
     if (pi === paths.length) { out.push(e); return; }
@@ -696,8 +745,12 @@ function matchPaths(paths, env, ctx) {
         hop(i + 1, m, next, new Set([...usedHere, ...rs]));
       }
     };
-    for (const n of candidates(path.nodes[0], e, ctx)) {
-      const start = bindNode(path.nodes[0], n, e);
+    const startNode = path.nodes[0];
+    const startPool = (!(startNode.v && startNode.v in e) && startNode.map.length === 0 && where)
+      ? (whereKeyList(where, startNode.v, e, ctx) || candidates(startNode, e, ctx))
+      : candidates(startNode, e, ctx);
+    for (const n of startPool) {
+      const start = bindNode(startNode, n, e);
       if (start) hop(0, n, start, used);
     }
   };
@@ -726,7 +779,7 @@ function toJs(x, ctx) {
  */
 function runPathQuery(state, cypher, params = {}, { types } = {}) {
   const q = String(cypher);
-  const plan = parse(q);
+  const plan = parseCached(q);
   if (types !== null) {
     if (plan.untyped) throw cantRun('a relationship with no type', q);
     const allowed = new Set(types || []);
@@ -749,7 +802,7 @@ function runPathQuery(state, cypher, params = {}, { types } = {}) {
     } else if (c.k === 'match') {
       const next = [];
       for (const env of rows) {
-        const found = matchPaths(c.paths, env, ctx).filter((e) => !c.where || evaluate(c.where, e, ctx) === true);
+        const found = matchPaths(c.paths, env, ctx, c.where).filter((e) => !c.where || evaluate(c.where, e, ctx) === true);
         if (found.length) next.push(...found);
         else if (c.optional) {
           const nulls = { ...env };

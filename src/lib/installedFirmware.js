@@ -116,13 +116,14 @@ const addressOf = (ta, slug) => `${KERNEL.headerKind}:${ta}:${slug}`;
 
 // ── the snapshot ──
 
-const NO_LIST = Object.freeze({ source: null, version: null, at: null, nodes: Object.freeze([]), relationships: Object.freeze([]) });
+const NO_LIST = Object.freeze({ source: null, version: null, at: null, nodes: Object.freeze([]), named: Object.freeze([]), relationships: Object.freeze([]) });
 const NO_NODES = new Set();
 
 /** A snapshot from relationship types by slug, a list and problems; its lookups made once. */
 function snapshotOf({ types, list = NO_LIST, problems = [], at = null, generation = 0, rules = [] }) {
   const aliases = new Map();
   for (const [slug, data] of types) aliases.set(slug, data.relationshipType.alias);
+  const namedList = Array.isArray(list.named) && list.named.length ? list.named : list.nodes;
   return {
     at, generation,
     types,
@@ -130,6 +131,7 @@ function snapshotOf({ types, list = NO_LIST, problems = [], at = null, generatio
     byAlias: new Set(aliases.values()),
     list,
     listed: list.nodes.length ? new Set(list.nodes) : NO_NODES,
+    named: namedList.length ? new Set(namedList) : NO_NODES,
     problems: deepFreeze(problems.map((p) => ({ ...p }))),
     rules: deepFreeze(rules),
   };
@@ -226,13 +228,15 @@ function listOf(row, address) {
   if (!isObject(fw)) return {};
   const references = new Set(Array.isArray(fw.references) ? fw.references : []);
   const g = isObject(j.value.graph) ? j.value.graph : {};
-  const nodes = (Array.isArray(g.nodes) ? g.nodes : []).map((n) => (isObject(n) ? n.slug : null)).filter((s) => typeof s === 'string' && !references.has(s));
+  const rawNodes = (Array.isArray(g.nodes) ? g.nodes : []).map((n) => (isObject(n) ? n.slug : null)).filter((s) => typeof s === 'string');
+  const nodes = rawNodes.filter((s) => !references.has(s));
+  const named = [...new Set([...rawNodes, ...references])];
   const slugOf = (x) => (isObject(x) && typeof x.slug === 'string' ? x.slug : null);
   const relationships = (Array.isArray(g.relationships) ? g.relationships : []).filter(isObject)
     .map((r) => ({ from: slugOf(r.nodeFrom), type: slugOf(r.relationshipType), to: slugOf(r.nodeTo) }))
     .filter((r) => r.from && r.type && r.to);
   const kept = keptOf(fw, slugOf);
-  return { list: deepFreeze({ source: 'seed-firmware', version: fw.version || null, at: fw.at || null, nodes: [...new Set(nodes)], relationships, kept }) };
+  return { list: deepFreeze({ source: 'seed-firmware', version: fw.version || null, at: fw.at || null, nodes: [...new Set(nodes)], named, relationships, kept }) };
 }
 
 /**
@@ -468,7 +472,7 @@ function graphRules() {
 //                                    'unread': nothing loaded in this process yet
 //   isFirmwareConcept(address)       a firmware concept's header: one the list names; under the assistant, with no list
 //                                    or unread; a kernel concept's, with none
-//   isFirmwareNode(address)          a node firmware made: one the list names; any of the assistant's, unlisted or unread
+//   isFirmwareNode(address)          a node the installed-firmware list names (any author); any of the assistant's, unlisted or unread
 //   madeRelationship(type, from, to) a relationship firmware made, from graph.relationships or keptRelationships; with
 //                                    no list or unread, any between two of the assistant's nodes
 //   madeReference(from, to)          a link firmware made from a concept's superset to a curator's superset, for a
@@ -554,10 +558,11 @@ function isFirmwareConcept(address) {
 }
 
 function isFirmwareNode(address) {
+  if (typeof address !== 'string' || !address) return false;
+  const state = firmwareState();
+  if (state === 'listed') return current().named.has(address);
   const ta = assistant();
   if (!assistantD(address, ta)) return false;
-  const state = firmwareState();
-  if (state === 'listed') return current().listed.has(address);
   if (underAssistant(state)) return true;
   return isFirmwareConcept(address);
 }

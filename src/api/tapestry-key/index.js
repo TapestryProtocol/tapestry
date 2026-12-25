@@ -11,6 +11,8 @@
 
 const crypto = require('crypto');
 const { runCypher, writeCypher } = require('../../lib/neo4j-driver');
+const firmware = require('../../lib/routeFirmware');
+const firmwareLock = require('../../lib/routeFirmwareLock');
 const store = require('../../lib/tapestry-store');
 const { deriveByKey, deriveAll, registeredLabels } = require('../../lib/tapestry-derive');
 const { registerAll } = require('../../lib/derivers');
@@ -183,6 +185,15 @@ async function handlePut(req, res) {
 
     if (!data || typeof data !== 'object') {
       return res.status(400).json({ success: false, error: 'Request body must include a "data" object.' });
+    }
+
+    await firmware.load();
+    const targetRows = await runCypher(`
+      MATCH (n { tapestryKey: $key })
+      RETURN n.uuid AS uuid, coalesce(n.tapestryValue, n.name) AS name
+    `, { key });
+    for (const row of targetRows) {
+      if (row && row.uuid && firmwareLock.refuseLockedNode(res, row.uuid, { name: row.name })) return;
     }
 
     // Write to LMDB

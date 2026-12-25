@@ -8,6 +8,8 @@
  */
 
 const { runCypher } = require('../../lib/neo4j-driver');
+const firmware = require('../../lib/routeFirmware');
+const firmwareLock = require('../../lib/routeFirmwareLock');
 const { regenerateJson } = require('../normalize/helpers');
 // A JSON schema's word types (ADR graph-operations-first-slice/0047 Decision 8).
 const { JSON_SCHEMA_WORD_TYPES } = require('../../lib/jsonSchemaWordTypes');
@@ -33,6 +35,15 @@ async function handleGenerateJsonSchema(req, res) {
     if (rows.length === 0) return res.json({ success: false, error: `Concept "${concept}" not found` });
     const { schemaUuid, schemaName, primaryUuid, primaryName, conceptSlug } = rows[0];
     if (!schemaUuid) return res.json({ success: false, error: `Concept "${concept}" has no JSON Schema node. Run 'tapestry normalize skeleton "${concept}"' first.` });
+    await firmware.load();
+    const schemaTagRows = await runCypher(`
+      MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[:HAS_TAG]->(t:NostrEventTag)
+      RETURN t.type AS type, t.value AS value
+      ORDER BY t.uuid
+    `, { uuid: schemaUuid });
+    const schemaKind = String(schemaUuid).startsWith('39998:') ? 39998 : 39999;
+    const schemaTags = schemaTagRows.map((t) => [t.type, t.value]);
+    if (firmwareLock.refuseLockedWrite(res, schemaUuid, { kind: schemaKind, tags: schemaTags }, { name: schemaName })) return;
 
     // Fetch all properties in the tree (at all depths) with their direct parent
     const allProps = await runCypher(`
