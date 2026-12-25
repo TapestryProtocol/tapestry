@@ -3,7 +3,8 @@ import { wordKeys } from '@tapestry/explorerNodeStatus';
 import { IN, readPageResult, useReadOne } from './readAll';
 
 /**
- * What the Health Audit's "Node Status" reads (story graph-health-overview #2; ADR graph-health-overview/0002 Decision 5):
+ * What the Health Audit's "Node Status" and "Overview" both read, so neither can say what the other doesn't (stories
+ * graph-health-overview #2 and #3; ADRs graph-health-overview/0002 Decision 5 and graph-health-overview/0003 Decision 1):
  * graph list-node-status once, then its words' keys to graph check-validation, BATCH a request and AT_ONCE requests on
  * their way. A failed request stops new ones; those on their way still land, and what arrived stays. retryWords asks for
  * the rest. A 401 or a 403 goes to the gate, and no request follows. Leaving the page starts no more.
