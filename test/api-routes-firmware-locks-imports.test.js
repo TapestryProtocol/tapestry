@@ -69,7 +69,9 @@ const REFUSED = [
   ['ordinary address with the record\'s event id', event('ord-new', [], { id: ID.record }), BOTH, 'lock'],
   ['event id ending as a firmware node\'s', event('ord-new', [], { id: `cc${ID.fwOne.slice(2)}` }), ON, 'lock'],
   ['event id ending as the record\'s', event('ord-new', [], { id: `cc${ID.record.slice(2)}` }), BOTH, 'lock'],
-  ['event id that is a tag node of the record', event(null, [], { kind: 1, id: tagNode(ID.record, 0, 'd') }), BOTH, 'lock'],
+  ['event id that is a tag node of the record', event(null, [], { kind: 1, id: 'e7'.repeat(32) }), BOTH, 'lock', { tagUuids: { [tagNode(ID.record, 0, 'd')]: 'e7'.repeat(32) } }],
+  ['second d tag naming the record', event('ord-new', [['d', 'installed-firmware']], { pubkey: TA }), BOTH, 'lock'],
+  ['second d tag naming a firmware node', event('ord-new', [['d', 'fw-one']], { pubkey: TA }), ON, 'lock'],
   // The references its tags make.
   ['b tag naming the record', event('ord-new', [['b', U.record]]), BOTH, 'lock'],
   ['b inherit tag naming the record', event('ord-new', [['b', U.record, 'inherit']]), BOTH, 'lock'],
@@ -93,6 +95,18 @@ const REFUSED = [
   ['tag with a null', event('ord-new', [['name', 'x', null]]), BOTH, 'malformed'],
   ['content that is a list', event(null, [], { kind: 7, content: ['+'] }), BOTH, 'malformed'],
   ['no d tag', event(null, [['name', 'x']]), BOTH, 'malformed'],
+  // Ids, authors and kinds that aren't in the form Nostr gives them.
+  ['id that isn\'t hex', event(null, [], { kind: 1, id: tagNode(ID.record, 0, 'd') }), BOTH, 'malformed'],
+  ['id in capitals', event('ord-new', [], { id: 'AB'.repeat(32) }), BOTH, 'malformed'],
+  ['id that is too short', event('ord-new', [], { id: 'ab'.repeat(31) }), BOTH, 'malformed'],
+  ['author that isn\'t hex', event('ord-new', [], { pubkey: "o'ther" }), BOTH, 'malformed'],
+  ['author in capitals (1)', event('ord-new', [], { pubkey: TA.toUpperCase() }), BOTH, 'malformed'],
+  ['author in capitals (2)', event('fw-one', [], { pubkey: TA.toUpperCase() }), BOTH, 'malformed'],
+  ['author in capitals (3)', event('installed-firmware', [], { pubkey: TA.toUpperCase() }), BOTH, 'malformed'],
+  ['author with a prefix', event('fw-one', [], { pubkey: `0x${TA}` }), BOTH, 'malformed'],
+  ['author in capitals (4)', event(null, [['a', U.fwOne], ['e', ID.record]], { kind: 5, pubkey: TA.toUpperCase() }), BOTH, 'malformed'],
+  ['kind over the highest', event('fw-one', [], { kind: 39999 + 65536, pubkey: TA }), BOTH, 'malformed'],
+  ['kind under zero', event(null, [], { kind: -1 }), BOTH, 'malformed'],
 ];
 
 test('IM1: an event refused for its address, id, tags or references is refused by the zip import and by event-update, and the graph stays as it was', () => {
@@ -130,7 +144,8 @@ const TAKEN = [
   ['e tag naming a firmware node\'s event id', event('ord-new', [['e', ID.fwOne]]), [['REFERENCES', U.fwOne]]],
   ['b tag naming a firmware node', event('ord-new', [['b', U.wordHeader]]), [['REFERENCES', U.wordHeader]]],
   ['b inherit tag naming an ordinary node', event('ord-new', [['b', U.ordOne, 'inherit']]), [['INHERITS_FROM', U.ordOne]]],
-  ['quotes in the id and the author', event('ord-new', [['name', "it's"]], { id: "o'ne", pubkey: "o'ther" }), []],
+  ['quotes in the d tag and a value', event("ord'new", [['name', "it's"]]), []],
+  ['two d tags naming ordinary nodes', event('ord-new', [['d', 'ord-two']], { pubkey: TA }), []],
 ];
 
 test('IM2: ordinary events go in through the zip import and event-update, with an empty d tag and with references to firmware\'s other nodes', () => {
@@ -213,6 +228,8 @@ test('IM3: a zip\'s graph relationships reach neither the installed-firmware rec
 
 // ── Deletions ────────────────────────────────────────────────────────────────────────────────────────────────────
 
+const ID_CAPITALS = 'ab'.repeat(32);
+
 test('IM4: a deletion in the assistant\'s name that names the installed-firmware record, or a firmware node while safety is on, is refused by the zip import and event-update; an ordinary one goes through', () => {
   const del = (tags, fields = {}) => event(null, tags, { kind: 5, pubkey: TA, ...fields });
   const onRelay = { id: 'f7'.repeat(32), kind: 39999, pubkey: TA, created_at: 1700000001, content: '', tags: [['d', 'fw-one']] };
@@ -231,13 +248,35 @@ test('IM4: a deletion in the assistant\'s name that names the installed-firmware
     ['another author\'s, of its own', del([['a', at(39999, 'own', OTHER)]], { pubkey: OTHER }), false, false],
     ['another author\'s, naming a firmware node', del([['a', U.fwOne]], { pubkey: OTHER }), false, false],
     ['no assistant key', del([['a', U.fwOne]]), true, true, { noAssistantKey: true }],
+    ['a request to vanish', event(null, [['relay', 'ALL_RELAYS']], { kind: 62, pubkey: TA }), true, true],
+    ['another author\'s request to vanish', event(null, [['relay', 'ALL_RELAYS']], { kind: 62 }), false, false],
+  ];
+  /** Deletions whose target isn't in the form Nostr gives it. */
+  const MALFORMED = [
+    ['e tag in capitals (1)', del([['e', ID_CAPITALS.toUpperCase()]]), { ids: { [U.fwOne]: ID_CAPITALS } }],
+    ['e tag in capitals (2)', del([['e', ID_CAPITALS.toUpperCase()]]), { ids: { [U.record]: ID_CAPITALS } }],
+    ['e tag in capitals (3)', del([['e', 'AB'.repeat(32)]])],
+    ['e tag that is an address', del([['e', U.ordOne]])],
+    ['a tag with its author in capitals', del([['a', at(39999, 'fw-one', TA.toUpperCase())]])],
+    ['a tag with a zero before its kind', del([['a', `0${U.record}`]])],
+    ['a tag with a space before its kind', del([['a', ` ${U.record}`]])],
+    ['second a tag with its author in capitals', del([['a', U.ordOne], ['a', at(39999, 'installed-firmware', TA.toUpperCase())]])],
+    ['a tag with no author', del([['a', '39999']])],
   ];
   for (const safetyOn of [true, false]) {
     const cases = DELETIONS.flatMap(([name, ev, , , more = {}]) => [
       zip(`zip: ${name}`, ev, more),
       ...(more.relayFails ? [] : [update(`event-update: ${name}`, ev, { ...more, relay: [ev, ...(more.relay || [])] })]),
     ]);
-    const got = F.runCases(cases, { safetyOn });
+    const got = F.runCases([...cases, ...MALFORMED.flatMap(([name, ev, more = {}]) => [
+      zip(`zip: ${name}`, ev, more), update(`event-update: ${name}`, ev, more), { name: `publish: ${name}`, run: 'publish', event: ev, ...more },
+    ])], { safetyOn });
+    for (const [name] of MALFORMED) {
+      const [z, u, p] = ['zip', 'event-update', 'publish'].map((route) => got[`${route}: ${name}`]);
+      assert(z.published === 0 && z.graph.same && z.body.results[0].status === 'failed' && z.body.results[0].reason && z.body.refusedCount === 0, `zip: ${name}, safety=${safetyOn}: failed and not published; got published=${z.published} ${show(z.body)}`);
+      assert(u.status === 400 && u.body.code === 'invalid-event' && u.graph.same, `event-update: ${name}, safety=${safetyOn}: 400, graph unchanged; got ${u.status} ${show(u.body)}`);
+      assert(p.status === 400 && p.signed === 0 && p.published === 0, `publish: ${name}, safety=${safetyOn}: 400, nothing signed or published; got ${p.status} signed=${p.signed} published=${p.published} ${show(p.body)}`);
+    }
     for (const [name, , on, off, more = {}] of DELETIONS) {
       const refused = safetyOn ? on : off;
       const z = got[`zip: ${name}`];
@@ -295,12 +334,13 @@ test('IM6: strfry/publish finds the target of a deletion by event id through the
       del('the relay alone answers', relay[2].id, { graphIdReadFails: true }),
       { name: 'target not text', run: 'publish', event: { kind: 5, content: '', tags: [['a', [U.fwOne]]] } },
       { name: 'target empty', run: 'publish', event: { kind: 5, content: '', tags: [['e', '']] } },
+      { name: 'request to vanish', run: 'publish', event: { kind: 62, content: '', tags: [['relay', 'ALL_RELAYS']] } },
     ], { safetyOn });
-    const refused = { firmware: safetyOn, record: true, 'nothing answers': true };
+    const refused = { firmware: safetyOn, record: true, 'nothing answers': true, 'request to vanish': true };
     for (const [name, r] of Object.entries(got)) {
       const what = `${name}, safety=${safetyOn}: published=${r.published} ${show(r.body).slice(0, 300)}`;
       if (name.startsWith('target ')) assert(r.status === 400 && r.published === 0, `malformed and not published: ${what}`);
-      else if (refused[name]) assert(r.status === 409 && r.published === 0, `refused and not published: ${what}`);
+      else if (refused[name]) assert(r.status === 409 && r.published === 0 && r.signed === 0, `refused, nothing signed or published: ${what}`);
       else assert(r.status === 200 && r.published === 1, `published: ${what}`);
     }
     assert(got['nothing answers'].body.code === 'firmware-check-unavailable', `the refusal says the check couldn't be made; got ${show(got['nothing answers'].body)}`);

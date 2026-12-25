@@ -1,6 +1,6 @@
 'use strict';
 /**
- * The zip import, event-update and publish handlers, run over an in-memory graph and a stand-in relay, for
+ * The zip import, event-update, publish and set-b-tag handlers, run over an in-memory graph and a stand-in relay, for
  * test/api-routes-firmware-locks-imports.test.js (ADR firmware-safety-switch/0006).
  *
  * As a module it gives the fixture's keys and addresses, and runCases(cases, { safetyOn }), which runs the cases in one
@@ -11,6 +11,7 @@
  *   { name, run: 'zip', items: [{ slug, event, word }] }     POST /api/io/imports/upload, then .../execute of every slug
  *   { name, run: 'event-update', uuid }                      POST /api/neo4j/event-update
  *   { name, run: 'publish', event, signAs }                  POST /api/strfry/publish
+ *   { name, run: 'set-b-tag', body }                         POST /api/normalize/set-b-tag
  * and, for any of them:
  *   relay          the events the relay holds; its #d filter matches any d tag, as a relay's tag filter does
  *   ids            { <address>: <event id> }: the event id a node of the graph holds
@@ -21,10 +22,16 @@
  *   noAssistantKey    true: the assistant's public key can't be read
  *   relayAnswersAny   true: the relay answers its events for any filter
  *   nodeReadFailsFor  an event id: the graph's read of the nodes at that event's address or id fails
+ *   extraTags         { <address>: [tags] }: tags a node of the graph holds beside its own
+ *   tagUuids          { <tag node's address>: <address> }: another address for a tag node of the graph
+ *   readFailsNaming   an address: the graph's read of the tag nodes of a list that holds it fails
+ *   linkWriteFails    a relationship type: the graph's write of a link of that type fails
+ *   conceptReadFails  true: the graph's read of its concepts fails
  *   relayFails, graphIdReadFails   true: the relay's scan, or the graph's read by event id, fails
  *
  * Its result compares the whole graph before and after, node by node and link by link: `same`, and what changed at the
- * installed-firmware record and at firmware's nodes, a node's tag nodes counting as the node's own.
+ * installed-firmware record and at firmware's nodes, a node's tag nodes counting as the node's own. `signed` and
+ * `published` count the events the handler signed and the ones the relay was given.
  */
 
 const fs = require('fs');
@@ -74,9 +81,9 @@ function buildGraph(spec) {
     const eid = state.nextEid++;
     eids[name] = eid;
     state.nodes.push({ eid, labels: [...labels, 'TapestryNode'], props: { uuid, id, aTag: uuid, kind: Number(kind), pubkey, name, created_at: 1700000000, tapestryKey: `key-${name}`, ...extra } });
-    tags.forEach((t, i) => {
+    [...tags, ...((spec.extraTags && spec.extraTags[uuid]) || [])].forEach((t, i) => {
       const tag = state.nextEid++;
-      state.nodes.push({ eid: tag, labels: ['NostrEventTag', 'TapestryNode'], props: { uuid: tagNode(id, i, t[0]), type: t[0], value: t[1], tapestryKey: `key-${name}-tag-${i}` } });
+      state.nodes.push({ eid: tag, labels: ['NostrEventTag', 'TapestryNode'], props: { uuid: (spec.tagUuids && spec.tagUuids[tagNode(id, i, t[0])]) || tagNode(id, i, t[0]), type: t[0], value: t[1], ...(t[2] ? { value1: t[2] } : {}), tapestryKey: `key-${name}-tag-${i}` } });
       link('HAS_TAG', eid, tag);
     });
   };
@@ -171,12 +178,17 @@ async function child() {
   let spec = {};
   let relay = [];
   let published = [];
+  let signed = 0;
+  stub('node_modules/nostr-tools', { ...nt, finalizeEvent: (...args) => { signed += 1; return nt.finalizeEvent(...args); } });
   const read = async (q, p = {}) => {
+    if (spec.readFailsNaming && p && Array.isArray(p.uuids) && p.uuids.includes(spec.readFailsNaming)) throw new Error('the graph did not answer');
+    if (spec.conceptReadFails && /nodeLabelRequired|supersetUuid/.test(q)) throw new Error('the graph did not answer');
     if (spec.graphIdReadFails && /n\.id IN/.test(q)) throw new Error('the graph did not answer');
     if (spec.nodeReadFailsFor && p && p.id === spec.nodeReadFailsFor) throw new Error('the graph did not answer');
     return E.run(state, q, p || {}, { write: false }).rows;
   };
   const writeStatements = async (stmts) => {
+    if (spec.linkWriteFails && stmts.some((s) => s.cypher.includes(`[:${spec.linkWriteFails}]->`))) throw new Error('the graph did not answer');
     const next = JSON.parse(JSON.stringify(state)); // one transaction: all of the statements land, or none
     const out = stmts.map((s) => E.run(next, s.cypher, s.params || {}, { write: true }).rows);
     state = next;
@@ -217,6 +229,9 @@ async function child() {
   require(path.join(ROOT, 'src/api/io')).registerIORoutes(app);
   const { handleEventUpdate } = require(path.join(ROOT, 'src/api/neo4j/eventSync'));
   const { handlePublishEvent } = require(path.join(ROOT, 'src/api/strfry/commands/publishEvent'));
+  const normalize = {};
+  await require(path.join(ROOT, 'src/api/normalize')).registerNormalizeRoutes({ use: () => {}, get: () => {}, post: (p, ...h) => { normalize[p] = h[h.length - 1]; }, put: () => {}, delete: () => {} });
+  const routeFirmware = require(path.join(ROOT, 'src/lib/routeFirmware'));
   const reader = require(path.join(ROOT, 'src/lib/installedFirmware'));
   const AdmZip = require(path.join(ROOT, 'node_modules/adm-zip'));
   const call = (handler, req) => new Promise((resolve, reject) => {
@@ -234,6 +249,7 @@ async function child() {
     state = buildGraph(c);
     relay = c.relay || [];
     published = [];
+    signed = 0;
     reader.invalidate();
     const before = JSON.parse(JSON.stringify(state));
     let answer;
@@ -248,10 +264,13 @@ async function child() {
       answer = await call(routes['/api/io/imports/:tempId/execute'], { params: { tempId: up.body.tempId }, body: { slugs: c.items.map((it) => it.slug) } });
     } else if (c.run === 'event-update') {
       answer = await call(handleEventUpdate, { body: { uuid: c.uuid } });
+    } else if (c.run === 'set-b-tag') {
+      await new Promise((next) => { routeFirmware.loadFirst({}, {}, next); });
+      answer = await call(normalize['/api/normalize/set-b-tag'], { body: c.body });
     } else {
       answer = await call(handlePublishEvent, { body: { event: c.event, signAs: c.signAs || 'assistant' } });
     }
-    results[c.name] = { ...answer, published: published.length, graph: compare(before, state) };
+    results[c.name] = { ...answer, published: published.length, signed, graph: compare(before, state) };
   }
   await new Promise((resolve) => say(`@@RESULT@@${JSON.stringify(results)}`, resolve));
   process.exit(0);

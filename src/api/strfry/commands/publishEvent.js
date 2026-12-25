@@ -14,7 +14,7 @@ const { EDIT_ASSISTANT_PROFILE_PAGE } = require('../../../utils/assistantPages')
 const { answerFailure } = require('../../../lib/answer-failure');
 const firmware = require('../../../lib/routeFirmware');
 const firmwareLock = require('../../../lib/routeFirmwareLock');
-const { DELETION_KIND, deletionLockRefusal } = require('../../../lib/firmwareDeletionLock');
+const { asksDeletion, deletionLockRefusal } = require('../../../lib/firmwareDeletionLock');
 
 const ASSISTANT_PROFILE_REFUSAL =
   `This endpoint does not sign kind 0 profiles. An assistant's profile is published only on ${EDIT_ASSISTANT_PROFILE_PAGE}.`;
@@ -52,9 +52,9 @@ function scanStrfryByIds(ids) {
   });
 }
 
-/** Answers a deletion the firmware lock refuses, before it is signed or published; true when it did. */
-async function refuseKind5FirmwareDeletion(res, ev, req) {
-  if (!ev || Number(ev.kind) !== DELETION_KIND || firmwareLock.isInstallRequest(req)) return false;
+/** Answers a deletion or request to vanish the firmware lock refuses, before it is signed or published; true when it did. */
+async function refuseFirmwareDeletion(res, ev, req) {
+  if (!asksDeletion(ev) || firmwareLock.isInstallRequest(req)) return false;
   await firmware.load();
   const refusal = await deletionLockRefusal(ev, {
     read: (cypher, params) => require('../../../lib/neo4j-driver').runCypher(cypher, params, { timeout: 15000 }),
@@ -112,7 +112,7 @@ async function handlePublishEvent(req, res) {
         await firmware.load();
         if (firmwareLock.refuseLockedWrite(res, null, template, { req, pubkey: taPubkey })) return;
       }
-      if (await refuseKind5FirmwareDeletion(res, template, req)) return;
+      if (await refuseFirmwareDeletion(res, template, req)) return;
 
       signedEvent = nt.finalizeEvent(template, privBytes);
       
@@ -142,7 +142,7 @@ async function handlePublishEvent(req, res) {
             await firmware.load();
             if (firmwareLock.refuseLockedWrite(res, null, signedEvent, { req, pubkey: taPub })) return;
           }
-          if (await refuseKind5FirmwareDeletion(res, signedEvent, req)) return;
+          if (await refuseFirmwareDeletion(res, signedEvent, req)) return;
         }
       }
     } else {
