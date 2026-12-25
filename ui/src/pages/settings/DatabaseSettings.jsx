@@ -63,15 +63,19 @@ export default function DatabaseSettings() {
     setWipingNeo4j(true);
     setError(null);
     try {
-      // Delete all nodes and relationships
-      const res = await fetch('/api/neo4j/query', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cypher: 'MATCH (n) DETACH DELETE n' }),
-      });
+      const res = await fetch('/api/neo4j/wipe', { method: 'POST' });
       const data = await res.json();
-      if (!data.success) throw new Error(data.error || 'Failed to wipe Neo4j');
-      flash('Neo4j database wiped successfully.');
+      if (!res.ok || !data.success) {
+        if (data && data.code === 'outcome-unknown') {
+          refresh();
+        }
+        throw new Error((data && data.error) || 'Failed to wipe Neo4j');
+      }
+      flash(
+        typeof data.deleted === 'number'
+          ? `Neo4j database wiped. ${data.deleted} nodes removed.`
+          : 'Neo4j database wiped successfully.',
+      );
       setConfirmNeo4j(false);
       refresh();
     } catch (e) {
@@ -198,7 +202,7 @@ export default function DatabaseSettings() {
           These actions are <strong>irreversible</strong>. All data will be permanently deleted.
         </p>
 
-        {/* Wipe Neo4j — owner-only: write Cypher (DETACH DELETE) 403s for non-owners */}
+        {/* Wipe Neo4j — owner-only: POST /api/neo4j/wipe 403s for non-owners */}
         {isOwner && (
         <div className="settings-group" style={{ padding: '0.75rem 1rem', marginBottom: '0.75rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>

@@ -489,14 +489,15 @@ test('ST33 [Amendment 3, item 8; review round 1, N7; round 2, R2-N3]: the tripwi
   const PINNED = [
     // Updated for story graph-operations-first-slice #47 (pass 1a passes each header file's word.wordTypes; ADR 0047 Decision 9), once target.js followed it.
     // Updated for story graph-operations-first-slice #51 (pass 1b looks elements up with element-sync.js's elementsNamed, which finds what install's own did; ADR 0051 Amendment 1). target.js builds from the files and looks nothing up, so it doesn't change.
-    [INSTALL, 'pass1_bootstrap', /^async function pass1_bootstrap\(/m, /^\/\/ ── Pass 2: Enrich/m, '197c302ff872d1e3b73f71b27e4994e37899f8a84409779137c41bee0e7bcd13'],
+    // Updated when install.js moved its graph writes to graph.writeTransaction and recorded refused and unconfirmed writes; target.js builds the same graph.
+    [INSTALL, 'pass1_bootstrap', /^async function pass1_bootstrap\(/m, /^\/\/ ── Pass 2: Enrich/m, '5f67875842f043869849b32e23799cfba768a3c4d75e4bd99bf164d861a86e38'],
     [INSTALL, 'pass2_enrich', /^async function pass2_enrich\(/m, /^\/\/ ── Community references/m, 'bf2a3bc6ebf2a94726dac347562142c34afb8c4f2114fc16b2ff58e4e0261b9c'],
     // Updated for story community-reference #39 (each import pruned after it, a reference the assistant curates itself
     // skipped, seededB set once the stored letter carries the b; ADR community-reference/0035 and its Amendment 1), once
     // target.js and the oracle followed it.
-    [INSTALL, 'pass_communityReferences', /^async function pass_communityReferences\(/m, /^\/\/ ── Full install/m, '11c57a1aab6c0c25e2fbe3ce20d184a366b13617ccd1f50ca7b791d98cb9f433'],
+    [INSTALL, 'pass_communityReferences', /^async function pass_communityReferences\(/m, /^\/\/ ── Full install/m, '07cbcc0e19e5398c286d77731dd5d4dbcce07f6563592192850bf38ab1af4c61'],
     [INSTALL, 'install\'s pass 3 (derive, apply enumerations, wire implicit elements, the community-reference edges)', /^ {2}\/\/ ── Pass 3: Derive \+ Apply Enumerations \+ Wire Implicit Elements ──/m,
-      /^ {2}console\.log\('\\n╔═+╗'\);\n {2}console\.log\('║ +FIRMWARE INSTALL COMPLETE/m, 'c531d428fa704c760b6014b3a6d4d49321657e288f298282e8b9d5742f3d1e29'],
+      /^ {2}console\.log\('\\n╔═+╗'\);\n {2}console\.log\('║ +FIRMWARE INSTALL COMPLETE/m, '9e28871a144bf6aaeaa7a495f16eb04116974711279155e7ef08453938192a77'],
     // Pass 3c's route, POST /api/normalize/wire-implicit-elements, which install's pass 3 calls and the oracle doesn't
     // run (review round 2, R2-N3).
     [NORMALIZE, 'handleWireImplicitElements (pass 3c)', /^async function handleWireImplicitElements\(/m, /^\/\/ ═+\n\/\/ POST \/api\/normalize\/apply-enumerations/m, '79e22c0f3575aa080961cf0e71b8560587d7a82c676f7f44f83edfbd81244c7d'],

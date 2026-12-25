@@ -3712,6 +3712,39 @@ paths:
         '409':
           description: Write query refused while firmware safety is on (`firmware-node`) unless run through `POST /api/firmware/install`
 
+  /api/neo4j/wipe:
+    post:
+      tags: [Neo4j]
+      summary: Wipe all Neo4j nodes and relationships
+      description: >-
+        Deletes every node and relationship from Neo4j in one transaction, including the installed-firmware record.
+        Takes no query and no options; request bodies are ignored. Allowed only for the owner's session or a
+        direct-local caller, never an admin (src/middleware/routeAccess.js), and only while firmware safety is off.
+        Invalidates the cached installed-firmware list afterward whether the wipe succeeds, fails, or ends unconfirmed.
+      responses:
+        '200':
+          description: Wipe succeeded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  deleted:
+                    type: integer
+        '401':
+          description: Not signed in
+        '403':
+          description: Signed in, but not the owner
+        '409':
+          description: Refused while firmware safety is on (`firmware-node`). Nothing changed.
+        '500':
+          description: >-
+            Database refusal (fixed sentence saying nothing changed; database details stay in the log), or
+            `outcome-unknown` when the commit could not be confirmed (the graph may or may not have been wiped; check
+            the database counts, and wiping again is safe).
+
   /api/neo4j/event-check:
     get:
       tags: [Neo4j]

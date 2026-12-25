@@ -587,6 +587,7 @@ Base URL: `http://localhost:8080`
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | POST | `/api/neo4j/query` | Run Cypher query. Reads are public; writes require owner/local-trusted auth (see §Auth) and meet the firmware safety lock (409 while safety is on unless called through `POST /api/firmware/install`). |
+| POST | `/api/neo4j/wipe` | Delete every Neo4j node and relationship in one transaction, ignoring any request body. Owner session or direct-local caller only (never an admin), and only while firmware safety is off (409 otherwise). Returns `{ success, deleted }`; handles database refusal and `outcome-unknown` (500) and invalidates the cached installed-firmware list. |
 | GET | `/api/neo4j/event-check?uuid=<uuid>` | Check if event exists in Neo4j |
 | POST | `/api/neo4j/event-update` | Import/update a single event in Neo4j |
 | GET | `/api/neo4j/event-uuids` | List all event UUIDs |

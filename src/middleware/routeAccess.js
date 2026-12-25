@@ -298,6 +298,7 @@ const ROUTE_ACCESS = Object.freeze({
   'POST /api/neo4j/query': allow('public',
     "The read backbone of public browsing (book negentropy-sync-access decision 3); the handler keeps write Cypher " +
     "on the owner's side (ADR 0001)."),
+  'POST /api/neo4j/wipe': OWNER_ONLY_ACTION,
   'GET /api/network-status': PUBLIC_READ,
   'GET /api/ready': PUBLIC_READ,
   'GET /api/nip05/verify': PUBLIC_READ,

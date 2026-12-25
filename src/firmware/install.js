@@ -15,7 +15,9 @@
  *   Called via POST /api/firmware/install
  *   Or directly: node src/firmware/install.js [--pass1] [--pass2] [--dry-run]
  *   (without --dry-run, running directly requires firmware safety turned off; otherwise
- *   it stops before its first write and points to POST /api/firmware/install or lifecycle seed-firmware)
+ *   it stops before its first write and points to POST /api/firmware/install or lifecycle seed-firmware.
+ *   When run directly, reads go to TAPESTRY_API_BASE and graph writes go to the Neo4j configured
+ *   in the server's settings, so both must point to the same instance)
  *
  * Prerequisites:
  *   - Tapestry server running (for API calls)
@@ -107,15 +109,52 @@ async function runCypherApi(cypher, params = {}) {
   return apiPost('/api/neo4j/query', { cypher, params });
 }
 
+const INSTALL_OUTCOME_UNKNOWN_MESSAGE =
+  'The database commit could not be confirmed, so this write may or may not have been saved. Running the firmware install again is safe.';
+
+async function writeCypherTx(cypher, params = {}) {
+  const graph = require('../operations/graph');
+  return graph.writeTransaction(async (tx) => tx.run(cypher, params));
+}
+
+function recordWriteOutcome(errors, unconfirmed, step, slug, err) {
+  const graph = require('../operations/graph');
+  if (graph.isCommitOutcomeUnknown(err)) {
+    console.log(`       ⚠️  ${step} (${slug}): ${INSTALL_OUTCOME_UNKNOWN_MESSAGE}`);
+    unconfirmed.push({
+      step,
+      slug,
+      code: graph.OUTCOME_UNKNOWN_CODE,
+      error: INSTALL_OUTCOME_UNKNOWN_MESSAGE,
+    });
+    return 'unknown';
+  }
+  console.log(`       ❌ ${step} (${slug}): ${err.message}`);
+  errors.push({ step, slug, error: err.message });
+  return 'failed';
+}
+
 /**
  * Remove what earlier installs made from an instance's own concept to itself, where the concept's community reference
  * names the instance's own header (ADR community-reference/0035 Decision 3): a REFERENCES from the header to itself,
  * derived from a b naming its own address, and an IS_A_SUPERSET_OF from the concept's superset to itself, from the
  * edge wiring.
  */
-async function removeSelfLoops(headerUuid, supersetUuid) {
-  await runCypherApi('MATCH (h:NostrEvent|TapestryNode {uuid: $header})-[r:REFERENCES]->(h) DELETE r', { header: headerUuid });
-  await runCypherApi('MATCH (s:NostrEvent|TapestryNode {uuid: $superset})-[r:IS_A_SUPERSET_OF]->(s) DELETE r', { superset: supersetUuid });
+async function removeSelfLoops(headerUuid, supersetUuid, { errors = [], unconfirmed = [], slug = headerUuid } = {}) {
+  let ok = true;
+  try {
+    await writeCypherTx('MATCH (h:NostrEvent|TapestryNode {uuid: $header})-[r:REFERENCES]->(h) DELETE r', { header: headerUuid });
+  } catch (err) {
+    recordWriteOutcome(errors, unconfirmed, 'remove-self-loop-references', slug, err);
+    ok = false;
+  }
+  try {
+    await writeCypherTx('MATCH (s:NostrEvent|TapestryNode {uuid: $superset})-[r:IS_A_SUPERSET_OF]->(s) DELETE r', { superset: supersetUuid });
+  } catch (err) {
+    recordWriteOutcome(errors, unconfirmed, 'remove-self-loop-superset', slug, err);
+    ok = false;
+  }
+  return ok;
 }
 
 /**
@@ -153,6 +192,7 @@ async function pass1_bootstrap(opts = {}) {
   const manifest = firmware.getManifest();
   const results = {};
   const errors = [];
+  const unconfirmed = [];
 
   console.log('\n╔══════════════════════════════════════════════════════════╗');
   console.log('║          FIRMWARE INSTALL — Pass 1: Bootstrap           ║');
@@ -534,7 +574,7 @@ async function pass1_bootstrap(opts = {}) {
           const childSupersetUuid = childData[0].uuid;
 
           // Create IS_A_SUPERSET_OF: parent superset → child superset
-          await runCypherApi(
+          await writeCypherTx(
             `MATCH (a:NostrEvent|TapestryNode {uuid: $from}), (b:NostrEvent|TapestryNode {uuid: $to})
              MERGE (a)-[:IS_A_SUPERSET_OF]->(b)`,
             { from: parentSupersetUuid, to: childSupersetUuid }
@@ -542,8 +582,7 @@ async function pass1_bootstrap(opts = {}) {
 
           console.log(`       ✅ Wired IS_A_SUPERSET_OF`);
         } catch (err) {
-          console.log(`       ❌ ${err.message}`);
-          errors.push({ slug: `existing-set:${childConceptSlug}`, error: err.message });
+          recordWriteOutcome(errors, unconfirmed, '1c½-existing-set', `existing-set:${childConceptSlug}`, err);
         }
       }
     }
@@ -627,15 +666,14 @@ async function pass1_bootstrap(opts = {}) {
           if (dryRun) continue;
 
           try {
-            await runCypherApi(
+            await writeCypherTx(
               `MATCH (a:NostrEvent|TapestryNode {uuid: $from}), (b:NostrEvent|TapestryNode {uuid: $to})
                MERGE (a)-[:${neoRel}]->(b)`,
               { from: fromUuid, to: toUuid }
             );
             console.log(`       ✅ Wired`);
           } catch (err) {
-            console.log(`       ❌ ${err.message}`);
-            errors.push({ slug: `${slug}:${relName}:${edge.nodeFrom}->${edge.nodeTo}`, error: err.message });
+            recordWriteOutcome(errors, unconfirmed, '1c¾-manifest-relationships', `${slug}:${relName}:${edge.nodeFrom}->${edge.nodeTo}`, err);
           }
         }
       }
@@ -684,16 +722,27 @@ async function pass1_bootstrap(opts = {}) {
     if (elemRows.length === 0) continue;
 
     // Add HAS_ELEMENT edges (unwrapped — Neo4j only, no nostr events)
-    for (const elem of elemRows) {
-      await runCypherApi(
-        `MATCH (sup:NostrEvent|TapestryNode {uuid: $supersetUuid}), (elem:NostrEvent|TapestryNode {uuid: $elemUuid})
-         MERGE (sup)-[:HAS_ELEMENT]->(elem)`,
-        { supersetUuid, elemUuid: elem.uuid }
-      );
-      hasElementCount++;
+    if (dryRun) {
+      console.log(`    (dry-run) ${name}: ${elemRows.length} elements`);
+      continue;
     }
 
-    console.log(`    📎 ${name}: ${elemRows.length} elements wired`);
+    let wiredCount = 0;
+    for (const elem of elemRows) {
+      try {
+        await writeCypherTx(
+          `MATCH (sup:NostrEvent|TapestryNode {uuid: $supersetUuid}), (elem:NostrEvent|TapestryNode {uuid: $elemUuid})
+           MERGE (sup)-[:HAS_ELEMENT]->(elem)`,
+          { supersetUuid, elemUuid: elem.uuid }
+        );
+        hasElementCount++;
+        wiredCount++;
+      } catch (err) {
+        recordWriteOutcome(errors, unconfirmed, '1d-core-has-element', `${name}:${elem.uuid}`, err);
+      }
+    }
+
+    console.log(`    📎 ${name}: ${wiredCount} elements wired`);
   }
 
   console.log(`\n  Total HAS_ELEMENT edges added: ${hasElementCount}`);
@@ -719,14 +768,24 @@ async function pass1_bootstrap(opts = {}) {
         { supersetUuid: chSupersetUuid }
       );
       const headers = allHeaders.data || [];
-      for (const h of headers) {
-        await runCypherApi(
-          `MATCH (sup:NostrEvent|TapestryNode {uuid: $supersetUuid}), (ch:NostrEvent|TapestryNode {uuid: $chUuid})
-           MERGE (sup)-[:HAS_ELEMENT]->(ch)`,
-          { supersetUuid: chSupersetUuid, chUuid: h.uuid }
-        );
+      if (dryRun) {
+        console.log(`    (dry-run) concept header: ${headers.length} elements`);
+      } else {
+        let wiredHeaders = 0;
+        for (const h of headers) {
+          try {
+            await writeCypherTx(
+              `MATCH (sup:NostrEvent|TapestryNode {uuid: $supersetUuid}), (ch:NostrEvent|TapestryNode {uuid: $chUuid})
+               MERGE (sup)-[:HAS_ELEMENT]->(ch)`,
+              { supersetUuid: chSupersetUuid, chUuid: h.uuid }
+            );
+            wiredHeaders++;
+          } catch (err) {
+            recordWriteOutcome(errors, unconfirmed, '1d½-concept-header-has-element', `concept-header:${h.uuid}`, err);
+          }
+        }
+        console.log(`    📎 concept header: ${wiredHeaders} elements wired`);
       }
-      console.log(`    📎 concept header: ${headers.length} elements wired`);
     } else {
       console.log(`    ⚠️  "concept header" concept not found or has no Superset`);
     }
@@ -787,15 +846,19 @@ async function pass1_bootstrap(opts = {}) {
         }
 
         // Create the ENUMERATES relationship with sourcePath and destinationPath
-        await runCypherApi(
-          `MATCH (sup:NostrEvent|TapestryNode {uuid: $fromUuid}), (js:NostrEvent|TapestryNode {uuid: $toUuid})
-           MERGE (sup)-[r:ENUMERATES]->(js)
-           SET r.sourcePath = $sourcePath, r.destinationPath = $destinationPath`,
-          { fromUuid: enumeratingRow.supersetUuid, toUuid: targetRow.schemaUuid, sourcePath, destinationPath }
-        );
-        console.log(`    🔗 ${enumeratingRow.conceptName} → ENUMERATES → ${targetConceptName} schema`);
-        console.log(`        source: ${sourcePath || '(slug fallback)'}, dest: ${destinationPath}`);
-        enumCount++;
+        try {
+          await writeCypherTx(
+            `MATCH (sup:NostrEvent|TapestryNode {uuid: $fromUuid}), (js:NostrEvent|TapestryNode {uuid: $toUuid})
+             MERGE (sup)-[r:ENUMERATES]->(js)
+             SET r.sourcePath = $sourcePath, r.destinationPath = $destinationPath`,
+            { fromUuid: enumeratingRow.supersetUuid, toUuid: targetRow.schemaUuid, sourcePath, destinationPath }
+          );
+          console.log(`    🔗 ${enumeratingRow.conceptName} → ENUMERATES → ${targetConceptName} schema`);
+          console.log(`        source: ${sourcePath || '(slug fallback)'}, dest: ${destinationPath}`);
+          enumCount++;
+        } catch (err) {
+          recordWriteOutcome(errors, unconfirmed, '1d¾-enumerates', `${enumeratingRow.conceptName}->${targetConceptName}`, err);
+        }
       }
     }
 
@@ -854,12 +917,16 @@ async function pass1_bootstrap(opts = {}) {
         );
         const cnt = (altPath.data || [])[0]?.cnt || 0;
         if (cnt > 0) {
-          await runCypherApi(
-            `MATCH (sup:NostrEvent|TapestryNode {uuid: $supersetUuid})-[r:${REL.CLASS_THREAD_TERMINATION}]->(elem:NostrEvent|TapestryNode {uuid: $elemUuid})
-             DELETE r`,
-            { supersetUuid, elemUuid: elem.uuid }
-          );
-          prunedHE++;
+          try {
+            await writeCypherTx(
+              `MATCH (sup:NostrEvent|TapestryNode {uuid: $supersetUuid})-[r:${REL.CLASS_THREAD_TERMINATION}]->(elem:NostrEvent|TapestryNode {uuid: $elemUuid})
+               DELETE r`,
+              { supersetUuid, elemUuid: elem.uuid }
+            );
+            prunedHE++;
+          } catch (err) {
+            recordWriteOutcome(errors, unconfirmed, '1e-prune-has-element', `${slug}:${elem.uuid}`, err);
+          }
         }
       }
 
@@ -882,12 +949,16 @@ async function pass1_bootstrap(opts = {}) {
         );
         const cnt = (altPath.data || [])[0]?.cnt || 0;
         if (cnt > 0) {
-          await runCypherApi(
-            `MATCH (sup:NostrEvent|TapestryNode {uuid: $supersetUuid})-[r:${REL.CLASS_THREAD_PROPAGATION}]->(s:NostrEvent|TapestryNode {uuid: $setUuid})
-             DELETE r`,
-            { supersetUuid, setUuid: set.uuid }
-          );
-          prunedSO++;
+          try {
+            await writeCypherTx(
+              `MATCH (sup:NostrEvent|TapestryNode {uuid: $supersetUuid})-[r:${REL.CLASS_THREAD_PROPAGATION}]->(s:NostrEvent|TapestryNode {uuid: $setUuid})
+               DELETE r`,
+              { supersetUuid, setUuid: set.uuid }
+            );
+            prunedSO++;
+          } catch (err) {
+            recordWriteOutcome(errors, unconfirmed, '1e-prune-superset-of', `${slug}:${set.uuid}`, err);
+          }
         }
       }
 
@@ -910,7 +981,7 @@ async function pass1_bootstrap(opts = {}) {
   }
 
   console.log(`\n  Pass 1 complete: ${Object.keys(results).length} concepts, ${errors.length} errors\n`);
-  return { results, errors };
+  return unconfirmed.length ? { results, errors, unconfirmed } : { results, errors };
 }
 
 // ── Pass 2: Enrich ───────────────────────────────────────────
@@ -1074,6 +1145,8 @@ async function pass_communityReferences(opts = {}) {
   const manifest = firmware.getManifest();
   const taPubkey = firmware.getTAPubkey();
   const pending = [];
+  const crErrors = [];
+  const crUnconfirmed = [];
 
   console.log('\n── Community references ──\n');
 
@@ -1100,8 +1173,16 @@ async function pass_communityReferences(opts = {}) {
         if (dryRun) {
           console.log(`  (dry-run) ${slug}: this instance curates its own reference — skipped`);
         } else {
-          await removeSelfLoops(`39998:${taPubkey}:${slug}`, `39999:${taPubkey}:${slug}-superset`);
-          console.log(`  ⏭️  ${slug}: this instance curates its own reference — skipped, its loops to itself removed`);
+          const removed = await removeSelfLoops(
+            `39998:${taPubkey}:${slug}`,
+            `39999:${taPubkey}:${slug}-superset`,
+            { errors: crErrors, unconfirmed: crUnconfirmed, slug },
+          );
+          if (removed) {
+            console.log(`  ⏭️  ${slug}: this instance curates its own reference — skipped, its loops to itself removed`);
+          } else {
+            console.log(`  ⚠️  ${slug}: this instance curates its own reference — skipped, not all loops could be confirmed removed`);
+          }
         }
         continue;
       }
@@ -1226,12 +1307,20 @@ async function pass_communityReferences(opts = {}) {
           await apiPost('/api/strfry/publish', { event: supEv });
           await executeCypher(buildImportCypher(supEv));
           await executeCypher(buildPruneCypher(supEv, { derivedEdges: true }));
-          await runCypherApi(
-            'MATCH (n:NostrEvent|TapestryNode {uuid:$uuid}) SET n:Superset',
-            { uuid: supersetUuid }
-          );
-          supersetTo = supersetUuid;
-          console.log(`  ✅ ${slug}: community Superset published + materialized + labelled :Superset`);
+          let labelled = false;
+          try {
+            await writeCypherTx(
+              'MATCH (n:NostrEvent|TapestryNode {uuid:$uuid}) SET n:Superset',
+              { uuid: supersetUuid }
+            );
+            labelled = true;
+          } catch (labelErr) {
+            recordWriteOutcome(crErrors, crUnconfirmed, 'community-superset-label', slug, labelErr);
+          }
+          if (labelled) {
+            supersetTo = supersetUuid;
+            console.log(`  ✅ ${slug}: community Superset published + materialized + labelled :Superset`);
+          }
         }
       } catch (supErr) {
         console.log(`  ⚠️  ${slug}: community Superset step failed — ${supErr.message} (graceful; REFERENCES still wired)`);
@@ -1251,7 +1340,10 @@ async function pass_communityReferences(opts = {}) {
     }
   }
 
-  return { pending };
+  const out = { pending };
+  if (crErrors.length) out.errors = crErrors;
+  if (crUnconfirmed.length) out.unconfirmed = crUnconfirmed;
+  return out;
 }
 
 // ── Full install ─────────────────────────────────────────────
@@ -1369,6 +1461,9 @@ async function runInstall(opts = {}) {
   // Both use the same presence-check + graceful try/catch pattern (a missing
   // node just wires no edge — never throws). Independent: a Header miss
   // does NOT skip the Superset wiring, and vice versa. MERGEs are idempotent.
+  const postErrors = [...((crResult && crResult.errors) || [])];
+  const postUnconfirmed = [...((crResult && crResult.unconfirmed) || [])];
+
   if (!dryRun && crResult && crResult.pending && crResult.pending.length) {
     console.log('\n── Community-reference edges (REFERENCES + IS_A_SUPERSET_OF) ──\n');
     for (const link of crResult.pending) {
@@ -1388,7 +1483,7 @@ async function runInstall(opts = {}) {
         } else if (!present) {
           console.log(`  ⏭️  ${link.slug}: community Header ${link.to} not present yet — REFERENCES deferred (graceful)`);
         } else {
-          await runCypherApi(
+          await writeCypherTx(
             `MATCH (a:NostrEvent|TapestryNode {uuid:$from}), (b:NostrEvent|TapestryNode {uuid:$to})
              MERGE (a)-[r:REFERENCES]->(b)
              SET r.source = 'firmware-community'`,
@@ -1397,7 +1492,7 @@ async function runInstall(opts = {}) {
           console.log(`  ✅ ${link.slug}: REFERENCES {source:firmware-community} → ${link.to}`);
         }
       } catch (err) {
-        console.log(`  ⚠️  ${link.slug}: REFERENCES wiring skipped — ${err.message} (graceful)`);
+        recordWriteOutcome(postErrors, postUnconfirmed, 'community-references-edge', link.slug, err);
       }
 
       // (2) Superset → IS_A_SUPERSET_OF (story #11 / ADR 0008)
@@ -1412,14 +1507,14 @@ async function runInstall(opts = {}) {
           console.log(`  ⏭️  ${link.slug}: community Superset ${link.supersetTo} not present yet — IS_A_SUPERSET_OF deferred (graceful)`);
           continue;
         }
-        await runCypherApi(
+        await writeCypherTx(
           `MATCH (a:NostrEvent|TapestryNode {uuid:$from}), (b:NostrEvent|TapestryNode {uuid:$to})
            MERGE (a)-[:IS_A_SUPERSET_OF]->(b)`,
           { from: link.supersetFrom, to: link.supersetTo }
         );
         console.log(`  ✅ ${link.slug}: IS_A_SUPERSET_OF → ${link.supersetTo}`);
       } catch (err) {
-        console.log(`  ⚠️  ${link.slug}: IS_A_SUPERSET_OF wiring skipped — ${err.message} (graceful)`);
+        recordWriteOutcome(postErrors, postUnconfirmed, 'community-superset-edge', link.slug, err);
       }
     }
   }
@@ -1440,7 +1535,14 @@ async function runInstall(opts = {}) {
 
   console.log('');
 
-  return { pass1: p1Result, pass2: p2Result, pass3: p3Result };
+  const out = { pass1: p1Result, pass2: p2Result, pass3: p3Result };
+  if (postErrors.length || postUnconfirmed.length) {
+    out.communityReferences = {
+      ...(postErrors.length ? { errors: postErrors } : {}),
+      ...(postUnconfirmed.length ? { unconfirmed: postUnconfirmed } : {}),
+    };
+  }
+  return out;
 }
 
 // ── Express handler ──────────────────────────────────────────

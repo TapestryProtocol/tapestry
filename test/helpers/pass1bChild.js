@@ -83,6 +83,12 @@ stub('src/lib/neo4j-driver.js', {
   streamCypher: unexpected('streamCypher'),
   getDriver: unexpected('a driver'),
 });
+const opsGraph = require(path.join(REPO, 'src/operations/graph'));
+opsGraph.read = async () => [];
+opsGraph.writeTransaction = async (work) => work({
+  read: async () => [],
+  run: async () => ({ rows: [], counters: {} }),
+});
 stub('src/api/normalize/helpers.js', {
   randomDTag: () => 'deadbeef',
   deriveSlug: (n) => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '-'),

@@ -907,6 +907,10 @@ const suites = [
   { file: 'firmware-install-e2e-restore.test.js' },
   // UI refusal rendering on ImportPage, DListOverview, and DatabaseSettings (ADR firmware-safety-switch/0006). Stack-free.
   { file: 'firmware-refusal-pages.test.js' },
+  // Firmware install graph writes go through graph.writeTransaction and report failures and unconfirmed commits. Stack-free.
+  { file: 'firmware-install-direct-writes.test.js' },
+  // Dedicated POST /api/neo4j/wipe route: access, firmware safety, single transaction, outcome-unknown, cache invalidation. Stack-free.
+  { file: 'neo4j-wipe-route.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so
