@@ -182,18 +182,30 @@ function indexRows(state) {
   }));
 }
 
-/** Run SHOW FULLTEXT INDEXES [YIELD …] [WHERE col = value] [RETURN …] over the state's indexes. */
+/**
+ * SHOW CONSTRAINTS's rows (story graph-health-overview #2): the state's `constraints`, each { labelsOrTypes, properties }
+ * with a type when it is no UNIQUENESS; a state with none named has the uniqueness rules cypherEngine.js enforces.
+ */
+function constraintRows(state) {
+  const held = state.constraints || require('./cypherEngine').CONSTRAINTS.map(([label, property]) => ({ labelsOrTypes: [label], properties: [property] }));
+  return held.map((x, i) => ({
+    id: i + 1, name: x.name || `constraint_${i + 1}`, type: x.type || 'UNIQUENESS', entityType: 'NODE',
+    labelsOrTypes: [...x.labelsOrTypes], properties: [...x.properties], ownedIndex: null, propertyType: null,
+  }));
+}
+
+/** Run SHOW FULLTEXT INDEXES or SHOW CONSTRAINTS, [YIELD …] [WHERE col = value] [RETURN …], over the state's own. */
 function showFulltextIndexes(state, cypher, params = {}) {
   const q = String(cypher).replace(/\s+/g, ' ').trim().replace(/;$/, '');
-  const m = /^SHOW FULLTEXT INDEXES(?: YIELD (.+?))?(?: WHERE (\w+) = (?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|\$(\w+)))?(?: RETURN (.+))?$/i.exec(q);
-  if (!m) throw new Error(`the fake graph can't run this SHOW (it runs SHOW FULLTEXT INDEXES [YIELD …] [WHERE <column> = <'text' or $param>] [RETURN …]; test/helpers/fulltextFake.js): ${q.slice(0, 300)}`);
+  const m = /^SHOW (?:FULLTEXT INDEXES|CONSTRAINTS)(?: YIELD (.+?))?(?: WHERE (\w+) = (?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|\$(\w+)))?(?: RETURN (.+))?$/i.exec(q);
+  if (!m) throw new Error(`the fake graph can't run this SHOW (it runs SHOW FULLTEXT INDEXES or SHOW CONSTRAINTS [YIELD …] [WHERE <column> = <'text' or $param>] [RETURN …]; test/helpers/fulltextFake.js): ${q.slice(0, 300)}`);
   const [, yieldList, whereCol, lit1, lit2, param, returnList] = m;
   const cols = (list) => list.split(',').map((s) => s.trim()).filter(Boolean).map((item) => {
     const am = /^(\w+)(?: AS (\w+))?$/i.exec(item);
     if (!am) throw new Error(`the fake graph's SHOW reads plain columns, with AS; it met ${item}`);
     return { col: am[1], alias: am[2] || am[1] };
   });
-  let rows = indexRows(state);
+  let rows = /^SHOW CONSTRAINTS/i.test(q) ? constraintRows(state) : indexRows(state);
   if (yieldList) {
     const ys = cols(yieldList);
     rows = rows.map((r) => Object.fromEntries(ys.map((y) => [y.alias, r[y.col] === undefined ? null : r[y.col]])));

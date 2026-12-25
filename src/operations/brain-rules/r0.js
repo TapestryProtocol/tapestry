@@ -98,4 +98,4 @@ async function canRun(read, scope) {
   return wholeGraph(scope) ? null : 'it judges the whole graph, so it runs only with scope graph';
 }
 
-module.exports = { name: NAME, scan, violations, subjectOf, canRun };
+module.exports = { name: NAME, scan, violations, subjectOf, canRun, holdsKeys };
