@@ -42,6 +42,7 @@
  *   MN13 POST /api/normalize/skeleton, create-property and generate-property-tree: each link they make is asked of the
  *        link lock before anything is signed.
  *   MN14 POST /api/normalize/add-to-set: an item's event that names the installed-firmware record isn't signed again.
+ *   MN15 json, skeleton, create-property and generate-property-tree on a concept that graph create-concept made.
  */
 
 const fs = require('fs');
@@ -492,6 +493,8 @@ function buildState(spec) {
   for (const [type, from, to] of spec.dropRels || []) state.rels = state.rels.filter((r) => !(r.type === type && r.from === at(from).eid && r.to === at(to).eid));
   for (const [type, from, to, props] of spec.addRels || []) addRel(type, at(from), at(to), props || {});
 
+  // A case may bring a graph of its own, whole.
+  if (spec.graph) Object.assign(state, spec.graph);
   return { state, byUuid, lmdb };
 }
 
@@ -664,6 +667,8 @@ async function main() {
   /** One call on the graph as it stands, and what it changed. */
   const callAndReport = async (sp) => {
     const beforePub = publishedEvents.length, beforeW = neo4jWrites;
+    const nodeCount = () => state.nodes.filter((n) => !n.labels.includes('NostrEventTag')).length;
+    const beforeNodes = nodeCount();
     const res = await callApp(sp.route, resolveBody(sp.body || {}), { asInstall: !!sp.asInstall });
     const pNode = state.nodes.find((n) => n.props.uuid === U.fwLockedProp);
     const fwPropRels = pNode ? state.rels.filter((r) => r.from === pNode.eid || r.to === pNode.eid).map((r) => r.type).sort() : [];
@@ -673,6 +678,7 @@ async function main() {
       publishedDelta: publishedEvents.length - beforePub,
       pubDTags,
       writesDelta: neo4jWrites - beforeW,
+      nodesDelta: nodeCount() - beforeNodes,
       fwPropRels,
       links: sp.showLinks ? linksOf(state, sp.showLinks) : null,
     };
@@ -1329,6 +1335,58 @@ test('MN14: add-to-set signs no event whose a, b or e tag names the installed-fi
     assertRefused(runChild(spec, { safetyOn: false }), 'firmware-record', `the ${name} tag, safety=false`);
   }
   assertDone(runChild(add([['b', at('fw-sample-set')]])), 'a b tag that names another node');
+});
+
+/**
+ * The graph after `graph create-concept` made the concept gadget on a fresh install, its nodes moved to this suite's
+ * assistant. The hash in a property node's address comes from the primary property's address, so it moves too.
+ */
+function graphWithNewConcept() {
+  const W = require('./helpers/wordPropertyFixtures');
+  const r = W.run(W.start({ label: 'mn-new-concept-' }), [W.post('make', 'create-concept', { name: 'gadget', description: 'A small useful thing.' })]);
+  r.data('make');
+  const hash = (pubkey) => require('crypto').createHash('sha256').update(`39999:${pubkey}:gadget-primary-property`).digest('hex').slice(0, 8);
+  const text = JSON.stringify(r.state()).split(hash(W.TA)).join(hash(HOST_TA_PUB)).split(W.TA).join(HOST_TA_PUB);
+  const { nodes, rels, nextEid } = JSON.parse(text);
+  const fields = ['name', 'slug', 'description'].map((f) => `${f}-${hash(HOST_TA_PUB)}`);
+  const own = nodes.filter((n) => /^3999[89]:[0-9a-f]{64}:gadget(-|$)/.test(n.props.uuid || '') || fields.some((f) => n.props.uuid === `39999:${HOST_TA_PUB}:${f}`));
+  assert(own.length === 11, `gadget has eight core nodes and three property nodes; got ${own.map((n) => n.props.uuid)}`);
+  return { graph: { nodes, rels, nextEid }, own, fields };
+}
+
+test('MN15: the older routes on a concept graph create-concept made: not found while its nodes have no event; with events, its property nodes are found and kept', () => {
+  const { graph, own, fields } = graphWithNewConcept();
+  const calls = [
+    ['generate-property-tree', { concept: 'gadget' }],
+    ['create-property', { concept: 'gadget', name: 'weight', type: 'string' }],
+    ['create-property', { concept: 'gadget', name: 'slug', type: 'string' }],
+    ['skeleton', { concept: 'gadget' }],
+    ['json', { concept: 'gadget' }],
+  ].map(([route, body]) => ({ route: `/api/normalize/${route}`, body, showLinks: ['IS_A_PROPERTY_OF', 'HAS_ELEMENT'] }));
+  const runOn = (g) => runChild({ batch: calls.map((c) => ({ ...c, graph: g })) }).outs;
+  runOn(graph).forEach((out, i) => {
+    const label = `${calls[i].route}, no event`;
+    assert(out.res.body.success === false && /not found/.test(out.res.body.error), `${label}: not found; got ${JSON.stringify(out.res)}`);
+    assert(out.publishedDelta === 0 && out.writesDelta === 0 && out.nodesDelta === 0, `${label}: nothing published or written; got ${JSON.stringify(out).slice(0, 400)}`);
+  });
+  // Each node's event has come in from a relay.
+  for (const n of own) {
+    n.labels.push('NostrEvent');
+    Object.assign(n.props, { id: require('crypto').createHash('sha256').update(n.props.uuid).digest('hex'), created_at: 1700000500 });
+  }
+  const [tree, added, again, skeleton, json] = runOn(graph);
+  const lost = (out) => out.linksBefore.filter((l) => !out.links.includes(l));
+  const made = (out) => out.links.filter((l) => !out.linksBefore.includes(l));
+  for (const [label, out] of Object.entries({ tree, added, skeleton, json })) {
+    assertDone(out, `${label}, with events`);
+    assert(lost(out).length === 0 && out.links.length >= out.linksBefore.length, `${label}: no link is taken away; got ${JSON.stringify(lost(out))}`);
+  }
+  assert(JSON.stringify(tree.res.body.properties.map((p) => p.uuid.split(':')[2]).sort()) === JSON.stringify([...fields].sort()), `generate-property-tree: the three nodes that are there; got ${JSON.stringify(tree.res.body)}`);
+  for (const [label, out] of Object.entries({ tree, skeleton, json })) {
+    assert(out.nodesDelta === 0 && out.links.length === out.linksBefore.length, `${label}: no second node and no second link; got ${out.nodesDelta} nodes, ${JSON.stringify(made(out))}`);
+  }
+  assert(added.nodesDelta === 1 && made(added).length === 2 && made(added).every((l) => l.includes('weight-')), `create-property: one new node, under the primary property and property's superset; got ${JSON.stringify(made(added))}`);
+  assert(again.res.body.success === false && /already exists/.test(again.res.body.error) && again.writesDelta === 0 && again.publishedDelta === 0, `create-property for a field that is there: refused, nothing written; got ${JSON.stringify(again.res)}`);
 });
 
 async function run() {
