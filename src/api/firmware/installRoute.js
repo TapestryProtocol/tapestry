@@ -18,7 +18,8 @@
  * A dry run or a single pass writes no list: `list` is { state: 'not-run', why }. An install that fails answers as it
  * did. When the list can't be written the route answers 500 list-not-written, holding the install's answer, since
  * firmware's own can't be told from the instance's until it is. The operations module is required on the first
- * install, not when this file loads.
+ * install, not when this file loads. When seed-firmware's commit can't be confirmed, here or with keepFirmwareEdits,
+ * the route answers 500 outcome-unknown, seed-firmware's own code, in words that say the write may or may not be saved.
  *
  * The install stops for firmware edits (story firmware-safety-switch #1, ADR firmware-safety-switch/0001 Decision 2).
  * Before it starts, the route reads the edits the older install would undo (src/operations/catalog/lifecycle/_edits.js):
@@ -95,6 +96,14 @@ function notWritten(why) {
   return `Firmware was installed, but its installed-firmware list wasn't written: ${String(why).replace(/\.$/, '')}. Until it is, firmware's own nodes can't be told from the instance's. Run ${MIGRATION}.`;
 }
 
+/** Whether seed-firmware answered that its commit can't be confirmed: what it wrote may or may not be saved. */
+const unconfirmed = (body) => body.code === 'outcome-unknown';
+const RUN_AGAIN = 'Running lifecycle seed-firmware again is safe: it leaves what is already installed as it is.';
+/** The words then, for the list after an install, and for seed-firmware run alone to keep the edits. */
+const listUnconfirmed = (words) => `Firmware was installed, but whether its installed-firmware list was written isn't known. ${words} ${RUN_AGAIN}`;
+const keptUnconfirmed = (words) => 'The graph holds firmware edits, so lifecycle seed-firmware ran alone to keep them, and whether '
+  + `it installed firmware isn't known. ${words} ${RUN_AGAIN}`;
+
 /** Run `after` once the response has finished or closed, as the operations routes do. */
 function afterResponse(res, after, op, runAfterAnswer) {
   if (!after || !after.length) return;
@@ -132,7 +141,9 @@ async function keepEdits(req, res, edits) {
   }
   const { op, answer, runAfterAnswer } = run;
   const body = answer.body || {};
-  if (answer.status !== 200 || body.success !== true) {
+  if (unconfirmed(body)) {
+    res.status(500).json({ success: false, code: body.code, error: keptUnconfirmed(body.error), edits });
+  } else if (answer.status !== 200 || body.success !== true) {
     res.status(500).json({ success: false, code: 'list-not-written', error: keptNotWritten(body.error || `seed-firmware answered ${answer.status}`), edits });
   } else {
     res.status(200).json({ success: true, skipped: 'firmware-edits', note: KEPT_NOTE, edits, list: listOf(body) });
@@ -188,7 +199,9 @@ async function firmwareInstallRoute(req, res) {
   }
   const { op, answer, runAfterAnswer } = run;
   const body = answer.body || {};
-  if (answer.status !== 200 || body.success !== true) {
+  if (unconfirmed(body)) {
+    res.status(500).json({ success: false, code: body.code, error: listUnconfirmed(body.error), install });
+  } else if (answer.status !== 200 || body.success !== true) {
     res.status(500).json({ success: false, code: 'list-not-written', error: notWritten(body.error || `seed-firmware answered ${answer.status}`), install });
   } else {
     res.status(held.statusCode).json({ ...install, list: listOf(body) });

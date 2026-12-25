@@ -3525,7 +3525,8 @@ paths:
         '500':
           description: >-
             Whether the graph holds firmware edits couldn't be read (code edits-unreadable), so nothing ran; or the
-            installed-firmware list wasn't written (code list-not-written).
+            installed-firmware list wasn't written (code list-not-written); or lifecycle seed-firmware's commit
+            couldn't be confirmed, so what it wrote may or may not be saved (code outcome-unknown).
         '200':
           description: >-
             Installation log. With keepFirmwareEdits and firmware edits in the graph: { success, skipped:
