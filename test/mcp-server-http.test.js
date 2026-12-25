@@ -46,6 +46,7 @@ const crypto = require('crypto');
 const vm = require('vm');
 const { spawn, execFileSync } = require('child_process');
 const { pathToFileURL } = require('url');
+const { takeShare } = require('./helpers/suiteShares');
 
 const ROOT = path.resolve(__dirname, '..');
 const NL = '\n';
@@ -16138,13 +16139,14 @@ async function teardown() {
   }
 }
 
-async function run() {
+async function run(options) {
+  const mine = takeShare(tests, options);
   let pass = 0;
   let fail = 0;
   const failures = [];
   try {
     await setup();
-    for (const [name, fn] of tests) {
+    for (const [name, fn] of mine.tests) {
       try {
         await fn();
         pass += 1;
@@ -16160,7 +16162,7 @@ async function run() {
     await teardown();
   }
   console.log(`mcp-server-http: ${pass} passed, ${fail} failed, 0 skipped`);
-  return { pass, fail, failures, skipped: 0 };
+  return { pass, fail, failures, skipped: 0, share: mine.share };
 }
 
 module.exports = { run };
