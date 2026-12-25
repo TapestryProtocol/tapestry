@@ -22,7 +22,7 @@ Constraints, verified in this checkout:
 ## Options considered
 
 ### Option A — one `pull_request`-triggered workflow running plain `npm test` (chosen)
-`.github/workflows/test.yml`: `on: pull_request: branches: [staging, main]`; ubuntu-latest; `actions/checkout@v4` with `fetch-depth: 0`; `actions/setup-node@v4` with `node-version: 22` + `cache: npm`; `npm ci` (scripts on, `SCARF_ANALYTICS: "false"`); `npm test`; `timeout-minutes: 40` (15 until Amendment 1, 25 until Amendment 2); concurrency group per head ref with `cancel-in-progress: true`. One job, stable check name.
+`.github/workflows/test.yml`: `on: pull_request: branches: [staging, main]`; ubuntu-latest; `actions/checkout@v4` with `fetch-depth: 0`; `actions/setup-node@v4` with `node-version: 22` + `cache: npm`; `npm ci` (scripts on, `SCARF_ANALYTICS: "false"`); `npm test`; `timeout-minutes: 60` (15 until Amendment 1, 25 until Amendment 2, 40 until Amendment 5); concurrency group per head ref with `cancel-in-progress: true`. One job, stable check name.
 **Pros:** the command CI runs is the command every contributor runs — R-E3's literal ask, zero drift surface between local and CI; composes with deploys by construction; L9/L10 stay live in CI; no new npm scripts or runner forks to maintain. **Cons:** full-history checkout costs ~18 MiB per run; the gate inherits everything `npm test` does (by design — that is the gate).
 
 ### Option B — dedicated `test:ci` entrypoint (subset runner or env-gated suite list)
@@ -117,7 +117,7 @@ The gate runs in six parts, up from two, balanced by each suite's measured time 
 ## Amendment 5 (2026-12-25): the timeout is 60 minutes
 
 An owner chose to raise each part's `timeout-minutes` from 40 to 60, ahead of making the longest suite shorter.
-- **Why:** `mcp-server-http` is one suite in one process, and it sets how long its part takes. On 2026-12-25 that part took 27 to 38 minutes on four passing runs, and on two more it was cancelled at 40 minutes with no test failed. In the cancelled runs the operations suites beside it took 1.5 to 2 times as long as in the fastest run, so the runner made most of the difference (ledger row `2026-12-25-one-suite-outgrows-ci-timeout`).
+- **Why:** `mcp-server-http` is one suite in one process, and it sets how long its part takes. On 2026-12-25 that part took 27 to 38 minutes on four passing runs, and on two more it was cancelled at 40 minutes with no test failed. In the cancelled runs the operations suites beside it took about 1.3 to 2 times as long as in the fastest run, so the runner made most of the difference (ledger row `2026-12-25-one-suite-outgrows-ci-timeout`).
 - **What changes:** `.github/workflows/test.yml`, W7 and W10 in `test/ci-test-job.test.js`, and OPERATIONS.md §15.
 - **What stays the same:** it is still a hang guard, not a budget. It has to fit the slowest runner GitHub hands out. The no-retry rule is unchanged.
 - **What comes next:** running `mcp-server-http` as several suites, so that no one suite sets a part's time. The ledger row stays open for it.
