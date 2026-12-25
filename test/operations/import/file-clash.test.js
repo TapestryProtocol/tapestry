@@ -912,7 +912,14 @@ test('FC9: docs, catalog, epic, story, test plan, help texts and ADR 0002 Amendm
   assert(/lifecycle seed-firmware/i.test(guide) && /signed files/i.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md documents firmware install via lifecycle seed-firmware and signed files');
   assert(/tapestries/.test(guide) && /takenOverConcepts/.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md documents tapestries.{added,updated} and takenOverConcepts');
   assert([guide, catalog, amend2].every((d) => /`handedOver`/.test(d) && /`why/.test(d)), 'the guide, the catalog and ADR 0002 Amendment 2 document handedOver and the why of a claim');
-  assert(/graph\.imports/.test(guide) && /lists it itself/i.test(guide) && /two concepts by the same author under one concept key/i.test(guide) && /different authors sharing one concept key are accepted/i.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md documents graph.imports for inner tapestries, layer instances, and same-author duplicate-key export');
+  const fileRow = catalog.split('\n').find((l) => l.startsWith('| `file` |') && l.includes('import/file')) || '';
+  assert(/`why`/.test(fileRow) && ['held', 'shared', 'base-first'].every((w) => new RegExp(`\`${w}\``).test(fileRow)), 'the catalog\'s import file row lists why and its three values');
+  for (const [where, text] of [['the guide', guide], ['the catalog', fileRow], ['ADR 0002 Amendment 2', amend2]]) {
+    for (const kind of [/only a later (version of (its|the) base|base version) brings/i, /shares? a node or (a )?concept graph/i, /leaves out the base's tapestry node/i, /another tapestry (whose file |that )?carries (a|the base's) node/i, /another tapestry that lists the (whole )?base|another tapestry lists the base and all/i]) {
+      assert(kind.test(text), `${where} names each order in which a base doesn't keep a node: ${kind}`);
+    }
+  }
+  assert(/graph\.imports/.test(guide) && /its first version lists it/i.test(guide) && /two concepts by the same author under one concept key/i.test(guide) && /different authors sharing one concept key are accepted/i.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md documents graph.imports for inner tapestries, layer instances, and same-author duplicate-key export');
   assert(catalog.includes(CODE) && catalog.includes('reason') && catalog.includes('incomingAddress'), 'docs/GRAPH_OPERATIONS_CATALOG.md documents held-by-another-tapestry');
   assert(/not-a-tapestry/.test(catalog) && /firmware-record/.test(catalog) && /left-out-installed-firmware/.test(catalog), 'docs/GRAPH_OPERATIONS_CATALOG.md documents new refusals and export report');
   assert(/Proposed/i.test(amend2) && amend2.includes(CODE) && amend2.includes('incomingAddress'), 'ADR 0002 Amendment 2 is Proposed and documents full clash shape');
