@@ -20,13 +20,13 @@ As the owner of an instance, I want a renamed concept's elements to carry its ne
 
 ## Acceptance criteria
 
-- [ ] **AC1. The elements follow.** When a concept's singular name changes, each element holding "<old name>: <element's name>" holds the new name there, in its stored name and its title. This covers elements in the concept's sets too.
-- [ ] **AC2. Everything else stays.** These keep what they say: a name written any other way, an element another author wrote, an element made in another concept, and a concept header or other core node that is an element. No element's own name, slug, address, tapestryKey, fields or memberships change.
-- [ ] **AC3. The stored JSON in the Tapestry LMDB follows,** for each element changed. If one can't be updated, the rename stands and the answer names that element.
-- [ ] **AC4. All or nothing in the graph.** The concept and its elements change together, or none of them do.
-- [ ] **AC5. Safe to repeat.** The same names again retry only the elements whose stored JSON is still behind.
-- [ ] **AC6. Earlier renames are repaired.** The next rename, or giving a concept the names it already has, also mends elements that hold a name the change history says the concept used to have.
-- [ ] **AC7. The change can be traced.** The change entry lists the elements changed, and the answer says how many.
+- [x] **AC1. The elements follow.** When a concept's singular name changes, each element holding "<old name>: <element's name>" holds the new name there, in its stored name and its title. This covers elements in the concept's sets too.
+- [x] **AC2. Everything else stays.** These keep what they say: a name written any other way, an element another author wrote, an element made in another concept, and a concept header or other core node that is an element. No element's own name, slug, address, tapestryKey, fields or memberships change.
+- [x] **AC3. The stored JSON in the Tapestry LMDB follows,** for each element changed. If one can't be updated, the rename stands and the answer names that element.
+- [x] **AC4. All or nothing in the graph.** The concept and its elements change together, or none of them do.
+- [x] **AC5. Safe to repeat.** The same names again retry only the elements whose stored JSON is still behind.
+- [x] **AC6. Earlier renames are repaired.** The next rename, or giving a concept the names it already has, also mends elements that hold a name the change history says the concept used to have.
+- [x] **AC7. The change can be traced.** The change entry lists the elements changed, and the answer says how many.
 
 ## Out of scope
 

@@ -21,17 +21,26 @@ One new suite, **RE**: `test/operations/graph/rename-reaches-elements.test.js`, 
 
 ## Edge cases
 
-- [ ] **RE18** an admin and a protected concept: refused, and nothing changes.
-- [ ] **RE19** an element whose JSON can't be read, or whose json tag has no tapestryKey, is left, and the rename lands.
-- [ ] **RE20** 2,500 elements take three bulk writes.
-- [ ] **RE21** a marked *word* name follows.
-- [ ] **RE22** an element with Atoms: the rename lands, and its Atoms read as not matching.
+- [x] **RE18** an admin and a protected concept: refused, and nothing changes.
+- [x] **RE19** an element whose JSON can't be read, or whose json tag has no tapestryKey, is left, and the rename lands.
+- [x] **RE20** 2,500 elements take three bulk writes.
+- [x] **RE21** a marked *word* name follows, and a marked title.
+- [x] **RE22** an element with Atoms: the rename lands, and its Atoms read as not matching.
+
+## Added from the review
+
+- [x] **RE23** [AC2] an element made in a concept that holds this one's old name and slug stays.
+- [x] **RE24** [AC2] a node of firmware's own stays while firmware safety is on, and follows with it off.
+- [x] **RE25** [AC2] a field of the word block named like one of JavaScript's own stays.
+- [x] **RE26** [AC5] a title written by hand on the header: the same names again change nothing.
+- [x] **RE27** [AC5, AC6] the name the concept holds, given beside a new plural, mends and retries its elements too.
 
 ## Existing tests that change
 
 | Test | Change |
 |---|---|
 | `firmware-edits` FE17, FE18 | `elements-renamed` joins the list of change kinds they read |
+| `loops-sweep` SW24 | `update-concept` joins the list of operations that walk a class thread, with a rename over the loops (SW48, new). Found by the review: SW24 fails for any new walk until it is listed. Not in the approved plan; reported to the owner with the build |
 
 Any further change to an existing test comes to the owner with its reason, not silently.
 

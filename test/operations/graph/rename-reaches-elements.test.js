@@ -31,6 +31,12 @@
  *   RE20 2,500 elements take three bulk writes
  *   RE21 a marked field of word's follows: its name's copy on each element changed
  *   RE22 an element with Atoms: the rename lands, and its Atoms no longer match
+ * From the review:
+ *   RE23 [AC2] an element made in a concept that holds this one's old name and slug stays
+ *   RE24 [AC2] a node of firmware's own stays while firmware safety is on
+ *   RE25 [AC2] a field of the word block named like one of JavaScript's own stays
+ *   RE26 [AC5] a title written by hand on the header: the same names again change nothing
+ *   RE27 [AC5, AC6] the name the concept holds given beside a new plural mends and retries its elements too
  */
 
 const path = require('path');
@@ -331,15 +337,15 @@ test("RE21: a marked field of word's follows: its name's copy on each element ch
   const b = await before();
   const w = W.start({ from: b.where, label: 'rename-elements-marked-' });
   const word = W.fresh().keys.word;
-  const a = W.run(w, [post('fill', 'set-schema', { concept: word, schema: W.fresh().own }), post('mark', 'mark-field', { concept: word, field: 'name' })]);
-  a.data('fill');
-  a.data('mark');
+  const a = W.run(w, [post('fill', 'set-schema', { concept: word, schema: W.fresh().own }), post('mark', 'mark-field', { concept: word, field: 'name' }), post('title', 'mark-field', { concept: word, field: 'title' })]);
+  for (const id of ['fill', 'mark', 'title']) a.data(id);
   const copy = (s, id) => nodeOf(s, b.el[id]).props.word_name;
   assert(copy(a.state(), 'spoon') === 'gadget: spoon', `RE21: the path under test ran: spoon carries the copy; got ${show(copy(a.state(), 'spoon'))}`);
   const r = W.run(w, [post('n', 'update-concept', { concept: b.gadget.conceptHeader, name: 'gizmo', plural: 'gizmos' })]);
   const x = r.data('n');
   assert(copy(r.state(), 'spoon') === 'gizmo: spoon' && copy(r.state(), 'mallet') === 'tool: mallet', `RE21 (${ADR} Decision 9): got ${show([copy(r.state(), 'spoon'), copy(r.state(), 'mallet')])}`);
-  assert(show(ofKind(x, 'copies-set').map((q) => [q.property, q.count])) === show([['word_name', FOLLOW.length]]), `RE21: and the entry says so; got ${show(ofKind(x, 'copies-set'))}`);
+  assert(nodeOf(r.state(), b.el.spoon).props.word_title === 'Gizmo: spoon', `RE21: its title's copy too; got ${show(nodeOf(r.state(), b.el.spoon).props.word_title)}`);
+  assert(show(ofKind(x, 'copies-set').map((q) => [q.property, q.count]).sort()) === show([['word_name', FOLLOW.length], ['word_title', FOLLOW.length]]), `RE21: and the entry says so; got ${show(ofKind(x, 'copies-set'))}`);
 });
 
 test('RE22: an element with Atoms: the rename lands, and its Atoms no longer match', async () => {
@@ -375,6 +381,62 @@ test('RE22: an element with Atoms: the rename lands, and its Atoms no longer mat
   assert(matchOf('was').outcome === 'passes', `RE22: its Atoms match at the start; got ${show(r.data('was').atoms)}`);
   assert(r.data('n').elementsRenamed === FOLLOW.length && said(r.state(), b.el.spoon)[0] === 'gizmo: spoon', `RE22: the rename reaches it; got ${show(r.data('n')).slice(0, 300)}`);
   assert(matchOf('now').outcome === 'fails' && show(matchOf('now').differences.map((d) => d.path)) === show(['word.name', 'word.title']), `RE22: its stored name and title alone differ; got ${show(matchOf('now'))}`);
+});
+
+test("RE23 [AC2]: an element made in a concept that holds this one's old name and slug stays", async () => {
+  const { where, c, tool } = await main();
+  const w = W.start({ from: where, label: 'rename-elements-twin-' });
+  // tool takes gadget's name and its slug, which gizmo still holds, so chisel reads "gadget--chisel", as gizmo's own do.
+  const a = W.run(w, [post('n', 'update-concept', { concept: tool.conceptHeader, name: 'gadget', slug: 'gadget' }), post('e', 'create-element', { concept: tool.conceptHeader, name: 'chisel' })]);
+  a.data('n');
+  const chisel = a.data('e').element.tapestryKey;
+  assert(W.jsonOf(a.state(), chisel).word.slug === 'gadget--chisel', 'RE23: the path under test: its slug names no concept apart');
+  const b = W.run(w, [post('add', 'add-to-concept', { node: chisel, concept: c }), post('own', 'update-concept', { concept: c, name: 'gizmo' }), post('next', 'update-concept', { concept: c, name: 'doodad' })]);
+  b.data('add');
+  assert(b.data('own').outcome === 'unchanged' && b.data('next').elementsRenamed > 0, 'RE23: the path under test ran');
+  assert(show(said(b.state(), chisel)) === show(['gadget: chisel', 'Gadget: chisel']), `RE23 (${ADR} Amendment 1): its wordTypes say where it was made; got ${show(said(b.state(), chisel))}`);
+  const mine = W.run(w, [post('n', 'update-concept', { concept: tool.conceptHeader, name: 'chisel kind' })]);
+  mine.data('n');
+  assert(said(mine.state(), chisel)[0] === 'chisel kind: chisel', `RE23: and it follows its own concept; got ${show(said(mine.state(), chisel))}`);
+});
+
+test("RE24 [AC2]: a node of firmware's own stays while firmware safety is on", async () => {
+  const b = await before();
+  // The list names spoon, as if firmware had made it: spoon's address goes where the list keeps firmware's nodes.
+  const edit = (s) => {
+    const spoon = nodeOf(s, b.el.spoon).props.uuid;
+    const list = s.nodes.find((n) => typeof n.props.uuid === 'string' && n.props.uuid.endsWith(':installed-firmware'));
+    editJson(s, list.props.tapestryKey, (j) => { j.graph.nodes.push({ slug: spoon, uuid: spoon, name: 'spoon' }); });
+  };
+  const rename = async (safety) => { const w = W.start({ from: b.where, label: `rename-elements-firmware-${safety}-`, edit }); const r = W.run(w, [post('n', 'update-concept', { concept: b.gadget.conceptHeader, name: 'gizmo' })], { safety }); return { x: r.data('n'), now: r.state() }; };
+  const on = await rename('on');
+  assert(on.x.elementsRenamed === FOLLOW.length - 1 && said(on.now, b.el.spoon)[0] === 'gadget: spoon' && said(on.now, b.el.fork)[0] === 'gizmo: fork', `RE24 (${ADR} Amendment 1): it alone stays; got ${show([on.x.elementsRenamed, said(on.now, b.el.spoon)])}`);
+  const off = await rename('off');
+  assert(off.x.elementsRenamed === FOLLOW.length && said(off.now, b.el.spoon)[0] === 'gizmo: spoon', `RE24: with it off it follows, as graph update-node allows; got ${show([off.x.elementsRenamed, said(off.now, b.el.spoon)])}`);
+});
+
+test("RE25 [AC2]: a field of the word block named like one of JavaScript's own stays", async () => {
+  const { now, el } = await renamed('rename-elements-field-', (s, e) => editJson(s, e.spoon, (j) => { j.word.constructor = 'mine'; j.word.toString = 'mine too'; }));
+  const { word } = W.jsonOf(now, el.spoon);
+  assert(word.name === 'gizmo: spoon' && word.constructor === 'mine' && word.toString === 'mine too', `RE25: got ${show(word)}`);
+});
+
+test('RE26 [AC5]: a title written by hand on the header: the same names again change nothing', async () => {
+  const { where, c } = await main();
+  const w = W.start({ from: where, label: 'rename-elements-title-', edit: (s) => editJson(s, c, (j) => { j.conceptHeader.oTitles.singular = 'The Gizmo'; }) });
+  const r = W.run(w, [post('n', 'update-concept', { concept: c, name: 'gizmo' })]);
+  const x = r.data('n');
+  assert(x.outcome === 'unchanged' && x.change === null && x.elementsRenamed === 0, `RE26 (${ADR} Amendment 1): no element holds an earlier name; got ${show([x.outcome, x.change, x.elementsRenamed])}`);
+});
+
+test('RE27 [AC5, AC6]: the name the concept holds given beside a new plural mends and retries its elements too', async () => {
+  const { where, c, el, ids } = await older();
+  const w = W.start({ from: where, label: 'rename-elements-plural-', edit: (s) => editJson(s, el.fork, (j) => { j.word.name = 'my fork'; }) });
+  const r = W.run(w, [post('n', 'update-concept', { concept: c, name: 'gizmo', plural: 'gizmoes' })]);
+  const x = r.data('n');
+  assert(show(x.changed) === show(['plural']) && x.elementsRenamed === ids.length, `RE27 (${ADR} Amendment 1): got ${show([x.changed, x.elementsRenamed])}`);
+  for (const id of ids) assert(said(r.state(), el[id])[0] === `gizmo: ${id}`, `RE27 ${id}: got ${show(said(r.state(), el[id]))}`);
+  assert(storedSaid(r.store(), el.fork)[0] === 'my fork', `RE27: an element whose stored JSON was behind is stored again; got ${show(storedSaid(r.store(), el.fork))}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

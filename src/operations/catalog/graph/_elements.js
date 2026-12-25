@@ -45,7 +45,7 @@
  *   CONCEPTS                                          the schema of an answer's concepts, each with whether it fits
  *
  * graph update-concept adds (story graph-operations-first-slice #134; ADR graph-operations-first-slice/0134 Decision 2):
- *   followConcept(json, { name, held, slugs, now })   an element's JSON once its concept has the names `now`
+ *   followConcept(json, { name, held, slugs, oKey, now })   an element's JSON once its concept has the names `now`
  *
  * Like _nodes.js and _sets.js, it opens nothing when it loads: firmware, the assistant's key and the LMDB store are
  * required when first called. It never signs, publishes or reads a key.
@@ -571,21 +571,25 @@ function renamedJson(json, { was, now }) {
 /**
  * An element's JSON once its concept has the names `now`, { name, title } → { json, was }, or null when nothing changes
  * (ADR graph-operations-first-slice/0134 Decision 2). `name` is the element's own; `held` the names the concept has held,
- * each { name, title }, and `slugs` its slugs. The word block's name and title, which elementJson made as "<concept>:
- * <element>", are judged each by itself: one that is exactly a held name (or its title), ": " and the element's name takes
- * the new one, and any other value stays. A word block whose slug starts with another concept's slug and "--" was made
- * there, and stays. `was` is the held name it said.
+ * each { name, title }; `slugs` its slugs; `oKey` its key, null when its header holds none. The word block's name and
+ * title, which elementJson made as "<concept>: <element>", are judged each by itself: one that is exactly a held name (or
+ * its title), ": " and the element's name takes the new one, and any other value stays. A word block made in another
+ * concept stays: its slug starts with that concept's slug and "--", and its wordTypes give that concept's key first after
+ * `word`, which tells apart two concepts that have held one name and one slug (Amendment 1). `was` is the held name it said.
  */
-function followConcept(json, { name, held, slugs, now }) {
+function followConcept(json, { name, held, slugs, oKey, now }) {
   const word = isObject(json) && isObject(json.word) ? json.word : null;
   if (!word || typeof name !== 'string' || !name) return null;
   const maker = typeof word.slug === 'string' && word.slug.includes('--') ? word.slug.split('--')[0] : null;
   if (maker !== null && !slugs.includes(maker)) return null;
-  const said = (field) => held.find((h) => h[field] !== now[field] && word[field] === `${h[field]}: ${name}`);
-  const changed = { name: said('name'), title: said('title') };
-  if (!changed.name && !changed.title) return null;
-  const block = Object.fromEntries(Object.entries(word).map(([k, v]) => (changed[k] ? [k, `${now[k]}: ${name}`] : [k, v])));
-  return { json: Object.fromEntries(Object.entries(json).map(([k, v]) => (k === 'word' ? [k, block] : [k, v]))), was: (changed.name || changed.title).name };
+  const madeIn = Array.isArray(word.wordTypes) ? word.wordTypes.find((k) => k !== 'word') : undefined;
+  if (oKey && typeof madeIn === 'string' && madeIn !== oKey) return null;
+  // A title made another way from the name the concept has now isn't an earlier name's.
+  const said = (field) => held.find((h) => h.name !== now.name && h[field] !== now[field] && word[field] === `${h[field]}: ${name}`);
+  const [byName, byTitle] = [said('name'), said('title')];
+  if (!byName && !byTitle) return null;
+  const block = { ...word, ...(byName ? { name: `${now.name}: ${name}` } : {}), ...(byTitle ? { title: `${now.title}: ${name}` } : {}) };
+  return { json: { ...json, word: block }, was: (byName || byTitle).name };
 }
 
 /** The answer's schemas. */

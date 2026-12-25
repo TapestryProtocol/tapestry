@@ -288,6 +288,8 @@ const CALLS = () => {
     link('sw17', 'Side', 'Tri B'),
     post('sw18', 'unlink-set', { set: k['Tri A'], parent: k['Tri C'] }),
     post('sw10b', 'create-element', { concept: k.cat, name: 'Kat', fields: { friend: 'Coral' } }),
+    // Story graph-operations-first-slice #134: a rename walks the concept's class thread for its elements.
+    post('sw48', 'update-concept', { concept: k.cat, name: 'feline' }),
   ];
 };
 
@@ -711,6 +713,14 @@ test('SW26 [AC12]: create-set under Ring B, a set on a loop: created, and cat\'s
   assert(same((d.threads || []).map((t) => nameOf(t.concept)), ['cat']), `cat's thread reaches it, once; got ${show(d.threads)}`);
 });
 
+test('SW48 [AC12; story 134]: update-concept of cat to feline: its elements in sets on the loops follow, each written once', () => {
+  const d = ok('sw48');
+  const { nodes } = d.change.changes.find((c) => c.change === 'elements-renamed') || { nodes: [] };
+  assert(d.outcome === 'updated' && d.elementsRenamed === nodes.length && new Set(nodes).size === nodes.length, `each once; got ${show([d.outcome, d.elementsRenamed, nodes])}`);
+  const kit = ok('sw10').element.tapestryKey;
+  assert(nodes.includes(kit), `Kit, made in Ring B, a set on a loop, is among them; got ${show(nodes)}`);
+});
+
 test('SW12 [AC12]: move-element of Tom from Ring A to Ring B: moved; Tom\'s concepts are cat and dog before and after', () => {
   const d = ok('sw12');
   assert(d.outcome === 'moved', `moved; got ${show(d)}`);
@@ -1095,6 +1105,7 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/picture.js': { ops: ['graph picture'], paths: 1 },
   'src/operations/catalog/graph/search.js': { ops: ['graph search'], paths: 1 },
   'src/operations/catalog/graph/unlink-set.js': { ops: ['graph unlink-set'], paths: 0 },
+  'src/operations/catalog/graph/update-concept.js': { ops: ['graph update-concept'], paths: 1 },
   'src/operations/catalog/lifecycle/_migrations.js': { ops: ['lifecycle migrate'], paths: 5, why: 'lifecycle migrate word-over-concepts walks down from word\'s superset, up from it and down from the JSON schema concept\'s superset, each node taken once (DISTINCT); SW30 runs its plan and apply over loops in word\'s thread and above a JSON schema node' },
   'src/operations/catalog/lifecycle/_seed.js': { ops: [], paths: 1, why: 'lifecycle seed-firmware walks firmware\'s own class threads, five levels at most, and is outside what this epic may change; its own suites run it' },
   'src/operations/protected.js': { ops: ['graph create-element', 'graph move-element', 'graph link-set'], paths: 4, why: 'the guard on the write path reads the owner\'s protected concepts\' class threads before and after an admin\'s write, so the sweep runs it in a run of its own, as an admin (SW28)' },

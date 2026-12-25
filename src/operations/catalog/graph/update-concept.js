@@ -83,7 +83,10 @@ function headerTitle(json, singular) {
   return typeof t === 'string' && t ? t : titleOf(singular);
 }
 
-/** The names and slugs the concept has held: `h`'s own, and those its concept-updated change entries give (Decision 3). */
+/**
+ * The names and slugs the concept has held: `h`'s own, and those its concept-updated change entries give (Decision 3); and
+ * its key, null when its header's JSON holds none, since the key its name gives then moves with a rename.
+ */
 async function heldBy(read, h, singular) {
   const names = new Set([singular]);
   const slugs = new Set([h.slug, h.madeSlug]);
@@ -98,13 +101,14 @@ async function heldBy(read, h, singular) {
   }
   const text = (set) => [...set].filter((v) => typeof v === 'string' && v);
   // The header's own title first: one its owner wrote by hand is what its elements were made with.
-  return { held: [{ name: singular, title: headerTitle(h.json, singular) }, ...text(names).map((name) => ({ name, title: titleOf(name) }))], slugs: text(slugs) };
+  return { held: [{ name: singular, title: headerTitle(h.json, singular) }, ...text(names).map((name) => ({ name, title: titleOf(name) }))], slugs: text(slugs), oKey: K.followsOf(h.json).keyFollowsName ? null : h.oKey };
 }
 
 /**
  * The instance's own elements, anywhere in the concept's class thread, once each is locked (Decisions 1 and 4) →
  * [{ key, name, hasLetter, tags, json }]: tags its json tags' keys. One whose JSON can't be read, whose json tags differ, or
- * whose json tag has no tapestryKey is left out: it stays as it is.
+ * whose json tag has no tapestryKey is left out: it stays as it is. So does one of firmware's own nodes while firmware
+ * safety is on, as in graph update-node (Amendment 1).
  */
 async function ownElements(tx, read, concept) {
   const T = types();
@@ -114,11 +118,13 @@ async function ownElements(tx, read, concept) {
      MATCH (h)-[:${T.INIT}]->(:Superset)-[:${T.PROP}*0..]->()-[:${T.TERM}]->(e:TapestryNode)
      WITH DISTINCT e
      WHERE e.pubkey IN $own
-     RETURN e.tapestryKey AS key`,
+     RETURN e.tapestryKey AS key, e.uuid AS uuid`,
     { key: concept, own: R.ownKeys() },
   );
+  const locked = FS.firmwareLocked();
+  const firmwares = (uuid) => K.isFirmware(uuid) || Boolean(X.firmwareElementOf(uuid));
   const out = [];
-  for (const keys of inBatches(found.map((r) => r.key).filter((k) => typeof k === 'string').sort())) {
+  for (const keys of inBatches(found.filter((r) => !(locked && firmwares(r.uuid))).map((r) => r.key).filter((k) => typeof k === 'string').sort())) {
     await S.lockNodes(tx, keys);
     const rows = await read(
       `MATCH (e:TapestryNode)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
@@ -138,9 +144,9 @@ async function ownElements(tx, read, concept) {
 }
 
 /** The elements that follow the concept to the names `now`: [{ key, name, hasLetter, rows, was }], rows their json tags'. */
-function followers(elements, { held, slugs }, now) {
+function followers(elements, { held, slugs, oKey }, now) {
   return elements.flatMap((e) => {
-    const f = X.followConcept(e.json, { name: e.name, held, slugs, now });
+    const f = X.followConcept(e.json, { name: e.name, held, slugs, oKey, now });
     return f ? [{ key: e.key, name: e.name, hasLetter: e.hasLetter, was: f.was, rows: e.tags.map((key) => ({ key, props: { value: JSON.stringify(f.json) } })) }] : [];
   });
 }
@@ -182,6 +188,18 @@ async function writeFollowers(tx, read, concept, list, now) {
 }
 const named = (list) => list.map(({ key, name }) => ({ key, name }));
 
+/**
+ * The concept's elements brought to the names `now` → { following, changes, late }: those written, the entry's changes, and
+ * those left alone whose stored name is behind the graph's, which a call that gives the name the concept holds tries again.
+ */
+async function reachElements(tx, read, h, singular, now) {
+  const elements = await ownElements(tx, read, h.key);
+  const following = followers(elements, await heldBy(read, h, singular), now);
+  const changes = await writeFollowers(tx, read, h.key, following, now.name);
+  const moved = new Set(following.map((e) => e.key));
+  return { following, changes, late: behind(elements.filter((e) => !moved.has(e.key))) };
+}
+
 module.exports = {
   group: 'graph',
   name: 'update-concept',
@@ -191,8 +209,8 @@ module.exports = {
   description: [
     "Changes the concept whose header's tapestryKey is `concept`: its `name` and `plural` (trimmed, each run of white space one space), its `slug` (kebab-case), and its `description` (an empty one removes it). Give any of them; one already held changes nothing.",
     "A rename changes the names, and the titles and core-node names made from them, wherever each still holds the value the old names made: one edited by hand stays. The concept's slugs, key, labels, address and tapestryKeys never change, so its elements, its schema and its field marks go on working. A header whose JSON holds no key has its singular name's key, and its slug too when it has no slug tag, so a rename moves them; such a rename is refused (`key-in-use`) when another of this instance's concepts holds the key the new name gives, and that refusal carries `holder`: the tapestryKey of the concept that holds the key, its singular name and its key. The answer gives the key and slug the concept holds after the write. A slug is checked for its shape, and one the firmware names one of its concepts by is refused (`firmware-slug`); a concept that already holds such a slug keeps it. Another of this instance's concepts may hold the same slug: `graph resolve` then lists both, and a read that takes one ref, such as graph describe-concept, refuses the slug as `ambiguous-ref` and takes either concept by its tapestryKey. create-concept doesn't find a concept by its slug.",
-    "A rename changes the concept's property nodes by the same rule: a description the old name made, such as `The name of the lamp`, follows wherever the node still holds it, and one written by hand stays, so the property tree stays in line with the JSON schema. Another author's property node stays as it is. After the commit, the JSON the Tapestry LMDB holds for each node this call changed is built again from the graph; `cacheNotRebuilt` names each one still behind, and why. A call that gives only values the concept holds changes nothing and builds it again for all the concept's core nodes and property nodes.",
-    "A new singular name reaches the concept's elements, in its sets too: an element made in the concept holds its name in its JSON's word block, such as `gadget: spoon`, and that name and title follow in the same transaction; `elementsRenamed` counts them. Only what the concept's name made changes: a name written another way, another author's element and an element made in another concept stay, and so do every element's own name, slug and address. An element that still holds a name the concept had before, by the change entries, follows too, also in a call that gives only the names the concept holds, which then answers `updated` with nothing in `changed`. The call answers once each element's stored JSON is built again, so a rename of a concept with many elements takes longer.",
+    "A rename changes the concept's property nodes by the same rule: a description the old name made, such as `The name of the lamp`, follows wherever the node still holds it, and one written by hand stays, so the property tree stays in line with the JSON schema. Another author's property node stays as it is. After the commit, the JSON the Tapestry LMDB holds for each node this call changed is built again from the graph; `cacheNotRebuilt` names each one still behind, and why. A call that gives only values the concept holds changes none of these nodes, and builds it again for all of them.",
+    "A new singular name reaches the concept's elements, in its sets too: an element made in the concept holds its name in its JSON's word block, such as `gadget: spoon`, and that name and title follow in the same transaction; `elementsRenamed` counts them. Only what the concept's name made changes: a name written another way, another author's element and an element made in another concept stay, and so do every element's own name, slug and address. An element that still holds a name the concept had before, by the change entries, follows too, also in a call that gives the name the concept holds; one that changes nothing else then answers `updated` with nothing in `changed`. The call answers once each element's stored JSON is built again, so a rename of a concept with many elements takes longer.",
     "Only this instance's own concepts change: its header's author is the instance's assistant, with or without a letter. A firmware concept, another author's, and a new singular name for a concept the server finds by its name, or onto such a name, are refused. For a concept with a letter, the graph then differs from it: `letterOutOfDate` says so, and export nostr is what sends a new one. Nothing is signed.",
   ].join('\n\n'),
   inputs: {
@@ -303,11 +321,8 @@ module.exports = {
     const tree = primary && h.oKey && (renames || !changed.length) ? await P.treeOf(read, { pp: primary.key, oKey: h.oKey }) : null;
     if (!changed.length) {
       const properties = tree ? [...tree.recs.values()].filter((r) => r.ref !== tree.root).map((r) => ({ key: r.key, name: r.field })) : [];
-      const elements = await ownElements(tx, read, h.key);
-      const following = followers(elements, await heldBy(read, h, oldNames.singular), { name: oldNames.singular, title: headerTitle(h.json, oldNames.singular) });
-      const changes = await writeFollowers(tx, read, h.key, following, oldNames.singular);
-      const moved = new Set(following.map((e) => e.key));
-      const list = [...properties, ...named(following), ...named(behind(elements.filter((e) => !moved.has(e.key))))];
+      const { following, changes, late } = await reachElements(tx, read, h, oldNames.singular, { name: oldNames.singular, title: headerTitle(h.json, oldNames.singular) });
+      const list = [...properties, ...named(following), ...named(late)];
       return { data: { outcome: following.length ? 'updated' : 'unchanged', concept: K.answerOf(h, facts.roles), changed: [], elementsRenamed: following.length, letterOutOfDate: following.some((e) => e.hasLetter), ...toRefresh(facts, K.ROLES, list) }, changes };
     }
     let json = facts.nodes.conceptHeader.json || {};
@@ -367,14 +382,11 @@ module.exports = {
     if (added.length) await E.addTags(tx, h.key, E.tagRows(h.uuid, added, headerTags.length));
     for (const key of removed) await tx.run('MATCH (t:NostrEventTag:TapestryNode {tapestryKey: $key}) DETACH DELETE t', { key });
 
-    // The elements, once the concept's own nodes are written (ADR 0134).
-    let following = [];
-    let followed = [];
-    if (changed.includes('name')) {
-      const now = { name: newNames.singular, title: headerTitle(json, newNames.singular) };
-      following = followers(await ownElements(tx, read, h.key), await heldBy(read, h, oldNames.singular), now);
-      followed = await writeFollowers(tx, read, h.key, following, now.name);
-    }
+    // The elements, once the concept's own nodes are written (ADR 0134): for a new singular name, and for the one the
+    // concept holds given beside another change, as the Explorer's form gives it (Amendment 1).
+    const { following, changes: followed, late } = given.name
+      ? await reachElements(tx, read, h, oldNames.singular, { name: newNames.singular, title: headerTitle(json, newNames.singular) })
+      : { following: [], changes: [], late: [] };
 
     const touched = new Set([...renamed, ...(changed.some((f) => f === 'slug' || f === 'description') ? ['conceptHeader'] : [])]);
     const letterOutOfDate = [...touched].some((role) => facts.nodes[role] && facts.nodes[role].hasLetter) || properties.some((p) => p.hasLetter) || following.some((e) => e.hasLetter);
@@ -392,6 +404,6 @@ module.exports = {
     const slugTagged = headerTags.some((x) => x.type === 'slug') || changed.includes('slug');
     const after = K.derivedOf(json, newNames.singular, slugTagged ? newSlug : null);
     const concept = K.answerOf({ ...h, names: { ...newNames }, slug: after.slug, oKey: after.oKey, description }, facts.roles);
-    return { data: { outcome: 'updated', concept, changed, elementsRenamed: following.length, letterOutOfDate, ...toRefresh(facts, [...touched], [...named(properties), ...named(following)]) }, changes };
+    return { data: { outcome: 'updated', concept, changed, elementsRenamed: following.length, letterOutOfDate, ...toRefresh(facts, [...touched], [...named(properties), ...named(following), ...named(late)]) }, changes };
   },
 };
