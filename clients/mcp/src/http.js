@@ -110,6 +110,25 @@ function isLoopbackBindHost(host) {
   return h === '127.0.0.1' || h === 'localhost' || h === '::1';
 }
 
+/**
+ * The JSON-RPC ids of the tool calls in `rawBody` (one message or a batch) whose arguments hold an own `__proto__`
+ * key. The MCP handler drops that key while it reads the message, so it is looked for in the body itself, and kept by
+ * the call's id: another call of the same batch, to the same tool or not, keeps its own answer.
+ */
+function protoArgRequestIds(rawBody) {
+  const ids = new Set();
+  let parsed;
+  try { parsed = JSON.parse(rawBody); } catch { return ids; } // the MCP handler answers a body that isn't JSON
+  for (const msg of Array.isArray(parsed) ? parsed : [parsed]) {
+    if (!msg || msg.method !== 'tools/call' || !msg.params || typeof msg.params !== 'object') continue;
+    const args = msg.params.arguments;
+    if (args && typeof args === 'object' && !Array.isArray(args) && Object.prototype.hasOwnProperty.call(args, '__proto__')) {
+      ids.add(msg.id);
+    }
+  }
+  return ids;
+}
+
 function formatHostForUrl(host) {
   return host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
 }
@@ -208,10 +227,7 @@ export async function startHttpServer({
     writeLimiter,
     firmwareGuard: createHttpFirmwareGuard({ client }),
     verifyWriteCallerRole: () => verifyAdminWriteRole(client),
-    hasRawProtoArg: (toolName) => {
-      const flagged = rawProtoStorage.getStore();
-      return Boolean(flagged && flagged.has(toolName));
-    },
+    hasRawProtoArg: (requestId) => rawProtoStorage.getStore().has(requestId),
     onWarning,
     onError,
   });
@@ -361,7 +377,7 @@ export async function startHttpServer({
       const auth = await bearerGate(request);
       if (auth instanceof Response) return auth;
       let forwarded = request;
-      let flaggedProtoTools = null;
+      let protoArgIds = new Set();
       if (request.method === 'POST') {
         const rawBody = await request.text();
         forwarded = new Request(request.url, {
@@ -369,23 +385,9 @@ export async function startHttpServer({
           headers: request.headers,
           body: rawBody,
         });
-        try {
-          const parsed = JSON.parse(rawBody);
-          const msgs = Array.isArray(parsed) ? parsed : [parsed];
-          for (const msg of msgs) {
-            if (msg && msg.method === 'tools/call' && msg.params && typeof msg.params === 'object') {
-              const callArgs = msg.params.arguments;
-              if (callArgs && typeof callArgs === 'object' && !Array.isArray(callArgs)
-                && Object.prototype.hasOwnProperty.call(callArgs, '__proto__')
-                && typeof msg.params.name === 'string') {
-                if (!flaggedProtoTools) flaggedProtoTools = new Set();
-                flaggedProtoTools.add(msg.params.name);
-              }
-            }
-          }
-        } catch { /* non-JSON body passes through to the MCP handler */ }
+        protoArgIds = protoArgRequestIds(rawBody);
       }
-      return authStorage.run(auth, () => rawProtoStorage.run(flaggedProtoTools, () => mcpHandler.fetch(forwarded, { authInfo: auth })));
+      return authStorage.run(auth, () => rawProtoStorage.run(protoArgIds, () => mcpHandler.fetch(forwarded, { authInfo: auth })));
     }
 
     return new Response(JSON.stringify({ error: 'not_found' }), {

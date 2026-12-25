@@ -9399,6 +9399,80 @@ test('FG7 (undeclared input refusal): undeclared inputs including __proto__ are 
     const protoInstCalls = realInst.since(markProto).filter((q) => q.path.startsWith('/api/tapestry/graph/') || q.path === '/api/deploy-safety/status');
     assert(protoInstCalls.length === 0, `raw HTTP __proto__ calls must send zero requests to instance; saw ${show(protoInstCalls)}`);
     assert(({}).polluted === undefined, 'Object.prototype must not be polluted by raw HTTP __proto__ call');
+
+    // In a batch only the call that holds "__proto__" is refused. Every other call, to the same tool or another one,
+    // gets its own answer, and so does a call in another request that uses the same id.
+    const cleanNote = await call('graph_create_element', { concept: validWrite.json.data.concept.conceptHeader, name: 'Clean Batch Note' }, seq++);
+    assert(!cleanNote.isError, `create clean batch note failed: ${show(cleanNote)}`);
+    const cleanNoteKey = cleanNote.json.data.element.tapestryKey;
+    const rawCall = (id, name, args, withProto = false) => {
+      const argText = JSON.stringify(args);
+      return `{"jsonrpc":"2.0","id":${JSON.stringify(id)},"method":"tools/call","params":{"name":"${name}","arguments":${withProto ? `${argText.slice(0, -1)},"__proto__":{"polluted":1}}` : argText}}}`;
+    };
+    const rawPost = async (body) => {
+      const res = await fetch(mcp.mcpUrl, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${g.tokens.access_token}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+        },
+        body,
+      });
+      const text = await res.text();
+      const messages = text.trim().startsWith('[') || text.trim().startsWith('{')
+        ? [].concat(JSON.parse(text))
+        : text.split(NL).filter((l) => l.startsWith('data:') && l.slice('data:'.length).trim()).map((l) => JSON.parse(l.slice('data:'.length)));
+      return new Map(messages.filter((m) => m && m.id !== undefined).map((m) => [m.id, parseToolResult(m)]));
+    };
+    const descriptionOf = async (key) => {
+      const r = await call('graph_describe_node', { node: key, view: 'full' }, seq++);
+      assert(!r.isError, `reading ${key} failed: ${show(r)}`);
+      return show(r.json.data.fields.json);
+    };
+    const assertProtoRefused = (r, label) => assert(r && r.isError && r.json && r.json.code === 'unknown-input' && /__proto__/.test(r.json.error || ''),
+      `${label}: the call that holds __proto__ must fail unknown-input naming it; got ${show(r)}`);
+    const assertUpdated = async (r, text, label) => {
+      assert(r && !r.isError && r.json && r.json.success === true && r.json.data.outcome === 'updated',
+        `${label}: the call without __proto__ must be answered as sent alone; got ${show(r)}`);
+      assert((await descriptionOf(cleanNoteKey)).includes(text), `${label}: the clean call's change must be in the graph`);
+    };
+    const updateCall = (id, key, description, withProto) => rawCall(id, 'graph_update_node', { node: key, description }, withProto);
+    const noteBefore = await descriptionOf(protoNoteKey);
+    for (const [label, holderId, cleanId, holderFirst] of [
+      ['same tool, the holder first', 9001, 9002, true],
+      ['same tool, the holder last', 9003, 9004, false],
+      ['same tool, ids "9005" and 9005', '9005', 9005, true],
+    ]) {
+      const text = `clean in batch ${cleanId}`;
+      const calls = [updateCall(holderId, protoNoteKey, 'must-not-write', true), updateCall(cleanId, cleanNoteKey, text)];
+      const markBatch = realInst.mark();
+      const answers = await rawPost(`[${(holderFirst ? calls : calls.reverse()).join(',')}]`);
+      const writesSent = realInst.since(markBatch).filter((q) => q.path === '/api/tapestry/graph/update-node');
+      assert(answers.size === 2, `${label}: both calls must be answered; got ${show([...answers])}`);
+      assertProtoRefused(answers.get(holderId), label);
+      await assertUpdated(answers.get(cleanId), text, label);
+      assert(writesSent.length === 1, `${label}: only the clean write may reach the instance; saw ${show(writesSent)}`);
+    }
+    const mixed = await rawPost(`[${[
+      updateCall(9010, protoNoteKey, 'must-not-write', true),
+      rawCall(9011, 'graph_describe_node', { node: cleanNoteKey, view: 'full' }),
+      rawCall(9012, 'graph_describe_node', { node: cleanNoteKey, view: 'full' }, true),
+    ].join(',')}]`);
+    assertProtoRefused(mixed.get(9010), 'two tools, the write');
+    assertProtoRefused(mixed.get(9012), 'two tools, the second holder');
+    assert(mixed.get(9011) && !mixed.get(9011).isError && mixed.get(9011).json.data.node.name === 'Clean Batch Note',
+      `two tools: the clean read must be answered as sent alone; got ${show(mixed.get(9011))}`);
+    // The same id in the next request, and in one sent side by side.
+    assertProtoRefused((await rawPost(updateCall(9020, protoNoteKey, 'must-not-write', true))).get(9020), 'first request');
+    await assertUpdated((await rawPost(updateCall(9020, cleanNoteKey, 'clean in the next request'))).get(9020), 'clean in the next request', 'next request, same id');
+    const [holderSide, cleanSide] = await Promise.all([
+      rawPost(updateCall(9021, protoNoteKey, 'must-not-write', true)),
+      rawPost(updateCall(9021, cleanNoteKey, 'clean side by side')),
+    ]);
+    assertProtoRefused(holderSide.get(9021), 'side by side');
+    await assertUpdated(cleanSide.get(9021), 'clean side by side', 'side by side, same id');
+    assert(await descriptionOf(protoNoteKey) === noteBefore, 'no call that holds __proto__ may change its note');
   } finally {
     if (mcp) await mcp.close();
     realInst.close();

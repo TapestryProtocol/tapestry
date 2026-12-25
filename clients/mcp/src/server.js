@@ -347,7 +347,7 @@ export function createTapestryMcpFactory({
       }
 
       let argsForMapping = args;
-      if (typeof hasRawProtoArg === 'function' && hasRawProtoArg(name)) {
+      if (typeof hasRawProtoArg === 'function' && hasRawProtoArg(extra && extra.mcpReq ? extra.mcpReq.id : undefined)) {
         argsForMapping = args && typeof args === 'object' && !Array.isArray(args)
           ? Object.assign(Object.create(null), args)
           : Object.create(null);
