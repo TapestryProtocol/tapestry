@@ -45,7 +45,7 @@
  *   CONCEPTS                                          the schema of an answer's concepts, each with whether it fits
  *
  * graph update-concept adds (story graph-operations-first-slice #134; ADR graph-operations-first-slice/0134 Decision 2):
- *   madeIn(uuid, header)                             whether an element's address says it was made in that concept
+ *   madeIn(uuid, header, headers)                    whether an element's address says it was made in that concept
  *   followConcept(json, { name, made, held, slugs, oKey, now })   an element's JSON once its concept has the names `now`
  *
  * Like _nodes.js and _sets.js, it opens nothing when it loads: firmware, the assistant's key and the LMDB store are
@@ -572,12 +572,15 @@ function renamedJson(json, { was, now }) {
 /**
  * Whether the element at `uuid` was made in the concept whose header is at `header`, by its address, which never changes:
  * create-element ends its d-tag in the hash of its concept's (src/lib/dtag.js's childDTag, plainAddress above) → true,
- * false for another node's hash, or null for an address that says nothing, such as a d-tag given by hand.
+ * false for one of `headers`, the Set of every concept's hash, or null for an address that says nothing:
+ * a d-tag given by hand, one that ends in a date, or one whose concept the graph doesn't hold.
  */
-function madeIn(uuid, header) {
+function madeIn(uuid, header, headers) {
   const d = typeof uuid === 'string' ? uuid.split(':').slice(2).join(':') : '';
   const end = /-([0-9a-f]{8})(?:~[0-9a-z]+)?$/.exec(d);
-  return end && typeof header === 'string' ? end[1] === dtag.hash8(header) : null;
+  if (!end) return null;
+  if (typeof header === 'string' && end[1] === dtag.hash8(header)) return true;
+  return headers.has(end[1]) ? false : null;
 }
 
 /**

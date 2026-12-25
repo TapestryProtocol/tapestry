@@ -108,7 +108,7 @@ async function heldBy(read, h, singular) {
  * The instance's own elements, anywhere in the concept's class thread, once each is locked (Decisions 1 and 4) →
  * [{ key, uuid, name, hasLetter, tags, json }]: tags its json tags' keys. One whose JSON can't be read, whose json tags differ, or
  * whose json tag has no tapestryKey is left out: it stays as it is. So does one of firmware's own nodes while firmware
- * safety is on, as in graph update-node (Amendment 1).
+ * safety is on, and the installed-firmware record always, as in graph update-node (Amendment 1).
  */
 async function ownElements(tx, read, concept) {
   const T = types();
@@ -124,7 +124,7 @@ async function ownElements(tx, read, concept) {
   const locked = FS.firmwareLocked();
   const firmwares = (uuid) => K.isFirmware(uuid) || Boolean(X.firmwareElementOf(uuid));
   const out = [];
-  for (const keys of inBatches(found.filter((r) => !(locked && firmwares(r.uuid))).map((r) => r.key).filter((k) => typeof k === 'string').sort())) {
+  for (const keys of inBatches(found.filter((r) => !K.isInstalledRecord(r.uuid) && !(locked && firmwares(r.uuid))).map((r) => r.key).filter((k) => typeof k === 'string').sort())) {
     await S.lockNodes(tx, keys);
     const rows = await read(
       `MATCH (e:TapestryNode)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
@@ -144,9 +144,9 @@ async function ownElements(tx, read, concept) {
 }
 
 /** The elements that follow the concept to the names `now`: [{ key, name, hasLetter, rows, was }], rows their json tags'. */
-function followers(elements, h, { held, slugs, oKey }, now) {
+function followers(elements, h, headers, { held, slugs, oKey }, now) {
   return elements.flatMap((e) => {
-    const f = X.followConcept(e.json, { name: e.name, made: X.madeIn(e.uuid, h.uuid), held, slugs, oKey, now });
+    const f = X.followConcept(e.json, { name: e.name, made: X.madeIn(e.uuid, h.uuid, headers), held, slugs, oKey, now });
     return f ? [{ key: e.key, name: e.name, hasLetter: e.hasLetter, was: f.was, rows: e.tags.map((key) => ({ key, props: { value: JSON.stringify(f.json) } })) }] : [];
   });
 }
@@ -194,7 +194,9 @@ const named = (list) => list.map(({ key, name }) => ({ key, name }));
  */
 async function reachElements(tx, read, h, singular, now) {
   const elements = await ownElements(tx, read, h.key);
-  const following = followers(elements, h, await heldBy(read, h, singular), now);
+  const rows = elements.length ? await read('MATCH (n:TapestryNode) WHERE n:ConceptHeader OR n:ListHeader RETURN n.uuid AS uuid') : [];
+  const headers = new Set(rows.filter((r) => typeof r.uuid === 'string').map((r) => require('../../../lib/dtag').hash8(r.uuid)));
+  const following = followers(elements, h, headers, await heldBy(read, h, singular), now);
   const changes = await writeFollowers(tx, read, h.key, following, now.name);
   const moved = new Set(following.map((e) => e.key));
   return { following, changes, late: behind(elements.filter((e) => !moved.has(e.key))) };

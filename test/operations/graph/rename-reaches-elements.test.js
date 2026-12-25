@@ -40,6 +40,8 @@
  *   RE28 [AC1] an element taken out of the concept and put back, while in another as well, follows
  *   RE29 [AC2] an address that says nothing: the slug and the word types tell where an element was made
  *   RE30 [AC1] a header with no key: its elements follow a second rename too
+ *   RE31 [AC2] the installed-firmware record stays when firmware's concept graph is renamed with firmware safety off
+ *   RE32 [AC1] an address given by hand that ends in a date: its element follows
  */
 
 const path = require('path');
@@ -473,6 +475,25 @@ test('RE30 [AC1]: a header with no key: its elements follow a second rename too'
   const r = W.run(w, [post('one', 'update-concept', { concept: c, name: 'gizmo' }), post('two', 'update-concept', { concept: c, name: 'doodad' })]);
   for (const id of ['one', 'two']) r.data(id);
   for (const id of ['spoon', 'knife']) assert(said(r.state(), b.el[id])[0] === `doodad: ${id}`, `RE30 ${id} (${ADR} Amendment 1): the key its name gives moved, and tells nothing; got ${show(said(r.state(), b.el[id]))}`);
+});
+
+test("RE31 [AC2]: the installed-firmware record stays when firmware's concept graph is renamed with firmware safety off", async () => {
+  const b = await before();
+  const record = (s) => s.nodes.find((n) => typeof n.props.uuid === 'string' && n.props.uuid.endsWith(':installed-firmware')).props.tapestryKey;
+  const header = (s) => s.nodes.find((n) => n.labels.includes('ConceptHeader') && /^39998:[0-9a-f]+:graph$/.test(n.props.uuid)).props.tapestryKey;
+  // The record's node is named as lifecycle seed-firmware names it, so its word block is "<concept>: <its name>".
+  const w = W.start({ from: b.where, label: 'rename-elements-record-', edit: (s) => { for (const p of ['name', 'tapestryValue']) nodeOf(s, record(s)).props[p] = 'installed firmware'; } });
+  const was = W.stateOf(w);
+  const key = record(was);
+  assert(said(was, key)[0] === 'graph: installed firmware' && W.relsOf(was, { type: 'HAS_ELEMENT', to: key }).length > 0, `RE31: the path under test: it is an element of graph; got ${show(said(was, key))}`);
+  const r = W.run(w, [post('n', 'update-concept', { concept: header(was), name: 'diagram' })], { safety: 'off' });
+  assert(r.data('n').changed.includes('name'), 'RE31: graph is renamed');
+  same(`RE31 (${ADR} Amendment 1)`, was, r.state(), key);
+});
+
+test('RE32 [AC1]: an address given by hand that ends in a date: its element follows', async () => {
+  const { now, el } = await renamed('rename-elements-dated-', (s, e) => { nodeOf(s, e.spoon).props.uuid = `39999:${nodeOf(s, e.spoon).props.pubkey}:spoon-20261225`; });
+  assert(said(now, el.spoon)[0] === 'gizmo: spoon', `RE32 (${ADR} Amendment 1): the date is no concept's hash; got ${show(said(now, el.spoon))}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

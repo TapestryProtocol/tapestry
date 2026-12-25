@@ -1,6 +1,6 @@
 # Review: Story 134, a rename reaches the concept's elements
 
-**Reviewer:** two Claude agents acting as Reviewers, one a round. Neither wrote any of the diff. Each was given the diff and the documents, not the builder's conclusions.
+**Reviewer:** three Claude agents acting as Reviewers, one a round. None wrote any of the diff. Each was given the diff and the documents, not the builder's conclusions.
 **Date:** 2026-12-25
 **Diff:** `git diff c38a05d70..HEAD` on `fix/rename-reaches-elements`: the story, design, test plan and failing tests (`956d9a6de`), the code (`cb2a14500`), the first round's fixes (`51931e372`), the second round's (`ddbd1bbba`). `c38a05d70` was staging's tip. The rounds read the same commits before they were put on that tip.
 **Written down by:** the builder, from the reviewers' reports, with what was done about each finding.
@@ -36,7 +36,19 @@
 | 3 | Should fix | RE20 could pass the harness's time limit on a busy machine | 2,001 elements instead of 2,500, still three batches, and a longer limit for that test |
 | 4 | Nits | Amendment 1, items 5 and 6 said too little | Fixed |
 
-Nobody but the builder has read the second round's fixes. RE28 to RE30 cover them, and the full run came after them.
+## Findings, third round
+
+After the branch was put on staging's tip `0fd5d0b8f`, which had taken eight more pull requests. This round read the second round's fixes, the merge with staging's refresh that skips what hasn't changed, and staging's new firmware locks.
+
+| # | Severity | Finding | What was done |
+|---|---|---|---|
+| 1 | Should fix | With firmware safety off, renaming firmware's concept *graph* rewrote the installed-firmware record, which staging now lets only an install change | It always stays (RE31, which fails on the code before) |
+| 2 | Should fix | An address that ends in eight digits, such as a date, was taken for another concept's, so its element never followed | Only the hash of a concept the graph holds counts (RE32) |
+| 3 | Nit | A date that failed to be written on the node isn't written again by a repeat | Left, and written down: Amendment 1, item 8. The stored JSON itself is right |
+
+The merge with the refresh was found sound: the shared judge is passed on, and skipping can't leave an element behind. Nobody but the builder has read the two fixes of this round.
+
+@@THIRD@@
 
 ## Time, on a real Neo4j
 

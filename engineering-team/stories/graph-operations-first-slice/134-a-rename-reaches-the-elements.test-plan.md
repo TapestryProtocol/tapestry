@@ -37,6 +37,8 @@ One new suite, **RE**: `test/operations/graph/rename-reaches-elements.test.js`, 
 - [x] **RE28** [AC1] an element taken out of the concept and put back, while in another as well, follows.
 - [x] **RE29** [AC2] an address that says nothing: the slug and the word types tell where an element was made.
 - [x] **RE30** [AC1] a header with no key: its elements follow a second rename too.
+- [x] **RE31** [AC2] the installed-firmware record stays when firmware's concept *graph* is renamed with firmware safety off.
+- [x] **RE32** [AC1] an address given by hand that ends in a date: its element follows.
 
 ## Existing tests that change
 
