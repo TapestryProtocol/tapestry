@@ -1018,7 +1018,7 @@ test('C10: undeclared read errors (500 JSON, 502 JSON/HTML, 404 undeclared, wron
   }
 });
 
-test('C11: codeless 401 and 403 on a read declaring sign-in-required or not-allowed return that code with a fixed plain sentence and zero body text, while other statuses, undeclared codes, and writes stay unchanged', async () => {
+test('C11: codeless 401 and 403 on a read declaring sign-in-required or not-allowed return that code with a fixed plain sentence and zero body text, an answer that is not a JSON object returns call-failed, and other statuses, undeclared codes, and writes stay unchanged', async () => {
   const m = await mapping();
   const readOp = op({
     name: 'probe-read',
@@ -1039,6 +1039,32 @@ test('C11: codeless 401 and 403 on a read declaring sign-in-required or not-allo
     method: 'GET',
     refusals: [{ code: 'not-found', status: 404, when: 'Item missing' }],
   });
+  const readOtherCodesOp = op({
+    name: 'other-codes-read',
+    kind: 'read',
+    route: '/api/tapestry/graph/other-codes-read',
+    method: 'GET',
+    refusals: [
+      { code: 'key-expired', status: 401, when: 'Another code at 401' },
+      { code: 'plan-limit', status: 403, when: 'Another code at 403' },
+    ],
+  });
+  const readOtherStatusesOp = op({
+    name: 'other-statuses-read',
+    kind: 'read',
+    route: '/api/tapestry/graph/other-statuses-read',
+    method: 'GET',
+    refusals: [
+      { code: 'sign-in-required', status: 400, when: 'The code at another status than 401' },
+      { code: 'not-allowed', status: 409, when: 'The code at another status than 403' },
+    ],
+  });
+  const SENTENCES = {
+    'sign-in-required': "Read 'graph probe-read' was refused because sign-in is required.",
+    'not-allowed': "Read 'graph probe-read' was refused because this account is not allowed to run it.",
+    'call-failed': "Read 'graph probe-read' failed because the server could not reach the brain or read its answer.",
+    failed: "Read 'graph probe-read' failed because the brain returned an unexpected answer.",
+  };
   const writeOp = op({
     name: 'create-element',
     kind: 'write',
@@ -1054,9 +1080,11 @@ test('C11: codeless 401 and 403 on a read declaring sign-in-required or not-allo
   const unitLogs = [];
   const authCases = [
     ['codeless 401 JSON', { status: 401, json: { success: false, error: 'Auth at 10.9.8.7:7778 UNIT_401_DETAIL' } }, 'sign-in-required', 'UNIT_401_DETAIL'],
-    ['codeless 401 HTML', { status: 401, json: '<html>401 at 10.9.8.7:7778 UNIT_401_HTML</html>' }, 'sign-in-required', 'UNIT_401_HTML'],
+    ['401 with an empty code', { status: 401, json: { success: false, code: '', error: 'Auth at 10.9.8.7:7778 UNIT_401_EMPTY' } }, 'sign-in-required', 'UNIT_401_EMPTY'],
+    ['401 with a null code', { status: 401, json: { success: false, code: null, error: 'Auth at 10.9.8.7:7778 UNIT_401_NULL' } }, 'sign-in-required', 'UNIT_401_NULL'],
     ['codeless 403 JSON', { status: 403, json: { success: false, error: 'Denied at 10.9.8.7:7778 UNIT_403_DETAIL' } }, 'not-allowed', 'UNIT_403_DETAIL'],
-    ['codeless 403 HTML', { status: 403, json: '<html>403 at 10.9.8.7:7778 UNIT_403_HTML</html>' }, 'not-allowed', 'UNIT_403_HTML'],
+    ['403 with an empty code', { status: 403, json: { success: false, code: '', error: 'Denied at 10.9.8.7:7778 UNIT_403_EMPTY' } }, 'not-allowed', 'UNIT_403_EMPTY'],
+    ['403 with a null code', { status: 403, json: { success: false, code: null, error: 'Denied at 10.9.8.7:7778 UNIT_403_NULL' } }, 'not-allowed', 'UNIT_403_NULL'],
   ];
   for (const [label, resp, wantCode, needle] of authCases) {
     const beforeLen = unitLogs.length;
@@ -1064,8 +1092,8 @@ test('C11: codeless 401 and 403 on a read declaring sign-in-required or not-allo
     assert(out.isError === true, `${label}: must return isError: true`);
     const txt = out.content[0].text;
     const parsed = json(txt);
-    assert(parsed && parsed.success === false && parsed.code === wantCode && typeof parsed.error === 'string' && parsed.error.length > 0,
-      `${label}: expected code ${wantCode} with plain sentence; got ${show(txt)}`);
+    assert(same(parsed, { success: false, code: wantCode, error: SENTENCES[wantCode] }),
+      `${label}: expected code ${wantCode} with exactly its fixed sentence; got ${show(txt)}`);
     assert(!txt.includes('10.9.8.7:7778') && !txt.includes(needle),
       `${label}: must not leak upstream body text; got ${show(txt)}`);
     assert(unitLogs.length === beforeLen + 1 && unitLogs[unitLogs.length - 1].includes(needle) && unitLogs[unitLogs.length - 1].includes('10.9.8.7:7778'),
@@ -1076,6 +1104,14 @@ test('C11: codeless 401 and 403 on a read declaring sign-in-required or not-allo
   const unexpectedCases = [
     ['401 undeclared code', readOp, { status: 401, json: { success: false, code: 'proxy-401', error: '10.9.8.7:7778 UNDECL_401' } }, 'UNDECL_401'],
     ['403 undeclared code', readOp, { status: 403, json: { success: false, code: 'proxy-403', error: '10.9.8.7:7778 UNDECL_403' } }, 'UNDECL_403'],
+    ['401 with a number code', readOp, { status: 401, json: { success: false, code: 401, error: '10.9.8.7:7778 NUMBER_401' } }, 'NUMBER_401'],
+    ['403 with a number code', readOp, { status: 403, json: { success: false, code: 0, error: '10.9.8.7:7778 NUMBER_403' } }, 'NUMBER_403'],
+    ['401 with an object code', readOp, { status: 401, json: { success: false, code: { name: 'sign-in-required' }, error: '10.9.8.7:7778 OBJECT_401' } }, 'OBJECT_401'],
+    ['403 with an object code', readOp, { status: 403, json: { success: false, code: {}, error: '10.9.8.7:7778 OBJECT_403' } }, 'OBJECT_403'],
+    ['read declaring another code at 401', readOtherCodesOp, { status: 401, json: { success: false, error: '10.9.8.7:7778 OTHER_CODE_401' } }, 'OTHER_CODE_401'],
+    ['read declaring another code at 403', readOtherCodesOp, { status: 403, json: { success: false, error: '10.9.8.7:7778 OTHER_CODE_403' } }, 'OTHER_CODE_403'],
+    ['read declaring sign-in-required at another status', readOtherStatusesOp, { status: 401, json: { success: false, error: '10.9.8.7:7778 OTHER_STATUS_401' } }, 'OTHER_STATUS_401'],
+    ['read declaring not-allowed at another status', readOtherStatusesOp, { status: 403, json: { success: false, error: '10.9.8.7:7778 OTHER_STATUS_403' } }, 'OTHER_STATUS_403'],
     ['read without 401 declaration', readNoAuthOp, { status: 401, json: { success: false, error: '10.9.8.7:7778 NO_DECL_401' } }, 'NO_DECL_401'],
     ['read without 403 declaration', readNoAuthOp, { status: 403, json: { success: false, error: '10.9.8.7:7778 NO_DECL_403' } }, 'NO_DECL_403'],
     ['codeless 404', readOp, { status: 404, json: { success: false, error: '10.9.8.7:7778 CODELESS_404' } }, 'CODELESS_404'],
@@ -1094,8 +1130,17 @@ test('C11: codeless 401 and 403 on a read declaring sign-in-required or not-allo
       `${label}: must not leak upstream body; got ${show(txt)}`);
   }
 
-  // 3. End-to-end stdio MCP server against a mock HTTP instance.
+  // 3. End-to-end stdio MCP server, with the real client, against a mock HTTP instance.
   const http = require('http');
+  // Bodies that are not a JSON object: the client can't read them as an answer.
+  const unreadableBodies = {};
+  for (const status of [401, 403]) {
+    unreadableBodies[`${status}-html`] = { status, type: 'text/html', body: `<html>STDIO_${status}_HTML at 10.9.8.7:7778</html>` };
+    unreadableBodies[`${status}-empty`] = { status, type: 'text/plain', body: '' };
+    unreadableBodies[`${status}-list`] = { status, type: 'application/json', body: JSON.stringify([`STDIO_${status}_LIST 10.9.8.7:7778`]) };
+    unreadableBodies[`${status}-string`] = { status, type: 'application/json', body: JSON.stringify(`STDIO_${status}_STRING 10.9.8.7:7778`) };
+    unreadableBodies[`${status}-null`] = { status, type: 'application/json', body: 'null' };
+  }
   let mode = '401-codeless';
   const srv = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://127.0.0.1');
@@ -1118,6 +1163,11 @@ test('C11: codeless 401 and 403 on a read declaring sign-in-required or not-allo
       return;
     }
     if (u.pathname === '/api/tapestry/graph/probe-read') {
+      if (unreadableBodies[mode]) {
+        res.writeHead(unreadableBodies[mode].status, { 'Content-Type': unreadableBodies[mode].type });
+        res.end(unreadableBodies[mode].body);
+        return;
+      }
       if (mode === '401-codeless') {
         res.writeHead(401, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ success: false, error: 'Sign in at 10.9.8.7:7778 STDIO_401_DETAIL' }));
@@ -1149,23 +1199,30 @@ test('C11: codeless 401 and 403 on a read declaring sign-in-required or not-allo
   const origin = `http://127.0.0.1:${srv.address().port}`;
   const mcp = await connectMcp({ TAPESTRY_INSTANCE: origin, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
   try {
-    for (const [mName, wantCode, needle, expectUnexpected] of [
-      ['401-codeless', 'sign-in-required', 'STDIO_401_DETAIL', false],
-      ['403-codeless', 'not-allowed', 'STDIO_403_DETAIL', false],
-      ['403-undeclared', 'failed', 'STDIO_UNDECLARED_403', true],
-      ['404-codeless', 'failed', 'STDIO_CODELESS_404', true],
-      ['500-codeless', 'failed', 'STDIO_CODELESS_500', true],
+    for (const [mName, wantCode, needle] of [
+      ['401-codeless', 'sign-in-required', 'STDIO_401_DETAIL'],
+      ['403-codeless', 'not-allowed', 'STDIO_403_DETAIL'],
+      ['403-undeclared', 'failed', 'STDIO_UNDECLARED_403'],
+      ['404-codeless', 'failed', 'STDIO_CODELESS_404'],
+      ['500-codeless', 'failed', 'STDIO_CODELESS_500'],
+      ['401-html', 'call-failed', 'STDIO_401_HTML'],
+      ['401-empty', 'call-failed', "HTTP 401 that isn't JSON"],
+      ['401-list', 'call-failed', 'STDIO_401_LIST'],
+      ['401-string', 'call-failed', 'STDIO_401_STRING'],
+      ['401-null', 'call-failed', "HTTP 401 that isn't JSON"],
+      ['403-html', 'call-failed', 'STDIO_403_HTML'],
+      ['403-empty', 'call-failed', "HTTP 403 that isn't JSON"],
+      ['403-list', 'call-failed', 'STDIO_403_LIST'],
+      ['403-string', 'call-failed', 'STDIO_403_STRING'],
+      ['403-null', 'call-failed', "HTTP 403 that isn't JSON"],
     ]) {
       mode = mName;
       const r = await mcp.client.callTool({ name: 'graph_probe_read', arguments: {} });
       assert(r.isError === true, `stdio ${mName}: must be error`);
       const txt = textOf(r);
       const parsed = json(txt);
-      assert(parsed && parsed.success === false && parsed.code === wantCode,
-        `stdio ${mName}: expected code ${wantCode}; got ${show(txt)}`);
-      if (expectUnexpected) {
-        assert(/unexpected answer/i.test(parsed.error), `stdio ${mName}: expected unexpected answer; got ${show(txt)}`);
-      }
+      assert(same(parsed, { success: false, code: wantCode, error: SENTENCES[wantCode] }),
+        `stdio ${mName}: expected code ${wantCode} with exactly its fixed sentence; got ${show(txt)}`);
       assert(!txt.includes(needle) && !txt.includes('10.9.8.7:7778'),
         `stdio ${mName}: must not leak body text; got ${show(txt)}`);
       assert(mcp.stderr().includes(needle),
