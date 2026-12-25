@@ -251,6 +251,9 @@ function jsxEnv({ stubs = () => ({}), onCommit = null } = {}) {
     if (Array.isArray(node)) return node.flatMap((n, i) => expand(n, `${place}[${n && n.$el && n.key != null ? `k${n.key}` : i}]`));
     if (!node.$el) return [];
     const { type, props } = node;
+    // A key is part of an element's place outside a list too, so a new one mounts it afresh, as React does
+    // (node-reduction-verdict #5, test plan "Harness changes").
+    if (node.key !== null && node.key !== undefined) place = `${place}k${node.key}`;
     if (type === FRAGMENT) return expand(props.children, `${place}/~`);
     if (type && type.$provider) {
       const ctx = type.$provider;
