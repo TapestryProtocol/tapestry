@@ -188,7 +188,8 @@ module.exports = {
         });
       } catch (err) {
         if (typeof graph.isCommitOutcomeUnknown === 'function' && graph.isCommitOutcomeUnknown(err)) {
-          try { require('../../../lib/installedFirmware').invalidate(); } catch { /* best-effort cache clear */ }
+          // The list may be saved, so the reader drops the one it holds: the next call reads it again from the graph.
+          try { require('../../../lib/installedFirmware').invalidate(); } catch { /* the unknown outcome is the answer */ }
         }
         throw err;
       }

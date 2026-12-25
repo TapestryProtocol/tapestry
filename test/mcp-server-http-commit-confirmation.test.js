@@ -111,7 +111,7 @@ test('MCP factory maps brain HTTP 500 outcome-unknown to outcome-unknown tool er
     },
     requireAuth: true,
     writeAudit: auditLog,
-    firmwareGuard: { checkWrite: async () => ({ allow: true }) },
+    firmwareGuard: { checkWrite: async () => ({ allow: true }), checkNoFirmwareInstall: async () => ({ allow: true }) },
     verifyWriteCallerRole: async () => ({ ok: true, role: 'admin', pubkey: 'a'.repeat(64) }),
     getAuth: () => ({
       scopes: ['mcp:write:phase-1'],
@@ -242,7 +242,7 @@ test('MCP factory end-to-end: saved commit with lost reply answers outcome-unkno
     },
     requireAuth: true,
     writeAudit: auditLog,
-    firmwareGuard: { checkWrite: async () => ({ allow: true }) },
+    firmwareGuard: { checkWrite: async () => ({ allow: true }), checkNoFirmwareInstall: async () => ({ allow: true }) },
     verifyWriteCallerRole: async () => ({ ok: true, role: 'admin', pubkey: 'a'.repeat(64) }),
     getAuth: () => ({
       scopes: ['mcp:write:phase-1'],
