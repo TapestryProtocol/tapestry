@@ -250,10 +250,10 @@ The helper reads nothing under `firmware/` and requires nothing under `src/`. It
 - A call that waited on another call's load accepts it only when that load began after the call was made. Otherwise it reads the stamp, and when the load it waited on failed, it loads for itself.
 - A snapshot that found no firmware has no stamp to compare, so a call that asks for the current list loads again.
 - A stamp that can't be read never counts as the same, and the load that follows reads the graph again.
-- `callOperation` asks for the current list (ADR 0093, Amendment 1). A plain `ensure` keeps Decision 6 as it is: the older routes, `import nostr` and `export nostr` inside their run, and the lifecycle group use it.
+- `callOperation` asks for the current list (ADR 0093, Amendment 1), and so does `routeFirmware.load()`, for the older routes and their firmware locks (ADR 0112, Amendment 1). A plain `ensure` keeps Decision 6 as it is: `import nostr` and `export nostr` inside their run, the lifecycle group, and the firmware and Tapestries read routes that call the reader themselves use it.
 
 **What the stamp doesn't tell.** An element of the relationship-type or graph-rule concept that changes without a new install leaves the stamp as it is, so Decision 6's five seconds hold for it.
 
-**Costs.** One indexed read, which returns one short property, for each graph, rules, import and export operation that finds a young snapshot. On an instance with no firmware each of those operations runs the four reads of a load, over concepts that aren't there.
+**Costs.** One indexed read, which returns one short property, for each graph, rules, import and export operation that finds a young snapshot, and for each request to a route that calls `routeFirmware.load()`. On an instance with no firmware each of them runs the four reads of a load, over concepts that aren't there.
 
 **This settles the option left open above,** a stamp query before each use, for the list alone.

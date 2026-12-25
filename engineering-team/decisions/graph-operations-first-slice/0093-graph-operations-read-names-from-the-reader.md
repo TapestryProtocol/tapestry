@@ -169,3 +169,5 @@ Four graph files stay, and a test holds why. In each, the files module is requir
 `loadReader` calls `ensure` with `{ current: true }` (ADR 0080, Amendment 1). An operation of the four groups then judges by the installed-firmware list the graph holds when the operation starts, whichever process wrote that list. The rest of Decision 1 stands: the load comes after the inputs are checked and outside any transaction, and a load that fails is recorded and logged while the operation goes on with the snapshot it had.
 
 It adds one read to each operation of the four groups whose snapshot is under five seconds old.
+
+The older routes run outside `callOperation`. They read the current list through `routeFirmware.load()` (ADR 0112, Amendment 1).

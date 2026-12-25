@@ -9990,39 +9990,13 @@ test('FG9 (immediate fresh firmware list after install): seed-firmware, POST /ap
 // seen because it is the graph's, never because a snapshot grew old.
 
 let INSTALL_WORLD = null;
-/**
- * One instance with firmware/active installed by its own command, made once: { world, full, older, element, reference }.
- * full is its graph. older is the same graph once the command installed a firmware without one of its relays, whose node,
- * at `element`, stays in the graph and out of the list, and is made a relay again by graph add-to-concept, as an owner
- * would. reference is another author's node that the full list names.
- */
+/** One instance, made once, with test/helpers/installWorld.js's twoFirmwares: { world, full, older, element, reference }. */
 function installWorld() {
   if (!INSTALL_WORLD) {
     INSTALL_WORLD = (async () => {
-      const SF = require(path.join(ROOT, 'test/helpers/seedFirmwareFixtures.js'));
-      const { makeInstallWorld } = require(path.join(ROOT, 'test/helpers/installWorld.js'));
+      const { makeInstallWorld, twoFirmwares } = require(path.join(ROOT, 'test/helpers/installWorld.js'));
       const world = await makeInstallWorld(tmp('tapestry-mcp-install-world-'), { owner: OWNER.pubkey, admins: [ADMIN.pubkey] });
-      const olderDir = SF.copyFirmware({ 'concepts/nostr-relay/elements/dcosl-brainstorm-world.json': null });
-      temps.push(path.dirname(olderDir));
-      const namedBy = () => {
-        const g = world.graph();
-        const list = g.nodes.find((n) => n.props.uuid === `39999:${world.assistant}:installed-firmware`);
-        const tag = g.rels.filter((r) => r.from === list.eid && r.type === 'HAS_TAG').map((r) => g.nodes.find((n) => n.eid === r.to)).find((n) => n.props.type === 'json');
-        return JSON.parse(tag.props.value);
-      };
-      const names = (list) => new Set(list.graph.nodes.map((n) => n.slug));
-      await world.command(['lifecycle', 'seed-firmware']);
-      const full = world.graph();
-      const fullList = namedBy();
-      await world.command(['lifecycle', 'seed-firmware'], { firmwareDir: olderDir });
-      const olderNames = names(namedBy());
-      const only = [...names(fullList)].filter((a) => !olderNames.has(a) && world.node(a));
-      assert(only.length === 1, `one node of the graph is named by the full list alone; got ${show(only)}`);
-      const keyOf = (address) => world.node(address).props.tapestryKey;
-      await world.command(['graph', 'add-to-concept', '--node', keyOf(only[0]), '--concept', keyOf(`39998:${world.assistant}:nostr-relay`)]);
-      const reference = fullList.installedFirmware.references.find((a) => a.split(':')[1] !== world.assistant && world.node(a));
-      assert(reference, `the full list names another author's node; got ${show(fullList.installedFirmware.references)}`);
-      return { world, full, older: world.graph(), element: only[0], reference };
+      return { world, ...(await twoFirmwares(world, { temps })) };
     })();
   }
   return INSTALL_WORLD;
