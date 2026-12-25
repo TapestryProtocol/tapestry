@@ -1540,34 +1540,41 @@ function installWorld() {
   return INSTALL_WORLD;
 }
 
-/** Over the world's graph as it stands, with the routes' server running: body({ server, put, key }), put() one write. */
+/**
+ * Over the world's graph as it stands, with the routes' server running: body({ server, publish, save }). Each writes to
+ * the node at `address`: publish() through POST /api/strfry/publish, which loads the installed firmware itself, and
+ * save() through POST /api/normalize/save-element-json, whose lock reads what the routes' middleware loaded.
+ */
 async function withRoutes(w, address, body) {
   const server = await require('./helpers/routeWritesServer').startRouteWrites(w.world);
   try {
-    const key = w.world.node(address).props.tapestryKey;
+    const [kind, , ...d] = address.split(':');
     let n = 0;
-    const put = () => { n += 1; return server.post(`/api/tapestry-key/${key}`, { data: { n } }); };
-    await body({ server, put, key });
+    const publish = () => { n += 1; return server.post('/api/strfry/publish', { signAs: 'assistant', event: { kind: Number(kind), tags: [['d', d.join(':')], ['name', `write ${n}`]] } }); };
+    const save = () => { n += 1; return server.post('/api/normalize/save-element-json', { uuid: address, json: { word: { slug: 'another', name: `write ${n}`, wordTypes: ['word'] } } }); };
+    await body({ server, publish, save });
   } finally {
     server.close();
   }
 }
 
-/** The write goes through while no list names the node; after the command it is refused, and nothing is stored. */
-async function lockedAfter({ server, put, key }, command, name) {
-  const first = await put();
+/** The write goes through while no list names the node; after the command it is refused, and nothing is published or written. */
+async function lockedAfter(w, server, write, command, name) {
+  const first = await write();
   assert(first.status === 200 && first.body && first.body.success === true, `before ${name} the node takes the write; got ${first.status} ${show(first.body)}`);
+  const given = (await server.published()).length;
+  assert(given > 0, `before ${name} the write reaches the relay`);
   await command();
-  const before = show((await server.stored())[key]);
-  const after = await put();
+  const before = show(w.world.graph());
+  const after = await write();
   assert(after.status === 409 && after.body && after.body.code === 'firmware-node', `right after ${name}, a write to a node the new list names answers 409 firmware-node; got ${after.status} ${show(after.body)}`);
-  assert(show((await server.stored())[key]) === before, `right after ${name}, the refused write leaves the stored document as it was`);
+  assert((await server.published()).length === given && show(w.world.graph()) === before, `right after ${name}, the refused write publishes nothing and leaves the graph as it was`);
 }
 
 test('RL40: a write through a route right after lifecycle seed-firmware, run in a process of its own, to a node only the new list names, is refused', async () => {
   const w = await installWorld();
   w.world.putGraph(w.older);
-  await withRoutes(w, w.element, (ctx) => lockedAfter(ctx, () => w.world.command(['lifecycle', 'seed-firmware']), 'lifecycle seed-firmware'));
+  await withRoutes(w, w.element, ({ server, publish }) => lockedAfter(w, server, publish, () => w.world.command(['lifecycle', 'seed-firmware']), 'lifecycle seed-firmware'));
 });
 
 test('RL41: a write through a route right after lifecycle restore, run in a process of its own, to a node only the restored list names, is refused', async () => {
@@ -1575,41 +1582,33 @@ test('RL41: a write through a route right after lifecycle restore, run in a proc
   w.world.putGraph(w.full);
   const { backup } = await w.world.command(['lifecycle', 'backup']);
   w.world.putGraph(w.older);
-  await withRoutes(w, w.element, (ctx) => lockedAfter(ctx, () => w.world.command(['lifecycle', 'restore', '--backup', backup.id]), 'lifecycle restore'));
+  await withRoutes(w, w.element, ({ server, publish }) => lockedAfter(w, server, publish, () => w.world.command(['lifecycle', 'restore', '--backup', backup.id]), 'lifecycle restore'));
 });
 
 test('RL42: a write through a route right after lifecycle migrate, run in a process of its own, to another author\'s node that the list it wrote names, is refused', async () => {
   const w = await installWorld();
   w.world.putGraph(w.world.withoutList(w.full));
-  await withRoutes(w, w.reference, (ctx) => lockedAfter(ctx, () => w.world.command(['lifecycle', 'migrate', '--migration', 'installed-firmware-list']), 'lifecycle migrate'));
+  await withRoutes(w, w.reference, ({ server, save }) => lockedAfter(w, server, save, () => w.world.command(['lifecycle', 'migrate', '--migration', 'installed-firmware-list']), 'lifecycle migrate'));
 });
 
 test('RL43: a write through a route under /api/normalize right after lifecycle seed-firmware, to a node only the new list names, is refused', async () => {
   const w = await installWorld();
   w.world.putGraph(w.older);
-  await withRoutes(w, w.element, async ({ server, put }) => {
-    const first = await put();
-    assert(first.status === 200, `the older list is loaded, and the node takes a write; got ${first.status} ${show(first.body)}`);
-    await w.world.command(['lifecycle', 'seed-firmware']);
-    const before = show(w.world.graph());
-    const r = await server.post('/api/normalize/set-json-tag', { uuid: w.element, json: { word: { slug: 'another', name: 'another', wordTypes: ['word'] } } });
-    assert(r.status === 409 && r.body && r.body.code === 'firmware-node', `right after the install, set-json-tag answers 409 firmware-node; got ${r.status} ${show(r.body)}`);
-    assert(show(w.world.graph()) === before, 'the refused write leaves the graph as it was');
-  });
+  await withRoutes(w, w.element, ({ server, save }) => lockedAfter(w, server, save, () => w.world.command(['lifecycle', 'seed-firmware']), 'lifecycle seed-firmware'));
 });
 
 test('RL44: while the list stays the same, each request to a route reads the list\'s stamp once', async () => {
   const w = await installWorld();
   w.world.putGraph(w.full);
-  await withRoutes(w, w.element, async ({ server, put }) => {
-    await put();
+  await withRoutes(w, w.element, async ({ server, publish, save }) => {
+    await publish();
     await server.reads();
-    await put();
+    await publish();
     const direct = await server.reads();
-    assert(direct.stamp === 1 && direct.all === 2, `POST /api/tapestry-key/:key reads the stamp and the node's address; got ${show(direct)}`);
-    await server.post('/api/normalize/set-json-tag', { uuid: w.element, json: {} });
+    assert(direct.stamp === 1 && direct.all === 1, `POST /api/strfry/publish reads the stamp; got ${show(direct)}`);
+    await save();
     const under = await server.reads();
-    assert(under.stamp === 1 && under.all === 2, `POST /api/normalize/set-json-tag reads the stamp and the node's tags; got ${show(under)}`);
+    assert(under.stamp === 1 && under.all === 3, `POST /api/normalize/save-element-json reads the stamp, the node and its tags; got ${show(under)}`);
   });
 });
 
