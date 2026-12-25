@@ -23,16 +23,17 @@
 
 const NAME = 'r1';
 const { DEPTH } = require('./_rho');
+const { isBarePlaceholder, barePlaceholderCypher } = require('../catalog/export/_scope');
 
 /** What a node is, in Cypher, for node variable n. Tags and change entries are neither judged nor counted. */
 const EXEMPT = 'NOT n:GraphChange AND NOT n:NostrEventTag';
 const KEYED = "n:TapestryNode AND coalesce(n.tapestryKey > '' AND n.tapestryKey <> '{}', false)";
 const PERSON = 'n:NostrUser';
 /**
- * A node with no letter: a NostrEvent the import made, or a node seed-firmware made for a b tag's claim (Context 4),
- * whose address is text other than ''. leftOutOf reads an address the same way.
+ * A node with no letter: a bare NostrEvent placeholder (shared barePlaceholderCypher), or a node seed-firmware made
+ * for a b tag's claim (Context 4), whose address is text other than ''. leftOutOf reads an address the same way.
  */
-const PLACEHOLDER = "(n.created_at IS NULL AND (n:NostrEvent OR (coalesce(n.uuid > '', false) AND size(labels(n)) = 1)))";
+const PLACEHOLDER = `(${barePlaceholderCypher('n')} OR (n.created_at IS NULL AND coalesce(n.uuid > '', false) AND size(labels(n)) = 1))`;
 const TRUST = '(n:SetOfNostrUserWotMetricsCards OR n:NostrUserWotMetricsCard)';
 const NOT_LEFT_OUT = `${EXEMPT} AND NOT ${PERSON} AND NOT ${PLACEHOLDER} AND NOT ${TRUST}`;
 
@@ -44,10 +45,18 @@ const LEFT_OUT = Object.freeze([
   ['trust-pipeline-node', `MATCH (n:TapestryNode) WHERE n.tapestryKey > '' AND n.tapestryKey <> '{}' AND ${EXEMPT} AND NOT ${PERSON} AND NOT ${PLACEHOLDER} AND ${TRUST} RETURN count(n) AS count`],
 ]);
 
-/** The same kinds from a node's labels, whether it has a letter, and its address, for a node violations reads. */
-function leftOutOf(labels, noLetter, address) {
+/** The same kinds from a node's labels and row fields, using the shared isBarePlaceholder test. */
+function leftOutOf(labels, row) {
   if (labels.includes('NostrUser')) return 'person-node';
-  if (noLetter && (labels.includes('NostrEvent') || (typeof address === 'string' && address !== '' && labels.length === 1))) return 'placeholder';
+  const noLetter = row.noLetter === true;
+  if (isBarePlaceholder({
+    labels,
+    created_at: noLetter ? null : 1,
+    name: row.rawName,
+    tapestryValue: row.tapestryValue,
+    content: row.content,
+    tagCount: row.tagCount,
+  }) || (noLetter && typeof row.address === 'string' && row.address !== '' && labels.length === 1)) return 'placeholder';
   if (labels.includes('SetOfNostrUserWotMetricsCards') || labels.includes('NostrUserWotMetricsCard')) return 'trust-pipeline-node';
   return null;
 }
@@ -85,7 +94,9 @@ function judgeRead() {
      MATCH (n:TapestryNode {tapestryKey: key})
      WHERE ${EXEMPT}
      WITH key, n, ${thread('NOT coalesce(h.uuid = $word, false)')} AS other
-     RETURN key, ${R.nodeColumns('n')}, labels(n) AS labels, n.created_at IS NULL AS noLetter, other,
+     RETURN key, ${R.nodeColumns('n')}, labels(n) AS labels, n.created_at IS NULL AS noLetter,
+       n.name AS rawName, n.tapestryValue AS tapestryValue, n.content AS content,
+       COUNT { MATCH (n)-[:HAS_TAG]->(:NostrEventTag) } AS tagCount, other,
        CASE WHEN other THEN false ELSE ${thread('h.uuid = $word')} END AS word`;
 }
 
@@ -163,7 +174,7 @@ const self = {
       if (all.length > 1) { out.push({ item, unjudged: true, code: 'key-shared' }); continue; }
       const row = all[0];
       const labels = Array.isArray(row.labels) ? row.labels : [];
-      const kind = leftOutOf(labels, row.noLetter === true, row.address);
+      const kind = leftOutOf(labels, row);
       if (kind) { out.push({ item, unjudged: true, code: kind }); continue; }
       if (row.other === true) continue;
       const code = row.word === true ? 'only-word' : 'no-concept';

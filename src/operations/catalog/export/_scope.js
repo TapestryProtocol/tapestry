@@ -70,11 +70,32 @@ function rel() {
 }
 const coreTypes = (R) => [R.SCHEMA, R.PRIMARY, R.PROPERTIES, R.TREE, R.CORE, R.GRAPH].join('|');
 
+/**
+ * Whether a node row is a bare placeholder: a NostrEvent with no created_at, no name/tapestryValue, no content,
+ * and no tags. A label alone does not make an undated NostrEvent a live node; a node filled with a name, text,
+ * or tags counts as live even without created_at.
+ */
+function isBarePlaceholder(r) {
+  if (!r) return false;
+  const labels = Array.isArray(r.labels) ? r.labels : (Array.isArray(r._labels) ? r._labels : []);
+  if (!labels.includes('NostrEvent')) return false;
+  const rawCreatedAt = r.created_at !== undefined ? r.created_at : r.createdAt;
+  if (rawCreatedAt !== null && rawCreatedAt !== undefined) return false;
+  if (text(r.name) || text(r.tapestryValue) || text(r.content)) return false;
+  if (Number(r.tagCount || 0) > 0) return false;
+  return true;
+}
+
+/** Cypher predicate matching isBarePlaceholder(r) for node variable `v`. */
+const barePlaceholderCypher = (v = 'n') => `('NostrEvent' IN labels(${v}) AND ${v}.created_at IS NULL AND NOT coalesce(${v}.name > '', false) AND NOT coalesce(${v}.tapestryValue > '', false) AND NOT coalesce(${v}.content > '', false) AND NOT EXISTS { MATCH (${v})-[:HAS_TAG]->(:NostrEventTag) })`;
+
 // ── a node's facts ──
 const FACTS = `UNWIND $keys AS k
   MATCH (n:TapestryNode {tapestryKey: k})
+  OPTIONAL MATCH (n)-[:HAS_TAG]->(t:NostrEventTag)
   RETURN k AS key, n.uuid AS uuid, n.id AS id, n.created_at AS created_at, n.kind AS kind, n.pubkey AS pubkey,
-         labels(n) AS labels, n.name AS name, n.tapestryValue AS tapestryValue, n.sentTo AS sentTo`;
+         labels(n) AS labels, n.name AS name, n.tapestryValue AS tapestryValue, n.content AS content,
+         n.sentTo AS sentTo, count(t) AS tagCount`;
 
 /** One node's facts, from a row of FACTS (or any row with those columns). */
 function factsOfRow(r) {
@@ -93,7 +114,7 @@ function factsOfRow(r) {
     person: labels.includes('NostrUser'),
     tag: labels.includes('NostrEventTag'),
     change: labels.includes('GraphChange'),
-    placeholder: labels.includes('NostrEvent') && createdAt === null,
+    placeholder: isBarePlaceholder(r),
   };
 }
 
@@ -118,6 +139,15 @@ function isOwn(f, own) {
 const JSON_TAG = `UNWIND $keys AS k
   MATCH (n:TapestryNode {tapestryKey: k})-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
   RETURN k AS key, t.value AS value`;
+
+/** An inline json tag's value as an object without resolving LMDB pointers; null otherwise. */
+function inlineJson(raw) {
+  if (typeof raw !== 'string' || !raw || raw.startsWith('lmdb:')) return null;
+  try { const v = JSON.parse(raw); return isObject(v) ? v : null; } catch { return null; }
+}
+
+/** Whether a parsed JSON object carries both a tapestry object and a graph object. */
+const isTapestryJson = (j) => isObject(j) && isObject(j.tapestry) && isObject(j.graph);
 
 /** A json tag's value as an object: inline, or an lmdb: pointer through tapestry-resolve; null when it isn't one. */
 function storedJson(raw) {
@@ -166,19 +196,23 @@ async function isGraphElement(read, key) {
 const AT_UUID = `UNWIND $uuids AS u
   MATCH (n:TapestryNode {uuid: u})
   WHERE NOT n:NostrEventTag AND NOT n:GraphChange
-  RETURN u AS at, n.tapestryKey AS key, labels(n) AS labels, n.created_at AS created_at`;
+  OPTIONAL MATCH (n)-[:HAS_TAG]->(t:NostrEventTag)
+  RETURN u AS at, n.tapestryKey AS key, labels(n) AS labels, n.created_at AS created_at,
+         n.name AS name, n.tapestryValue AS tapestryValue, n.content AS content, count(t) AS tagCount`;
 const WITH_ID = `UNWIND $ids AS i
   MATCH (n:NostrEvent|TapestryNode {id: i})
   WHERE NOT n:NostrEventTag AND NOT n:GraphChange
-  RETURN i AS at, n.tapestryKey AS key, labels(n) AS labels, n.created_at AS created_at`;
+  OPTIONAL MATCH (n)-[:HAS_TAG]->(t:NostrEventTag)
+  RETURN i AS at, n.tapestryKey AS key, labels(n) AS labels, n.created_at AS created_at,
+         n.name AS name, n.tapestryValue AS tapestryValue, n.content AS content, count(t) AS tagCount`;
 
 /**
  * The node each address or id names, as a Map(ref → key): by uuid first, then, for 64 hex characters, as an event's
- * id. A placeholder holds nothing, so a ref that finds only one names no node.
+ * id. A bare placeholder holds nothing, so a ref that finds only one names no node.
  */
 async function nodesNamed(read, refs) {
   const out = new Map();
-  const held = (r) => !(Array.isArray(r.labels) && r.labels.includes('NostrEvent') && (r.created_at === null || r.created_at === undefined));
+  const held = (r) => !isBarePlaceholder(r);
   const list = [...new Set(refs.filter((x) => typeof x === 'string' && x))];
   for (const part of chunks(list, BATCH)) {
     for (const r of await read(AT_UUID, { uuids: part })) if (!out.has(r.at) && typeof r.key === 'string' && held(r)) out.set(r.at, r.key);
@@ -193,12 +227,22 @@ async function nodesNamed(read, refs) {
 /** The uuids a graph's list holds: [{ uuid }], in its order. */
 const listed = (list) => (Array.isArray(list) ? list.filter((x) => isObject(x) && typeof x.uuid === 'string' && x.uuid).map((x) => x.uuid) : []);
 
-/** A concept graph's concept, as today's export-set gathers it: its header, core nodes, superset, sets and elements. */
-async function conceptOf(read, graphKey) {
+/**
+ * A concept graph's concept, separated into structural parts (header, core nodes, supersets, sets) and gathered
+ * instances (elements). Headers in `skipHeaderAddresses` (e.g., seeded firmware concepts during ownership walks) are
+ * not followed.
+ */
+async function conceptPartsOf(read, graphKey, skipHeaderAddresses = null) {
   const R = rel();
-  const headers = (await read(`MATCH (g:TapestryNode {tapestryKey: $key})-[:${R.GRAPH}]->(h:TapestryNode) RETURN DISTINCT h.tapestryKey AS key`, { key: graphKey }))
-    .map((r) => r.key).filter((k) => typeof k === 'string');
-  if (!headers.length) return [];
+  const hRows = await read(
+    `MATCH (g:TapestryNode {tapestryKey: $key})-[:${R.GRAPH}]->(h:TapestryNode)
+     RETURN DISTINCT h.tapestryKey AS key, h.uuid AS uuid`,
+    { key: graphKey },
+  );
+  const headers = hRows
+    .filter((r) => typeof r.key === 'string' && !(skipHeaderAddresses && r.uuid && skipHeaderAddresses.has(r.uuid)))
+    .map((r) => r.key);
+  if (!headers.length) return { structural: [], elements: [] };
   const core = await read(`UNWIND $keys AS k MATCH (h:TapestryNode {tapestryKey: k})<-[:${coreTypes(R)}]-(c:TapestryNode) RETURN DISTINCT c.tapestryKey AS key`, { keys: headers });
   const supersets = (await read(`UNWIND $keys AS k MATCH (h:TapestryNode {tapestryKey: k})-[:${R.INIT}]->(s:TapestryNode) RETURN DISTINCT s.tapestryKey AS key`, { keys: headers }))
     .map((r) => r.key).filter((k) => typeof k === 'string');
@@ -210,10 +254,140 @@ async function conceptOf(read, graphKey) {
     ? (await read(`UNWIND $keys AS k MATCH (s:TapestryNode {tapestryKey: k})-[:${R.TERM}]->(e:TapestryNode) RETURN DISTINCT e.tapestryKey AS key`, { keys: sets }))
       .map((r) => r.key).filter((k) => typeof k === 'string')
     : [];
-  return [...headers, ...core.map((r) => r.key).filter((k) => typeof k === 'string'), ...supersets, ...sets, ...elements];
+  return {
+    structural: [...headers, ...core.map((r) => r.key).filter((k) => typeof k === 'string'), ...supersets, ...sets],
+    elements,
+  };
 }
 
-async function scopeOf(read, { form, key, own }) {
+/** A concept graph's concept, as today's export-set gathers it: its header, core nodes, superset, sets and elements. */
+async function conceptOf(read, graphKey, skipHeaderAddresses = null) {
+  const parts = await conceptPartsOf(read, graphKey, skipHeaderAddresses);
+  return [...parts.structural, ...parts.elements];
+}
+
+/**
+ * Keys among `keys` that are Tapestry nodes: on the class thread of the firmware `tapestry` concept, carrying a `z` tag
+ * naming it, or holding stored JSON with both a `tapestry` object and a `graph` object. One shared rule used by
+ * export/file.js, scopeOf, and import/file.js (existingTapestries and root check).
+ */
+async function tapestryKeysAmong(read, keys, { resolveLmdb = true } = {}) {
+  const unique = [...new Set(keys.filter((k) => typeof k === 'string' && k))];
+  const out = new Set();
+  if (!unique.length) return out;
+  const header = require('../../../lib/installedFirmware').conceptAddress('tapestry');
+  if (header) {
+    for (const part of chunks(unique, BATCH)) {
+      for (const r of await read(
+        `UNWIND $keys AS k
+         MATCH (n:TapestryNode {tapestryKey: k})-[:HAS_TAG]->(z:NostrEventTag {type: 'z', value: $header})
+         RETURN DISTINCT k AS key`,
+        { keys: part, header },
+      )) if (typeof r.key === 'string') out.add(r.key);
+    }
+    const afterZ = unique.filter((k) => !out.has(k));
+    if (afterZ.length) {
+      const headerRows = await read(
+        'MATCH (h:TapestryNode {uuid: $header}) WHERE h:ConceptHeader OR h:ListHeader RETURN h.tapestryKey AS key LIMIT 1',
+        { header },
+      );
+      const headerKey = headerRows.length && typeof headerRows[0].key === 'string' ? headerRows[0].key : null;
+      if (headerKey) {
+        const W = require('../graph/_walk');
+        const byNode = await W.conceptsOf(read, afterZ, W.types());
+        for (const [k, concepts] of byNode) {
+          if (concepts.some((c) => c && c.tapestryKey === headerKey)) out.add(k);
+        }
+      }
+    }
+  }
+  const rest = unique.filter((k) => !out.has(k));
+  if (rest.length) {
+    for (const part of chunks(rest, BATCH)) {
+      for (const r of await read(JSON_TAG, { keys: part })) {
+        if (out.has(r.key)) continue;
+        const j = resolveLmdb ? storedJson(r.value) : inlineJson(r.value);
+        if (isTapestryJson(j)) out.add(r.key);
+      }
+    }
+  }
+  return out;
+}
+
+/** Whether a single node keyed `key` is a Tapestry node, by the shared tapestryKeysAmong rule. */
+async function isTapestry(read, key, opts) {
+  if (typeof key !== 'string' || !key) return false;
+  return (await tapestryKeysAmong(read, [key], opts)).has(key);
+}
+
+/**
+ * Every own live Tapestry node currently in the graph, by the shared tapestryKeysAmong rule → [{ key, address, name }],
+ * sorted by address.
+ */
+async function existingTapestries(read, own) {
+  const W = require('../graph/_walk');
+  const R = require('../../reads');
+  const header = require('../../../lib/installedFirmware').conceptAddress('tapestry');
+  const candidates = new Set();
+  if (header) {
+    const hRows = await read(
+      `MATCH (h:TapestryNode {uuid: $header})
+       WHERE (h:ConceptHeader OR h:ListHeader) AND h.tapestryKey IS NOT NULL AND h.tapestryKey <> '{}'
+       RETURN h.tapestryKey AS key
+       ORDER BY key
+       LIMIT 1`,
+      { header },
+    );
+    if (hRows.length) {
+      const T = W.types();
+      const params = { key: hRows[0].key, ...R.trustParams({ name: 'everyone', observer: null, cutoff: null, scored: false, own }) };
+      for (let after = null; ;) {
+        const rows = await read(W.pageOf(T, { fromConcept: true, direct: false }, BATCH), { ...params, after });
+        for (const r of rows) if (typeof r.tapestryKey === 'string') candidates.add(r.tapestryKey);
+        if (rows.length < BATCH) break;
+        after = rows[rows.length - 1].tapestryKey;
+      }
+    }
+    const viaZ = await read(
+      `MATCH (t:TapestryNode)-[:HAS_TAG]->(z:NostrEventTag {type: 'z', value: $header})
+       WHERE t.uuid IS NOT NULL AND t.tapestryKey IS NOT NULL
+       RETURN DISTINCT t.tapestryKey AS key`,
+      { header },
+    );
+    for (const r of viaZ) if (typeof r.key === 'string') candidates.add(r.key);
+  }
+  const viaJson = await read(
+    `MATCH (t:TapestryNode)-[:HAS_TAG]->(j:NostrEventTag {type: 'json'})
+     WHERE t.uuid IS NOT NULL AND t.tapestryKey IS NOT NULL
+       AND j.value IS NOT NULL AND j.value CONTAINS '"tapestry"' AND j.value CONTAINS '"graph"'
+     RETURN DISTINCT t.tapestryKey AS key, j.value AS raw`,
+  );
+  for (const r of viaJson) {
+    if (typeof r.key === 'string' && !candidates.has(r.key) && isTapestryJson(inlineJson(r.raw))) {
+      candidates.add(r.key);
+    }
+  }
+  if (!candidates.size) return [];
+  const verified = await tapestryKeysAmong(read, [...candidates]);
+  if (!verified.size) return [];
+  const facts = await factsOf(read, [...verified]);
+  const out = [];
+  for (const k of verified) {
+    const f = facts.get(k);
+    if (isOwn(f, own) && f.uuid) out.push({ key: f.key, address: f.uuid, name: f.name || null });
+  }
+  return out.sort((a, b) => (a.address < b.address ? -1 : a.address > b.address ? 1 : 0));
+}
+
+async function scopeOf(read, {
+  form,
+  key,
+  own,
+  excludeImportedTapestries = false,
+  excludeFirmware = null,
+  excludeFirmwareConcepts = null,
+  trackDetails = false,
+}) {
   if (form === 'everything') {
     const rows = await read(
       `MATCH (n:TapestryNode)
@@ -229,10 +403,17 @@ async function scopeOf(read, { form, key, own }) {
   if (form === 'node') return { keys: [key], reports: [] };
 
   const keys = new Set([key]);
+  const directKeys = new Set([key]);
+  const structuralKeys = new Set([key]); // the node itself, and what its own concepts are made of
+  const gatheredKeys = new Set();
+  const importedTapestryKeys = new Set();
+  const listedNodeKeys = new Set();
+  const notFoundAddresses = new Set();
   const reports = [];
   const followed = new Set();
   const queue = [{ key, depth: 0 }];
-  const fromConcepts = [];
+  const fromConceptsStructural = [];
+  const fromConceptsElements = [];
   const tooDeep = new Set(); // the graphs an import names more than MAX_DEPTH levels down
   while (queue.length && followed.size < MAX_GRAPHS) {
     const { key: g, depth } = queue.shift();
@@ -244,16 +425,27 @@ async function scopeOf(read, { form, key, own }) {
       const nodes = listed(graph.nodes);
       const imports = listed(graph.imports);
       const named = await nodesNamed(read, [...nodes, ...imports]);
+      const importedTapestries = excludeImportedTapestries
+        ? await tapestryKeysAmong(read, imports.map((u) => named.get(u)).filter(Boolean))
+        : new Set();
       for (const [where, list] of [['graph.nodes', nodes], ['graph.imports', imports]]) {
         for (const uuid of list) {
           const k = named.get(uuid);
           if (k) {
+            if (where === 'graph.imports' && importedTapestries.has(k)) {
+              importedTapestryKeys.add(k);
+              continue;
+            }
+            if (excludeFirmware && excludeFirmware.has(uuid)) continue;
             keys.add(k);
+            directKeys.add(k);
+            if (depth === 0 && where === 'graph.nodes') listedNodeKeys.add(k);
             if (where === 'graph.imports' && !followed.has(k)) {
               if (depth + 1 <= MAX_DEPTH) queue.push({ key: k, depth: depth + 1 });
               else tooDeep.add(k);
             }
           } else if (!reports.some((r) => r.node === g && r.address === uuid)) {
+            notFoundAddresses.add(uuid);
             reports.push({
               report: 'not-found', node: g, where, address: uuid,
               words: `The graph ${g} lists ${uuid} in its ${where}, and no node of this graph holds it, so no letter of it is sent. The graph's letter still lists it.`,
@@ -262,7 +454,9 @@ async function scopeOf(read, { form, key, own }) {
         }
       }
     }
-    fromConcepts.push(...await conceptOf(read, g));
+    const parts = await conceptPartsOf(read, g, excludeFirmwareConcepts);
+    fromConceptsStructural.push(...parts.structural);
+    fromConceptsElements.push(...parts.elements);
   }
   // A graph past the fourth level of imports, or past the 50th, is sent as it is, its lists unfollowed, and reported
   // once, saying why (Amendment 2 item 3).
@@ -270,14 +464,45 @@ async function scopeOf(read, { form, key, own }) {
   for (const q of queue) if (!followed.has(q.key) && !left.has(q.key)) left.set(q.key, `this call had followed the lists of ${MAX_GRAPHS} graphs, the most one call follows`);
   for (const g of tooDeep) if (!followed.has(g) && !left.has(g)) left.set(g, `it is imported more than ${MAX_DEPTH} levels below the graph exported, the deepest one call follows`);
   // A concept's class thread brings the instance's own nodes only, as today's export-set does.
-  const facts = await factsOf(read, [...fromConcepts, ...left.keys()]);
-  for (const k of fromConcepts) if (isOwn(facts.get(k), own)) keys.add(k);
+  const factsNeed = trackDetails
+    ? [...keys, ...fromConceptsStructural, ...fromConceptsElements, ...left.keys(), ...importedTapestryKeys]
+    : [...fromConceptsStructural, ...fromConceptsElements, ...left.keys()];
+  const facts = await factsOf(read, factsNeed);
+  for (const k of fromConceptsStructural) {
+    const f = facts.get(k);
+    if (isOwn(f, own) && !(excludeFirmware && f.uuid && excludeFirmware.has(f.uuid))) {
+      keys.add(k);
+      directKeys.add(k);
+      structuralKeys.add(k);
+    }
+  }
+  for (const k of fromConceptsElements) {
+    const f = facts.get(k);
+    if (isOwn(f, own) && !(excludeFirmware && f.uuid && excludeFirmware.has(f.uuid))) {
+      keys.add(k);
+      gatheredKeys.add(k);
+    }
+  }
+  if (excludeFirmware) {
+    for (const k of [...keys]) {
+      const f = facts.get(k);
+      if (f && f.uuid && excludeFirmware.has(f.uuid)) {
+        keys.delete(k);
+        directKeys.delete(k);
+        structuralKeys.delete(k);
+        gatheredKeys.delete(k);
+      }
+    }
+  }
   for (const [g, why] of left) {
     const { name, uuid } = facts.get(g) || {};
     reports.push({
       report: 'graph-not-followed', node: g, ...(uuid ? { address: uuid } : {}),
       words: `The graph ${name ? `"${name}" (${g})` : g} is sent as it is, but what its graph.nodes and graph.imports list isn't: ${why}. Export it on its own, as graph, to send what it lists.`,
     });
+  }
+  if (trackDetails) {
+    return { keys: [...keys], reports, directKeys, structuralKeys, gatheredKeys, importedTapestryKeys, listedNodeKeys, notFoundAddresses, facts };
   }
   return { keys: [...keys], reports };
 }
@@ -450,7 +675,8 @@ function namesOf(tags) {
 
 module.exports = {
   READ, START, NAMING_TAGS,
-  isGraphElement, scopeOf, propertyTreesOf, entriesOf, factsOf, factsOfRow, canBeLetter, isOwn, storedJson, nodesNamed,
+  isBarePlaceholder, barePlaceholderCypher, isGraphElement, isTapestryJson, tapestryKeysAmong, isTapestry, existingTapestries,
+  scopeOf, propertyTreesOf, entriesOf, factsOf, factsOfRow, canBeLetter, isOwn, storedJson, inlineJson, nodesNamed,
   // graph list-tapestries reads a tapestry's list as export reads it (ADR tapestry-explorer-read/0003 Decision 4).
   jsonOf, listed,
   fingerprint, encodeCursor, decodeCursor, isAfter, positionOf, sendOrder, namesOf, rel,

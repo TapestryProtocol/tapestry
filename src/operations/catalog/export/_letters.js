@@ -83,7 +83,9 @@ const HEADER_POINTERS = `UNWIND $uuids AS u
   MATCH (h:TapestryNode {uuid: u})
   WHERE h:ConceptHeader OR h:ListHeader
   OPTIONAL MATCH (h)-[:HAS_TAG]->(t:NostrEventTag {type: 'b'})
-  RETURN u AS header, h.pubkey AS pubkey, labels(h) AS labels, h.created_at AS created_at, t.value AS value, t.value1 AS type`;
+  RETURN u AS header, h.pubkey AS pubkey, labels(h) AS labels, h.created_at AS created_at,
+         h.name AS name, h.tapestryValue AS tapestryValue, h.content AS content,
+         COUNT { MATCH (h)-[:HAS_TAG]->(:NostrEventTag) } AS tagCount, t.value AS value, t.value1 AS type`;
 
 /** A tag node as a letter's tag: [type, value, value1, value2], none missing in between, as regenerateJson reads them. */
 function tagOfRow(r) {
@@ -207,8 +209,16 @@ async function prepare(read, entries, { assistant, own, conn }) {
     const owned = new Set();
     for (const part of chunks(headers, BATCH)) {
       for (const r of await read(HEADER_POINTERS, { uuids: part })) {
-        const f = { author: typeof r.pubkey === 'string' && r.pubkey ? r.pubkey : null, labels: Array.isArray(r.labels) ? r.labels : [], created_at: r.created_at === undefined ? null : r.created_at };
-        const placeholder = f.labels.includes('NostrEvent') && (f.created_at === null);
+        const f = {
+          author: typeof r.pubkey === 'string' && r.pubkey ? r.pubkey : null,
+          labels: Array.isArray(r.labels) ? r.labels : [],
+          created_at: r.created_at === undefined ? null : r.created_at,
+          name: r.name,
+          tapestryValue: r.tapestryValue,
+          content: r.content,
+          tagCount: r.tagCount,
+        };
+        const placeholder = Sc.isBarePlaceholder(f);
         if (!placeholder && (f.author === null || own.includes(f.author))) owned.add(r.header);
         if (!rows.has(r.header)) rows.set(r.header, []);
         if (typeof r.value === 'string') rows.get(r.header).push({ value: r.value, type: typeof r.type === 'string' && r.type ? r.type : null });
@@ -556,6 +566,6 @@ function label(e) {
 }
 
 module.exports = {
-  LEFT_OUT, REF, addressParts, classOf, prepare, targetsOf, decide, build, compare, tagKey, defaultOrder,
+  LEFT_OUT, REF, HEADER_POINTERS, addressParts, classOf, prepare, targetsOf, decide, build, compare, tagKey, defaultOrder,
   referenceReports, uncarried, nostrTypes, label,
 };

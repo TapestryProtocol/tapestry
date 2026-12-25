@@ -507,10 +507,14 @@ async function nodesWithJson(read, keys) {
   const out = new Map();
   if (!wanted.length) return out;
   const rows = await read(U2, { keys: wanted });
+  const raw = new Map();
   for (const r of rows) {
     if (typeof r.key !== 'string' || !r.n || typeof r.n !== 'object') continue;
-    if (!out.has(r.key)) out.set(r.key, { facts: N.factsOf(r.key, r.n), row: { own: r.own, cached: r.cached }, tags: [] });
-    if (r.type !== null && r.type !== undefined) out.get(r.key).tags.push({ key: r.tag, type: r.type, value: r.tagValue });
+    if (!raw.has(r.key)) raw.set(r.key, { n: r.n, row: { own: r.own, cached: r.cached }, tags: [] });
+    if (r.type !== null && r.type !== undefined) raw.get(r.key).tags.push({ key: r.tag, type: r.type, value: r.tagValue });
+  }
+  for (const [key, item] of raw) {
+    out.set(key, { facts: N.factsOf(key, item.n, item.tags.length), row: item.row, tags: item.tags });
   }
   return out;
 }

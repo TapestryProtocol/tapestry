@@ -270,10 +270,10 @@ function claimKey(c) {
 const AT_UUID = `UNWIND $uuids AS u
   MATCH (n:NostrEvent|TapestryNode {uuid: u})
   WHERE NOT n:NostrEventTag AND NOT n:GraphChange
-  RETURN u AS at, elementId(n) AS eid, n AS node`;
+  RETURN u AS at, elementId(n) AS eid, n AS node, COUNT { MATCH (n)-[:HAS_TAG]->(:NostrEventTag) } AS tagCount`;
 const WITH_ID = `UNWIND $ids AS i
   MATCH (n:NostrEvent {id: i})
-  RETURN i AS at, elementId(n) AS eid, n AS node`;
+  RETURN i AS at, elementId(n) AS eid, n AS node, COUNT { MATCH (n)-[:HAS_TAG]->(:NostrEventTag) } AS tagCount`;
 
 /** 2. The node and its author. FIELDS is every field an event sets; labels are LABELS, spliced. */
 const FIELDS = 'n.uuid = $uuid, n.id = $id, n.pubkey = $pubkey, n.created_at = toInteger($createdAt), n.kind = toInteger($kind), n.aTag = $aTag, n.name = $name, n.tapestryValue = $name';
@@ -402,7 +402,7 @@ async function nodesAt(tx, { uuids = [], ids = [] }) {
   const add = (m, row) => {
     if (!m.has(row.at)) m.set(row.at, []);
     const list = m.get(row.at);
-    if (row.node && !list.some((x) => x.eid === row.eid)) list.push({ eid: row.eid, n: plainNode(row.node) });
+    if (row.node && !list.some((x) => x.eid === row.eid)) list.push({ eid: row.eid, n: plainNode(row.node), tagCount: Number(plainValue(row.tagCount) || 0) });
   };
   const u = [...new Set(uuids.filter(isText))];
   if (u.length) for (const row of await tx.read(AT_UUID, { uuids: u })) add(byUuid, row);
@@ -412,12 +412,12 @@ async function nodesAt(tx, { uuids = [], ids = [] }) {
 }
 
 const labelsIn = (x) => (Array.isArray(x.n._labels) ? x.n._labels : []);
-const isPlaceholder = (x) => labelsIn(x).includes('NostrEvent') && (x.n.created_at === undefined || x.n.created_at === null);
+const isPlaceholder = (x) => require('../export/_scope').isBarePlaceholder(x && x.n ? { ...x.n, tagCount: x.tagCount } : null);
 const holdsEvent = (x) => isText(x.n.id) && x.n.created_at !== undefined && x.n.created_at !== null;
 const same = (a, b) => ((a === undefined || a === null) && (b === undefined || b === null)) || a === b;
 function isOwn(x) {
   const { factsOf } = require('../graph/_nodes');
-  return factsOf(x.n.tapestryKey, x.n).own;
+  return factsOf(x.n.tapestryKey, x.n, x.tagCount).own;
 }
 
 /** The tag nodes an event's tags make: uuid <whole id>_<index>, type and the first five values (Decision 7.6). */
