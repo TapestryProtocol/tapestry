@@ -911,7 +911,7 @@ test('FC9: docs, catalog, epic, story, test plan, help texts and ADR 0002 Amendm
   assert(/not-a-tapestry/.test(guide) && /firmware-record/.test(guide) && /left-out-installed-firmware/.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md documents not-a-tapestry, firmware-record, and left-out-installed-firmware');
   assert(/lifecycle seed-firmware/i.test(guide) && /signed files/i.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md documents firmware install via lifecycle seed-firmware and signed files');
   assert(/tapestries/.test(guide) && /takenOverConcepts/.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md documents tapestries.{added,updated} and takenOverConcepts');
-  assert([guide, catalog, amend2].every((d) => /`handedOver`/.test(d) && /`why/.test(d)), 'the guide, the catalog and ADR 0002 Amendment 2 document handedOver and the why of a claim');
+  assert([guide, catalog, amend2].every((d) => /`handedOver`/.test(d) && /`why/.test(d) && /`notListed`/.test(d)), 'the guide, the catalog and ADR 0002 Amendment 2 document handedOver, notListed and the why of a claim');
   const fileRow = catalog.split('\n').find((l) => l.startsWith('| `file` |') && l.includes('import/file')) || '';
   assert(/`why`/.test(fileRow) && ['held', 'shared', 'base-first'].every((w) => new RegExp(`\`${w}\``).test(fileRow)), 'the catalog\'s import file row lists why and its three values');
   for (const [where, text] of [['the guide', guide], ['the catalog', fileRow], ['ADR 0002 Amendment 2', amend2]]) {
