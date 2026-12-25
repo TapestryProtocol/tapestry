@@ -319,13 +319,16 @@ function named(label, fn) {
 }
 
 let COMMON = null; // what every run on world B is given; main() sets it
-/** One step: the file as a dry run, then for real, on `state`; both give `want`, and a refusal changes nothing. main() comes first. */
-function step(state, label, doc, want) {
+const onWorldB = (state, label, requests) => I.runB({ ...COMMON, state: I.copy(state), label, requests });
+const onSeeded = (state, label, requests) => runOnSeeded({ state, label, requests });
+
+/**
+ * One step: the file as a dry run, then for real, on `state`; both give `want`, and a refusal changes nothing. Runs on
+ * world B after main(), or, with `on` onSeeded, on an instance whose firmware lifecycle seed-firmware installed.
+ */
+function step(state, label, doc, want, on = onWorldB) {
   const bytes = I.bytesOf(doc);
-  const r = I.runB({
-    ...COMMON, state: I.copy(state), label: `step-${label.replace(/[^a-z0-9]+/gi, '-').slice(0, 40)}`,
-    requests: [I.post('dry', 'owner', bytes, { dryRun: true }), I.post('imp', 'owner', bytes)],
-  });
+  const r = on(state, `step-${label.replace(/[^a-z0-9]+/gi, '-').slice(0, 40)}`, [I.post('dry', 'owner', bytes, { dryRun: true }), I.post('imp', 'owner', bytes)]);
   if (want === 200) {
     const [dry, real] = named(label, () => [answered(r, 'dry'), answered(r, 'imp')]);
     assert(show(dry.takenOverConcepts) === show(real.takenOverConcepts), `${label}: dry run and real run name the same concepts taken over`);
@@ -351,6 +354,6 @@ function baseMoves(state, label, { alphaDoc, baseElemAddrP }) {
 }
 
 module.exports = {
-  BASE_TAPESTRY, listNode, link, step, baseMoves,
+  BASE_TAPESTRY, listNode, link, step, onSeeded, baseMoves,
   CLASH, NOTHING, answered, refused, runOnSeeded, buildPack, addLocalTapestry, exportFromSeeded, mutateHeaderDesc, main, setGraphJson, addPlainGraphNode, renameDocNode,
 };

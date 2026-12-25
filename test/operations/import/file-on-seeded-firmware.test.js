@@ -1,0 +1,158 @@
+'use strict';
+/**
+ * import file — a tapestry that builds on firmware, on an instance whose firmware lifecycle seed-firmware installed. Run
+ * by test/operations.test.js.
+ *   Record: engineering-team/decisions/firmware-from-file/0002-import-a-tapestry-file.md (Amendment 2)
+ *
+ * No file brought that firmware: which nodes are firmware's is read from the graph and from the installed-firmware list
+ * the seed writes. The tapestry ("Kennel") is made with the graph operations on a seeded graph: an element and a set
+ * under firmware's concept dog, one of firmware's own dogs in that set, and firmware's concept graph in graph.imports. It
+ * is written by export file and imported into a seeded graph that has never seen it, as a dry run and for real.
+ *
+ *   SF1  the first version is taken with its element and its set its own; the next version changes both and puts more in
+ *        the set
+ *   SF2  the same with firmware named as a tapestry in graph.imports: one the file carries, and one that isn't here
+ *   SF3  an element the tapestry doesn't list belongs to no tapestry: the next version that changes it is refused; a
+ *        version that lists it is taken, and the one after changes it
+ *   SF4  changing a node of firmware's is refused, in the first version and in the next
+ */
+
+const path = require('path');
+const S = require('../../helpers/graphOpsSuite');
+const X = require('../../helpers/exportFixtures');
+const F = require('../../helpers/importFixtures');
+const I = require('../../helpers/fileImportFixtures');
+const CG = require('../../helpers/cypherGraphFake');
+const O = require('../../helpers/fileOwnershipFixtures');
+
+const { assert } = S;
+const show = (x) => String(S.show(x));
+const { test, run } = S.makeSuite('operations: import file — a tapestry on seeded firmware');
+const { P } = I;
+const step = (state, label, doc, want) => O.step(state, label, doc, want, O.onSeeded);
+
+const DOG = { header: `39998:${S.TA}:dog`, superset: `39999:${S.TA}:dog-superset`, graph: `39999:${S.TA}:dog-concept-graph` };
+const neutral = (address) => address.split(S.TA).join(P);
+
+let CTX = null;
+async function setup() {
+  if (CTX) return CTX;
+  const { seeded } = await O.main();
+  const keyAt = (address) => { const n = I.nodeAt(seeded, address); assert(n, `setup: the seeded graph holds ${address}`); return n.props.tapestryKey; };
+  const isDog = F.relsOf(seeded, { type: 'HAS_ELEMENT' }).find((r) => r.fromNode && r.toNode && r.fromNode.props.uuid === DOG.superset);
+  assert(isDog, 'setup: firmware has a dog');
+  const firmwareDog = isDog.toNode.props.uuid;
+
+  const file = path.join(S.tmp('kennel-'), 'graph.json');
+  CG.writeState(file, I.copy(seeded));
+  const ops = (requests) => {
+    const r = O.runOnSeeded({ state: CG.readState(file), label: 'kennel', requests });
+    const out = Object.fromEntries(requests.map((x) => [x.id, O.answered(r, x.id)]));
+    CG.writeState(file, r.state());
+    return out;
+  };
+  const made = ops([
+    X.op('rex', 'create-element', { concept: keyAt(DOG.header), name: 'Rex', fields: {} }),
+    X.op('set', 'create-set', { name: 'Kennel Dogs', parent: keyAt(DOG.superset), description: 'The dogs of the kennel.' }),
+  ]);
+  const into = (id, node) => X.op(id, 'add-to-concept', { node, concept: keyAt(DOG.header), set: made.set.set.tapestryKey });
+  ops([into('a', made.rex.element.tapestryKey), into('b', keyAt(firmwareDog))]);
+
+  const state = CG.readState(file);
+  const own = [made.rex.element, made.set.set].map((x) => ({ slug: x.slug, uuid: x.address, name: x.name }));
+  const tapestry = O.addLocalTapestry(state, S.TA, { dTag: 'tapestry-kennel', name: 'Kennel', nodes: own, imports: [{ slug: 'dog-concept-graph', uuid: DOG.graph }] });
+  const { doc } = O.exportFromSeeded(state, tapestry.key, 'kennel-export');
+
+  // The same tapestry importing one that lists firmware's concept, where the file was made.
+  const other = CG.readState(file);
+  const firmware = O.addLocalTapestry(other, S.TA, {
+    dTag: 'tapestry-firmware', name: 'Firmware', nodes: [{ slug: 'dog', uuid: DOG.header, name: 'dog' }], imports: [{ slug: 'dog-concept-graph', uuid: DOG.graph }],
+  });
+  const onIt = O.addLocalTapestry(other, S.TA, { dTag: 'tapestry-kennel', name: 'Kennel', nodes: own, imports: [{ slug: 'tapestry-firmware', uuid: firmware.addr }] });
+  const { doc: carrying } = O.exportFromSeeded(other, onIt.key, 'kennel-export-firmware');
+
+  const named = (name) => { const n = doc.nodes.find((x) => x.properties.name === name); assert(n, `setup: the file holds ${name}`); return n.address; };
+  CTX = { seeded, doc, carrying, firmwareTapestry: neutral(firmware.addr), firmwareDog, rex: named('Rex'), set: named('Kennel Dogs') };
+  return CTX;
+}
+
+const heldNow = (state, address) => { const n = I.nodeAt(state, address); assert(n, `the graph holds ${address}`); return { name: n.props.name, props: n.props, tags: I.tagsAt(state, address) }; };
+const inSet = (state, set, element) => I.relsBetween(state, set, 'HAS_ELEMENT', element).length === 1;
+const here = (address) => address.split(P).join(S.TA);
+const calls = (data) => ({ handedOver: data.handedOver, takenOverConcepts: data.takenOverConcepts });
+const NONE = { handedOver: [], takenOverConcepts: [] };
+
+/** The tapestry's next version: its element and its set renamed, and one more element of its own in the set. */
+function nextVersion(c, doc) {
+  const out = O.renameDocNode(O.renameDocNode(doc, c.rex, 'Rex the Second').doc, c.set, 'Kennel Dogs, all of them').doc;
+  const fido = I.copy(out.nodes.find((n) => n.address === c.rex));
+  fido.address = `39999:${P}:fido`;
+  delete fido.dParent;
+  fido.properties = { ...fido.properties, name: 'Fido', tapestryValue: 'Fido' };
+  fido.tags = [['d', 'fido'], ['name', 'Fido'], ...fido.tags.filter((t) => t[0] === 'z')];
+  out.nodes.push(fido);
+  O.link(out, c.set, 'HAS_ELEMENT', fido.address);
+  O.listNode(out, fido.address, 'Fido');
+  return out;
+}
+
+/** First version, the same file again, and the next version, each taken with firmware's dog as the seed left it. */
+function takenTwice(c, label, doc) {
+  const dog = show(heldNow(c.seeded, c.firmwareDog));
+  const first = step(c.seeded, `${label}: first version`, doc, 200);
+  assert(show(calls(first.data)) === show(NONE), `${label}: the answer names nothing handed over or taken over; got ${show(calls(first.data))}`);
+  assert(inSet(first.state, DOG.superset, here(c.rex)) && I.relsBetween(first.state, DOG.superset, 'IS_A_SUPERSET_OF', here(c.set)).length === 1, `${label}: its element and its set are under firmware's concept`);
+  assert(inSet(first.state, here(c.set), here(c.rex)), `${label}: its element is in its set`);
+  const again = step(first.state, `${label}: the same file again`, doc, 200);
+  assert(again.data.counts.nodes === 0 && again.data.counts.changed === 0, `${label}: the same file again changes nothing; got ${show(again.data.counts)}`);
+  const next = step(again.state, `${label}: next version`, nextVersion(c, doc), 200);
+  assert(next.data.counts.nodes === 1 && next.data.counts.changed >= 2 && show(calls(next.data)) === show(NONE), `${label}: the next version changes its element and its set, adds one and hands nothing over; got ${show([next.data.counts, calls(next.data)])}`);
+  assert(heldNow(next.state, here(c.rex)).name === 'Rex the Second' && heldNow(next.state, here(c.set)).name === 'Kennel Dogs, all of them', `${label}: both carry their new names`);
+  assert(inSet(next.state, here(c.set), `39999:${S.TA}:fido`), `${label}: the set holds the new element`);
+  assert(show(heldNow(next.state, c.firmwareDog)) === dog, `${label}: firmware's dog is as the seed left it`);
+  return { first, next };
+}
+
+test('SF1: a tapestry with its own element and set under a seeded firmware concept is taken, both stay its own, and its next version changes them', async () => {
+  const c = await setup();
+  assert(c.doc.nodes.some((n) => here(n.address) === c.firmwareDog), 'setup: the file holds firmware\'s dog');
+  const { first } = takenTwice(c, 'kennel', c.doc);
+  assert(inSet(first.state, here(c.set), c.firmwareDog), 'firmware\'s dog is in the tapestry\'s set');
+});
+
+test('SF2: the same tapestry naming firmware as a tapestry in graph.imports is taken the same way, with that tapestry in the file and with none here', async () => {
+  const c = await setup();
+  assert(c.carrying.nodes.some((n) => n.address === c.firmwareTapestry), 'setup: the file holds the tapestry of firmware\'s concept');
+  takenTwice(c, 'firmware carried', c.carrying);
+  const absent = I.copy(c.carrying);
+  absent.nodes = absent.nodes.filter((n) => n.address !== c.firmwareTapestry);
+  absent.relationships = absent.relationships.filter((r) => r.from !== c.firmwareTapestry && r.to !== c.firmwareTapestry);
+  absent.reports = absent.reports.filter((r) => r.node !== c.firmwareTapestry);
+  takenTwice(c, 'firmware named, not here', absent);
+});
+
+test('SF3: an element under a firmware concept that the tapestry doesn\'t list belongs to no tapestry; a version that lists it makes it the tapestry\'s', async () => {
+  const c = await setup();
+  const unlisted = I.copy(c.doc);
+  O.setGraphJson(unlisted, unlisted.root, (j) => { j.graph.nodes = j.graph.nodes.filter((n) => n.uuid !== c.rex); });
+  const first = step(c.seeded, 'unlisted: first version', unlisted, 200);
+  const changed = step(first.state, 'unlisted: next version changes it', O.renameDocNode(unlisted, c.rex, 'Rex the Second').doc, 409);
+  const clash = changed.body.clashes.find((x) => x.address === here(c.rex));
+  assert(clash && clash.existingTapestry === null && !clash.firmware && /belongs to no tapestry/.test(changed.body.error), `it belongs to no tapestry; got ${show(changed.body)}`);
+  const listed = step(first.state, 'unlisted: a version that lists it', c.doc, 200);
+  step(listed.state, 'unlisted: the version after changes it', O.renameDocNode(c.doc, c.rex, 'Rex the Second').doc, 200);
+});
+
+test('SF4: a file that changes firmware\'s own node is refused in its first version and in its next, naming the installed firmware', async () => {
+  const c = await setup();
+  const changing = O.renameDocNode(c.doc, neutral(c.firmwareDog), 'Another name').doc;
+  const taken = step(c.seeded, 'firmware changed: plain first version', c.doc, 200);
+  for (const [label, state] of [['first version', c.seeded], ['next version', taken.state]]) {
+    const { body } = step(state, `firmware changed: ${label}`, changing, 409);
+    assert(body.clashes.length === 1 && body.clashes[0].address === c.firmwareDog && body.clashes[0].firmware === true && /part of the installed firmware/.test(body.error), `${label}: names firmware's dog; got ${show(body)}`);
+  }
+});
+
+if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+
+module.exports = { run };
