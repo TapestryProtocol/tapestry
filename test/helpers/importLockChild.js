@@ -10,7 +10,8 @@
  * A case:
  *   { name, run: 'zip', items: [{ slug, event, word }] }     POST /api/io/imports/upload, then .../execute of every slug
  *   { name, run: 'event-update', uuid }                      POST /api/neo4j/event-update
- *   { name, run: 'publish', event, signAs }                  POST /api/strfry/publish
+ *   { name, run: 'publish', event, presigned }               POST /api/strfry/publish; presigned: true gives it the event
+ *                                                            already signed by the assistant
  *   { name, run: 'set-b-tag', body }                         POST /api/normalize/set-b-tag
  * and, for any of them:
  *   relay          the events the relay holds; its #d filter matches any d tag, as a relay's tag filter does
@@ -268,7 +269,9 @@ async function child() {
       await new Promise((next) => { routeFirmware.loadFirst({}, {}, next); });
       answer = await call(normalize['/api/normalize/set-b-tag'], { body: c.body });
     } else {
-      answer = await call(handlePublishEvent, { body: { event: c.event, signAs: c.signAs || 'assistant' } });
+      answer = await call(handlePublishEvent, { body: c.presigned
+        ? { event: nt.finalizeEvent({ created_at: 1700009000, ...c.event }, Uint8Array.from(Buffer.from(TA_PRIV, 'hex'))), signAs: 'client' }
+        : { event: c.event, signAs: 'assistant' } });
     }
     results[c.name] = { ...answer, published: published.length, signed, graph: compare(before, state) };
   }
