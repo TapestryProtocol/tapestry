@@ -322,13 +322,20 @@ The write path's suite (W1) checks both. Story 1's and story 6's suites are unch
 
 A write through `writeTransaction` in `src/operations/graph.js` answers as saved only when the database confirms the commit. The proof lives in `confirmCommit(session, beforeBookmarks)` inside `src/operations/graph.js`, which checks that `session.lastBookmarks()` carries a non-empty string bookmark (and, when bookmarks existed on the session before the transaction, a bookmark set that differs from the earlier one). Because it is one standalone function, the confirmation rule can be replaced without changing callers.
 
-`writeTransaction` manages explicit transactions (`beginTransaction` / `commit` / `rollback`) with a fresh session per attempt instead of `session.executeWrite`. That separates the retry boundary around `commit()`:
+`writeTransaction` manages explicit transactions (`beginTransaction` / `commit` / `rollback`) with a fresh session per attempt. That lets it treat a failure before `commit()`, one the database answers at `commit()` and a lost answer to `commit()` each in its own way:
 
-- Before `commit()` is entered, a retriable error (`neo4j.Neo4jError.isRetriable(err)`) rolls back best-effort and retries with exponential backoff up to `DEFAULT_RETRY.maxRetryTimeMs` (30 s). Non-retriable errors rethrow immediately.
-- During `commit()`, a database-answered error (`isDatabaseFailure(err)`, i.e. `err.code` starts with `Neo.`) retries when retriable and rethrows otherwise.
+- Before `commit()` is entered, a retriable error (`neo4j.Neo4jError.isRetriable(err)`) rolls back best-effort and retries with exponential backoff for up to `DEFAULT_RETRY.maxRetryTimeMs` (30 s), counted from the first failure, as the driver counts it. However long the first attempt took, a retriable failure that ends it is tried again. Non-retriable errors rethrow immediately.
+- During `commit()`, a database-answered error (`isDatabaseFailure(err)`, i.e. `err.code` starts with `Neo.`) retries when retriable, within the same limit, and rethrows otherwise.
 - During `commit()`, any non-database error (such as a lost connection or timeout) is never retried automatically: `writeTransaction` throws `CommitOutcomeUnknown` (`outcome-unknown`). After `commit()` resolves, a failed `confirmCommit(session, before)` also throws `CommitOutcomeUnknown` without retrying.
 
-**Trade-off:** A connection dropped after `commit()` is entered but just before the database finishes saving cannot be told apart from one dropped just after saving, so it answers `outcome-unknown` rather than retrying automatically. Callers can retry safely because writes are idempotent by their `repeatKey`. Both `confirmCommit` and the commit-boundary retry loop live in `src/operations/graph.js` and can be replaced independently of callers and operations.
+**Trade-off:** A connection dropped after `commit()` is entered but just before the database finishes saving cannot be told apart from one dropped just after saving, so it answers `outcome-unknown` rather than retrying automatically. Both `confirmCommit` and the commit-boundary retry loop live in `src/operations/graph.js` and can be replaced independently of callers and operations.
+
+**Calling again.** The sentence sends the caller to `graph history` first, because only the graph says whether the change is there. After that, the same call can be made again:
+
+- An operation with a `repeatKey` changes nothing and records nothing when its change is already there.
+- `import nostr` answers `unchanged` for an event already recorded, and `import file` changes nothing for a file already read in.
+- `graph adopt` skips an item already adopted (`already-adopted`), and `lifecycle seed-firmware` leaves what is already installed as it is.
+- `export nostr` is the exception: its letters go out before their record is written, so the same call may send letters again.
 
 When a commit cannot be confirmed, `writeTransaction` throws `CommitOutcomeUnknown` with code `outcome-unknown` and the plain sentence: "The write commit could not be confirmed, so the change may or may not be saved. Look in graph history before you try again." `outcome-unknown` is reserved outside `BUILT_IN_REFUSALS` in `src/operations/declaration.js` (beside `failed`), maps to HTTP 500 in `src/operations/index.js`, and never counts as a declared refusal in `clients/mcp/src/mapping.js`. No `afterCommit` hook runs when it is thrown.
 
@@ -336,9 +343,12 @@ Callers handle `outcome-unknown` without claiming that the write was saved or th
 
 - `src/operations/write.js` propagates it without running `afterCommit` or retrying.
 - `src/operations/catalog/import/file.js` propagates it before rebuilding cached JSON or reading back what landed.
-- `src/operations/catalog/import/nostr.js` stops the import and propagates it instead of recording a per-event failure and continuing.
+- `src/operations/catalog/import/nostr.js` stops the import at that event and propagates it. The events recorded before it stay recorded.
+- `src/operations/catalog/graph/adopt.js` stops at the item whose commit could not be confirmed and propagates it with a message that names the item and counts the items answered before it. An item it answers as `failed` changed nothing. The automatic adopt (`src/pipeline/auto-adopt/index.js`) records `outcome-unknown` as its problem and adds no line for the item.
 - `src/operations/catalog/export/nostr.js` propagates it with a message stating that letters may already have been sent to relays while the graph record commit could not be confirmed.
 - `src/operations/catalog/lifecycle/seed-firmware.js` clears the in-memory installed-firmware reader cache and propagates it while releasing the operation lock, without running cache refresh, reader reload, or rules check.
 - `src/operations/catalog/lifecycle/_seed.js` (`rulesCheck`) performs reads only and records the error in `problem`.
-- The CLI prints the server sentence and exits with code 3. The Explorer renders an "Outcome unknown" panel with the server sentence. The MCP server maps it to `outcome-unknown` and records `unknown` with no `changeId`.
+- `src/api/firmware/installRoute.js` answers `outcome-unknown` (HTTP 500) when `seed-firmware` does, in words that say the write may or may not be saved.
+- `src/operations/catalog/lifecycle/_migrations.js` (`installed-firmware-list`) ends its run with `seed-firmware`'s code and sentence, and keeps the run's backup.
+- The CLI prints the server sentence and exits with code 3. The Explorer renders an "Outcome unknown" panel with the server sentence. The MCP server passes that sentence on under `outcome-unknown` and records `unknown` with no `changeId`.
 

@@ -94,7 +94,7 @@ async function afterCommit(op, data, inputs, context) {
 /** One attempt at a write: its own transaction, from the start. */
 async function attempt(op, inputs, context) {
   return graph.writeTransaction(async (tx) => {
-    // Taken once per attempt: the driver runs this function again after a transient error.
+    // Taken once per attempt: writeTransaction runs this function again after a transient error.
     const at = new Date().toISOString();
     return writeStep(tx, op, inputs, context, at);
   });
