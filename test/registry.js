@@ -799,6 +799,15 @@ const suites = [
   // via test/helpers/jsxRender.js. The read graph check-json-schemas has its own suite under test/operations/graph/.
   { file: 'graph-health-audit-lib.test.js' },
   { file: 'graph-health-audit.test.js' },
+  // graph-health-overview #1 (ADR graph-health-overview/0001): the whole graph's "Overview". Its words, the graph's mark
+  // and its pure module explorerGraphHealth.js, and HealthAuditOverview rendered in Node via test/helpers/jsxRender.js.
+  { file: 'graph-health-overview-lib.test.js' },
+  { file: 'graph-health-overview.test.js' },
+  // graph-health-overview #2 (ADR graph-health-overview/0002): the whole graph's sub-tab "Node Status". Its words and pure
+  // module explorerNodeStatus.js, and NodeStatus rendered in Node via test/helpers/jsxRender.js. The reads graph
+  // list-node-status and graph check-validation have their own suites under test/operations/graph/.
+  { file: 'graph-node-status-lib.test.js' },
+  { file: 'graph-node-status.test.js' },
   // node-reduction-verdict #3 (ADR node-reduction-verdict/0003): a word's tab "Graphical View". Its pure module
   // (explorerWordAtoms.js, the words AT1 to AT11 and the address), and the tab rendered in Node. The read graph
   // describe-atoms has its own suite under test/operations/graph/.

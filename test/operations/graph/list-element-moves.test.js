@@ -29,6 +29,7 @@
  *   LM6 it only reads and signs nothing; the command prints the route's body; no 64-character hex; the catalog's §1 has
  *       its row citing ADR tapestry-explorer-change/0010, and "At a glance" counts it among the graph reads
  *   LM7 every answer validates against the declared result; the help names no story or task
+ *   LM9 the shared helper's runs: each child has a time limit above the harness's own, and a time-out is named
  *
  * Left out: unkeyedN, whose n tag has no tapestryKey, which move-element can't take out until lifecycle migrate runs
  * (a 500, not a refusal): the read offers its moves, as it can't see the missing key.
@@ -467,12 +468,48 @@ test('LM8: the installed-firmware record reports firmware-membership with safety
   }
 });
 
-test('LM9: runHarness keeps its outer timeout above spec.timeoutMs and names timeouts clearly', async () => {
+/**
+ * What runHarness hands spawnSync for each [spec, options], starting no child: { limit, inner }, the child's time limit
+ * and the timeoutMs in the spec file it is given. A copy of the helper is loaded over a spawnSync that only records.
+ */
+function limitsGiven(calls) {
+  const cp = require('child_process');
+  const helper = require.resolve('../../helpers/graphOpsSuite');
+  const kept = { spawnSync: cp.spawnSync, module: require.cache[helper] };
+  const given = [];
+  const folders = [];
+  try {
+    cp.spawnSync = (command, args, options) => {
+      folders.push(path.dirname(args[1]));
+      given.push({ limit: options.timeout, inner: JSON.parse(fs.readFileSync(args[1], 'utf8')).timeoutMs });
+      return { status: 0, signal: null, stdout: '', stderr: '' };
+    };
+    delete require.cache[helper];
+    const copy = require(helper);
+    for (const [spec, options] of calls) copy.runHarness(...(options === undefined ? [spec] : [spec, options]));
+  } finally {
+    cp.spawnSync = kept.spawnSync;
+    require.cache[helper] = kept.module;
+    for (const d of folders) fs.rmSync(d, { recursive: true, force: true });
+  }
+  assert(given.length === calls.length, `setup: each run starts one child; ${calls.length} runs started ${given.length}`);
+  return given;
+}
+
+test('LM9: every run of the harness has an outer time limit, above the inner one unless the call gives its own, and a run that times out says so', async () => {
   const { file, k } = await fresh();
-  // 1. Default outer timeout exceeds timeoutMs: 180000 (no silent 120s kill before inner timer fires).
-  const helperSrc = fs.readFileSync(path.join(ROOT, 'test/helpers/graphOpsSuite.js'), 'utf8');
-  assert(/Math\.max\(120000,\s*innerTimeout\s*\+\s*20000\)/.test(helperSrc),
-    'runHarness must compute outerTimeout > spec.timeoutMs');
+  // 1. The limit spawnSync is given. 0, or none, would be no limit. The outer one leaves the harness 10 seconds or more
+  // after its own timer to write what it has.
+  const unset = [[{}], [{ timeoutMs: 180000 }], [{}, { timeout: undefined }], [{}, { timeout: null }], [{ timeoutMs: 180000 }, { timeout: null }], [{ timeoutMs: undefined }], [{ timeoutMs: 1000 }]];
+  limitsGiven(unset).forEach(({ limit, inner }, i) => {
+    const what = `runHarness(${unset[i].map((x) => show(x)).join(', ')})`;
+    assert(Number.isFinite(inner) && inner > 0, `${what} gives the harness a time limit of its own; got ${show(inner)}`);
+    assert(Number.isFinite(limit) && limit >= inner + 10000, `${what} gives its child a limit above the harness's own ${inner} ms; got ${show(limit)}`);
+  });
+  const [byDefault, longer] = limitsGiven([[{}], [{ timeoutMs: 180000 }]]);
+  assert(byDefault.inner === 100000 && longer.inner === 180000, `the harness's own limit is 100 seconds, or the spec's timeoutMs; got ${show([byDefault, longer])}`);
+  const [own] = limitsGiven([[{}, { timeout: 5000 }]]);
+  assert(own.limit === 5000, `a timeout the call gives is the child's limit; got ${show(own)}`);
   // 2. When the outer timeout fires before out.json is written, answered() names the timeout instead of saying "wrote no result".
   let outerMsg = '';
   try {
