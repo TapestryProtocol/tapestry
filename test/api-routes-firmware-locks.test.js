@@ -370,9 +370,9 @@ const signWith = (priv, tpl) => realNt.finalizeEvent({ created_at: 1700000002, c
 const relayEvents = [
   signWith(TA_PRIV, { kind: 39998, tags: [['d', 'word'], ['names', 'word', 'words']] }),
   // Newer event whose second d-tag matches 'word': exact first-d matching must ignore it.
-  signWith(TA_PRIV, { kind: 39998, created_at: 1700000999, tags: [['d', 'decoy-header'], ['d', 'word'], ['names', 'Decoy', 'Decoys']] }),
+  signWith(TA_PRIV, { kind: 39998, created_at: 1700000999, tags: [['d', 'first-d-header'], ['d', 'word'], ['names', 'FirstD', 'FirstDs']] }),
   // Event whose only match for 'second-d-only' is its second d-tag.
-  signWith(TA_PRIV, { kind: 39998, tags: [['d', 'decoy-only'], ['d', 'second-d-only'], ['names', 'SecondD', 'SecondDs']] }),
+  signWith(TA_PRIV, { kind: 39998, tags: [['d', 'first-d-only'], ['d', 'second-d-only'], ['names', 'SecondD', 'SecondDs']] }),
   signWith(TA_PRIV, { kind: 39998, tags: [['d', 'note'], ['names', 'note', 'notes']] }),
   // Firmware and ordinary non-header kinds (element, schema, set).
   signWith(TA_PRIV, { kind: 39999, tags: [['d', 'fw-sample-elem'], ['name', 'Firmware Sample']] }),
@@ -1135,7 +1135,7 @@ test('RL8: landing-address lock refuses writes to another author\'s node that wo
   assertRecordRefused(runCase({ route: '/api/property/generate-json-schema', safetyOn: false, body: { concept: 'foreign-rec-schema' }, watchUuid: 'recordUuid' }), false, 'generate-json-schema foreign->record safety=off');
   assertAllowed(runCase({ route: '/api/property/generate-json-schema', safetyOn: true, body: { concept: 'foreign-ord-schema' } }), 'generate-json-schema foreign->ordinary safety=on');
 
-  // Named-node check still required even when the event's landing d-tag is ordinary (catches dropping namedAddress).
+  // The named node is checked as well as the landing address: a firmware node whose event has an ordinary d-tag is refused.
   assertFirmwareRefused(runCase({ route: '/api/normalize/save-element-json', safetyOn: true, body: { uuid: 'fwDiffDTagUuid', json: payload }, watchUuid: 'fwDiffDTagUuid' }), 'save-element-json named fw with ordinary d-tag safety=on');
 
   // Kind-39998 headers: save-element-json, set-json-tag, and set-b-tag must preserve kind 39998 when computing landing address.
@@ -1302,7 +1302,7 @@ test('RL12: sharing routes allow concept headers only (exact first d tag), lock 
   ];
 
   // All 3 /api/concept/:handle/* routes work on a core firmware header even with firmware safety ON,
-  // and match exact first d tag (ignoring the newer decoy event whose second d tag is 'word').
+  // and match exact first d tag (not the newer event whose second d tag is 'word').
   for (const s of conceptSharing) {
     const r = runCase({ route: s.route, safetyOn: true, params: { handle: 'wordHeaderUuid' }, body: s.body });
     assertAllowed(r, `${s.label} core header safety=on`);
@@ -1311,18 +1311,18 @@ test('RL12: sharing routes allow concept headers only (exact first d tag), lock 
     const firstDTag = (ev.tags || []).find((t) => t[0] === 'd');
     const namesTag = (ev.tags || []).find((t) => t[0] === 'names');
     assert(firstDTag && firstDTag[1] === 'word' && namesTag && namesTag[1] === 'word',
-      `${s.label} must only modify the exact first-d header (never the second-d decoy); got ${show(ev.tags)}`);
+      `${s.label} must only modify the exact first-d header (never the event whose second d tag matches); got ${show(ev.tags)}`);
   }
 
   // All 3 /api/list-headers/my-assistant/:handle/* routes work on a clean header with safety ON,
-  // and refuse the newer second-d decoy header 409 with zero signings/writes.
+  // and answer 409 with zero signings/writes when the newest match has the handle's d tag second.
   for (const s of myAssistantSharing) {
     const clean = runCase({ route: s.route, safetyOn: true, params: { handle: 'noteHeaderUuid' }, body: s.body });
     assertAllowed(clean, `${s.label} clean header safety=on`);
     assert(clean.published === 1 && clean.signings === 1, `${s.label} clean header safety=on publishes`);
-    const decoy = runCase({ route: s.route, safetyOn: true, params: { handle: 'wordHeaderUuid' }, body: s.body });
-    assert(decoy.status === 409 && decoy.signings === 0 && decoy.published === 0 && decoy.writes === 0,
-      `${s.label} second-d decoy refuses 409 without signing; got ${decoy.status} ${show(decoy.body)}`);
+    const secondD = runCase({ route: s.route, safetyOn: true, params: { handle: 'wordHeaderUuid' }, body: s.body });
+    assert(secondD.status === 409 && secondD.signings === 0 && secondD.published === 0 && secondD.writes === 0,
+      `${s.label} second-d match answers 409 without signing; got ${secondD.status} ${show(secondD.body)}`);
   }
 
   // On /api/concept/:handle/*: second-d-tag-only handles (header and record alias) are not found, with zero signings/writes.
