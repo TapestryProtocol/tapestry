@@ -461,6 +461,8 @@ const suites = [
   // mcp-server #3: Streamable HTTP transport and OAuth 2.1 with NIP-07 consent (ADR mcp-server/0003).
   // Drives clients/mcp/bin/tapestry-mcp.js --http over loopback against externalCliServer.js children.
   { file: 'mcp-server-http.test.js' },
+  // Standalone MCP HTTP commit confirmation checks (kept separate from mcp-server-http.test.js).
+  { file: 'mcp-server-http-commit-confirmation.test.js' },
   // graph-operations-foundation #8: a firmware install's Pass 3 rebuilds only the nodes with an address, and no rebuild
   // reads the whole graph. Stack-free in every run; its live checks run only against a scratch container (tapestry-scratch…).
   { file: 'pass-3-finishes-in-minutes.test.js' },
@@ -811,6 +813,8 @@ const suites = [
   // node-reduction-verdict #3 (ADR node-reduction-verdict/0003): a word's tab "Graphical View". Its pure module
   // (explorerWordAtoms.js, the words AT1 to AT11 and the address), and the tab rendered in Node. The read graph
   // describe-atoms has its own suite under test/operations/graph/.
+  // node-reduction-verdict #5 (ADR node-reduction-verdict/0004): "Create its Atoms…" on that tab, WA-U15 to WA-U37 and the
+  // words AT14 and AT15 of WA-L2.
   { file: 'word-atoms-lib.test.js' },
   { file: 'word-atoms.test.js' },
   // tapestry-explorer-concept-headers-only #1 (ADR tapestry-explorer-concept-headers-only/0001): the picture "Concept

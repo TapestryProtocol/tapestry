@@ -379,6 +379,23 @@ test('MG13 [AC8; review finding 12 (G11)]: apply runs seed-firmware\'s work afte
   assert(JSON.stringify(out) === JSON.stringify(['after', 'answered']), `the after work ran once, before apply answered; got ${show(out)}`);
 });
 
+test('MG17: when seed-firmware\'s commit can\'t be confirmed, apply ends the run in words that say so, and never counts the run as one that wrote nothing', async () => {
+  const { state } = await H.fwNoList();
+  const out = H.inChild((ctx) => (async () => {
+    const G = ctx.req('src/operations/graph.js');
+    const ops = ctx.req('src/operations/index.js');
+    ops.findOperation = () => ({ group: 'lifecycle', name: 'seed-firmware' });
+    ops.callOperation = async () => ({ status: 500, body: { success: false, error: G.OUTCOME_UNKNOWN_MESSAGE, code: G.OUTCOME_UNKNOWN_CODE }, after: [] });
+    const m = ctx.req('src/operations/catalog/lifecycle/_migrations.js').byName('installed-firmware-list');
+    try {
+      await m.apply({ applied: false, needsBackup: true, changes: { list: true }, details: { state: 'unlisted', carried: '1.0.0' } }, { cypher: (q, p) => ctx.read(q, p) }, () => {}, { runId: 'r1' });
+      return { threw: null };
+    } catch (e) { return { threw: e.message, wroteNothing: e.wroteNothing === true }; }
+  })(), { state });
+  assert(/outcome-unknown/.test(out.threw) && /may or may not be saved/.test(out.threw) && !/nothing (was )?changed/i.test(out.threw), `the run's words say the change may or may not be saved; got ${show(out)}`);
+  assert(out.wroteNothing === false, 'the run is not marked as one that wrote nothing, so its backup is kept');
+});
+
 // ── review round 2, finding R2-1: every attempt takes its own backup; the one a failed attempt kept goes first ──
 
 /** MG9's graph: today's install with a node of the owner's at the list's address, so seed-firmware refuses address-held. */

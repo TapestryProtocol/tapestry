@@ -282,16 +282,22 @@ function withFwList(state) {
   return copy;
 }
 
+/** The reader's read of the list's stamp alone. */
+const isStamp = (q) => /\{type: 'json'\}\)\s+RETURN n\.installed AS installed\s*$/.test(String(q));
+
 /**
  * The reader, loaded afresh over `state` with that list beside it: a copy of the state gains the list, so the operation
- * itself reads the state as the test built it. callOperation's own load then finds the snapshot fresh.
+ * itself reads the state as the test built it. callOperation's own load then finds the snapshot fresh, once its read of
+ * the list's stamp (ADR graph-operations-first-slice/0080, Amendment 1) answers from the copy: → that copy's reader.
  */
 async function listed(state = G.emptyState()) {
   const copy = withFwList(state);
   const R = require(path.join(ROOT, 'src/lib/installedFirmware.js'));
   R.invalidate();
-  await R.ensure(readerOf(copy, []));
+  const list = readerOf(copy, []);
+  await R.ensure(list);
   assert(R.firmwareState() === 'listed', `setup: the reader reads the list; got ${R.firmwareState()}`);
+  return list;
 }
 
 const op = () => OPS().findOperation('rules', 'check-brain');
@@ -300,11 +306,11 @@ const op = () => OPS().findOperation('rules', 'check-brain');
 async function call(state, query, { constraints, caller = 'admin', name = 'check-brain' } = {}) {
   const o = OPS().findOperation('rules', name);
   assert(o, `rules ${name} is in the catalog`);
-  await listed(state);
+  const list = await listed(state);
   const read = readerOf(state, constraints);
   const g = graph();
   const before = g.read;
-  g.read = read;
+  g.read = (q, params) => (isStamp(q) ? list(q, params) : read(q, params));
   try {
     const out = await OPS().callOperation(o, query, { via: 'http', caller: { role: caller, pubkey: null } }, { source: 'query' });
     return { status: out.status, body: out.body, data: out.body && out.body.data, sent: read.sent };

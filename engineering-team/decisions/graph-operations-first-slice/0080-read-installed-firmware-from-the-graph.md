@@ -166,6 +166,7 @@ When a firmware element's alias or category differs from the kernel's entry for 
 - The snapshot records when it loaded. `ensure` loads again when there is no snapshot, after `invalidate()`, when the snapshot is older than `MAX_AGE_MS`, 5,000 (at exactly 5,000 it still answers), or when `now` is earlier than its load, as after a clock set back. `now` is `Date.now` unless the caller gives a number or a function, which the tests do.
 - An `ensure` that waited on a load in flight, where `invalidate()` was called during that load, loads again, so it answers the graph as it was after the change.
 - The getters answer from the newest snapshot this process loaded. A long `import nostr` in a server may see firmware's names change between two events when another call's `ensure` loads. That is accepted, for the same reason as the five seconds.
+- *Amendment 1 (Proposed, at the end) adds a call that asks for the current list.*
 - So a change another process made is used within five seconds of the next operation that calls `ensure`. For that window an operation may answer from the firmware as it was. That is accepted: a firmware change is rare and is an admin's act.
 - `invalidate()` is exported for the writers that change firmware. No writer calls it in this story, because every writer that changes firmware is either protected (`_seed.js`) or moves later. The five-second rule covers them meanwhile.
 - A stamp read before each use (Options) can replace the timer when a caller on a hot path needs it.
@@ -234,3 +235,25 @@ The helper reads nothing under `firmware/` and requires nothing under `src/`. It
 - Any change to what `import nostr` or `export nostr` accept or answer, apart from the report above.
 
 *Note, 2026-12-11:* the table's concept slugs are seventeen. `tapestry` joined them because `graph list-tapestries` names it (ADR `tapestry-explorer-read/0003`, Amendment 3). Of firmware 1.0.0's 41 concepts, 24 are now outside the table.
+
+## Amendment 1 (2026-12-25, Proposed): a call can ask for the current list
+
+**Status:** Proposed. Merging the pull request that carries this amendment doesn't accept it.
+
+**Why.** `lifecycle seed-firmware`, `lifecycle restore` and `lifecycle migrate` run in processes of their own, and each can leave the graph with another installed-firmware list. `invalidate()` clears the snapshot of the process that calls it. The server needs the new list as soon as the command ends, because the list decides which nodes are locked.
+
+**Decision.**
+
+- `ensure(read, { now, current: true })` answers only from a snapshot whose list is the one the graph holds. Within the five seconds it reads the list's stamp, `installed` on the installed-firmware record, and compares it with the stamp the snapshot was loaded from. The same stamp: the snapshot answers. Another stamp, or none where there was one, or one where there was none: it loads again.
+- The stamp is enough because `lifecycle seed-firmware` sets it in the transaction that writes the list, with the time of the run in milliseconds and a digest of the content. `restore` brings back a list with its own stamp, and the migration writes the list through `seed-firmware`. No command has to tell the server anything.
+- A load reads the list before the relationship types and the rules. A change made while a load runs then leaves a stamp that differs from the graph's, and the next call that asks loads again.
+- A call that waited on another call's load accepts it only when that load began after the call was made. Otherwise it reads the stamp, and when the load it waited on failed, it loads for itself.
+- A snapshot that found no firmware has no stamp to compare, so a call that asks for the current list loads again.
+- A stamp that can't be read never counts as the same, and the load that follows reads the graph again.
+- `callOperation` asks for the current list (ADR 0093, Amendment 1), and so does `routeFirmware.load()`, for the older routes and their firmware locks (ADR 0112, Amendment 1). A plain `ensure` keeps Decision 6 as it is: `import nostr` and `export nostr` inside their run, the lifecycle group, and the firmware and Tapestries read routes that call the reader themselves use it.
+
+**What the stamp doesn't tell.** An element of the relationship-type or graph-rule concept that changes without a new install leaves the stamp as it is, so Decision 6's five seconds hold for it.
+
+**Costs.** One indexed read, which returns one short property, for each graph, rules, import and export operation that finds a young snapshot, and for each request to a route that calls `routeFirmware.load()`. On an instance with no firmware each of them runs the four reads of a load, over concepts that aren't there.
+
+**This settles the option left open above,** a stamp query before each use, for the list alone.

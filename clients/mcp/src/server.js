@@ -588,6 +588,10 @@ export function createTapestryMcpFactory({
             ));
           }
         }
+        // The brain's own outcome-unknown says what it knows, such as which item or which letters: its words go on as they are.
+        const said = response.status === 500 && response.json && response.json.code === 'outcome-unknown'
+          && typeof response.json.error === 'string' ? response.json.error.trim() : '';
+        if (said) return formatToolError('outcome-unknown', `The outcome of write '${op.group} ${op.name}' is unknown. The brain answered: ${said}`);
         return formatToolError(
           'outcome-unknown',
           `Write '${op.group} ${op.name}' may have reached the brain, but no clear answer arrived (HTTP ${response.status}). The outcome is unknown: the brain may already have saved this change. Check graph history before trying again.`,

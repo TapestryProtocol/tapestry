@@ -34,11 +34,15 @@
  *
  * When the first attempt fails with Neo4j's Neo.ClientError.Statement.EntityNotFound, the error a statement gets when a
  * node it needs was deleted by another write meanwhile, the write runs once more, from the start, in a new transaction.
- * A second failure is thrown, and no other error is tried again (story graph-operations-first-slice #26, AC2; ADR
+ * A second failure is thrown, and no other error is tried again here (story graph-operations-first-slice #26, AC2; ADR
  * graph-operations-first-slice/0026 Decision 6 and Amendment 2). It is a safety net: Neo4j 5.26 gives a lock statement
  * that waited for a deleted node no error, and the read after the lock sees the node gone, so two deletes of one node,
  * and a write of a node a delete removed, already answer already-gone and unknown-node without it. Running a write again
  * is safe: its work does nothing outside its transaction, and `at` is taken again.
+ *
+ * In graph.js, writeTransaction retries retriable failures before COMMIT is entered and retriable database-answered
+ * failures at COMMIT. Once COMMIT is entered, a lost connection or unconfirmed commit throws `outcome-unknown` without
+ * retrying automatically, and afterCommit never runs.
  */
 
 const graph = require('./graph');
@@ -90,7 +94,7 @@ async function afterCommit(op, data, inputs, context) {
 /** One attempt at a write: its own transaction, from the start. */
 async function attempt(op, inputs, context) {
   return graph.writeTransaction(async (tx) => {
-    // Taken once per attempt: the driver runs this function again after a transient error.
+    // Taken once per attempt: writeTransaction runs this function again after a transient error.
     const at = new Date().toISOString();
     return writeStep(tx, op, inputs, context, at);
   });
