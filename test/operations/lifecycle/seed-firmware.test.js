@@ -1021,7 +1021,7 @@ test('SF2-110 [AC8]: over HTTP, a body with heldLock is refused unknown-input, a
   F.refused(a, 'sf2-plain', 409, 'busy');
 });
 
-test('SF3-110 [AC4; Decision 9]: after its transaction commits, seed-firmware loads the reader (F1, then F2) before the rules check reads, though a read loaded it just before', () => {
+test('SF3-110 [AC4; Decision 9]: after its transaction commits, seed-firmware loads the reader (F2, then F1) before the rules check reads, though a read loaded it just before', () => {
   F.needDecl();
   const dir = S.tmp('seed-firmware-reload-');
   const graphFile = path.join(dir, 'graph.json');
@@ -1051,8 +1051,8 @@ test('SF3-110 [AC4; Decision 9]: after its transaction commits, seed-firmware lo
   const next = log.findIndex((e, i) => i > commit && e.call === 'begin');
   const reads = log.slice(commit + 1, next < 0 ? undefined : next).filter((e) => e.call === 'read').map((e) => e.query);
   const isF1 = (q) => /^MATCH \(h:NostrEvent\|TapestryNode \{uuid: \$handle\}\) WHERE h:ConceptHeader/.test(q);
-  const isF2 = (q) => /^MATCH \(n:NostrEvent\|TapestryNode \{uuid: \$uuid\}\)-\[:/.test(q);
-  assert(reads.length >= 2 && isF1(reads[0]) && isF2(reads[1]), `the first two reads after the commit are F1 and F2; got ${show(reads.slice(0, 3).map((q) => q.slice(0, 80)))}`);
+  const isF2 = (q) => /^MATCH \(n:NostrEvent\|TapestryNode \{uuid: \$uuid\}\)-\[:.*RETURN t\.value AS json/.test(q);
+  assert(reads.length >= 2 && isF2(reads[0]) && isF1(reads[1]), `the first two reads after the commit are F2 and F1; got ${show(reads.slice(0, 3).map((q) => q.slice(0, 80)))}`);
   assert(d.rulesCheck && /property-has-one-parent/.test(show(d.rulesCheck)), `rulesCheck names the rules it ran; got ${show(d.rulesCheck).slice(0, 300)}`);
 });
 

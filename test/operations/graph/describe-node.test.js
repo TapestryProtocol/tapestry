@@ -796,6 +796,25 @@ test('DN22: view=lean says whether the node is the instance\'s own, and the desc
     `the description's view=lean paragraph names own, says lean leaves out fits, and names graph check-node and graph list-misfits; got ${show(leanLine)}`);
 });
 
+test('DN23: the installed-firmware record answers firmware: true and provenance.origin firmware', async () => {
+  const file = await copyOf('describe-node-record-');
+  const G = require(path.join(ROOT, 'test/helpers/graphFake.js'));
+  const IF = require(path.join(ROOT, 'test/helpers/installedFirmwareGraph.js'));
+  const st0 = G.readState(file);
+  const ta = st0.nodes.find((n) => n.props && n.props.uuid && n.props.uuid.endsWith(':word')).props.pubkey;
+  IF.addDefaultList(G, file, { ta });
+  const st = G.readState(file);
+  const record = st.nodes.find((n) => n.props && n.props.uuid === `39999:${ta}:installed-firmware` && !n.labels.includes('NostrEventTag'));
+  assert(record && record.props.tapestryKey, 'setup: graph holds the installed-firmware record');
+  // Shape the record as lifecycle seed-firmware writes it (eventless ListItem) so it is not treated as a placeholder.
+  record.labels = record.labels.filter((l) => l !== 'NostrEvent');
+  G.writeState(file, st);
+  const a = runOn(file, [get('record', { node: record.props.tapestryKey })]);
+  const d = answer(a.req('record'), 'record');
+  assert(d.node.firmware === true, `the installed-firmware record has node.firmware === true; got ${show(d.node.firmware)}`);
+  assert(d.provenance.origin === 'firmware', `the installed-firmware record has provenance.origin === 'firmware'; got ${show(d.provenance.origin)}`);
+});
+
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
 
 module.exports = { run };

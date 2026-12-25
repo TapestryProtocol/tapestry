@@ -161,15 +161,22 @@ async function main() {
   const { registerNormalizeRoutes } = require(path.join(ROOT, 'src/api/normalize'));
   await registerNormalizeRoutes(app);
 
+  const firmwareLock = require(path.join(ROOT, 'src/lib/routeFirmwareLock'));
   async function call(route, body) {
     const handler = routes[route];
     if (!handler) throw new Error(`${route} is not registered by registerNormalizeRoutes`);
+    const req = { method: 'POST', body: body || {}, params: {}, query: {}, headers: {} };
     const res = {
       statusCode: 200, body: null,
       status(c) { this.statusCode = c; return this; },
       json(o) { this.body = o; return this; },
     };
-    await handler({ method: 'POST', body: body || {}, params: {}, query: {}, headers: {} }, res);
+    const unmark = scenario.enforceFirmwareLock ? null : firmwareLock.markInstallRequest(req);
+    try {
+      await handler(req, res);
+    } finally {
+      if (unmark) unmark();
+    }
     return { statusCode: res.statusCode, body: res.body };
   }
 

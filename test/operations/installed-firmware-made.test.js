@@ -95,6 +95,32 @@ test('IM1 [AC1; Decision 1]: listed: three statements, the lookups from the list
   expect(q.answers.slice(4, 8), [true, true, [at.S_DOG], [at.S_DOG]], 'a relationship listed as CLASS_THREAD_TERMINATION, asked by its name and its slug');
   expect(q.answers.slice(8, 11), [false, false, true], 'the relationships turned round aren\'t firmware\'s; S_DOG→WORKING is');
   expect(q.answers.slice(11, 17), [true, false, false, false, false, false], 'madeReference: dog\'s superset to cat\'s, a header dog references; not to mouse\'s, whose reference isn\'t a header; not from WORKING or the header; not to cat\'s header-kind or bare address');
+
+  // Listed state: the installed-firmware list is the authority for isFirmwareNode regardless of author,
+  // including community reference addresses named in graph.nodes / installedFirmware.references,
+  // while installed().nodes continues to exclude references.
+  const peerListedNode = `39998:${PEER}:listed-ref`;
+  const peerListedPlain = `39999:${PEER}:listed-plain`;
+  const peerUnlisted = `39998:${PEER}:unlisted-ref`;
+  const taUnlisted = `39999:${TA}:unlisted-own`;
+  const withRefs = H.withList(bare, {
+    nodes: [at.H_DOG, at.S_DOG, at.ROVER, peerListedNode, peerListedPlain],
+    references: [peerListedNode],
+    relationships: [row(at.H_DOG, 'IS_THE_CONCEPT_FOR', at.S_DOG)],
+  });
+  const refAns = ask(withRefs, [
+    ['firmwareState'],
+    ['isFirmwareNode', at.ROVER],
+    ['isFirmwareNode', peerListedNode],
+    ['isFirmwareNode', peerListedPlain],
+    ['isFirmwareNode', taUnlisted],
+    ['isFirmwareNode', peerUnlisted],
+    ['isFirmwareConcept', peerListedNode],
+  ]);
+  expect(refAns.answers, ['listed', true, true, true, false, false, false],
+    'listed isFirmwareNode answers true for listed assistant and listed other-author nodes (including references), false for unlisted of either author, and isFirmwareConcept stays false for another author');
+  assert(!refAns.installed.nodes.includes(peerListedNode),
+    `installed().nodes still excludes references; got ${show(refAns.installed.nodes)}`);
 });
 
 test('IM2 [AC1, AC5; Decisions 1 and 5]: unlisted: F4 fourth; every address under the assistant is firmware\'s; unlisted() and problems() say why', async () => {
@@ -202,6 +228,37 @@ test('FK1 [AC1]: graphFake.js and cypherEngine.js answer F4 alike over FW, FW-NO
     assert(same(g, e) && g.length === rows, `${name}: both answer ${rows} row(s), the same; got ${show(g)} and ${show(e)}`);
     if (rows) assert(uuids.includes(g[0].uuid), `${name}: the row is a kernel header; got ${show(g[0])}`);
   }
+});
+
+test('IM9: isInstalledRecord identifies the installed-firmware record by address in listed, unlisted and unread, and answers false in none, for another author ending :installed-firmware, or with no assistant key, without asking the list', async () => {
+  const { state, at } = await H.fw();
+  const FOREIGN_RECORD = `39999:${PEER}:installed-firmware`;
+  const listed = ask(state, [
+    ['isInstalledRecord', LIST],
+    ['isInstalledRecord', FOREIGN_RECORD],
+    ['isInstalledRecord', at.ROVER],
+    ['isInstalledRecord', at.H_DOG],
+    ['isInstalledRecord', ''],
+    ['isInstalledRecord', null],
+  ]);
+  expect(listed.answers, [true, false, false, false, false, false], 'listed: true only for listAddress() under this assistant, never another author ending :installed-firmware');
+
+  const { state: bare } = await H.fwNoList();
+  const small = H.withList(bare, { nodes: [at.H_DOG] });
+  const smallListed = ask(small, [['isInstalledRecord', LIST], ['isInstalledRecord', FOREIGN_RECORD], ['isInstalledRecord', at.H_DOG], ['isFirmwareNode', LIST]]);
+  expect(smallListed.answers, [true, false, false, false], 'listed with a single-header list: isInstalledRecord is true for LIST, false for foreign :installed-firmware, while isFirmwareNode stays false');
+
+  const unlisted = ask(bare, [['firmwareState'], ['isInstalledRecord', LIST], ['isInstalledRecord', FOREIGN_RECORD], ['isInstalledRecord', at.ROVER]]);
+  expect(unlisted.answers, ['unlisted', true, false, false], 'unlisted: true for listAddress(), false for foreign :installed-firmware and other addresses');
+
+  const unread = ask(H.empty(), [['firmwareState'], ['isInstalledRecord', LIST], ['isInstalledRecord', FOREIGN_RECORD], ['isInstalledRecord', at.ROVER]], { load: false });
+  expect(unread.answers, ['unread', true, false, false], 'unread: true for listAddress(), false for foreign :installed-firmware and other addresses');
+
+  const none = ask(H.empty(), [['firmwareState'], ['isInstalledRecord', LIST], ['isInstalledRecord', FOREIGN_RECORD], ['isInstalledRecord', at.ROVER]]);
+  expect(none.answers, ['none', false, false, false], 'none: false even for listAddress()');
+
+  const noKey = ask(state, [['firmwareState'], ['isInstalledRecord', LIST], ['isInstalledRecord', FOREIGN_RECORD], ['isInstalledRecord', null]], { env: { TA_PUBKEY: null } });
+  expect(noKey.answers, ['none', false, false, false], 'no assistant key: false');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

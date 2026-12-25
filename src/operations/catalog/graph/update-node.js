@@ -195,7 +195,7 @@ module.exports = {
       },
     },
   },
-  refusals: [NOTHING_TO_CHANGE, X.BAD_NAME, BAD_FIELDS, NOT_INSTALLED, UNKNOWN_NODE, NOT_OWN_NODE, PERSON_NODE, PLACEHOLDER_NODE, MADE_ELSEWHERE, FIRMWARE_NODE, FS.LOAD_BEARING, NOT_AN_ELEMENT, F.UNKNOWN_CONCEPT, X.RESERVED_KEY, NOT_ITS_CONCEPT, CONCEPT_NEEDED, UNREADABLE_JSON, NO_SECTION, NAME_IN_USE],
+  refusals: [NOTHING_TO_CHANGE, X.BAD_NAME, BAD_FIELDS, NOT_INSTALLED, UNKNOWN_NODE, NOT_OWN_NODE, PERSON_NODE, PLACEHOLDER_NODE, MADE_ELSEWHERE, FIRMWARE_NODE, FS.FIRMWARE_RECORD, FS.LOAD_BEARING, NOT_AN_ELEMENT, F.UNKNOWN_CONCEPT, X.RESERVED_KEY, NOT_ITS_CONCEPT, CONCEPT_NEEDED, UNREADABLE_JSON, NO_SECTION, NAME_IN_USE],
   // The rules' refusals are listed through the guards, but their items are empty: the JSON they judge is built from the
   // graph, inside the write, so apply runs each on it after the locks (ADR 0021 Decision 11, as ADR 0020 Option A; ADR
   // 0019 Decision 8 for enumerated-value-allowed).
@@ -241,6 +241,7 @@ module.exports = {
     // always has; any other node is kept beside, and changes only in the owner's own section.
     const facts = await N.whoseNode(read, key);
     if (!facts) throw refusal(UNKNOWN_NODE.code, `No node of this graph has the tapestryKey ${key}, which node names. Nothing changed.`, { input: 'node' });
+    FS.refuseInstalledRecord(facts.uuid, { onCode: FIRMWARE_NODE.code, input: 'node' });
     const beside = M.keptIn(facts) === 'beside';
     // Firmware's own element, as theirs() sorts it, opened by firmware safety off (ADR firmware-safety-switch/0002 § 2):
     // what theirs() would refuse takes the instance's own path, in the node and its json tag, while a section this

@@ -75,6 +75,7 @@ export default function DatabaseSettings() {
       setConfirmNeo4j(false);
       refresh();
     } catch (e) {
+      setConfirmNeo4j(false);
       setError(e.message);
     } finally {
       setWipingNeo4j(false);
@@ -206,6 +207,9 @@ export default function DatabaseSettings() {
               <p style={{ fontSize: '0.8rem', opacity: 0.7, margin: '0.2rem 0 0' }}>
                 Delete all nodes and relationships from the graph database.
                 Strfry events are preserved — you can re-import from strfry afterward.
+              </p>
+              <p style={{ fontSize: '0.8rem', margin: '0.35rem 0 0', color: 'var(--warning, #d97706)' }}>
+                Requires firmware safety to be turned off first (Firmware safety in the Explorer&apos;s account menu, or PUT /api/firmware-safety).
               </p>
             </div>
             {!confirmNeo4j ? (

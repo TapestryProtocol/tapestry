@@ -88,6 +88,7 @@ function sandbox(ta, supersetOf = null) {
     // A JSON schema's word types (ADR graph-operations-first-slice/0047 Decision 8), from src/lib/jsonSchemaWordTypes.js:
     // the route reaches them through `firmware`, or by the bare name.
     firmware: { conceptUuid: (slug) => `39998:${ta}:${slug}`, JSON_SCHEMA_WORD_TYPES: jsonSchemaWordTypes() },
+    firmwareLock: { isInstallRequest: () => true, refuseLockedAddresses: () => false, refuseLockedWrite: () => false, refuseLockedNode: () => false, refuseLockedLink: () => false },
     JSON_SCHEMA_WORD_TYPES: jsonSchemaWordTypes(),
     REL: rel(),
   };

@@ -263,6 +263,35 @@ test('N5: where BIBLE §11 has a row for the route, the entry names every status
   assert(bad.length === 0, `entries that disagree with BIBLE §11:${list(bad)}`);
 });
 
+test('F1: the six firmware-locked write routes declare their 409 responses and save-element-json lists uuid and json body fields', () => {
+  const routes = [
+    ['POST', '/api/normalize/save-element-json'],
+    ['POST', '/api/normalize/set-json-tag'],
+    ['POST', '/api/tapestry-key/{key}'],
+    ['POST', '/api/normalize/set-b-tag'],
+    ['POST', '/api/normalize/set-slug'],
+    ['POST', '/api/property/generate-json-schema'],
+  ];
+  const bad = [];
+  for (const [m, p] of routes) {
+    const o = op(m, p);
+    if (!o) { bad.push(`${m} ${p}: missing from openapi.yaml`); continue; }
+    const responses = o.responses || {};
+    if (!('409' in responses)) bad.push(`${m} ${p}: missing 409 response`);
+  }
+  const saveOp = op('POST', '/api/normalize/save-element-json');
+  const saveSchema = saveOp && saveOp.requestBody && saveOp.requestBody.content && saveOp.requestBody.content['application/json'] && saveOp.requestBody.content['application/json'].schema;
+  const props = (saveSchema && saveSchema.properties) || {};
+  const reqd = (saveSchema && saveSchema.required) || [];
+  if (!props.uuid || !props.json || !reqd.includes('uuid') || !reqd.includes('json')) {
+    bad.push(`POST /api/normalize/save-element-json: requestBody must require uuid and json; got required=${JSON.stringify(reqd)} properties=${JSON.stringify(Object.keys(props))}`);
+  }
+  if (props.concept || props.element) {
+    bad.push(`POST /api/normalize/save-element-json: requestBody must not list unused concept/element fields; got properties=${JSON.stringify(Object.keys(props))}`);
+  }
+  assert(bad.length === 0, `firmware-locked route OpenAPI mismatches:${list(bad)}`);
+});
+
 test('R1: both suites are in the gate\'s registry, and the coverage suite runs on its own with a result per test', () => {
   const { suites } = require(REGISTRY);
   const files = suites.map((s) => s.file).filter(Boolean);

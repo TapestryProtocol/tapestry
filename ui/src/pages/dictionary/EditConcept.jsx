@@ -55,9 +55,9 @@ function preview(event) {
  * is signed (src/lib/conceptHeaderEdit.js, shared with the server).
  *
  * If the header changed after this page loaded it, saving stops and offers to start again from the
- * latest version rather than overwrite it. A firmware concept can be edited, with a warning that a
- * firmware reinstall rebuilds its header (owner, 2026-10-02). The new version is broadcast to the
- * community relay, and the page says what the broadcast did.
+ * latest version rather than overwrite it. A firmware concept header follows the firmware safety switch
+ * (locked while firmware safety is on, editable while off; a firmware reinstall rebuilds its header).
+ * The new version is broadcast to the community relay, and the page says what the broadcast did.
  */
 export default function DictionaryEditConceptPage() {
   // The router has decoded the param already: decoding again would break a d-tag with a "%" in it.
@@ -194,8 +194,9 @@ export default function DictionaryEditConceptPage() {
         )}
         {(firmware || entry?.firmwareHeader) && (
           <p className="dict-notice dict-edit-warning" role="note">
-            This is a firmware concept. A firmware reinstall rebuilds its header from the built-in definition, which
-            will undo these edits.
+            This is a firmware concept. Editing its header is locked while firmware safety is on; turn firmware safety
+            off to save changes. A firmware reinstall rebuilds its header from the built-in definition, which will undo
+            these edits.
           </p>
         )}
         {selfShared && (

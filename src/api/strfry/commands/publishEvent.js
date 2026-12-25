@@ -12,6 +12,9 @@ const { getOwnerPubkey } = require('../../../utils/config');
 const { maybeBrainWriteTapestry } = require('../tapestryBrainWrite');
 const { EDIT_ASSISTANT_PROFILE_PAGE } = require('../../../utils/assistantPages');
 const { answerFailure } = require('../../../lib/answer-failure');
+const firmware = require('../../../lib/routeFirmware');
+const firmwareLock = require('../../../lib/routeFirmwareLock');
+const { asksDeletion, deletionLockRefusal } = require('../../../lib/firmwareDeletionLock');
 
 const ASSISTANT_PROFILE_REFUSAL =
   `This endpoint does not sign kind 0 profiles. An assistant's profile is published only on ${EDIT_ASSISTANT_PROFILE_PAGE}.`;
@@ -32,6 +35,34 @@ function getNostrTools() {
 function isOwner(req) {
   const ownerPubkey = getOwnerPubkey();
   return !!(ownerPubkey && req.session && req.session.authenticated && req.session.pubkey === ownerPubkey);
+}
+
+function scanStrfryByIds(ids) {
+  return new Promise((resolve, reject) => {
+    const safeFilter = JSON.stringify({ ids }).replace(/'/g, "'\\''");
+    exec(`strfry scan '${safeFilter}'`, { maxBuffer: 10 * 1024 * 1024, timeout: 10000 }, (error, stdout) => {
+      if (error) return reject(error);
+      const events = [];
+      for (const line of String(stdout || '').trim().split('\n')) {
+        if (!line) continue;
+        try { events.push(JSON.parse(line)); } catch {}
+      }
+      resolve(events);
+    });
+  });
+}
+
+/** Answers a deletion or request to vanish the firmware lock refuses, before it is signed or published; true when it did. */
+async function refuseFirmwareDeletion(res, ev, req) {
+  if (!asksDeletion(ev) || firmwareLock.isInstallRequest(req)) return false;
+  await firmware.load();
+  const refusal = await deletionLockRefusal(ev, {
+    read: (cypher, params) => require('../../../lib/neo4j-driver').runCypher(cypher, params, { timeout: 15000 }),
+    scanIds: scanStrfryByIds,
+  });
+  if (!refusal) return false;
+  res.status(refusal.status).json({ success: false, ...(refusal.status === 409 ? { code: refusal.code } : {}), error: refusal.message });
+  return true;
 }
 
 async function handlePublishEvent(req, res) {
@@ -76,6 +107,14 @@ async function handlePublishEvent(req, res) {
         content: event.content || '',
       };
 
+      const taPubkey = nt.getPublicKey(privBytes);
+      if (firmwareLock.eventAddresses(template, taPubkey).length && !firmwareLock.isInstallRequest(req)) {
+        await firmware.load();
+        if (firmwareLock.refuseLockedWrite(res, null, template, { req, pubkey: taPubkey })) return;
+      }
+      if (await refuseFirmwareDeletion(res, template, req)) return;
+      if (await firmwareLock.refuseRecordReference(res, template.tags, { req })) return;
+
       signedEvent = nt.finalizeEvent(template, privBytes);
       
     } else if (signAs === 'client' || !signAs) {
@@ -97,6 +136,17 @@ async function handlePublishEvent(req, res) {
         return res.status(400).json({ success: false, error: 'Event signature verification failed' });
       }
       signedEvent = event;
+      if (!firmwareLock.isInstallRequest(req)) {
+        const taPub = firmware.getTAPubkey();
+        if (taPub && signedEvent.pubkey === taPub) {
+          if (firmwareLock.eventAddresses(signedEvent, signedEvent.pubkey).length) {
+            await firmware.load();
+            if (firmwareLock.refuseLockedWrite(res, null, signedEvent, { req, pubkey: taPub })) return;
+          }
+          if (await refuseFirmwareDeletion(res, signedEvent, req)) return;
+          if (await firmwareLock.refuseRecordReference(res, signedEvent.tags, { req })) return;
+        }
+      }
     } else {
       return res.status(400).json({ success: false, error: `Unknown signAs value: ${signAs}` });
     }

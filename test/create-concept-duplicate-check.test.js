@@ -17,6 +17,10 @@
  *     every request rides container loopback. Point it at a throwaway instance, such as
  *     scripts/scratch-stack.sh gives you: its fixtures stay in that instance's strfry.
  *     The reinstall test also needs CREATE_CONCEPT_REINSTALL=1.
+ *
+ * Firmware safety note: live runs send write Cypher through POST /api/neo4j/query for
+ * fixture set-up or clean-up, so turn firmware safety off as the owner (PUT /api/firmware-safety)
+ * on the scratch instance before running them.
  */
 
 const fs = require('fs');

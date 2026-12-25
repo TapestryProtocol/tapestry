@@ -68,6 +68,10 @@
  * teardown failure is a loud suite failure. The Priority Signal CONCEPT, once
  * bootstrapped, persists (only fixture ELEMENTS are torn down); the suite is
  * idempotent across runs (ensureSignalConcept no-ops when present).
+ *
+ * Firmware safety note: live runs send write Cypher through POST /api/neo4j/query for
+ * fixture set-up or clean-up, so turn firmware safety off as the owner (PUT /api/firmware-safety)
+ * on the scratch instance before running them.
  */
 
 const fs = require('fs');

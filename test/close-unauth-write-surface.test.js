@@ -187,9 +187,26 @@ t('AC2: unauthenticated read Cypher still runs (reads stay public for browsing)'
 });
 
 t('AC6: a localTrusted write is allowed (firmware-install / local-dev path)', async () => {
-  const { res, driverCalls } = await callQueryPost({ localTrusted: true, body: { cypher: 'CREATE (n:X) RETURN n' } });
-  assert(res.statusCode !== 403, `a localTrusted write must be allowed; got ${res.statusCode}.`);
-  assert(driverCalls.some((c) => c.fn === 'writeCypher'), 'the localTrusted write did not reach writeCypher.');
+  const os = require('os');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cuws-fw-off-'));
+  const settingsFile = path.join(tmpDir, 'settings.json');
+  fs.writeFileSync(settingsFile, JSON.stringify({ firmwareSafety: { on: false } }));
+  const prevSettingsPath = process.env.TAPESTRY_SETTINGS_PATH;
+  const settingsModPath = require.resolve(path.join(ROOT, 'src/config/settings'));
+  const savedSettingsMod = require.cache[settingsModPath];
+  process.env.TAPESTRY_SETTINGS_PATH = settingsFile;
+  delete require.cache[settingsModPath];
+  try {
+    const { res, driverCalls } = await callQueryPost({ localTrusted: true, body: { cypher: 'CREATE (n:X) RETURN n' } });
+    assert(res.statusCode !== 403, `a localTrusted write must be allowed; got ${res.statusCode}.`);
+    assert(driverCalls.some((c) => c.fn === 'writeCypher'), 'the localTrusted write did not reach writeCypher.');
+  } finally {
+    if (prevSettingsPath === undefined) delete process.env.TAPESTRY_SETTINGS_PATH;
+    else process.env.TAPESTRY_SETTINGS_PATH = prevSettingsPath;
+    if (savedSettingsMod) require.cache[settingsModPath] = savedSettingsMod;
+    else delete require.cache[settingsModPath];
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
 
 // ── S-class: source sentinels ──

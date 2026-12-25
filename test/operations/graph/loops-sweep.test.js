@@ -120,6 +120,12 @@
  * Story node-reduction-verdict #3 (ADR node-reduction-verdict/0003) has graph describe-atoms walk up from a word to every
  * set over it: READERS lists _atomPlaces.js with its one path, and SW47 calls it of Tom, Rex, Felix and Robin over the
  * loops, before the writes. Added at that story's review, when SW24 found the walk, which its test plan had left out.
+ *
+ * Story graph-health-overview #2 (ADR graph-health-overview/0002) adds graph list-node-status, which walks down from the
+ * headers to every node a concept reaches, and graph check-validation, which walks up from the keys given with _walk.js's
+ * conceptsOf: READERS lists the first's file with its one path, and both under the files they share. SW48 calls both over
+ * the loops, before the writes. Added at that story's Implementation, when SW24 found the walk, which its test plan had
+ * left out.
  */
 
 const fs = require('fs');
@@ -266,6 +272,8 @@ const CALLS = () => {
     get('sw45', 'concept-integration', { pov: 'everyone' }),
     get('sw46', 'list-set-links', { concept: k.cat, limit: 200 }),
     ...ATOMS_OF.map((n) => get(`sw47-${n}`, 'describe-atoms', { node: k[n], pov: 'everyone' })),
+    get('sw48-status', 'list-node-status', { pov: 'everyone' }),
+    get('sw48-validation', 'check-validation', { nodes: SW42_NAMES.map((n) => k[n]), pov: 'everyone' }),
     { id: 'sw27', method: 'GET', url: '/api/tapestry/rules/list-rules', caller: 'owner' },
     post('sw10', 'create-element', { concept: k.cat, name: 'Kit', set: k['Ring B'] }),
     post('sw11', 'add-to-concept', { node: k.Nemo, concept: k.cat, set: k['Ring A'] }),
@@ -612,6 +620,24 @@ test('SW47 [AC12; story node-reduction-verdict #3, ADR node-reduction-verdict/00
       assert(c.sets.every((s) => s.inside.every((k) => keys.includes(k))), `${n} in ${c.name}: inside names only the sets given`);
     }
   }
+});
+
+test('SW48 [AC12, AC13; story graph-health-overview #2, ADR graph-health-overview/0002 Decisions 1 to 3]: graph list-node-status and graph check-validation answer inside their time over the six loops: a row for each word list-words lists, once, with its concepts once each; each orphan once; every count one of whole nodes', () => {
+  const d = ok('sw48-status');
+  const words = d.rows.filter((r) => r.kind === 'word').map((r) => r.tapestryKey);
+  assert(d.words === words.length && once(words) && same(sorted(words), sorted(ok('sw42-words').words.map((w) => w.tapestryKey))), `a row for each word list-words lists, once; got ${words.length} rows, the count ${show(d.words)}`);
+  for (const n of SW42_NAMES) {
+    const row = d.rows.find((r) => r.tapestryKey === keyOf(n));
+    const cs = row.concepts.map((i) => d.concepts[i].tapestryKey);
+    assert(once(cs) && same(namesOf(cs), namesOf(ok(`sw32-nc-${n}`).concepts)) && row.orphan === false, `${n}: its concepts once each, as list-node-concepts gives them, and no orphan; got ${show(namesOf(cs))}`);
+  }
+  const orphans = d.rows.filter((r) => r.orphan).map((r) => r.tapestryKey);
+  // The seed's one tag with no tapestryKey has a row for that, and is counted among the tags.
+  const keyless = d.rows.filter((r) => r.orphan && r.kind === 'tag-node' && r.key === 'missing').length;
+  assert(once(orphans) && orphans.length - keyless === d.orphans.others, `each listed orphan once; got ${orphans.length} rows, ${keyless} of them a tag with no tapestryKey, the count ${show(d.orphans.others)}`);
+  const { total, ...kinds } = d.orphans;
+  assert(Object.values(kinds).every((x) => x >= 0) && total === Object.values(kinds).reduce((a, b) => a + b, 0) && total + d.words <= d.total, `the loops count no node twice: no kind below 0, and the words and orphans within the total; got ${show(d.orphans)}, words ${d.words}, total ${d.total}`);
+  assert(same(ok('sw48-validation').entries.map((e) => e.node), SW42_NAMES.map(keyOf)), 'check-validation: one entry for each word asked, in the order asked');
 });
 
 test('SW5 [AC12]: graph describe-concept: cat counts seven elements and the seven sets directly under its superset; bird and fish answer the same three', () => {
@@ -1040,7 +1066,7 @@ const READERS = Object.freeze({
   'src/operations/catalog/export/_scope.js': { ops: ['export nostr'], paths: 3 },
   'src/operations/catalog/export/file.js': { ops: [], paths: 1, why: 'export file\'s tapestry check walks down the tapestry concept\'s class thread a bounded number of levels (CLASS_LEVELS) and stops at the first match (LIMIT 1), so a loop can\'t keep it walking; its own suites run it' },
   'src/operations/catalog/graph/concept-integration.js': { ops: ['graph concept-integration'], paths: 2 },
-  'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept', 'graph list-sets', 'graph list-concept-relationships', 'graph list-validation-nodes', 'graph describe-relationship', 'graph find-relationship-record', 'graph list-nodes', 'graph check-nodes'], paths: 2 },
+  'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept', 'graph list-sets', 'graph list-concept-relationships', 'graph list-validation-nodes', 'graph describe-relationship', 'graph find-relationship-record', 'graph list-nodes', 'graph check-nodes', 'graph list-node-status', 'graph check-validation'], paths: 2 },
   'src/operations/catalog/graph/_concepts.js': { ops: ['graph unlink-set', 'graph link-set'], paths: 2, why: 'owedWordLink walks up from a JSON schema node to the JSON schema concept\'s superset, in graph unlink-set of a superset and in graph link-set under word\'s superset; SW30 runs both over loops. The other path is text a concept graph keeps in its JSON, which no operation runs' },
   'src/operations/catalog/graph/_elements.js': { ops: ['graph create-element', 'graph add-to-concept', 'graph move-element', 'graph lookup-name'], paths: 2 },
   'src/operations/catalog/graph/_enumerations.js': { ops: ['graph create-element', 'graph describe-concept'], paths: 3 },
@@ -1049,11 +1075,12 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/_memberships.js': { ops: ['graph add-to-concept', 'graph remove-from-concept', 'graph move-element'], paths: 3 },
   // Story tapestry-explorer-validation #1 (ADR tapestry-explorer-validation/0001 Decision 5): the class-thread pattern
   // down from the headers, written once; list-words walks it down, list-nodes with words=false tests it in an EXISTS.
-  'src/operations/catalog/graph/_nodeRows.js': { ops: ['graph list-words', 'graph list-nodes'], paths: 1 },
+  'src/operations/catalog/graph/_nodeRows.js': { ops: ['graph list-words', 'graph list-nodes', 'graph list-node-status', 'graph check-validation'], paths: 1 },
+  'src/operations/catalog/graph/list-node-status.js': { ops: ['graph list-node-status'], paths: 1 },
   'src/operations/catalog/graph/_removal.js': { ops: ['graph delete-set', 'graph delete-concept', 'graph remove-from-concept'], paths: 3 },
   'src/operations/catalog/graph/_sets.js': { ops: ['graph link-set', 'graph unlink-set'], paths: 0 },
-  'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept', 'graph check-elements', 'graph list-node-relationships', 'graph find-relationship-record', 'graph list-node-links', 'graph describe-non-word', 'graph lookup-nodes', 'graph lookup-name', 'graph list-nodes', 'graph check-nodes'], paths: 4 },
-  'src/operations/catalog/graph/_word.js': { ops: ['graph list-validation-nodes', 'graph check-node', 'graph list-node-concepts', 'graph list-node-fields', 'graph describe-relationship', 'graph list-node-links'], paths: 1 },
+  'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept', 'graph check-elements', 'graph list-node-relationships', 'graph find-relationship-record', 'graph list-node-links', 'graph describe-non-word', 'graph lookup-nodes', 'graph lookup-name', 'graph list-nodes', 'graph check-nodes', 'graph check-validation'], paths: 4 },
+  'src/operations/catalog/graph/_word.js': { ops: ['graph list-validation-nodes', 'graph check-node', 'graph list-node-concepts', 'graph list-node-fields', 'graph describe-relationship', 'graph list-node-links', 'graph check-validation'], paths: 1 },
   'src/operations/catalog/graph/create-set.js': { ops: ['graph create-set'], paths: 0 },
   'src/operations/catalog/graph/delete-set.js': { ops: ['graph delete-set'], paths: 0 },
   'src/operations/catalog/graph/describe-concept.js': { ops: ['graph describe-concept'], paths: 0 },

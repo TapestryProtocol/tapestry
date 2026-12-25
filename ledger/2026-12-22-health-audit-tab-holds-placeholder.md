@@ -22,4 +22,6 @@
 
 **Progress (2026-12-24):** for the whole graph, "JSON Schemas and Property Trees" is designed and built (story `graph-health-audit` #1, closed on its branch). Still owed: the other three sub-tabs, and all four for one tapestry. `engineering-team/audits/graph-health-audit/prd-seed.md` is where their design can start.
 
+**Progress (2026-12-24):** for the whole graph, "Overview" is built too, with one check's result (story `graph-health-overview` #1). Still owed: "Node Status", next in that book, "Node Reduction", the four other checks and the stats on the Overview, and all four sub-tabs for one tapestry.
+
 **Pointer:** `ui/src/pages/explorer/HealthAuditPage.jsx`; `src/lib/explorerAddress.js` (`HEALTH_AUDIT_PARTS`); `src/lib/explorerWords.js` (HA1 to HA10); `test/tapestry-explorer-picture.test.js` (PP1a, PP1b); `test/tapestry-explorer-tapestry.test.js` (TAP-UI-5).

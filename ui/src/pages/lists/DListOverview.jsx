@@ -25,11 +25,46 @@ function formatDate(ts) {
   return new Date(ts * 1000).toLocaleString();
 }
 
+/** True when a route's answer is a firmware lock's refusal, and not another kind of failure. */
+function isLockRefusal(res, data) {
+  return res.status === 409 && String(data.code || '').startsWith('firmware-');
+}
+
+/** What went wrong with a full import's items: one entry an item, holding each step's reason, by the item's uuid. */
+function itemProblems() {
+  const byUuid = new Map();
+  return {
+    add(uuid, step, reason, refused) {
+      const entry = byUuid.get(uuid) || { uuid, refused: false, reasons: [] };
+      entry.refused = entry.refused || refused;
+      entry.reasons.push({ step, reason });
+      byUuid.set(uuid, entry);
+    },
+    list: () => [...byUuid.values()],
+  };
+}
+
+/** Some of a full import's items under a heading, each with its reasons; nothing when there are none. */
+function ItemProblems({ items, heading }) {
+  if (!items.length) return null;
+  return (
+    <div className="neo4j-status neo4j-warning" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.25rem', marginTop: '0.4rem' }}>
+      <strong>{items.length} item{items.length !== 1 ? 's' : ''} {heading}</strong>
+      {items.flatMap(({ uuid, reasons }) => reasons.map(({ step, reason }) => (
+        <div key={`${uuid}-${step}`} style={{ fontSize: '0.85em' }}>
+          <code>{uuid}</code> ({step}): {reason}
+        </div>
+      )))}
+    </div>
+  );
+}
+
 function Neo4jStatus({ uuid, event }) {
   const [status, setStatus] = useState(null); // API response
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState(null); // null | 'import' | 'expand' | 'full'
   const [error, setError] = useState(null);
+  const [importSummary, setImportSummary] = useState(null);
   const [itemCount, setItemCount] = useState(null); // number of DList items available
 
   // Fetch item count
@@ -125,6 +160,8 @@ function Neo4jStatus({ uuid, event }) {
     try {
       setActing('full');
       setError(null);
+      setImportSummary(null);
+      const problems = itemProblems();
       // Step 1: Import header
       const res = await fetch('/api/neo4j/event-update', {
         method: 'POST',
@@ -160,6 +197,7 @@ function Neo4jStatus({ uuid, event }) {
         });
         const itemData = await itemRes.json();
         if (!itemData.success) {
+          problems.add(itemUuid, 'import', itemData.error || 'No reason given', isLockRefusal(itemRes, itemData));
           console.warn(`Failed to import item ${itemUuid}: ${itemData.error}`);
         }
       }
@@ -184,13 +222,16 @@ function Neo4jStatus({ uuid, event }) {
             });
             const wireData = await wireRes.json();
             if (!wireData.success && !wireData.error?.includes('already')) {
+              problems.add(itemUuid, 'wire', wireData.error || 'No reason given', isLockRefusal(wireRes, wireData));
               console.warn(`Failed to wire item ${itemUuid}: ${wireData.error}`);
             }
           } catch (wireErr) {
+            problems.add(itemUuid, 'wire', wireErr.message || 'No reason given', false);
             console.warn(`Failed to wire item ${itemUuid}: ${wireErr.message}`);
           }
         }
       }
+      setImportSummary({ total: items.length, problems: problems.list() });
       await fetchStatus();
     } catch (err) {
       setError(err.message);
@@ -223,17 +264,26 @@ function Neo4jStatus({ uuid, event }) {
 
   if (!status) return null;
 
+  const problemsBanner = importSummary && (
+    <>
+      <ItemProblems items={importSummary.problems.filter((p) => p.refused)} heading="refused" />
+      <ItemProblems items={importSummary.problems.filter((p) => !p.refused)} heading="not imported in full" />
+    </>
+  );
+
+  let statusBlock;
   switch (status.status) {
     case 'in_sync':
-      return (
+      statusBlock = (
         <div className="neo4j-status">
           <span className="neo4j-badge neo4j-synced">✅ In Neo4j</span>
           <span className="neo4j-detail">Synced — id matches strfry</span>
         </div>
       );
+      break;
 
     case 'missing_from_neo4j':
-      return (
+      statusBlock = (
         <div className="neo4j-status" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.5rem' }}>
           <span className="neo4j-badge neo4j-missing">⬜ Not in Neo4j</span>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', width: '100%' }}>
@@ -268,9 +318,10 @@ function Neo4jStatus({ uuid, event }) {
           </div>
         </div>
       );
+      break;
 
     case 'neo4j_outdated':
-      return (
+      statusBlock = (
         <div className="neo4j-status">
           <span className="neo4j-badge neo4j-outdated">🔶 Outdated in Neo4j</span>
           <span className="neo4j-detail">
@@ -285,17 +336,19 @@ function Neo4jStatus({ uuid, event }) {
           </button>
         </div>
       );
+      break;
 
     case 'missing_from_strfry':
-      return (
+      statusBlock = (
         <div className="neo4j-status">
           <span className="neo4j-badge neo4j-warning">⚠️ In Neo4j but not in strfry</span>
           <span className="neo4j-detail">Orphaned node</span>
         </div>
       );
+      break;
 
     case 'neo4j_newer_or_conflict':
-      return (
+      statusBlock = (
         <div className="neo4j-status">
           <span className="neo4j-badge neo4j-warning">⚠️ Conflict</span>
           <span className="neo4j-detail">
@@ -303,14 +356,22 @@ function Neo4jStatus({ uuid, event }) {
           </span>
         </div>
       );
+      break;
 
     default:
-      return (
+      statusBlock = (
         <div className="neo4j-status">
           <span className="neo4j-badge neo4j-error">Unknown status: {status.status}</span>
         </div>
       );
   }
+
+  return (
+    <div>
+      {statusBlock}
+      {problemsBanner}
+    </div>
+  );
 }
 
 export default function DListOverview() {

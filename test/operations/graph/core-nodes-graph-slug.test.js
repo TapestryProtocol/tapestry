@@ -232,6 +232,7 @@ function routeSandbox(cypher = () => []) {
     publishToStrfry: async () => {},
     importEventDirect: async (event, uuid) => { signed.push({ uuid, tags: event.tags.map((x) => [...x]) }); },
     firmware: { conceptUuid: (slug) => `39998:${TA}:${slug}`, JSON_SCHEMA_WORD_TYPES },
+    firmwareLock: { isInstallRequest: () => true, refuseLockedAddresses: () => false, refuseLockedWrite: () => false, refuseLockedNode: () => false, refuseLockedLink: () => false },
     JSON_SCHEMA_WORD_TYPES,
     REL,
   };

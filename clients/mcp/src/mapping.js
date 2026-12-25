@@ -304,18 +304,36 @@ export function mapOperationsToTools(operations, policy = {}) {
 }
 
 /**
- * Convert MCP tool-call arguments to an operation input map, dropping undefined entries and
- * filling generic MCP defaults (from `mcpDefaultForInput`) for omitted inputs when `op` is given.
+ * Convert MCP tool-call arguments to a null-prototype operation input map, refusing any undeclared
+ * input name when `op` is given, dropping undefined entries, and filling generic MCP defaults
+ * (from `mcpDefaultForInput`) for omitted inputs.
  */
 export function toOperationInputs(args, op = null, defaults = MCP_DEFAULTS) {
-  const out = {};
+  const out = Object.create(null);
+  const declared = op && op.inputs && typeof op.inputs === 'object' ? op.inputs : null;
   if (args && typeof args === 'object' && !Array.isArray(args)) {
-    for (const [k, v] of Object.entries(args)) {
-      if (v !== undefined) out[k] = v;
+    const unknown = [];
+    for (const k of Object.keys(args)) {
+      const v = args[k];
+      if (v === undefined) continue;
+      if (declared && !Object.prototype.hasOwnProperty.call(declared, k)) {
+        unknown.push(k);
+        continue;
+      }
+      out[k] = v;
+    }
+    if (unknown.length > 0) {
+      unknown.sort();
+      const opLabel = op && op.group && op.name ? `${op.group} ${op.name}` : 'operation';
+      const err = new Error(`Input '${unknown[0]}' is not declared on '${opLabel}'.`);
+      err.code = 'unknown-input';
+      err.input = unknown[0];
+      err.inputs = unknown;
+      throw err;
     }
   }
-  if (op && op.inputs && typeof op.inputs === 'object') {
-    for (const inputName of Object.keys(op.inputs)) {
+  if (declared) {
+    for (const inputName of Object.keys(declared)) {
       if (out[inputName] === undefined) {
         const mcpDefault = mcpDefaultForInput(op, inputName, defaults);
         if (mcpDefault !== undefined) out[inputName] = mcpDefault;
@@ -344,10 +362,41 @@ export function isDeclaredRefusal(op, status, json) {
   return op.refusals.some((r) => r && r.status === status && r.code === code);
 }
 
+const CODELESS_READ_ACCESS_REFUSALS = Object.freeze({
+  401: {
+    code: 'sign-in-required',
+    messageFor: (opLabel) => `Read '${opLabel}' was refused because sign-in is required.`,
+  },
+  403: {
+    code: 'not-allowed',
+    messageFor: (opLabel) => `Read '${opLabel}' was refused because this account is not allowed to run it.`,
+  },
+});
+
+/**
+ * When a read receives HTTP 401 or 403 without a `code` and the operation declares
+ * `sign-in-required` (401) or `not-allowed` (403), return `{ code, error }` with a fixed
+ * plain sentence carrying zero upstream body text; otherwise return null.
+ */
+export function codelessReadAccessRefusal(op, status, json) {
+  if (!op || op.kind !== 'read' || !Array.isArray(op.refusals)) return null;
+  const spec = CODELESS_READ_ACCESS_REFUSALS[status];
+  if (!spec) return null;
+  const hasCode = json !== null && typeof json === 'object' && !Array.isArray(json)
+    && Object.prototype.hasOwnProperty.call(json, 'code')
+    && json.code !== undefined && json.code !== null && json.code !== '';
+  if (hasCode) return null;
+  if (!op.refusals.some((r) => r && r.status === status && r.code === spec.code)) return null;
+  const opLabel = op.group && op.name ? `${op.group} ${op.name}` : 'operation';
+  return { code: spec.code, error: spec.messageFor(opLabel) };
+}
+
 /**
  * Format the instance's HTTP `{ status, json }` response as an MCP tool result (ADR 0001 Decision 8, ADR 0007).
  * Successful answers and declared refusals (matching both HTTP status and code, excluding 500 `failed`)
- * come back as compact JSON text; any undeclared error returns one plain sentence and sends details to `onError`.
+ * come back as compact JSON text. A read answered 401 or 403 without a `code` (when the operation declares
+ * `sign-in-required` or `not-allowed`) returns that code with a fixed plain sentence and zero body text;
+ * any other undeclared error returns `failed` with one plain sentence. In both cases details go to `onError`.
  */
 export function formatOperationResult(op, response, { onError } = {}) {
   const { status, json } = response;
@@ -370,8 +419,13 @@ export function formatOperationResult(op, response, { onError } = {}) {
   } catch {
     detail = String(json).slice(0, 300);
   }
+  const codeless = codelessReadAccessRefusal(op, status, json);
   if (typeof onError === 'function') {
-    onError(new Error(`${kindLabel} '${opLabel}' received undeclared HTTP ${status}: ${detail}`));
+    const tag = codeless ? `HTTP ${status} without code (${codeless.code})` : `undeclared HTTP ${status}`;
+    onError(new Error(`${kindLabel} '${opLabel}' received ${tag}: ${detail}`));
+  }
+  if (codeless) {
+    return formatToolError(codeless.code, codeless.error);
   }
   const plainLead = op && op.kind === 'read' ? `Read '${opLabel}'` : `Operation '${opLabel}'`;
   return formatToolError(

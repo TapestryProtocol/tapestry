@@ -174,9 +174,14 @@ If an enabled write is absent from the instance's operations list, it is omitted
 - **Names:** `<group>_<operation>` with characters outside `[A-Za-z0-9_]` normalized to `_` (for example,
   `graph list-concepts` becomes `graph_list_concepts`, `graph walk` becomes `graph_walk`).
 - **Answers:** Successful calls return the instance's JSON answer unchanged as compact JSON text. Paged reads return one page and
-  its `cursor` without auto-following. Refusals return an MCP tool error (`isError: true`) naming the refusal's `code`. For writes
-  over either stdio or HTTP, an unanswered write (connection drop, timeout, or gateway response) returns `outcome-unknown` rather than
-  claiming the write failed, while a write that never left returns `not-sent`.
+  its `cursor` without auto-following. Declared refusals (matching both HTTP status and `code`) return an MCP tool error (`isError: true`)
+  naming the refusal's `code`. A read answered `401` or `403` with a JSON object whose `code` is missing, empty or `null`
+  (when the operation declares `sign-in-required` or `not-allowed`) returns that `code` with a fixed plain sentence and no upstream body text while logging raw detail to stderr; any other undeclared read error
+  (including codeless `404`/`500` and `401`/`403` with an undeclared `code`) returns `failed` with one plain unexpected-answer sentence while logging
+  detail to stderr. A read returns `call-failed` with a fixed plain sentence when no answer arrives or the answer can't be read, while logging detail
+  to stderr. An answer whose body isn't a JSON object can't be read, whatever its status, `401` and `403` included.
+  For writes over either stdio or HTTP, an unanswered write or undeclared response (including codeless `401`/`403`) returns `outcome-unknown` rather than claiming the write failed, while a write that never left returns `not-sent`.
+  Two undeclared answers to a write are refusals and not `outcome-unknown`: a redirect returns `http-redirect` and a `413` returns `http-413`. Both are turned away before the write is processed, so nothing changed.
 - **Defaults:** Derived generically from each read operation's declared inputs in `clients/mcp/src/mapping.js` (unless
   disabled with `TAPESTRY_MCP_DEFAULTS=off`): when a read offers `view` with `lean`, `tapestry-mcp` asks for `view: "lean"`
   unless the caller passes `view: "full"`; when a paged read (`cursor` or `offset`) declares an integer `limit` default above

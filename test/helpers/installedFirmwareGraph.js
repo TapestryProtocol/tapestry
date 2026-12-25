@@ -201,7 +201,7 @@ function listAlone({ ta = TA, version = '1.0.0', at = '2026-12-10T00:00:00.000Z'
   return s;
 }
 
-function addList(state, { ta = TA, version = '1.0.0', at = null, nodes = [], relationships = [], kept = [] } = {}) {
+function addList(state, { ta = TA, version = '1.0.0', at = null, nodes = [], relationships = [], kept = [], references = [] } = {}) {
   const s = state;
   if (!Number.isInteger(s.nextEid)) s.nextEid = 1 + Math.max(0, ...s.nodes.map((n) => n.eid), ...s.rels.map((r) => r.eid));
   const address = `39999:${ta}:${INSTALLED_D}`;
@@ -210,7 +210,7 @@ function addList(state, { ta = TA, version = '1.0.0', at = null, nodes = [], rel
   const json = {
     word: { slug: 'graph--installed-firmware', name: 'graph: installed firmware', wordTypes: ['word', 'graph'] },
     graph: { nodes: [...new Set(nodes)].map((a) => ({ slug: a, uuid: a, name: a })), relationships: [...relationships], imports: [] },
-    installedFirmware: { version, at, references: [], keptRelationships: [...kept] },
+    installedFirmware: { version, at, references: [...references], keptRelationships: [...kept] },
   };
   const ig = { eid: s.nextEid++, labels: ['NostrEvent', 'ListItem', 'TapestryNode'], props: { uuid: address, name: 'installed firmware', kind: 39999, pubkey: ta, tapestryKey: crypto.randomUUID(), installed: JSON.stringify({ version, at }) } };
   const tag = { eid: s.nextEid++, labels: ['NostrEventTag'], props: { type: 'json', value: JSON.stringify(json) } };

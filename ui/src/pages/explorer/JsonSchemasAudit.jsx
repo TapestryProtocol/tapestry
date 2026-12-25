@@ -7,7 +7,8 @@ import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
 import Mark from './Mark';
 import { Bars, Status } from './Reading';
-import { FAILED, IN, useReadAll } from './readAll';
+import { FAILED, IN } from './readAll';
+import { useJsonSchemas } from './useJsonSchemas';
 import { useTrailLinks } from './useTrail';
 
 /**
@@ -23,9 +24,6 @@ import { useTrailLinks } from './useTrail';
  * a page. A row's one link is its concept's name, to that concept's own Health Audit tab, or to its Overview when it has
  * no superset and so no such tab.
  */
-
-const CHECK = '/api/tapestry/graph/check-json-schemas';
-const QUERY = { pov: 'everyone', limit: '50' };
 
 const [OPEN, HIDE, FILTERS_ON, FILTER_ON, WHICH, ...PANEL] = WORDS.HA34;
 const WHICH_WORDS = PANEL.slice(0, 3);
@@ -128,7 +126,7 @@ function Audit({ concepts }) {
 }
 
 export default function JsonSchemasAudit({ onReadStatus }) {
-  const read = useReadAll(CHECK, QUERY, 'concepts', onReadStatus);
+  const read = useJsonSchemas(onReadStatus);
   const reading = read.state !== IN && read.state !== FAILED;
   return (
     <div className="explorer-audit">

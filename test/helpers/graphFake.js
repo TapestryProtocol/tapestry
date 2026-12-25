@@ -305,9 +305,38 @@ function relRow(items, vars, q) {
 const isAggregate = (items) => items.length > 0 && items.every(({ expr }) => /^count\s*\(/i.test(expr));
 
 // ── the statements ──
+const PLAIN_CACHE = new WeakMap();
 function readOneNode(s, q, params) {
   // A stored integer ({ $int }, from S8) reads as a number, as toJS gives a neo4j Integer.
-  const nodes = s.nodes.map((n) => ({ labels: [...n.labels], props: plainProps(copy(n.props)) }));
+  let nodes;
+  if (s && s._frozenForRead) {
+    nodes = PLAIN_CACHE.get(s);
+    if (!nodes) {
+      nodes = s.nodes.map((n, i) => {
+        const obj = { labels: [...n.labels], props: plainProps(n.props) };
+        Object.defineProperty(obj, 'id', { value: i, enumerable: false });
+        return obj;
+      });
+      const byKey = new Map();
+      const byLabel = new Map();
+      for (const n of nodes) {
+        const k = n.props.tapestryKey;
+        if (typeof k === 'string') {
+          if (!byKey.has(k)) byKey.set(k, []);
+          byKey.get(k).push(n);
+        }
+        for (const l of n.labels) {
+          if (!byLabel.has(l)) byLabel.set(l, []);
+          byLabel.get(l).push(n);
+        }
+      }
+      Object.defineProperty(nodes, '_byKey', { value: byKey, enumerable: false });
+      Object.defineProperty(nodes, '_byLabel', { value: byLabel, enumerable: false });
+      PLAIN_CACHE.set(s, nodes);
+    }
+  } else {
+    nodes = s.nodes.map((n) => ({ labels: [...n.labels], props: plainProps(copy(n.props)) }));
+  }
   return runQuery(nodes, q, params).map((r) => Object.fromEntries(Object.entries(r).map(([k, x]) => {
     const plain = (y) => (y && typeof y === 'object' && Array.isArray(y.labels) && y.properties ? { ...y.properties, _labels: y.labels } : Array.isArray(y) ? y.map(plain) : y);
     return [k, plain(x)];
@@ -729,7 +758,9 @@ function exec(s, cypher, params = {}, { write = false } = {}) {
   // path reader: the one-node reader refuses OPTIONAL MATCH (story graph-operations-first-slice #9, ADR 0009 Context 9).
   const optional = /\bOPTIONAL\s+MATCH\b/i.test(bare);
   // graph search's S0 (story graph-operations-first-slice #8, ADR 0008 Decision 4): the full-text indexes the state has.
-  if (!writes && /^\s*SHOW\s+FULLTEXT\s+INDEXES\b/i.test(bare)) return { rows: showFulltextIndexes(s, q, params), counters: zero() };
+  // SHOW CONSTRAINTS too, with which graph list-node-status learns whether tapestryKeys are unique (story
+  // graph-health-overview #2).
+  if (!writes && /^\s*SHOW\s+(?:FULLTEXT\s+INDEXES|CONSTRAINTS)\b/i.test(bare)) return { rows: showFulltextIndexes(s, q, params), counters: zero() };
   // Its S1 opens with a CALL, which only the path reader runs, whether or not a relationship follows.
   const calls = /^\s*CALL\b/i.test(bare);
   // A read's UNWIND (story graph-operations-first-slice #19, ADR 0019 Decision 7) is the path reader's too.
@@ -765,10 +796,21 @@ const KIND = (q) => {
   return 'read';
 };
 
-function fakeGraph(stateFile) {
+function fakeGraph(stateFile, { memory = false, log: keepLog = true } = {}) {
+  let mem = memory ? readState(stateFile) : null;
+  if (mem) Object.defineProperty(mem, '_frozenForRead', { value: true, enumerable: false });
+  const load = () => (memory ? mem : readState(stateFile));
+  const save = (next) => {
+    if (memory) {
+      Object.defineProperty(next, '_frozenForRead', { value: true, enumerable: false });
+      mem = next;
+    }
+    writeState(stateFile, next);
+  };
   return {
+    currentState() { return load(); },
     async writeTransaction(work) {
-      const committed = readState(stateFile);
+      const committed = load();
       const s = copy(committed);
       const log = [];
       // failures.vanish and failures.entityNotFound fail the first statement (story graph-operations-first-slice #26),
@@ -848,21 +890,25 @@ function fakeGraph(stateFile) {
       };
       try {
         const result = await work(tx);
-        s.log = [...committed.log, { call: 'begin' }, ...log, { call: 'commit' }];
-        writeState(stateFile, s);
+        if (keepLog) s.log = [...committed.log, { call: 'begin' }, ...log, { call: 'commit' }];
+        save(s);
         return result;
       } catch (err) {
-        committed.log.push({ call: 'begin' }, ...log, { call: 'rollback', error: String((err && err.message) || err).slice(0, 200) });
-        writeState(stateFile, committed);
+        if (keepLog) {
+          committed.log.push({ call: 'begin' }, ...log, { call: 'rollback', error: String((err && err.message) || err).slice(0, 200) });
+          save(committed);
+        }
         throw err;
       }
     },
     async read(cypher, params) {
-      const s = readState(stateFile);
+      const s = load();
       const rows = exec(s, cypher, params).rows;
-      const after = readState(stateFile);
-      after.log.push({ call: 'read', kind: KIND(cypher), query: oneLine(cypher).slice(0, 200) });
-      writeState(stateFile, after);
+      if (keepLog) {
+        const after = memory ? s : readState(stateFile);
+        after.log.push({ call: 'read', kind: KIND(cypher), query: oneLine(cypher).slice(0, 200) });
+        save(after);
+      }
       return rows;
     },
   };

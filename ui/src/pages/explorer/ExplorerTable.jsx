@@ -231,12 +231,12 @@ function GoToPage({ pages, onPage }) {
 
 const sameView = (a, b) => a.filter === b.filter && a.choice === b.choice && a.which === b.which && a.size === b.size && a.sort === b.sort && a.dir === b.dir && a.page === b.page;
 
-/** The total line's words, its figures with a comma for thousands. */
-function totalText(line, noun) {
+/** The total line's words, its figures with a comma for thousands. A filtered table with a panel reads HA53 for X74. */
+function totalText(line, noun, panel) {
   const values = Object.fromEntries(Object.entries(line.values).map(([k, v]) => [k, countText(v)]));
   if (line.id === 'L20') return line.values.n === 1 ? noun.one : fill(noun.many, values);
   if (line.id === 'X73') return fill(WORDS.X73, { ...values, things: noun.things });
-  return fill(WORDS[line.id], values);
+  return fill(panel && line.id === 'X74' ? WORDS.HA53 : WORDS[line.id], values);
 }
 
 /** The panel's button, how many filters are on, and "Clear the filters", which stands while a row shows. */
@@ -484,7 +484,7 @@ export default function ExplorerTable({
             </table>
           </div>
           <div className="explorer-foot">
-            <p className="body-small explorer-total">{totalOverride || (line ? `${totalText(line, noun)}${line.id === 'X77' ? '' : totalTail}` : null)}</p>
+            <p className="body-small explorer-total">{totalOverride || (line ? `${totalText(line, noun, panel)}${line.id === 'X77' ? '' : totalTail}` : null)}</p>
             {whole > sizeOf(view) && (
               <span className="explorer-pager">
                 <button

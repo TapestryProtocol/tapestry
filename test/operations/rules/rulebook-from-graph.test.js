@@ -154,7 +154,8 @@ test('RB2 [AC1]: one load runs four statements, the third over the graph-rule co
     })();`), { state });
   // Story graph-operations-first-slice #110: with no installed list the load runs F4 too, looking for a kernel header.
   assert(a.first.length === 4, `one ensure runs four statements; got ${a.first.length}`);
-  const [f1, , f3] = a.first;
+  // F2, the list, runs first (ADR graph-operations-first-slice/0080, Amendment 1).
+  const [, f1, f3] = a.first;
   assert(show(f3.params) === show({ handle: HANDLE }), `the third's parameters are { handle: ${HANDLE} }; got ${show(f3.params)}`);
   const returns = (q) => (String(q).split(/\bRETURN\b/).pop().match(/\bAS\s+(\w+)/g) || []).map((x) => x.replace(/^AS\s+/, ''));
   assert(show(returns(f3.cypher)) === show(['address', 'author', 'name', 'json']), `F3 returns address, author, name and json; got ${show(returns(f3.cypher))}`);

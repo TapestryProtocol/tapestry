@@ -19,7 +19,8 @@
  *   opts.safety   'off' (the default), 'on', or 'absent' (on, by default): the owner's firmware safety switch
  *   opts.real     true (the default): the REAL refreshFromGraph runs over the graph the write committed and puts into the
  *                 folder's own store (test/helpers/neo4jDriverOverGraphFake.js); false: the stand-in, told opts.stub
- *   opts.driverOverGraph { failReadsHolding, failPutFor } passes to the bridge; opts.preload, more preloads; opts.cli
+ *   opts.driverOverGraph { failReadsHolding, failPutFor, failDateFor } passes to the bridge; opts.preload, more
+ *                 preloads; opts.cli
  *   opts.noAssistant  the instance's assistant key can't be read
  * → { req, cmd, data(id), refused(id, status, code), calls, puts, state(), store(), dir, file }
  *

@@ -194,6 +194,17 @@ test('WT1 [the owner\'s ruling 4]: the rule word-types-hold-concept-keys prints 
     plus: ["+    const { uncounted } = require('../catalog/graph/_elements');", "+      .filter((h) => h && typeof h.oKey === 'string' && h.oKey && !uncounted(h))"],
   };
   if (same({ minus, plus }, ATOMS)) return;
+  // The owner approved three more lines (ADR firmware-safety-switch/0005 Decision 4): rules repair leaves the
+  // installed-firmware record as it is, and says why.
+  const RECORD = {
+    minus: [],
+    plus: [
+      '+  if (K.isInstalledRecord(node.address)) {',
+      "+    return { why: `${label} is the record of the firmware installed here: it changes only when firmware is installed`, wayOn: 'A firmware install writes the record.' };",
+      '+  }',
+    ],
+  };
+  if (same({ minus, plus }, RECORD)) return;
   assert(minus.length === 1 && plus.length === 1 && /firmware\.problems/.test(minus[0]) && plus[0] === `+${LINE}`, `only the ruled line changes; got ${show({ minus, plus })}`);
 });
 

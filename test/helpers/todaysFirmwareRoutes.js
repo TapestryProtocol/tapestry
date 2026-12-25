@@ -263,6 +263,7 @@ function sandbox(ta, manifestSlugs) {
     publishToStrfry: async (e) => { published.push(e); },
     importEventDirect: async (event, uuid) => importEventDirect(event, uuid),
     firmware,
+    firmwareLock: { isInstallRequest: () => true, refuseLockedAddresses: () => false, refuseLockedWrite: () => false, refuseLockedNode: () => false, refuseLockedLink: () => false },
     REL: R,
     KEY_PATTERN: require(path.join(ROOT, 'src/operations/catalog/graph/_nodes.js')).KEY_PATTERN,
   };

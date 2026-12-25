@@ -7,6 +7,10 @@
  * These helpers write (fixtures, rebuilds, a firmware install), so they refuse any container whose name doesn't
  * start with `tapestry-scratch`: never the shared `tapestry` stack, which on the owner's Mac is the instance an agent's
  * memory lives in.
+ *
+ * Firmware safety note: live runs send write Cypher through POST /api/neo4j/query for
+ * fixture set-up or clean-up, so turn firmware safety off as the owner (PUT /api/firmware-safety)
+ * on the scratch instance before running them.
  */
 
 const { execFileSync } = require('child_process');

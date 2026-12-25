@@ -307,8 +307,8 @@ function buildFixture() {
     },
     sets: {
       [dog]: [
-        { tapestryKey: dogSup, name: 'superset for dogs', superset: true, inside: [], elementsDirect: 0, setsInside: 1 },
-        { tapestryKey: setWork, name: 'working dogs', superset: false, inside: [{ tapestryKey: dogSup, name: 'superset for dogs' }], elementsDirect: 2, setsInside: 0 },
+        { tapestryKey: dogSup, name: 'superset for dogs', superset: true, inside: [], elements: 3 },
+        { tapestryKey: setWork, name: 'working dogs', superset: false, inside: [{ tapestryKey: dogSup, name: 'superset for dogs' }], elements: 2 },
       ],
     },
     properties: {
@@ -364,9 +364,8 @@ async function openApp(initialUrl, { windowWidth = 1280, holdEndpoint = null, fa
       tapestryKey: key(500 + i),
       name: `Set ${String(i).padStart(2, '0')}`,
       superset: i === 0,
-      inside: [],
-      elementsDirect: i,
-      setsInside: 0,
+      inside: i === 0 ? [] : [{ tapestryKey: key(500), name: 'Set 00' }],
+      elements: i,
     }));
   }
   const calls = [];
@@ -440,7 +439,11 @@ async function openApp(initialUrl, { windowWidth = 1280, holdEndpoint = null, fa
       return jsonResp(200, { success: true, data: { tier: 1, fields: { name: 'Rover', description: 'A good dog.' } } });
     }
     if (u.pathname === '/api/tapestry/graph/list-sets') {
-      return jsonResp(200, { success: true, data: { sets: fix.sets[cKey] || [], total: (fix.sets[cKey] || []).length, cursor: null } });
+      // Paged as the read pages: 50 a page unless `limit` says otherwise, with a cursor while more follow.
+      const every = fix.sets[cKey] || [];
+      const from = Number(u.searchParams.get('cursor') || 0);
+      const to = from + Number(u.searchParams.get('limit') || 50);
+      return jsonResp(200, { success: true, data: { sets: every.slice(from, to), total: every.length, cursor: to < every.length ? String(to) : null } });
     }
     if (u.pathname === '/api/tapestry/graph/list-properties') {
       return jsonResp(200, { success: true, data: { properties: fix.properties[cKey] || [], schemaFields: { read: true, withNoNode: [] }, total: (fix.properties[cKey] || []).length, cursor: null } });
@@ -786,6 +789,67 @@ test('LP-U7: PreviewPanel designed states (X195, X43 + Try again keeping Close) 
   } finally {
     narrow.cleanup();
   }
+});
+
+const panelOf = (app) => all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-preview-panel'))[0];
+/** The panel's fields, each value's text by its label. */
+const fieldsOf = (panel) => Object.fromEntries(all(panel, (n) => (n.props?.className || '').split(' ').includes('explorer-preview-field'))
+  .map((f) => [text(all(f, (n) => n.type === 'dt')[0]).trim(), text(all(f, (n) => n.type === 'dd')[0]).trim()]));
+const setCounts = (app) => {
+  const f = fieldsOf(panelOf(app));
+  return { elements: f[word('X147', 2)], sets: f[word('X147', 1)] };
+};
+async function pressCard(app, name) {
+  const card = all(app.env.tree, (n) => n.type === 'button' && (n.props?.className || '').includes('explorer-picture-node-btn') && text(n).includes(name))[0];
+  assert(card, `the picture draws ${name}`);
+  await press(app.env, card);
+  await sleep(5);
+  await app.env.settle();
+}
+
+test('LP-U8: a set\'s preview from the Sets table counts the elements directly in it and the sets inside it (X147)', async () => {
+  const fix = buildFixture();
+  const app = await openApp(`/explorer/concept/${fix.dog}/sets?view=table`);
+  try {
+    const preview = async (name) => press(app.env, buttons(app.env.tree).find((b) => b.props['aria-label'] === `Preview ${name}`));
+    await preview('superset for dogs');
+    assert(show(setCounts(app)) === show({ elements: '3', sets: '1' }), `the superset holds 3 elements and 1 set; got ${show(setCounts(app))}`);
+    await preview('working dogs');
+    assert(show(setCounts(app)) === show({ elements: '2', sets: '0' }), `working dogs holds 2 elements and no set; got ${show(setCounts(app))}`);
+  } finally {
+    app.cleanup();
+  }
+});
+
+test('LP-U9: a set\'s preview from the Set tree picture has both counts, over every page of the read', async () => {
+  const fix = buildFixture();
+  const url = `/explorer/concept/${fix.dog}/pictures?picture=set-tree`;
+  const app = await openApp(url);
+  try {
+    await pressCard(app, 'working dogs');
+    assert(show(setCounts(app)) === show({ elements: '2', sets: '0' }), `working dogs holds 2 elements and no set; got ${show(setCounts(app))}`);
+  } finally {
+    app.cleanup();
+  }
+
+  // 260 sets: more than the read's largest page, 200.
+  const many = await openApp(url, { extraSets: 260 });
+  try {
+    await pressCard(many, 'Set 00');
+    assert(show(setCounts(many)) === show({ elements: '0', sets: '259' }), `the superset counts the sets of every page; got ${show(setCounts(many))}`);
+    await pressCard(many, 'Set 259');
+    assert(show(setCounts(many)) === show({ elements: '259', sets: '0' }), `a set on the last page has its preview; got ${show(setCounts(many))}`);
+  } finally {
+    many.cleanup();
+  }
+});
+
+test('LP-C1: the stand-in\'s sets hold only the fields graph list-sets answers', () => {
+  const op = require('../src/operations/catalog/graph/list-sets');
+  const answered = Object.keys(op.result.schema.properties.sets.items.properties);
+  const own = [...new Set(Object.values(buildFixture().sets).flat().flatMap(Object.keys))];
+  const unknown = own.filter((f) => !answered.includes(f));
+  assert(unknown.length === 0, `fields the read never answers: ${show(unknown)}`);
 });
 
 async function run() {

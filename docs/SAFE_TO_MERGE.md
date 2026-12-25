@@ -133,7 +133,7 @@ Use `deploy-tapestry.yml` for production and `deploy-tags.yml` for tags.
 
 **An install that hangs keeps the answer unsafe** until it ends or the instance restarts. A merger's check then stops at its bound (45 attempts, 60 seconds apart), with the reason in its journal, and the operator decides, as for a long task.
 
-**Today's install run from the command line** (`node src/firmware/install.js`) isn't seen. It runs in a process of its own, and nothing reads that process's count. Use the route.
+**Today's install run from the command line** (`node src/firmware/install.js`) isn't seen. It runs in a process of its own, and nothing reads that process's count. Without `--dry-run`, it also requires firmware safety turned off as the owner. Use `POST /api/firmware/install` or `lifecycle seed-firmware`.
 
 **Two gaps remain.**
 - **A check that came just before the install started.** Suppose a merger's check said safe just before the install started. The merger can still merge, and that merge's deploy cuts the install off. This recipe has a merger merge right after a safe verdict, so the gap is usually seconds. It is recorded in OPEN.md row `2026-11-22-install-starts-after-a-safe-check`.

@@ -429,7 +429,12 @@ async function applyList(plan, system, progress, run = {}) {
   if (!op) throw wroteNothing("lifecycle seed-firmware isn't among the operations; nothing was changed");
   const R = require('../../../lib/installedFirmware');
   const caller = { role: run.byRole || 'local', pubkey: run.by && run.by !== 'local' ? run.by : null };
-  const a = await callOperation(op, {}, { via: 'job', caller, heldLock: run.runId }, { source: 'body' });
+  let a;
+  try {
+    a = await callOperation(op, {}, { via: 'job', caller, heldLock: run.runId }, { source: 'body' });
+  } finally {
+    R.invalidate();
+  }
   await runAfterAnswer(a.after, op);
   if (a.status !== 200 || !a.body || a.body.success !== true) {
     const b = a.body || {};

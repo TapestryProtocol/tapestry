@@ -61,11 +61,13 @@ function stubModule(file, exportsObj) {
 
 /**
  * Whether a statement is one of the installed-firmware reader's loads (src/lib/installedFirmware.js): F1 and F2, story
- * 111's F3 (the rulebook) and story 110's F4 (a kernel header, read only when there is no list).
+ * 111's F3 (the rulebook) and story 110's F4 (a kernel header, read only when there is no list), or its read of the
+ * list's stamp (ADR graph-operations-first-slice/0080, Amendment 1).
  */
 const isLoadRead = (text) => /RETURN e\.uuid AS address, e\.pubkey AS author, t\.value AS json/.test(text)
   || /RETURN e\.uuid AS address, e\.pubkey AS author, e\.name AS name, t\.value AS json/.test(text)
   || /RETURN t\.value AS json, n\.installed AS installed/.test(text)
+  || /\)\s+RETURN n\.installed AS installed\s*$/.test(text)
   || /WHERE h\.uuid IN \$uuids RETURN h\.uuid AS uuid LIMIT 1/.test(text);
 
 async function main() {

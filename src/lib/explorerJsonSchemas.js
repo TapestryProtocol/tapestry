@@ -4,7 +4,9 @@
  * ADR graph-health-audit/0001 Decisions 4 to 6, Amendment 1). graph check-json-schemas judges; this module turns the
  * concepts it answers, every page of them, into what the tab draws.
  *
- *   auditOf(concepts, WORDS)  { summary, choices, without, rows }: summary, how many match, as text; choices, the table's
+ *   auditOf(concepts, WORDS)  { mark, summary, choices, without, rows }: mark, the graph's, fails when a result fails or a
+ *                             concept has more than one, else unchecked when one could not be checked, else passes, null
+ *                             with no row (ADR graph-health-overview/0001); summary, how many match, as text; choices, the table's
  *                             choice buttons, each { key, template, count } over every row, a kind of problem with no row
  *                             left out; without, the line that names the concepts with no JSON Schema, or null; rows, one
  *                             for each JSON Schema, by concept name without case, a concept with no name last and a
@@ -138,11 +140,19 @@ const TABLE = {
   },
 };
 
+function markOf(rows) {
+  if (!rows.length) return null;
+  const has = (mark) => rows.some((row) => [row.schema, row.primary, row.match].some((cell) => cell.mark === mark));
+  if (has('fails') || rows.some((row) => row.of !== null)) return 'fails';
+  return has('unchecked') ? 'unchecked' : 'passes';
+}
+
 function auditOf(concepts, WORDS) {
   const named = [...concepts].sort(byName);
   const rows = named.flatMap((c) => rowsOf(c, WORDS));
   const count = (choice) => (choice === 'all' ? rows : rows.filter((row) => keeps(row, choice))).length;
   return {
+    mark: markOf(rows),
     summary: fill(WORDS.HA26, { n: number(count('match')), m: number(rows.length) }),
     choices: TABLE.choices
       .map((key, i) => ({ key, template: WORDS.HA27[i], count: count(key) }))

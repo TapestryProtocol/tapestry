@@ -1018,6 +1018,222 @@ test('C10: undeclared read errors (500 JSON, 502 JSON/HTML, 404 undeclared, wron
   }
 });
 
+test('C11: codeless 401 and 403 on a read declaring sign-in-required or not-allowed return that code with a fixed plain sentence and zero body text, an answer that is not a JSON object returns call-failed, and other statuses, undeclared codes, and writes stay unchanged', async () => {
+  const m = await mapping();
+  const readOp = op({
+    name: 'probe-read',
+    kind: 'read',
+    route: '/api/tapestry/graph/probe-read',
+    method: 'GET',
+    refusals: [
+      { code: 'sign-in-required', status: 401, when: 'Caller not signed in' },
+      { code: 'not-allowed', status: 403, when: 'Caller not allowed' },
+      { code: 'not-found', status: 404, when: 'Item missing' },
+      { code: 'failed', status: 500, when: '500 failed still counts as undeclared' },
+    ],
+  });
+  const readNoAuthOp = op({
+    name: 'no-auth-read',
+    kind: 'read',
+    route: '/api/tapestry/graph/no-auth-read',
+    method: 'GET',
+    refusals: [{ code: 'not-found', status: 404, when: 'Item missing' }],
+  });
+  const readOtherCodesOp = op({
+    name: 'other-codes-read',
+    kind: 'read',
+    route: '/api/tapestry/graph/other-codes-read',
+    method: 'GET',
+    refusals: [
+      { code: 'key-expired', status: 401, when: 'Another code at 401' },
+      { code: 'plan-limit', status: 403, when: 'Another code at 403' },
+    ],
+  });
+  const readOtherStatusesOp = op({
+    name: 'other-statuses-read',
+    kind: 'read',
+    route: '/api/tapestry/graph/other-statuses-read',
+    method: 'GET',
+    refusals: [
+      { code: 'sign-in-required', status: 400, when: 'The code at another status than 401' },
+      { code: 'not-allowed', status: 409, when: 'The code at another status than 403' },
+    ],
+  });
+  const SENTENCES = {
+    'sign-in-required': "Read 'graph probe-read' was refused because sign-in is required.",
+    'not-allowed': "Read 'graph probe-read' was refused because this account is not allowed to run it.",
+    'call-failed': "Read 'graph probe-read' failed because the server could not reach the brain or read its answer.",
+    failed: "Read 'graph probe-read' failed because the brain returned an unexpected answer.",
+  };
+  const writeOp = op({
+    name: 'create-element',
+    kind: 'write',
+    route: '/api/tapestry/graph/create-element',
+    method: 'POST',
+    refusals: [
+      { code: 'sign-in-required', status: 401, when: 'Caller not signed in' },
+      { code: 'not-allowed', status: 403, when: 'Caller not allowed' },
+    ],
+  });
+
+  // 1. Unit checks: codeless 401/403 on declaring read -> declared code + fixed plain sentence + onError detail.
+  const unitLogs = [];
+  const authCases = [
+    ['codeless 401 JSON', { status: 401, json: { success: false, error: 'Auth at 10.9.8.7:7778 UNIT_401_DETAIL' } }, 'sign-in-required', 'UNIT_401_DETAIL'],
+    ['401 with an empty code', { status: 401, json: { success: false, code: '', error: 'Auth at 10.9.8.7:7778 UNIT_401_EMPTY' } }, 'sign-in-required', 'UNIT_401_EMPTY'],
+    ['401 with a null code', { status: 401, json: { success: false, code: null, error: 'Auth at 10.9.8.7:7778 UNIT_401_NULL' } }, 'sign-in-required', 'UNIT_401_NULL'],
+    ['codeless 403 JSON', { status: 403, json: { success: false, error: 'Denied at 10.9.8.7:7778 UNIT_403_DETAIL' } }, 'not-allowed', 'UNIT_403_DETAIL'],
+    ['403 with an empty code', { status: 403, json: { success: false, code: '', error: 'Denied at 10.9.8.7:7778 UNIT_403_EMPTY' } }, 'not-allowed', 'UNIT_403_EMPTY'],
+    ['403 with a null code', { status: 403, json: { success: false, code: null, error: 'Denied at 10.9.8.7:7778 UNIT_403_NULL' } }, 'not-allowed', 'UNIT_403_NULL'],
+  ];
+  for (const [label, resp, wantCode, needle] of authCases) {
+    const beforeLen = unitLogs.length;
+    const out = m.formatOperationResult(readOp, resp, { onError: (e) => unitLogs.push(String((e && e.message) || e)) });
+    assert(out.isError === true, `${label}: must return isError: true`);
+    const txt = out.content[0].text;
+    const parsed = json(txt);
+    assert(same(parsed, { success: false, code: wantCode, error: SENTENCES[wantCode] }),
+      `${label}: expected code ${wantCode} with exactly its fixed sentence; got ${show(txt)}`);
+    assert(!txt.includes('10.9.8.7:7778') && !txt.includes(needle),
+      `${label}: must not leak upstream body text; got ${show(txt)}`);
+    assert(unitLogs.length === beforeLen + 1 && unitLogs[unitLogs.length - 1].includes(needle) && unitLogs[unitLogs.length - 1].includes('10.9.8.7:7778'),
+      `${label}: onError must receive raw detail containing ${needle}; got ${show(unitLogs.slice(beforeLen))}`);
+  }
+
+  // 2. Unit checks: undeclared code on 401/403, undeclared op, codeless 404/500, and writes stay unchanged.
+  const unexpectedCases = [
+    ['401 undeclared code', readOp, { status: 401, json: { success: false, code: 'proxy-401', error: '10.9.8.7:7778 UNDECL_401' } }, 'UNDECL_401'],
+    ['403 undeclared code', readOp, { status: 403, json: { success: false, code: 'proxy-403', error: '10.9.8.7:7778 UNDECL_403' } }, 'UNDECL_403'],
+    ['401 with a number code', readOp, { status: 401, json: { success: false, code: 401, error: '10.9.8.7:7778 NUMBER_401' } }, 'NUMBER_401'],
+    ['403 with a number code', readOp, { status: 403, json: { success: false, code: 0, error: '10.9.8.7:7778 NUMBER_403' } }, 'NUMBER_403'],
+    ['401 with an object code', readOp, { status: 401, json: { success: false, code: { name: 'sign-in-required' }, error: '10.9.8.7:7778 OBJECT_401' } }, 'OBJECT_401'],
+    ['403 with an object code', readOp, { status: 403, json: { success: false, code: {}, error: '10.9.8.7:7778 OBJECT_403' } }, 'OBJECT_403'],
+    ['read declaring another code at 401', readOtherCodesOp, { status: 401, json: { success: false, error: '10.9.8.7:7778 OTHER_CODE_401' } }, 'OTHER_CODE_401'],
+    ['read declaring another code at 403', readOtherCodesOp, { status: 403, json: { success: false, error: '10.9.8.7:7778 OTHER_CODE_403' } }, 'OTHER_CODE_403'],
+    ['read declaring sign-in-required at another status', readOtherStatusesOp, { status: 401, json: { success: false, error: '10.9.8.7:7778 OTHER_STATUS_401' } }, 'OTHER_STATUS_401'],
+    ['read declaring not-allowed at another status', readOtherStatusesOp, { status: 403, json: { success: false, error: '10.9.8.7:7778 OTHER_STATUS_403' } }, 'OTHER_STATUS_403'],
+    ['read without 401 declaration', readNoAuthOp, { status: 401, json: { success: false, error: '10.9.8.7:7778 NO_DECL_401' } }, 'NO_DECL_401'],
+    ['read without 403 declaration', readNoAuthOp, { status: 403, json: { success: false, error: '10.9.8.7:7778 NO_DECL_403' } }, 'NO_DECL_403'],
+    ['codeless 404', readOp, { status: 404, json: { success: false, error: '10.9.8.7:7778 CODELESS_404' } }, 'CODELESS_404'],
+    ['codeless 500', readOp, { status: 500, json: { success: false, error: '10.9.8.7:7778 CODELESS_500' } }, 'CODELESS_500'],
+    ['write codeless 401', writeOp, { status: 401, json: { success: false, error: '10.9.8.7:7778 WRITE_401' } }, 'WRITE_401'],
+    ['write codeless 403', writeOp, { status: 403, json: { success: false, error: '10.9.8.7:7778 WRITE_403' } }, 'WRITE_403'],
+  ];
+  for (const [label, targetOp, resp, needle] of unexpectedCases) {
+    assert(m.isDeclaredRefusal(targetOp, resp.status, resp.json) === false, `${label}: isDeclaredRefusal must remain false`);
+    const out = m.formatOperationResult(targetOp, resp, { onError: (e) => unitLogs.push(String((e && e.message) || e)) });
+    const txt = out.content[0].text;
+    const parsed = json(txt);
+    assert(out.isError === true && parsed && parsed.code === 'failed' && /unexpected answer/i.test(parsed.error),
+      `${label}: must stay failed / unexpected answer; got ${show(txt)}`);
+    assert(!txt.includes('10.9.8.7:7778') && !txt.includes(needle),
+      `${label}: must not leak upstream body; got ${show(txt)}`);
+  }
+
+  // 3. End-to-end stdio MCP server, with the real client, against a mock HTTP instance.
+  const http = require('http');
+  // Bodies that are not a JSON object: the client can't read them as an answer.
+  const unreadableBodies = {};
+  for (const status of [401, 403]) {
+    unreadableBodies[`${status}-html`] = { status, type: 'text/html', body: `<html>STDIO_${status}_HTML at 10.9.8.7:7778</html>` };
+    unreadableBodies[`${status}-empty`] = { status, type: 'text/plain', body: '' };
+    unreadableBodies[`${status}-list`] = { status, type: 'application/json', body: JSON.stringify([`STDIO_${status}_LIST 10.9.8.7:7778`]) };
+    unreadableBodies[`${status}-string`] = { status, type: 'application/json', body: JSON.stringify(`STDIO_${status}_STRING 10.9.8.7:7778`) };
+    unreadableBodies[`${status}-null`] = { status, type: 'application/json', body: 'null' };
+  }
+  let mode = '401-codeless';
+  const srv = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://127.0.0.1');
+    if (u.pathname === '/api/auth/verify-user') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=c11-p; Path=/' });
+      res.end(JSON.stringify({ authorized: true, challenge: 'c11-ch' }));
+      return;
+    }
+    if (u.pathname === '/api/auth/login-user') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=c11-s; Path=/' });
+      res.end(JSON.stringify({ success: true }));
+      return;
+    }
+    if (u.pathname === '/api/tapestry/operations') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        success: true,
+        data: { caller: { role: 'admin', pubkey: ADMIN.pubkey }, operations: [readOp] },
+      }));
+      return;
+    }
+    if (u.pathname === '/api/tapestry/graph/probe-read') {
+      if (unreadableBodies[mode]) {
+        res.writeHead(unreadableBodies[mode].status, { 'Content-Type': unreadableBodies[mode].type });
+        res.end(unreadableBodies[mode].body);
+        return;
+      }
+      if (mode === '401-codeless') {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: 'Sign in at 10.9.8.7:7778 STDIO_401_DETAIL' }));
+        return;
+      }
+      if (mode === '403-codeless') {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: 'Denied at 10.9.8.7:7778 STDIO_403_DETAIL' }));
+        return;
+      }
+      if (mode === '403-undeclared') {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, code: 'proxy-403', error: 'STDIO_UNDECLARED_403 10.9.8.7:7778' }));
+        return;
+      }
+      if (mode === '404-codeless') {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: 'STDIO_CODELESS_404 10.9.8.7:7778' }));
+        return;
+      }
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, error: 'STDIO_CODELESS_500 10.9.8.7:7778' }));
+      return;
+    }
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: false, code: 'not-found' }));
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const origin = `http://127.0.0.1:${srv.address().port}`;
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: origin, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    for (const [mName, wantCode, needle] of [
+      ['401-codeless', 'sign-in-required', 'STDIO_401_DETAIL'],
+      ['403-codeless', 'not-allowed', 'STDIO_403_DETAIL'],
+      ['403-undeclared', 'failed', 'STDIO_UNDECLARED_403'],
+      ['404-codeless', 'failed', 'STDIO_CODELESS_404'],
+      ['500-codeless', 'failed', 'STDIO_CODELESS_500'],
+      ['401-html', 'call-failed', 'STDIO_401_HTML'],
+      ['401-empty', 'call-failed', "HTTP 401 that isn't JSON"],
+      ['401-list', 'call-failed', 'STDIO_401_LIST'],
+      ['401-string', 'call-failed', 'STDIO_401_STRING'],
+      ['401-null', 'call-failed', "HTTP 401 that isn't JSON"],
+      ['403-html', 'call-failed', 'STDIO_403_HTML'],
+      ['403-empty', 'call-failed', "HTTP 403 that isn't JSON"],
+      ['403-list', 'call-failed', 'STDIO_403_LIST'],
+      ['403-string', 'call-failed', 'STDIO_403_STRING'],
+      ['403-null', 'call-failed', "HTTP 403 that isn't JSON"],
+    ]) {
+      mode = mName;
+      const r = await mcp.client.callTool({ name: 'graph_probe_read', arguments: {} });
+      assert(r.isError === true, `stdio ${mName}: must be error`);
+      const txt = textOf(r);
+      const parsed = json(txt);
+      assert(same(parsed, { success: false, code: wantCode, error: SENTENCES[wantCode] }),
+        `stdio ${mName}: expected code ${wantCode} with exactly its fixed sentence; got ${show(txt)}`);
+      assert(!txt.includes(needle) && !txt.includes('10.9.8.7:7778'),
+        `stdio ${mName}: must not leak body text; got ${show(txt)}`);
+      assert(mcp.stderr().includes(needle),
+        `stdio ${mName}: stderr must log detail ${needle}; got ${show(mcp.stderr())}`);
+    }
+  } finally {
+    await mcp.close();
+    await new Promise((r) => srv.close(r));
+  }
+});
+
 test('C7: tool answers and errors return compact JSON without pretty-print indentation (AC3; ADR 0001 D8)', async () => {
   const mcp = await connectMcp({ TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
   try {
@@ -1953,6 +2169,48 @@ test('U8: MCP input defaults live in one place in mapping.js with zero per-tool 
     for (const tok of ['describe-node', 'describe_node', 'graph_search', 'graph search']) {
       assert(!src.includes(tok), `${path.relative(ROOT, f)} must not special-case '${tok}'`);
     }
+  }
+});
+
+test('U9: toOperationInputs uses a null-prototype object and refuses undeclared inputs including __proto__, on stdio reads and writes without reaching the instance', async () => {
+  const m = await mapping();
+  const readOp = op({
+    name: 'echo-inputs',
+    kind: 'read',
+    inputs: {
+      text: { schema: { type: 'string' }, required: true },
+      limit: { schema: { type: 'integer', default: 3 } },
+    },
+  });
+  const ok = m.toOperationInputs({ text: 'hello', limit: 5 }, readOp);
+  assert(Object.getPrototypeOf(ok) === null, 'toOperationInputs must return a null-prototype object');
+  assert(ok.text === 'hello' && ok.limit === 5, `declared inputs must arrive; got ${show(ok)}`);
+
+  let bogusErr = null;
+  try { m.toOperationInputs({ text: 'hello', bogusExtra: 1 }, readOp); } catch (e) { bogusErr = e; }
+  assert(bogusErr && bogusErr.code === 'unknown-input' && /bogusExtra/.test(bogusErr.message),
+    `undeclared input must throw unknown-input naming it; got ${show(bogusErr)}`);
+
+  const protoArgs = JSON.parse('{"text":"hello","__proto__":{"polluted":true}}');
+  let protoErr = null;
+  try { m.toOperationInputs(protoArgs, readOp); } catch (e) { protoErr = e; }
+  assert(protoErr && protoErr.code === 'unknown-input' && /__proto__/.test(protoErr.message),
+    `__proto__ input must throw unknown-input naming __proto__, never be dropped; got ${show(protoErr)}`);
+  assert(({}).polluted === undefined, 'Object.prototype must stay untouched');
+
+  // Stdio read with an undeclared input is refused locally with unknown-input and zero requests to the instance.
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const mark = INST.mark();
+    const res = await mcp.client.callTool({ name: 'graph_echo_inputs', arguments: { text: 'ok', bogusExtra: 'nope' } });
+    assert(res.isError === true, `stdio read with undeclared input must fail; got ${show(res)}`);
+    const body = json(textOf(res));
+    assert(body && body.code === 'unknown-input' && /bogusExtra/.test(body.error || ''),
+      `stdio read must answer unknown-input naming bogusExtra; got ${show(body)}`);
+    const sent = INST.since(mark).filter((r) => r.path === '/api/tapestry/graph/echo-inputs');
+    assert(sent.length === 0, `stdio undeclared input must send zero requests to instance; sent ${sent.length}`);
+  } finally {
+    await mcp.close();
   }
 });
 

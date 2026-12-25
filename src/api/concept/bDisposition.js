@@ -29,6 +29,8 @@ const { getOwnerAssistantPubkey } = require('../../utils/assistantKeys');
 const { isOwner } = require('../../middleware/auth');
 const { loadTAKey, signAndFinalize, publishToStrfry, importEventDirect } = require('../normalize/helpers');
 const { SENTINEL, classifyBValue, stripSentinel } = require('../../lib/bValueForms');
+const { firstD } = require('../list-headers/myAssistantDisposition');
+const firmwareLock = require('../../lib/routeFirmwareLock');
 
 /**
  * Owner-only gate, loopback-operable (the publishEvent.js:37 pattern; ADR
@@ -126,13 +128,17 @@ async function resolveLatestOwnHeader(req, res) {
     return null;
   }
 
+  const selfCoord = `${kind}:${taPubkey}:${dTag}`;
+  if (await firmwareLock.refuseSharingWrite(res, selfCoord, null, { pubkey: taPubkey })) return null;
+
   const events = await strfryScan({ kinds: [kind], authors: [taPubkey], '#d': [dTag] });
-  const header = events.reduce((a, b) => (!a || b.created_at > a.created_at ? b : a), null);
+  const exact = events.filter((ev) => ev && ev.pubkey === taPubkey && ev.kind === kind && firstD(ev) === dTag);
+  const header = exact.reduce((a, b) => (!a || b.created_at > a.created_at ? b : a), null);
   if (!header) {
     res.status(404).json({ success: false, error: `No local header event found for ${handle}` });
     return null;
   }
-  return { kind, dTag, taPubkey, header, selfCoord: `${kind}:${taPubkey}:${dTag}` };
+  return { kind, dTag, taPubkey, header, selfCoord };
 }
 
 async function resignWithTags(kind, content, newTags, selfCoord, prevCreatedAt) {
@@ -153,7 +159,8 @@ async function handleBAppend(req, res) {
     if (refuseUnlessOwnerOrLocal(req, res)) return;
     const resolved = await resolveLatestOwnHeader(req, res);
     if (!resolved) return;
-    const { kind, header, selfCoord } = resolved;
+    const { kind, taPubkey, header, selfCoord } = resolved;
+    if (await firmwareLock.refuseSharingWrite(res, selfCoord, { kind, tags: header.tags }, { pubkey: taPubkey })) return;
 
     const target = (req.body && req.body.target || '').trim();
     if (classifyBValue(target) !== 'a-tag') {
@@ -162,6 +169,7 @@ async function handleBAppend(req, res) {
     if (target === selfCoord) {
       return res.status(400).json({ success: false, error: 'the self-pointing b is self-declare\'s lane — use /self-declare' });
     }
+    if (await firmwareLock.refuseRecordReference(res, [['b', target]])) return;
 
     const alreadyWired = (header.tags || []).some((t) => t[0] === 'b' && t[1] === target);
     if (alreadyWired) {
@@ -183,7 +191,8 @@ async function handleBDefer(req, res) {
     if (refuseUnlessOwnerOrLocal(req, res)) return;
     const resolved = await resolveLatestOwnHeader(req, res);
     if (!resolved) return;
-    const { kind, header, selfCoord } = resolved;
+    const { kind, taPubkey, header, selfCoord } = resolved;
+    if (await firmwareLock.refuseSharingWrite(res, selfCoord, { kind, tags: header.tags }, { pubkey: taPubkey })) return;
 
     const bValues = (header.tags || []).filter((t) => t[0] === 'b').map((t) => t[1]);
     const hasReal = bValues.some((v) => ['a-tag', 'event-id'].includes(classifyBValue(v)));

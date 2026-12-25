@@ -1209,6 +1209,17 @@ test('SR39: live stack-free drift guard catches any unlisted date field written 
           getOwnerAssistantPubkey: () => ta,
         };
       }
+      if (resolved.endsWith(path.join('src', 'lib', 'installedFirmware'))) {
+        const realFw = origLoad.call(this, request, parent, isMain);
+        return {
+          ...realFw,
+          state: () => 'listed',
+          isFirmwareNode: () => false,
+          isInstalledRecord: () => false,
+          listAddress: () => '39999:' + ta + ':installed-firmware',
+          isUnlisted: () => false,
+        };
+      }
       if (resolved.endsWith(path.join('src', 'lib', 'routeFirmware'))) {
         const REL = new Proxy({}, { get: (_, k) => String(k) });
         return {

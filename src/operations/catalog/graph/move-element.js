@@ -183,7 +183,7 @@ module.exports = {
       },
     },
   },
-  refusals: [SAME_SET, M.NOT_INSTALLED_REMOVE, UNKNOWN_NODE, M.TAG_NODE, M.MADE_ELSEWHERE_REMOVE, NOT_A_SET, S.PROPERTIES_SET, DIFFERENT_CONCEPTS, NOT_IN_FROM, M.FIRMWARE_MEMBERSHIP, M.AUTHOR_CLAIM, LEAVES_CONCEPT, JOINS_CONCEPT],
+  refusals: [SAME_SET, M.NOT_INSTALLED_REMOVE, UNKNOWN_NODE, M.TAG_NODE, M.MADE_ELSEWHERE_REMOVE, NOT_A_SET, S.PROPERTIES_SET, DIFFERENT_CONCEPTS, NOT_IN_FROM, M.FIRMWARE_MEMBERSHIP, FS.FIRMWARE_RECORD, M.AUTHOR_CLAIM, LEAVES_CONCEPT, JOINS_CONCEPT],
   // No guard (Decision 7): the node is in every shared concept before the move and after it, and AC4 keeps the rest, so
   // it can't be left in no concept but word (D9).
   guards: [],
@@ -211,6 +211,7 @@ module.exports = {
     // concept-sets-workspace/0002 Decision 3): a change to them changes it too.
     const facts = await N.whoseNode(read, key);
     if (!facts) throw refusal(UNKNOWN_NODE.code, say.unknownNode('node', key), { input: 'node' });
+    FS.refuseInstalledRecord(facts.uuid, { onCode: M.FIRMWARE_MEMBERSHIP.code, input: 'node' });
     if (facts.labels.includes('NostrEventTag')) throw refusal(M.TAG_NODE.code, say.tagNode(facts), { input: 'node' });
     const { hit, conceptKeys: before } = await M.lookedAfterElsewhere(read, facts);
     if (hit) throw refusal(M.MADE_ELSEWHERE_REMOVE.code, say.madeElsewhere(facts, hit), { input: 'node' });

@@ -40,6 +40,10 @@
  * relationships.js, and PlacementDialog.jsx do not exist yet, and the three
  * pages carry no affordances. That is the point. H and R are declared
  * sentinels (pass now, pass after).
+ *
+ * Firmware safety note: live runs send write Cypher through POST /api/neo4j/query for
+ * fixture set-up or clean-up, so turn firmware safety off as the owner (PUT /api/firmware-safety)
+ * on the scratch instance before running them.
  */
 
 const fs = require('fs');

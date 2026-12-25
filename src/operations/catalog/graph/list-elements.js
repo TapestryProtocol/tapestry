@@ -61,8 +61,8 @@ function setsOf(T, fromConcept) {
 }
 
 // ADR concept-sets-workspace/0002 Decision 1 (and Amendment 1, item 2): each in its operation's order.
-const REMOVE_REFUSED = ['tag-node', 'made-elsewhere', 'reserved-key', 'not-a-set', 'last-concept', 'firmware-membership', 'author-claim'];
-const MOVE_REFUSED = ['tag-node', 'made-elsewhere', 'not-a-set', 'properties-set', 'firmware-membership', 'author-claim'];
+const REMOVE_REFUSED = ['tag-node', 'made-elsewhere', 'reserved-key', 'not-a-set', 'last-concept', 'firmware-membership', 'firmware-record', 'author-claim'];
+const MOVE_REFUSED = ['tag-node', 'made-elsewhere', 'not-a-set', 'properties-set', 'firmware-membership', 'firmware-record', 'author-claim'];
 const ADD_REFUSED = ['reserved-key', 'no-superset', 'made-elsewhere'];
 
 const ELEMENT = {
@@ -81,8 +81,8 @@ const ELEMENT = {
         properties: {
           tapestryKey: { type: 'string', nullable: true, description: "The set's tapestryKey; null when it has none or the placeholder {}" },
           name: { type: 'string', nullable: true, description: 'Its name; null when it has none' },
-          removeRefused: { type: 'string', nullable: true, enum: [...REMOVE_REFUSED, null], description: 'What graph remove-from-concept refuses every time, taking the element out of the listed concept with this set as set: tag-node, made-elsewhere, reserved-key, not-a-set, last-concept, firmware-membership or author-claim; null when nothing here always stops it, or the set has no tapestryKey' },
-          moveRefused: { type: 'string', nullable: true, enum: [...MOVE_REFUSED, null], description: "What graph move-element refuses every time, moving the element with this set as from into a set that keeps the element's concepts: tag-node, made-elsewhere, not-a-set, properties-set, firmware-membership or author-claim; null when nothing here always stops it, or the set has no tapestryKey" },
+          removeRefused: { type: 'string', nullable: true, enum: [...REMOVE_REFUSED, null], description: 'What graph remove-from-concept refuses every time, taking the element out of the listed concept with this set as set: tag-node, made-elsewhere, reserved-key, not-a-set, last-concept, firmware-membership, firmware-record or author-claim; null when nothing here always stops it, or the set has no tapestryKey' },
+          moveRefused: { type: 'string', nullable: true, enum: [...MOVE_REFUSED, null], description: "What graph move-element refuses every time, moving the element with this set as from into a set that keeps the element's concepts: tag-node, made-elsewhere, not-a-set, properties-set, firmware-membership, firmware-record or author-claim; null when nothing here always stops it, or the set has no tapestryKey" },
         },
       },
     },

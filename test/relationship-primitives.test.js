@@ -49,6 +49,10 @@
  * (One deliberate exception: H7's host-side 401 is already satisfied by the
  * default-deny middleware, which fires before route matching — it is a
  * regression guard on the ratified auth layering, not a feature signal.)
+ *
+ * Firmware safety note: live runs send write Cypher through POST /api/neo4j/query for
+ * fixture set-up or clean-up, so turn firmware safety off as the owner (PUT /api/firmware-safety)
+ * on the scratch instance before running them.
  */
 
 const fs = require('fs');

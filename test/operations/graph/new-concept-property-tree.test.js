@@ -31,7 +31,7 @@
  *   NP19 an instance whose property concept has no JSON Schema can still make a concept
  *   NP20 an element made from its name alone fits, and one with a description keeps it
  *   NP21 the Explorer's formFields gives one optional Description text area for a new concept
- *   NP22 the known limit: after a rename check-concept still passes, and describe-concept says the tree is behind
+ *   NP22 after a rename check-concept still passes, and the tree is in line (story graph-operations-first-slice #133)
  *
  * From the review:
  *   NP23 a first store write that fails and a later one that doesn't leave no entry without a slug and unnamed
@@ -400,14 +400,14 @@ test("NP21: the Explorer's formFields gives a new concept's \"New element\" form
   assert(got[0].description === SAID.description.description, `NP21: with what the JSON Schema says about it; got ${show(got[0].description)}`);
 });
 
-test('NP22 [the known limit]: after a rename check-concept still passes, and describe-concept says the property tree is behind', async () => {
+test('NP22: after a rename check-concept still passes, and describe-concept says the property tree is in line', async () => {
   const { d, where } = await main();
   const w = W.start({ from: where, label: 'new-concept-tree-rename-' });
   const c = d.concept.conceptHeader;
   const r = W.run(w, [post('rename', 'update-concept', { concept: c, name: 'gizmo' }), get('check', 'check-concept', { concept: c }), get('describe', 'describe-concept', { concept: c })]);
   r.data('rename');
   assert(r.data('check').propertyTree.outcome === 'passes', `NP22: the check goes by fields, places and types; got ${show(r.data('check').propertyTree).slice(0, 500)}`);
-  assert(r.data('describe').treeInLine === false && r.data('describe').problems.some((p) => p.code === 'tree-behind-schema'), `NP22: the property nodes still say gadget (${ADR}, Consequences); when a story brings them in line on a rename, this test changes with it; got ${show(r.data('describe').problems)}`);
+  assert(r.data('describe').treeInLine === true && show(r.data('describe').problems) === show([]), `NP22 (ADR graph-operations-first-slice/0133): the property nodes follow the rename; got ${show(r.data('describe').problems)}`);
 });
 
 test("NP23 [AC3; review, finding 3]: when only the first store write fails, nothing is left incomplete and reported fine", async () => {

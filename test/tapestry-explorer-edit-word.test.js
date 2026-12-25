@@ -2200,6 +2200,45 @@ test('EWL7: typing a new alias with the card up closes the card and sends nothin
   });
 });
 
+test('ES5: WordFields shows the installed-firmware record\'s own reason with no Edit control and no safety-switch link (safety on and off), while another firmware node keeps CH337 and CH330', async () => {
+  const w = W();
+  const RECORD_WHY = 'This node is the record of the firmware installed here. It changes only when firmware is installed.';
+  for (const [label, fieldsCode, safety] of [
+    ['record with safety on', 'firmware-node', { role: 'owner', locked: true, on: true }],
+    ['record with safety off', 'firmware-record', { role: 'owner', locked: false, on: false }],
+  ]) {
+    const G = makeGraph();
+    const fidoSec = sectionData(G.words.get('tk-fido'), 'tk-dog').body.data;
+    const recAnswer = {
+      ...fidoSec,
+      installedRecord: true,
+      fields: fieldsCode,
+      rename: fieldsCode,
+      section: null,
+    };
+    await withPage({ at: nodePath('tk-fido'), graph: G, answers: { section: ok(recAnswer) }, safety }, async (p) => {
+      const card = fieldsCard(p.env.tree);
+      assert(card, `ES5 (${label}): fields card mounted`);
+      assert(!editControl(p.env.tree, 'Fido'), `ES5 (${label}): no Edit control shown for the record`);
+      const txt = squash(vtext(card));
+      assert(txt.includes(squash(RECORD_WHY)), `ES5 (${label}): card must show installed-record sentence ${show(RECORD_WHY)}; got ${show(txt.slice(0, 400))}`);
+      assert(!txt.includes(squash(w.CH330)), `ES5 (${label}): card must NOT show switch link "${w.CH330}" (CH330); got ${show(txt.slice(0, 400))}`);
+      assert(!buttonsIn(card).some((b) => nameOf(b) === w.CH330), `ES5 (${label}): no CH330 button in fields card`);
+    });
+  }
+
+  // Ordinary firmware node (installedRecord: false) still shows CH337 + CH330 with safety on.
+  const G2 = makeGraph();
+  const fidoSec2 = { ...sectionData(G2.words.get('tk-fido'), 'tk-dog').body.data, installedRecord: false };
+  await withPage({ at: nodePath('tk-fido'), graph: G2, answers: { section: ok(fidoSec2) }, safety: { role: 'owner', locked: true, on: true } }, async (p) => {
+    const card = fieldsCard(p.env.tree);
+    const txt = squash(vtext(card));
+    const want337 = fill(w.CH337, { name: 'Fido', 'concept key': 'dog' });
+    assert(txt.includes(squash(want337)) && buttonsIn(card).some((b) => nameOf(b) === w.CH330),
+      `ES5 (other firmware node): keeps CH337 and CH330 button; got ${show(txt.slice(0, 400))}`);
+  });
+});
+
 // ── runner ──
 async function run() {
   let pass = 0;

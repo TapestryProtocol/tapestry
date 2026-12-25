@@ -21,13 +21,11 @@ const { wordOf, placeOf, nameOrder, schemaOrder, storedJsonOf, isRelationshipRec
 const { readSchema } = require('./_schemas');
 // The check behind the word page's marks and its compile cache (Decision 4).
 const { checkOf, validatorFor } = require('./_check');
+// A check against the JSON Schema the Tapestry LMDB holds, shared with graph check-validation (ADR graph-health-overview/0002 Decision 4).
+const { schemaTextOf, labelOf, storedCheckOf } = require('./_storedSchema');
 const { treeRows, forestOf, treeRow, matchRow, strayPart, dataRows, ownDataOf, textsOf, rollUp } = require('./_reduction');
 const A = require('./_atoms');
 
-const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
-/** The schema text of a JSON Schema node's Tapestry JSON (Decision 3), or null when it holds no jsonSchema object. */
-const schemaTextOf = (stored) => (stored.json && isObject(stored.json.jsonSchema) ? JSON.stringify({ jsonSchema: stored.json.jsonSchema }) : null);
-const labelOf = (s, concept) => `${concept.name ? `"${concept.name}"` : concept.tapestryKey}'s JSON schema node (${s.tapestryKey})`;
 const counted = (checks, outcome) => checks.filter((c) => c.outcome === outcome).length;
 
 /**
@@ -65,19 +63,6 @@ async function readinessOf(read, key) {
     noDocument = tagRows.length === 0;
   }
 
-  /** Row 3's check against one own JSON Schema node; one whose schema text can't be had is built as checkOf builds an unusable one. */
-  const ownCheck = (s, concept, stored) => {
-    const its = storedOf(s.tapestryKey);
-    const text = schemaTextOf(its);
-    if (text !== null) return checkOf({ tapestryKey: s.tapestryKey, name: s.name, json: text }, concept, stored);
-    const why = its.json ? 'has no jsonSchema section' : its.missing ? 'has no Tapestry JSON in the Tapestry LMDB' : "has a Tapestry JSON that can't be read as JSON";
-    return {
-      schema: { tapestryKey: s.tapestryKey, name: s.name },
-      concept: { tapestryKey: concept.tapestryKey, name: concept.name, key: concept.key },
-      olderWordSchema: false, outcome: 'unchecked', cause: 'schema', problem: `${labelOf(s, concept)} ${why}, so its JSON Schema can't be read`, findings: [],
-    };
-  };
-
   const treeNodes = [];
   for (const c of concepts.keys()) for (const r of await treeRows(read, c)) treeNodes.push(r);
   const forest = forestOf(treeNodes, storedOf);
@@ -104,7 +89,7 @@ async function readinessOf(read, key) {
     else {
       const own = await wordOf(read, s.tapestryKey, { keys: true, schemas: true });
       const ownConcepts = new Map(own.concepts.map((c) => [c.tapestryKey, c]));
-      const checks = own.schemaNodes.map((o) => ownCheck(o, ownConcepts.get(o.concept), stored)).sort(schemaOrder);
+      const checks = own.schemaNodes.map((o) => storedCheckOf(o, ownConcepts.get(o.concept), stored, storedOf(o.tapestryKey))).sort(schemaOrder);
       const failing = counted(checks, 'fails');
       const unchecked = counted(checks, 'unchecked');
       const [outcome, cause] = !checks.length ? ['unchecked', 'no-schemas'] : failing ? ['fails', 'checks'] : unchecked ? ['unchecked', 'checks'] : ['passes', null];
@@ -181,7 +166,7 @@ async function readinessOf(read, key) {
   } else if (found.length) {
     atoms.match = A.matchOf(ownData, said);
     const its = { ...mine, json: A.rebuilt(mine.json, said) };
-    const checks = nodes.map((s) => ownCheck(s, concepts.get(s.concept), its));
+    const checks = nodes.map((s) => storedCheckOf(s, concepts.get(s.concept), its, storedOf(s.tapestryKey)));
     const [bad, not] = [counted(checks, 'fails'), counted(checks, 'unchecked')];
     const [outcome, cause] = !checks.length ? ['unchecked', 'no-schemas'] : bad ? ['fails', 'schemas'] : not ? ['unchecked', 'schemas'] : ['passes', null];
     atoms.fits = { outcome, cause, failing: bad, unchecked: not, total: checks.length, checks };

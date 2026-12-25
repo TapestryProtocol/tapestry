@@ -1,3 +1,4 @@
+// Firmware safety note: live runs send write Cypher through POST /api/neo4j/query for fixture set-up or clean-up, so turn firmware safety off as the owner (PUT /api/firmware-safety) on the scratch instance before running them.
 /**
  * Story 1 (epic: goal-intent-fields) — Store the four when a goal is captured
  * or updated.

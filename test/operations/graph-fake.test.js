@@ -87,7 +87,8 @@
  * load, src/lib/installedFirmware.js's ensure, runs over this fake as it does over test/helpers/cypherEngine.js. Each runs
  * in a child, so the reader's snapshot and the assistant's key are its own:
  *   GF1 over four states, the fake answers the reader's F1 and F2 with the rows the Cypher engine answers, as sets of
- *       rows; the statements are the reader's, taken by running its ensure with a recording read
+ *       rows; the statements are the reader's, taken by running its ensure with a recording read; and the stamp of the
+ *       list alone, which asking for the current list reads (ADR graph-operations-first-slice/0080, Amendment 1)
  *   GF2 the reader's ensure over readerOver(state) resolves for each, with the fourteen kernel types afterwards; over
  *       seedGraph()'s state, which holds three of firmware's types and four of an admin's, problems() is []
  * Story graph-operations-first-slice #111 (ADR graph-operations-first-slice/0111 Decision 9): the load runs a third
@@ -906,31 +907,46 @@ async function readerStates() {
 }
 
 test('GF1 [story 93 AC5]: over four states the fake answers the reader\'s F1 and F2 with the Cypher engine\'s rows, as sets of rows', async () => {
-  const a = readerChild(`
+  const { out: a, stamps } = readerChild(`
     const canon = (rows) => rows.map((r) => JSON.stringify(Object.keys(r).sort().reduce((o, k) => { o[k] = r[k]; return o; }, {}))).sort();
     const out = {};
+    const stamps = {};
     for (const [name, state] of Object.entries(states)) {
       const said = [];
       R.invalidate();
-      await R.ensure(async (cypher, params) => { said.push([cypher, params]); return E.run(state, cypher, params, { write: false, atomic: false }).rows; });
+      const read = async (cypher, params) => { said.push([cypher, params]); return E.run(state, cypher, params, { write: false, atomic: false }).rows; };
+      await R.ensure(read, { now: 1000 });
+      const loaded = said.length;
+      await R.ensure(read, { now: 1000, current: true });
+      stamps[name] = said.slice(loaded).length;
       out[name] = said.map(([cypher, params]) => {
         let fake; try { fake = canon(G.exec(state, cypher, params).rows); } catch (e) { fake = 'threw: ' + e.message.slice(0, 300); }
         const engine = canon(E.run(state, cypher, params, { write: false, atomic: false }).rows);
         return { fake, engine, cypher };
       });
     }
-    return out;`, await readerStates());
+    return { out, stamps };`, await readerStates());
   const F4 = /^MATCH \(h:NostrEvent\|TapestryNode\) WHERE h\.uuid IN \$uuids RETURN h\.uuid AS uuid LIMIT 1$/;
-  for (const [name, pairs] of Object.entries(a)) {
+  for (const [name, all] of Object.entries(a)) {
+    // Asking for the current list (ADR graph-operations-first-slice/0080, Amendment 1) reads the list's stamp alone; over
+    // a graph the first load found empty of firmware it loads again instead.
+    const pairs = all.slice(0, all.length - stamps[name]);
+    if (name === 'empty') assert(stamps.empty === 4, `empty: asking for the current list loads again; got ${stamps.empty} statements`);
+    else {
+      assert(stamps[name] === 1, `${name}: asking for the current list runs one statement; got ${stamps[name]}`);
+      const stamp = all[all.length - 1];
+      assert(JSON.stringify(stamp.fake) === JSON.stringify(stamp.engine) && stamp.engine.length === (name === 'listed' ? 1 : 0),
+        `${name}: the fake answers the list's stamp as the Cypher engine does; got ${show(stamp.fake)} and ${show(stamp.engine)}`);
+    }
     // Story 110: F4 runs when no list names a header of the assistant's, so over every state but listed.
     const want = name === 'listed' ? 3 : 4;
     assert(pairs.length === want, `${name}: the reader's load ran ${want} statements; got ${pairs.length}`);
     if (want === 4) assert(F4.test(oneLine(pairs[3].cypher)), `${name}: the fourth statement is F4; got ${show(pairs[3].cypher)}`);
     pairs.forEach((p, i) => {
-      assert(JSON.stringify(p.fake) === JSON.stringify(p.engine), `${name}: the fake answers F${i + 1} as the Cypher engine does; got ${show(p.fake).slice(0, 400)} and ${show(p.engine).slice(0, 400)}`);
+      assert(JSON.stringify(p.fake) === JSON.stringify(p.engine), `${name}: the fake answers statement ${i + 1} (F2, F1, F3, F4) as the Cypher engine does; got ${show(p.fake).slice(0, 400)} and ${show(p.engine).slice(0, 400)}`);
     });
   }
-  assert(a.listed[0].engine.length === 14 && a.listed[1].engine.length === 1, `over the listed state F1 finds fourteen elements and F2 the list; got ${a.listed[0].engine.length} and ${a.listed[1].engine.length}`);
+  assert(a.listed[0].engine.length === 1 && a.listed[1].engine.length === 14, `over the listed state F2, which runs first, finds the list and F1 fourteen elements; got ${a.listed[0].engine.length} and ${a.listed[1].engine.length}`);
   assert(a.seedGraph[3].engine.length === 1 && a.empty[3].engine.length === 0, `F4 finds a kernel header over seedGraph and none over empty; got ${a.seedGraph[3].engine.length} and ${a.empty[3].engine.length}`);
 });
 

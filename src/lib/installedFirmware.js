@@ -13,6 +13,10 @@
  *                             share one load, and one that waited on a load invalidate() outdated loads again. A load
  *                             that fails throws, and the snapshot it had stays (Decisions 4 and 6); problems() then
  *                             says so until a load succeeds (story graph-operations-first-slice #93, review round 1)
+ *   await ensure(read, { now, current: true })  the same, and a snapshot young enough answers only while the graph's
+ *                             installed-firmware list is the one it was loaded from: one small read compares the list's
+ *                             stamp, so a list that any process wrote, or a restored graph holds, is loaded by the next
+ *                             such call. callOperation asks for it (ADR graph-operations-first-slice/0080, Amendment 1)
  *   invalidate()              the next ensure loads
  *   relName(slug)             the Neo4j name of a relationship type, such as IS_THE_CONCEPT_FOR for
  *                             CLASS_THREAD_INITIATION; a name that is itself an alias is answered as given; an unknown
@@ -118,13 +122,14 @@ const addressOf = (ta, slug) => `${KERNEL.headerKind}:${ta}:${slug}`;
 
 // ── the snapshot ──
 
-const NO_LIST = Object.freeze({ source: null, version: null, at: null, nodes: Object.freeze([]), relationships: Object.freeze([]) });
+const NO_LIST = Object.freeze({ source: null, version: null, at: null, nodes: Object.freeze([]), named: Object.freeze([]), relationships: Object.freeze([]) });
 const NO_NODES = new Set();
 
 /** A snapshot from relationship types by slug, a list and problems; its lookups made once. */
 function snapshotOf({ types, addresses = new Map(), list = NO_LIST, problems = [], at = null, generation = 0, rules = [] }) {
   const aliases = new Map();
   for (const [slug, data] of types) aliases.set(slug, data.relationshipType.alias);
+  const namedList = Array.isArray(list.named) && list.named.length ? list.named : list.nodes;
   return {
     at, generation,
     types,
@@ -133,6 +138,7 @@ function snapshotOf({ types, addresses = new Map(), list = NO_LIST, problems = [
     byAlias: new Set(aliases.values()),
     list,
     listed: list.nodes.length ? new Set(list.nodes) : NO_NODES,
+    named: namedList.length ? new Set(namedList) : NO_NODES,
     problems: deepFreeze(problems.map((p) => ({ ...p }))),
     rules: deepFreeze(rules),
   };
@@ -145,6 +151,8 @@ let loading = null;
 let generation = 0;
 /** The last load's failure, { code: 'load-failed', message }, until a load succeeds. */
 let failure = null;
+/** How many loads this process has begun; each snapshot carries its load's number. */
+let loadsBegun = 0;
 
 const current = () => snapshot || KERNEL_SNAPSHOT;
 
@@ -191,7 +199,35 @@ async function warpListOf(read) {
   const [ofWarp] = nodes;
   if (!ofWarp) return null;
   const links = await read('MATCH (a:TapestryNode)-[r]->(b:TapestryNode) WHERE r.warp IS NOT NULL RETURN a.uuid AS from, type(r) AS type, b.uuid AS to', {});
-  return deepFreeze({ source: 'seed-warp', version: `v2 (${ofWarp.warp.slice(0, 12)})`, at: null, nodes: nodes.map((n) => n.uuid), relationships: links.map((l) => ({ from: l.from, type: l.type, to: l.to })), kept: [] });
+  return deepFreeze({ source: 'seed-warp', warp: ofWarp.warp, version: `v2 (${ofWarp.warp.slice(0, 12)})`, at: null, nodes: nodes.map((n) => n.uuid), relationships: links.map((l) => ({ from: l.from, type: l.type, to: l.to })), kept: [] });
+}
+
+/**
+ * The list's stamp alone, matched as F2 matches the list. seed-firmware sets the installed property in the transaction
+ * that writes the list, with the run's time and a digest of the content, so two lists never share one.
+ */
+const STAMP = (TAG) => `MATCH (n:NostrEvent|TapestryNode {uuid: $uuid})-[:${TAG}]->(:NostrEventTag {type: 'json'})
+RETURN n.installed AS installed`;
+/** The stamp in F2's or STAMP's rows: the property as text, or null with no list. */
+const stampOf = (rows) => {
+  const v = rows.length ? rows[0].installed : null;
+  return v === null || v === undefined ? null : typeof v === 'string' ? v : JSON.stringify(v);
+};
+
+/**
+ * Firmware v2 has no such node. Its list is the warp's marks, all of one seed-warp, so the stamp is the mark on one node
+ * that every warp holds: the relationship-type concept. null when it has none, and then the list's own stamp is read.
+ */
+const WARP_STAMP = 'MATCH (n:TapestryNode {uuid: $uuid}) RETURN n.warp AS warp';
+const warpStamp = (sha256) => `warp ${sha256}`;
+
+/** The stamp the graph holds now, in the form load() keeps one. */
+async function stampNow(read, address) {
+  if (isV2()) {
+    const [n] = await read(WARP_STAMP, { uuid: addressOf(assistant(), 'relationship-type') });
+    if (n && n.warp) return warpStamp(n.warp);
+  }
+  return stampOf(await read(STAMP(kernelAlias('HAS_TAG')), { uuid: address }));
 }
 
 function assistant() {
@@ -247,13 +283,15 @@ function listOf(row, address) {
   if (!isObject(fw)) return {};
   const references = new Set(Array.isArray(fw.references) ? fw.references : []);
   const g = isObject(j.value.graph) ? j.value.graph : {};
-  const nodes = (Array.isArray(g.nodes) ? g.nodes : []).map((n) => (isObject(n) ? n.slug : null)).filter((s) => typeof s === 'string' && !references.has(s));
+  const rawNodes = (Array.isArray(g.nodes) ? g.nodes : []).map((n) => (isObject(n) ? n.slug : null)).filter((s) => typeof s === 'string');
+  const nodes = rawNodes.filter((s) => !references.has(s));
+  const named = [...new Set([...rawNodes, ...references])];
   const slugOf = (x) => (isObject(x) && typeof x.slug === 'string' ? x.slug : null);
   const relationships = (Array.isArray(g.relationships) ? g.relationships : []).filter(isObject)
     .map((r) => ({ from: slugOf(r.nodeFrom), type: slugOf(r.relationshipType), to: slugOf(r.nodeTo) }))
     .filter((r) => r.from && r.type && r.to);
   const kept = keptOf(fw, slugOf);
-  return { list: deepFreeze({ source: 'seed-firmware', version: fw.version || null, at: fw.at || null, nodes: [...new Set(nodes)], relationships, kept }) };
+  return { list: deepFreeze({ source: 'seed-firmware', version: fw.version || null, at: fw.at || null, nodes: [...new Set(nodes)], named, relationships, kept }) };
 }
 
 /**
@@ -301,7 +339,7 @@ function rulesOf(rows, { listed, ta }) {
   return { rules, problems };
 }
 
-/** One load: F1 and F2, then which elements are firmware's, merged over the kernel (Decisions 3 and 5). */
+/** One load: F2 and F1, then which elements are firmware's, merged over the kernel (Decisions 3 and 5). */
 async function load(read, at, gen) {
   const ta = assistant();
   if (!ta) {
@@ -315,9 +353,11 @@ async function load(read, at, gen) {
   const handle = addressOf(ta, 'relationship-type');
   const listAddress = installedGraphAddress(ta);
   const TAG = kernelAlias('HAS_TAG');
-  const rows = await read(ELEMENTS(kernelAlias(REL_KEYS.INIT), kernelAlias(REL_KEYS.PROP), kernelAlias(REL_KEYS.TERM), TAG), { handle });
+  // The list first: its stamp is then never newer than anything else this load read, so a change while the load runs
+  // leaves a stamp that differs from the graph's, and the next ensure that asks for the current list loads again.
   const warpList = isV2() ? await warpListOf(read) : null;
   const listRows = warpList ? [] : await read(LIST(TAG), { uuid: listAddress });
+  const rows = await read(ELEMENTS(kernelAlias(REL_KEYS.INIT), kernelAlias(REL_KEYS.PROP), kernelAlias(REL_KEYS.TERM), TAG), { handle });
   // F3, the rulebook (story graph-operations-first-slice #111).
   const ruleRows = await read(RULE_ELEMENTS(kernelAlias(REL_KEYS.INIT), kernelAlias(REL_KEYS.PROP), kernelAlias(REL_KEYS.TERM), TAG), { handle: addressOf(ta, 'graph-rule') });
   const problems = [];
@@ -369,7 +409,9 @@ async function load(read, at, gen) {
   const made = await madeOf(read, ta, list);
   if (made.state === 'unlisted') problems.push({ ...UNLISTED });
   const book = rulesOf(ruleRows, { listed, ta });
-  return withMade(snapshotOf({ types, addresses, list, problems: [...problems, ...book.problems], at, generation: gen, rules: book.rules }), made);
+  const snap = withMade(snapshotOf({ types, addresses, list, problems: [...problems, ...book.problems], at, generation: gen, rules: book.rules }), made);
+  snap.loadedFrom = { address: listAddress, stamp: warpList ? warpStamp(warpList.warp) : stampOf(listRows) };
+  return snap;
 }
 
 const nowOf = (now) => (typeof now === 'function' ? now() : Number.isFinite(now) ? now : Date.now());
@@ -377,19 +419,34 @@ const nowOf = (now) => (typeof now === 'function' ? now() : Number.isFinite(now)
 /** Whether the snapshot answers for time t: loaded since the last invalidate(), not over MAX_AGE_MS before t, nor after it. */
 const fresh = (t) => !!snapshot && snapshot.generation === generation && t >= snapshot.at && t - snapshot.at <= MAX_AGE_MS;
 
-async function ensure(read, { now } = {}) {
-  const t = nowOf(now);
-  if (fresh(t)) return;
-  if (loading) {
-    await loading;
-    // invalidate() was called while that load ran, so what it read may be older than the change: load again.
-    if (snapshot && snapshot.generation !== generation) return ensure(read, { now: t });
-    return;
+/**
+ * Whether the graph's installed-firmware list is the one `snap` was loaded from: one read of its stamp. A snapshot that
+ * found no firmware at all has nothing to compare, so it never counts as current. A read that fails says nothing, so it
+ * doesn't either: the load that follows reads again, and fails as a load does when the graph doesn't answer.
+ */
+async function listIsStill(snap, read) {
+  const address = listAddress();
+  const { address: from = null, stamp = null } = snap.loadedFrom || {};
+  if (address !== from) return false;
+  if (!address) return true;
+  if (snap.made && snap.made.state === 'none') return false;
+  try {
+    return (await stampNow(read, address)) === stamp;
+  } catch {
+    return false;
   }
+}
+
+/** One load from now, shared by the calls that wait on it. */
+function startLoad(read, at) {
+  loadsBegun += 1;
   const gen = generation;
+  const number = loadsBegun;
   loading = (async () => {
     try {
-      snapshot = await load(read, t, gen);
+      const snap = await load(read, at, gen);
+      snap.load = number;
+      snapshot = snap;
       failure = null;
     } catch (err) {
       failure = { code: 'load-failed', message: `The last load of the installed firmware failed: ${String((err && err.message) || err)}. The answers are the snapshot before it${snapshot ? '' : ", the kernel table's"}.` };
@@ -399,6 +456,35 @@ async function ensure(read, { now } = {}) {
     }
   })();
   return loading;
+}
+
+async function ensure(read, { now, current: currentList = false } = {}) {
+  // What a load read is known to be as new as this call only when that load began after the call was made.
+  const before = loadsBegun;
+  for (;;) {
+    const t = nowOf(now);
+    if (fresh(t)) {
+      if (!currentList || snapshot.load > before) return undefined;
+      const judged = snapshot;
+      if ((await listIsStill(judged, read)) && fresh(t)) {
+        // The graph answers, and holds what the snapshot was loaded from: an earlier failure is over.
+        if (snapshot === judged) failure = null;
+        return undefined;
+      }
+      // Another call loaded while the stamp was read: judge the snapshot it left.
+      if (snapshot !== judged) continue;
+    }
+    if (!loading) return startLoad(read, t);
+    const begunSince = loadsBegun > before;
+    try {
+      await loading;
+    } catch (err) {
+      // A call that wants the current list makes a load of its own when one begun before it fails.
+      if (!currentList || begunSince) throw err;
+    }
+    // With invalidate() called while that load ran, what it read may be older than the change: go round again.
+    if (!currentList && snapshot && snapshot.generation === generation) return undefined;
+  }
 }
 
 function invalidate() {
@@ -497,7 +583,7 @@ function graphRules() {
 //                                    'unread': nothing loaded in this process yet
 //   isFirmwareConcept(address)       a firmware concept's header: one the list names; under the assistant, with no list
 //                                    or unread; a kernel concept's, with none
-//   isFirmwareNode(address)          a node firmware made: one the list names; any of the assistant's, unlisted or unread
+//   isFirmwareNode(address)          a node the installed-firmware list names (any author); any of the assistant's, unlisted or unread
 //   madeRelationship(type, from, to) a relationship firmware made, from graph.relationships or keptRelationships; with
 //                                    no list or unread, any between two of the assistant's nodes
 //   madeReference(from, to)          a link firmware made from a concept's superset to a curator's superset, for a
@@ -583,10 +669,11 @@ function isFirmwareConcept(address) {
 }
 
 function isFirmwareNode(address) {
+  if (typeof address !== 'string' || !address) return false;
+  const state = firmwareState();
+  if (state === 'listed') return current().named.has(address);
   const ta = assistant();
   if (!assistantD(address, ta)) return false;
-  const state = firmwareState();
-  if (state === 'listed') return current().listed.has(address);
   if (underAssistant(state)) return true;
   return isFirmwareConcept(address);
 }
@@ -640,6 +727,14 @@ function listAddress() {
   return ta ? require('../operations/catalog/lifecycle/_seed').installedGraphAddress(ta) : null;
 }
 
+/** Whether `address` is the installed-firmware record's address, while firmware is not in state 'none'. Never asks the list. */
+function isInstalledRecord(address) {
+  if (typeof address !== 'string' || !address) return false;
+  if (firmwareState() === 'none') return false;
+  const addr = listAddress();
+  return !!addr && address === addr;
+}
+
 function unlisted() {
   if (!assistant()) return null;
   const state = firmwareState();
@@ -650,5 +745,5 @@ function unlisted() {
 
 module.exports = {
   KERNEL, MAX_AGE_MS, ensure, invalidate, relName, rel, relationshipTypes, typeAddress, conceptAddress, installed, problems, concepts, basis,
-  graphRules, ownsHeader, firmwareState, isFirmwareConcept, isFirmwareNode, madeRelationship, madeReference, madeInto, listAddress, unlisted, isV2,
+  graphRules, ownsHeader, firmwareState, isFirmwareConcept, isFirmwareNode, isInstalledRecord, madeRelationship, madeReference, madeInto, listAddress, unlisted, isV2,
 };

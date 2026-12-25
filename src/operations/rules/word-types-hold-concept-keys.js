@@ -129,6 +129,9 @@ function choiceFor(K, row, node, view, label) {
   if (K.isFirmwareNode(node.address)) {
     return { why: `${label} is one of firmware's own nodes: a firmware install writes it from its definition, and a reinstall writes it again`, wayOn: "A firmware reinstall gives firmware's own nodes their keys." };
   }
+  if (K.isInstalledRecord(node.address)) {
+    return { why: `${label} is the record of the firmware installed here: it changes only when firmware is installed`, wayOn: 'A firmware install writes the record.' };
+  }
   const person = labels.includes('NostrUser');
   const placeholder = labels.includes('NostrEvent') && (row.createdAt === null || row.createdAt === undefined);
   const beside = row.own !== null && row.own !== undefined;

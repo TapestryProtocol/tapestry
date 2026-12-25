@@ -472,6 +472,12 @@ test('LT9: with `off`, POST /api/neo4j/query: a write from loopback with no sess
   delete require.cache[queryId];
   const route = ['POST', '/api/neo4j/query'];
   const body = { cypher: 'MERGE (n:StorySeventy {id: 1}) RETURN n' };
+  const suiteSettingsPath = process.env.TAPESTRY_SETTINGS_PATH;
+  const origSettingsText = suiteSettingsPath && fs.existsSync(suiteSettingsPath) ? fs.readFileSync(suiteSettingsPath, 'utf8') : null;
+  if (suiteSettingsPath) {
+    const cur = origSettingsText ? JSON.parse(origSettingsText) : {};
+    fs.writeFileSync(suiteSettingsPath, JSON.stringify({ ...cur, firmwareSafety: { on: false } }));
+  }
   try {
     const { queryPost } = require(QUERYPOST);
     const handle = async (req) => {
@@ -498,6 +504,7 @@ test('LT9: with `off`, POST /api/neo4j/query: a write from loopback with no sess
       }
     });
   } finally {
+    if (suiteSettingsPath && origSettingsText !== null) fs.writeFileSync(suiteSettingsPath, origSettingsText);
     if (saved.driver) require.cache[driverId] = saved.driver; else delete require.cache[driverId];
     if (saved.query) require.cache[queryId] = saved.query; else delete require.cache[queryId];
   }

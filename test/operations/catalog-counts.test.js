@@ -125,6 +125,9 @@ const GUARDED = [
   ['HC14', 'Graph reads', ['check-concept']],
   // Story graph-health-audit #1 (ADR graph-health-audit/0001 Decision 1): check-json-schemas' suite, CJ9.
   ['CJ9', 'Graph reads', ['check-json-schemas']],
+  // Story graph-health-overview #2 (ADR graph-health-overview/0002 Decisions 1 and 4): NS10 and CV7, their own suites.
+  ['NS10', 'Graph reads', ['list-node-status']],
+  ['CV7', 'Graph reads', ['check-validation']],
   // Story node-reduction-verdict #3 (ADR node-reduction-verdict/0003 Decision 1): describe-atoms' suite, DA18.
   ['DA18', 'Graph reads', ['describe-atoms']],
 ];

@@ -137,8 +137,9 @@ export default function ResyncPanel({ coord, header, assistant, note, onCancel, 
       </p>
       {firmware && (
         <p className="dict-notice dict-edit-warning" role="note">
-          This is a firmware concept. A firmware reinstall rebuilds its header from the built-in definition, which will
-          undo a Re-Sync.
+          This is a firmware concept. Re-Syncing its header is locked while firmware safety is on; turn firmware safety
+          off to save changes. A firmware reinstall rebuilds its header from the built-in definition, which will undo a
+          Re-Sync.
         </p>
       )}
       {note && <p className="dict-notice" role="status">{note}</p>}

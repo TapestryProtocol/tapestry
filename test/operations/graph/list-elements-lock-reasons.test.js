@@ -46,6 +46,10 @@
  *       the route's body; every answer validates against the declared result
  *   LR9 one place for the checks (ADR Decision 7): _locks.js holds them, list-element-moves takes its claim check
  *       from there, and the three writes point at it
+ *   LR10 the installed-firmware record, in the seed's concepts and in the seeded graph's: each listing's reasons are the
+ *       operations' refusals, safety on and off
+ *   LR11 the record in the seeded graph as it stands: graph's superset listed by set says what graph's own listing says
+ *   LR12 the record in one concept only, each concept in turn: last-concept from both listings and from the take-out
  *
  * Left out of LR3: unkeyedN, whose n tag has no tapestryKey, which a take-out can't take out until lifecycle migrate
  * runs (a 500, not a refusal), as list-element-moves' suite leaves it out.
@@ -78,8 +82,8 @@ const SET_KEYS = ['moveRefused', 'name', 'removeRefused', 'tapestryKey'];
 const PLAIN_KEYS = ['concept', 'cursor', 'direct', 'elements', 'kept', 'leftOut', 'pov', 'set'];
 
 // ADR Decision 1 (and Amendment 1, item 2), in each operation's order.
-const REMOVE_CODES = ['tag-node', 'made-elsewhere', 'reserved-key', 'not-a-set', 'last-concept', 'firmware-membership', 'author-claim'];
-const MOVE_CODES = ['tag-node', 'made-elsewhere', 'not-a-set', 'properties-set', 'firmware-membership', 'author-claim'];
+const REMOVE_CODES = ['tag-node', 'made-elsewhere', 'reserved-key', 'not-a-set', 'last-concept', 'firmware-membership', 'firmware-record', 'author-claim'];
+const MOVE_CODES = ['tag-node', 'made-elsewhere', 'not-a-set', 'properties-set', 'firmware-membership', 'firmware-record', 'author-claim'];
 const ADD_CODES = ['reserved-key', 'no-superset', 'made-elsewhere'];
 
 const same = (a, b) => show(a) === show(b);
@@ -643,6 +647,308 @@ test('LR9: one place for the checks: _locks.js holds them, list-elements reads t
   assert(/require\('\.\/_locks'\)/.test(moves) && /claimRefusal\(/.test(moves), `list-element-moves.js takes its firmware and author check from _locks.js's claimRefusal (${ADR} Decision 7)`);
   assert(!/M\.firmwareMembership\(|M\.authorClaim\(/.test(moves), 'list-element-moves.js no longer calls firmwareMembership or authorClaim itself');
   for (const f of ['remove-from-concept.js', 'move-element.js', 'add-to-concept.js']) assert(src(f).includes('_locks.js'), `${f} points at _locks.js beside the checks list-elements follows (${ADR} Decision 7)`);
+});
+
+/* ───────────────────────── LR10 ───────────────────────── */
+
+/** The seeded graph's node at an address, no tag. */
+const nodeAt = (st, uuid) => st.nodes.find((n) => n.props && n.props.uuid === uuid && !n.labels.includes('NostrEventTag'));
+
+/**
+ * The seeded graph's concepts the record is placed in, each with its superset: every one with a superset but graph and
+ * word, which hold it already, and those whose elements another operation makes → [{ ch, sup }].
+ */
+function sweptConcepts(st) {
+  const X = require(path.join(ROOT, 'src/operations/catalog/graph/_elements.js'));
+  const elsewhereSlugs = new Set(Object.keys(X.MADE_ELSEWHERE));
+  const byEid = new Map(st.nodes.map((n) => [n.eid, n]));
+  const out = [];
+  for (const r of st.rels.filter((x) => x.type === 'IS_THE_CONCEPT_FOR')) {
+    const ch = byEid.get(r.from);
+    const sup = byEid.get(r.to);
+    if (!ch || !sup || !ch.props || !sup.props || !ch.props.tapestryKey || !sup.props.tapestryKey) continue;
+    const slug = String(ch.props.uuid || '').split(':').slice(2).join(':');
+    if (slug === 'graph' || slug === 'word' || elsewhereSlugs.has(slug)) continue;
+    out.push({ ch, sup });
+  }
+  return out;
+}
+
+test('LR10: the installed-firmware record reports firmware-membership with safety on and firmware-record with safety off, matching dry-run remove-from-concept, move-element and list-element-moves', async () => {
+  const G = require(path.join(ROOT, 'test/helpers/graphFake.js'));
+  const IF = require(path.join(ROOT, 'test/helpers/installedFirmwareGraph.js'));
+  const { file, k } = await fresh();
+  const st0 = S.readState(file);
+  IF.addDefaultList(G, file, { ta: S.TA, given: MG.firmwareListOf(st0) });
+  const st = S.readState(file);
+  const rec = st.nodes.find((n) => n.props && n.props.uuid === `39999:${S.TA}:installed-firmware` && !n.labels.includes('NostrEventTag'));
+  assert(rec && rec.props.tapestryKey, 'setup: graph holds the installed-firmware record');
+  const recKey = rec.props.tapestryKey;
+  const beagleSup = C.node(st, k.beagleSuperset);
+  const petSup = C.node(st, k.petSuperset);
+  st.rels.push({ eid: st.nextEid++, type: 'HAS_ELEMENT', from: beagleSup.eid, to: rec.eid, props: {} });
+  st.rels.push({ eid: st.nextEid++, type: 'HAS_ELEMENT', from: petSup.eid, to: rec.eid, props: {} });
+  G.writeState(file, st);
+
+  const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
+  const decl = require(DECL);
+  const valid = new Ajv({ allErrors: true, strict: false }).compile(decl.result.schema);
+
+  for (const [mode, want] of [['on', 'firmware-membership'], ['off', 'firmware-record']]) {
+    const a = runOn(file, [
+      le('list', { concept: k.beagle, pov: 'everyone', limit: 200, sets: true }),
+      rm('rm', recKey, k.beagle, k.beagleSuperset),
+      mv('mv', recKey, k.beagleSuperset, k.showBeagles),
+      lem('lem', recKey),
+    ], { mode });
+    const d = ok(a, 'list');
+    assert(valid(d), `LR10 (${mode}): list-elements answer validates against result.schema; got ${show(valid.errors).slice(0, 400)}`);
+    const el = d.elements.find((e) => e.tapestryKey === recKey);
+    const s = el && (el.sets || []).find((x) => x.tapestryKey === k.beagleSuperset);
+    assert(s && s.removeRefused === want && s.moveRefused === want,
+      `LR10 (${mode}): want removeRefused=${want}, moveRefused=${want}; got ${show(s)}`);
+    assert(codeOf(a.req('rm')) === want, `LR10 (${mode}): dry-run remove-from-concept answers ${want}; got ${said(a.req('rm'))}`);
+    assert(codeOf(a.req('mv')) === want, `LR10 (${mode}): move-element answers ${want}; got ${said(a.req('mv'))}`);
+    assert(lemSays(a.req('lem'), k.beagle, k.beagleSuperset) === want,
+      `LR10 (${mode}): list-element-moves answers ${want}; got ${show(lemSays(a.req('lem'), k.beagle, k.beagleSuperset))}`);
+  }
+
+  // Real seeded graph (lifecycle seed-firmware): listing the `word` concept with sets matches remove-from-concept for
+  // the installed-firmware record (safety on and off), and placing the record in `property` matches move-element.
+  const F = require(path.join(ROOT, 'test/helpers/seedFirmwareFixtures.js'));
+  const seededSt = F.seededState();
+  const sRec = seededSt.nodes.find((n) => n.props && n.props.uuid === `39999:${S.TA}:installed-firmware` && !n.labels.includes('NostrEventTag'));
+  const wordH = seededSt.nodes.find((n) => n.props && n.props.uuid === `39998:${S.TA}:word` && !n.labels.includes('NostrEventTag'));
+  const propH = seededSt.nodes.find((n) => n.props && n.props.uuid === `39998:${S.TA}:property` && !n.labels.includes('NostrEventTag'));
+  const propSup = seededSt.nodes.find((n) => n.props && n.props.uuid === `39999:${S.TA}:property-superset` && !n.labels.includes('NostrEventTag'));
+  assert(sRec && wordH && propH && propSup, 'setup: seeded graph holds record, word, property and property superset');
+  const seededWordFile = path.join(tmp('lr10-seeded-word-'), 'graph.json');
+  G.writeState(seededWordFile, seededSt);
+
+  // Hand-placed property case on a copy so the word-only case stays untouched by made-elsewhere.
+  const propSt = JSON.parse(JSON.stringify(seededSt));
+  const pRec = propSt.nodes.find((n) => n.props && n.props.tapestryKey === sRec.props.tapestryKey);
+  const pSup = propSt.nodes.find((n) => n.props && n.props.tapestryKey === propSup.props.tapestryKey);
+  const propSetKey = '11111111-1111-4111-8111-111111111199';
+  const propSetEid = propSt.nextEid++;
+  propSt.nodes.push({
+    eid: propSetEid,
+    labels: ['TapestryNode', 'Set', 'ListItem'],
+    props: { tapestryKey: propSetKey, name: 'Test Property Subset', tapestryValue: 'Test Property Subset', uuid: `39999:${S.TA}:test-prop-subset` },
+  });
+  propSt.rels.push({ eid: propSt.nextEid++, type: 'IS_A_SUPERSET_OF', from: pSup.eid, to: propSetEid, props: {} });
+  propSt.rels.push({ eid: propSt.nextEid++, type: 'HAS_ELEMENT', from: pSup.eid, to: pRec.eid, props: {} });
+  const seededPropFile = path.join(tmp('lr10-seeded-prop-'), 'graph.json');
+  G.writeState(seededPropFile, propSt);
+
+  for (const [mode, want] of [['on', 'firmware-membership'], ['off', 'firmware-record']]) {
+    // 1. Real seeded graph: list-elements on `word` with sets (paginating if needed to reach the record).
+    let recEntry = null;
+    let cursor;
+    for (let page = 0; page < 10 && !recEntry; page += 1) {
+      const qParams = { concept: wordH.props.tapestryKey, pov: 'everyone', limit: 200, sets: true, ...(cursor ? { cursor } : {}) };
+      const a = runOn(seededWordFile, [le('wlist', qParams)], { mode });
+      const d = ok(a, 'wlist');
+      recEntry = d.elements.find((e) => e.tapestryKey === sRec.props.tapestryKey) || null;
+      cursor = d.cursor || null;
+      if (!cursor) break;
+    }
+    assert(recEntry && Array.isArray(recEntry.sets) && recEntry.sets.length > 0,
+      `LR10 seeded word (${mode}): record appears in word listing with sets; got ${show(recEntry)}`);
+    const wordSet = recEntry.sets[0];
+    const rmAns = runOn(seededWordFile, [rm('wrm', sRec.props.tapestryKey, wordH.props.tapestryKey, wordSet.tapestryKey)], { mode });
+    const rmCode = codeOf(rmAns.req('wrm'));
+    const rmNoSetAns = runOn(seededWordFile, [rm('wrm2', sRec.props.tapestryKey, wordH.props.tapestryKey)], { mode });
+    const rmNoSetCode = codeOf(rmNoSetAns.req('wrm2'));
+    assert(rmCode === want && rmNoSetCode === want,
+      `LR10 seeded word (${mode}): remove-from-concept answers ${want}; with set=${said(rmAns.req('wrm'))}, without set=${said(rmNoSetAns.req('wrm2'))}`);
+    assert(wordSet.removeRefused === rmCode,
+      `LR10 seeded word (${mode}): list-elements removeRefused (${show(wordSet.removeRefused)}) must match remove-from-concept (${show(rmCode)})`);
+
+    // Then `graph` in the same graph: list-elements with sets matches remove-from-concept (last-concept, on and off, with and without set).
+    const graphH = seededSt.nodes.find((n) => n.props && n.props.uuid === `39998:${S.TA}:graph` && !n.labels.includes('NostrEventTag'));
+    assert(graphH, 'setup: seeded graph holds graph concept');
+    const ga = runOn(seededWordFile, [le('glist', { concept: graphH.props.tapestryKey, pov: 'everyone', limit: 200, sets: true })], { mode });
+    const gd = ok(ga, 'glist');
+    const gEntry = gd.elements.find((e) => e.tapestryKey === sRec.props.tapestryKey) || null;
+    assert(gEntry && Array.isArray(gEntry.sets) && gEntry.sets.length > 0,
+      `LR10 seeded graph (${mode}): record appears in graph listing with sets; got ${show(gEntry)}`);
+    const graphSet = gEntry.sets[0];
+    const gRmAns = runOn(seededWordFile, [
+      rm('grm', sRec.props.tapestryKey, graphH.props.tapestryKey, graphSet.tapestryKey),
+      rm('grm2', sRec.props.tapestryKey, graphH.props.tapestryKey),
+    ], { mode });
+    const gRmCode = codeOf(gRmAns.req('grm'));
+    const gRmNoSetCode = codeOf(gRmAns.req('grm2'));
+    assert(gRmCode === 'last-concept' && gRmNoSetCode === 'last-concept',
+      `LR10 seeded graph (${mode}): remove-from-concept answers last-concept; with set=${said(gRmAns.req('grm'))}, without set=${said(gRmAns.req('grm2'))}`);
+    assert(graphSet.removeRefused === gRmCode,
+      `LR10 seeded graph (${mode}): list-elements removeRefused (${show(graphSet.removeRefused)}) must match remove-from-concept (${show(gRmCode)})`);
+
+    // 2. Hand-placed in `property`: list-elements moveRefused matches move-element (safety on and off).
+    const ap = runOn(seededPropFile, [
+      le('plist', { concept: propH.props.tapestryKey, pov: 'everyone', limit: 200, sets: true }),
+      mv('pmv', sRec.props.tapestryKey, propSup.props.tapestryKey, propSetKey),
+      rm('prm', sRec.props.tapestryKey, propH.props.tapestryKey, propSup.props.tapestryKey),
+    ], { mode });
+    const pd = ok(ap, 'plist');
+    const pEl = pd.elements.find((e) => e.tapestryKey === sRec.props.tapestryKey);
+    const pRow = pEl && (pEl.sets || []).find((x) => x.tapestryKey === propSup.props.tapestryKey);
+    const pmvCode = codeOf(ap.req('pmv'));
+    const prmCode = codeOf(ap.req('prm'));
+    assert(pmvCode === want, `LR10 property (${mode}): move-element answers ${want}; got ${said(ap.req('pmv'))}`);
+    assert(pRow && pRow.moveRefused === pmvCode,
+      `LR10 property (${mode}): list-elements moveRefused (${show(pRow && pRow.moveRefused)}) must match move-element (${show(pmvCode)})`);
+    assert(pRow && pRow.removeRefused === prmCode,
+      `LR10 property (${mode}): list-elements removeRefused (${show(pRow && pRow.removeRefused)}) must match remove-from-concept (${show(prmCode)})`);
+  }
+
+  // 3. Sweep every concept with a superset in the seeded graph: placing the record in it, compare list-elements
+  // removeRefused with dry-run remove-from-concept (with and without set), safety on and off.
+  const conceptPairs = sweptConcepts(seededSt);
+  assert(conceptPairs.length >= 20, `LR10 sweep: expected >=20 non-made-elsewhere concepts with supersets in seeded graph; got ${conceptPairs.length}`);
+  const sweepDir = tmp('lr10-seeded-sweep-');
+  const stAll = JSON.parse(JSON.stringify(seededSt));
+  const recAll = stAll.nodes.find((n) => n.props && n.props.tapestryKey === sRec.props.tapestryKey);
+  const requests = [];
+  const meta = [];
+  for (const { ch, sup } of conceptPairs) {
+    const supAll = stAll.nodes.find((n) => n.props && n.props.tapestryKey === sup.props.tapestryKey);
+    const already = stAll.rels.some((r) => r.type === 'HAS_ELEMENT' && r.from === supAll.eid && r.to === recAll.eid);
+    if (!already) stAll.rels.push({ eid: stAll.nextEid++, type: 'HAS_ELEMENT', from: supAll.eid, to: recAll.eid, props: {} });
+    const idPrefix = ch.props.tapestryKey;
+    requests.push(
+      le(`list-${idPrefix}`, { concept: ch.props.tapestryKey, pov: 'everyone', limit: 200, sets: true }),
+      rm(`rm-set-${idPrefix}`, sRec.props.tapestryKey, ch.props.tapestryKey, sup.props.tapestryKey),
+      rm(`rm-noset-${idPrefix}`, sRec.props.tapestryKey, ch.props.tapestryKey),
+    );
+    meta.push({ ch, sup, idPrefix });
+  }
+  const allFile = path.join(sweepDir, 'all-concepts.json');
+  G.writeState(allFile, stAll);
+  for (const mode of ['on', 'off']) {
+    const envFile = path.join(sweepDir, `settings-${mode}.json`);
+    fs.writeFileSync(envFile, JSON.stringify({ adminPubkeys: [S.ADMIN], firmwareSafety: { on: mode === 'on' } }));
+    const a = S.answered(S.runHarness({
+      timeoutMs: 180000,
+      firmwareList: MG.firmwareListOf(seededSt),
+      scenarios: [{ graphFake: { stateFile: allFile }, requests }],
+    }, {
+      dir: sweepDir,
+      env: { ...S.childEnv(sweepDir), TAPESTRY_SETTINGS_PATH: envFile },
+    }));
+    const mismatches = [];
+    for (const { ch, sup, idPrefix } of meta) {
+      const d = ok(a, `list-${idPrefix}`);
+      const el = d.elements.find((e) => e.tapestryKey === sRec.props.tapestryKey);
+      const row = el && (el.sets || []).find((x) => x.tapestryKey === sup.props.tapestryKey);
+      if (!row) { mismatches.push(`${ch.props.uuid}: record missing from listing`); continue; }
+      const rmSetCode = codeOf(a.req(`rm-set-${idPrefix}`));
+      const rmNoSetCode = codeOf(a.req(`rm-noset-${idPrefix}`));
+      if (row.removeRefused !== rmSetCode || row.removeRefused !== rmNoSetCode) {
+        mismatches.push(`${ch.props.uuid} (${mode}): predicted=${show(row.removeRefused)} rmSet=${show(rmSetCode)} rmNoSet=${show(rmNoSetCode)}`);
+      }
+    }
+    assert(mismatches.length === 0, `LR10 sweep (${mode}, ${conceptPairs.length} concepts) mismatches:\n${mismatches.join('\n')}`);
+  }
+});
+
+/* ───────────────────────── LR11 ───────────────────────── */
+
+/** The listing's row for a node and a set, read page by page: the set's { removeRefused, moveRefused }, or null. */
+function listedRow(file, params, node, set, mode) {
+  let cursor = null;
+  for (let page = 0; page < 10; page += 1) {
+    const d = ok(runOn(file, [le('list', { ...params, pov: 'everyone', limit: 200, sets: true, ...(cursor ? { cursor } : {}) })], { mode }), 'list');
+    const el = d.elements.find((e) => e.tapestryKey === node);
+    if (el) return (el.sets || []).find((x) => x.tapestryKey === set) || null;
+    cursor = d.cursor || null;
+    if (!cursor) break;
+  }
+  return null;
+}
+
+test('LR11: in the seeded graph, the listing of graph\'s superset by set gives the installed-firmware record the removeRefused graph\'s own listing gives, last-concept, as remove-from-concept answers for graph; with safety on and off', async () => {
+  const G = require(path.join(ROOT, 'test/helpers/graphFake.js'));
+  const F = require(path.join(ROOT, 'test/helpers/seedFirmwareFixtures.js'));
+  const st = F.seededState();
+  const at = (uuid) => { const n = nodeAt(st, uuid); assert(n && n.props.tapestryKey, `setup: the seeded graph holds ${uuid}`); return n.props.tapestryKey; };
+  const record = at(`39999:${S.TA}:installed-firmware`);
+  const graph = at(`39998:${S.TA}:graph`);
+  const word = at(`39998:${S.TA}:word`);
+  const superset = at(`39999:${S.TA}:graph-superset`);
+  const seededFile = path.join(tmp('lr11-seeded-'), 'graph.json');
+  G.writeState(seededFile, st);
+
+  // Beside the record, on a copy: an element of graph that isn't firmware's.
+  const besideSt = JSON.parse(JSON.stringify(st));
+  const plain = { eid: besideSt.nextEid++, labels: ['NostrEvent', 'ListItem', 'TapestryNode'], props: { tapestryKey: crypto.randomUUID(), uuid: `39999:${S.TA}:a-plain-graph`, name: 'a plain graph' } };
+  besideSt.nodes.push(plain);
+  besideSt.rels.push({ eid: besideSt.nextEid++, type: 'HAS_ELEMENT', from: nodeAt(besideSt, `39999:${S.TA}:graph-superset`).eid, to: plain.eid, props: {} });
+  const besideFile = path.join(tmp('lr11-beside-'), 'graph.json');
+  G.writeState(besideFile, besideSt);
+
+  const problems = [];
+  for (const [mode, own] of [['on', 'firmware-membership'], ['off', 'firmware-record']]) {
+    for (const [what, file, node, fromWord] of [['the record', seededFile, record, own], ['a plain element', besideFile, plain.props.tapestryKey, 'reserved-key']]) {
+      const a = runOn(file, [rm('graph', node, graph, superset), rm('word', node, word, superset)], { mode });
+      const row = {
+        writeForGraph: codeOf(a.req('graph')),
+        writeForWord: codeOf(a.req('word')),
+        graphListing: (listedRow(file, { concept: graph }, node, superset, mode) || {}).removeRefused,
+        wordListing: (listedRow(file, { concept: word }, node, superset, mode) || {}).removeRefused,
+        setListing: (listedRow(file, { set: superset }, node, superset, mode) || {}).removeRefused,
+      };
+      const want = { writeForGraph: 'last-concept', writeForWord: fromWord, graphListing: 'last-concept', wordListing: fromWord, setListing: 'last-concept' };
+      if (!same(row, want)) problems.push(`safety ${mode}, ${what}: want ${show(want)}; got ${show(row)}`);
+    }
+  }
+  assert(!problems.length, `LR11:\n${problems.join('\n')}`);
+});
+
+/* ───────────────────────── LR12 ───────────────────────── */
+
+test('LR12: with the installed-firmware record in one concept only, each concept in turn, its listing and its superset\'s say last-concept, as remove-from-concept answers with and without set; with safety on and off', async () => {
+  const G = require(path.join(ROOT, 'test/helpers/graphFake.js'));
+  const F = require(path.join(ROOT, 'test/helpers/seedFirmwareFixtures.js'));
+  const base = F.seededState();
+  const firmwareList = MG.firmwareListOf(base);
+  const record = nodeAt(base, `39999:${S.TA}:installed-firmware`);
+  assert(record && record.props.tapestryKey, 'setup: the seeded graph holds the record');
+  const node = record.props.tapestryKey;
+  const pairs = sweptConcepts(base);
+  assert(pairs.length >= 20, `setup: 20 concepts or more to place the record in; got ${pairs.length}`);
+  // The switch is set before each request, so one run per concept reads both ways.
+  const FLIP = path.join(ROOT, 'test/helpers/firmwareSafetyFlip.js');
+  const problems = [];
+  for (const { ch, sup } of pairs) {
+    const st = JSON.parse(JSON.stringify(base));
+    st.rels = st.rels.filter((r) => !(r.type === 'HAS_ELEMENT' && r.to === record.eid));
+    st.rels.push({ eid: st.nextEid++, type: 'HAS_ELEMENT', from: sup.eid, to: record.eid, props: {} });
+    const dir = tmp('lr12-one-concept-');
+    const file = path.join(dir, 'graph.json');
+    G.writeState(file, st);
+    const concept = ch.props.tapestryKey;
+    const set = sup.props.tapestryKey;
+    const requests = ['on', 'off'].flatMap((mode) => [
+      le(`concept-${mode}`, { concept, pov: 'everyone', limit: 200, sets: true }),
+      le(`set-${mode}`, { set, pov: 'everyone', limit: 200, sets: true }),
+      rm(`rm-set-${mode}`, node, concept, set),
+      rm(`rm-${mode}`, node, concept),
+    ].map((r) => ({ ...r, headers: { 'X-Test-Firmware-Safety': mode } })));
+    const env = { ...S.childEnv(dir), TAPESTRY_SETTINGS_PATH: settingsFile('on') };
+    const a = S.answered(S.runHarness({ firmwareList, preload: [FLIP], scenarios: [{ graphFake: { stateFile: file }, requests }] }, { dir, env }));
+    for (const mode of ['on', 'off']) {
+      const listed = (id) => {
+        const el = ok(a, id).elements.find((e) => e.tapestryKey === node);
+        const row = el && (el.sets || []).find((x) => x.tapestryKey === set);
+        return row ? row.removeRefused : ABSENT;
+      };
+      const got = [listed(`concept-${mode}`), listed(`set-${mode}`), codeOf(a.req(`rm-set-${mode}`)), codeOf(a.req(`rm-${mode}`))];
+      if (!got.every((c) => c === 'last-concept')) problems.push(`${ch.props.uuid}, safety ${mode}: concept's listing, set's listing, take-out with set, without: ${show(got)}`);
+    }
+  }
+  assert(!problems.length, `LR12, of ${pairs.length} concepts:\n${problems.join('\n')}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

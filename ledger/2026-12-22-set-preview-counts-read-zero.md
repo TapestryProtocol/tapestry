@@ -12,3 +12,5 @@ Seen in the branch's build with a stand-in answering the reads: a set of two ele
 itself, so its own previews are right.
 
 **Fix shape, not decided:** the panel reads `elements`, and takes the count of sets inside from the rows the page already holds.
+
+**Picked up** 2026-12-23 by story `tapestry-explorer-finish` #5, in that shape. The same finding stands in `engineering-team/stories/_intake.md` (2026-12-15), seen there on a test instance. This row closes with the look at staging.

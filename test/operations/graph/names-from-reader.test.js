@@ -307,16 +307,18 @@ let QUIET = null;
 const quiet = () => { if (!QUIET) QUIET = walkRun(); return QUIET; };
 
 test('GN7 [AC4]: with firmwareLoad through-graph, F1 and F2 run through the graph before the walk\'s first statement, once a run; refused walks run nothing', () => {
-  const [F1, F2, F3] = readerStatements();
+  const [F2, F1, F3] = readerStatements();
   const { a, log } = through();
   assert(a.req('missing').status === 400 && a.req('missing').body.code === 'missing-input', `a walk with no from is refused missing-input; got ${a.req('missing').status} ${show(a.req('missing').body)}`);
   assert(a.req('invalid').status === 400 && a.req('invalid').body.code === 'invalid-input', `a walk with depth abc is refused invalid-input; got ${a.req('invalid').status} ${show(a.req('invalid').body)}`);
   assert(a.req('walk').status === 200 && a.req('again').status === 200, `both walks answer 200; got ${a.req('walk').status} and ${a.req('again').status}`);
   const all = reads(log);
   assert(all.length > 3, `the walks ran statements; got ${show(all)}`);
-  assert(all[0].query === F1 && all[1].query === F2 && all[2].query === F3, `the log's first three statements are the reader's F1, F2 and F3 (the refused walks ran none before them); got ${show(all.slice(0, 3).map((e) => e.query))}`);
+  assert(all[0].query === F2 && all[1].query === F1 && all[2].query === F3, `the log's first three statements are the reader's F2, F1 and F3 (the refused walks ran none before them); got ${show(all.slice(0, 3).map((e) => e.query))}`);
   const loads = all.filter((e) => e.query === F1 || e.query === F2 || e.query === F3);
   assert(loads.length === 3, `the second walk adds none; got ${loads.length} of them`);
+  const stamps = all.filter((e) => /^MATCH \(n:NostrEvent\|TapestryNode \{uuid: \$uuid\}\)-\[:\w+\]->\(:NostrEventTag \{type: 'json'\}\) RETURN n\.installed AS installed$/.test(e.query));
+  assert(stamps.length === 1, `the second walk reads the installed-firmware list's stamp, once (ADR 0080, Amendment 1); got ${stamps.length}`);
 });
 
 test('GN7a [AC4; review round 1, finding 1]: the two refused walks in a run of their own, with firmwareLoad through-graph: no load and no statement', () => {
@@ -333,7 +335,7 @@ test('GN8 [AC4, AC5]: with the harness\'s own load, the log holds neither F1 nor
   const all = reads(q.log);
   assert(all.length > 0 && !all.some((e) => e.query === F1 || e.query === F2), `the log holds the walk's statements and not the load's; got ${show(all.map((e) => e.query.slice(0, 80)))}`);
   assert(JSON.stringify(q.a.req('walk').body) === JSON.stringify(t.a.req('walk').body), `the walk answers the same either way; got ${show(q.a.req('walk').body).slice(0, 300)} and ${show(t.a.req('walk').body).slice(0, 300)}`);
-  assert(q.reader && q.reader.ensureCalls >= 1 && q.reader.quietReads === 3, `the harness's load ran, its three reads kept out of the log; got ${show(q.reader)}`);
+  assert(q.reader && q.reader.ensureCalls >= 1 && q.reader.quietReads === 4, `the harness's load ran, its three reads and the second walk's one of the list's stamp kept out of the log; got ${show(q.reader)}`);
   const f = walkRun({ failing: true });
   const w = f.a.req('walk');
   assert(w.status === 500 && w.body.code === 'failed' && /graph walk failed/.test(w.body.error) && /unreachable/.test(w.body.error), `the walk fails at its own first read, its own 500; got ${w.status} ${show(w.body)}`);

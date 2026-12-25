@@ -188,14 +188,18 @@ function firmwareNodeAddresses() {
 function isFirmwareNode(address) {
   return require('../../../lib/installedFirmware').isFirmwareNode(address);
 }
+/** Is this address the installed-firmware record? The reader's isInstalledRecord. */
+function isInstalledRecord(address) {
+  return require('../../../lib/installedFirmware').isInstalledRecord(address);
+}
 /** Kept for its callers: the list names the node firmware installed for a set link, so isFirmwareNode marks it. */
 function isFirmwareSetLink() {
   return false;
 }
-/** Is this node firmware's own: a firmware concept's header, or a node the reader says firmware made? */
+/** Is this node firmware's own: a firmware concept's header, a node the reader says firmware made, or the installed-firmware record? */
 function isFirmwareOwn(node) {
   const { address } = isObject(node) ? node : {};
-  return isFirmware(address) || isFirmwareNode(address);
+  return isFirmware(address) || isFirmwareNode(address) || isInstalledRecord(address);
 }
 /**
  * The node at `address`, when the installed-firmware list says firmware installed it for one of its set links → the
@@ -1289,7 +1293,7 @@ module.exports = {
   BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, NO_ASSISTANT_KEY, NO_FREE_ADDRESS, UNKNOWN_CONCEPT, NOT_OWN_CONCEPT, FIRMWARE_CONCEPT, NAME_KEYED, NOTHING_TO_CHANGE,
   KEY_IN_USE, RENAME_KEY_IN_USE, FIRMWARE_SLUG,
   CONCEPT, SIMILAR, NAMES,
-  rel, assistant, atomConcepts, holdsNoWords, firmwareUuid, isFirmware, wordSuperset, owedWordLink, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, firmwareSetLinkOf, LETTER_TAGS, MAX_RECORD, cleanInputs,
+  rel, assistant, atomConcepts, holdsNoWords, firmwareUuid, isFirmware, wordSuperset, owedWordLink, firmwareNodeAddresses, isFirmwareNode, isInstalledRecord, isFirmwareSetLink, isFirmwareOwn, firmwareSetLinkOf, LETTER_TAGS, MAX_RECORD, cleanInputs,
   ROUTE_REQUIRES, NEW_CONCEPT_REQUIRES, conceptNodes, readJson, derivedOf, followsOf, headerOf, ownConcepts, standingAt, repeatOf, keyHolder, holderOf, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
   supersetsOf, addressesOf, freeD, lock, renameRows, diffPaths,
   FIRMWARE_HEADER_LABELS, headersAt,
