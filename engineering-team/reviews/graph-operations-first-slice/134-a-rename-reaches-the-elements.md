@@ -2,7 +2,7 @@
 
 **Reviewer:** three Claude agents acting as Reviewers, one a round. None wrote any of the diff. Each was given the diff and the documents, not the builder's conclusions.
 **Date:** 2026-12-25
-**Diff:** `git diff c38a05d70..HEAD` on `fix/rename-reaches-elements`: the story, design, test plan and failing tests (`956d9a6de`), the code (`cb2a14500`), the first round's fixes (`51931e372`), the second round's (`ddbd1bbba`). `c38a05d70` was staging's tip. The rounds read the same commits before they were put on that tip.
+**Diff:** the eight commits of `fix/rename-reaches-elements` titled "Story 134". The branch was put on staging's tip again after each round, so a commit named below by its hash is the one the round or the run read, not the one in the branch's history now.
 **Written down by:** the builder, from the reviewers' reports, with what was done about each finding.
 
 ## Quality gates
@@ -48,7 +48,9 @@ After the branch was put on staging's tip `0fd5d0b8f`, which had taken eight mor
 
 The merge with the refresh was found sound: the shared judge is passed on, and skipping can't leave an element behind. Nobody but the builder has read the two fixes of this round.
 
-After the fixes, on `e42262dc6`: the new suite (33 passed) and the 47 other suites that name `update-concept` or the refresh, or cover the writes beside them, all passed. The full run above was on the code before staging's eight pull requests, and hasn't been repeated since. Nor have the times been measured again: the fixes add one read of the concept headers' addresses to a rename.
+After the fixes, on `e42262dc6`: the new suite (33 passed) and the 47 other suites that name `update-concept` or the refresh, or cover the writes beside them, all passed. The times have not been measured again: the fixes add one read of the concept headers' addresses to a rename.
+
+**The full run, repeated** on `1bb442a15`, the branch on staging's tip `2e99a15c7` (the Create Atoms button in it), read with `npm run gate:status`: run `20261225T170319Z-22242-8f1d`, which passed: 825 of 825 suites, 14,933 tests passed, none failed, 674 skipped. Two more pull requests (565 and 634) merged into staging during that run; on top of them the new suite and the 48 others chosen the same way were run again, and all passed.
 
 ## Time, on a real Neo4j
 
