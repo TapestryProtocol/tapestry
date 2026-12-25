@@ -674,6 +674,7 @@ const READERS = [
   'src/api/concept/bDisposition.js',
   'src/api/concept/selfDeclare.js',
   'src/api/neo4j/queryPost.js',
+  'src/api/neo4j/wipe.js',
   'src/api/normalize/index.js',
   'src/api/normalize/nodes.js',
   'src/api/normalize/relationships.js',
