@@ -15,6 +15,7 @@
  *   SF3  an element the tapestry doesn't list belongs to no tapestry: the next version that changes it is refused; a
  *        version that lists it is taken, and the one after changes it
  *   SF4  changing a node of firmware's is refused, in the first version and in the next
+ *   SF5  two tapestries under one firmware concept: each is taken with the other here, and so is its next version
  */
 
 const path = require('path');
@@ -150,6 +151,27 @@ test('SF4: a file that changes firmware\'s own node is refused in its first vers
   for (const [label, state] of [['first version', c.seeded], ['next version', taken.state]]) {
     const { body } = step(state, `firmware changed: ${label}`, changing, 409);
     assert(body.clashes.length === 1 && body.clashes[0].address === c.firmwareDog && body.clashes[0].firmware === true && /part of the installed firmware/.test(body.error), `${label}: names firmware's dog; got ${show(body)}`);
+  }
+});
+
+test('SF5: two tapestries with elements under one firmware concept are each taken with the other here, hold only their own, and each one\'s next version is taken', async () => {
+  const c = await setup();
+  const file = path.join(S.tmp('pound-'), 'graph.json');
+  CG.writeState(file, I.copy(c.seeded));
+  const r = O.runOnSeeded({ state: CG.readState(file), label: 'pound', requests: [X.op('spot', 'create-element', { concept: I.nodeAt(c.seeded, DOG.header).props.tapestryKey, name: 'Spot', fields: {} })] });
+  const spot = O.answered(r, 'spot').element;
+  const state = r.state();
+  const pound = O.addLocalTapestry(state, S.TA, { dTag: 'tapestry-pound', name: 'Pound', nodes: [{ slug: spot.slug, uuid: spot.address, name: spot.name }], imports: [{ slug: 'dog-concept-graph', uuid: DOG.graph }] });
+  const { doc: poundDoc } = O.exportFromSeeded(state, pound.key, 'pound-export');
+  const spotAt = poundDoc.nodes.find((n) => n.properties.name === 'Spot').address;
+  const next = { Kennel: nextVersion(c, c.doc), Pound: O.renameDocNode(poundDoc, spotAt, 'Spot the Second').doc };
+  for (const [first, a, second, b] of [['Kennel', c.doc, 'Pound', poundDoc], ['Pound', poundDoc, 'Kennel', c.doc]]) {
+    let now = step(c.seeded, `${first} first: ${first}`, a, 200).state;
+    for (const [what, doc] of [[second, b], [`${first}'s next version`, next[first]], [`${second}'s next version`, next[second]]]) {
+      const taken = step(now, `${first} first: ${what}`, doc, 200);
+      assert(show(calls(taken.data)) === show(NONE), `${first} first, ${what}: names nothing handed over or taken over; got ${show(calls(taken.data))}`);
+      now = taken.state;
+    }
   }
 });
 
