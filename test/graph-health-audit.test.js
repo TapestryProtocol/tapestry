@@ -19,7 +19,8 @@
  *   JU2  [AC1, AC5] the summary, the choices and the concepts with none stand above the table
  *   JU3  [AC2, AC3] the five columns, and what a row of each kind reads
  *   JU4  [AC4] two JSON Schemas: "1 of 2" and "More than one" beside the name on both rows
- *   JU5  [AC5] a choice shows its rows alone; the counts stay the whole graph's
+ *   JU5  [AC5] a choice shows its rows alone; the counts stay the whole graph's; the count line's words are the panel's
+ *              (graph-health-overview #2, AC5)
  *   JU6  [AC6] problems first; 25 rows, Previous and Next; 50 or 100
  *   JU7  [AC6] the panel: closed at first, how many filters are on, the name, firmware or not, sort and order
  *   JU8  [AC6] a heading sorts; the address keeps the view
@@ -226,7 +227,7 @@ test('JU4 [AC4]: a concept with two JSON Schemas has two rows, "1 of 2" and "2 o
 test('JU5 [AC5]: pressing "Differ 1" shows yak alone, "More than one on a concept 2" the two rows of xerus, "Match 61" the 61 that match, xerus\'s first among them; the summary and every count stay the whole graph\'s', async () => {
   await withTab({}, async (p) => {
     const counts = choices(p).map(said);
-    for (const [words, want, total] of [['Differ 1', ['yak'], '1 of 64 JSON Schemas'], ['More than one on a concept 2', ['xerus', 'xerus'], '2 of 64 JSON Schemas'], ['Match 61', ['xerus', ...to(1, 24)], '1 to 25 of 61 that match, of 64']]) {
+    for (const [words, want, total] of [['Differ 1', ['yak'], '1 of 64 JSON Schemas'], ['More than one on a concept 2', ['xerus', 'xerus'], '2 of 64 JSON Schemas'], ['Match 61', ['xerus', ...to(1, 24)], '1 to 25 of 61 that fit the filters, of 64']]) {
       await press(p, button(p, words));
       assert(same(names(p), want), `${words}: want ${show(want)}; got ${show(names(p))}`);
       assert(button(p, words).props['aria-pressed'] === true && same(choices(p).map(said), counts) && page(p).includes('61 of 64 JSON Schemas match'), `${words}: pressed, and the counts stand`);

@@ -729,7 +729,9 @@ function exec(s, cypher, params = {}, { write = false } = {}) {
   // path reader: the one-node reader refuses OPTIONAL MATCH (story graph-operations-first-slice #9, ADR 0009 Context 9).
   const optional = /\bOPTIONAL\s+MATCH\b/i.test(bare);
   // graph search's S0 (story graph-operations-first-slice #8, ADR 0008 Decision 4): the full-text indexes the state has.
-  if (!writes && /^\s*SHOW\s+FULLTEXT\s+INDEXES\b/i.test(bare)) return { rows: showFulltextIndexes(s, q, params), counters: zero() };
+  // SHOW CONSTRAINTS too, with which graph list-node-status learns whether tapestryKeys are unique (story
+  // graph-health-overview #2).
+  if (!writes && /^\s*SHOW\s+(?:FULLTEXT\s+INDEXES|CONSTRAINTS)\b/i.test(bare)) return { rows: showFulltextIndexes(s, q, params), counters: zero() };
   // Its S1 opens with a CALL, which only the path reader runs, whether or not a relationship follows.
   const calls = /^\s*CALL\b/i.test(bare);
   // A read's UNWIND (story graph-operations-first-slice #19, ADR 0019 Decision 7) is the path reader's too.
