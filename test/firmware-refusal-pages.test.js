@@ -83,10 +83,14 @@ test('ImportPage counts a malformed item once, as failed, and shows why', async 
 test('ImportPage lists the relationships an import skipped, with the reason', async () => {
   const { rendered, warns } = await importPageShowing({
     imported: 1,
-    skippedRelationships: [{ slug: 'ord', reason: 'The relationship type must be text.' }],
+    skippedRelationships: [
+      { slug: 'ord', reason: 'The relationship type must be text.' },
+      { slug: 'ord', from: 'one', to: 'three', type: 'CITES', reason: 'No node is named three.' },
+    ],
     results: [{ slug: 'ord', status: 'imported', kind: 39999 }],
   });
-  assert(rendered.includes('1 relationship skipped') && rendered.includes('The relationship type must be text.'), `counted and explained; got: ${rendered.slice(-700)}`);
+  assert(rendered.includes('2 relationships skipped') && rendered.includes('The relationship type must be text.')
+    && rendered.includes('one → three (CITES)') && rendered.includes('No node is named three.'), `counted, named and explained; got: ${rendered.slice(-700)}`);
   assert(warns, 'banner must use health-warn when a relationship is skipped');
 });
 

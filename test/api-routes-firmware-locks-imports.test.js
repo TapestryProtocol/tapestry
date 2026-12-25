@@ -16,6 +16,7 @@
  *   IM8  An item whose lock check can't be made is failed and not written, and the zip's other items go in.
  *   IM9  set-b-tag, the zip import and event-update give one answer for one link.
  *   IM10 set-b-tag checks every tag of the event it would sign, and still takes a tag out.
+ *   IM11 The answer lists every relationship of a zip that was left out, with its reason.
  */
 
 const F = require('./helpers/importLockChild');
@@ -431,6 +432,53 @@ test('IM10: set-b-tag checks every tag of the event it would sign, and still tak
       else assert(r.status === 200 && r.signed === 1 && r.published === 1, `goes in: ${what}`);
     }
   }
+});
+
+// ── What a zip's import leaves out ───────────────────────────────────────────────────────────────────────────────
+
+test('IM11: the answer lists every relationship of a zip that was left out, with its reason, and the ones after it are made', () => {
+  const good = { nodeFrom: { slug: 'one' }, nodeTo: { slug: 'two' }, relationshipType: { slug: 'CITES' } };
+  const rel = (from, to, type) => ({ nodeFrom: { slug: from }, nodeTo: { slug: to }, relationshipType: { slug: type } });
+  const nodes = [...pair(U.ordOne, U.ordTwo), { slug: 'gone', uuid: at(39999, 'not-here') }];
+  const withRels = (name, relationships, more = {}, graph = {}) => {
+    const c = graphZip(name, nodes, [], more);
+    c.items[0].word.graph = { nodes, relationships, ...graph };
+    return c;
+  };
+  /** [name, the relationship left out, the from, to and type its entry gives, more] */
+  const LEFT_OUT = [
+    ['a slug graph.nodes doesn\'t give', rel('one', 'three', 'CITES'), ['one', 'three', 'CITES']],
+    ['a type that isn\'t a type\'s name', rel('one', 'two', 'cites it'), ['one', 'two', 'cites it']],
+    ['no type', { nodeFrom: { slug: 'one' }, nodeTo: { slug: 'two' } }, ['one', 'two', undefined]],
+    ['no end', { nodeFrom: { slug: 'one' }, relationshipType: { slug: 'CITES' } }, ['one', undefined, 'CITES']],
+    ['an empty entry', null, [undefined, undefined, undefined]],
+    ['an end the graph doesn\'t hold', rel('one', 'gone', 'CITES'), ['one', 'gone', 'CITES']],
+    ['a write the graph doesn\'t answer', rel('one', 'two', 'QUOTES'), ['one', 'two', 'QUOTES'], { linkWriteFails: 'QUOTES' }],
+  ];
+  const got = F.runCases([
+    ...LEFT_OUT.map(([name, bad, , more]) => withRels(name, [bad, good], more)),
+    withRels('an empty node entry', [good], {}, { nodes: [null, ...nodes] }),
+    withRels('nodes not a list', [good], {}, { nodes: 5 }),
+    withRels('relationships not a list', 5),
+    withRels('a check the graph doesn\'t answer', [good, rel('two', 'one', 'CITES')], { readFailsNaming: U.ordTwo }),
+    (() => { const c = withRels('a word that isn\'t a graph', [good, good]); c.items[0].word.word.wordTypes = ['word']; return c; })(),
+    { ...zip('a membership the graph doesn\'t answer', event('ord-new')), linkWriteFails: 'HAS_ELEMENT' },
+    { ...zip('concepts the graph doesn\'t answer', event('ord-new')), conceptReadFails: true },
+  ], { safetyOn: true });
+  const entries = (name) => got[name].body.skippedRelationships || [];
+  const wrong = [];
+  const check = (name, ok) => { if (!ok) wrong.push(`${name}: ${show({ status: got[name].status, made: got[name].body.graphRelsCreated, skipped: entries(name) }).slice(0, 500)}`); };
+  for (const [name, , [from, to, type]] of LEFT_OUT) {
+    const list = entries(name);
+    check(name, got[name].body.graphRelsCreated === 1 && list.length === 1 && list[0].slug === 'graph-item' && list[0].reason && list[0].from === from && list[0].to === to && list[0].type === type);
+  }
+  check('an empty node entry', got['an empty node entry'].body.graphRelsCreated === 1);
+  check('nodes not a list', got['nodes not a list'].body.graphRelsCreated === 0 && entries('nodes not a list').length === 1);
+  check('relationships not a list', entries('relationships not a list').length === 1);
+  check('a check the graph doesn\'t answer', got['a check the graph doesn\'t answer'].body.graphRelsCreated === 0 && entries('a check the graph doesn\'t answer').length === 2);
+  check('a word that isn\'t a graph', got['a word that isn\'t a graph'].body.graphRelsCreated === 0 && entries('a word that isn\'t a graph').length === 2);
+  for (const name of ['a membership the graph doesn\'t answer', 'concepts the graph doesn\'t answer']) check(name, entries(name).length === 1 && entries(name)[0].type === 'HAS_ELEMENT' && entries(name)[0].reason);
+  assert(wrong.length === 0, `${wrong.length} left out without a word, or the good one not made:\n          ${wrong.join('\n          ')}`);
 });
 
 async function run() {

@@ -514,7 +514,9 @@ export default function ImportPage() {
                 {skippedRels.length > 0 && (
                   <ul style={{ marginTop: '0.75rem', color: 'var(--text-muted)', fontSize: '0.9em' }}>
                     {skippedRels.map((r, idx) => (
-                      <li key={`${r.slug}-${idx}`}><strong>{r.slug}</strong>: {r.reason}</li>
+                      <li key={`${r.slug}-${idx}`}>
+                        <strong>{r.slug}</strong>: {(r.from || r.to) && `${r.from || '?'} → ${r.to || '?'} (${r.type || 'no type'}): `}{r.reason}
+                      </li>
                     ))}
                   </ul>
                 )}
