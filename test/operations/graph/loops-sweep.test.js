@@ -289,7 +289,7 @@ const CALLS = () => {
     post('sw18', 'unlink-set', { set: k['Tri A'], parent: k['Tri C'] }),
     post('sw10b', 'create-element', { concept: k.cat, name: 'Kat', fields: { friend: 'Coral' } }),
     // Story graph-operations-first-slice #134: a rename walks the concept's class thread for its elements.
-    post('sw48', 'update-concept', { concept: k.cat, name: 'feline' }),
+    post('sw49', 'update-concept', { concept: k.cat, name: 'feline' }),
   ];
 };
 
@@ -713,8 +713,8 @@ test('SW26 [AC12]: create-set under Ring B, a set on a loop: created, and cat\'s
   assert(same((d.threads || []).map((t) => nameOf(t.concept)), ['cat']), `cat's thread reaches it, once; got ${show(d.threads)}`);
 });
 
-test('SW48 [AC12; story 134]: update-concept of cat to feline: its elements in sets on the loops follow, each written once', () => {
-  const d = ok('sw48');
+test('SW49 [AC12; story 134]: update-concept of cat to feline: its elements in sets on the loops follow, each written once', () => {
+  const d = ok('sw49');
   const { nodes } = d.change.changes.find((c) => c.change === 'elements-renamed') || { nodes: [] };
   assert(d.outcome === 'updated' && d.elementsRenamed === nodes.length && new Set(nodes).size === nodes.length, `each once; got ${show([d.outcome, d.elementsRenamed, nodes])}`);
   const kit = ok('sw10').element.tapestryKey;

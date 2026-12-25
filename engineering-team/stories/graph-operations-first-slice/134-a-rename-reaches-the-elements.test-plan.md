@@ -43,7 +43,7 @@ One new suite, **RE**: `test/operations/graph/rename-reaches-elements.test.js`, 
 | Test | Change |
 |---|---|
 | `firmware-edits` FE17, FE18 | `elements-renamed` joins the list of change kinds they read |
-| `loops-sweep` SW24 | `update-concept` joins the list of operations that walk a class thread, with a rename over the loops (SW48, new). Found by the review: SW24 fails for any new walk until it is listed. Not in the approved plan; reported to the owner with the build |
+| `loops-sweep` SW24 | `update-concept` joins the list of operations that walk a class thread, with a rename over the loops (SW49, new). Found by the review: SW24 fails for any new walk until it is listed. Not in the approved plan; reported to the owner with the build |
 
 Any further change to an existing test comes to the owner with its reason, not silently.
 

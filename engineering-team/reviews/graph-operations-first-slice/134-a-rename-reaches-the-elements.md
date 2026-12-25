@@ -15,7 +15,7 @@
 
 | # | Severity | Finding | What was done |
 |---|---|---|---|
-| 1 | Must fix | `loops-sweep` SW24 failed: `update-concept` now walks a class thread and wasn't on the sweep's list | Listed, with a rename over the loops (SW48). An existing suite that changes and that the approved plan didn't name: reported to the owner |
+| 1 | Must fix | `loops-sweep` SW24 failed: `update-concept` now walks a class thread and wasn't on the sweep's list | Listed, with a rename over the loops (SW49). An existing suite that changes and that the approved plan didn't name: reported to the owner |
 | 2 | Must fix | One of firmware's own nodes, added to an own concept, could be renamed with it while firmware safety is on (Neo4j) | It stays, as `update-node` refuses it (RE24; run again on Neo4j) |
 | 3 | Must fix | An element made in a concept that took this one's old name and slug, then shared with this one, was renamed with it (Neo4j) | Its address tells where it was made (RE23, RE29; run again on Neo4j) |
 | 4 | Should fix | A word-block field named `constructor` or `toString` was overwritten | Fixed (RE25) |
