@@ -15757,7 +15757,7 @@ test('HW21: codeless 401 and 403 over HTTP give reads sign-in-required or not-al
     config: { policy: { writes: 'phase-1', allowedWrites: new Set(['graph create-element']), disallowedInputs: {}, defaults: { enabled: false } }, writesNote: '' },
     getAuth: () => auth,
     requireAuth: true,
-    firmwareGuard: { async checkWrite() { return { allow: true }; } },
+    firmwareGuard: { async checkWrite() { return { allow: true }; }, async checkNoFirmwareInstall() { return { allow: true }; } },
     writeAudit: {
       preflight() {},
       begin() { return 'w-hw21'; },
