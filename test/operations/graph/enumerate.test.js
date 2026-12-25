@@ -9,7 +9,7 @@
  *
  * Stack-free: the real catalog, over test/helpers/enumerationGraph.js's seed (it says what the graph holds), with the
  * spy on everything that signs or reads a key. The suite makes these links by hand first, as today's routes leave them:
- * partner, from project's superset (POST /api/normalize/enumerate's shape); flag, from the flagship set; twice, from
+ * partner, from project's superset (the closed POST /api/normalize/enumerate's shape); flag, from the flagship set; twice, from
  * project's superset and from the flagship set; grok bot's project, from project's superset (with its second parent,
  * the seed's); and firmware's shape, person's superset to bot's JSON schema node with a destinationPath. Then A links
  * bot's project alone, so the graph before and after it can be compared whole; B makes the other links and repeats; R
@@ -32,7 +32,7 @@
  *   EN8  a format: the piece is judged by rule 4's own compile, which checks no format (Decision 4)
  *   EN9  a firmware concept may be the source, and so may another author's
  *   EN10 the same call again: already-enumerated, change null, the allowed list and the report, nothing recorded
- *   EN11 a link today's route made from the same superset is a repeat too
+ *   EN11 a link the closed enumerate route made from the same superset is a repeat too
  *   EN12 two enumerates of one property at once make one link
  *   EN13 a repeat that finds the tree out of line with the schema brings it in line, and records that alone
  *   EN14 the write's first statements set and clear the lock on the property's concept's header; before it, only the
@@ -392,7 +392,7 @@ test('EN10 [AC4]: the same call again is already-enumerated: change null, the al
   assert(entries(afterB).filter((e) => e.props.operation === 'graph enumerate' && (e.props.keys || []).includes(ctx.f.bot.project)).length === 1, 'one entry for the property: the repeat recorded nothing');
 });
 
-test('EN11 [AC4]: a link today\'s route made from the same superset is a repeat too: already-enumerated, change null, still one link', async () => {
+test('EN11 [AC4]: a link the closed enumerate route made from the same superset is a repeat too: already-enumerated, change null, still one link', async () => {
   const { b, ctx, afterB } = await main();
   const d = ok(b, 'partner');
   assert(d.outcome === 'already-enumerated' && d.change === null, `partner, linked by POST /api/normalize/enumerate's shape: already-enumerated, change null; got ${show({ outcome: d.outcome, change: d.change })}`);

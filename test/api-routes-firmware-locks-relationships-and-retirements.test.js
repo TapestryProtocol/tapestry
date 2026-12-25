@@ -3,14 +3,15 @@
  * Firmware safety locks on relationship, fork, reconcile, and primary-property migration routes,
  * plus 410 closure of superseded normalize and cache write routes:
  *
- * Covered (follow firmware safety switch; installed-firmware record always locked):
+ * These routes ask the firmware locks (firmware's nodes and links follow the safety switch, the installed-firmware
+ * record is always locked):
  *   - POST /api/normalize/add-relationship
  *   - POST /api/normalize/delete-relationship
  *   - POST /api/normalize/fork-node
  *   - POST /api/normalize/reconcile-primary-property
  *   - POST /api/normalize/migrate-primary-property-ztags
  *
- * Retired (answer 410 naming the replacement operation, write nothing; GET /api/tapestry-key/:key stays):
+ * These routes are closed (answer 410 naming the replacement operation, write nothing; GET /api/tapestry-key/:key answers as a read):
  *   - POST /api/normalize/enumerate        -> graph enumerate
  *   - POST /api/normalize/link-concepts    -> graph link-set
  *   - POST /api/normalize/add-subset       -> graph create-set
@@ -789,7 +790,7 @@ test('RR4: migrate-primary-property-ztags pre-checks all matching nodes before t
   assertAllowed200(runCase({ route, safetyOn: true, migrateMode: 'foreign-landing-plain' }), 'migrate two ordinary d tags on');
 });
 
-test('RR5: all six retired routes answer 410 naming their replacement operation before anything is read, signed, published or written, while GET /api/tapestry-key/:key stays open', () => {
+test('RR5: all six retired routes answer 410 naming their replacement operation before anything is read, signed, published or written, while GET /api/tapestry-key/:key answers the stored entry', () => {
   const retired = [
     { route: '/api/normalize/enumerate', body: { enumeratingConcept: 'project', property: 'body', targetConcept: 'note' }, expectRe: /graph enumerate/i },
     { route: '/api/normalize/link-concepts', body: { parent: 'project', child: 'note' }, expectRe: /graph link-set/i },
@@ -820,7 +821,7 @@ test('RR5: all six retired routes answer 410 naming their replacement operation 
     `GET /api/tapestry-key/:key must return stored LMDB entry; got ${show(getRes.res.body)}`);
 });
 
-test('RR6: routeAccess, openapi.yaml, catalog, and ADR 0006 reflect the six closed routes and five covered routes', () => {
+test('RR6: routeAccess, openapi.yaml, catalog, and ADR 0006 name the six closed routes, and ADR 0006 the five that ask the firmware locks', () => {
   const { resolveRouteAccess } = require(ROUTE_ACCESS);
   for (const p of [
     '/api/normalize/enumerate',

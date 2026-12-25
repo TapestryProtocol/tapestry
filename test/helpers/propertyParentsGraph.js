@@ -6,12 +6,12 @@
  * preparePropertyParents(label) starts from test/helpers/enumerationGraph.js's prepareEnumeration, which says what it
  * holds (the property operations' concepts, bot, project, person and grok bot with their fields from graph set-schema,
  * nostr relay (another author's), recipe (the owner's own key's), firmware word, hut, and the relationship concept).
- * Two of its properties already break the rule: grok bot's project, hung on its JSON schema node too, as today's
+ * Two of its properties already break the rule: grok bot's project, hung on its JSON schema node too, as the closed
  * enumerate route left Grok Bots' (Grok Bots' shape, the live case), and hut's door, under its primary property and
  * under roof. Then it adds by hand, one case for each kind of finding (the keys are in `x`):
  *
  *   grokProject   grok bot's project: its primary property and its own concept's schema         fixable, own
- *   grokLetter    the relationship element today's enumerate route signs for that link (nodeFrom, nodeTo,
+ *   grokLetter    the relationship element the closed enumerate route signed for that link (nodeFrom, nodeTo,
  *                 relationshipType IS_A_PROPERTY_OF), an element of the relationship concept's superset
  *   teamLead      bot's team.lead: under team (a property) and on bot's schema                   fixable, own, nested
  *   wordSpelling  firmware word's spelling: under word's primary property and on word's schema   fixable, firmware
@@ -144,7 +144,7 @@ async function preparePropertyParents(label) {
   // Never judged.
   const unhookedNode = b.lettered({ uuid: `39999:${TA}:unhooked-${hex('unhooked').slice(0, 8)}`, labels: ['ListItem', 'Property'], name: 'unhooked', tags: [['d', `unhooked-${hex('unhooked').slice(0, 8)}`], ['name', 'unhooked'], ['z', `39998:${TA}:property`]] });
 
-  // The letter today's enumerate route signs for grok bot's project's link to its schema.
+  // The letter the closed enumerate route signed for grok bot's project's link to its schema.
   const relSup = node(ctx.sup.relationship);
   const from = grokProject.props.uuid;
   const to = node(schema.grokBot).props.uuid;

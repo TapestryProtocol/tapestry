@@ -19,7 +19,7 @@
  *   G7   buildImportCypher adopts an event-less node at an event's address, in a statement of its own, before the event
  *   G8   an a or b tag's target is looked up by NostrEvent|TapestryNode before any placeholder is made at its address
  *   G9   every other MERGE of a NostrEvent by its address adopts first; importEventDirect does, when run
- *   G10  add-subset makes its set as a TapestryNode, never a NostrEvent
+ *   G10  add-subset is closed (410) and writes no node
  *   G11  every lookup of a node by address names NostrEvent|TapestryNode, or is listed as about the event, with why
  *   G12  firmware install doesn't wait for the rule or the index (they are migrate's)
  *   G13  the docs say how keys arrive now, and how to run the migrations

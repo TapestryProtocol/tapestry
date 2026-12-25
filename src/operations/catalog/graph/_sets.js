@@ -9,8 +9,8 @@
  * A class-thread link runs from a parent to a set by the class thread's propagation type. What counts as which
  * (Decision 5, refined by Amendment 3): a superset is a node labelled Superset that has an address, its uuid; a set,
  * one labelled Set and not Superset that has one; a parent, either; a concept header, a node with a Superset at the
- * end of its IS_THE_CONCEPT_FOR, which is named only to say which key to pass. These are the labels today's add-subset
- * and create-set write and check. A node with no address, such as one of the trust pipeline's card sets (labelled
+ * end of its IS_THE_CONCEPT_FOR, which is named only to say which key to pass. These are the labels graph create-set
+ * and POST /api/normalize/create-set write and check. A node with no address, such as one of the trust pipeline's card sets (labelled
  * Set), is none of them.
  *
  * Like _nodes.js and _fields.js, it opens nothing when it loads: firmware, the assistant's key and the config are
@@ -132,7 +132,7 @@ async function nodeOf(read, key) {
     name: typeof n.name === 'string' ? n.name : null,
     labels: Array.isArray(n._labels) ? [...n._labels] : [],
     pubkey: typeof n.pubkey === 'string' ? n.pubkey : null,
-    // A letter is an event: a set today's create-set signed has its event's id, one add-subset made has none (Context 5).
+    // A letter is an event: a set POST /api/normalize/create-set signed has its event's id, one made with no event has none (Context 5).
     hasLetter: n.id !== undefined && n.id !== null,
   };
 }

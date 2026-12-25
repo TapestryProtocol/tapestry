@@ -35,18 +35,18 @@
  *     peerBot    hi's, project 'Some Project Name'
  *   and crew, an empty set under bot's superset;
  *   grok bot's element grokAlpha, project 'Infinite Harness', as the hosted instance's bots hold names; and its
- *     project property also IS_A_PROPERTY_OF its JSON schema node, as today's enumerate route left Grok Bots' project,
+ *     project property also IS_A_PROPERTY_OF its JSON schema node, as the closed enumerate route left Grok Bots' project,
  *     so its tree is tangled (ledger row 2026-11-19-old-routes-hang-properties-on-schema);
  *   the NostrUser nodes: hi 0.2, lo 0.01, atCutoff 0.05, noscore (no influence), the admin 0.01 and the owner 1;
  *   bare, a concept header with no superset; twin, one with two;
- *   the relationship concept, 39998:<TA>:relationship, a header and a superset, for the letters today's route signs;
+ *   the relationship concept, 39998:<TA>:relationship, a header and a superset, for the letters the closed enumerate route signed;
  *   properties whose concepts the writes refuse: relay's motto (another author's), recipe's dish (the owner's own
  *     key's), and word's spelling, under a primary property given to word, a firmware concept;
  *   with opts.bigSource n > 0, fleet, a concept with n of the assistant's elements, for the answer's cap of 50.
  *
- * No ENUMERATES is made here: each suite makes the links it needs, with link(file, from, to, props) as today's route
- * makes one (from a superset to a property node, no properties) or as firmware install does (to a JSON schema node,
- * with a destinationPath), and letter(file, ctx, from, to) for the relationship event today's route signs for one.
+ * No ENUMERATES is made here: each suite makes the links it needs, with link(file, from, to, props) as the closed
+ * enumerate route made one (from a superset to a property node, no properties) or as firmware install does (to a JSON schema node,
+ * with a destinationPath), and letter(file, ctx, from, to) for the relationship event that route signed for one.
  *
  * → { file, dir, k, made, c, sup, set, f, pp, schema, el, uuid, peers }: k is propertyGraph's keys; made, each
  * concept graph create-concept made, by id; c, the concept headers by id (bot, project, person, grokBot, graphContext,
@@ -182,7 +182,7 @@ function firmwareProperty(s) {
   return b.property(pp, 'spelling', TA).props.tapestryKey;
 }
 
-/** The graph's ENUMERATES from `from` to `to` (by tapestryKey), as today's route makes it, or with `props`, firmware's. */
+/** The graph's ENUMERATES from `from` to `to` (by tapestryKey), as the closed enumerate route made it, or with `props`, firmware's. */
 function link(file, from, to, props = {}) {
   const s = S.readState(file);
   const a = s.nodes.find((n) => n.props.tapestryKey === from);
@@ -193,7 +193,7 @@ function link(file, from, to, props = {}) {
 }
 
 /**
- * The relationship event today's POST /api/normalize/enumerate signs for a link (src/api/normalize/index.js:4190–4203):
+ * The relationship event the closed POST /api/normalize/enumerate signed for a link:
  * 39999:<TA>:<d>, its nodeFrom, nodeTo and relationshipType tags and a z naming the relationship concept, an element of
  * that concept's superset, as a reinstall's pass 1d wires one. → its address
  */
@@ -286,7 +286,7 @@ async function prepareEnumeration(label, { bigSource = 0 } = {}) {
   const crew = b.add(['ListItem', 'Set', 'TapestryNode'], { uuid: `39999:${TA}:bot-crew`, kind: 39999, pubkey: TA, name: 'bot crew', tapestryValue: 'bot crew', created_at: 1763000000, tapestryKey: b.key() });
   b.link(node(sup.bot), 'IS_A_SUPERSET_OF', crew);
 
-  // grok bot: its element, and its project hung on its JSON schema node too, as today's enumerate route left it.
+  // grok bot: its element, and its project hung on its JSON schema node too, as the closed enumerate route left it.
   put('grokAlpha', b.element({ holder: node(sup.grokBot), ...conceptOf('grokBot'), name: 'Grok Alpha', section: { project: 'Infinite Harness' } }));
   const grokProject = propertiesOf(s, made.grokBot.conceptHeader).project;
   b.link(node(grokProject), 'IS_A_PROPERTY_OF', node(made.grokBot.nodes.jsonSchema));
@@ -360,7 +360,7 @@ async function prepareEnumeration(label, { bigSource = 0 } = {}) {
 
 /**
  * prepareEnumeration's seed with the links the element writes and the rule enumerated-value-allowed meet, each as
- * today's route makes one: project's superset to bot's project, projects, nickname and pastProjects (a list whose
+ * the closed enumerate route made one: project's superset to bot's project, projects, nickname and pastProjects (a list whose
  * items may be null; review round 1); person's superset to bot's team.lead and to person's mentor; project's superset
  * to grok bot's project, whose tree is tangled (Grok Bots' shape); and firmware's shape, person's superset to bot's JSON
  * schema node, with a destinationPath naming bot.spare.

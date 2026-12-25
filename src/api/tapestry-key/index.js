@@ -201,7 +201,7 @@ function handlePut(_req, res) {
  * becomes is still the owner's to decide (Decision 13, e).
  *
  * Both stay registered, ahead of POST /api/tapestry-key/:key, which would
- * otherwise store a request's `data` under the key "offload" or "offload-all".
+ * otherwise answer for them with its own closed message.
  * They read nothing and write nothing, whatever the body holds. The route
  * table still turns away anyone who is not the owner, an admin or direct-local.
  */

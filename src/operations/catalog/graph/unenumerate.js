@@ -10,7 +10,8 @@
  * up to its schema when they aren't in line (ADR 0018 Decision 6), and refuses what the property writes refuse. Then it
  * takes out every ENUMERATES into the property, from a superset or from anywhere else, and counts them. Nothing else
  * changes: no element changes, and the property's values are judged by its schema alone again. It names the
- * instance's own letters that still claim a link it took out, the relationship events today's route signs, which
+ * instance's own letters that still claim a link it took out, the relationship events the closed POST
+ * /api/normalize/enumerate (410) signed, which
  * nothing makes an edge from again (ADR 0022 Amendment 2, item 4); taking a letter back is export retract's, to come. A
  * property with no link answers not-enumerated. It signs nothing.
  */

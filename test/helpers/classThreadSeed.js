@@ -12,7 +12,7 @@
  *     signs them, under slugs no firmware concept has. A header is named by its slug, a superset by its own name;
  *   - a lettered set, as today's create-set signs it: NostrEvent, ListItem and Set, an id, its author's pubkey, and the
  *     tags d, name, z and s, its s naming its first parent's uuid (or `claims`, the parent its tag names);
- *   - an event-less set, as add-subset makes it: ListItem and Set, the TA's pubkey, the same would-be tags, no id;
+ *   - an event-less set: ListItem and Set, the TA's pubkey, the same would-be tags, no id;
  *   - an element: NostrEvent and ListItem, under a superset or a set by HAS_ELEMENT;
  *   - a card set, as the trust pipeline makes one per scored user (src/cns/addSetsOfMetricsCards.sh:26): Set and
  *     SetOfNostrUserWotMetricsCards, a tapestryKey and an observee_pubkey, no uuid and no name. It isn't a set of the
@@ -146,7 +146,7 @@ function builder() {
     for (const x of [from, to]) if (!nodes[x]) throw new Error(`classThreadSeed: no node is named ${x}`);
     state.rels.push({ eid: state.nextEid++, type, from: nodes[from].eid, to: nodes[to].eid, props: {} });
   }
-  /** Tag nodes, as importEventDirect and add-subset make them: (owner)-[:HAS_TAG]->(:NostrEventTag { type, value }). */
+  /** Tag nodes, as importEventDirect makes them: (owner)-[:HAS_TAG]->(:NostrEventTag { type, value }). */
   function tags(name, list) {
     const owner = nodes[name];
     list.forEach(([type, value], i) => {
@@ -164,7 +164,7 @@ function builder() {
     headers.push(header);
   }
   /**
-   * A set under each of `under`: lettered (create-set's) or event-less (add-subset's); its s tag names `claims`. `key`
+   * A set under each of `under`: lettered (create-set's) or event-less; its s tag names `claims`. `key`
    * gives it that tapestryKey in place of a random one.
    */
   function set(name, { under = [], author = TA, letter = false, claims = under[0] || null, uuid = null, displayName = name, key = null } = {}) {

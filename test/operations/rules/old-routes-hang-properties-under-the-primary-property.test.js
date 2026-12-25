@@ -1,7 +1,7 @@
 'use strict';
 /**
- * Today's POST /api/normalize/enumerate and POST /api/normalize/create-property hang a property under its concept's
- * primary property, never on its JSON schema node — run by test/operations.test.js.
+ * POST /api/normalize/create-property hangs a property under its concept's primary property, never on its JSON schema
+ * node, and POST /api/normalize/enumerate is closed (410) — run by test/operations.test.js.
  *   Story: engineering-team/stories/graph-operations-first-slice/45-property-has-one-parent.md (AC6, AC7)
  *   ADR:   engineering-team/decisions/graph-operations-first-slice/0045-property-has-one-parent.md (Decisions 11, 12)
  *   Plan:  engineering-team/stories/graph-operations-first-slice/45-property-has-one-parent.test-plan.md
@@ -16,12 +16,9 @@
  * it, with no event), robot (its schema and primary property), project (the source concept, with its superset), and
  * kiosk (a schema, no primary property).
  *
- *   OR1 [AC6] enumerate on a property under its primary property: the ENUMERATES and its event, as today, and no
- *       IS_A_PROPERTY_OF to a JSON schema node written or signed; schemaWired is false
- *   OR2 [AC6] enumerate with createProperty: the new property's address comes from grok bot's primary property, it is
- *       hung under that, never on the schema, and no relationship event is signed for that link
- *   OR3 [AC6] enumerate with createProperty on a concept with no primary property: refused, naming the concept and
- *       POST /api/normalize/skeleton, before anything is signed or written
+ *   OR1 [AC6] enumerate on a property under its primary property: 410 naming graph enumerate, and nothing written
+ *   OR2 [AC6] enumerate with createProperty: the same
+ *   OR3 [AC6] enumerate with createProperty on a concept with no primary property: the same
  *   OR4 [AC7] create-property with no parent: hung under the primary property, its address from it, never on the
  *       schema; the answer's target is the primary property
  *   OR5 [AC7] create-property with a parent: its address from that parent
@@ -32,7 +29,7 @@
  *   OR8 [AC7] create-property of a name that slugs like a property already under the parent (first-name beside
  *       first_name, which graph add-property made with no event): refused, naming the node that holds the address,
  *       before anything is signed or written, so that node's tags and JSON stay as they are
- *   OR9 [AC6] enumerate with createProperty of the same name: refused the same way
+ *   OR9 [AC6] enumerate with createProperty of the same name: 410, and nothing written
  */
 
 const fs = require('fs');
@@ -43,7 +40,7 @@ const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 
 const { ROOT, assert, show } = S;
-const { test, run } = S.makeSuite('operations: the old enumerate and create-property routes hang a property under its primary property');
+const { test, run } = S.makeSuite('operations: create-property hangs a property under its primary property, and the old enumerate route is closed');
 
 const CHILD = path.join(ROOT, 'test/helpers/saveSchemaChild.js');
 const MEMBER = 'IS_A_PROPERTY_OF';

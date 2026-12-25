@@ -275,7 +275,8 @@ async function sourceOf(read, key) {
 /**
  * Every ENUMERATES into the node keyed `property`, one for each start, by the start's tapestryKey → [{ start, uuid,
  * name, superset, set (whether the start is a superset, or a set), concept (the header of the concept it is the
- * superset of, or null) }]. Read whatever made the link: graph enumerate, today's route, or a set as its start.
+ * superset of, or null) }]. Read whatever made the link: graph enumerate, the closed POST
+ * /api/normalize/enumerate (410), or a set as its start.
  */
 async function linksInto(read, property) {
   const { ENUM, INIT } = K.rel();
