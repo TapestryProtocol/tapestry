@@ -3,67 +3,88 @@ import { Link } from 'react-router-dom';
 import { healthAuditPath } from '@tapestry/explorerAddress';
 import { overviewOf } from '@tapestry/explorerGraphHealth';
 import { auditOf } from '@tapestry/explorerJsonSchemas';
+import { statusOf } from '@tapestry/explorerNodeStatus';
 import { WORDS, fill } from '@tapestry/explorerWords';
 import FailurePanel from './FailurePanel';
 import Mark from './Mark';
 import { Bars, Status } from './Reading';
 import { FAILED, IN } from './readAll';
 import { useJsonSchemas } from './useJsonSchemas';
+import { useNodeStatus } from './useNodeStatus';
 
 /**
- * The whole graph's Health Audit sub-tab "Overview" (story graph-health-overview #1; ADR graph-health-overview/0001
- * Decision 4): a row for each of the audit's checks, on the look of a concept's own Health Audit tab, then the database
- * stats planned (HA39, HA7). overviewOf (src/lib/explorerGraphHealth.js) gives the rows.
+ * The whole graph's Health Audit sub-tab "Overview" (stories graph-health-overview #1 and #3; ADRs
+ * graph-health-overview/0001 Decision 4 and graph-health-overview/0003): one line for all the checks, a row for each, on
+ * the look of a concept's own Health Audit tab, then the database stats planned (HA39, HA7). overviewOf
+ * (src/lib/explorerGraphHealth.js) gives the line and the rows.
  *
- * One check is built, "JSON Schemas and Property Trees". Its row shows the sub-tab's own sentence and counts, and each
- * kind of problem links to its rows there. Until every page of the read is in, the row says that it reads; a failed read
- * shows the failure panel in the row. Neither shows a mark or a count, and the rest of the tab stands meanwhile. A 401 or
- * a 403 goes to the gate. It only reads, and keeps nothing.
+ * It sends what "JSON Schemas and Property Trees" and "Node Status" send, side by side, and counts as they do. A row shows
+ * its result as soon as it is in, and links each kind of row to its place in the sub-tab. Until then it says that it reads;
+ * a failed read shows the failure panel in each row that needs it. The line is a status region, "Checking…" until every
+ * check has ended. A 401 or a 403 goes to the gate. It only reads, and keeps nothing.
  */
 
-const SUBJECT = WORDS.HA36[3];
-const TABLE = healthAuditPath(null, 'json-schemas');
+const SCHEMAS = WORDS.HA36[3];
+const NODES = WORDS.HA52[3];
+const pathOf = ({ part, choice }) => `${healthAuditPath(null, part)}${choice ? `?choice=${choice}` : ''}`;
 
 function Result({ row }) {
   return (
     <>
-      {row.line && <p className="body-small">{row.line}</p>}
+      <p className="body-small">{row.line}</p>
       {row.links.length > 0 && (
         <p className="explorer-health-links body-small">
-          {row.links.map((l) => <Link key={l.words} to={l.choice ? `${TABLE}?choice=${l.choice}` : TABLE} className="explorer-link">{l.words}</Link>)}
+          {row.links.map((l) => <Link key={l.words} to={pathOf(l)} className="explorer-link">{l.words}</Link>)}
         </p>
       )}
     </>
   );
 }
 
-/** The built check's row in its three states. Its status region stands in each, so a screen reader hears a retry. */
+/** The JSON Schemas' row in its three states. Its status region stands in each, so a screen reader hears a retry. */
 function JsonSchemas({ read, row }) {
-  const reading = read.state !== IN && read.state !== FAILED;
+  const reading = row.state === 'reading';
   return (
     <>
-      <Status caption={reading ? fill(WORDS.X85[3], { name: SUBJECT }) : null} />
+      <Status caption={reading ? fill(WORDS.X85[3], { name: SCHEMAS }) : null} />
       {reading && <Bars />}
-      {read.state === FAILED && <FailurePanel title={fill(WORDS.X43, { name: SUBJECT })} onTryAgain={read.retry} />}
-      {read.state === IN && <Result row={row} />}
+      {row.state === 'failed' && <FailurePanel title={fill(WORDS.X43, { name: SCHEMAS })} onTryAgain={read.retry} />}
+      {row.state === 'in' && <Result row={row} />}
     </>
   );
 }
 
+/** A row of Node Status's. One read answers all four, so one of them alone is an alert when it fails. */
+function NodeCheck({ row, onReadAgain, onCheckAgain }) {
+  if (row.state === 'reading') return <p className="body-small">{fill(WORDS.X85[3], { name: NODES })}</p>;
+  if (row.state === 'failed') return <FailurePanel strip quiet={row.id !== 'orphans'} title={fill(WORDS.X43, { name: NODES })} onTryAgain={onReadAgain} />;
+  return (
+    <>
+      <Result row={row} />
+      {row.state === 'stopped' && <FailurePanel strip title={WORDS.HA54} onTryAgain={onCheckAgain} />}
+    </>
+  );
+}
+
+const stateOf = (read) => (read.state === IN || read.state === FAILED ? read.state : 'reading');
+
 export default function HealthAuditOverview({ onReadStatus }) {
-  const read = useJsonSchemas(onReadStatus);
-  const isIn = read.state === IN;
-  const rows = useMemo(() => overviewOf(isIn ? auditOf(read.rows, WORDS) : null, WORDS), [isIn, read.rows]);
+  const schemas = useJsonSchemas(onReadStatus);
+  const { read: nodes, checked, state: words, retryWords } = useNodeStatus(onReadStatus);
+  const audit = useMemo(() => (schemas.state === IN ? auditOf(schemas.rows, WORDS) : null), [schemas.state, schemas.rows]);
+  const status = useMemo(() => (nodes.state === IN ? statusOf(nodes.value, checked, words, WORDS) : null), [nodes.state, nodes.value, checked, words]);
+  const { line, rows } = overviewOf({ schemas: { state: stateOf(schemas), audit }, nodes: { state: stateOf(nodes), status, words } }, WORDS);
   return (
     <div className="explorer-audit-overview">
       <h2 className="h4">{WORDS.HA2[0]}</h2>
+      <p role="status" className="body explorer-audit-line">{line}</p>
       <ol className="explorer-reduction-rows explorer-health-rows">
         {rows.map((row) => (
-          <li key={row.id} className={row.id === 'jsonSchemas' && !row.mark ? 'explorer-reduction-row explorer-audit-row-stacked' : 'explorer-reduction-row'}>
+          <li key={row.id} className={row.mark ? 'explorer-reduction-row' : 'explorer-reduction-row explorer-audit-row-stacked'}>
             {row.mark && <Mark mark={row.mark} />}
             <h3 className="body-small explorer-reduction-label">{row.label}</h3>
             <div className={row.mark ? 'explorer-reduction-under explorer-health-entry' : 'explorer-health-entry'}>
-              {row.id === 'jsonSchemas' ? <JsonSchemas read={read} row={row} /> : <Result row={row} />}
+              {row.id === 'jsonSchemas' ? <JsonSchemas read={schemas} row={row} /> : <NodeCheck row={row} onReadAgain={nodes.retry} onCheckAgain={retryWords} />}
             </div>
           </li>
         ))}

@@ -36,7 +36,7 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | AN | an accessible name | AN1 to AN11 | 4.8 |
 | X | every other string | X1 to X268, X270 to X278, X280 to X303 | 5 |
 | AT | the words of a word's tab "Graphical View", which draws its Atoms | AT1 to AT13 | 5.24 |
-| HA | the words of the two Health Audit tabs: the whole graph's, a placeholder but for three sub-tabs (HA1 to HA10), a concept's (HA11 to HA25), the whole graph's "JSON Schemas and Property Trees" (HA26 to HA36), its "Overview" (HA37 to HA39), and its "Node Status" (HA40 to HA55) | HA1 to HA55 | 5.16, 5.23, 5.25, 5.26, 5.27 |
+| HA | the words of the two Health Audit tabs: the whole graph's, a placeholder but for three sub-tabs (HA1 to HA10), a concept's (HA11 to HA25), the whole graph's "JSON Schemas and Property Trees" (HA26 to HA36), its "Overview" (HA37 to HA39, HA56), and its "Node Status" (HA40 to HA55) | HA1 to HA56 | 5.16, 5.23, 5.25, 5.26, 5.27 |
 | CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH219 with CH310 (a property's values from a concept, story 16; CH219 and CH310 by the owner's decision 3 on ADR 0016), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task; CH320 to CH358 for firmware safety and firmware's own items (Loom A12.15.c and A12.15.d; CH354 to CH358 from story 4's addition of 2026-12-21), with CH359 set aside for them; CH360 to CH369 for making a word's Atoms (story 2 of the epic `node-reduction-verdict`); CH400 to CH453 for a concept's sets workspace (Loom A12.16.c, for the stories A12.16.d to A12.16.g), from the range CH400 to CH499 that the epic A12.16 keeps. CH311 to CH319 and CH370 to CH399 stay free | 4.9 |
 | L | thirty more strings, numbered on their own: sixteen accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L30 | 4.8 and 5 |
 | W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
@@ -1153,7 +1153,7 @@ The rows keep the order of the screens, in twenty-two groups. Nine X ids stand o
 | 5.23 A concept's Health Audit | HA11 to HA25 |
 | 5.24 A word's Graphical View | AT1 to AT13 |
 | 5.25 The whole graph's JSON Schemas and Property Trees | HA26 to HA36 |
-| 5.26 The whole graph's Overview | HA37 to HA39 |
+| 5.26 The whole graph's Overview | HA37 to HA39, HA56 |
 | 5.27 The whole graph's Node Status | HA40 to HA55 |
 
 ### 5.1 Frame
@@ -1725,16 +1725,19 @@ A sub-tab of the whole graph's "Health Audit", the first of the four to be built
 
 ### 5.26 The whole graph's Overview
 
-The first sub-tab of the whole graph's "Health Audit": a row for each of the audit's five checks, then the planned database stats. Story graph-health-overview #1; ADR graph-health-overview/0001 Decision 5. The owner approved these with the story, on 2026-12-24.
+The first sub-tab of the whole graph's "Health Audit": one line for all the checks, a row for each of the five, then the planned database stats. Stories graph-health-overview #1 and #3; ADRs graph-health-overview/0001 and 0003, Decision 5 of each. The owner approved these with the stories, on 2026-12-24 and 2026-12-25.
 
 | Id | Where it stands | Exact text | Fill slots |
 |---|---|---|---|
 | HA37 | the row "JSON Schemas and Property Trees", in the place of HA26, when the graph has none | "This graph has no JSON Schemas." | none |
 | HA38 | the row's last link, after a link for each kind of problem | "Open the full table" | none |
 | HA39 | the heading over the stats, HA7 | "Database stats" | none |
+| HA56 | the overall line, under the title: every check passes · several don't · one doesn't · after either, or alone: those that couldn't be checked | "All {m} checks pass." · "{n} of {m} checks don't pass." · "1 of {m} checks doesn't pass." · "{n} couldn't be checked." | {m}: the checks counted, "Reduction" never. {n}: how many |
 
-- The rows' names are HA14's "Orphans", "Validation", "Uniqueness" and "Reduction", and HA2's "JSON Schemas and Property Trees". A check not built, and the stats, say HA15.
-- The row shows HA26, and HA27's strings from the third on as links, each only when it has a row.
+- The rows' names are HA14's "Orphans", "Validation", "Uniqueness" and "Reduction", and HA2's "JSON Schemas and Property Trees". The stats say HA15.
+- The overall line is X104's "Checking…" until every check has ended.
+- The rows but the fourth show Node Status's sentences, HA40 to HA46, and HA47's strings from the second on as links, each only when it has a row. They say X85 and X43 with HA52's "the nodes of this graph" while it reads and when it can't, and HA54 when validation stops.
+- The row "JSON Schemas and Property Trees" shows HA26, and HA27's strings from the third on as links, each only when it has a row.
 - With a tapestry in view the sub-tab keeps its placeholder, HA1 and HA3 to HA7.
 
 ### 5.27 The whole graph's Node Status

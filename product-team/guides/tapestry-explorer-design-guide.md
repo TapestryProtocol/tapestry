@@ -771,7 +771,7 @@ A screen on the canvas is a still. It cannot show these things, so this guide gi
 - **Source:** hand-built from tokens. The design system's Tabs draws buttons, and its unselected labels measure 4.40:1 on a Light card.
 - **Screen:** [R3-Dog](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Dog)
 - **Visual:** A navigation landmark that holds one row of links. Each tab is 44 px high with `--space-4` at each side and the radius `--radius-lg`, in `body-small`. The current tab is `--text-body` and semibold, on `--surface-card` with a 1 px `--border-hairline` edge. Every other tab is `--text-link` with no ground. "Advanced" is the last link of the same row, and an empty spacer pushes it to the end of the row. At 1440 px the row is one line. At 760 px the seven tabs of a concept wrap to two lines, 8 px apart.
-- **Behavior:** A tab is a link, because it opens a page with an address of its own (B24). A tab changes no step of the trail (B13). The current tab tells assistive technology that it is the current page. The landmark's accessible name is "Tabs of {name}" (L4), as in "Tabs of dog". "Advanced" opens Advanced (B21). The tabs of each page are the strings X126, X172, X177, X178 and X198. The Health Audit tab holds a second row inside its card: its sub-tabs, HA2. For the whole graph "Overview" and "JSON Schemas and Property Trees" are built, and the rest are placeholders.
+- **Behavior:** A tab is a link, because it opens a page with an address of its own (B24). A tab changes no step of the trail (B13). The current tab tells assistive technology that it is the current page. The landmark's accessible name is "Tabs of {name}" (L4), as in "Tabs of dog". "Advanced" opens Advanced (B21). The tabs of each page are the strings X126, X172, X177, X178 and X198. The Health Audit tab holds a second row inside its card: its sub-tabs, HA2. For the whole graph "Overview", "Node Status" and "JSON Schemas and Property Trees" are built, and the rest are placeholders.
 - **Empty / loading / error:** None.
 
 #### Notice line
@@ -1979,13 +1979,14 @@ The Pictures tab follows B22.
 - A row that doesn't pass says what is wrong and links to where it is mended. When no page can mend it, the link goes to where it shows, and the row says so (HA21). Long lists fold under "Show details".
 - The tab has no button that changes the graph. "Check again" runs every check again. While the checks run, no answer and no mark shows. Nothing is kept.
 
-**The whole graph's "Overview"** (2026-12-24; story `graph-health-overview` #1, words 5.26). The first sub-tab of the graph's own "Health Audit". The owner settled its design in conversation on 2026-12-24.
+**The whole graph's "Overview"** (2026-12-24 and 2026-12-25; stories `graph-health-overview` #1 and #3, words 5.26). The first sub-tab of the graph's own "Health Audit". The owner settled its design in conversation.
 
-- A row for each of the audit's five checks, on the look of a concept's own "Health Audit" tab: the mark, the check's name, then what it found. A check not built says so and has no mark.
-- "JSON Schemas and Property Trees" shows its sub-tab's sentence and a link for each kind of problem, which opens the sub-tab on those rows alone. The two always count alike.
-- It fails when any result of any JSON Schema fails, or a concept has more than one. A concept with no JSON Schema is no fault, and is not mentioned.
-- While it reads, and when a read fails, that row alone says so, with no mark and no count.
-- The planned database stats stand below the rows. There is no overall line until a second check is built.
+- A row for each of the audit's five checks, on the look of a concept's own "Health Audit" tab: the mark, the check's name, then what it found.
+- Each row shows its sub-tab's own sentence and a link for each kind of problem, which opens the sub-tab on those rows alone. The Overview and the sub-tabs always count alike.
+- Under the title, one line says how many checks don't pass, or that all do. "Reduction" never counts, as it has no mark. The line has no mark of its own, since the rows' marks stand under it. It says "Checking…" until every check has ended.
+- "JSON Schemas and Property Trees" fails when any result of any JSON Schema fails, or a concept has more than one. A concept with no JSON Schema is no fault, and is not mentioned.
+- Each row shows its result as soon as it is in. While a read is out, and when it fails, the rows that need it say so, with no mark and no count. One read answers the four rows of Node Status, so "Try again" in any of them reads for all four.
+- The planned database stats stand below the rows.
 
 **The whole graph's "Node Status"** (2026-12-24; story `graph-health-overview` #2, words 5.27). A sub-tab of the graph's own "Health Audit". The owner settled its design on a mockup on 2026-12-24, and then widened what counts as an orphan.
 
