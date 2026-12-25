@@ -48,7 +48,7 @@ After the branch was put on staging's tip `0fd5d0b8f`, which had taken eight mor
 
 The merge with the refresh was found sound: the shared judge is passed on, and skipping can't leave an element behind. Nobody but the builder has read the two fixes of this round.
 
-@@THIRD@@
+After the fixes, on `e42262dc6`: the new suite (33 passed) and the 47 other suites that name `update-concept` or the refresh, or cover the writes beside them, all passed. The full run above was on the code before staging's eight pull requests, and hasn't been repeated since. Nor have the times been measured again: the fixes add one read of the concept headers' addresses to a rename.
 
 ## Time, on a real Neo4j
 
@@ -79,4 +79,4 @@ The first call of a process is slower, which is the first row. Three earlier rou
 
 ## Where it stands
 
-No blocking finding is left after the two rounds' fixes. The story stays In Progress until the owner has seen what differs from the approved draft (ADR 0134 Amendment 1). Firmware reinstall: not needed.
+No blocking finding is left after the three rounds' fixes. The story stays In Progress until the owner has seen what differs from the approved draft (ADR 0134 Amendment 1). Firmware reinstall: not needed.
