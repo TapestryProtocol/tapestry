@@ -92,6 +92,7 @@
  *         was last written still writes results.json at exit, holding the change
  *   AE45  [A3.1, R2-1] a run with nothing added or updated since the record was last written doesn't write it at
  *         exit, and still writes status.json at exit
+ *   AE46  a call whose commit can't be confirmed, at an arrival and in a sweep: problem outcome-unknown, and no line
  */
 
 const fs = require('fs');
@@ -990,6 +991,32 @@ test('AE37 [Amendment 2.6, review N4: Deviation 6]: a 409 not-set-up or a 500 an
   assert(['not-set-up', 'adopt-failed'].every((c) => (r.problems || []).some((p) => p.code === c)), `both are in the record's problems; got ${show(r.problems)}`);
   assert(!(r.items || []).some((x) => x.item === addrOf(A) || x.item === addrOf(B)), `no line for either; got ${show((r.items || []).map((x) => x.item))}`);
   await sc.stop();
+});
+
+test('AE46: a call whose commit can\'t be confirmed raises status.problem outcome-unknown in adopt\'s words, from an arrival and from a sweep, and adds no line', async () => {
+  const words = 'The commit that adopts the item could not be confirmed, so it may or may not be adopted. Look in graph history before you try again.';
+  const sc = await connected();
+  const A = ev39999('unconfirmed');
+  sc.setHandler((i) => (i.item === addrOf(A) ? refused(500, 'outcome-unknown', words) : defaultHandler(i)));
+  await sc.event(A);
+  await until(sc, () => sc.items().length === 1 && sc.items()[0].done, 60 * SEC, SEC);
+  await sc.clock.advance(11 * SEC);
+  const st = sc.status() || {};
+  assert(st.problem && st.problem.code === 'outcome-unknown' && st.problem.words === words, `arrival: status.problem outcome-unknown, in adopt's words; got ${show(st.problem)}`);
+  const r = sc.record() || {};
+  assert((r.problems || []).some((p) => p.code === 'outcome-unknown'), `it is in the record's problems; got ${show(r.problems)}`);
+  assert(!(r.items || []).some((x) => x.item === addrOf(A)), `no line says the item was adopted, skipped or failed; got ${show(r.items)}`);
+  await sc.stop();
+
+  const sw = await engine({ handler: (i) => (i.list !== undefined ? refused(500, 'outcome-unknown', words) : defaultHandler(i)) });
+  await until(sw, () => sw.sub(), 5 * SEC);
+  await sw.eose();
+  await until(sw, () => sw.lists().length === 1 && sw.lists()[0].done, 5 * SEC, 250);
+  await sw.clock.advance(SEC);
+  const s2 = sw.status() || {};
+  assert(s2.problem && s2.problem.code === 'outcome-unknown' && s2.problem.words === words, `sweep: status.problem outcome-unknown; got ${show(s2.problem)}`);
+  assert(s2.lastSweep && s2.lastSweep.covered === false && s2.lastSweep.counts.failed === 0, `the sweep isn't covered, and no item counts as failed; got ${show(s2.lastSweep)}`);
+  await sw.stop();
 });
 
 test('AE38 [Amendment 2.5, review N3]: a list answer whose next equals the inputs just sent, with no item answered, ends that header\'s part with adopt-failed naming the header and the second; with an item answered it goes on', async () => {

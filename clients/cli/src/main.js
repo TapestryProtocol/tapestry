@@ -321,7 +321,14 @@ function answer(io, ctx, op, r) {
   const { group, name } = op;
   io.out(json(r.json));
   if (r.status >= 200 && r.status < 300 && r.json.success === true) return EXIT.ANSWERED;
-  if (r.status >= 500) { io.err(`${group} ${name} failed on ${ctx.origin} (HTTP ${r.status}): ${messageOf(r.json)}\n`); return EXIT.FAILED; }
+  if (r.status >= 500) {
+    if (r.json && r.json.code === 'outcome-unknown') {
+      io.err(`${group} ${name} outcome unknown on ${ctx.origin} (HTTP ${r.status}): ${messageOf(r.json)}\n`);
+    } else {
+      io.err(`${group} ${name} failed on ${ctx.origin} (HTTP ${r.status}): ${messageOf(r.json)}\n`);
+    }
+    return EXIT.FAILED;
+  }
   if (isNotAllowed(r)) io.err(`${op.access === 'owner-only' ? `${group} ${name} is the owner's only on ${ctx.origin}.` : ops.notOwnerOrAdmin(ctx)}\n`);
   if (isSignInRefusal(r)) io.err(`${ctx.origin} didn't accept the sign-in of ${ctx.identity.npub}, even after signing in again.\n`);
   if (r.status >= 400) return EXIT.REFUSED;

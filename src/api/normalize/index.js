@@ -407,9 +407,9 @@ function reachesWithin(starts, target, index, maxLinks, skip = null) {
 }
 
 /**
- * True if a path of 2..maxLinks links leads from `start` to `target` and uses no link twice, which is what Neo4j's
- * `-[:A|B*2..maxLinks]->` matches. The shortest way on from a first link reuses that link only when the link itself
- * ends at `target`, so only those first links are left out of the rest of their path.
+ * True if a path of 2..maxLinks links leads from `start` to `target` and uses no link twice, which is what a Neo4j
+ * pattern of 2..maxLinks links matches. The shortest way on from a first link reuses that link only when the link
+ * itself ends at `target`, so only those first links are left out of the rest of their path.
  */
 function hasPathOfTwoOrMore(start, target, index, maxLinks) {
   const first = index.get(start) || [];

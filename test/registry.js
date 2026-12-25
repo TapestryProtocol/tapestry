@@ -461,6 +461,8 @@ const suites = [
   // mcp-server #3: Streamable HTTP transport and OAuth 2.1 with NIP-07 consent (ADR mcp-server/0003).
   // Drives clients/mcp/bin/tapestry-mcp.js --http over loopback against externalCliServer.js children.
   { file: 'mcp-server-http.test.js' },
+  // Standalone MCP HTTP commit confirmation checks (kept separate from mcp-server-http.test.js).
+  { file: 'mcp-server-http-commit-confirmation.test.js' },
   // graph-operations-foundation #8: a firmware install's Pass 3 rebuilds only the nodes with an address, and no rebuild
   // reads the whole graph. Stack-free in every run; its live checks run only against a scratch container (tapestry-scratch…).
   { file: 'pass-3-finishes-in-minutes.test.js' },

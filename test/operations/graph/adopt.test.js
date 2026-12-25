@@ -111,6 +111,13 @@
  *   AD69 (story graph-operations-first-slice #100, ADR graph-operations-first-slice/0100 Decision 5) beagle protected
  *        by the owner: an admin's adoption into it fails, reason protected-concept, writing nothing; a local caller's
  *        adopts it
+ *   A commit that can't be confirmed:
+ *   AD70 an item call answers 500 outcome-unknown, naming the item, whether or not the commit was saved; the same call
+ *        again leaves the item adopted once
+ *   AD71 a list call stops at that item: the items before it stay adopted and are counted in the answer, and no item
+ *        after it is tried
+ *   AD72 a dry run, which commits nothing, answers as ever
+ *   AD73 the description and the catalog's row say what a call answers then
  */
 
 const fs = require('fs');
@@ -1333,6 +1340,94 @@ test('AD69: an item into a concept the owner protects fails for an admin, reason
   const b = AG.runAdopt({ file, requests: [AG.adopt('local', one(ITEMS.lionhead), 'local')] });
   adopted(b, 'local');
   assert(itemAdopted(b.state(), refOf(ITEMS.lionhead)).length === 1, 'the local caller\'s adoption was recorded');
+});
+
+/**
+ * A preload under which the graph fake can't confirm its commit number `nth`: 'saved', the graph keeps what the
+ * transaction wrote; 'unsaved', it doesn't. The caller gets graph.js's own outcome-unknown error either way. A
+ * transaction that rolls back commits nothing and isn't counted.
+ */
+function unconfirmedPreload(dir, nth, mode) {
+  const file = path.join(dir, `unconfirmed-${nth}-${mode}.js`);
+  fs.writeFileSync(file, `'use strict';
+const fs = require('fs');
+const path = require('path');
+const ROOT = ${JSON.stringify(ROOT)};
+const CG = require(path.join(ROOT, 'test/helpers/cypherGraphFake.js'));
+const graph = require(path.join(ROOT, 'src/operations/graph.js'));
+const make = CG.fakeGraph;
+CG.fakeGraph = (stateFile) => {
+  const fake = make(stateFile);
+  let commits = 0;
+  return { ...fake, async writeTransaction(work) {
+    const before = fs.readFileSync(stateFile, 'utf8');
+    const answer = await fake.writeTransaction(work);
+    commits += 1;
+    if (commits !== ${nth}) return answer;
+    if (${JSON.stringify(mode)} === 'unsaved') fs.writeFileSync(stateFile, before);
+    throw graph.commitOutcomeUnknown();
+  } };
+};
+`);
+  return file;
+}
+function unknownAnswer(a, id) {
+  const x = a.req(id);
+  assert(x.status === 500 && x.body && x.body.success === false && x.body.code === 'outcome-unknown', `${id} answers 500 outcome-unknown; got ${x.status} ${show(x.body).slice(0, 700)}`);
+  assert(/graph history/.test(x.body.error) && /may or may not/.test(x.body.error), `${id}: it says the item may or may not be adopted and points to graph history; got ${show(x.body.error)}`);
+  assert(!/nothing changed/i.test(x.body.error), `${id}: it never says nothing changed; got ${show(x.body.error)}`);
+  return x.body;
+}
+
+test('AD70: an item whose commit can\'t be confirmed answers outcome-unknown, naming it, and the same call again leaves it adopted once', async () => {
+  needDecl();
+  for (const mode of ['saved', 'unsaved']) {
+    const { file } = await AG.fresh(`adopt-unconfirmed-${mode}`);
+    const ref = refOf(ITEMS.lionhead);
+    const a = AG.runAdopt({ file, preload: [unconfirmedPreload(path.dirname(file), 1, mode)], requests: [AG.adopt('first', one(ITEMS.lionhead))] });
+    const body = unknownAnswer(a, 'first');
+    assert(body.error.includes(ref), `${mode}: the answer names the item; got ${show(body.error)}`);
+    assert(itemAdopted(a.state(), ref).length === (mode === 'saved' ? 1 : 0), `${mode}: set-up: the commit was ${mode}`);
+    const b = AG.runAdopt({ file, requests: [AG.adopt('again', one(ITEMS.lionhead))] });
+    if (mode === 'saved') skipped(b, 'again', 'already-adopted'); else adopted(b, 'again', 'own-element');
+    assert(itemAdopted(b.state(), ref).length === 1, `${mode}: one change entry adopts the item after both calls; got ${itemAdopted(b.state(), ref).length}`);
+  }
+});
+
+test('AD71: a list call stops at the item whose commit can\'t be confirmed: those before it stay adopted and are counted, and none after it is tried', async () => {
+  needDecl();
+  for (const mode of ['saved', 'unsaved']) {
+    const { file } = await AG.fresh(`adopt-list-unconfirmed-${mode}`);
+    const a = AG.runAdopt({ file, items: CAPS_ITEMS, preload: [unconfirmedPreload(path.dirname(file), 3, mode)], requests: [AG.adopt('list', { list: WATCHED })] });
+    const body = unknownAnswer(a, 'list');
+    // Newest first: Caps Five, Four, Three, Two, One.
+    const [one1, two, three, four, five] = CAPS_ITEMS.map(refOf);
+    assert(body.error.includes(three) && ![one1, two, four, five].some((x) => body.error.includes(x)), `${mode}: the answer names the third item handled, and no other as unknown; got ${show(body.error)}`);
+    assert(/2 adopted, 0 skipped, 0 failed/.test(body.error), `${mode}: it counts the items answered before it; got ${show(body.error)}`);
+    const n = (x) => itemAdopted(a.state(), x).length;
+    assert(n(five) === 1 && n(four) === 1, `${mode}: the two items before it stay adopted; got ${show([n(five), n(four)])}`);
+    assert(n(three) === (mode === 'saved' ? 1 : 0), `${mode}: set-up: the third commit was ${mode}`);
+    assert(n(two) === 0 && n(one1) === 0, `${mode}: no item after it is tried; got ${show([n(two), n(one1)])}`);
+    const b = AG.runAdopt({ file, items: CAPS_ITEMS, requests: [AG.adopt('again', { list: WATCHED })] });
+    answerOf(b, 'again');
+    assert(CAPS_ITEMS.every((e) => itemAdopted(b.state(), refOf(e)).length === 1), `${mode}: the same call again leaves every item adopted once; got ${show(CAPS_ITEMS.map((e) => itemAdopted(b.state(), refOf(e)).length))}`);
+  }
+});
+
+test('AD72: a dry run commits nothing, so it answers what each item would get', async () => {
+  needDecl();
+  const { file } = await AG.fresh('adopt-dry-unconfirmed');
+  const a = AG.runAdopt({ file, preload: [unconfirmedPreload(path.dirname(file), 1, 'saved')], requests: [AG.adopt('dry', { ...one(ITEMS.lionhead), dryRun: true })] });
+  adopted(a, 'dry', 'own-element');
+  assert(itemAdopted(a.state(), refOf(ITEMS.lionhead)).length === 0, 'and nothing is written');
+});
+
+test('AD73: the description and the catalog\'s adopt row say what a call answers when an item\'s commit can\'t be confirmed', () => {
+  const d = [].concat(declText().description).join(' ');
+  const row = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n').find((l) => l.startsWith('| `adopt` |')) || '';
+  for (const [where, t] of [['the description', d], ['the catalog row', row]]) {
+    assert(/outcome-unknown/.test(t) && /graph history/.test(t), `${where} names outcome-unknown and graph history`);
+  }
 });
 
 module.exports = { run };

@@ -1723,6 +1723,56 @@ test('RC16: explorer.css holds the head row, the controls cell, the muted removi
   assert(wrong.length === 0, `RC16 (${ADR} Decisions 3, 5 and 11): ${wrong.join('; ')}`);
 });
 
+// An answer the graph gives when it can't confirm a commit: the change may be there or not.
+const UNKNOWN_WORDS = 'The write commit could not be confirmed, so the change may or may not be saved. Look in graph history before you try again.';
+const UNKNOWN = { __status: 500, body: { success: false, code: 'outcome-unknown', error: UNKNOWN_WORDS } };
+/** What is wrong with the panel of such an answer: its title, its sentence, and no "Try again". */
+function unknownWrong(panel, retry) {
+  if (!panel) return ['a failure panel'];
+  const words = flat(vtext(panel));
+  return [
+    ...(words.includes('Outcome unknown') && words.includes(UNKNOWN_WORDS) ? [] : [`titled "Outcome unknown", with the graph's sentence; got ${show(words)}`]),
+    ...(buttonNamed(panel, retry) ? ['no "Try again"'] : []),
+  ];
+}
+
+test('RC18: a removal, an add or a move whose commit is not confirmed: the panel says so, with no Try again, and the tables are read again', async () => {
+  const wrong = [];
+  const drop = (G) => { G.rels = G.rels.filter((r) => !(r.type === 'LIVES_ON' && r.from === 'tk-rover' && r.to === 'tk-farm')); };
+  for (const saved of [true, false]) {
+    const G = makeGraph();
+    await withPage({ graph: G, answers: { remove: () => { if (saved) drop(G); return UNKNOWN; } } }, async (p) => {
+      const what = `removal, ${saved ? 'saved' : 'not saved'}`;
+      const n = kinds(p, 'rels').length;
+      await press(p, removeOf(p.env.tree, E.lives), '"Remove"');
+      const card = dirCard(p.env.tree, 0);
+      const panel = card && panelOf(card);
+      for (const w of unknownWrong(panel && panel.alert, W().X33[0])) wrong.push(`${what}: ${w}`);
+      if (kinds(p, 'rels').length !== n + 1) wrong.push(`${what}: the tables are read again`);
+      if (!!rowOf(p.env.tree, E.lives) === saved) wrong.push(`${what}: the row ${saved ? 'is gone' : 'stays'}`);
+      if (kinds(p, 'remove').length !== 1) wrong.push(`${what}: one POST`);
+    });
+  }
+  await withPage({ answers: { add: UNKNOWN } }, async (p) => {
+    await readyForm(p, 'RC18');
+    const n = kinds(p, 'rels').length;
+    await press(p, filled(formOf(p.env.tree))[0], 'CH87');
+    const panel = formOf(p.env.tree) && panelOf(formOf(p.env.tree));
+    for (const w of unknownWrong(panel && panel.alert, W().X33[0])) wrong.push(`add: ${w}`);
+    if (kinds(p, 'rels').length !== n + 1) wrong.push('add: the tables are read again');
+  });
+  await withPage({ answers: { batch: UNKNOWN } }, async (p) => {
+    await openMove(p, E.lives, 'RC18');
+    await chooseNode(p, chooserButtons(moveCard(p.env.tree))[0], 'barn', 'the barn', 'RC18');
+    const n = kinds(p, 'rels').length;
+    await press(p, filled(moveCard(p.env.tree))[0], 'CH99');
+    const panel = moveCard(p.env.tree) && panelOf(moveCard(p.env.tree));
+    for (const w of unknownWrong(panel && panel.alert, W().X33[0])) wrong.push(`move: ${w}`);
+    if (kinds(p, 'rels').length !== n + 1) wrong.push('move: the tables are read again');
+  });
+  assert(wrong.length === 0, `RC18: ${wrong.join('; ')}`);
+});
+
 // ── runner ──
 async function run() {
   let pass = 0;

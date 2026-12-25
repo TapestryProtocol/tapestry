@@ -21,6 +21,8 @@
  *            security-auth-exposure/0008)
  *   IR11     the real route over the real operations module and seed-firmware, the graph faked, only the install stood
  *            in for: the list is written (finding 11)
+ *   IR12     a list whose commit can't be confirmed: 500 outcome-unknown, with the install's answer, never that the list
+ *            wasn't written
  */
 
 const path = require('path');
@@ -32,6 +34,9 @@ const { test, run } = S.makeSuite('operations: the firmware install route leaves
 const CHILD = path.join(ROOT, 'test/helpers/firmwareInstallListChild.js');
 const INSTALL_OK = { body: { success: true, created: 3 } };
 const SEED = (change) => ({ status: 200, body: { success: true, data: { version: '1.0.0', counts: { added: 0, unchanged: 459 }, change, note: 'n' } }, after: 0 });
+const UNKNOWN = { status: 500, body: { success: false, code: 'outcome-unknown', error: 'The write commit could not be confirmed, so the change may or may not be saved. Look in graph history before you try again.' }, after: 0 };
+/** Words that would say the write didn't happen. */
+const SAYS_NOT_WRITTEN = /nothing changed|wasn't written|wasn't installed|not written|not installed|didn't finish/i;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 function child(input) {
@@ -154,6 +159,15 @@ test('IR11 [AC7; Decision 7; review finding 11]: the real route over the real op
   assert(H.LIST && a.state().nodes.some((n) => n.props && n.props.uuid === H.LIST && !n.labels.includes('NostrEventTag')), 'the graph holds the list after');
   const again = a.req('ir11-again');
   assert(again.status === 200 && again.body.list && again.body.list.state === 'unchanged', `a second install: list unchanged; got ${again.status} ${show(again.body).slice(0, 400)}`);
+});
+
+test('IR12: a list whose commit can\'t be confirmed answers 500 outcome-unknown with the install\'s answer, and never says the list wasn\'t written', () => {
+  const r = one({ install: INSTALL_OK, seed: UNKNOWN });
+  const b = r.json || {};
+  assert(r.status === 500 && b.success === false && b.code === 'outcome-unknown', `500 outcome-unknown; got ${r.status} ${show(b)}`);
+  assert(same(b.install, { success: true, created: 3 }), `install is the install's answer; got ${show(b.install)}`);
+  assert(/may or may not be saved/.test(b.error) && /graph history/.test(b.error) && /seed-firmware/.test(b.error), `it says the list may or may not be saved, where to look and what to run; got ${show(b.error)}`);
+  assert(!SAYS_NOT_WRITTEN.test(b.error), `it never says the list wasn't written; got ${show(b.error)}`);
 });
 
 test('IR8 [AC7]: requiring the route alone leaves src/operations/index.js unloaded', () => {

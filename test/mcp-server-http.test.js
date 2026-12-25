@@ -9705,7 +9705,7 @@ test('FG8 (writes list slow pipe and decision 0008 superset rule): writes list o
     'ADR 0008 must not hold the words "is the instance\'s to hold"');
 });
 
-test('FG9 (immediate fresh firmware list after install): seed-firmware, POST /api/firmware/install, and installed-firmware-list migration each invalidate the 5s reader cache immediately (when they finish and when post-commit steps fail) so an immediate HTTP write answers firmware-locked', async () => {
+test('FG9 (immediate fresh firmware list after install): seed-firmware, POST /api/firmware/install, and installed-firmware-list migration each invalidate the 5s reader cache immediately (when they finish, when post-commit steps fail and when the commit cannot be confirmed) so an immediate HTTP write answers firmware-locked', async () => {
   const { createMcpHandler } = await import(pathToFileURL(path.join(MCP_DIR, 'node_modules/@modelcontextprotocol/server/dist/index.mjs')).href);
   const serverMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/server.js')).href);
   const guardMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/firmware-guard.js')).href);
@@ -9897,6 +9897,16 @@ test('FG9 (immediate fresh firmware list after install): seed-firmware, POST /ap
       try { await seedOp.run({}, { caller: { role: 'local' } }); } catch (e) { seedErr = e; }
       assert(seedErr && /post-commit cache failure/.test(seedErr.message), 'seed-firmware must surface post-commit throw');
       await assertImmediateWriteLocked('seed-firmware-post-commit-throw');
+
+      // Its commit is saved and can't be confirmed: it answers outcome-unknown, and the next write is judged by the list
+      // read again from the graph.
+      await warmStaleCacheWithoutTarget();
+      seedHelper.refreshCache = async () => 0;
+      graphMod.writeTransaction = async (fn) => { await fn({ run: async () => ({}), read: makeGraphRead() }); throw graphMod.commitOutcomeUnknown(); };
+      let unknownErr = null;
+      try { await seedOp.run({}, { caller: { role: 'local' } }); } catch (e) { unknownErr = e; }
+      assert(graphMod.isCommitOutcomeUnknown(unknownErr), `seed-firmware must pass the unknown outcome on; got ${unknownErr && unknownErr.message}`);
+      await assertImmediateWriteLocked('seed-firmware-outcome-unknown');
     } finally {
       seedHelper.apply = origSeedApply;
       graphMod.read = origGraphRead;
@@ -9909,7 +9919,8 @@ test('FG9 (immediate fresh firmware list after install): seed-firmware, POST /ap
 
     // POST /api/firmware/install: normal, keepFirmwareEdits, and failure after writing list
     // (seedFirmware stub intentionally omits its own invalidate() so installRoute.js's finally is tested alone).
-    const loadInstallRoute = ({ editsCount = 0, installWritesTarget = false, seedThrowsAfterWrite = false, seedWritesTarget = true }) => {
+    const unknownAnswer = () => ({ status: 500, body: { success: false, code: graphMod.OUTCOME_UNKNOWN_CODE, error: graphMod.OUTCOME_UNKNOWN_MESSAGE }, after: [] });
+    const loadInstallRoute = ({ editsCount = 0, installWritesTarget = false, seedThrowsAfterWrite = false, seedWritesTarget = true, seedUnknown = false }) => {
       require.cache[accessPath] = { id: accessPath, filename: accessPath, loaded: true, exports: { localTrustOn: () => true } };
       require.cache[editsPath] = { id: editsPath, filename: editsPath, loaded: true, exports: { readFirmwareEdits: async () => ({ count: editsCount, nodes: editsCount, relationships: 0 }) } };
       require.cache[installModPath] = {
@@ -9930,6 +9941,7 @@ test('FG9 (immediate fresh firmware list after install): seed-firmware, POST /ap
           callOperation: async () => {
             if (seedWritesTarget) listIncludesTarget = true;
             if (seedThrowsAfterWrite) throw new Error('seed failed after writing list');
+            if (seedUnknown) return unknownAnswer();
             return { status: 200, body: { success: true, data: { version: '1.0.0', counts: {}, change: { id: 'c2' }, note: 'ok' } }, after: [] };
           },
         },
@@ -9955,6 +9967,18 @@ test('FG9 (immediate fresh firmware list after install): seed-firmware, POST /ap
     assert(failRes.statusCode === 500, `expected 500 on post-write seed failure; got ${failRes.statusCode}`);
     await assertImmediateWriteLocked('install-route-post-write-throw');
 
+    // Install route, with and without keepFirmwareEdits, when seed-firmware answers outcome-unknown
+    for (const [label, opts, body] of [
+      ['install-route-outcome-unknown', { seedUnknown: true }, {}],
+      ['install-route-keep-edits-outcome-unknown', { seedUnknown: true, editsCount: 1 }, { keepFirmwareEdits: true }],
+    ]) {
+      await warmStaleCacheWithoutTarget();
+      const unknownRes = stubRes();
+      await loadInstallRoute(opts)({ body }, unknownRes);
+      assert(unknownRes.statusCode === 500 && unknownRes.body && unknownRes.body.code === 'outcome-unknown', `[${label}] expected 500 outcome-unknown; got ${unknownRes.statusCode} ${show(unknownRes.body)}`);
+      await assertImmediateWriteLocked(label);
+    }
+
     // lifecycle migrate installed-firmware-list (applyList invalidates even when callOperation throws after writing list).
     delete require.cache[migrationsPath];
     require.cache[opsIndexPath] = {
@@ -9977,6 +10001,16 @@ test('FG9 (immediate fresh firmware list after install): seed-firmware, POST /ap
     } catch (e) { migErr = e; }
     assert(migErr && /migration seed failed/.test(migErr.message), 'migration must surface post-write throw');
     await assertImmediateWriteLocked('migration-installed-firmware-list');
+
+    // The migration, when seed-firmware answers outcome-unknown.
+    require.cache[opsIndexPath].exports.callOperation = async () => { listIncludesTarget = true; return unknownAnswer(); };
+    await warmStaleCacheWithoutTarget();
+    let migUnknown = null;
+    try {
+      await mig.apply({ applied: false, details: { state: 'unlisted', carried: '1.0.0' } }, {}, () => {}, { runId: 'r-mig', byRole: 'local' });
+    } catch (e) { migUnknown = e; }
+    assert(migUnknown && /outcome-unknown/.test(migUnknown.message) && migUnknown.wroteNothing !== true, `migration must say the outcome is unknown; got ${migUnknown && migUnknown.message}`);
+    await assertImmediateWriteLocked('migration-outcome-unknown');
   } finally {
     for (const [p, entry] of savedCache) {
       if (entry) require.cache[p] = entry; else delete require.cache[p];
@@ -11588,6 +11622,75 @@ test('HW8: writes distinguish not-sent, refused, and unknown outcomes, hide mach
     await mcpCrash.close();
     for (const s of crashSockets) try { s.destroy(); } catch { /* ignore */ }
     await new Promise((r) => crashInst.close(r));
+  }
+});
+
+test('HW22: a write whose commit the brain cannot confirm answers outcome-unknown in the brain\'s own words, alone and in a batch, where the other write keeps its own answer', async () => {
+  const UNCONFIRMED_WORDS = 'The write commit could not be confirmed, so the change may or may not be saved. Look in graph history before you try again.';
+  const answers = {
+    '/api/auth/verify-user': () => [200, { authorized: true, challenge: 'hw22-ch' }],
+    '/api/auth/login-user': () => [200, { success: true }],
+    '/api/tapestry/operations': () => [200, { success: true, data: { caller: { role: 'admin', pubkey: ADMIN.pubkey }, operations: [{
+      group: 'graph', name: 'create-element', kind: 'write', access: 'owner-and-admins', method: 'POST', route: '/api/tapestry/graph/create-element',
+      summary: 'Create element', description: 'Create', inputs: { name: { schema: { type: 'string' }, required: true } }, refusals: [],
+    }] } }],
+    '/api/deploy-safety/status': () => [200, { success: true, safeToDeploy: true, verdict: 'safe', reasons: [], firmware: { installCount: 0, installs: [] } }],
+    '/api/tapestry/graph/create-element': (body) => (body.name === 'UnconfirmedNote'
+      ? [500, { success: false, code: 'outcome-unknown', error: UNCONFIRMED_WORDS }]
+      : [200, { success: true, data: { outcome: 'created', change: { id: 'chg-saved', at: '2026-12-22T12:00:00.000Z' } } }]),
+  };
+  const inst = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (c) => { raw += c; });
+    req.on('end', () => {
+      const answer = answers[req.url];
+      const [status, body] = answer ? answer(JSON.parse(raw || '{}')) : [404, { error: 'not_found' }];
+      res.writeHead(status, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=hw22; Path=/' });
+      res.end(JSON.stringify(body));
+    });
+  });
+  await new Promise((r) => inst.listen(0, '127.0.0.1', r));
+  const storePath = path.join(tmp('tapestry-mcp-hw22-store-'), 'mcp-oauth.json');
+  const mcp = await startMcpHttp({
+    TAPESTRY_INSTANCE: `http://127.0.0.1:${inst.address().port}`,
+    TAPESTRY_HOME: newHome(),
+    TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+    TAPESTRY_MCP_ALLOWED_PUBKEYS: OWNER.pubkey,
+    TAPESTRY_MCP_OAUTH_STORE: storePath,
+    TAPESTRY_MCP_WRITES: 'phase-1',
+  });
+  try {
+    const pair = await pairBrowser(mcp);
+    const reg = await registerClient(mcp.origin, { client_name: 'Unconfirmed Bot' });
+    const writer = await directAuthorizeAndExchange(mcp.origin, {
+      clientId: reg.data.client_id, scope: 'mcp mcp:write:phase-1 offline_access', pairCookie: pair.cookie, approvedWrites: 'phase-1',
+    });
+    const assertUnconfirmed = (r, label) => assert(r && r.isError && r.json && r.json.code === 'outcome-unknown'
+      && String(r.json.error || '').includes(UNCONFIRMED_WORDS) && !/nothing changed/i.test(r.json.error),
+    `${label}: an unconfirmed write must return outcome-unknown in the brain's own words; got ${show(r)}`);
+    const writeCall = (id, name) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'graph_create_element', arguments: { name } } });
+    assertUnconfirmed(parseToolResult((await mcpRpc(mcp, writer.tokens.access_token, 'tools/call', writeCall(20, 'UnconfirmedNote').params, 20)).rpc), 'alone');
+    const batchRes = await fetch(mcp.mcpUrl, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${writer.tokens.access_token}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+      body: JSON.stringify([writeCall(21, 'UnconfirmedNote'), writeCall(22, 'BatchSavedNote')]),
+    });
+    const batchText = await batchRes.text();
+    const batchAnswers = new Map((/^\s*[[{]/.test(batchText)
+      ? [].concat(JSON.parse(batchText))
+      : batchText.split(NL).filter((l) => l.startsWith('data:') && l.slice('data:'.length).trim()).map((l) => JSON.parse(l.slice('data:'.length))))
+      .filter((m) => m && m.id !== undefined).map((m) => [m.id, parseToolResult(m)]));
+    assert(batchAnswers.size === 2, `both calls of the batch must be answered; got ${show(batchText)}`);
+    assertUnconfirmed(batchAnswers.get(21), 'in a batch');
+    assert(!batchAnswers.get(22).isError && batchAnswers.get(22).json.data.outcome === 'created', `the batch's other write must keep its own answer; got ${show(batchAnswers.get(22))}`);
+
+    const doc = JSON.parse((await runWritesCli(['list', '--json'], { TAPESTRY_MCP_WRITE_AUDIT_LOG: `${storePath}.writes.jsonl` })).out);
+    const recorded = doc.writes.map((w) => w.outcome).sort();
+    assert(show(recorded) === show(['created', 'unknown', 'unknown']), `the write record must hold two unknown writes and one created; got ${show(doc.writes)}`);
+  } finally {
+    await mcp.close();
+    inst.closeAllConnections();
+    await new Promise((r) => inst.close(r));
   }
 });
 
@@ -14195,7 +14298,7 @@ test('OP6: every pairing and owner-page next step leads to a working page, every
     'input-not-allowed': 'option not allowed here',
     'invalid-input-type': 'wrong input format',
     'rate-limited': 'write limit reached',
-    'outcome-unknown': 'no answer arrived',
+    'outcome-unknown': 'could not be confirmed',
     'not-sent': 'could not reach the brain',
     'audit-unavailable': 'activity log unavailable',
     'caller-role-not-allowed': 'server account check failed',

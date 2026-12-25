@@ -1976,6 +1976,45 @@ test('PS1: a change of firmware safety (version 1) drops the firmware-membership
   assert(wrong.length === 0, `PS1 (story AC-5; ${ADR_SAFETY} § 4): ${wrong.join('; ')}`);
 });
 
+// An answer the graph gives when it can't confirm a commit: the change may be there or not.
+const UNKNOWN_WORDS = 'The write commit could not be confirmed, so the change may or may not be saved. Look in graph history before you try again.';
+const UNKNOWN = { __status: 500, body: { success: false, code: 'outcome-unknown', error: UNKNOWN_WORDS } };
+/** What is wrong with the panel of such an answer: its title, its sentence, and no "Try again". */
+function unknownWrong(panel, retry) {
+  if (!panel) return ['a failure panel'];
+  const words = flat(vtext(panel));
+  return [
+    ...(words.includes('Outcome unknown') && words.includes(UNKNOWN_WORDS) ? [] : [`titled "Outcome unknown", with the graph's sentence; got ${show(words)}`]),
+    ...(buttonNamed(panel, retry) ? ['no "Try again"'] : []),
+  ];
+}
+
+test('PL22: an add or a take-out whose commit is not confirmed: the panel says so, with no Try again, and the card reads the word again, showing what the graph holds', async () => {
+  const wrong = [];
+  for (const saved of [true, false]) {
+    const G = twoGraph();
+    await withPage({ graph: G, answers: { remove: () => { if (saved) G.words.get('tk-rover').in = ['tk-dog']; return UNKNOWN; } } }, async (p) => {
+      const what = `take-out, ${saved ? 'saved' : 'not saved'}`;
+      const nc = reads(p, 'nodeConcepts').length;
+      await takeOut(p, 'cat', `PL22 (${what})`);
+      for (const w of unknownWrong(cardAlert(p.env.tree), W().X33[0])) wrong.push(`${what}: ${w}`);
+      if (reads(p, 'nodeConcepts').length !== nc + 1) wrong.push(`${what}: the card reads again`);
+      if (!!lineOf(p.env.tree, 'cat') === saved) wrong.push(`${what}: cat's line ${saved ? 'is gone' : 'stays'}`);
+      if (removes(p).length !== 1) wrong.push(`${what}: one POST`);
+    });
+    const A = makeGraph();
+    await withPage({ graph: A, answers: { add: () => { if (saved) A.words.get('tk-rover').in = ['tk-dog', 'tk-cat']; return UNKNOWN; } } }, async (p) => {
+      const what = `add, ${saved ? 'saved' : 'not saved'}`;
+      const nc = reads(p, 'nodeConcepts').length;
+      await addTo(p, 'cat', `PL22 (${what})`);
+      for (const w of unknownWrong(formAlert(p.env.tree), W().X33[0])) wrong.push(`${what}: ${w}`);
+      if (reads(p, 'nodeConcepts').length !== nc + 1) wrong.push(`${what}: the card reads again`);
+      if (!!lineOf(p.env.tree, 'cat') !== saved) wrong.push(`${what}: cat's line ${saved ? 'shows' : 'does not show'}`);
+    });
+  }
+  assert(wrong.length === 0, `PL22: ${wrong.join('; ')}`);
+});
+
 // ── runner ──
 async function run() {
   let pass = 0;
