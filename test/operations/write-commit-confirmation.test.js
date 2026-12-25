@@ -722,6 +722,31 @@ test('bolt-standin: connection closing at COMMIT with no SUCCESS never resolves 
   });
 });
 
+// ── The time limit on tries: counted from the first failure ──
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+for (const [where, mode] of [['at a statement', 'deadlock-on-run'], ['at COMMIT', 'deadlock-on-commit']]) {
+  test(`time limit: a first attempt longer than the limit that ends in a deadlock ${where} is tried again and saved`, async () => {
+    await withStandIn({
+      planTransaction: (i) => (i === 0 ? mode : 'confirm'),
+      onRun: () => ({ fields: ['x'], rows: [[1]], counters: {} }),
+    }, async ({ standIn, graph }) => {
+      graph._retryConfig = { ...graph._retryConfig, maxRetryTimeMs: 100 };
+      let attempts = 0;
+      const out = await graph.writeTransaction(async (tx) => {
+        attempts += 1;
+        if (attempts === 1) await wait(250);
+        await tx.run('CREATE (n:Item {name: $n}) RETURN 1 AS x', { n: 'long' });
+        return { outcome: 'created' };
+      });
+      assert.strictEqual(out.outcome, 'created');
+      assert.strictEqual(standIn.txCount, 2, `expected a second attempt, got ${standIn.txCount} transactions`);
+      assert.strictEqual(standIn.committedCount, 1);
+    });
+  });
+}
+
 // ── Repeat safety after unknown commit outcome (all 7 MCP writes + graph batch) ──
 
 test('repeat safety: all seven MCP writes and graph batch leave one item and one change after unknown (both unsaved and saved)', async () => {

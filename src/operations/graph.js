@@ -8,7 +8,8 @@
  *   writeTransaction(work)  runs work(tx) in one explicit Neo4j write transaction (beginTransaction / commit / rollback),
  *                           opening a fresh session per attempt. A retriable failure before COMMIT is entered, or a
  *                           retriable failure reported by the database itself at COMMIT (for example a deadlock), is
- *                           tried again with exponential backoff (so work must do nothing outside tx). Once COMMIT is
+ *                           tried again with exponential backoff (so work must do nothing outside tx), for up to 30
+ *                           seconds counted from the first failure. Once COMMIT is
  *                           entered, a lost connection or non-database error is never retried automatically and throws
  *                           CommitOutcomeUnknown (code `outcome-unknown`) — including when a connection drops just
  *                           before the database writes. A commit whose answer carries no new bookmark throws the same.
@@ -111,8 +112,14 @@ const graph = {
     const neo4j = require('neo4j-driver');
     const { getDriver, toJS } = require('../lib/neo4j-driver');
     const cfg = { ...DEFAULT_RETRY, ...(graph._retryConfig || {}) };
-    const started = Date.now();
     let delay = cfg.initialRetryDelayMs;
+    // The time limit runs from the first failure, as the driver's own executeWrite counts it: however long the first
+    // attempt took, a retriable failure that ends it is tried again.
+    let firstFailureAt = null;
+    const mayRetry = (err) => {
+      if (firstFailureAt === null) firstFailureAt = Date.now();
+      return neo4j.Neo4jError.isRetriable(err) && Date.now() - firstFailureAt <= cfg.maxRetryTimeMs;
+    };
 
     for (;;) {
       const session = getDriver().session({ defaultAccessMode: neo4j.session.WRITE });
@@ -138,7 +145,7 @@ const graph = {
           if (ntx && typeof ntx.isOpen === 'function' && ntx.isOpen()) {
             await ntx.rollback().catch(() => {});
           }
-          if (neo4j.Neo4jError.isRetriable(err) && Date.now() - started < cfg.maxRetryTimeMs) {
+          if (mayRetry(err)) {
             shouldRetry = true;
           } else {
             throw err;
@@ -150,7 +157,7 @@ const graph = {
             await ntx.commit();
           } catch (err) {
             if (isDatabaseFailure(err)) {
-              if (neo4j.Neo4jError.isRetriable(err) && Date.now() - started < cfg.maxRetryTimeMs) {
+              if (mayRetry(err)) {
                 shouldRetry = true;
               } else {
                 throw err;
