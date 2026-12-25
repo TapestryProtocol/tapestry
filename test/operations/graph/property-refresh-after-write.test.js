@@ -39,6 +39,8 @@
  *   PR14 a refresh of property's superset that failed is named, and the same call again puts it right; after a removal,
  *        set-schema with the concept's JSON Schema does (Amendment 1.2)
  *   PR15 a property taken out of a Properties Set another author wrote: that set's entry is refreshed (Amendment 1.4)
+ *   PR16 a refresh whose store write landed and whose date write on the node failed is named, and the same call again
+ *        leaves the node's tapestryJsonUpdatedAt equal to its entry's updatedAt; a further call writes nothing
  *
  * EXPECTED at round 2's Test Design: PR1 enumerate and unenumerate, PR2, PR13 and PR14 fail, since the lists of
  * Decision 5 lack those nodes, and PR9, at cacheOutOfDate's description. PR15 passes: it holds what no test held.
@@ -600,6 +602,30 @@ test('PR15 [AC4, Amendment 1.4]: a property taken out of a Properties Set anothe
   assert(d.outcome === 'removed' && d.propertiesSet === null, `PR15: the path under test ran: the write left another author's set as it is; got ${show({ o: d.outcome, ps: d.propertiesSet })}`);
   const problems = [x.S0, x.N.properties].map((key) => behindIn(r.state(), r.store(), key)).filter(Boolean);
   assert(problems.length === 0, `PR15 (${ADR} Amendment 1.4): ${problems.join('; ')}`);
+});
+
+test('PR16 [AC4, Decision 5]: a refresh whose date write failed is named, and a repeat dates the node as its entry is dated', async () => {
+  const x = await settled();
+  const key = x.N.primaryProperty;
+  const OLD = 1600000000; // before any date this run writes, so the node's date and its entry's differ
+  const w = W.start({ from: x.where, label: 'property-refresh-date-', edit: (state) => { W.nodeByKey(state, key).props.tapestryJsonUpdatedAt = OLD; } });
+  const dates = (r) => ({ node: W.nodeByKey(r.state(), key).props.tapestryJsonUpdatedAt, entry: r.store()[key].updatedAt });
+  const body = { concept: x.G.conceptHeader, name: 'hat', type: 'string' };
+  const first = W.run(w, [post('hat', 'add-property', body)], { driverOverGraph: { failDateFor: [key] } });
+  const d = first.data('hat');
+  assert(d.outcome === 'added' && d.cacheOutOfDate === true && show(d.cacheNotRebuilt.map((n) => [n.key, n.outcome])) === show([[key, 'failed']]), `PR16: the write stands and names the primary property, failed; got ${show({ o: d.outcome, n: d.cacheNotRebuilt })}`);
+  const was = dates(first);
+  assert(behindIn(first.state(), first.store(), key) === null && was.node === OLD && was.entry > OLD, `PR16's setup: the entry is written and the node keeps its date; got ${show(was)}`);
+
+  const again = W.run(w, [post('again', 'add-property', body)]);
+  const e = again.data('again');
+  assert(e.outcome === 'already-exists' && e.cacheOutOfDate === false && show(e.cacheNotRebuilt) === show([]), `PR16: the same call again says nothing is behind; got ${show({ o: e.outcome, n: e.cacheNotRebuilt })}`);
+  const now = dates(again);
+  assert(now.node === now.entry, `PR16: and the node's date is its entry's; got ${show(now)}`);
+
+  const third = W.run(w, [post('third', 'add-property', body)]);
+  assert(third.data('third').outcome === 'already-exists' && third.calls.some((c) => c.key === key), 'PR16: the path under test ran: a further call refreshes the primary property');
+  assert(show(third.puts) === show([]) && show(dates(third)) === show(now), `PR16: a further call writes nothing; got ${show({ puts: third.puts.length, dates: dates(third) })}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

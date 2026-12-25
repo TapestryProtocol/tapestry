@@ -3,7 +3,8 @@
  * Repeat calls whose derived Tapestry JSON already matches the stored entry leave the node
  * (including tapestryJsonUpdatedAt) and the LMDB entry (including updatedAt) untouched,
  * making zero store.put and zero writeCypher calls.
- * Missing or out-of-date entries are still rebuilt on a repeat.
+ * Missing or out-of-date entries are still rebuilt on a repeat, and so is one whose updatedAt is not the node's
+ * tapestryJsonUpdatedAt.
  */
 
 const fs = require('fs');
@@ -328,6 +329,55 @@ test('refreshFromGraph skips writes when only derivedAt and lastValidated differ
   });
   assert.strictEqual(badStamp.stamp.calls.filter((c) => c.op === 'put').length, 1);
   assert.strictEqual(badStamp.stamp.writes.length, 1);
+});
+
+const DATED = 1700000000; // before every date the child's store gives, so an entry it writes has another date
+
+/** A graph and a stored entry in line with each other for one node, both dated DATED: { state, key, entry }. */
+async function inLine() {
+  const seed = await U.seedUpdateNode();
+  const key = seed.keys.rover;
+  const { init } = runChild(seed.state, { steps: [{ id: 'init', call: 'refresh', key }] });
+  assert.strictEqual(init.answer.outcome, 'refreshed');
+  const state = JSON.parse(JSON.stringify(seed.state));
+  state.nodes.find((n) => n.props.tapestryKey === key).props.tapestryJsonUpdatedAt = DATED;
+  return { state, key, entry: { ...init.after, updatedAt: DATED } };
+}
+
+test('a refresh whose date write on the node failed is put right by a repeat, and the call after that writes nothing', async () => {
+  const { state, key, entry } = await inLine();
+  const behind = JSON.parse(JSON.stringify(entry));
+  behind.data.beagle.description = 'an earlier description';
+  const s = runChild(state, {
+    entries: { [key]: behind },
+    steps: [
+      { id: 'failed', call: 'refresh', key, failDate: true },
+      { id: 'repeat', call: 'refresh', key },
+      { id: 'settled', call: 'refresh', key },
+    ],
+  });
+  assert.strictEqual(s.failed.answer.outcome, 'failed', 'a refresh whose date write fails answers failed');
+  assert.strictEqual(s.failed.after.data.beagle.description, entry.data.beagle.description, 'setup: its entry is written');
+  assert.strictEqual(s.failed.date, DATED, 'setup: the node keeps its date');
+  assert.ok(s.failed.after.updatedAt > DATED, 'setup: the two dates differ');
+  assert.strictEqual(s.repeat.answer.outcome, 'refreshed');
+  assert.strictEqual(s.repeat.date, s.repeat.after.updatedAt, "a repeat leaves the node's tapestryJsonUpdatedAt equal to the entry's updatedAt");
+  assert.strictEqual(s.settled.answer.unchanged, true);
+  assert.strictEqual(s.settled.calls.filter((c) => c.op === 'put').length, 0, 'once the dates agree, a repeat puts nothing');
+  assert.strictEqual(s.settled.writes.length, 0, 'once the dates agree, a repeat writes nothing on the node');
+  assert.deepStrictEqual([s.settled.after, s.settled.date], [s.repeat.after, s.repeat.date]);
+});
+
+test("a node's date on either side of its entry's is brought in line", async () => {
+  const { state, key, entry } = await inLine();
+  for (const by of [-1, 1]) {
+    const other = JSON.parse(JSON.stringify(state));
+    other.nodes.find((n) => n.props.tapestryKey === key).props.tapestryJsonUpdatedAt = entry.updatedAt + by;
+    const { go } = runChild(other, { entries: { [key]: entry }, steps: [{ id: 'go', call: 'refresh', key }] });
+    assert.strictEqual(go.answer.outcome, 'refreshed');
+    assert.strictEqual(go.writes.length, 1, `a date ${by} from the entry's is written again`);
+    assert.strictEqual(go.date, go.after.updatedAt, `a date ${by} from the entry's ends equal to it`);
+  }
 });
 
 async function run() {

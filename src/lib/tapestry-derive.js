@@ -267,10 +267,10 @@ async function refreshFromGraph(tapestryKey) {
     const data = await deriver.fn(node, { fromGraph: true });
     if (!data) return { outcome: 'none', why: 'the deriver built nothing for this node' };
     const expectedStamp = `derive:${deriver.label}`;
-    const hasNodeDate = typeof node.tapestryJsonUpdatedAt === 'number'
-      && Number.isFinite(node.tapestryJsonUpdatedAt)
-      && node.tapestryJsonUpdatedAt > 0;
-    if (entry && hasNodeDate && entry.rebuiltFrom === expectedStamp && sameDerivedJson(entry.data, data)) {
+    // writeDerived puts the entry, then dates the node with the entry's updatedAt, so two that differ leave the
+    // second step owed.
+    const datesAgree = !!entry && node.tapestryJsonUpdatedAt === entry.updatedAt;
+    if (datesAgree && entry.rebuiltFrom === expectedStamp && sameDerivedJson(entry.data, data)) {
       return { outcome: 'refreshed', why: null, unchanged: true };
     }
     await writeDerived(node, deriver.label, data);
