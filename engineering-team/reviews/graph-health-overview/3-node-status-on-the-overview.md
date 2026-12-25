@@ -6,7 +6,8 @@
 
 ## Quality gates (run by reviewer, not trusted)
 
-- `npm test`, on `0d309d114`: `20261225T040226Z-26259-d6bb [overview-story-3] PASS, exit 0, 14716 passed, 0 failed, 665 skipped, 814/814 suites`
+- `npm test`, on `c857e21d4`, with the round 2 fixes and staging: `20261225T045517Z-18424-3796 [overview-story-3-final] PASS, exit 0, 14737 passed, 0 failed, 665 skipped, 814/814 suites`
+- Round 1, on `0d309d114`: `20261225T040226Z-26259-d6bb [overview-story-3] PASS, exit 0, 14716 passed, 0 failed, 665 skipped, 814/814 suites`
 - `npm run test:playwright`: not applicable, no suite covers the Explorer's Health Audit
 - In Chromium, on the built app over the owner's saved rows: every link opened its sub-tab with the matching count; reading, checking, stopped, failed and dark states; no overflow at 760 px; every request a GET. Every Explorer page is at least 760 px wide, so 390 px scrolls sideways as before.
 - Lint, typecheck, build: not configured. `vite build` succeeds
