@@ -341,11 +341,16 @@ test('IM6: strfry/publish finds the target of a deletion by event id through the
       { name: 'b tag naming the record', run: 'publish', event: { kind: 39999, content: '', tags: [['d', 'ord-new'], ['b', U.record]] } },
       { name: 'a tag naming the record', run: 'publish', event: { kind: 1, content: '', tags: [['a', U.record]] } },
       { name: 'b tag naming a firmware node', run: 'publish', event: { kind: 39999, content: '', tags: [['d', 'ord-new'], ['b', U.fwOne]] } },
+      { name: 'second d tag naming the record', run: 'publish', event: { kind: 39999, content: '', tags: [['d', 'ord-new'], ['d', 'installed-firmware']] } },
+      { name: 'd tag naming the record after an empty one', run: 'publish', event: { kind: 39999, content: '', tags: [['d', ''], ['d', 'installed-firmware']] } },
+      { name: 'second d tag naming a firmware node', run: 'publish', event: { kind: 39999, content: '', tags: [['d', 'ord-new'], ['d', 'fw-one']] } },
+      { name: 'second d tag naming an ordinary node', run: 'publish', event: { kind: 39999, content: '', tags: [['d', 'ord-new'], ['d', 'ord-one']] } },
+      { name: 'second d tag naming the record, signed already', run: 'publish', presigned: true, event: { kind: 39999, content: '', tags: [['d', 'ord-new'], ['d', 'installed-firmware']] } },
       { name: 'request to vanish, signed already', run: 'publish', presigned: true, event: { kind: 62, content: '', tags: [['relay', 'ALL_RELAYS']] } },
       { name: 'b tag naming the record, signed already', run: 'publish', presigned: true, event: { kind: 39999, content: '', tags: [['d', 'ord-new'], ['b', U.record]] } },
       { name: 'b tag naming a firmware node, signed already', run: 'publish', presigned: true, event: { kind: 39999, content: '', tags: [['d', 'ord-new'], ['b', U.fwOne]] } },
     ], { safetyOn });
-    const refused = { firmware: safetyOn, record: true, 'nothing answers': true, 'request to vanish': true, 'b tag naming the record': true, 'a tag naming the record': true, 'request to vanish, signed already': true, 'b tag naming the record, signed already': true };
+    const refused = { firmware: safetyOn, record: true, 'second d tag naming a firmware node': safetyOn, 'second d tag naming the record': true, 'd tag naming the record after an empty one': true, 'second d tag naming the record, signed already': true, 'nothing answers': true, 'request to vanish': true, 'b tag naming the record': true, 'a tag naming the record': true, 'request to vanish, signed already': true, 'b tag naming the record, signed already': true };
     for (const [name, r] of Object.entries(got)) {
       const what = `${name}, safety=${safetyOn}: published=${r.published} ${show(r.body).slice(0, 300)}`;
       if (name.startsWith('target ')) assert(r.status === 400 && r.published === 0, `malformed and not published: ${what}`);

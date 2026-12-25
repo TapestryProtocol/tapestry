@@ -50,7 +50,7 @@ async function deletionLockRefusal(event, { read, scanIds }) {
       return { status: 409, code: 'firmware-check-unavailable', message: 'Could not verify which events this deletion targets. Nothing was published.' };
     }
     for (const row of graph.value || []) addresses.push(row.uuid);
-    for (const ev of relay.value || []) addresses.push(firmwareLock.eventLandingAddress(ev, ev.pubkey), ev.id);
+    for (const ev of relay.value || []) addresses.push(...firmwareLock.eventAddresses(ev, ev.pubkey), ev.id);
   }
   return locked(firmwareLock.addressesLockRefusal(addresses));
 }

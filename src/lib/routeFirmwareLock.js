@@ -9,6 +9,7 @@
  *   markInstallRequest(req)                        mark a single in-process install bridge request; returns unmark()
  *   isInstallRequest(req)                          true only when `req` is currently in the in-memory WeakSet
  *   eventLandingAddress(event, pubkey?)            replaceable-event address `kind:pubkey:d-tag` or null
+ *   eventAddresses(event, pubkey?)                 the address each of the event's d tags names
  *   importTagUuid(eventId, i, type)                the uuid an imported event's tag node gets at index i
  *   importEventTarget(event)                       shared target derivation & validation for event import
  *   unsignedEventError(template)                   why the event import wouldn't take `template` once signed, or null
@@ -65,6 +66,13 @@ function eventLandingAddress(event, pubkey = null) {
   const author = (typeof pubkey === 'string' && pubkey) || (typeof event.pubkey === 'string' && event.pubkey) || firmware.getTAPubkey();
   if (!author) return null;
   return `${kind}:${author}:${dTag[1]}`;
+}
+
+/** The address each d tag of `event` names. The first is where it lands; a route that publishes it checks them all. */
+function eventAddresses(event, pubkey = null) {
+  const tags = event && Array.isArray(event.tags) ? event.tags : [];
+  return tags.filter((t) => Array.isArray(t) && t[0] === 'd')
+    .map((t) => eventLandingAddress({ ...event, tags: [t] }, pubkey)).filter(Boolean);
 }
 
 /**
@@ -172,7 +180,7 @@ function addressesLockRefusal(addresses, opts = {}) {
 }
 
 /**
- * Run the route firmware lock on both `namedAddress` and the landing address of `event` (when provided).
+ * Run the route firmware lock on both `namedAddress` and every address the d tags of `event` name (when provided).
  * Returns the refusal object or null (never writes to `res`).
  */
 function writeLockRefusal(namedAddress, event = null, opts = {}) {
@@ -180,8 +188,7 @@ function writeLockRefusal(namedAddress, event = null, opts = {}) {
   if (isInstallRequest(req)) return null;
   const addresses = [];
   if (typeof namedAddress === 'string' && namedAddress) addresses.push(namedAddress);
-  const landing = event ? eventLandingAddress(event, pubkey) : null;
-  if (landing && !addresses.includes(landing)) addresses.push(landing);
+  addresses.push(...eventAddresses(event, pubkey));
   return addressesLockRefusal(addresses, rest);
 }
 
@@ -238,8 +245,7 @@ async function refuseInstalledRecordWrite(res, namedAddress, event = null, opts 
   const { installedRecordRefusal } = require('../operations/catalog/graph/_firmwareSafety');
   const addresses = [];
   if (typeof namedAddress === 'string' && namedAddress) addresses.push(namedAddress);
-  const landing = event ? eventLandingAddress(event, pubkey) : null;
-  if (landing && !addresses.includes(landing)) addresses.push(landing);
+  addresses.push(...eventAddresses(event, pubkey));
   const recAddr = reader.listAddress();
   if (!recAddr || !addresses.includes(recAddr)) return false;
   await firmware.load();
@@ -288,8 +294,7 @@ async function refuseSharingWrite(res, namedAddress, event = null, opts = {}) {
   const { installedRecordRefusal, routeNodeLockRefusal } = require('../operations/catalog/graph/_firmwareSafety');
   const addresses = [];
   if (typeof namedAddress === 'string' && namedAddress) addresses.push(namedAddress);
-  const landing = event ? eventLandingAddress(event, pubkey) : null;
-  if (landing && !addresses.includes(landing)) addresses.push(landing);
+  addresses.push(...eventAddresses(event, pubkey));
   const recAddr = reader.listAddress();
   const headerPrefix = `${reader.KERNEL.headerKind}:`;
   const needsCheck = addresses.some((addr) => addr === recAddr || !addr.startsWith(headerPrefix));
@@ -326,6 +331,7 @@ module.exports = {
   markInstallRequest,
   isInstallRequest,
   eventLandingAddress,
+  eventAddresses,
   importTagUuid,
   importEventTarget,
   unsignedEventError,

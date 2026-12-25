@@ -108,7 +108,7 @@ async function handlePublishEvent(req, res) {
       };
 
       const taPubkey = nt.getPublicKey(privBytes);
-      if (firmwareLock.eventLandingAddress(template, taPubkey) && !firmwareLock.isInstallRequest(req)) {
+      if (firmwareLock.eventAddresses(template, taPubkey).length && !firmwareLock.isInstallRequest(req)) {
         await firmware.load();
         if (firmwareLock.refuseLockedWrite(res, null, template, { req, pubkey: taPubkey })) return;
       }
@@ -139,7 +139,7 @@ async function handlePublishEvent(req, res) {
       if (!firmwareLock.isInstallRequest(req)) {
         const taPub = firmware.getTAPubkey();
         if (taPub && signedEvent.pubkey === taPub) {
-          if (firmwareLock.eventLandingAddress(signedEvent, signedEvent.pubkey)) {
+          if (firmwareLock.eventAddresses(signedEvent, signedEvent.pubkey).length) {
             await firmware.load();
             if (firmwareLock.refuseLockedWrite(res, null, signedEvent, { req, pubkey: taPub })) return;
           }
