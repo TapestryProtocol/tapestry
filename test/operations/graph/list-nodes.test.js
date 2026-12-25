@@ -53,7 +53,7 @@
  *   LN16 refusals: unknown-pov, invalid-input for each malformed input, unknown-input for cursor, 401 and 403
  *   LN17 every answer validates against the declared result
  *   LN18 it only reads, and signs nothing
- *   LN19 one source: r1.js exports PLACEHOLDER, unchanged; list-nodes.js takes something from ./_nodeRows (story
+ *   LN19 one source: r1.js exports PLACEHOLDER, the bare-placeholder test R1 runs; list-nodes.js takes something from ./_nodeRows (story
  *        tapestry-explorer-validation #1), and list-nodes.js and _nodeRows.js, read together, take PLACEHOLDER,
  *        conceptsOf, placementGraph, conceptOrder, W7 and MONTHS from their modules, define none of the first four,
  *        write no copy of W7 or the months, and hold no 64-character hex
@@ -139,8 +139,8 @@ const SCHEMAS = {
   words: { type: 'boolean', default: true },
 };
 const VADR = 'ADR tapestry-explorer-validation/0001';
-/** R1's placeholder test as r1.js runs it on 2026-12-11: Decision 2 exports it unchanged. */
-const PLACEHOLDER_TEXT = "(n.created_at IS NULL AND (n:NostrEvent OR (coalesce(n.uuid > '', false) AND size(labels(n)) = 1)))";
+/** R1's bare-placeholder test as r1.js runs it (shared with export/_scope.js's barePlaceholderCypher). */
+const PLACEHOLDER_TEXT = "(('NostrEvent' IN labels(n) AND n.created_at IS NULL AND NOT coalesce(n.name > '', false) AND NOT coalesce(n.tapestryValue > '', false) AND NOT coalesce(n.content > '', false) AND NOT EXISTS { MATCH (n)-[:HAS_TAG]->(:NostrEventTag) }) OR (n.created_at IS NULL AND coalesce(n.uuid > '', false) AND size(labels(n)) = 1))";
 /** The seed's rows, and how many pages of 3 they fill. */
 const ROWS = 33;
 const PAGES_OF_3 = Math.ceil(ROWS / 3);
@@ -657,11 +657,11 @@ function needNodeRows() {
   if (!fs.existsSync(NODE_ROWS)) throw new Error(`src/operations/catalog/graph/_nodeRows.js does not exist yet: what list-nodes, list-words and check-nodes share, moved from list-nodes unchanged (the kind CASE, labelOrder, the descriptions step, B11's order of a row's concepts) with the class-thread pattern down from the headers and wordRows (${VADR} Decision 5)`);
 }
 
-test('LN19: one source: r1.js exports PLACEHOLDER, the test R1 runs, unchanged; list-nodes.js takes something from ./_nodeRows; list-nodes.js and _nodeRows.js, read together, take PLACEHOLDER from ../../brain-rules/r1, conceptsOf from ./_walk, placementGraph and conceptOrder from ./_conceptParts, and W7 and MONTHS from src/lib/explorerWords.js, define none of the first four, write no copy of W7\'s words or of the months, and hold no 64-character hex', () => {
+test('LN19: one source: r1.js exports PLACEHOLDER, the bare-placeholder test R1 runs; list-nodes.js takes something from ./_nodeRows; list-nodes.js and _nodeRows.js, read together, take PLACEHOLDER from ../../brain-rules/r1, conceptsOf from ./_walk, placementGraph and conceptOrder from ./_conceptParts, and W7 and MONTHS from src/lib/explorerWords.js, define none of the first four, write no copy of W7\'s words or of the months, and hold no 64-character hex', () => {
   const child = spawnSync(process.execPath, ['-e', `process.stdout.write('RESULT:' + JSON.stringify({ placeholder: require(${JSON.stringify(R1)}).PLACEHOLDER === undefined ? null : require(${JSON.stringify(R1)}).PLACEHOLDER }))`], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp(`${NAME}-r1-`)) });
   const r1 = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
   assert(r1 && typeof r1.placeholder === 'string', `src/operations/brain-rules/r1.js exports PLACEHOLDER, the text of its placeholder test (${ADR} Decision 2); got ${show(r1)} ${(child.stderr || '').slice(-300)}`);
-  assert(r1.placeholder === PLACEHOLDER_TEXT, `r1.js's PLACEHOLDER is the test R1 runs, unchanged: ${show(PLACEHOLDER_TEXT)} (${ADR} Decision 2); got ${show(r1.placeholder)}`);
+  assert(r1.placeholder === PLACEHOLDER_TEXT, `r1.js's PLACEHOLDER is the bare-placeholder test R1 runs: ${show(PLACEHOLDER_TEXT)} (${ADR} Decision 2); got ${show(r1.placeholder)}`);
   needDecl();
   needNodeRows();
   const src = fs.readFileSync(DECL, 'utf8');

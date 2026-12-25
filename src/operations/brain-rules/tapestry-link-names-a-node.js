@@ -22,6 +22,7 @@
 const NAME = 'tapestry-link-names-a-node';
 const K = require('./_keys');
 const { DEPTH } = require('./_rho');
+const { barePlaceholderCypher } = require('../catalog/export/_scope');
 
 const TAPESTRY = 'tapestry:';
 const LMDB = 'lmdb:';
@@ -69,7 +70,8 @@ const IN_CONCEPT = (T) => `MATCH (h:TapestryNode {tapestryKey: $concept})
 const NODES = (columns) => `UNWIND $keys AS key
   MATCH (n:TapestryNode {tapestryKey: key})
   WHERE ${EXEMPT('n')}
-  RETURN key, ${columns}, labels(n) AS labels, n.created_at AS createdAt, n.tapestryOwnSections AS own`;
+  RETURN key, ${columns}, labels(n) AS labels, n.created_at AS createdAt, n.tapestryOwnSections AS own,
+         n.tapestryValue AS tapestryValue, n.content AS content, COUNT { MATCH (n)-[:HAS_TAG]->(:NostrEventTag) } AS tagCount`;
 /** The json tags of the instance's own nodes of a page. */
 const TAGS = `UNWIND $keys AS key
   MATCH (n:TapestryNode {tapestryKey: key})-[:HAS_TAG]->(t:NostrEventTag)
@@ -87,7 +89,7 @@ const FOUND = `UNWIND $keys AS key
 const NO_KEY = `MATCH (n)
   WHERE ${EXEMPT('n')} AND NOT (n:TapestryNode AND ${KEYED})
     AND (n.tapestryOwnSections IS NOT NULL
-      OR (NOT n:NostrUser AND NOT (n:NostrEvent AND n.created_at IS NULL)
+      OR (NOT n:NostrUser AND NOT ${barePlaceholderCypher('n')}
         AND (n.pubkey IS NULL OR n.pubkey = '' OR n.pubkey IN $own)
         AND EXISTS { MATCH (n)-[:HAS_TAG]->(t:NostrEventTag) WHERE t.type = 'json' }))
   RETURN count(n) AS count`;
@@ -269,7 +271,15 @@ const self = {
       if (rows.length > 1) { out.push({ item: itemOf.get(key), unjudged: true, code: 'key-shared' }); continue; }
       if (!rows.length) continue;
       const row = rows[0];
-      const facts = N.factsOf(key, { _labels: row.labels, uuid: row.address, name: row.name, pubkey: row.author, created_at: row.createdAt });
+      const facts = N.factsOf(key, {
+        _labels: row.labels,
+        uuid: row.address,
+        name: row.name,
+        tapestryValue: row.tapestryValue,
+        content: row.content,
+        pubkey: row.author,
+        created_at: row.createdAt,
+      }, Number(row.tagCount || 0));
       judged.push({ key, row, own: facts.own, node: R.nodeOf(row, ownKeys) });
     }
     // 2. The json tags of the instance's own.

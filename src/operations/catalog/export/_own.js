@@ -25,7 +25,8 @@ const AT = `UNWIND $uuids AS u
   MATCH (n:TapestryNode {uuid: u})
   WHERE NOT n:NostrEventTag AND NOT n:GraphChange
   RETURN DISTINCT n.tapestryKey AS key, n.uuid AS uuid, n.id AS id, n.created_at AS created_at, n.pubkey AS pubkey,
-         n.name AS name, n.tapestryValue AS tapestryValue, labels(n) AS labels, n.sentIds AS sentIds`;
+         n.name AS name, n.tapestryValue AS tapestryValue, n.content AS content, labels(n) AS labels, n.sentIds AS sentIds,
+         COUNT { MATCH (n)-[:HAS_TAG]->(:NostrEventTag) } AS tagCount`;
 
 const HEX64 = /^[0-9a-f]{64}$/;
 
@@ -43,7 +44,7 @@ async function holdsLetterOrNewer(read, event) {
   const rows = await read(AT, { uuids });
   for (const r of rows || []) {
     if (!r || typeof r.key !== 'string') continue;
-    const facts = factsOf(r.key, { uuid: r.uuid, id: r.id, created_at: r.created_at, pubkey: r.pubkey, name: r.name, tapestryValue: r.tapestryValue, _labels: r.labels });
+    const facts = factsOf(r.key, { uuid: r.uuid, id: r.id, created_at: r.created_at, pubkey: r.pubkey, name: r.name, tapestryValue: r.tapestryValue, content: r.content, _labels: r.labels }, Number(r.tagCount || 0));
     if (!facts.own) continue;
     if (Array.isArray(r.sentIds) && r.sentIds.includes(event.id)) return true;
     if (!facts.hasLetter) continue;
