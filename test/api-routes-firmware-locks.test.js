@@ -39,12 +39,12 @@
  *   RL14 Firmware and no installed list: the sharing routes take a concept header and refuse every other node.
  *   RL15 set-b-tag signs only an event the graph import takes: one with a d tag and only text in its tags.
  *   RL16 concept b-append never points a header at the installed-firmware record.
- *   RL15 to RL17  The first write through a route after lifecycle seed-firmware, restore or migrate, each run in a
+ *   RL40 to RL42  The first write through a route after lifecycle seed-firmware, restore or migrate, each run in a
  *        process of its own beside the routes' server, is judged by the list that command left.
- *   RL18 The same for a route under /api/normalize, whose lock reads what the routes' middleware loaded.
- *   RL19 A request reads the list's stamp once.
+ *   RL43 The same for a route under /api/normalize, whose lock reads what the routes' middleware loaded.
+ *   RL44 A request reads the list's stamp once.
  *
- * RL15 to RL19 run over one graph kept in a file (test/helpers/installWorld.js, test/helpers/routeWritesServer.js).
+ * RL40 to RL44 run over one graph kept in a file (test/helpers/installWorld.js, test/helpers/routeWritesServer.js).
  */
 
 const fs = require('fs');
@@ -1620,13 +1620,13 @@ async function lockedAfter({ server, put, key }, command, name) {
   assert(show((await server.stored())[key]) === before, `right after ${name}, the refused write leaves the stored document as it was`);
 }
 
-test('RL15: a write through a route right after lifecycle seed-firmware, run in a process of its own, to a node only the new list names, is refused', async () => {
+test('RL40: a write through a route right after lifecycle seed-firmware, run in a process of its own, to a node only the new list names, is refused', async () => {
   const w = await installWorld();
   w.world.putGraph(w.older);
   await withRoutes(w, w.element, (ctx) => lockedAfter(ctx, () => w.world.command(['lifecycle', 'seed-firmware']), 'lifecycle seed-firmware'));
 });
 
-test('RL16: a write through a route right after lifecycle restore, run in a process of its own, to a node only the restored list names, is refused', async () => {
+test('RL41: a write through a route right after lifecycle restore, run in a process of its own, to a node only the restored list names, is refused', async () => {
   const w = await installWorld();
   w.world.putGraph(w.full);
   const { backup } = await w.world.command(['lifecycle', 'backup']);
@@ -1634,13 +1634,13 @@ test('RL16: a write through a route right after lifecycle restore, run in a proc
   await withRoutes(w, w.element, (ctx) => lockedAfter(ctx, () => w.world.command(['lifecycle', 'restore', '--backup', backup.id]), 'lifecycle restore'));
 });
 
-test('RL17: a write through a route right after lifecycle migrate, run in a process of its own, to another author\'s node that the list it wrote names, is refused', async () => {
+test('RL42: a write through a route right after lifecycle migrate, run in a process of its own, to another author\'s node that the list it wrote names, is refused', async () => {
   const w = await installWorld();
   w.world.putGraph(w.world.withoutList(w.full));
   await withRoutes(w, w.reference, (ctx) => lockedAfter(ctx, () => w.world.command(['lifecycle', 'migrate', '--migration', 'installed-firmware-list']), 'lifecycle migrate'));
 });
 
-test('RL18: a write through a route under /api/normalize right after lifecycle seed-firmware, to a node only the new list names, is refused', async () => {
+test('RL43: a write through a route under /api/normalize right after lifecycle seed-firmware, to a node only the new list names, is refused', async () => {
   const w = await installWorld();
   w.world.putGraph(w.older);
   await withRoutes(w, w.element, async ({ server, put }) => {
@@ -1654,7 +1654,7 @@ test('RL18: a write through a route under /api/normalize right after lifecycle s
   });
 });
 
-test('RL19: while the list stays the same, each request to a route reads the list\'s stamp once', async () => {
+test('RL44: while the list stays the same, each request to a route reads the list\'s stamp once', async () => {
   const w = await installWorld();
   w.world.putGraph(w.full);
   await withRoutes(w, w.element, async ({ server, put }) => {
