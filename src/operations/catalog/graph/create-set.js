@@ -225,7 +225,7 @@ module.exports = {
     // 5b. No set goes under atom or tapestry value (ADR node-reduction-verdict/0002 Amendment 1, point 4).
     X.requireSetsAllowed({ parent: { key: inputs.parent, concepts: above } });
 
-    // 6. The address (Decision 8): the one today's create-set and add-subset give the name and parent, else the first
+    // 6. The address (Decision 8): the one POST /api/normalize/create-set gives the name and parent, else the first
     // free versioning nonce.
     const free = await X.freeAddress(read, { name, header: parentNode.uuid, ta });
     if (!free) throw refusal(NO_FREE_ADDRESS.code, `Every address the name ${name} gives under this parent is held: ${plain}, and each versioning nonce to ~${X.MAX_NONCE}. Nothing changed. Choose another name.`);

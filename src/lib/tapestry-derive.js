@@ -235,8 +235,8 @@ async function deriveAll(label) {
  * The guard (principle 4: neo4j is the self, and the LMDB a cache under it that can hold what exists nowhere else;
  * BIBLE §29 and §30). It leaves the stored entry exactly as it is, answering kept with why, when:
  *   1. any json tag of the node holds an lmdb: reference: the entry may be the only copy of that JSON (an offload);
- *   2. an entry exists whose rebuiltFrom does not start with "derive:": one written through POST /api/tapestry-key/:key,
- *      by the old offload, or unstamped, whose content may be held nowhere in the graph.
+ *   2. an entry exists whose rebuiltFrom does not start with "derive:": one the old POST /api/tapestry-key/:key or the
+ *      old offload wrote (both closed), or unstamped, whose content may be held nowhere in the graph.
  * Otherwise it derives the node with fromGraph, so the word and set derivers (the set's since ADR firmware-from-file/0003
  * Decision 3) build from the json tag and tapestryOwnSections, not from the stored entry.
  *

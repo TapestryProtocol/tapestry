@@ -19,7 +19,7 @@
  *     propertyNode an element of the property concept alone (graph update-property, A10.18)
  *     ruleElement  an element of the graph rule concept (the rulebook)
  *     wordOnly     a node only word's class thread reaches
- *     walkers      made an element of the set concept here, as add-subset registers a set (A10.21.a)
+ *     walkers      made an element of the set concept here, as a set is registered
  *   several concepts (Decisions 4, 6 and 10)
  *     walkerMax    made here in walkers, so an element of dog and of pet, with a dog section only
  *     whiskers     made here, an element of pet
@@ -144,7 +144,7 @@ async function seedUpdateNode() {
   tag(wordOnly, ['json', JSON.stringify({ word: { slug: 'only-a-word', name: 'only a word', wordTypes: ['word'] } })], 0);
   link(nodeOf(keys.supersets.word), 'HAS_ELEMENT', wordOnly);
 
-  // walkers, an element of the set concept, as add-subset registers a set.
+  // walkers, an element of the set concept, as a set is registered.
   link(nodeOf(keys.supersets.set), 'HAS_ELEMENT', nodeOf(keys.walkers));
 
   // ── several concepts ──

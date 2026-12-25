@@ -84,7 +84,7 @@ async function seedCreateElement() {
     tags.forEach((t, i) => tag(n, t, i));
     return n;
   };
-  /** A set with no event, as add-subset makes one. */
+  /** A set made with no event. */
   const eventlessSet = (uuid, name) => add(['ListItem', 'Set', 'TapestryNode'], { uuid, kind: 39999, pubkey: TA, name, tapestryValue: name, created_at: 1763000000 });
 
   /** A concept exactly as today's create-concept makes it, lettered and wired; `edit(json, role)` may change a node's JSON. */
