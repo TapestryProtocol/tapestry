@@ -224,4 +224,4 @@ function listEntry(op) {
   return entry;
 }
 
-module.exports = { loadOperations, findOperation, callOperation, runAfterAnswer, listEntry, failureMessage, DEFAULT_DIR, PREFIX, LIST_ROUTE };
+module.exports = { loadOperations, findOperation, callOperation, runAfterAnswer, listEntry, failureMessage, refuseUnlisted, DEFAULT_DIR, PREFIX, LIST_ROUTE };

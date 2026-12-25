@@ -80,4 +80,6 @@ ORDER BY header, reference`, { addresses: list });
   return out;
 }
 
-module.exports = { load, loadFirst, relNames, REL, relAlias, conceptUuid, getTAPubkey, JSON_SCHEMA_WORD_TYPES, communityReferences };
+module.exports = {
+  load, loadFirst, relNames, REL, relAlias, conceptUuid, getTAPubkey, JSON_SCHEMA_WORD_TYPES, communityReferences,
+};

@@ -94,6 +94,9 @@ function createResyncConceptHandler(deps = {}) {
       if (!diff.removed.length && !diff.added.length && (latest.content || '') === '') {
         return res.json({ success: true, unchanged: true, event: latest, coord });
       }
+      const locked = await d.checkFirmwareLock(coord, template, keys);
+      if (locked) return res.status(locked.status).json(locked.body);
+
       const out = await edit.signAndFollow(d, keys, template, coord, 'dictionaries/concepts/resync');
       return res.status(out.status).json(out.body);
     } catch (err) {

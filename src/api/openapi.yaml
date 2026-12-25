@@ -1298,11 +1298,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [concept, element, json]
+              required: [uuid, json]
               properties:
-                concept:
-                  type: string
-                element:
+                uuid:
                   type: string
                 json:
                   type: object
@@ -1311,6 +1309,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-node, firmware-record, or firmware-unlisted)
         '200':
           description: Element JSON saved
           content:
@@ -1544,6 +1544,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-node, firmware-record, or firmware-unlisted) or ambiguous concept name (ambiguous-ref)
         '200':
           description: Slug set
           content:
@@ -1682,6 +1684,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-node, firmware-record, or firmware-unlisted)
         '200':
           description: JSON tag set
           content:
@@ -1725,6 +1729,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-node, firmware-record, or firmware-unlisted)
         '200':
           description: b tag set or removed
           content:
@@ -4975,6 +4981,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-node, firmware-record, or firmware-unlisted)
         '200':
           description: Schema generated
           content:
@@ -5653,6 +5661,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-node, firmware-record, or firmware-unlisted)
         '200':
           description: Value written
           content:
