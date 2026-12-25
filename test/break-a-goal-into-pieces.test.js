@@ -64,6 +64,10 @@
  * z value, which is shared with real goals), then strfry count-0 verify.
  * Pre-clean runs the same routine best-effort so a crashed prior run never
  * poisons this one. A teardown failure is a loud suite failure.
+ *
+ * Firmware safety note: live runs send write Cypher through POST /api/neo4j/query for
+ * fixture set-up or clean-up, so turn firmware safety off as the owner (PUT /api/firmware-safety)
+ * on the scratch instance before running them.
  */
 
 const fs = require('fs');

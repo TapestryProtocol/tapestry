@@ -48,6 +48,18 @@
 const S = require('../../helpers/graphOpsSuite');
 const X = require('../../helpers/exportFixtures');
 const F = require('../../helpers/importFixtures');
+const H = require('../../helpers/installedFirmwareGraph');
+
+/** Add an installed-firmware list node for firmware's own addresses so today's importers see a listed graph. */
+function withInstalledList(state) {
+  const s = X.copy(state);
+  const fwNodes = s.nodes
+    .filter((n) => n.props && typeof n.props.uuid === 'string' && n.props.pubkey === KEYS.ta.pubkey
+      && /^3999[89]:[^:]+:(concept-header|superset|set|word|json-schema|primary-property|property|properties-set|property-tree-graph|graph|concept-graph|core-nodes-graph|relationship-type|tapestry)(-superset|-schema)?$/.test(n.props.uuid))
+    .map((n) => n.props.uuid);
+  H.seedFirmware(s, { ta: KEYS.ta.pubkey, list: { version: '1.0.0', at: '2026-12-01T00:00:00Z', nodes: fwNodes } });
+  return s;
+}
 
 const { assert } = S;
 const show = (x) => String(S.show(x));
@@ -117,8 +129,9 @@ test('EW2 [AC6, Decision 10; Amendment 2 item 1, Amendment 3 item 2] (changed at
   const { w, k, after, rexLetter } = await main();
   const address = X.nodeByKey(after, k.rex).props.uuid;
   const node = X.nodeByKey(after, k.rex);
+  const afterListed = withInstalledList(after);
   for (const [what, letter] of [['its own letter', rexLetter], ['an older letter', version(rexLetter, -100, 'Rex, before')]]) {
-    const t = X.runTodays(after, { handler: 'event-update', uuid: address }, { strfry: [letter] });
+    const t = X.runTodays(afterListed, { handler: 'event-update', uuid: address }, { strfry: [letter] });
     assert(!t.error && t.answer && t.answer.status === 200 && t.answer.body.success === true && t.answer.body.unchanged === true, `${what}: event-update answers success and unchanged; got ${show(t.answer)} ${t.error || ''}`);
     assert(t.log.some((x) => x.at === 'strfry' && x.cmd === 'scan'), `${what}: the handler ran: it looked the letter up in strfry; log ${show(t.log.map((x) => x.at))}`);
     assert(writesOver(t.log).length === 0, `${what}: no statement deleted its tags or imported a letter; ran ${show(writesOver(t.log))}`);
@@ -126,23 +139,24 @@ test('EW2 [AC6, Decision 10; Amendment 2 item 1, Amendment 3 item 2] (changed at
     assert(same(facts(node), facts(now)) && X.sameTags(X.tagArrays(after, node), X.tagArrays(t.state(), now)), `${what}: the node, its letter and its tags are as they were; now ${show(facts(now))}`);
   }
   const newer = version(rexLetter, 100, 'Rex the Second');
-  const t = X.runTodays(after, { handler: 'event-update', uuid: address }, { strfry: [newer] });
+  const t = X.runTodays(afterListed, { handler: 'event-update', uuid: address }, { strfry: [newer] });
   assert(t.answer && t.answer.status === 200 && t.answer.body.success === true && t.answer.body.action === 'updated', `a newer letter is imported as today: updated; got ${show(t.answer)} ${t.error || ''}`);
   assert(writesOver(t.log).length > 0 && X.nodeByKey(t.state(), k.rex).props.id === newer.id, 'its statements ran, and the node holds the newer letter');
   // (round 2, Amendment 3 item 2; round 1 seeded an export nostr entry here) A newer letter Rex's sentIds lists, as
   // export's record leaves it for a letter whose read-back didn't answer, or that lost a race, is turned away all the
   // same, though no change entry records it. On the same graph, a newer one sentIds doesn't list is imported, as above.
   const { recorded, other, listed } = listedNewer({ state: after, key: k.rex, letter: rexLetter, before: [rexLetter.id] });
+  const listedWithRecord = withInstalledList(listed);
   const was = X.nodeByKey(listed, k.rex);
   assert(Array.isArray(was.props.sentIds) && was.props.sentIds.includes(recorded.id) && was.props.id === rexLetter.id && !entryRecords(listed, recorded.id),
     `the setup: Rex holds his letter, his sentIds lists the newer one, and no export entry records it (nostr-own.test.js's, not the feature's); got ${show(facts(was))}`);
-  const r1 = X.runTodays(listed, { handler: 'event-update', uuid: address }, { strfry: [recorded] });
+  const r1 = X.runTodays(listedWithRecord, { handler: 'event-update', uuid: address }, { strfry: [recorded] });
   assert(!r1.error && r1.answer && r1.answer.status === 200 && r1.answer.body.success === true && r1.answer.body.unchanged === true,
     `a newer letter the node's sentIds lists: event-update answers success and unchanged; got ${show(r1.answer)} ${r1.error || ''}`);
   assert(r1.log.some((x) => x.at === 'strfry' && x.cmd === 'scan') && writesOver(r1.log).length === 0, `and writes nothing over the node; ran ${show(writesOver(r1.log))}`);
   const now = X.nodeByKey(r1.state(), k.rex);
   assert(same(facts(was), facts(now)) && X.sameTags(X.tagArrays(listed, was), X.tagArrays(r1.state(), now)), `the node, its letter, its sentIds and its tags are as they were; now ${show(facts(now))}`);
-  const r2 = X.runTodays(listed, { handler: 'event-update', uuid: address }, { strfry: [other] });
+  const r2 = X.runTodays(listedWithRecord, { handler: 'event-update', uuid: address }, { strfry: [other] });
   assert(r2.answer && r2.answer.status === 200 && r2.answer.body.action === 'updated' && X.nodeByKey(r2.state(), k.rex).props.id === other.id,
     `on the same graph, a newer letter sentIds doesn't list is imported as today; got ${show(r2.answer)} ${r2.error || ''}`);
   void w;
@@ -150,15 +164,16 @@ test('EW2 [AC6, Decision 10; Amendment 2 item 1, Amendment 3 item 2] (changed at
 
 test('EW3 [AC6, Decision 10]: the I/O import skips, with the reason, a letter an exported node holds, running no import statement for it; a newer letter is imported', async () => {
   const { k, after, rexLetter } = await main();
+  const afterListed = withInstalledList(after);
   const node = X.nodeByKey(after, k.rex);
-  const t = X.runTodays(after, { handler: 'io-import', items: [{ slug: 'rex', event: rexLetter, word: null }] });
+  const t = X.runTodays(afterListed, { handler: 'io-import', items: [{ slug: 'rex', event: rexLetter, word: null }] });
   const ex = t.answer && t.answer.execute;
   const item = ex && ex.body && (ex.body.results || []).find((x) => x.slug === 'rex');
   assert(!t.error && item && item.status === 'skipped' && typeof item.reason === 'string' && item.reason.length > 0, `the item is skipped, with the reason; got ${show(t.answer)} ${t.error || ''}`);
   assert(t.log.some((x) => x.at === 'strfry' && x.cmd === 'import'), 'the handler ran: it wrote the letter to strfry first, which changes nothing there');
   assert(writesOver(t.log).length === 0 && X.nodeByKey(t.state(), k.rex).props.id === node.props.id, `no import statement ran for it, and the node holds its letter; ran ${show(writesOver(t.log))}`);
   const newer = version(rexLetter, 100, 'Rex the Second');
-  const n = X.runTodays(after, { handler: 'io-import', items: [{ slug: 'rex', event: newer, word: null }] });
+  const n = X.runTodays(afterListed, { handler: 'io-import', items: [{ slug: 'rex', event: newer, word: null }] });
   const nitem = n.answer && n.answer.execute && (n.answer.execute.body.results || []).find((x) => x.slug === 'rex');
   assert(nitem && nitem.status === 'imported' && writesOver(n.log).length > 0 && X.nodeByKey(n.state(), k.rex).props.id === newer.id, `a newer letter is imported as today; got ${show(n.answer)} ${n.error || ''}`);
 });

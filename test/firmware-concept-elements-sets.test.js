@@ -31,6 +31,10 @@
  *
  * U1–U8 and S1–S2 (+S3's new assertions) FAIL until the feature lands. H1–H4 SKIP until
  * both the stack is up and the core exists. R1–R3 PASS throughout. That is the point.
+ *
+ * Firmware safety note: live runs send write Cypher through POST /api/neo4j/query for
+ * fixture set-up or clean-up, so turn firmware safety off as the owner (PUT /api/firmware-safety)
+ * on the scratch instance before running them.
  */
 
 const fs = require('fs');

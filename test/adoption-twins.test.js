@@ -19,6 +19,10 @@
  * EXPECTED NOW (pre-implementation): S1, H1, H2 FAIL (endpoint and UI swap
  * absent; 404s); H3 PASS (regression guard); all H SKIP when the stack is
  * down.
+ *
+ * Firmware safety note: live runs send write Cypher through POST /api/neo4j/query for
+ * fixture set-up or clean-up, so turn firmware safety off as the owner (PUT /api/firmware-safety)
+ * on the scratch instance before running them.
  */
 
 const fs = require('fs');
