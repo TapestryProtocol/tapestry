@@ -51,7 +51,7 @@ function previewOf(n, concept, graph) {
   if ((n.kind === 'set' || n.kind === 'superset') && !n.other && n.row) {
     const inside = graph.edges.filter((e) => e.type === 'IS_A_SUPERSET_OF' && e.from === n.key).length;
     const cut = graph.kids.get(n.key) && graph.kids.get(n.key).more ? graph.nodes.find((x) => x.key === graph.kids.get(n.key).more).sets : 0;
-    return { kind: 'set', ...base, conceptKey: concept.key, row: { ...n.row, elementsDirect: n.row.elements, setsInside: inside + cut } };
+    return { kind: 'set', ...base, conceptKey: concept.key, row: { ...n.row, setsInside: inside + cut } };
   }
   if (n.kind === 'element') return { kind: 'word', ...base, fromConceptKey: concept.key, fromConceptName: concept.name, row: n.row };
   return { kind: 'word', ...base, roleCaption: roleOf(n.kind) };

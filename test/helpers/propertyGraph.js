@@ -20,7 +20,9 @@
  *   - bird: a second JSON schema node (BIBLE §10, rule 11).
  *
  * prepare(label) then runs graph create-concept for tea house, gadget, lamp, bookshop, kiosk, stall, hut and cabin
- * (each with no event, and no property node: create-concept makes none), and adds:
+ * (each with no event), takes out of each the property nodes create-concept has made since story
+ * graph-operations-first-slice #132, so each is as a concept made before it: a graph still holds such concepts, and the
+ * suites say what the first property write does for one (asBefore132), and adds:
  *   - tea house's elements, in its superset, each with a json tag and, in the store, its tapestryJson:
  *       lapsang (fits), oolong (its description isn't text: already doesn't fit), matcha (no tapestryJson: not judged, missing),
  *       chai (fits, and holds address.city), sencha (tapestryJson that isn't an object: not judged, unreadable),
@@ -219,6 +221,44 @@ function storeEntries(dir, entries) {
 const runOn = (file, requests, cli = [], spy = false) => S.answered(S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir: path.dirname(file) }));
 const post = (route) => (id, caller, body, extra = {}) => ({ id, method: 'POST', url: ROUTE[route], caller, body, ...extra });
 
+/**
+ * A concept graph create-concept made, as it made one before story graph-operations-first-slice #132: no property node, a
+ * primary property and a property tree graph that hold what the older route wrote, and an entry of concept-created alone.
+ */
+function asBefore132(b, s, concept) {
+  const pp = b.byKey(concept.nodes.primaryProperty);
+  const rows = s.rels.filter((r) => r.type === 'IS_A_PROPERTY_OF' && r.to === pp.eid).map((r) => s.nodes.find((n) => n.eid === r.from));
+  assert(rows.length === 3, `the setup expects create-concept to make three property nodes; ${concept.key} has ${rows.length}`);
+  const [uuids, keys] = [new Set(rows.map((n) => n.props.uuid)), new Set(rows.map((n) => n.props.tapestryKey))];
+  for (const n of rows) b.removeNode(n);
+  const rewrite = (n, fn) => {
+    b.editJson(n, fn);
+    b.tagsOf(n).forEach((t, i) => { if (t.props.type === 'json') t.props.uuid = C.tagUuid(n.props.uuid, ['json', t.props.value], i); });
+  };
+  rewrite(pp, (j) => {
+    const { key, title, type, required, properties } = j.property;
+    const { primaryProperty } = j;
+    delete j.primaryProperty;
+    j.property = { key, title, type, required, properties };
+    j.primaryProperty = primaryProperty;
+  });
+  rewrite(b.byKey(concept.nodes.propertyTreeGraph), (j) => {
+    const slugs = new Set([...uuids].map((u) => u.split(':').slice(2).join(':')));
+    j.graph.nodes = j.graph.nodes.filter((n) => !uuids.has(n.uuid));
+    j.graph.relationships = j.graph.relationships.filter((r) => !slugs.has(r.nodeFrom.slug));
+  });
+  const entry = s.nodes.find((n) => n.labels.includes('GraphChange') && n.props.keys.includes(concept.conceptHeader));
+  entry.props.keys = entry.props.keys.filter((k) => !keys.has(k));
+  entry.props.changes = JSON.stringify(JSON.parse(entry.props.changes).filter((c) => c.change !== 'property-added'));
+}
+
+/** asBefore132 over a graph's state file, for a suite that makes its own concept (mcp-server-http's OP5). */
+function asBefore132In(file, concept) {
+  const s = S.readState(file);
+  asBefore132(over(s), s, concept);
+  G.writeState(file, s);
+}
+
 /** The concepts graph create-concept makes, and what the suites add to them once they exist (the header's second list). */
 async function prepare(label, opts = {}) {
   const seed = await seedProperties(opts);
@@ -233,6 +273,7 @@ async function prepare(label, opts = {}) {
   }
   const s = S.readState(file);
   const b = over(s);
+  for (const id of Object.keys(MADE)) asBefore132(b, s, made[id]);
   const lmdb = [...seed.lmdb];
   const el = { rover: seed.keys.rover };
 
@@ -362,6 +403,7 @@ function transactions(log, from = 0) {
 const graphOf = (s) => ({ nodes: s.nodes, rels: s.rels });
 
 module.exports = {
+  asBefore132In,
   ROOT, TA, OWNER, OTHER, NOBODY, SET1, MADE, ROUTE, FIRMWARE_SCHEMAS,
   slugOf, hash8, childD, copy, canon, same, needDecls, over, seedProperties, prepare, storeEntries, runOn, post,
   node, tags, tagArrays, json, out, into, schemaDoc, primaryOf, treeOf, entriesOf, propertiesPage, transactions, graphOf,
