@@ -3738,7 +3738,9 @@ paths:
         403 for any other signed-in person. A letter that one of the instance's own nodes already holds, one older than
         it, or one `export nostr` sent for it is turned away, so it never comes back over the node (ADR
         graph-operations-first-slice/0034 Decision 10): the answer is 200 with `success` and `unchanged` true and the
-        `reason` in words, and nothing changes.
+        `reason` in words, and nothing changes. The event is checked as the zip import checks it: 400 when a tag value or
+        the content isn't text, and 409 when the event would change a node, tag or link the firmware lock holds, or
+        deletes one (ADR firmware-safety-switch/0006 Decision 2).
       requestBody:
         required: true
         content:
@@ -3755,8 +3757,10 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '400':
+          description: The event can't be imported, for example because a tag value isn't text; `code` is `invalid-event`
         '409':
-          description: Refused by the firmware safety lock (`firmware-node`, `firmware-record`, `firmware-unlisted`, or `firmware-check-unavailable`)
+          description: Refused by the firmware safety lock (`firmware-node`, `firmware-record`, `firmware-link`, `firmware-unlisted`, or `firmware-check-unavailable`)
         '200':
           description: Event updated, or turned away unchanged
           content:
@@ -5448,6 +5452,12 @@ paths:
                     type: integer
                   refused:
                     type: array
+                    description: What a firmware lock refused, a node, link or label an entry, with `phase`, `slug`, `code` and `reason`
+                    items:
+                      type: object
+                  skippedRelationships:
+                    type: array
+                    description: Relationships of a word's graph passed over because a slug, uuid or type isn't text, each with `slug` and `reason`
                     items:
                       type: object
                   total:

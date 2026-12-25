@@ -9,6 +9,7 @@
  *   markInstallRequest(req)                        mark a single in-process install bridge request; returns unmark()
  *   isInstallRequest(req)                          true only when `req` is currently in the in-memory WeakSet
  *   eventLandingAddress(event, pubkey?)            replaceable-event address `kind:pubkey:d-tag` or null
+ *   importTagUuid(eventId, i, type)                the uuid an imported event's tag node gets at index i
  *   importEventTarget(event)                       shared target derivation & validation for event import
  *   writeLockRefusal(namedAddress, event, opts)    refusal object or null across named + landing addresses
  *   addressesLockRefusal(addresses, opts)          refusal object or null across a list of target addresses
@@ -64,9 +65,19 @@ function eventLandingAddress(event, pubkey = null) {
 }
 
 /**
+ * The uuid an imported event's tag node gets: the last 8 hex of the event's id, the tag's index and its type. The one
+ * place it is worked out: the lock checks the tag nodes named here, and buildImportCypher and buildPruneCypher
+ * (src/api/neo4j/eventSync.js) write and keep them (ADR community-reference/0035).
+ */
+function importTagUuid(eventId, i, type) {
+  return `${eventId.slice(-8)}_${i}_${type}`;
+}
+
+/**
  * Derive and validate the target node and tag uuids for importing a Nostr event into Neo4j.
  * Shared by zip import (src/api/io.js) and buildImportCypher / buildPruneCypher / handleEventUpdate
- * (src/api/neo4j/eventSync.js) so the lock check and the write always agree on the exact target.
+ * (src/api/neo4j/eventSync.js) so the lock check and the write always agree on the exact target. Every tag is a list of
+ * strings, as in a signed event, so the value a check reads is the value the import writes. A d tag may be empty.
  */
 function importEventTarget(event) {
   if (!event || typeof event !== 'object' || Array.isArray(event)) {
@@ -91,9 +102,12 @@ function importEventTarget(event) {
     if (!Array.isArray(t) || typeof t[0] !== 'string') {
       return { valid: false, error: 'Each event tag must be an array with a string name' };
     }
-    if (t[0] === 'd' && t[1] !== undefined && typeof t[1] !== 'string') {
-      return { valid: false, error: 'Event d tag value must be a string' };
+    if (!t.every((value) => typeof value === 'string')) {
+      return { valid: false, error: `Every value of an event tag must be a string (tag "${t[0]}")` };
     }
+  }
+  if (event.content !== undefined && event.content !== null && typeof event.content !== 'string') {
+    return { valid: false, error: 'Event content must be a string' };
   }
   const isReplaceable = event.kind >= 30000;
   let dTag = null;
@@ -101,18 +115,17 @@ function importEventTarget(event) {
   let aTag = null;
   if (isReplaceable) {
     const dEntry = event.tags.find((t) => t[0] === 'd');
-    if (!dEntry || typeof dEntry[1] !== 'string' || !dEntry[1]) {
-      return { valid: false, error: 'Replaceable event requires a non-empty string d tag' };
+    if (!dEntry || typeof dEntry[1] !== 'string') {
+      return { valid: false, error: 'Replaceable event requires a d tag with a string value' };
     }
     dTag = dEntry[1];
     uuid = `${event.kind}:${event.pubkey}:${dTag}`;
     aTag = uuid;
   }
-  const idSuffix = event.id.slice(-8);
   const tagUuids = [];
   for (let i = 0; i < event.tags.length; i++) {
     const t = event.tags[i];
-    if (t[0]) tagUuids.push(`${idSuffix}_${i}_${t[0]}`);
+    if (t[0]) tagUuids.push(importTagUuid(event.id, i, t[0]));
   }
   return {
     valid: true,
@@ -276,6 +289,7 @@ module.exports = {
   markInstallRequest,
   isInstallRequest,
   eventLandingAddress,
+  importTagUuid,
   importEventTarget,
   addressesLockRefusal,
   writeLockRefusal,

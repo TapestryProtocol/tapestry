@@ -19,6 +19,7 @@ const archiver = require('archiver');
 const { runCypher } = require('../lib/neo4j-driver');
 const firmware = require('../lib/routeFirmware');
 const firmwareLock = require('../lib/routeFirmwareLock');
+const { importEventRefusal, graphLinkLock } = require('../lib/importEventLock');
 
 /**
  * Scan strfry for events matching a filter.
@@ -508,61 +509,24 @@ async function handleImportExecute(req, res) {
     // Decision 10, Amendment 3 item 2; src/operations/catalog/export/_own.js). strfry, written first, keeps the newest
     // anyway.
     const { holdsLetterOrNewer, TURNED_AWAY } = require('../operations/catalog/export/_own');
-    const { classifyBValue } = require('../lib/bValueForms');
     const graph = require('../operations/graph');
-    const installCall = firmwareLock.isInstallRequest(req);
+    const lockContext = { req, read: async (cypher, params) => (await runCypher(cypher, params)) || [], scanIds: (ids) => strfryScan({ ids }), assistant: firmware.getTAPubkey() };
     for (const item of pending) {
       const target = firmwareLock.importEventTarget(item.event);
       if (!target.valid) {
         results.push({ slug: item.slug, status: 'failed', reason: target.error, error: target.error });
-        refused.push({ phase: 'node', slug: item.slug, code: 'invalid-event', reason: target.error });
         continue;
       }
       item.target = target;
-      const lockErr = firmwareLock.writeLockRefusal(target.uuid, item.event, { req, pubkey: target.pubkey });
-      if (lockErr) {
-        results.push({ slug: item.slug, status: 'refused', code: lockErr.code, reason: lockErr.message });
-        refused.push({ phase: 'node', slug: item.slug, code: lockErr.code, reason: lockErr.message });
+      const refusal = await importEventRefusal(item.event, target, lockContext);
+      if (refusal && refusal.status === 409) {
+        results.push({ slug: item.slug, status: 'refused', code: refusal.code, reason: refusal.message });
+        refused.push({ phase: 'node', slug: item.slug, code: refusal.code, reason: refusal.message });
         continue;
       }
-      if (!installCall) {
-        const existingRows = await runCypher(
-          'MATCH (n:NostrEvent|TapestryNode) WHERE n.id = $eventId OR n.uuid = $eventId OR n.uuid = $targetUuid RETURN DISTINCT n.uuid AS uuid',
-          { eventId: target.id, targetUuid: target.uuid },
-        );
-        const existingUuids = (existingRows || []).map((r) => r.uuid).filter(Boolean);
-        const existingErr = firmwareLock.addressesLockRefusal(existingUuids, { req });
-        if (existingErr) {
-          results.push({ slug: item.slug, status: 'refused', code: existingErr.code, reason: existingErr.message });
-          refused.push({ phase: 'node', slug: item.slug, code: existingErr.code, reason: existingErr.message });
-          continue;
-        }
-        if (target.tagUuids.length > 0) {
-          const ownerRows = await runCypher(
-            'MATCH (owner:NostrEvent|TapestryNode)-[:HAS_TAG]->(t:NostrEventTag) WHERE t.uuid IN $tagUuids AND owner.uuid <> $targetUuid RETURN DISTINCT owner.uuid AS uuid',
-            { tagUuids: target.tagUuids, targetUuid: target.uuid },
-          );
-          const ownerUuids = (ownerRows || []).map((r) => r.uuid).filter(Boolean);
-          const tagErr = firmwareLock.addressesLockRefusal(ownerUuids, { req });
-          if (tagErr) {
-            results.push({ slug: item.slug, status: 'refused', code: tagErr.code, reason: tagErr.message });
-            refused.push({ phase: 'node', slug: item.slug, code: tagErr.code, reason: tagErr.message });
-            continue;
-          }
-        }
-        let bLinkErr = null;
-        for (const tag of item.event.tags) {
-          if (tag[0] === 'b' && tag[1] && ['a-tag', 'event-id'].includes(classifyBValue(tag[1]))) {
-            const relType = tag[2] === 'inherit' ? 'INHERITS_FROM' : 'REFERENCES';
-            const err = firmwareLock.linkLockRefusal(target.uuid, tag[1], relType, { req });
-            if (err) { bLinkErr = err; break; }
-          }
-        }
-        if (bLinkErr) {
-          results.push({ slug: item.slug, status: 'refused', code: bLinkErr.code, reason: bLinkErr.message });
-          refused.push({ phase: 'relationship', slug: item.slug, code: bLinkErr.code, reason: bLinkErr.message });
-          continue;
-        }
+      if (refusal) {
+        results.push({ slug: item.slug, status: 'failed', reason: refusal.message, error: refusal.message });
+        continue;
       }
       try {
         await writeToStrfry(item.event);
@@ -631,6 +595,9 @@ async function handleImportExecute(req, res) {
 
     // ── Phase 3: Graph relationships ──
     let graphRelsCreated = 0;
+    // What of a word's graph the import passes over because a value isn't text, each with its reason.
+    const skippedRelationships = [];
+    const isText = (value) => typeof value === 'string';
     try {
       // Build slug→uuid map from all imported items' graph.nodes arrays
       // Also include graph.nodes from any graph-type word in the import
@@ -638,11 +605,15 @@ async function handleImportExecute(req, res) {
       for (const item of importedItems) {
         if (!item.wordData?.graph?.nodes) continue;
         for (const node of item.wordData.graph.nodes) {
-          if (node.slug && node.uuid) {
-            slugToUuid.set(node.slug, node.uuid);
+          if (!node.slug || !node.uuid) continue;
+          if (!isText(node.slug) || !isText(node.uuid)) {
+            skippedRelationships.push({ slug: item.slug, reason: `The slug and uuid of a node in graph.nodes must be text; the relationships of ${JSON.stringify(node.slug)} are skipped.` });
+            continue;
           }
+          slugToUuid.set(node.slug, node.uuid);
         }
       }
+      const linkLock = await graphLinkLock(lockContext.read, [...new Set(slugToUuid.values())], { req });
 
       // Process graph relationships for each graph-type word
       for (const item of importedItems) {
@@ -656,6 +627,10 @@ async function handleImportExecute(req, res) {
           const toSlug = rel.nodeTo?.slug;
           const relType = rel.relationshipType?.slug;
           if (!fromSlug || !toSlug || !relType) continue;
+          if (![fromSlug, toSlug, relType].every(isText)) {
+            skippedRelationships.push({ slug: item.slug, reason: 'The slugs of a relationship\'s nodes and of its type must be text; the relationship is skipped.' });
+            continue;
+          }
 
           const fromUuid = slugToUuid.get(fromSlug);
           const toUuid = slugToUuid.get(toSlug);
@@ -670,7 +645,7 @@ async function handleImportExecute(req, res) {
             continue;
           }
 
-          const linkErr = firmwareLock.linkLockRefusal(fromUuid, toUuid, relType, { req });
+          const linkErr = linkLock(fromUuid, toUuid, relType);
           if (linkErr) {
             refused.push({ phase: 'relationship', slug: item.slug, from: fromUuid, to: toUuid, type: relType, code: linkErr.code, reason: linkErr.message });
             continue;
@@ -702,6 +677,7 @@ async function handleImportExecute(req, res) {
       failed,
       refusedCount: refused.length,
       refused,
+      skippedRelationships,
       total: results.length,
       conceptsWired,
       labelsApplied,
