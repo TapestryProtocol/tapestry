@@ -1,6 +1,6 @@
 # Story 2: The whole graph's Node Status
 
-**Status:** Approved
+**Status:** Done
 **Approved:** by the owner, 2026-12-24: "Approved.", with the three picks under Open questions.
 **Created:** 2026-12-24
 **Type:** Feature
@@ -38,32 +38,32 @@ As the owner or an admin of an instance, I want one page that shows which nodes 
 
 ## Acceptance criteria
 
-- [ ] **AC1. Four checks at the top.** With the whole graph in view, Node Status shows "Orphans", "Validation", "Uniqueness" and "Reduction", in that order, each with a sentence and its counts. The first three carry "Passes" or "Fails". Reduction carries no mark.
+- [x] **AC1. Four checks at the top.** With the whole graph in view, Node Status shows "Orphans", "Validation", "Uniqueness" and "Reduction", in that order, each with a sentence and its counts. The first three carry "Passes" or "Fails". Reduction carries no mark.
   - **Orphans** fails when any node is an orphan: any Neo4j node that no concept reaches, whatever its kind. It says how many there are, and how many of them are tags, change entries, people, score cards and others.
   - **Validation** fails when any word fails. When none fails and some can't be checked, it says "Could not be checked".
   - **Uniqueness** counts every node of the graph, whatever its kind. It fails when any has no tapestryKey, or any tapestryKey is on more than one node.
   - **Reduction** says how many words are in their reduced state: those that have Atoms.
 
-- [ ] **AC2. The rows.** The table has one row for each word, and one for each orphan that is no tag, change entry, person or score card, with the columns "Node", "Orphan", "Validation", "tapestryKey" and "Reduced". Under a node's name stand its concepts, or "Outside every concept". A node of those four kinds has a row only when its tapestryKey is missing or shared, up to 200 of each. A line above the table says what it leaves out.
+- [x] **AC2. The rows.** The table has one row for each word, and one for each orphan that is no tag, change entry, person or score card, with the columns "Node", "Orphan", "Validation", "tapestryKey" and "Reduced". Under a node's name stand its concepts, or "Outside every concept". A node of those four kinds has a row only when its tapestryKey is missing or shared, up to 200 of each. A line above the table says what it leaves out.
 
-- [ ] **AC3. Validation.** Each word is checked against every JSON Schema of every concept it belongs to. The word's JSON and the JSON Schema both come from the Tapestry LMDB.
+- [x] **AC3. Validation.** Each word is checked against every JSON Schema of every concept it belongs to. The word's JSON and the JSON Schema both come from the Tapestry LMDB.
   - A word that fails names the concepts whose JSON Schemas it doesn't fit, or says it has no Tapestry JSON.
   - A word whose JSON Schema is missing from the Tapestry LMDB, or can't be used, "Can't be checked".
   - A node with nothing to check against says "No JSON Schema to check against", and counts as neither.
 
-- [ ] **AC4. While validation runs.** Validation starts when the page opens. The other three results and the table can be used before it ends. The page shows how many words are checked and how many have failed so far, and carries no mark for Validation until all are done. A row not yet reached says "Not checked yet". Rows sorted by problem or by validation take their final order once, when it ends.
+- [x] **AC4. While validation runs.** Validation starts when the page opens. The other three results and the table can be used before it ends. The page shows how many words are checked and how many have failed so far, and carries no mark for Validation until all are done. A row not yet reached says "Not checked yet". Rows sorted by problem or by validation take their final order once, when it ends.
 
-- [ ] **AC5. Finding rows.** The table shows 25 rows at a time, with 50 and 100 on offer.
+- [x] **AC5. Finding rows.** The table shows 25 rows at a time, with 50 and 100 on offer.
   - **Buttons** show one kind alone, each with its count: "All", "Orphans", "Don't validate", "Can't be checked", "tapestryKey problems", "Reduced". Apart from "All", one with no rows is left out.
   - **"Sort and filter"** opens a panel to filter by node name and by concept, and to sort by any column or by any problem. A column heading sorts too.
   - **At first** the order is problems first: orphans, tapestryKey problems, words that fail, words that can't be checked, then the rest, each by name.
   - **With a filter on**, the count reads "1 to 25 of 562 that fit the filters, of 3,265". The JSON Schemas and Property Trees table changes to these words too.
 
-- [ ] **AC6. Opening a node.** A row opens that node's own page. A node with no tapestryKey has no page, so its row opens nothing.
+- [x] **AC6. Opening a node.** A row opens that node's own page. A node with no tapestryKey has no page, so its row opens nothing.
 
-- [ ] **AC7. Reading and failing.** While the nodes are read, the page says so and shows no count. When that read fails, it says so and offers "Try again". When validation stops partway, the other results stay, Validation carries no mark, and "Try again" is offered for it.
+- [x] **AC7. Reading and failing.** While the nodes are read, the page says so and shows no count. When that read fails, it says so and offers "Try again". When validation stops partway, the other results stay, Validation carries no mark, and "Try again" is offered for it.
 
-- [ ] **AC8. What stays.** With one tapestry in view, Node Status shows its placeholder as today. The Overview's rows don't change. The page only reads: it changes nothing and keeps no result.
+- [x] **AC8. What stays.** With one tapestry in view, Node Status shows its placeholder as today. The Overview's rows don't change. The page only reads: it changes nothing and keeps no result.
 
 ## Concepts touched
 
@@ -92,4 +92,4 @@ Each has a pick, which stands unless the owner says otherwise.
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-health-overview/0002-node-status-one-read-for-the-rows-and-one-for-validation.md`
 - Test plan: `engineering-team/stories/graph-health-overview/2-node-status.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/graph-health-overview/2-node-status.md`
