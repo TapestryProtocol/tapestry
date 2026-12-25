@@ -22,6 +22,7 @@
 
 const S = require('../../helpers/graphOpsSuite');
 const I = require('../../helpers/fileImportFixtures');
+const F = require('../../helpers/importFixtures');
 const O = require('../../helpers/fileOwnershipFixtures');
 
 const { assert } = S;
@@ -219,8 +220,11 @@ test('LM8: a node of the file that its tapestry doesn\'t list is named on an ins
   const c = await setup();
   const doc = I.copy(c.alphaDoc);
   doc.nodes.push({ address: `39999:${P}:loose-note`, kind: 39999, labels: ['ListItem'], properties: { name: 'Loose note', pubkey: P, tapestryValue: 'Loose note' }, integers: [], tags: [['d', 'loose-note'], ['name', 'Loose note']] });
-  const { data } = step(c.b.state, 'loose note', doc, 200);
-  assert(show(data.notListed.map((n) => [n.name, n.holder])) === show([['Loose note', null]]), `names the note alone; got ${show(data.notListed)}`);
+  const onNothing = (state, label, requests) => O.runOnSeeded({ state, label, requests, firmwareList: false });
+  for (const [what, start, on] of [['with firmware', c.b.state, undefined], ['with no node at all', F.emptyGraph(), onNothing]]) {
+    const { data } = step(start, `loose note, ${what}`, doc, 200, on);
+    assert(show(data.notListed.map((n) => [n.name, n.holder])) === show([['Loose note', null]]), `${what}: names the note alone; got ${show(data.notListed)}`);
+  }
   assert(step(c.b.state, 'no loose note', c.alphaDoc, 200).data.notListed.length === 0, 'and none without it');
 });
 

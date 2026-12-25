@@ -96,6 +96,7 @@ test('OL1: a layer\'s set under its base\'s concept, with a base element in it, 
     const taken = step(start, `set, ${place}`, doc, 200);
     const hit = taken.data.handedOver.find((h) => h.name === 'Layer Picks');
     assert(hit && hit.key && hit.from.name === 'Own Layer' && hit.to.name === 'Own Alpha', `${place}: names the set, from Own Layer to Own Alpha; got ${show(taken.data.handedOver)}`);
+    assert(taken.data.notListed.length === 0, `${place}: the layer lists the set, so notListed names none; got ${show(taken.data.notListed)}`);
     assert(/Layer Picks/.test(hit.words) && /Own Alpha/.test(hit.words) && /only that tapestry's file can change it/.test(hit.words), `${place}: says who can change it; got ${show(hit.words)}`);
     if (place === 'base here') {
       const at = (state) => { const n = state.nodes.find((x) => x.props.name === 'Base Elem'); return [n.props.uuid, n.props, I.tagsAt(state, n.props.uuid)]; };

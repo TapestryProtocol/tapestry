@@ -154,7 +154,7 @@ test('SF4: a file that changes firmware\'s own node is refused in its first vers
   const taken = step(c.seeded, 'firmware changed: plain first version', c.doc, 200);
   for (const [label, state] of [['first version', c.seeded], ['next version', taken.state]]) {
     const { body } = step(state, `firmware changed: ${label}`, changing, 409);
-    assert(body.clashes.length === 1 && body.clashes[0].address === c.firmwareDog && body.clashes[0].firmware === true && /part of the installed firmware/.test(body.error), `${label}: names firmware's dog; got ${show(body)}`);
+    assert(body.clashes.length === 1 && body.clashes[0].address === c.firmwareDog && body.clashes[0].firmware === true && /part of the installed firmware/.test(body.error) && !/import a version of/.test(body.error), `${label}: names firmware's dog; got ${show(body)}`);
   }
 });
 
@@ -240,11 +240,17 @@ test('SF7: another tapestry\'s element that the file carries is named while that
 
 test('SF8: when the installed-firmware list is missing, the import names no node that was here before', async () => {
   const c = await setup();
-  const onUnlisted = (state, label, requests) => O.runOnSeeded({ state, label, requests, firmwareList: false });
-  const loose = I.copy(c.doc);
-  O.setGraphJson(loose, loose.root, (j) => { j.graph.imports = []; });
-  const { data } = O.step(c.seeded, 'no list', loose, 200, onUnlisted);
-  assert(data.notListed.every((n) => !I.nodeAt(c.seeded, n.address)), `names none of the nodes that were here; got ${show(data.notListed)}`);
+  const { poundDoc } = poundOf(c);
+  const state = I.copy(c.seeded);
+  const gone = new Set(state.nodes.filter((n) => n.props && n.props.uuid === `39999:${S.TA}:installed-firmware`).map((n) => n.eid));
+  assert(gone.size === 1, 'setup: the seeded graph holds the list');
+  for (const r of state.rels) if (r.type === 'HAS_TAG' && gone.has(r.from)) gone.add(r.to);
+  state.nodes = state.nodes.filter((n) => !gone.has(n.eid));
+  state.rels = state.rels.filter((r) => !gone.has(r.from) && !gone.has(r.to));
+  const doc = I.copy(poundDoc); // it carries firmware's dogs, and nothing in it holds them
+  O.setGraphJson(doc, doc.root, (j) => { j.graph.imports = []; j.graph.nodes = []; });
+  const { data } = O.step(state, 'no list', doc, 200, (st, label, requests) => O.runOnSeeded({ state: st, label, requests, firmwareList: false }));
+  assert(show(data.notListed.map((n) => n.name)) === show(['Spot']), `names Spot, which it makes, and none of the nodes that were here; got ${show(data.notListed)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
