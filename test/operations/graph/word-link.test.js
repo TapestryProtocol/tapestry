@@ -329,9 +329,9 @@ test('WL1 [AC1; W1]: create-concept lamp answers created; one link from word\'s 
   assert(linkCount(s, word, sup) === 1, `one ${PROP} from word's superset to lamp's superset; got ${linkCount(s, word, sup)}`);
   assert(show(linksInto(s, sup)) === show([word]), `no other class-thread link ends at lamp's superset; got ${show(linksInto(s, sup))}`);
   assert(linkCount(s, sup, word) === 0, 'not the other way round');
-  assert(show(Object.keys(d).sort()) === show(['change', 'concept', 'differs', 'moreSimilar', 'note', 'outcome', 'similar']), `the answer's keys are as before; got ${show(Object.keys(d).sort())}`);
+  assert(show(Object.keys(d).sort()) === show(['cacheNotRebuilt', 'cacheOutOfDate', 'change', 'concept', 'differs', 'moreSimilar', 'note', 'outcome', 'properties', 'similar']), `this link adds no key to the answer (properties, cacheOutOfDate and cacheNotRebuilt are story graph-operations-first-slice #132's); got ${show(Object.keys(d).sort())}`);
   const entry = d.change.changes;
-  assert(entry.length === 1 && entry[0].change === 'concept-created' && entry[0].nodes.length === 8 && entry[0].count === 8, `one concept-created of eight nodes; got ${show(entry)}`);
+  assert(show(entry.map((c) => c.change)) === show(['concept-created', 'property-added', 'property-added', 'property-added']) && entry[0].nodes.length === 8 && entry[0].count === 8, `one concept-created of eight nodes, then story #132's three property nodes; got ${show(entry)}`);
   assert(show(Object.keys(entry[0]).sort()) === show(['change', 'concept', 'count', 'name', 'nodes', 'slug']), `no ninth field in the entry; got ${show(Object.keys(entry[0]))}`);
 });
 

@@ -3,6 +3,7 @@ import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { byName, moreWords } from '@tapestry/explorerConcept';
 import { canChange, loadBearingBlock, setBlockedLines, setChoices, setDeleteRows, setOutcome, setPlaces, strayRows } from '@tapestry/explorerChange';
+import { setPreviewRow } from '@tapestry/explorerPanels';
 import { LOCK_CODES } from '@tapestry/explorerSafety';
 import { Card } from './ds/Card';
 import ConfirmDelete, { DeleteControl } from './ConfirmDelete';
@@ -413,7 +414,7 @@ export default function SetsTable() {
         address={address}
         selectedKey={selectedPreviewKey}
         previewKey={(row) => `node:${row.tapestryKey}`}
-        onPreview={(row) => openPreview({ kind: 'set', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, conceptKey: concept.key, row })}
+        onPreview={(row) => openPreview({ kind: 'set', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, conceptKey: concept.key, row: setPreviewRow(row, rows) })}
         rowEnd={rowEnd}
         rowAfter={rowAfter}
         tableClass={writes ? 'explorer-sets-change-table' : null}
