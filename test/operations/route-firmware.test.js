@@ -16,13 +16,15 @@
  *   RF3   REL and relAlias follow a renamed alias after load()
  *   RF4   relNames: a getter per key, read when asked; an unknown slug throws only when read
  *   RF5   conceptUuid and getTAPubkey: kernel slugs, a slug the list names, and no assistant key
- *   RF6   a failed load is logged in one line and answers false; a fresh snapshot loads once
+ *   RF6   a failed load is logged in one line and answers false; a current snapshot costs one read
  *   RF7   loadFirst calls next once, with nothing, after the load settled, and never touches the response
  *   RF8   communityReferences: each header's pointer b tags that name another header's address
  *   RF9   JSON_SCHEMA_WORD_TYPES is the one frozen array of src/lib/jsonSchemaWordTypes.js
  *   RF10  the module holds no address rule and no slug
  *   RF11  communityReferences names each reference once, and joins the tags by the name the installed firmware gives
  *         HAS_TAG (review round 1, finding 7)
+ *   RF12  a request reads the list's stamp once, and so does an install with all the routes it calls
+ *   RF13  when the first of a request's own calls can't load, the next asks for the current list again
  */
 
 const fs = require('fs');
@@ -182,7 +184,7 @@ test('RF5 [AC1, AC10; Decision 1]: conceptUuid answers kernel slugs, a slug the 
   assert(n.set === null && n.ta === null, `with no assistant key both are null; got ${show(n)}`);
 });
 
-test('RF6 [AC1; Decision 2]: a failed load is logged in one line and answers false; a load over the kernel runs four statements (F1 to F4, with no list), and a second at once none', () => {
+test('RF6 [AC1; Decision 2]: a failed load is logged in one line and answers false; a load over the kernel runs four statements (F1 to F4, with no list), and a second at once the list\'s stamp alone', () => {
   const f = inChild(async (M, ctx) => {
     const ok = await M.load();
     return { ok, warns: ctx.warns, init: M.REL.CLASS_THREAD_INITIATION, problems: ctx.reader.problems().map((p) => p.code) };
@@ -198,7 +200,7 @@ test('RF6 [AC1; Decision 2]: a failed load is logged in one line and answers fal
     return { first, after1, second, after2: ctx.statements() };
   }, { state: kernel() });
   assert(k.first === true && k.after1 === 4, `load() resolves true after four statements; got ${show(k)}`);
-  assert(k.second === true && k.after2 === 4, `a second load() at once resolves true and runs none; got ${show(k)}`);
+  assert(k.second === true && k.after2 === 5, `a second load() at once resolves true and reads the list's stamp alone (ADR 0080, Amendment 1); got ${show(k)}`);
 });
 
 test('RF7 [AC1, AC2; Decision 2]: loadFirst calls next once, with no argument, after the load settled, and never touches the response', () => {
@@ -283,5 +285,52 @@ test('RF10 [AC1; Decision 1]: the module holds no address rule and no slug: no 3
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+
+// ── one read of the list's stamp a request (ADR graph-operations-first-slice/0080, Amendment 1) ──
+
+test('RF12: each request reads the list\'s stamp once, and an install, which calls the normalize routes for each thing it makes, reads it once in all', () => {
+  const x = inChild(async (M, ctx) => {
+    process.env.TAPESTRY_FIRMWARE_DIR = ctx.extra.active;
+    const path = require('path');
+    const real = ctx.reader.ensure;
+    ctx.reader.ensure = (read, opts) => real(read, { ...opts, now: 1000000 });
+    const stamps = () => ctx.texts().filter((t) => /\)\s+RETURN n\.installed AS installed\s*$/.test(t)).length;
+    const loads = () => ctx.texts().filter((t) => /RETURN t\.value AS json, n\.installed AS installed/.test(t)).length;
+    await M.load();
+    const out = { first: [loads(), stamps()] };
+    for (let i = 0; i < 3; i += 1) await M.loadFirst({}, {}, () => {});
+    out.three = [loads(), stamps()];
+    let calls = 0;
+    const app = { handle(req, res) {
+      const answer = () => res.json({ success: true, data: [] });
+      if (!req.path.startsWith('/api/normalize/')) { setImmediate(answer); return; }
+      calls += 1;
+      M.loadFirst(req, res, answer);
+    } };
+    const { handleFirmwareInstall } = require(path.join(ctx.extra.root, 'src/firmware/install.js'));
+    const install = () => handleFirmwareInstall({ app, body: {} }, { status() { return this; }, json(b) { out.answer = b.success; return this; } });
+    await install();
+    out.install = [loads(), stamps()]; out.calls = calls;
+    await install();
+    out.again = [loads(), stamps()];
+    return out;
+  }, { state: listed(), extra: { root: ROOT, active: fs.realpathSync(path.join(ROOT, 'firmware/active')) } });
+  assert(show(x.first) === show([1, 0]), `the list is loaded, with no read of the stamp; got ${show(x.first)}`);
+  assert(show(x.three) === show([1, 3]), `three requests read the stamp three times and load nothing; got ${show(x.three)}`);
+  assert(x.answer === true && x.calls > 100, `the install ran and called the normalize routes many times; got ${show([x.answer, x.calls])}`);
+  assert(show(x.install) === show([1, 4]) && show(x.again) === show([1, 5]), `each install reads the stamp once in all; got ${show([x.install, x.again])}`);
+});
+
+test('RF13 [Decision 2]: when the first of a request\'s own calls can\'t load, the next one asks for the current list again', () => {
+  const x = inChild(async (M, ctx) => {
+    const real = ctx.reader.ensure;
+    const asked = [];
+    ctx.reader.ensure = async (read, opts) => { asked.push(opts.current); if (asked.length === 1) throw new Error('the graph is gone'); return real(read, opts); };
+    const req = { firmwareLoad: {} };
+    for (let i = 0; i < 3; i += 1) await M.loadFirst(req, {}, () => {});
+    return asked;
+  }, { state: listed() });
+  assert(show(x) === show([true, true, false]), `current, current again after the failure, then the snapshot; got ${show(x)}`);
+});
 
 module.exports = { run };

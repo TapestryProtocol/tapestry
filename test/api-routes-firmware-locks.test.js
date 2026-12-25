@@ -39,6 +39,14 @@
  *   RL14 Firmware and no installed list: the sharing routes take a concept header and refuse every other node.
  *   RL15 set-b-tag signs only an event the graph import takes: one with a d tag and only text in its tags.
  *   RL16 concept b-append never points a header at the installed-firmware record.
+ *   RL40 to RL42  The first write through a route after lifecycle seed-firmware, restore or migrate, each run in a
+ *        process of its own beside the routes' server, is judged by the list that command left.
+ *   RL43 The same for a route under /api/normalize, whose lock reads what the routes' middleware loaded.
+ *   RL44 A request reads the list's stamp once.
+ *   RL45 to RL47  With a snapshot of an older list under five seconds old, the sharing lock, the Dictionary's lock and
+ *        generate-json-schema judge by the list the graph holds.
+ *
+ * RL40 to RL44 run over one graph kept in a file (test/helpers/installWorld.js, test/helpers/routeWritesServer.js).
  */
 
 const fs = require('fs');
@@ -779,8 +787,29 @@ function nodeTags(uuid) {
     updatedAt: watchKey ? (state.nodes.find((n) => n.props.tapestryKey === watchKey)?.props.tapestryJsonUpdatedAt ?? null) : null,
   };
 
+  // spec.olderSnapshot: the reader has just loaded an older list, which names one other concept; the graph then holds the
+  // fixture's own list, and the reader's clock stands still, so the snapshot never grows old by itself.
+  if (spec.olderSnapshot) {
+    const reader = require(path.join(ROOT, 'src/lib/installedFirmware'));
+    const ensure = reader.ensure;
+    const now = Date.now();
+    reader.ensure = (read, opts) => ensure(read, { ...opts, now });
+    const list = state.nodes.find((n) => n.props.uuid === U.record);
+    const tag = state.rels.filter((r) => r.from === list.eid && r.type === 'HAS_TAG').map((r) => state.nodes.find((n) => n.eid === r.to)).find((n) => n.props.type === 'json');
+    const own = [list.props.installed, tag.props.value];
+    list.props.installed = JSON.stringify({ version: '0.9.0' });
+    tag.props.value = JSON.stringify({ ...origRecordJson, graph: { ...origRecordJson.graph, nodes: [{ slug: U.noteHeader }] } });
+    await reader.ensure(async (cypher, params) => runOnState(cypher, params, false));
+    if ([U.fwElem, U.wordHeader, U.wordSchema].some((address) => reader.isFirmwareNode(address))) throw new Error('the older list names none of the nodes the cases write to');
+    [list.props.installed, tag.props.value] = own;
+  }
+
   let resp;
-  if (spec.route === '__sharing_lock_direct__') {
+  if (spec.route === '__dictionary_lock_direct__') {
+    const { checkFirmwareLock } = require(path.join(ROOT, 'src/api/adoption/editConcept')).defaultDeps();
+    const refusal = await checkFirmwareLock(subst(spec.direct.named), spec.direct.event, { pubkey: TA_PUB });
+    resp = refusal || { status: 200, body: { success: true } };
+  } else if (spec.route === '__sharing_lock_direct__') {
     const fl = require(path.join(ROOT, 'src/lib/routeFirmwareLock'));
     let statusCode = 200;
     let jsonBody = { success: true };
@@ -1572,6 +1601,120 @@ test('RL16: concept b-append refuses the installed-firmware record as its target
   }
 });
 
+// ── the first write after an install command run in a process of its own ──
+
+let INSTALL_WORLD = null;
+const WORLD_TEMPS = [];
+/** One instance, made once: { world, full, older, element, reference } (test/helpers/installWorld.js). */
+function installWorld() {
+  if (!INSTALL_WORLD) {
+    INSTALL_WORLD = (async () => {
+      const { makeInstallWorld, twoFirmwares } = require('./helpers/installWorld');
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'api-fw-lock-world-'));
+      WORLD_TEMPS.push(dir);
+      const world = await makeInstallWorld(dir, { owner: '1'.repeat(64) });
+      return { world, ...(await twoFirmwares(world, { temps: WORLD_TEMPS })) };
+    })();
+  }
+  return INSTALL_WORLD;
+}
+
+/** Over the world's graph as it stands, with the routes' server running: body({ server, put, key }), put() one write. */
+async function withRoutes(w, address, body) {
+  const server = await require('./helpers/routeWritesServer').startRouteWrites(w.world);
+  try {
+    const key = w.world.node(address).props.tapestryKey;
+    let n = 0;
+    const put = () => { n += 1; return server.post(`/api/tapestry-key/${key}`, { data: { n } }); };
+    await body({ server, put, key });
+  } finally {
+    server.close();
+  }
+}
+
+/** The write goes through while no list names the node; after the command it is refused, and nothing is stored. */
+async function lockedAfter({ server, put, key }, command, name) {
+  const first = await put();
+  assert(first.status === 200 && first.body && first.body.success === true, `before ${name} the node takes the write; got ${first.status} ${show(first.body)}`);
+  await command();
+  const before = show((await server.stored())[key]);
+  const after = await put();
+  assert(after.status === 409 && after.body && after.body.code === 'firmware-node', `right after ${name}, a write to a node the new list names answers 409 firmware-node; got ${after.status} ${show(after.body)}`);
+  assert(show((await server.stored())[key]) === before, `right after ${name}, the refused write leaves the stored document as it was`);
+}
+
+test('RL40: a write through a route right after lifecycle seed-firmware, run in a process of its own, to a node only the new list names, is refused', async () => {
+  const w = await installWorld();
+  w.world.putGraph(w.older);
+  await withRoutes(w, w.element, (ctx) => lockedAfter(ctx, () => w.world.command(['lifecycle', 'seed-firmware']), 'lifecycle seed-firmware'));
+});
+
+test('RL41: a write through a route right after lifecycle restore, run in a process of its own, to a node only the restored list names, is refused', async () => {
+  const w = await installWorld();
+  w.world.putGraph(w.full);
+  const { backup } = await w.world.command(['lifecycle', 'backup']);
+  w.world.putGraph(w.older);
+  await withRoutes(w, w.element, (ctx) => lockedAfter(ctx, () => w.world.command(['lifecycle', 'restore', '--backup', backup.id]), 'lifecycle restore'));
+});
+
+test('RL42: a write through a route right after lifecycle migrate, run in a process of its own, to another author\'s node that the list it wrote names, is refused', async () => {
+  const w = await installWorld();
+  w.world.putGraph(w.world.withoutList(w.full));
+  await withRoutes(w, w.reference, (ctx) => lockedAfter(ctx, () => w.world.command(['lifecycle', 'migrate', '--migration', 'installed-firmware-list']), 'lifecycle migrate'));
+});
+
+test('RL43: a write through a route under /api/normalize right after lifecycle seed-firmware, to a node only the new list names, is refused', async () => {
+  const w = await installWorld();
+  w.world.putGraph(w.older);
+  await withRoutes(w, w.element, async ({ server, put }) => {
+    const first = await put();
+    assert(first.status === 200, `the older list is loaded, and the node takes a write; got ${first.status} ${show(first.body)}`);
+    await w.world.command(['lifecycle', 'seed-firmware']);
+    const before = show(w.world.graph());
+    const r = await server.post('/api/normalize/set-json-tag', { uuid: w.element, json: { word: { slug: 'another', name: 'another', wordTypes: ['word'] } } });
+    assert(r.status === 409 && r.body && r.body.code === 'firmware-node', `right after the install, set-json-tag answers 409 firmware-node; got ${r.status} ${show(r.body)}`);
+    assert(show(w.world.graph()) === before, 'the refused write leaves the graph as it was');
+  });
+});
+
+test('RL44: while the list stays the same, each request to a route reads the list\'s stamp once', async () => {
+  const w = await installWorld();
+  w.world.putGraph(w.full);
+  await withRoutes(w, w.element, async ({ server, put }) => {
+    await put();
+    await server.reads();
+    await put();
+    const direct = await server.reads();
+    assert(direct.stamp === 1 && direct.all === 2, `POST /api/tapestry-key/:key reads the stamp and the node's address; got ${show(direct)}`);
+    await server.post('/api/normalize/set-json-tag', { uuid: w.element, json: {} });
+    const under = await server.reads();
+    assert(under.stamp === 1 && under.all === 2, `POST /api/normalize/set-json-tag reads the stamp and the node's tags; got ${show(under)}`);
+  });
+});
+
+// ── a list newer than the snapshot, for the locks that load the installed firmware themselves ──
+
+/** The case with the snapshot of an older list is refused as it is with the list the graph holds. */
+function judgedByTheGraphsList(spec, label) {
+  const refused = runCase({ safetyOn: true, ...spec, olderSnapshot: true });
+  assertFirmwareRefused(refused, label);
+  return refused;
+}
+
+test('RL45: the sharing lock judges by the list the graph holds, not by a younger snapshot of an older one', () => {
+  judgedByTheGraphsList({ route: '/api/concept/:handle/self-declare', params: { handle: 'fwElemUuid' }, watchUuid: 'fwElemUuid' }, 'self-declare');
+  judgedByTheGraphsList({ route: '/api/concept/:handle/b-append', params: { handle: 'fwElemUuid' }, body: { target: 'shareTarget' }, watchUuid: 'fwElemUuid' }, 'b-append');
+});
+
+test('RL46: the lock of Dictionary edit and re-sync judges by the list the graph holds, not by a younger snapshot of an older one', () => {
+  const event = { kind: 39998, tags: [['d', 'word'], ['names', 'word', 'words']] };
+  judgedByTheGraphsList({ route: '__dictionary_lock_direct__', direct: { named: 'wordHeaderUuid', event } }, 'Dictionary lock');
+});
+
+test('RL47: generate-json-schema judges by the list the graph holds, not by a younger snapshot of an older one', () => {
+  judgedByTheGraphsList({ route: '/api/property/generate-json-schema', body: { concept: 'word' }, watchUuid: 'wordSchemaUuid' }, 'generate-json-schema');
+});
+
 async function run() {
   let pass = 0;
   let fail = 0;
@@ -1586,6 +1729,7 @@ async function run() {
       fail += 1;
     }
   }
+  for (const dir of WORLD_TEMPS) fs.rmSync(dir, { recursive: true, force: true });
   console.log(`\n${pass} passed, ${fail} failed`);
   return { pass, fail };
 }

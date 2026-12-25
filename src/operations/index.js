@@ -134,11 +134,15 @@ const READS_FIRMWARE = Object.freeze(new Set(['graph', 'rules', 'import', 'expor
  * operation goes on, so its own reads meet the graph as they did before the load was added, and an operation that
  * refuses its inputs inside run refuses them over a dead graph too (ADR graph-operations-first-slice/0093 Decision 1,
  * review round 1, findings 2 and 3).
+ *
+ * It asks for the current list: whichever process wrote it (lifecycle seed-firmware, restore and migrate run in
+ * processes of their own), the operation judges by the list the graph holds (ADR graph-operations-first-slice/0080,
+ * Amendment 1).
  */
 async function loadReader(op) {
   const graph = require('./graph');
   try {
-    await require('../lib/installedFirmware').ensure((cypher, params) => graph.read(cypher, params));
+    await require('../lib/installedFirmware').ensure((cypher, params) => graph.read(cypher, params), { current: true });
   } catch (err) {
     console.warn(`[installed firmware] ${op.group} ${op.name}: the load failed (${failureMessage(err)}); it runs on the last snapshot, or the kernel table before any`);
   }
@@ -170,8 +174,8 @@ async function callOperation(op, raw, context, { source = 'query' } = {}) {
   const ctx = { ...context, afterAnswer: (fn) => { if (typeof fn === 'function') after.push(fn); } };
   try {
     // The reader's snapshot, loaded through a read of its own outside any transaction, after the inputs are checked
-    // (ADR graph-operations-first-slice/0093 Decision 1). It loads at most once every five seconds; a load that fails
-    // is recorded and logged, and the operation goes on.
+    // (ADR graph-operations-first-slice/0093 Decision 1). It loads when the snapshot is five seconds old or the
+    // graph holds another list; a load that fails is recorded and logged, and the operation goes on.
     if (READS_FIRMWARE.has(op.group)) await loadReader(op);
     // A write of the graph or rules group waits for the installed-firmware list, since what it may change depends on what
     // firmware made (story graph-operations-first-slice #110, ADR graph-operations-first-slice/0110 Decision 6). Only a

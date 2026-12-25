@@ -70,6 +70,7 @@ The names `relAlias`, `conceptUuid`, `getTAPubkey` and `JSON_SCHEMA_WORD_TYPES` 
 - **The normalize routes.** `registerNormalizeRoutes` calls `app.use('/api/normalize', loadFirst)` before it registers its first route. Every route it registers is under that prefix once Decision 6 takes the install route out, and a test holds that. The install's in-process calls go through `app.handle`, so they pass the middleware too. The handlers of `nodes.js` and `relationships.js` are registered there and are covered.
 - **The audit, Dictionary and pull routes.** The audit's `handleLabels`, `handleBios`, `handleHealth` and `handleConcept` each call `await load()` as their first statement, and so does `handlePullCommunityClassThread`. In the adoption routes `firmwareCoords` calls it, which covers its three callers: `assembleTrustedDictionary`, `assembleConceptDictionary` and `handleConceptFirmware`.
 - **A failed load does not fail the request**, as ADR 0093 Decision 1 has it for operations. The getters answer from the snapshot the process had, or the kernel table. The route's own reads then meet the graph as they did before this story, so a route that answers 500 over a dead Neo4j today still does, and one that refuses its inputs before any read still answers that refusal.
+- *Amendment 1 (Proposed, at the end) has each request ask for the current list.*
 - **Cost.** The reader loads at most once in five seconds per process. A normalize request refused for its inputs may now pay two reads first, where an operation checks inputs before it loads. That is accepted: these are admin routes and the install's.
 - **A handler called directly**, as the oracles and some suites do, never loads. It gets the kernel's answers, which are the files' on firmware 1.0.0.
 
@@ -216,3 +217,18 @@ Over story 96's branch, where this story was written, it went from 19 to 12; sto
 ## Amendment (rebase over stories 96, 101, 110, 111, 113)
 
 Story 110 merged first. Its install route, `src/api/firmware/installRoute.js`, keeps `POST /api/firmware/install`, registered by `registerFirmwareApiRoutes` alone once Decision 6 takes the normalize registration away; FR6, FR7 and FR12 send a dry run and expect `list: { state: 'not-run' }`. `routeFirmware.load()` calls the reader's `ensure`, which runs story 111's F3 and, with no list, story 110's F4, so a load is three or four statements where Costs counts two; this story adds no read. AC6 to AC8 read `concepts()` and `basis()`, so the narrower answers in Consequences end when story 110's migration writes the list. The allowed list goes from 13 to 6. This story's check is FL8, after story 111's FL6 and story 110's FL7, and FL2 takes `seed-firmware.js` as its listed file. The six failure answers in the handlers this story edits go through `answerFailure` (ADR security-auth-exposure/0008), so `known.json` and the scan's ceiling drop by six sites and one file. Story 102's SW22 pulled `nostr-relay` with every read answering the community superset, so it relied on the files for the concept and its reference; its fixture now holds what a seed-firmware install leaves, a list naming the TA's `nostr-relay` header and that header's pointer `b` at the curator's.
+
+## Amendment 1 (2026-12-25, Proposed): a route reads the current list
+
+**Status:** Proposed. Merging the pull request that carries this amendment doesn't accept it.
+
+**Why.** `lifecycle seed-firmware`, `lifecycle restore` and `lifecycle migrate` run in processes of their own. The firmware locks of the write routes (ADR `firmware-safety-switch/0005`) judge by the installed-firmware list, so a route's first write after one of these commands needs the list that command left.
+
+**Decision.**
+
+- `load()` calls the reader's `ensure` with `{ current: true }` (ADR 0080, Amendment 1). Every route that loads through this module gets it: those under `/api/normalize`, `POST /api/tapestry-key/:key`, `POST /api/property/generate-json-schema`, `POST /api/strfry/publish`, `POST /api/neo4j/event-update`, `POST /api/io/imports/:tempId/execute`, Dictionary edit and re-sync, the sharing routes, the Dictionary's Firmware marker, the audit and the class-thread pull.
+- **Once a request, not once an item.** No route calls `load()` in a loop. The zip import loads once, before it takes the first item. The Dictionary's lists load once and mark all their rows from that snapshot. A sharing route loads only for a node that isn't a concept header. It then loads twice, before and after it reads the event from the relay, because each check guards its own address.
+- **An install is one request.** `POST /api/firmware/install` calls the normalize routes in its own process for each concept and element it makes. Those calls carry one shared `req.firmwareLoad`: the first loads the current list, and the others keep the snapshot for Decision 2's five seconds. An HTTP request can't carry that object.
+- A load that fails still doesn't fail the request.
+
+**Costs.** One indexed read, which returns one short property, for each request that finds a snapshot under five seconds old. With no firmware in the graph, each request makes the four small reads of a load.

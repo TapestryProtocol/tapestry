@@ -1450,6 +1450,9 @@ async function runInstall(opts = {}) {
  * avoiding self-referencing HTTP calls that deadlock the single-threaded server.
  */
 function createInternalBridge(app) {
+  // One install calls these routes for each thing it makes: they share one read of the current installed-firmware list
+  // (src/lib/routeFirmware.js's loadFirst).
+  const firmwareLoad = {};
   function callRoute(method, endpoint, bodyOrParams) {
     return new Promise((resolve, reject) => {
       const url = new URL(endpoint, 'http://localhost');
@@ -1479,6 +1482,7 @@ function createInternalBridge(app) {
         socket: { remoteAddress: '127.0.0.1' },
         ip: '127.0.0.1',
         session: {},
+        firmwareLoad,
       };
 
       const unmark = firmwareLock.markInstallRequest(req);
