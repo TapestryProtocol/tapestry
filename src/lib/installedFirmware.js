@@ -13,6 +13,10 @@
  *                             share one load, and one that waited on a load invalidate() outdated loads again. A load
  *                             that fails throws, and the snapshot it had stays (Decisions 4 and 6); problems() then
  *                             says so until a load succeeds (story graph-operations-first-slice #93, review round 1)
+ *   await ensure(read, { now, current: true })  the same, and a snapshot young enough answers only while the graph's
+ *                             installed-firmware list is the one it was loaded from: one small read compares the list's
+ *                             stamp, so a list that any process wrote, or a restored graph holds, is loaded by the next
+ *                             such call. callOperation asks for it (ADR graph-operations-first-slice/0080, Amendment 1)
  *   invalidate()              the next ensure loads
  *   relName(slug)             the Neo4j name of a relationship type, such as IS_THE_CONCEPT_FOR for
  *                             CLASS_THREAD_INITIATION; a name that is itself an alias is answered as given; an unknown
@@ -144,6 +148,8 @@ let loading = null;
 let generation = 0;
 /** The last load's failure, { code: 'load-failed', message }, until a load succeeds. */
 let failure = null;
+/** How many loads this process has begun; each snapshot carries its load's number. */
+let loadsBegun = 0;
 
 const current = () => snapshot || KERNEL_SNAPSHOT;
 
@@ -174,6 +180,18 @@ RETURN e.uuid AS address, e.pubkey AS author, e.name AS name, t.value AS json`;
 /** F2: the installed-firmware graph's json and its mark, as lifecycle/_seed.js's seeded reads them. */
 const LIST = (TAG) => `MATCH (n:NostrEvent|TapestryNode {uuid: $uuid})-[:${TAG}]->(t:NostrEventTag {type: 'json'})
 RETURN t.value AS json, n.installed AS installed`;
+
+/**
+ * The list's stamp alone, matched as F2 matches the list. seed-firmware sets the installed property in the transaction
+ * that writes the list, with the run's time and a digest of the content, so two lists never share one.
+ */
+const STAMP = (TAG) => `MATCH (n:NostrEvent|TapestryNode {uuid: $uuid})-[:${TAG}]->(:NostrEventTag {type: 'json'})
+RETURN n.installed AS installed`;
+/** The stamp in F2's or STAMP's rows: the property as text, or null with no list. */
+const stampOf = (rows) => {
+  const v = rows.length ? rows[0].installed : null;
+  return v === null || v === undefined ? null : typeof v === 'string' ? v : JSON.stringify(v);
+};
 
 function assistant() {
   const { getOwnerAssistantPubkey } = require('../utils/assistantKeys');
@@ -284,7 +302,7 @@ function rulesOf(rows, { listed, ta }) {
   return { rules, problems };
 }
 
-/** One load: F1 and F2, then which elements are firmware's, merged over the kernel (Decisions 3 and 5). */
+/** One load: F2 and F1, then which elements are firmware's, merged over the kernel (Decisions 3 and 5). */
 async function load(read, at, gen) {
   const ta = assistant();
   if (!ta) {
@@ -298,8 +316,10 @@ async function load(read, at, gen) {
   const handle = addressOf(ta, 'relationship-type');
   const listAddress = installedGraphAddress(ta);
   const TAG = kernelAlias('HAS_TAG');
-  const rows = await read(ELEMENTS(kernelAlias(REL_KEYS.INIT), kernelAlias(REL_KEYS.PROP), kernelAlias(REL_KEYS.TERM), TAG), { handle });
+  // The list first: its stamp is then never newer than anything else this load read, so a change while the load runs
+  // leaves a stamp that differs from the graph's, and the next ensure that asks for the current list loads again.
   const listRows = await read(LIST(TAG), { uuid: listAddress });
+  const rows = await read(ELEMENTS(kernelAlias(REL_KEYS.INIT), kernelAlias(REL_KEYS.PROP), kernelAlias(REL_KEYS.TERM), TAG), { handle });
   // F3, the rulebook (story graph-operations-first-slice #111).
   const ruleRows = await read(RULE_ELEMENTS(kernelAlias(REL_KEYS.INIT), kernelAlias(REL_KEYS.PROP), kernelAlias(REL_KEYS.TERM), TAG), { handle: addressOf(ta, 'graph-rule') });
   const problems = [];
@@ -349,7 +369,9 @@ async function load(read, at, gen) {
   const made = await madeOf(read, ta, list);
   if (made.state === 'unlisted') problems.push({ ...UNLISTED });
   const book = rulesOf(ruleRows, { listed, ta });
-  return withMade(snapshotOf({ types, list, problems: [...problems, ...book.problems], at, generation: gen, rules: book.rules }), made);
+  const snap = withMade(snapshotOf({ types, list, problems: [...problems, ...book.problems], at, generation: gen, rules: book.rules }), made);
+  snap.loadedFrom = { address: listAddress, stamp: stampOf(listRows) };
+  return snap;
 }
 
 const nowOf = (now) => (typeof now === 'function' ? now() : Number.isFinite(now) ? now : Date.now());
@@ -357,19 +379,34 @@ const nowOf = (now) => (typeof now === 'function' ? now() : Number.isFinite(now)
 /** Whether the snapshot answers for time t: loaded since the last invalidate(), not over MAX_AGE_MS before t, nor after it. */
 const fresh = (t) => !!snapshot && snapshot.generation === generation && t >= snapshot.at && t - snapshot.at <= MAX_AGE_MS;
 
-async function ensure(read, { now } = {}) {
-  const t = nowOf(now);
-  if (fresh(t)) return;
-  if (loading) {
-    await loading;
-    // invalidate() was called while that load ran, so what it read may be older than the change: load again.
-    if (snapshot && snapshot.generation !== generation) return ensure(read, { now: t });
-    return;
+/**
+ * Whether the graph's installed-firmware list is the one `snap` was loaded from: one read of its stamp. A snapshot that
+ * found no firmware at all has nothing to compare, so it never counts as current. A read that fails says nothing, so it
+ * doesn't either: the load that follows reads again, and fails as a load does when the graph doesn't answer.
+ */
+async function listIsStill(snap, read) {
+  const address = listAddress();
+  const { address: from = null, stamp = null } = snap.loadedFrom || {};
+  if (address !== from) return false;
+  if (!address) return true;
+  if (snap.made && snap.made.state === 'none') return false;
+  try {
+    return stampOf(await read(STAMP(kernelAlias('HAS_TAG')), { uuid: address })) === stamp;
+  } catch {
+    return false;
   }
+}
+
+/** One load from now, shared by the calls that wait on it. */
+function startLoad(read, at) {
+  loadsBegun += 1;
   const gen = generation;
+  const number = loadsBegun;
   loading = (async () => {
     try {
-      snapshot = await load(read, t, gen);
+      const snap = await load(read, at, gen);
+      snap.load = number;
+      snapshot = snap;
       failure = null;
     } catch (err) {
       failure = { code: 'load-failed', message: `The last load of the installed firmware failed: ${String((err && err.message) || err)}. The answers are the snapshot before it${snapshot ? '' : ", the kernel table's"}.` };
@@ -379,6 +416,35 @@ async function ensure(read, { now } = {}) {
     }
   })();
   return loading;
+}
+
+async function ensure(read, { now, current: currentList = false } = {}) {
+  // What a load read is known to be as new as this call only when that load began after the call was made.
+  const before = loadsBegun;
+  for (;;) {
+    const t = nowOf(now);
+    if (fresh(t)) {
+      if (!currentList || snapshot.load > before) return undefined;
+      const judged = snapshot;
+      if ((await listIsStill(judged, read)) && fresh(t)) {
+        // The graph answers, and holds what the snapshot was loaded from: an earlier failure is over.
+        if (snapshot === judged) failure = null;
+        return undefined;
+      }
+      // Another call loaded while the stamp was read: judge the snapshot it left.
+      if (snapshot !== judged) continue;
+    }
+    if (!loading) return startLoad(read, t);
+    const begunSince = loadsBegun > before;
+    try {
+      await loading;
+    } catch (err) {
+      // A call that wants the current list makes a load of its own when one begun before it fails.
+      if (!currentList || begunSince) throw err;
+    }
+    // With invalidate() called while that load ran, what it read may be older than the change: go round again.
+    if (!currentList && snapshot && snapshot.generation === generation) return undefined;
+  }
 }
 
 function invalidate() {

@@ -29,6 +29,9 @@
  *   linkWriteFails    a relationship type: the graph's write of a link of that type fails
  *   conceptReadFails  true: the graph's read of its concepts fails
  *   relayFails, graphIdReadFails   true: the relay's scan, or the graph's read by event id, fails
+ *   snapshot          'older' or 'same': the reader has just loaded a list that names firmware's header alone, or the
+ *                     graph's own list, and its clock stands still, so the snapshot never grows old by itself. The result's
+ *                     `stampReads` counts the handler's reads of the list's stamp, and `loads` its loads of a list
  *
  * Its result compares the whole graph before and after, node by node and link by link: `same`, and what changed at the
  * installed-firmware record and at firmware's nodes, a node's tag nodes counting as the node's own. `signed` and
@@ -181,7 +184,11 @@ async function child() {
   let published = [];
   let signed = 0;
   stub('node_modules/nostr-tools', { ...nt, finalizeEvent: (...args) => { signed += 1; return nt.finalizeEvent(...args); } });
+  let stampReads = 0;
+  let loads = 0;
   const read = async (q, p = {}) => {
+    if (/\)\s+RETURN n\.installed AS installed\s*$/.test(q)) stampReads += 1;
+    if (/RETURN t\.value AS json, n\.installed AS installed/.test(q)) loads += 1;
     if (spec.readFailsNaming && p && Array.isArray(p.uuids) && p.uuids.includes(spec.readFailsNaming)) throw new Error('the graph did not answer');
     if (spec.conceptReadFails && /nodeLabelRequired|supersetUuid/.test(q)) throw new Error('the graph did not answer');
     if (spec.graphIdReadFails && /n\.id IN/.test(q)) throw new Error('the graph did not answer');
@@ -234,6 +241,25 @@ async function child() {
   await require(path.join(ROOT, 'src/api/normalize')).registerNormalizeRoutes({ use: () => {}, get: () => {}, post: (p, ...h) => { normalize[p] = h[h.length - 1]; }, put: () => {}, delete: () => {} });
   const routeFirmware = require(path.join(ROOT, 'src/lib/routeFirmware'));
   const reader = require(path.join(ROOT, 'src/lib/installedFirmware'));
+  const ensure = reader.ensure;
+  const clock = Date.now();
+  reader.ensure = (readOf, opts) => ensure(readOf, { ...opts, ...(spec.snapshot ? { now: clock } : {}) });
+  /** The reader's snapshot of the graph as it stands, or with an older list in the place of its own. */
+  const takeSnapshot = async (kind) => {
+    const own = state;
+    if (kind === 'older') {
+      state = JSON.parse(JSON.stringify(state));
+      const list = state.nodes.find((n) => n.props.uuid === U.record);
+      const tag = state.nodes.find((n) => n.props.type === 'json' && state.rels.some((r) => r.type === 'HAS_TAG' && r.from === list.eid && r.to === n.eid));
+      const value = JSON.parse(tag.props.value);
+      value.graph.nodes = [{ slug: U.wordHeader }];
+      tag.props.value = JSON.stringify(value);
+      list.props.installed = JSON.stringify({ version: '0.9.0' });
+    }
+    await reader.ensure(read);
+    if (reader.isFirmwareNode(U.fwOne) !== (kind === 'same')) throw new Error(`the ${kind} list is not in the snapshot`);
+    state = own;
+  };
   const AdmZip = require(path.join(ROOT, 'node_modules/adm-zip'));
   const call = (handler, req) => new Promise((resolve, reject) => {
     const res = {
@@ -252,6 +278,9 @@ async function child() {
     published = [];
     signed = 0;
     reader.invalidate();
+    if (c.snapshot) await takeSnapshot(c.snapshot);
+    stampReads = 0;
+    loads = 0;
     const before = JSON.parse(JSON.stringify(state));
     let answer;
     if (c.run === 'zip') {
@@ -273,7 +302,7 @@ async function child() {
         ? { event: nt.finalizeEvent({ created_at: 1700009000, ...c.event }, Uint8Array.from(Buffer.from(TA_PRIV, 'hex'))), signAs: 'client' }
         : { event: c.event, signAs: 'assistant' } });
     }
-    results[c.name] = { ...answer, published: published.length, signed, graph: compare(before, state) };
+    results[c.name] = { ...answer, published: published.length, signed, stampReads, loads, graph: compare(before, state) };
   }
   await new Promise((resolve) => say(`@@RESULT@@${JSON.stringify(results)}`, resolve));
   process.exit(0);

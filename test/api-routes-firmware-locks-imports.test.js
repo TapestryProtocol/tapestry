@@ -17,6 +17,8 @@
  *   IM9  set-b-tag, the zip import and event-update give one answer for one link.
  *   IM10 set-b-tag checks every tag of the event it would sign, and still takes a tag out.
  *   IM11 The answer lists every relationship of a zip that was left out, with its reason.
+ *   IM12 With a snapshot of an older list under five seconds old, each route judges by the list the graph holds.
+ *   IM13 A request reads the list's stamp once, a zip whatever the number of its items.
  */
 
 const F = require('./helpers/importLockChild');
@@ -487,6 +489,40 @@ test('IM11: the answer lists every relationship of a zip that was left out, with
   check('a word that isn\'t a graph', got['a word that isn\'t a graph'].body.graphRelsCreated === 0 && entries('a word that isn\'t a graph').length === 2);
   for (const name of ['a membership the graph doesn\'t answer', 'concepts the graph doesn\'t answer']) check(name, entries(name).length === 1 && entries(name)[0].type === 'HAS_ELEMENT' && entries(name)[0].reason);
   assert(wrong.length === 0, `${wrong.length} left out without a word, or the good one not made:\n          ${wrong.join('\n          ')}`);
+});
+
+// ── The list the graph holds ─────────────────────────────────────────────────────────────────────────────────────
+
+const signedAs = (d, more = {}) => ({ kind: 39999, content: '', tags: [['d', d]], ...more });
+/** A write of each route to a node the graph's list names. */
+const lockedCases = () => [
+  zip('zip', event('fw-one', [], { pubkey: TA })),
+  update('event-update', event('fw-one', [], { pubkey: TA })),
+  { name: 'publish, signed as the assistant', run: 'publish', event: signedAs('fw-one') },
+  { name: 'publish, signed already', run: 'publish', presigned: true, event: signedAs('fw-one') },
+  { name: 'publish, a deletion', run: 'publish', event: { kind: 5, content: '', tags: [['a', U.fwOne]] } },
+  { name: 'set-b-tag', run: 'set-b-tag', body: { uuid: U.fwOne, target: U.ordTwo } },
+];
+
+test('IM12: the zip import, event-update, strfry/publish and set-b-tag judge by the list the graph holds, not by a younger snapshot of an older one', () => {
+  const cases = lockedCases();
+  const got = F.runCases(cases.map((c) => ({ ...c, snapshot: 'older' })), { safetyOn: true });
+  for (const { name, run } of cases) {
+    const r = got[name];
+    const code = run === 'zip' ? ((r.body.refused || [])[0] || {}).code : r.body.code;
+    assert(code === 'firmware-node' && (run === 'zip' || r.status === 409), `${name}: refused firmware-node; got ${r.status} ${show(r.body)}`);
+    assert(r.published === 0 && r.graph.same, `${name}: nothing published or written; got published=${r.published} ${show(r.graph.nodes)}`);
+    assert(r.stampReads === 1 && r.loads === 1, `${name}: one read of the stamp, one load; got ${show([r.stampReads, r.loads])}`);
+  }
+});
+
+test('IM13: while the list stays the same, each request reads its stamp once and loads nothing, a zip whatever the number of its items', () => {
+  const item = (d) => ({ slug: d, event: event(d), word: wordOf(d) });
+  const items = (n) => ({ run: 'zip', items: Array.from({ length: n }, (_, i) => item(`ord-new-${n}-${i}`)) });
+  const cases = [...lockedCases(), { name: 'a zip of one', ...items(1) }, { name: 'a zip of twelve', ...items(12) }];
+  const got = F.runCases(cases.map((c) => ({ ...c, snapshot: 'same' })), { safetyOn: true });
+  for (const { name } of cases) assert(got[name].stampReads === 1 && got[name].loads === 0, `${name}: one read of the stamp, no load; got ${show([got[name].stampReads, got[name].loads])}`);
+  assert(got['a zip of twelve'].body.imported === 12, `all twelve items went in; got ${show(got['a zip of twelve'].body)}`);
 });
 
 async function run() {
