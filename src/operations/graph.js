@@ -5,9 +5,13 @@
  * the operations call its methods through it, so a suite can replace them (test/helpers/operationsHarness.js does,
  * with test/helpers/graphFake.js).
  *
- *   writeTransaction(work)  runs work(tx) in one Neo4j write transaction (session.executeWrite, which runs it again
- *                           on a transient error such as a deadlock, so work does nothing outside tx) and resolves
- *                           what work resolves. A throw rolls everything back.
+ *   writeTransaction(work)  runs work(tx) in one explicit Neo4j write transaction (beginTransaction / commit / rollback),
+ *                           opening a fresh session per attempt. A retriable failure before COMMIT is entered, or a
+ *                           retriable failure reported by the database itself at COMMIT (for example a deadlock), is
+ *                           tried again with exponential backoff (so work must do nothing outside tx). Once COMMIT is
+ *                           entered, a lost connection or non-database error is never retried automatically and throws
+ *                           CommitOutcomeUnknown (code `outcome-unknown`) — including when a connection drops just
+ *                           before the database writes. A commit whose answer carries no new bookmark throws the same.
  *                             tx.run(cypher, params)   → { rows, counters }  (counters: summary.counters.updates())
  *                             tx.read(cypher, params)  → rows
  *   read(cypher, params)    a read outside any write transaction → rows
@@ -78,30 +82,95 @@ function confirmCommit(session, beforeBookmarks = []) {
   return nonEmpty.some((b) => !beforeSet.has(b));
 }
 
+const DEFAULT_RETRY = Object.freeze({
+  maxRetryTimeMs: 30000,
+  initialRetryDelayMs: 1000,
+  multiplier: 2.0,
+  jitterFactor: 0.2,
+});
+
+function isDatabaseFailure(err) {
+  return !!(err && typeof err.code === 'string' && err.code.startsWith('Neo.'));
+}
+
+function jitteredDelayMs(baseMs, jitterFactor) {
+  if (!jitterFactor) return Math.max(0, Math.round(baseMs));
+  const spread = baseMs * jitterFactor;
+  return Math.max(0, Math.round(baseMs - spread + Math.random() * spread * 2));
+}
+
+function sleepMs(ms) {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 const graph = {
+  _retryConfig: null,
+
   async writeTransaction(work) {
     const neo4j = require('neo4j-driver');
     const { getDriver, toJS } = require('../lib/neo4j-driver');
-    const session = getDriver().session({ defaultAccessMode: neo4j.session.WRITE });
-    try {
-      const before = typeof session.lastBookmarks === 'function' ? session.lastBookmarks() : [];
-      const result = await session.executeWrite(async (ntx) => {
-        const tx = {
-          async run(cypher, params) {
-            const r = await ntx.run(cypher, params || {});
-            return { rows: rowsOf(r, toJS), counters: countersOf(r) };
-          },
-          async read(cypher, params) {
-            const r = await ntx.run(cypher, params || {});
-            return rowsOf(r, toJS);
-          },
-        };
-        return work(tx);
-      });
-      if (!confirmCommit(session, before)) throw commitOutcomeUnknown();
-      return result;
-    } finally {
-      await session.close();
+    const cfg = { ...DEFAULT_RETRY, ...(graph._retryConfig || {}) };
+    const started = Date.now();
+    let delay = cfg.initialRetryDelayMs;
+
+    for (;;) {
+      const session = getDriver().session({ defaultAccessMode: neo4j.session.WRITE });
+      let ntx = null;
+      let shouldRetry = false;
+      try {
+        const before = typeof session.lastBookmarks === 'function' ? session.lastBookmarks() : [];
+        let result;
+        try {
+          ntx = await session.beginTransaction();
+          const tx = {
+            async run(cypher, params) {
+              const r = await ntx.run(cypher, params || {});
+              return { rows: rowsOf(r, toJS), counters: countersOf(r) };
+            },
+            async read(cypher, params) {
+              const r = await ntx.run(cypher, params || {});
+              return rowsOf(r, toJS);
+            },
+          };
+          result = await work(tx);
+        } catch (err) {
+          if (ntx && typeof ntx.isOpen === 'function' && ntx.isOpen()) {
+            await ntx.rollback().catch(() => {});
+          }
+          if (neo4j.Neo4jError.isRetriable(err) && Date.now() - started < cfg.maxRetryTimeMs) {
+            shouldRetry = true;
+          } else {
+            throw err;
+          }
+        }
+
+        if (!shouldRetry) {
+          try {
+            await ntx.commit();
+          } catch (err) {
+            if (isDatabaseFailure(err)) {
+              if (neo4j.Neo4jError.isRetriable(err) && Date.now() - started < cfg.maxRetryTimeMs) {
+                shouldRetry = true;
+              } else {
+                throw err;
+              }
+            } else {
+              throw commitOutcomeUnknown(OUTCOME_UNKNOWN_MESSAGE, { cause: err });
+            }
+          }
+        }
+
+        if (!shouldRetry) {
+          if (!confirmCommit(session, before)) throw commitOutcomeUnknown();
+          return result;
+        }
+      } finally {
+        await session.close();
+      }
+
+      await sleepMs(jitteredDelayMs(delay, cfg.jitterFactor));
+      delay *= cfg.multiplier;
     }
   },
 
@@ -112,9 +181,11 @@ const graph = {
 
   OUTCOME_UNKNOWN_CODE,
   OUTCOME_UNKNOWN_MESSAGE,
+  DEFAULT_RETRY,
   CommitOutcomeUnknown,
   commitOutcomeUnknown,
   isCommitOutcomeUnknown,
+  isDatabaseFailure,
   confirmCommit,
 };
 

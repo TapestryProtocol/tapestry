@@ -591,4 +591,61 @@ async function startBoltStandIn(opts = {}) {
   };
 }
 
-module.exports = { startBoltStandIn, REQ, RES, EMPTY_SUCCESS_PAYLOAD };
+/**
+ * Start a Bolt v5.8 stand-in backed by test/helpers/cypherGraphFake.js's in-memory Cypher engine.
+ * Each explicit transaction clones the live state on its first statement and stages one commit hook
+ * that promotes the cloned state on both 'confirm' and 'save-then-close-at-commit'.
+ */
+async function startCypherBoltStandIn(initialState, opts = {}) {
+  const CG = require('./cypherGraphFake');
+  let liveState = JSON.parse(JSON.stringify(initialState));
+  const standIn = await startBoltStandIn({
+    ...opts,
+    onRun({ cypher, params, tx }) {
+      const target = tx
+        ? (tx.workState || (tx.workState = JSON.parse(JSON.stringify(liveState))))
+        : liveState;
+      try {
+        const res = CG.exec(target, cypher, params || {}, { write: !!tx });
+        const rows = Array.isArray(res.rows) ? res.rows : [];
+        const fieldSet = new Set();
+        for (const r of rows) {
+          if (r && typeof r === 'object') for (const k of Object.keys(r)) fieldSet.add(k);
+        }
+        const fields = [...fieldSet];
+        const out = {
+          fields,
+          rows: rows.map((r) => fields.map((f) => (r && r[f] !== undefined ? r[f] : null))),
+          counters: res.counters || {},
+        };
+        if (tx && !tx.hasCommitHook) {
+          tx.hasCommitHook = true;
+          out.commit = () => { liveState = tx.workState; };
+        }
+        return out;
+      } catch (err) {
+        return {
+          error: {
+            code: (err && typeof err.code === 'string' && err.code.startsWith('Neo.'))
+              ? err.code
+              : 'Neo.DatabaseError.General.UnknownError',
+            message: String((err && err.message) || err),
+          },
+        };
+      }
+    },
+  });
+  return {
+    port: standIn.port,
+    uri: standIn.uri,
+    log: standIn.log,
+    get txCount() { return standIn.txCount; },
+    get committedCount() { return standIn.committedCount; },
+    close: () => standIn.close(),
+    getState() { return liveState; },
+    setState(s) { liveState = JSON.parse(JSON.stringify(s)); },
+    read(cypher, params) { return CG.exec(liveState, cypher, params || {}, { write: false }).rows; },
+  };
+}
+
+module.exports = { startBoltStandIn, startCypherBoltStandIn, REQ, RES, EMPTY_SUCCESS_PAYLOAD };

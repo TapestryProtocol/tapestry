@@ -322,6 +322,14 @@ The write path's suite (W1) checks both. Story 1's and story 6's suites are unch
 
 A write through `writeTransaction` in `src/operations/graph.js` answers as saved only when the database confirms the commit. The proof lives in `confirmCommit(session, beforeBookmarks)` inside `src/operations/graph.js`, which checks that `session.lastBookmarks()` carries a non-empty string bookmark (and, when bookmarks existed on the session before the transaction, a bookmark set that differs from the earlier one). Because it is one standalone function, the confirmation rule can be replaced without changing callers.
 
+`writeTransaction` manages explicit transactions (`beginTransaction` / `commit` / `rollback`) with a fresh session per attempt instead of `session.executeWrite`. That separates the retry boundary around `commit()`:
+
+- Before `commit()` is entered, a retriable error (`neo4j.Neo4jError.isRetriable(err)`) rolls back best-effort and retries with exponential backoff up to `DEFAULT_RETRY.maxRetryTimeMs` (30 s). Non-retriable errors rethrow immediately.
+- During `commit()`, a database-answered error (`isDatabaseFailure(err)`, i.e. `err.code` starts with `Neo.`) retries when retriable and rethrows otherwise.
+- During `commit()`, any non-database error (such as a lost connection or timeout) is never retried automatically: `writeTransaction` throws `CommitOutcomeUnknown` (`outcome-unknown`). After `commit()` resolves, a failed `confirmCommit(session, before)` also throws `CommitOutcomeUnknown` without retrying.
+
+**Trade-off:** A connection dropped after `commit()` is entered but just before the database finishes saving cannot be told apart from one dropped just after saving, so it answers `outcome-unknown` rather than retrying automatically. Callers can retry safely because writes are idempotent by their `repeatKey`. Both `confirmCommit` and the commit-boundary retry loop live in `src/operations/graph.js` and can be replaced independently of callers and operations.
+
 When a commit cannot be confirmed, `writeTransaction` throws `CommitOutcomeUnknown` with code `outcome-unknown` and the plain sentence: "The write commit could not be confirmed, so the change may or may not be saved. Look in graph history before you try again." `outcome-unknown` is reserved outside `BUILT_IN_REFUSALS` in `src/operations/declaration.js` (beside `failed`), maps to HTTP 500 in `src/operations/index.js`, and never counts as a declared refusal in `clients/mcp/src/mapping.js`. No `afterCommit` hook runs when it is thrown.
 
 Callers handle `outcome-unknown` without claiming that the write was saved or that nothing changed:

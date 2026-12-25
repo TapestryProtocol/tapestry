@@ -18,7 +18,7 @@ const os = require('os');
 const path = require('path');
 const assert = require('assert');
 const { spawn, spawnSync } = require('child_process');
-const { startBoltStandIn } = require('../helpers/boltStandIn');
+const { startBoltStandIn, startCypherBoltStandIn } = require('../helpers/boltStandIn');
 const S = require('../helpers/graphOpsSuite');
 const C = require('../helpers/conceptGraph');
 const E = require('../helpers/createElementGraph');
@@ -67,9 +67,14 @@ async function withStandIn(opts, fn) {
   const { dir, conf } = makeConf(standIn.uri);
   const prevConf = process.env.BRAINSTORM_CONF_PATH;
   const { driverMod, graph } = loadFreshGraph(conf);
+  const origRetry = graph._retryConfig;
+  if (Object.prototype.hasOwnProperty.call(graph, '_retryConfig')) {
+    graph._retryConfig = { maxRetryTimeMs: 120, initialRetryDelayMs: 5, multiplier: 1.5, jitterFactor: 0 };
+  }
   try {
     return await fn({ standIn, graph, driverMod });
   } finally {
+    if (Object.prototype.hasOwnProperty.call(graph, '_retryConfig')) graph._retryConfig = origRetry;
     await driverMod.closeDriver().catch(() => {});
     await standIn.close();
     if (prevConf === undefined) delete process.env.BRAINSTORM_CONF_PATH;
@@ -942,6 +947,224 @@ test('repeat safety: all seven MCP writes and graph batch leave one item and one
     if (prevLegacy === undefined) delete process.env.TAPESTRY_LMDB_LEGACY_PATH;
     else process.env.TAPESTRY_LMDB_LEGACY_PATH = prevLegacy;
   }
+});
+
+async function withCypherStandIn(initialState, opts, fn) {
+  const standIn = await startCypherBoltStandIn(initialState, opts);
+  const { dir, conf } = makeConf(standIn.uri);
+  const prevConf = process.env.BRAINSTORM_CONF_PATH;
+  const prevLmdb = process.env.TAPESTRY_LMDB_PATH;
+  const prevLegacy = process.env.TAPESTRY_LMDB_LEGACY_PATH;
+  const prevSettings = process.env.TAPESTRY_SETTINGS_PATH;
+  const env = scratchLmdbEnv(`cypher-si-${Math.random().toString(36).slice(2, 8)}`);
+  const settingsPath = path.join(dir, 'settings.json');
+  fs.writeFileSync(settingsPath, JSON.stringify({ firmwareSafety: { on: false } }));
+  process.env.TAPESTRY_LMDB_PATH = env.TAPESTRY_LMDB_PATH;
+  process.env.TAPESTRY_LMDB_LEGACY_PATH = env.TAPESTRY_LMDB_LEGACY_PATH;
+  process.env.TAPESTRY_SETTINGS_PATH = settingsPath;
+  const { driverMod, graph } = loadFreshGraph(conf);
+  const origRead = graph.read;
+  const origRetry = graph._retryConfig;
+  const keysMod = require(path.join(ROOT, 'src/utils/assistantKeys.js'));
+  const origPubkey = keysMod.getOwnerAssistantPubkey;
+  const installedFw = require(path.join(ROOT, 'src/lib/installedFirmware.js'));
+  keysMod.getOwnerAssistantPubkey = () => TA;
+  graph.read = async (cypher, params) => standIn.read(cypher, params);
+  if (Object.prototype.hasOwnProperty.call(graph, '_retryConfig')) {
+    graph._retryConfig = { maxRetryTimeMs: 2000, initialRetryDelayMs: 5, multiplier: 1.5, jitterFactor: 0 };
+  }
+  installedFw.invalidate();
+  await installedFw.ensure((q, p) => graph.read(q, p));
+  try {
+    return await fn({ standIn, graph, driverMod });
+  } finally {
+    graph.read = origRead;
+    if (Object.prototype.hasOwnProperty.call(graph, '_retryConfig')) graph._retryConfig = origRetry;
+    keysMod.getOwnerAssistantPubkey = origPubkey;
+    installedFw.invalidate();
+    await driverMod.closeDriver().catch(() => {});
+    await standIn.close();
+    if (prevConf === undefined) delete process.env.BRAINSTORM_CONF_PATH;
+    else process.env.BRAINSTORM_CONF_PATH = prevConf;
+    if (prevLmdb === undefined) delete process.env.TAPESTRY_LMDB_PATH;
+    else process.env.TAPESTRY_LMDB_PATH = prevLmdb;
+    if (prevLegacy === undefined) delete process.env.TAPESTRY_LMDB_LEGACY_PATH;
+    else process.env.TAPESTRY_LMDB_LEGACY_PATH = prevLegacy;
+    if (prevSettings === undefined) delete process.env.TAPESTRY_SETTINGS_PATH;
+    else process.env.TAPESTRY_SETTINGS_PATH = prevSettings;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const changesCount = (s, opName) => s.nodes.filter((n) => n.labels.includes('GraphChange') && n.props.operation === `graph ${opName}`).length;
+
+// ── Lost commit reply: no automatic retry after entering COMMIT ──
+
+test('lost commit reply: create-element saved before drop answers outcome-unknown with one attempt and one change', async () => {
+  const { addSeedList } = require('../helpers/firmwareListSeed');
+  const { callOperation, findOperation } = require('../../src/operations');
+  const seed = await E.seedCreateElement();
+  const state = JSON.parse(JSON.stringify(seed.state));
+  addSeedList(state);
+  const beforeChanges = changesCount(state, 'create-element');
+  await withCypherStandIn(state, {
+    planTransaction: (i) => (i === 0 ? 'save-then-close-at-commit' : 'confirm'),
+  }, async ({ standIn }) => {
+    const op = findOperation('graph', 'create-element');
+    const res = await callOperation(op, { concept: seed.keys.beagle, name: 'Saved Then Dropped', fields: { description: 'once' } }, { via: 'http', caller: { role: 'owner', pubkey: null } }, { source: 'body' });
+    assert.strictEqual(standIn.txCount, 1, `expected work to run once, got ${standIn.txCount} transactions`);
+    assert.strictEqual(res.status, 500, `expected 500 outcome-unknown, got ${res.status} ${JSON.stringify(res.body)}`);
+    assert.strictEqual(res.body.code, 'outcome-unknown');
+    assert.strictEqual(res.body.change, undefined);
+    const after = standIn.getState();
+    assert.strictEqual(after.nodes.filter((n) => n.props.name === 'Saved Then Dropped').length, 1);
+    assert.strictEqual(changesCount(after, 'create-element') - beforeChanges, 1);
+  });
+});
+
+test('lost commit reply: add-relationship saved before drop answers outcome-unknown with one attempt and one change', async () => {
+  const { addSeedList } = require('../helpers/firmwareListSeed');
+  const { callOperation, findOperation } = require('../../src/operations');
+  const seed = S.seedGraph();
+  const state = JSON.parse(JSON.stringify(seed.state));
+  addSeedList(state);
+  const beforeChanges = changesCount(state, 'add-relationship');
+  await withCypherStandIn(state, {
+    planTransaction: (i) => (i === 0 ? 'save-then-close-at-commit' : 'confirm'),
+  }, async ({ standIn }) => {
+    const op = findOperation('graph', 'add-relationship');
+    const res = await callOperation(op, { from: seed.keys.A, to: seed.keys.B, type: 'CITES' }, { via: 'http', caller: { role: 'owner', pubkey: null } }, { source: 'body' });
+    assert.strictEqual(standIn.txCount, 1, `expected work to run once, got ${standIn.txCount} transactions`);
+    assert.strictEqual(res.status, 500, `expected 500 outcome-unknown, got ${res.status} ${JSON.stringify(res.body)}`);
+    assert.strictEqual(res.body.code, 'outcome-unknown');
+    const after = standIn.getState();
+    const a = after.nodes.find((n) => n.props.tapestryKey === seed.keys.A);
+    const b = after.nodes.find((n) => n.props.tapestryKey === seed.keys.B);
+    assert.strictEqual(after.rels.filter((r) => r.type === 'CITES' && r.from === a.eid && r.to === b.eid).length, 1);
+    assert.strictEqual(changesCount(after, 'add-relationship') - beforeChanges, 1);
+  });
+});
+
+test('lost commit reply: create-concept saved before drop answers outcome-unknown with one attempt, property nodes, and one change', async () => {
+  const { addSeedList } = require('../helpers/firmwareListSeed');
+  const { callOperation, findOperation } = require('../../src/operations');
+  const seed = await C.seedConcepts();
+  const state = JSON.parse(JSON.stringify(seed.state));
+  addSeedList(state);
+  const beforeChanges = changesCount(state, 'create-concept');
+  await withCypherStandIn(state, {
+    planTransaction: (i) => (i === 0 ? 'save-then-close-at-commit' : 'confirm'),
+  }, async ({ standIn }) => {
+    const op = findOperation('graph', 'create-concept');
+    const res = await callOperation(op, { name: 'tea shop', plural: 'tea shops', description: 'Serves tea.' }, { via: 'http', caller: { role: 'owner', pubkey: null } }, { source: 'body' });
+    assert.strictEqual(standIn.txCount, 1, `expected work to run once, got ${standIn.txCount} transactions`);
+    assert.strictEqual(res.status, 500, `expected 500 outcome-unknown, got ${res.status} ${JSON.stringify(res.body)}`);
+    assert.strictEqual(res.body.code, 'outcome-unknown');
+    const after = standIn.getState();
+    const headers = after.nodes.filter((n) => n.labels.includes('ConceptHeader') && typeof n.props.uuid === 'string' && n.props.uuid.endsWith(':tea-shop'));
+    assert.strictEqual(headers.length, 1);
+    assert.strictEqual(changesCount(after, 'create-concept') - beforeChanges, 1);
+    const ch = after.nodes.find((n) => n.labels.includes('GraphChange') && n.props.operation === 'graph create-concept');
+    const entries = JSON.parse(ch.props.changes);
+    assert.ok(entries.some((e) => e.change === 'concept-created'));
+    assert.ok(entries.some((e) => e.change === 'property-added'));
+  });
+});
+
+test('certain failures still retry: close-before-commit ends created with one change', async () => {
+  const { addSeedList } = require('../helpers/firmwareListSeed');
+  const { callOperation, findOperation } = require('../../src/operations');
+  const seed = await E.seedCreateElement();
+  const state = JSON.parse(JSON.stringify(seed.state));
+  addSeedList(state);
+  const beforeChanges = changesCount(state, 'create-element');
+  await withCypherStandIn(state, {
+    planTransaction: (i) => (i === 0 ? 'close-before-commit' : 'confirm'),
+  }, async ({ standIn }) => {
+    const op = findOperation('graph', 'create-element');
+    const res = await callOperation(op, { concept: seed.keys.beagle, name: 'Retry Before Commit', fields: { description: 'retried' } }, { via: 'http', caller: { role: 'owner', pubkey: null } }, { source: 'body' });
+    assert.strictEqual(res.status, 200, `expected 200 created, got ${res.status} ${JSON.stringify(res.body)}`);
+    assert.strictEqual(res.body.data.outcome, 'created');
+    assert.strictEqual(standIn.txCount, 2);
+    assert.strictEqual(standIn.committedCount, 1);
+    const after = standIn.getState();
+    assert.strictEqual(after.nodes.filter((n) => n.props.name === 'Retry Before Commit').length, 1);
+    assert.strictEqual(changesCount(after, 'create-element') - beforeChanges, 1);
+  });
+});
+
+test('certain failures still retry: deadlock-on-run ends created with one change', async () => {
+  const { addSeedList } = require('../helpers/firmwareListSeed');
+  const { callOperation, findOperation } = require('../../src/operations');
+  const seed = await E.seedCreateElement();
+  const state = JSON.parse(JSON.stringify(seed.state));
+  addSeedList(state);
+  const beforeChanges = changesCount(state, 'create-element');
+  await withCypherStandIn(state, {
+    planTransaction: (i) => (i === 0 ? 'deadlock-on-run' : 'confirm'),
+  }, async ({ standIn }) => {
+    const op = findOperation('graph', 'create-element');
+    const res = await callOperation(op, { concept: seed.keys.beagle, name: 'Retry Deadlock Run', fields: { description: 'retried' } }, { via: 'http', caller: { role: 'owner', pubkey: null } }, { source: 'body' });
+    assert.strictEqual(res.status, 200, `expected 200 created, got ${res.status} ${JSON.stringify(res.body)}`);
+    assert.strictEqual(res.body.data.outcome, 'created');
+    assert.strictEqual(standIn.txCount, 2);
+    assert.strictEqual(standIn.committedCount, 1);
+    const after = standIn.getState();
+    assert.strictEqual(after.nodes.filter((n) => n.props.name === 'Retry Deadlock Run').length, 1);
+    assert.strictEqual(changesCount(after, 'create-element') - beforeChanges, 1);
+  });
+});
+
+test('certain failures still retry: deadlock-on-commit ends created with one change', async () => {
+  const { addSeedList } = require('../helpers/firmwareListSeed');
+  const { callOperation, findOperation } = require('../../src/operations');
+  const seed = await E.seedCreateElement();
+  const state = JSON.parse(JSON.stringify(seed.state));
+  addSeedList(state);
+  const beforeChanges = changesCount(state, 'create-element');
+  await withCypherStandIn(state, {
+    planTransaction: (i) => (i === 0 ? 'deadlock-on-commit' : 'confirm'),
+  }, async ({ standIn }) => {
+    const op = findOperation('graph', 'create-element');
+    const res = await callOperation(op, { concept: seed.keys.beagle, name: 'Retry Deadlock Commit', fields: { description: 'retried' } }, { via: 'http', caller: { role: 'owner', pubkey: null } }, { source: 'body' });
+    assert.strictEqual(res.status, 200, `expected 200 created, got ${res.status} ${JSON.stringify(res.body)}`);
+    assert.strictEqual(res.body.data.outcome, 'created');
+    assert.strictEqual(standIn.txCount, 2);
+    assert.strictEqual(standIn.committedCount, 1);
+    const after = standIn.getState();
+    assert.strictEqual(after.nodes.filter((n) => n.props.name === 'Retry Deadlock Commit').length, 1);
+    assert.strictEqual(changesCount(after, 'create-element') - beforeChanges, 1);
+  });
+});
+
+test('drop at commit before save answers outcome-unknown; caller second try creates it once', async () => {
+  const { addSeedList } = require('../helpers/firmwareListSeed');
+  const { callOperation, findOperation } = require('../../src/operations');
+  const seed = await E.seedCreateElement();
+  const state = JSON.parse(JSON.stringify(seed.state));
+  addSeedList(state);
+  const beforeChanges = changesCount(state, 'create-element');
+  await withCypherStandIn(state, {
+    planTransaction: (i) => (i === 0 ? 'close-at-commit' : 'confirm'),
+  }, async ({ standIn }) => {
+    const op = findOperation('graph', 'create-element');
+    const inputs = { concept: seed.keys.beagle, name: 'Dropped Before Save', fields: { description: 'once' } };
+    const r1 = await callOperation(op, inputs, { via: 'http', caller: { role: 'owner', pubkey: null } }, { source: 'body' });
+    assert.strictEqual(r1.status, 500, `call 1 must be 500 outcome-unknown, got ${r1.status} ${JSON.stringify(r1.body)}`);
+    assert.strictEqual(r1.body.code, 'outcome-unknown');
+    assert.strictEqual(standIn.txCount, 1);
+    assert.strictEqual(standIn.committedCount, 0);
+    assert.strictEqual(standIn.getState().nodes.filter((n) => n.props.name === 'Dropped Before Save').length, 0);
+
+    const r2 = await callOperation(op, inputs, { via: 'http', caller: { role: 'owner', pubkey: null } }, { source: 'body' });
+    assert.strictEqual(r2.status, 200, `call 2 must be 200 created, got ${r2.status} ${JSON.stringify(r2.body)}`);
+    assert.strictEqual(r2.body.data.outcome, 'created');
+    assert.strictEqual(standIn.txCount, 2);
+    assert.strictEqual(standIn.committedCount, 1);
+    const after = standIn.getState();
+    assert.strictEqual(after.nodes.filter((n) => n.props.name === 'Dropped Before Save').length, 1);
+    assert.strictEqual(changesCount(after, 'create-element') - beforeChanges, 1);
+  });
 });
 
 async function run() {
