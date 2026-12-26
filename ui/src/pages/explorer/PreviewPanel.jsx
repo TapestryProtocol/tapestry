@@ -11,6 +11,7 @@ import { markOf, reasonsOf, sentenceOf } from '@tapestry/explorerWord';
 import FailurePanel from './FailurePanel';
 import Mark from './Mark';
 import Parts from './Parts';
+import PreviewJson from './PreviewJson';
 import { Sentence } from './ValidationNodes';
 import { Status } from './Reading';
 import { FAILED, IN, READING, readAll, readAnswer } from './readAll';
@@ -102,6 +103,41 @@ const BARE_KINDS = ['atom', 'tapestry-value'];
 
 const ATOM_KINDS = ['word-atom', 'word-value'];
 
+// The two tabs of a preview that asks for `json` (ledger row 2026-12-26-graphical-view-panel-shows-json). One panel is ever
+// mounted, so the ids are fixed. With two tabs, either arrow key moves to the other one.
+const JSON_TABS = [['overview', WORDS.X126[0]], ['json', WORDS.X205[2]]];
+const TAB_PANEL_ID = 'explorer-preview-tabpanel';
+const tabId = (tab) => `explorer-preview-tab-${tab}`;
+
+function PreviewTabs({ name, tab, onTab }) {
+  const onKeyDown = (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    (e.currentTarget.nextElementSibling || e.currentTarget.previousElementSibling).focus();
+    onTab(tab === 'json' ? 'overview' : 'json');
+  };
+  return (
+    <div role="tablist" aria-label={fill(WORDS.L4, { name })} className="explorer-tabs">
+      {JSON_TABS.map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          id={tabId(id)}
+          aria-selected={id === tab}
+          aria-controls={TAB_PANEL_ID}
+          tabIndex={id === tab ? 0 : -1}
+          className={`explorer-tab explorer-preview-tab body-small${id === tab ? ' explorer-tab-current' : ''}`}
+          onClick={() => onTab(id)}
+          onKeyDown={onKeyDown}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 const HEADERS_KINDS = ['headers-concept', 'headers-line', 'headers-count', 'headers-self-instance'];
 
 /**
@@ -118,6 +154,9 @@ const HEADERS_KINDS = ['headers-concept', 'headers-line', 'headers-count', 'head
  *
  * An Atom, and a tapestry value whose key is a UUID, show their kind line and their sentence (story node-reduction-verdict
  * #2; ADR node-reduction-verdict/0002 Decision 9).
+ *
+ * A target may ask for `wide`, the wider panel, and for `json`, the tabs "Overview" and "Tapestry JSON" under the title. Only
+ * a concept's "Graphical View" asks for either. The tab stays from one node to the next while the panel stands open.
  */
 export default function PreviewPanel({ onReadStatus }) {
   const { preview, closePreview, layoutMode } = usePanels();
@@ -125,6 +164,7 @@ export default function PreviewPanel({ onReadStatus }) {
 
   const [state, setState] = useState({ status: IN, data: null, check: null });
   const [run, setRun] = useState(1);
+  const [tab, setTab] = useState('overview');
 
   useEffect(() => {
     if (!preview) return undefined;
@@ -272,7 +312,11 @@ export default function PreviewPanel({ onReadStatus }) {
 
   const summaryKind = state.kind || previewSummaryKind(preview);
   const name = preview.name || (state.data && state.data.name) || WORDS.X84;
-  const cls = ['explorer-card', 'explorer-preview-panel', layoutMode.previewFloat && 'explorer-panel-floating'].filter(Boolean).join(' ');
+  const cls = ['explorer-card', 'explorer-preview-panel', preview.wide && 'explorer-preview-wide', layoutMode.previewFloat && 'explorer-panel-floating'].filter(Boolean).join(' ');
+
+  const showJson = Boolean(preview.json) && tab === 'json';
+  const status = showJson ? null : state.status;
+  const tabPanel = preview.json ? { role: 'tabpanel', id: TAB_PANEL_ID, 'aria-labelledby': tabId(tab) } : {};
 
   let openTarget = null;
   if (summaryKind === 'concept' || summaryKind === 'concept-no-superset' || summaryKind === 'headers-concept') {
@@ -300,8 +344,16 @@ export default function PreviewPanel({ onReadStatus }) {
         </button>
       </div>
 
-      {state.status === READING && (
-        <div className="explorer-panel-body">
+      {preview.json && <PreviewTabs name={name} tab={tab} onTab={setTab} />}
+
+      {showJson && (
+        <div className="explorer-panel-body" {...tabPanel}>
+          <PreviewJson key={preview.key} nodeKey={preview.key} name={name} onReadStatus={onReadStatus} />
+        </div>
+      )}
+
+      {status === READING && (
+        <div className="explorer-panel-body" {...tabPanel}>
           <Status caption={fill(WORDS.X195[0], { name })} />
           <div className="explorer-panel-skeleton" aria-hidden="true">
             <span className="explorer-bar explorer-preview-bar-1" />
@@ -311,14 +363,14 @@ export default function PreviewPanel({ onReadStatus }) {
         </div>
       )}
 
-      {state.status === FAILED && (
-        <div className="explorer-panel-body">
+      {status === FAILED && (
+        <div className="explorer-panel-body" {...tabPanel}>
           <FailurePanel title={fill(WORDS.X43, { name })} onTryAgain={retry} />
         </div>
       )}
 
-      {state.status === IN && state.data && (
-        <div className="explorer-panel-body">
+      {status === IN && state.data && (
+        <div className="explorer-panel-body" {...tabPanel}>
           {summaryKind === 'concept-no-superset' && (
             <div className="explorer-preview-fields">
               <p className="body-small">{WORDS.X92}</p>

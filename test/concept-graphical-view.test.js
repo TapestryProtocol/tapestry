@@ -7,7 +7,8 @@
  * Plan:  engineering-team/stories/concept-graphical-view/1-graphical-view-tab.test-plan.md
  *
  * Stack-free. Mounts ConceptGraphical.jsx in Node through test/helpers/jsxRender.js, with a stand-in router, a stand-in
- * preview panel that records what it is asked to open, and fake answers of the graph reads.
+ * preview panel that records what it is asked to open, and fake answers of the graph reads. U12 to U16 (ledger row
+ * 2026-12-26-graphical-view-panel-shows-json) mount the real PreviewPanel.jsx on what the view asks it to open.
  */
 
 const path = require('path');
@@ -294,6 +295,132 @@ test('CGV-U11 (AC-6, AC-7): a drag the browser cancels leaves the next press of 
     await p.settle();
     await press(p.env, nodeNamed(p, 'Rover'));
     assert(p.opened.length === 1 && p.opened[0].key === key(20), show(p.opened));
+  } finally { p.cleanup(); }
+});
+
+// The real preview panel, on a target the view opened. `stored` answers describe-stored-json for a node's key: its
+// tapestryJson, or 'fail', or 'refuse'. `opened()` changes the target as a press of another node does.
+async function openPanel(target, stored = {}) {
+  const calls = [];
+  const statusSeen = [];
+  const shown = { preview: target };
+  const fetchFn = async (url) => {
+    const u = new URL(url, 'https://home.example');
+    const op = u.pathname.split('/').pop();
+    calls.push(`${op}?${u.search.slice(1)}`);
+    const held = op === 'describe-stored-json' ? stored[u.searchParams.get('node')] : null;
+    const status = held === 'fail' ? 500 : held === 'refuse' ? 403 : 200;
+    const data = op === 'describe-stored-json' ? { tapestryJson: held } : op === 'list-node-concepts' ? { concepts: [] } : op === 'check-node' ? { checks: [] } : {};
+    const body = status === 200 ? { success: true, data } : { success: false, error: 'no' };
+    return { ok: status === 200, status, headers: { get: () => 'application/json' }, json: async () => body, text: async () => JSON.stringify(body) };
+  };
+  const restore = install({ fetch: fetchFn });
+  const env = jsxEnv({
+    stubs: (h) => ({
+      'react-router-dom': { __esModule: true, Link: ({ to, children, ...p }) => h('a', { ...p, href: to }, children) },
+      'pages/explorer/PanelsContext': { __esModule: true, usePanels: () => ({ preview: shown.preview, closePreview() {}, layoutMode: {} }) },
+      'pages/explorer/useTrail': { __esModule: true, useTrailLinks: () => ({ link: () => ({ to: '/open' }) }) },
+    }),
+  });
+  const settle = async () => { await env.settle(); await sleep(3); await env.settle(); await sleep(1); await env.settle(); };
+  const onReadStatus = (s) => statusSeen.push(s);
+  try {
+    const Panel = env.load(path.join(EXPLORER, 'PreviewPanel.jsx')).default;
+    const mount = async () => { await env.mount(env.h(Panel, { onReadStatus })); await settle(); };
+    await mount();
+    return { env, calls, statusSeen, settle, show: async (t) => { shown.preview = t; await mount(); }, cleanup: restore };
+  } catch (e) { restore(); throw e; }
+}
+const tabsIn = (p) => all(p.env.tree, (n) => n.props && n.props.role === 'tab');
+const chosen = (p) => tabsIn(p).filter((n) => n.props['aria-selected'] === true).map((n) => text(n).trim());
+const jsonIn = (p) => all(p.env.tree, (n) => n.type === 'pre')[0];
+const storedReads = (p) => p.calls.filter((c) => c.startsWith('describe-stored-json'));
+const heldJson = (o) => ({ holds: 'json', text: JSON.stringify(o, null, 2), json: o, builtAt: null, checks: [] });
+const ROVER = { kind: 'word', key: key(20), name: 'Rover', roleCaption: 'element', wide: true, json: true };
+
+test('CGV-U12: every node of the view asks for the wide panel with the node\'s Tapestry JSON; a line asks for the wide panel alone', async () => {
+  const p = await open();
+  try {
+    for (const name of ['dog, ', 'superset for dogs', 'JSON schema for dogs', 'primary property for dog', 'breed', 'good dogs', 'Rover']) {
+      await press(p.env, nodeNamed(p, name));
+      const t = p.opened[p.opened.length - 1];
+      assert(t && t.key && t.wide === true && t.json === true, `${name}: ${show(t)}`);
+    }
+    const line = linesIn(p).find((n) => n.props['data-type'] === 'IS_THE_JSON_SCHEMA_FOR');
+    await press(p.env, all(line, (n) => n.type === 'path' && has(n, 'explorer-whole-hit'))[0]);
+    const t = p.opened[p.opened.length - 1];
+    assert(t.kind === 'relationship' && t.wide === true && !t.json, show(t));
+  } finally { p.cleanup(); }
+});
+
+test('CGV-U13: the panel opens on "Overview", under the title, with what it showed before; "Tapestry JSON" reads that one place and shows its text as stored', async () => {
+  const doc = { word: { slug: 'rover', name: 'Rover' }, graphContext: {} };
+  const p = await openPanel(ROVER, { [key(20)]: heldJson(doc) });
+  try {
+    assert(show(tabsIn(p).map((n) => text(n).trim())) === show(['Overview', 'Tapestry JSON']), show(tabsIn(p).map(text)));
+    assert(show(chosen(p)) === show(['Overview']), show(chosen(p)));
+    assert(text(p.env.tree).includes(WORDS.X102[1]) && !jsonIn(p), 'the overview, and no JSON');
+    assert(storedReads(p).length === 0, 'nothing read before its tab is pressed');
+    await press(p.env, tabsIn(p)[1]);
+    await p.settle();
+    assert(show(chosen(p)) === show(['Tapestry JSON']), show(chosen(p)));
+    assert(show(storedReads(p)) === show([`describe-stored-json?node=${key(20)}&place=tapestry-json`]), show(storedReads(p)));
+    assert(text(jsonIn(p)) === JSON.stringify(doc, null, 2), show(text(jsonIn(p))));
+    assert(!text(p.env.tree).includes(WORDS.X102[1]), 'the overview gives way');
+    assert(all(p.env.tree, (n) => n.type === 'a' && text(n).trim() === WORDS.X194[0]).length === 1, '"Open" stays');
+    const panel = all(p.env.tree, (n) => n.props && n.props.role === 'tabpanel')[0];
+    assert(panel && panel.props['aria-labelledby'] === tabsIn(p)[1].props.id && tabsIn(p)[1].props['aria-controls'] === panel.props.id, 'the tab and its panel name each other');
+    await press(p.env, tabsIn(p)[0]);
+    await p.settle();
+    assert(text(p.env.tree).includes(WORDS.X102[1]) && !jsonIn(p), 'and back');
+  } finally { p.cleanup(); }
+});
+
+test('CGV-U14: another node keeps the tab "Tapestry JSON" and shows its own JSON, never the last node\'s', async () => {
+  const p = await openPanel(ROVER, { [key(20)]: heldJson({ word: { name: 'Rover' } }), [key(21)]: heldJson({ word: { name: 'Fido' } }) });
+  try {
+    await press(p.env, tabsIn(p)[1]);
+    await p.settle();
+    await p.show({ ...ROVER, key: key(21), name: 'Fido' });
+    assert(show(chosen(p)) === show(['Tapestry JSON']), show(chosen(p)));
+    assert(text(jsonIn(p)).includes('Fido') && !text(jsonIn(p)).includes('Rover'), text(jsonIn(p)));
+    await p.show({ kind: 'relationship', name: 'HAS_ELEMENT', sentence: 'x', row: { type: 'HAS_ELEMENT', from: ref(2, 'a'), to: ref(20, 'b') }, wide: true });
+    assert(tabsIn(p).length === 0 && !jsonIn(p) && text(p.env.tree).includes('HAS_ELEMENT'), 'a line has no JSON, so no tabs');
+  } finally { p.cleanup(); }
+});
+
+test('CGV-U15: a node with no Tapestry JSON says so; text that is not JSON shows with a word on it; a failed read offers "Try again", and a refused one goes to the gate', async () => {
+  const stored = {
+    [key(20)]: { holds: 'nothing', text: null, json: null, builtAt: null, checks: [] },
+    [key(21)]: { holds: 'non-json', text: '{broken', json: null, builtAt: null, checks: [] },
+    [key(22)]: 'fail',
+    [key(23)]: 'refuse',
+  };
+  const p = await openPanel(ROVER, stored);
+  try {
+    await press(p.env, tabsIn(p)[1]);
+    await p.settle();
+    assert(!jsonIn(p) && text(p.env.tree).includes(own().noJson), text(p.env.tree));
+    await p.show({ ...ROVER, key: key(21) });
+    assert(text(jsonIn(p)) === '{broken' && text(p.env.tree).includes(WORDS.RA2[1]), text(p.env.tree));
+    await p.show({ ...ROVER, key: key(22) });
+    assert(!jsonIn(p) && text(p.env.tree).includes(WORDS.X46), text(p.env.tree));
+    stored[key(22)] = heldJson({ word: { name: 'again' } });
+    await press(p.env, buttonOf(p, WORDS.X33));
+    await p.settle();
+    assert(text(jsonIn(p)).includes('again'), '"Try again" reads it');
+    await p.show({ ...ROVER, key: key(23) });
+    assert(p.statusSeen.includes(403), 'a 403 goes to the gate');
+  } finally { p.cleanup(); }
+});
+
+test('CGV-U16: a preview opened from any other page keeps its width and has no tabs; the view\'s is wider', async () => {
+  const p = await openPanel({ kind: 'word', key: key(20), name: 'Rover' });
+  const aside = () => all(p.env.tree, (n) => n.type === 'aside')[0];
+  try {
+    assert(tabsIn(p).length === 0 && !has(aside(), 'explorer-preview-wide'), aside().props.className);
+    await p.show(ROVER);
+    assert(tabsIn(p).length === 2 && has(aside(), 'explorer-preview-wide'), aside().props.className);
   } finally { p.cleanup(); }
 });
 
