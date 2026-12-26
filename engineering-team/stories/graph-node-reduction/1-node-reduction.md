@@ -1,6 +1,6 @@
 # Story 1: The whole graph's Node Reduction
 
-**Status:** Approved
+**Status:** Done
 **Approved:** by the owner, 2026-12-26 (UTC): "Story approved. Ready for design.", with the three picks under Open questions.
 **Created:** 2026-12-26
 **Type:** Feature
@@ -46,7 +46,7 @@ As the owner or an admin of an instance, I want one page that shows which words 
 
 ## Acceptance criteria
 
-- [ ] **AC1. Four states.** With the whole graph in view, Node Reduction puts each word in exactly one state, and shows each state's count.
+- [x] **AC1. Four states.** With the whole graph in view, Node Reduction puts each word in exactly one state, and shows each state's count.
   - **Reduced:** it has Atoms.
   - **Part of a concept's structure:** it has no Atoms and is part of a concept's own structure, such as a set or a property.
   - **Ready:** neither of those, and the word's own tab "Node reduction" says it can be reduced.
@@ -54,31 +54,31 @@ As the owner or an admin of an instance, I want one page that shows which words 
 
   The headline reads "1 of 3,253 words is reduced. 48 more can be." No state carries "Passes" or "Fails".
 
-- [ ] **AC2. The same answer as the word's own tab.** For any word, this page and the word's "Node reduction" tab agree on whether it can be reduced, and on why not.
+- [x] **AC2. The same answer as the word's own tab.** For any word, this page and the word's "Node reduction" tab agree on whether it can be reduced, and on why not.
 
-- [ ] **AC3. What is in the way.** A list gives each reason that stops a word that is not ready yet, with how many words it stops and how many of those have no other reason. The reason that stops the most words comes first, and a reason that stops none is left out. Every word not ready yet has at least one reason. Pressing a count shows those words in the table. The words of a concept's structure are not counted here.
+- [x] **AC3. What is in the way.** A list gives each reason that stops a word that is not ready yet, with how many words it stops and how many of those have no other reason. The reason that stops the most words comes first, and a reason that stops none is left out. Every word not ready yet has at least one reason. Pressing a count shows those words in the table. The words of a concept's structure are not counted here.
 
-- [ ] **AC4. The table.** It has a row for each word, with the columns "Word", "State" and "What's in the way". Under the word's name stand its concepts.
+- [x] **AC4. The table.** It has a row for each word, with the columns "Word", "State" and "What's in the way". Under the word's name stand its concepts.
   - A word not ready yet lists each of its reasons, with the fields or concepts behind it. Past three it names three and says how many more.
   - A word that is part of a concept says which part it is.
   - A reduced word says how many Atoms it has, and whether they match its data.
 
-- [ ] **AC5. Reduced words that are out of date.** A reduced word whose Atoms no longer match its data, or whose rebuilt JSON no longer fits its JSON Schemas, reads "Reduced, out of date" and still counts as reduced. When there are any, the top of the page says how many, and offers to show them. When there are none, it says nothing of them.
+- [x] **AC5. Reduced words that are out of date.** A reduced word whose Atoms no longer match its data, or whose rebuilt JSON no longer fits its JSON Schemas, reads "Reduced, out of date" and still counts as reduced. When there are any, the top of the page says how many, and offers to show them. When there are none, it says nothing of them.
 
-- [ ] **AC6. The link to the picture.** A row of a ready word has the link "Graphical View", which opens that word's tab of that name, where "Create its Atoms…" stands. A reduced word's row has it too, to see its Atoms. Other rows don't. The rest of a row opens the word's own "Node reduction" tab. Each link says to a screen reader which word it is for.
+- [x] **AC6. The link to the picture.** A row of a ready word has the link "Graphical View", which opens that word's tab of that name, where "Create its Atoms…" stands. A reduced word's row has it too, to see its Atoms. Other rows don't. The rest of a row opens the word's own "Node reduction" tab. Each link says to a screen reader which word it is for.
 
-- [ ] **AC7. Finding words.** The table shows 25 rows at a time, and 50 or 100 on request.
+- [x] **AC7. Finding words.** The table shows 25 rows at a time, and 50 or 100 on request.
   - **Buttons** show one state alone, each with its count, and "Out of date" when there are any. Apart from "All", one with no words is left out.
   - **"Sort and filter"** filters by name, concept and reason, or by a reason alone, and sorts by state, word or number of reasons. A column heading sorts too.
   - **At first** the order is out of date, ready, reduced, not ready yet, then parts of a concept's structure, each by name.
 
-- [ ] **AC8. While it checks.** The check starts when the page opens. The page shows how many words are checked, and marks its counts as the counts so far until all are done.
+- [x] **AC8. While it checks.** The check starts when the page opens. The page shows how many words are checked, and marks its counts as the counts so far until all are done.
 
-- [ ] **AC9. How long it takes.** On david.tapestry.ninja, all its words are checked in 30 seconds or less.
+- [x] **AC9. How long it takes.** On david.tapestry.ninja, all its words are checked in 30 seconds or less.
 
-- [ ] **AC10. Failing.** When the words can't be read, the page says so, shows no count, and offers "Try again". When the check stops partway, what was checked stays, the page says that it is not complete, and "Try again" is offered.
+- [x] **AC10. Failing.** When the words can't be read, the page says so, shows no count, and offers "Try again". When the check stops partway, what was checked stays, the page says that it is not complete, and "Try again" is offered.
 
-- [ ] **AC11. What stays.** With one tapestry in view, Node Reduction shows its placeholder as today. Node Status and the Overview don't change. The page only reads: it changes nothing and keeps no result.
+- [x] **AC11. What stays.** With one tapestry in view, Node Reduction shows its placeholder as today. Node Status and the Overview don't change. The page only reads: it changes nothing and keeps no result.
 
 ## Concepts touched
 
@@ -106,4 +106,4 @@ Each has a pick, which stands unless the owner says otherwise.
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-node-reduction/0001-one-set-of-rules-a-hundred-words-at-a-time.md`
 - Test plan: `engineering-team/stories/graph-node-reduction/1-node-reduction.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/graph-node-reduction/1-node-reduction.md` (PASS)
