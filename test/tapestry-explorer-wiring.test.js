@@ -264,6 +264,9 @@ const ADDRESSES = [
   // Story graph-health-overview #2 (ADR graph-health-overview/0002 Decision 5): the sub-tab "Node Status". useNodeStatus.js
   // reads list-node-status on opening, then check-validation, 100 words at a time.
   '/api/tapestry/graph/list-node-status', '/api/tapestry/graph/check-validation',
+  // Story graph-node-reduction #1 (ADR graph-node-reduction/0001 Decision 4): the sub-tab "Node Reduction".
+  // useNodeReduction.js reads list-node-status on opening, then check-reduction-states, 100 words at a time.
+  '/api/tapestry/graph/check-reduction-states',
   // Story firmware-safety-switch #4 (ADR firmware-safety-switch/0004 §§ 3a and 4a): a word's page reads
   // lifecycle firmware-edits for the owner (GET, ?node=<key>), and "Restore firmware's version" sends seed-firmware
   // through useChange.js (WRITER), which alone POSTs.

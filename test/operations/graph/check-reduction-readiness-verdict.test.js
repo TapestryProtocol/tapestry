@@ -822,4 +822,4 @@ test('RV14 [AC6]: the members are Decision 1\'s, a pass has cause null, blockedB
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
 
-module.exports = { run };
+module.exports = { run, seedVerdict };

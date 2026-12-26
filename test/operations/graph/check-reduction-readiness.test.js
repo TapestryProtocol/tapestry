@@ -831,4 +831,4 @@ test('CR18 [Amendment 1, points 3 and 4]: the null fields, in every answer: a ro
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
 
-module.exports = { run };
+module.exports = { run, seedReadiness };
