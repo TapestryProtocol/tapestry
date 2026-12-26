@@ -20,4 +20,6 @@ blocking. The independent read-only checker found that every Customer's Recalcul
 validation (`Custom Id cannot contain :`), a defect the fakes in the tests could not see. Pointer:
 `engineering-team/reviews/assistant-scores/1-the-scores-page.md` Blocking 1.
 
+**A round of fixes needs that reader too, seen 2026-12-21 to 2026-12-23 (book `node-reduction-verdict`, audit § 7 F7).** Someone with no part in the code read each round, and in two stories found that the fixes for one round had brought in a new blocking fault. In story 1, the fix for round 1's third finding let the tab say "This node can be reduced." wrongly, for a field that may be an object or a list. In story 2, round 2's focus fix made "Check again" scroll the answer off the screen.
+
 **Pointer:** `engineering-team/reviews/done/about-this-instance/1-owner-admins-customer-count.md` (round 1 "Independent check applied"; Blocking 1); audit §7.
