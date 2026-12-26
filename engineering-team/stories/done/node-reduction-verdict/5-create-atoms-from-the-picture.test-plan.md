@@ -1,7 +1,7 @@
 # Test Plan: Story 5 — create-atoms-from-the-picture
 
-**Story:** `engineering-team/stories/node-reduction-verdict/5-create-atoms-from-the-picture.md`
-**ADR:** `engineering-team/decisions/node-reduction-verdict/0004-one-create-atoms-control-on-two-tabs.md`
+**Story:** `engineering-team/stories/done/node-reduction-verdict/5-create-atoms-from-the-picture.md`
+**ADR:** `engineering-team/decisions/done/node-reduction-verdict/0004-one-create-atoms-control-on-two-tabs.md`
 **Date:** 2026-12-25
 **Status:** Approved (by the owner, 2026-12-25: "Approved. Proceed.", with installing the project's listed packages)
 

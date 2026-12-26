@@ -132,10 +132,10 @@ Seen on david.tapestry.ninja on 2026-12-23, once *tapestry value* had its first 
 - **Its test:** MK23 in `test/tapestry-explorer-marks.test.js`. MK22 now asks that no value node's key is sent, rather than that nothing is.
 
 ## Linked artifacts
-- ADR: `engineering-team/decisions/node-reduction-verdict/0002-create-a-words-atoms.md`, with Amendments 1 and 2
-- Test plan: `engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.test-plan.md`
-- Review: `engineering-team/reviews/node-reduction-verdict/2-create-a-words-atoms.md`
-- Review of the fix after staging: `engineering-team/reviews/node-reduction-verdict/tapestry-value-page-caption.md`
+- ADR: `engineering-team/decisions/done/node-reduction-verdict/0002-create-a-words-atoms.md`, with Amendments 1 and 2
+- Test plan: `engineering-team/stories/done/node-reduction-verdict/2-create-a-words-atoms.test-plan.md`
+- Review: `engineering-team/reviews/done/node-reduction-verdict/2-create-a-words-atoms.md`
+- Review of the fix after staging: `engineering-team/reviews/done/node-reduction-verdict/tapestry-value-page-caption.md`
 
 ## Evidence
 

@@ -2,7 +2,7 @@
 
 **Status:** Accepted (by the owner, 2026-12-25: "Approved. Proceed.", with its new wording and the five points under "Settled here")
 **Date:** 2026-12-25
-**Story:** `engineering-team/stories/node-reduction-verdict/5-create-atoms-from-the-picture.md`
+**Story:** `engineering-team/stories/done/node-reduction-verdict/5-create-atoms-from-the-picture.md`
 **Builds on:** ADR `node-reduction-verdict/0002` (Decisions 8 and 9: the button, its card and their words), ADR `node-reduction-verdict/0003` (Decision 5: the tab).
 **Supersedes in part:** ADR `node-reduction-verdict/0003`: "creating Atoms from this tab" in its "Out of scope". Its three reads and its picture stay as they are.
 

@@ -2,7 +2,7 @@
 
 **Status:** Accepted (by the owner, 2026-12-22, with its new wording); Amendments 1 and 2 accepted (by the owner, 2026-12-22, during the review; the words of X303 on 2026-12-23)
 **Date:** 2026-12-22
-**Story:** `engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.md`
+**Story:** `engineering-team/stories/done/node-reduction-verdict/2-create-a-words-atoms.md`
 **Builds on:** ADR `node-reduction-verdict/0001` (whether a word can be reduced), and `docs/TAPESTRY_LMDB_PROTOCOL_DESIGN_HANDOFF.md` § 4, R1 to R5 (what an Atom and a value node are).
 
 ## Context

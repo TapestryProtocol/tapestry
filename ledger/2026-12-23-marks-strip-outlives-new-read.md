@@ -17,4 +17,4 @@ It is older than that fix, which neither causes nor changes it. Nobody has repor
 
 **The fix** is likely to clear `failed` when the effect starts over, with a test that makes an element after the marks have failed.
 
-**Pointer:** `ui/src/pages/explorer/useMarks.js:61`; `engineering-team/reviews/node-reduction-verdict/tapestry-value-page-caption.md` (Non-blocking 3)
+**Pointer:** `ui/src/pages/explorer/useMarks.js:61`; `engineering-team/reviews/done/node-reduction-verdict/tapestry-value-page-caption.md` (Non-blocking 3)

@@ -3,9 +3,9 @@
 **Reviewer:** Claude (acting as Reviewer), with an independent read by a second reviewer that was given the code and not the Implementer's view
 **Date:** 2026-12-23
 **Diff:** `git diff origin/staging...HEAD` (staging `92cce0f8b`, merged in; tests `aaa021d99`; fixes after round 1 `81f7c775f`, `1e06e614c`)
-**Story:** `engineering-team/stories/node-reduction-verdict/3-the-picture-of-a-words-atoms.md`
-**ADR:** `engineering-team/decisions/node-reduction-verdict/0003-one-read-places-a-words-atoms.md`, with Amendment 1 (ratified)
-**Test plan:** `engineering-team/stories/node-reduction-verdict/3-the-picture-of-a-words-atoms.test-plan.md`
+**Story:** `engineering-team/stories/done/node-reduction-verdict/3-the-picture-of-a-words-atoms.md`
+**ADR:** `engineering-team/decisions/done/node-reduction-verdict/0003-one-read-places-a-words-atoms.md`, with Amendment 1 (ratified)
+**Test plan:** `engineering-team/stories/done/node-reduction-verdict/3-the-picture-of-a-words-atoms.test-plan.md`
 
 ## In short
 

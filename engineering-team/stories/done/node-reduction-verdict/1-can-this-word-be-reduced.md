@@ -112,9 +112,9 @@ Implementation, 2026-12-21. Judgment calls the ADR and its Amendment 1 leave ope
 - **A row's fold is one function in `NodeReductionTab.jsx`.** Rows 3 and 4 fold what they did in step 1, and the rows that name fields fold a list.
 
 ## Linked artifacts
-- ADR: `engineering-team/decisions/node-reduction-verdict/0001-can-this-word-be-reduced.md`
-- Test plan: `engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.test-plan.md`
-- Review: `engineering-team/reviews/node-reduction-verdict/1-can-this-word-be-reduced.md`
+- ADR: `engineering-team/decisions/done/node-reduction-verdict/0001-can-this-word-be-reduced.md`
+- Test plan: `engineering-team/stories/done/node-reduction-verdict/1-can-this-word-be-reduced.test-plan.md`
+- Review: `engineering-team/reviews/done/node-reduction-verdict/1-can-this-word-be-reduced.md`
 
 ## Evidence
 

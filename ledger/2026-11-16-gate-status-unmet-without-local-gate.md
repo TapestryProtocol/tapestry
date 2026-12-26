@@ -18,4 +18,6 @@
 
 **Recurred 2026-12-20 (book `node-reduction-checklist`, audit § 5 and § 7 F6), and this time it reached the book close too.** Workflow 6 step 10 asks the close to run `npm test` over the final tree and quote its `gate:status` line. Neither the review nor the close could: `npm test` is never run on this Mac, and the worktree had no gate record. The close recorded the main session's 312-suite scoped gate, the reviewer's 15 suites and its own re-runs instead. CI on the pull request will be the first full run. OPEN.md row 294 and row `2026-12-08-review-gate-on-live-instance` record the same gap, so three rows now hold one fix.
 
+**Recurred 2026-12-21 to 2026-12-25 (book `node-reduction-verdict`, audit § 7 F5).** Stories 1 and 2 were built on this Mac and their reviews had no line to quote, nor did the close. Stories 3 and 5 have a full run in their reviews, story 3's from a cloud session. So a cloud session is one way to meet the template.
+
 **Pointer:** `engineering-team/reviews/graph-operations-first-slice/28-link-set-and-unlink-set.md` (round 1, Gates); `engineering-team/templates/review-checklist.md`; `engineering-team/workflows/5-review.md`.

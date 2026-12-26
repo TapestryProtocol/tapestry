@@ -1,7 +1,7 @@
 # Test Plan: Story 2 — create-a-words-atoms
 
-**Story:** `engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.md`
-**ADR:** `engineering-team/decisions/node-reduction-verdict/0002-create-a-words-atoms.md`
+**Story:** `engineering-team/stories/done/node-reduction-verdict/2-create-a-words-atoms.md`
+**ADR:** `engineering-team/decisions/done/node-reduction-verdict/0002-create-a-words-atoms.md`
 **Date:** 2026-12-22
 
 ## Coverage map
@@ -72,7 +72,7 @@ The ADR leaves these open; the tests settle them.
 
 ## Review round 1
 
-The first review (`engineering-team/reviews/node-reduction-verdict/2-create-a-words-atoms.md`) asked for sixteen changes, and Amendment 1 of the ADR settles what they mean. Each has a test that failed first:
+The first review (`engineering-team/reviews/done/node-reduction-verdict/2-create-a-words-atoms.md`) asked for sixteen changes, and Amendment 1 of the ADR settles what they mean. Each has a test that failed first:
 
 | Finding | Tests |
 |---|---|

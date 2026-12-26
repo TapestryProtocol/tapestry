@@ -18,4 +18,6 @@
 
 **Recurred 2026-12-20 (book `node-reduction-checklist`, audit § 4, § 5 and § 7 F9).** Story `node-reduction` #1 built a 90th operation, `graph check-reduction-readiness`, and raised the catalog to 109. `docs/STACK.md:32` still read "89 operations are built: graph 71, … plans 108". Neither the ADR's notes, the Implementer, the Reviewer nor `catalog-counts` noticed, and the close found it. Meanwhile `staging` moved the line to 90, 72 and 109 for `graph concept-integration`. That merge will be silent, and the line must then read 91, 73 and 110 (row `2026-12-21-node-reduction-close-awaits-staging`).
 
+**Recurred 2026-12-25 (book `node-reduction-verdict`, audit § 7 F9).** `docs/STACK.md:32` reads "95 operations are built: graph 76, … plans 114". There are 98, graph 79, and the catalog plans 117. The line was right when #619 merged. Three reads that came later, from the Health Audit's books, left it behind.
+
 **Pointer:** `engineering-team/reviews/tapestry-explorer-nodes/4-advanced-neo4j-properties.md` (Harness friction 1); `docs/STACK.md`; `test/operations/catalog-counts.test.js`; `engineering-team/stories/tapestry-explorer-nodes/4-advanced-neo4j-properties.test-plan.md` § "Corrections at Implementation".
