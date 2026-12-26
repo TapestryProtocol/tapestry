@@ -14,14 +14,14 @@ suite works out directions, crossings and overlaps itself, from where the cards 
 |---|---|---|
 | AC-1, the choice | GGV-L1, U1 | The address, for the whole graph and a tapestry; three choices in order; the tab still opens on the first; each choice is a plain link, so Back works |
 | AC-2, the same data | GGV-L3, L14, U2, U9 | Every concept and every line of the read, each once; eight lines to themselves as small loops; one read and no write |
-| AC-3, directions | GGV-L5, L9, L10, L13 | 27 of 27, 8 of 9 (node type to word), at least 42 of 48, at least 21 of 36; where lines conflict, only the conflict breaks a direction |
-| AC-4, triangles | GGV-L6, L9, L11 | Every triangle in the graph, found by its lines; several Cs in one row; the frame of concept header and word |
-| AC-5, easy to follow | GGV-L7, L9, L12, L17 | No overlap; 28 in the strip, in name order; at most 33 crossings and 8 lines behind a concept |
-| AC-6, distinct lines | GGV-L13, U3, U13 | Color in Light and Dark, dash pattern, head; the key's three buttons hide and show a kind and move nothing |
+| AC-3, directions | GGV-L5, L9, L10, L13, L19, L20, L21 | 27 of 27, 8 of 9 (node type to word), at least 42 of 48, at least 21 of 36; where lines conflict, only the conflict breaks a direction |
+| AC-4, triangles | GGV-L6, L9, L11, L18 | Every triangle in the graph, found by its lines; several Cs in one row; the frame of concept header and word |
+| AC-5, easy to follow | GGV-L7, L9, L12, L17, L20, L21, L23 | No overlap; 28 in the strip, in name order; at most 33 crossings and 8 lines behind a concept |
+| AC-6, distinct lines | GGV-L13, U3, U13, U15 | Color in Light and Dark, dash pattern, head; the key's three buttons hide and show a kind and move nothing |
 | AC-7, busy concepts | GGV-L4, U4 | 61 and 91; selecting draws the folded lines; one control draws or folds all; nothing moves or is arranged again |
 | AC-8, moving around | GGV-L15, L16, U5, U6, U7, U14 | Drag, "Put back", forgotten after leaving; opens whole; buttons, wheel, ground, pinch |
 | AC-9, reading about it | GGV-U8, U9, U10 | The same preview as "Concept headers only" opens for the same concept, line or loop, compared directly; buttons with names |
-| AC-10, opening | GGV-L2, L8, L12, L17, U2, U11, U12 | The same each time; bounded steps; reading, failed, refused, no concepts, no lines |
+| AC-10, opening | GGV-L2, L8, L12, L17, L22, U2, U11, U12 | The same each time; bounded steps; reading, failed, refused, no concepts, no lines |
 
 ## Edge cases
 
@@ -102,3 +102,19 @@ tapestry-explorer-wiring: S2 alone fails: no alias '@tapestry/explorerIntegratio
 ```
 
 Of the 112 Explorer and appearance suites run that day, these three fail and 109 pass. The full `npm test` was not run.
+
+## Added after review 1 (2026-12-26)
+
+Review 1 found two rules that hold for the saved graph and fail for others, and three smaller points. None of the tests above
+puts a concept over both the A and the B of a triangle, and none has a graph the size and density that overlaps. So the general
+claims of AC-3 to AC-5 are now checked as general claims.
+
+| Test | Pins | Failed first because |
+|---|---|---|
+| GGV-L18 | A triangle keeps its shape under a concept over both its A and its B: the owner's two, and every order of four names | dog breed stood to the right of dog |
+| GGV-L19 | A row stands in the order its lines ask for: the bot team under word, and a chain of five | four lines ran leftward with nothing forcing them |
+| GGV-L20 | On 24 tapestries cut from the saved graph and 28 made-up graphs of up to 60 concepts and 120 lines: a line runs against its direction only where turning it round would close a loop with lines that follow theirs, and no two concepts overlap | both: needless backward lines, and overlapping cards |
+| GGV-L21 | The same where concepts are busy, and the strip stays at the bottom | the frame stood where a line needed it not to |
+| GGV-L22 | The order the lines arrive in changes nothing | the saved graph was arranged differently |
+| GGV-L23 | Lines behind a concept are counted along the whole curve: at most 5 on the saved graph | 6 |
+| GGV-U15, and a check in GGV-U14 | Pointing at a line says the key's words here, and what it said before in the other views | it said `PROVIDES_VALUES_FOR` |

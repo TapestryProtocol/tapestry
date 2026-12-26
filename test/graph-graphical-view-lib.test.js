@@ -10,6 +10,8 @@
  * Stack-free. The check figures are the story's, for the saved graph of 2026-12-19 (test/helpers/conceptHeadersFixture.js).
  * They are measured here from where the cards stand and how the lines run, not taken from the module.
  *
+ * L18 to L23 were added after review 1 (ADR Decision 2 points 2, 5 and 7, as amended on 2026-12-26).
+ *
  * EXPECTED NOW (before implementation): L1 FAILS because pictureChoiceOf reads picture=graphical as "supersets"; L16
  * because openingView does not know layout.whole; the others because src/lib/explorerIntegrationGraph.js does not exist.
  */
@@ -132,6 +134,30 @@ function tangle(v) {
     }
   });
   return { crossing, behind: [...new Set(behind)] };
+}
+/**
+ * The lines that run against their direction with nothing to excuse it: each could be turned round and leave every line that
+ * follows its own direction as it is. One that couldn't would close a loop with them. Folded lines count among those that
+ * follow, and are never asked to.
+ */
+function needless(v) {
+  const follows = (e) => { const [dx, dy] = step(v, e); return e.type === P ? dx > 0 : dy > 0 && (e.type === S ? dx < 0 : dx > 0); };
+  const leftFirst = (e) => (e.type === S ? [e.to, e.from] : [e.from, e.to]);
+  const [across, down] = [new Map(), new Map()];
+  const note = (map, a, b) => map.set(a, [...(map.get(a) || []), b]);
+  for (const e of v.graph.edges.filter((x) => x.from !== x.to && follows(x))) {
+    note(across, ...leftFirst(e));
+    if (e.type !== P) note(down, e.from, e.to);
+  }
+  const leads = (map, from, to) => {
+    const seen = new Set([from]);
+    for (const k of seen) for (const n of map.get(k) || []) seen.add(n);
+    return seen.has(to);
+  };
+  return v.drawn.filter((e) => !follows(e)).filter((e) => {
+    const [left, right] = leftFirst(e);
+    return !leads(across, right, left) && (e.type === P || !leads(down, e.to, e.from));
+  }).map((e) => `${v.say(e)} (${e.type})`);
 }
 /** Every A, B and C where A provides values for B, A has C as an instance and B subsumes C. */
 function triangles(v) {
@@ -334,6 +360,117 @@ test('GGV-L17 (AC-5, AC-10): any graph at all: every concept has a place, none o
     assert(v.layout.steps * v.drawn.length <= 15000 * 84, `${what}: ${v.layout.steps} steps for ${v.drawn.length} lines`);
     for (const e of v.graph.edges) assert(v.M.integrationLinePoints(e, v.layout, v.layout.places).flat().every(Number.isFinite), `${what}: ${v.say(e)} runs somewhere`);
   }
+});
+
+/** Every order of a list. */
+const orders = (list) => (list.length < 2 ? [list] : list.flatMap((x, i) => orders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [x, ...rest])));
+/** A tapestry of some of the saved graph's concepts, with the lines the saved graph gives them. */
+function cut(names) {
+  const a = FX.answer('whole');
+  const nameOf = new Map(a.concepts.map((c) => [c.tapestryKey, c.name]));
+  return made(names, a.lines.map((l) => [l.type, nameOf.get(l.from), nameOf.get(l.to)]).filter((l) => names.includes(l[1]) && names.includes(l[2])));
+}
+
+test('GGV-L18 (AC-4): a triangle keeps its shape under a concept that subsumes both its A and its B, whatever they are called', () => {
+  for (const names of [['word', 'dog', 'dog breed', 'irish setter'], ['word', 'graph', 'graph type']]) {
+    const more = names.includes('graph') ? triangles(saved())[2].cs.map((k) => saved().names.get(k)) : [];
+    const v = arrange(`word over ${names[1]}`, cut([...names, ...more]));
+    assert(triangles(v).length === 1, `${names.join(', ')}: a triangle`);
+    checkTriangles(v, names.join(', '));
+    assert(needless(v).length === 0, `${names.join(', ')}: ${needless(v).join('; ')}`);
+  }
+  const lines = (over, [a, b, c, top]) => [[S, b, c], [I, a, c], [P, a, b], ...over.map((k) => [S, top, k === 'a' ? a : b])];
+  for (const over of [['a', 'b'], ['a'], ['b'], []]) {
+    for (const names of orders(['ant', 'bee', 'cow', 'dog'])) {
+      const v = arrange(`${over} ${names}`, made(over.length ? names : names.slice(0, 3), lines(over, names)));
+      checkTriangles(v, `a concept over ${over.join(' and ') || 'neither'}, A B C and it called ${names.join(', ')}`);
+      assert(needless(v).length === 0, `${names.join(', ')}: ${needless(v).join('; ')}`);
+    }
+  }
+  // B further down: the top concept subsumes A, and something that subsumes B.
+  const deep = arrange('deep', made(['a', 'b', 'c', 'mid', 'top'], [[S, 'top', 'a'], [S, 'top', 'mid'], [S, 'mid', 'b'], [S, 'b', 'c'], [I, 'a', 'c'], [P, 'a', 'b']]));
+  checkTriangles(deep, 'B two steps down');
+  assert(needless(deep).length === 0, needless(deep).join('; '));
+});
+
+test('GGV-L19 (AC-3): the concepts of a row stand in the order their lines ask for: the bot team under word', () => {
+  const v = arrange('bot team under word', cut(['word', ...saved('bot team').answer.concepts.map((c) => c.name)]));
+  assert(v.answer.concepts.length === 7, show(v.answer.concepts.map((c) => c.name)));
+  assert(needless(v).length === 0, `against their direction with nothing to excuse it: ${needless(v).join('; ')}`);
+  const names = ['e', 'd', 'c', 'b', 'a'];
+  const chain = arrange('a chain under one', made(['top', ...names], [...names.map((n) => [S, 'top', n]), ...names.slice(1).map((n, i) => [P, names[i], n])]));
+  assert(show([...names].sort((p, q) => chain.at(p).x - chain.at(q).x)) === show(names), 'e provides values for d, d for c, and so on: they stand in that order');
+  assert(new Set(names.map((n) => chain.at(n).y)).size === 1, 'and still in one row');
+});
+
+test('GGV-L20 (AC-3 to AC-5): in any graph a line breaks its direction only where the lines conflict, and no two concepts overlap', () => {
+  let seed = 11;
+  const pick = (n) => { seed = (Math.imul(seed, 48271) >>> 0) % 2147483647; return seed % n; };
+  const check = (what, answer) => {
+    const v = arrange(what, answer);
+    assert(needless(v).length === 0, `${what}: against their direction with nothing to excuse it: ${needless(v).slice(0, 4).join('; ')}`);
+    assert(overlaps(v).length === 0, `${what}: overlapping: ${overlaps(v).slice(0, 4).join('; ')}`);
+    assert([...v.layout.places.values()].every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)), `${what}: every concept has a place`);
+  };
+  // Tapestries cut from the saved graph, each grown along its lines so that it hangs together, half of them with word.
+  const all = saved().answer.concepts.map((c) => c.name);
+  const lines = saved().drawn.map((e) => [saved().names.get(e.from), saved().names.get(e.to)]);
+  for (let g = 0; g < 24; g++) {
+    const names = new Set([all[pick(all.length)], ...(g % 2 ? ['word'] : [])]);
+    for (let tries = 0; names.size < 5 + (g % 12) && tries < 400; tries++) {
+      const near = lines.filter(([a, b]) => names.has(a) !== names.has(b));
+      if (near.length && pick(4)) near[pick(near.length)].forEach((n) => names.add(n)); else names.add(all[pick(all.length)]);
+    }
+    check(`${names.size} of the saved graph's concepts (${g})`, cut([...names]));
+  }
+  // Made-up graphs, up to four lines for each concept.
+  for (const [n, m] of [[6, 9], [15, 45], [25, 75], [40, 60], [40, 80], [60, 90], [60, 120]]) {
+    for (let g = 0; g < 4; g++) {
+      const name = (i) => `c${String(i).padStart(2, '0')}`;
+      const made_ = new Map();
+      while (made_.size < m) { const l = [[S, I, P][pick(3)], name(pick(n)), name(pick(n))]; made_.set(l.join(' '), l); }
+      check(`${n} concepts, ${m} lines (${g})`, made(Array.from({ length: n }, (_, i) => name(i)), [...made_.values()]));
+    }
+  }
+});
+
+test('GGV-L21 (AC-3, AC-5): so too where concepts are busy: the frame gives way to a line that needs it to, and the strip stays under everything', () => {
+  const cs = Array.from({ length: 12 }, (_, i) => `c${String(i).padStart(2, '0')}`);
+  const hub = [...cs.map((c) => [S, 'hub', c])];
+  for (const [what, extra] of [
+    ['something subsumes a busy concept', [[S, 'top', 'hub']]],
+    ['something has a busy concept as an instance', [[I, 'top', 'hub']]],
+    ['a busy concept provides values for something', [[P, 'hub', 'top']]],
+    ['two busy concepts, and one subsumes the other', [...cs.map((c) => [I, 'top', c]), [S, 'top', 'hub']]],
+  ]) {
+    const v = arrange(what, made(['hub', 'top', 'zed', ...cs], [...hub, ...extra]));
+    assert(v.graph.nodes.find((n) => n.name === 'hub').counts > 0, `${what}: hub folds its lines`);
+    assert(needless(v).length === 0, `${what}: ${needless(v).join('; ')}`);
+    assert(overlaps(v).length === 0, `${what}: ${overlaps(v).join('; ')}`);
+    const zed = boxOf(v, v.keys.get('zed'));
+    const joined = new Set(v.drawn.flatMap((e) => [e.from, e.to]));
+    assert([...joined].every((k) => boxOf(v, k).y2 < zed.y1), `${what}: a concept with no line stands under those with one`);
+  }
+});
+
+test('GGV-L22 (AC-10): the order the lines arrive in changes nothing', () => {
+  const v = saved();
+  const a = FX.answer('whole');
+  let seed = 3;
+  const pick = (n) => { seed = (Math.imul(seed, 48271) >>> 0) % 2147483647; return seed % n; };
+  for (const lines of [[...a.lines].reverse(), a.lines.map((l) => [pick(1e6), l]).sort((p, q) => p[0] - q[0]).map((x) => x[1])]) {
+    const w = v.M.layoutIntegrationGraph(v.M.buildIntegrationGraph({ concepts: a.concepts, lines, folds: foldHubs(a.concepts, lines) }));
+    assert(show([...w.places]) === show([...v.layout.places]), 'every concept stands where it stood');
+    const run = (layout) => v.graph.edges.map((e) => v.M.integrationLinePoints(e, layout, layout.places));
+    assert(show(run(w)) === show(run(v.layout)), 'and every line runs as it ran');
+  }
+});
+
+test('GGV-L23 (AC-5): a line that could go clear of a concept does, even where only the middle of a piece of its curve would touch it', () => {
+  // A long curve's points are far apart, so a narrow card can stand between two of them.
+  const v = saved();
+  const { behind } = tangle(v);
+  assert(behind.length <= 5, `the saved graph: at most 5 lines behind a concept (the story allows 8); got ${behind.length}: ${behind.join('; ')}`);
 });
 
 // ── the lines ──────────────────────────────────────────────────────────────────────────────────────────────────────────

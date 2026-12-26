@@ -454,6 +454,17 @@ test('GGV-U10 (AC-9): each concept is a button a keyboard reaches, named by its 
   });
 });
 
+const titleOf = (g) => flat(text(all(g, (n) => n.type === 'title')[0]));
+test('GGV-U15 (AC-6): pointing at a line names its kind in the key\'s own words', async () => {
+  await with_({}, async (p) => {
+    drawn(p, 92);
+    for (const type of KINDS) {
+      const got = [...new Set(linesIn(p, type).map(titleOf))];
+      assert(show(got) === show([NAMES[type]]), `every ${type} line, a line to itself too, says "${NAMES[type]}"; got ${show(got)}`);
+    }
+  });
+});
+
 // ── when there is nothing to draw ──────────────────────────────────────────────────────────────────────────────────────
 
 test('GGV-U11 (AC-10): a failed read says so with "Try again", which reads again and draws; a refused read goes to the gate; a graph that can\'t be reached shows the page\'s own panel', async () => {
@@ -543,6 +554,7 @@ test('GGV-U14 (AC-8; ADR Decision 4): the shared drawing pinches for a concept\'
     await p.env.mount(p.env.h(Canvas, props));
     await p.settle();
     assert(all(p.env.tree, (n) => has(n, 'explorer-whole-node')).length >= 2, 'the concept is drawn');
+    for (const g of linesIn(p)) assert(titleOf(g) === g.props['data-type'], `and pointing at its lines says what it said before, the stored type; got ${show(titleOf(g))}`);
     await pinches(p);
   });
 });
