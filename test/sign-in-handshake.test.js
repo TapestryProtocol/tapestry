@@ -185,7 +185,7 @@ async function logged(app, pattern) {
   throw new Error(`control: the app's log holds ${pattern}; got ${app.log().slice(-400)}`);
 }
 
-test('the first step reads no setting', async () => {
+test('the first step asks the settings reader for nothing', async () => {
   const readerLines = () => owned.log().split(NL).filter((l) => READER.test(l));
   owned.clearLog();
   for (const p of CHECKS) for (const person of [OWNER, ADMIN, STRANGER]) await post(owned, p, { pubkey: person.pubkey });
@@ -308,12 +308,17 @@ test('the API description says what the handshake answers', async () => {
   for (const p of ['/api/auth/login', '/api/auth/login-user']) {
     assert(show(Object.keys(deref(doc.paths[p].post.requestBody.content['application/json'].schema).properties)) === show(['event']), `${p}: the request holds event`);
   }
-  const either = doc.paths['/api/auth/login'].post.responses['400'].content['application/json'].schema.oneOf.map((s) => Object.keys(deref(s).properties).sort());
+  // Both 400s of the owner's sign-in, judged by a JSON Schema validator: `oneOf` holds when exactly one body matches.
+  const Ajv = require('ajv');
+  const ajv = new Ajv({ strict: false, validateSchema: false });
+  ajv.addSchema(doc, 'api');
+  const refusal = ajv.compile({ $ref: 'api#/paths/~1api~1auth~1login/post/responses/400/content/application~1json/schema' });
   const noEvent = await post(owned, '/api/auth/login', {});
   const noChallenge = await post(owned, '/api/auth/login', { event: signChallenge(OWNER, 'none was given') });
-  for (const [i, r] of [noEvent, noChallenge].entries()) {
-    assert(r.status === 400 && Object.keys(r.json).every((k) => either[i].includes(k)) && either.length === 2, `the owner's sign-in describes both 400s; ${show(either)} against ${r.status} ${r.text}`);
+  for (const [what, r] of [['no event', noEvent], ['no challenge', noChallenge]]) {
+    assert(r.status === 400 && refusal(r.json), `the owner's sign-in, ${what}: the 400 is as described; got ${r.status} ${r.text}, ${ajv.errorsText(refusal.errors)}`);
   }
+  assert(!refusal({}) && !refusal({ ...noEvent.json, ...noChallenge.json }), 'control: a body of neither kind, or of both, is not as described');
   assert(show(fields('/api/auth/login', '403')) === show(['message', 'success']), 'the owner\'s sign-in describes its 403');
   const told = Object.keys((await owned.signIn(STRANGER)).login.json).sort();
   assert(show(fields('/api/auth/login-user', '200')) === show(told), `the general sign-in's described fields are ${show(told)}; got ${show(fields('/api/auth/login-user', '200'))}`);

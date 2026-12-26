@@ -140,7 +140,7 @@ paths:
               schema:
                 oneOf:
                   - $ref: '#/components/schemas/AuthVerifyError'
-                  - $ref: '#/components/schemas/SuccessResponse'
+                  - $ref: '#/components/schemas/AuthLoginRefusal'
         '403':
           description: The signature holds, and the key is not the owner's. The session is not signed in
           content:
@@ -7201,8 +7201,17 @@ components:
           description: Why there is no challenge. Only there when `authorized` is false
     AuthVerifyError:
       type: object
+      required: [error]
       properties:
         error:
+          type: string
+    AuthLoginRefusal:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+        message:
           type: string
     AuthLoginRequest:
       type: object

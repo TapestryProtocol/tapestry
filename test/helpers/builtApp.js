@@ -13,8 +13,9 @@
  *   makePerson()                    { sk, pubkey }, keys made for the test
  *
  * Two routes are the helper's own, added by afterRegister for every method: ECHO_API, which no route table entry names,
- * and ECHO_PAGE, outside /api/, with every path below it. Each answers { method, signedInAs, local }: whose session the request was found to have,
- * and whether it was taken for a local caller's. The header X-Signed-In-As says the first too, for a HEAD request.
+ * and ECHO_PAGE, outside /api/, with every path below it. Each answers { method, signedInAs, local }: whose session the
+ * request was found to have, and whether it was taken for a local caller's. The header X-Signed-In-As says the first
+ * too, for a HEAD request.
  *
  * A request carries X-Forwarded-For, as every request that came through the web server does, unless `direct` is true.
  *
