@@ -43,7 +43,7 @@ The write surface signs events **as the instance's Tapestry Assistant** and can 
 
 18. `stories/security-auth-exposure/18-task-process-reads-are-the-owners.md`: two task reads that answer the command lines of the server's processes were open to anyone. Both are now the owner's side's, and a visitor gets 401. Found by story 14's audit; shipped as an owner-approved hotfix. **Done** (2026-12-10).
 
-29. `stories/security-auth-exposure/29-the-app-is-built-apart-from-its-start.md`: the app can be built without being started, and one function says who a direct-local caller is. No change in behaviour. Book: `audits/private-by-default/`. **Draft.**
+29. `stories/security-auth-exposure/29-the-app-is-built-apart-from-its-start.md`: the app can be built without being started, and one function says who a direct-local caller is. No change in behaviour. Book: `audits/private-by-default/`. **Done** (reviewed 2026-12-26 over two rounds, and the paper in a third pass).
 
 *(Further stories drawn at Planning as the work proceeds.)*
 

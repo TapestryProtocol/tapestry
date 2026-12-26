@@ -17,10 +17,11 @@ below.
 ### Acceptance frame
 
 - [ ] A new brain can be read only by its owner and the admins they add. A stranger who asks through any door is refused,
-      and so is a stranger who has signed in.
+      and so is a stranger who has signed in, apart from what signing in needs and the few documents written down as open.
 - [ ] The owner can open their brain to everyone and close it again, from inside it.
 - [ ] No brain goes dark without its owner being told first.
-- [ ] The owner, the admins and the brain's own jobs lose nothing on a private brain.
+- [ ] The owner, the admins and the brain's own jobs keep every page, route and job they have today on a private brain,
+      checked against a written list.
 - [ ] A route, page or folder added later is closed on a private brain until someone writes down why it should be open. The
       test gate says so.
 - [ ] The book's records on sign-in, on other origins and on operational routes are built and reviewed.
@@ -38,7 +39,8 @@ below.
 A merge to `staging` reaches running brains at the next nightly update, so the order matters.
 
 1. The app can be built apart from its start before anything else, since the tests of the rest need that.
-2. The launcher records a read access for every existing brain before that brain's new image starts.
+2. The launcher records a read access for every existing brain before that brain's new image starts. The owners of
+   existing brains are told before that change lands.
 3. A door outside the app asks the policy only once the brains behind it can answer.
 4. The page and the runbook change last.
 
