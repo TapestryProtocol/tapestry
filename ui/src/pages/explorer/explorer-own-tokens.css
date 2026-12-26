@@ -28,6 +28,7 @@
   /* widths */
   --panel-list-w: 256px;         /* the list panel */
   --panel-w: 320px;              /* the preview panel, the account menu, a hint */
+  --panel-json-w: 480px;         /* the preview panel beside a concept's Graphical View, in a window of 1280 px or more */
   --panel-wide-w: 560px;         /* the graph picker, the search panel */
   --terms-w: 720px;              /* the terms panel */
   --input-w: 240px;              /* an input beside its label, such as the search box */

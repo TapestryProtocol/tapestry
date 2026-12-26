@@ -43,9 +43,9 @@ function roleOf(kind) {
   return OWN.kinds[kind];
 }
 
-/** What the preview panel opens for a node: the kinds it already has. */
+/** What the preview panel opens for a node: the kinds it already has, in the wide panel, with the node's Tapestry JSON. */
 function previewOf(n, concept, graph) {
-  const base = { key: n.key, name: nameOf(n) };
+  const base = { key: n.key, name: nameOf(n), wide: true, json: true };
   if (n.kind === 'header' || n.kind === 'concept') return { kind: 'concept', ...base };
   if (n.kind === 'property' && !n.other) return { kind: 'property', ...base, conceptKey: concept.key, row: n.row };
   if ((n.kind === 'set' || n.kind === 'superset') && !n.other && n.row) {
@@ -56,7 +56,7 @@ function previewOf(n, concept, graph) {
   if (n.kind === 'element') return { kind: 'word', ...base, fromConceptKey: concept.key, fromConceptName: concept.name, row: n.row };
   return { kind: 'word', ...base, roleCaption: roleOf(n.kind) };
 }
-const previewOfLine = (e) => ({ kind: 'relationship', name: e.type, relationship: { type: e.type, from: e.from, to: e.to } });
+const previewOfLine = (e) => ({ kind: 'relationship', name: e.type, relationship: { type: e.type, from: e.from, to: e.to }, wide: true });
 
 export default function ConceptGraphical() {
   const { concept } = useOutletContext();
