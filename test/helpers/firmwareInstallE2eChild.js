@@ -10,7 +10,7 @@
  *
  * stdin JSON: {
  *   safetyOn?: boolean (default true),
- *   initialMode: 'empty' | 'installed' | 'edited-undo' | 'edited-keep' | 'unlisted' | 'sets-with-no-event',
+ *   initialMode: 'empty' | 'seed-only' | 'installed' | 'edited-undo' | 'edited-keep' | 'unlisted' | 'sets-with-no-event',
  *   queries?: { sets, counts, setPage }, the pages' own query texts, for 'sets-with-no-event',
  *   requestBody?: object,
  *   extraRequests?: Array<{ method, url, body, headers }>,
@@ -381,6 +381,32 @@ async function main() {
     return r.body.data;
   };
   let made = null;
+  if (spec.initialMode === 'seed-only') {
+    fs.writeFileSync(settingsPath, JSON.stringify({ firmwareSafety: { on: false } }));
+    installedFirmware.invalidate();
+    const seedData = await operate('lifecycle', 'seed-firmware', {});
+    installedFirmware.invalidate();
+    if (spec.saveStateFile) {
+      fs.writeFileSync(spec.saveStateFile, JSON.stringify({
+        state: fakeGraph.state,
+        relayEvents: [...relayById.values()],
+        lmdbEntries: [...lmdb.entries()],
+      }));
+    }
+    const hasRecord = fakeGraph.state.nodes.some((n) => n.props && n.props.uuid === recAddr);
+    const snapshot = normalizeGraphSnapshot(fakeGraph.state);
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    process.stdout.write(`\n@@RESULT@@${JSON.stringify({
+      taPub: TA_PUB,
+      status: 200,
+      body: { success: true, data: seedData },
+      hasRecord,
+      snapshot,
+      made: null,
+      errorLogs: logs.filter((l) => l.startsWith('[error]') || l.includes('Error') || l.includes('failed')).slice(0, 20),
+    })}\n`);
+    return;
+  }
   if (spec.initialMode === 'sets-with-no-event') {
     await operate('lifecycle', 'seed-firmware', {});
     installedFirmware.invalidate();

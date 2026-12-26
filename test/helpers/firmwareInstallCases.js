@@ -8,20 +8,23 @@
  *
  *   FI1  Empty graph (no firmware): safety ON matches safety OFF node-by-node & link-by-link, list written
  *   FI2  Already-installed graph: safety ON matches safety OFF node-by-node & link-by-link, list written
- *   FI3  Reinstall with undoFirmwareEdits: safety ON undoes Rover edit, matches installed shape, list written
+ *   FI3  Reinstall with undoFirmwareEdits (from a seeded base): safety ON undoes Rover edit, matches seeded reinstall counts, list written
  *   FI4  Reinstall with keepFirmwareEdits: safety ON skips older install, keeps Rover edit, matches safety OFF
- *   FI5  Unlisted graph (firmware present, record removed): safety ON matches installed safety OFF, writes list
+ *   FI5  Unlisted graph (from a seeded base, record removed): safety ON matches seeded reinstall safety OFF, writes list
  *   FI6  Timeout reporting: a child exceeding its time limit fails with an explicit timeout reason (r.error)
  *
  * CI runs safety ON against safety OFF (it does not compare against a checked-in baseline file).
- * When FIRMWARE_INSTALL_BASELINE_FILE points to a saved baseline capture, every case also compares its snapshot
- * node-by-node and link-by-link against that baseline.
+ * When FIRMWARE_INSTALL_BASELINE_FILE points to a saved baseline capture, FI1, FI2, and FI4 compare their snapshot
+ * node-by-node and link-by-link against that baseline. FI3 and FI5 start from a graph made by `lifecycle seed-firmware`
+ * instead of a full install, so their starting graph differs from a full install's (headers lack `NostrEvent`, seeded
+ * nodes carry `tapestryValue`, and seven `superset-superset`/`set-superset` edges differ after reinstall); a baseline
+ * captured from a full-install base will no longer match FI3 or FI5.
  *
  * Three suites share these cases, so that CI can run them in parts of their own and each stays inside its limits
  * (test/gate-timings.json): test/firmware-install-e2e.test.js, firmware-install-e2e-reinstall.test.js and
- * firmware-install-e2e-restore.test.js. installSuite(file, ids) makes a suite's run(). Each suite installs the base
- * graph its cases start from. Any one case runs alone through any of the three: FIRMWARE_INSTALL_CASE=FI3, or
- * `node test/firmware-install-e2e.test.js FI3`.
+ * firmware-install-e2e-restore.test.js. installSuite(file, ids) makes a suite's run(). FI1, FI2, and FI4 install a full
+ * base graph; FI3 and FI5 seed their base with `lifecycle seed-firmware`. Any one case runs alone through any of the
+ * three: FIRMWARE_INSTALL_CASE=FI3, or `node test/firmware-install-e2e.test.js FI3`.
  */
 
 const fs = require('fs');
@@ -167,9 +170,12 @@ async function runCases(suite, ids) {
   const baseline = baselineFile && fs.existsSync(baselineFile) ? JSON.parse(fs.readFileSync(baselineFile, 'utf8')) : null;
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fw-e2e-suite-'));
   const stateFile = path.join(tmpDir, 'installed-state.json');
+  const seededStateFile = path.join(tmpDir, 'seeded-state.json');
 
   let emptyOff = null;
   let installedOff = null;
+  let seededBase = null;
+  let seededInstalledOff = null;
   const ensureBaseState = () => {
     if (!fs.existsSync(stateFile)) {
       emptyOff = runInstallCase({ safetyOn: false, initialMode: 'empty', saveStateFile: stateFile });
@@ -184,6 +190,28 @@ async function runCases(suite, ids) {
       assertCleanInstall(installedOff, 'installed(off)');
     }
     return installedOff;
+  };
+  const ensureSeededBaseState = () => {
+    if (!fs.existsSync(seededStateFile)) {
+      seededBase = runInstallCase({ safetyOn: false, initialMode: 'seed-only', saveStateFile: seededStateFile });
+      assert(
+        seededBase.status === 200 && seededBase.body && seededBase.body.success === true,
+        `seed-base: expected 200 success; got ${seededBase.status} ${JSON.stringify(seededBase.body).slice(0, 400)}`,
+      );
+      const added = seededBase.body.data && seededBase.body.data.counts && seededBase.body.data.counts.added;
+      assert(Number.isInteger(added) && added > 0, `seed-base: expected seed-firmware to add firmware nodes; got counts=${JSON.stringify(seededBase.body.data && seededBase.body.data.counts)}`);
+      assert(seededBase.hasRecord === true, 'seed-base: installed-firmware record must exist in seeded graph');
+      assert(seededBase.snapshot && seededBase.snapshot.nodeCount > 0, 'seed-base: seeded graph must contain nodes');
+    }
+    return seededBase;
+  };
+  const ensureSeededInstalledOff = () => {
+    if (!seededInstalledOff) {
+      ensureSeededBaseState();
+      seededInstalledOff = runInstallCase({ safetyOn: false, initialMode: 'installed', loadStateFile: seededStateFile });
+      assertCleanInstall(seededInstalledOff, 'seeded-installed(off)');
+    }
+    return seededInstalledOff;
   };
   const allTests = [
     {
@@ -220,11 +248,11 @@ async function runCases(suite, ids) {
       id: 'FI3',
       name: 'FI3: edited graph with undoFirmwareEdits — reinstall with safety ON restores edited firmware node and writes list',
       fn: () => {
-        const instOff = ensureInstalledOff();
+        const instOff = ensureSeededInstalledOff();
         const undoOn = runInstallCase({
           safetyOn: true,
           initialMode: 'edited-undo',
-          loadStateFile: stateFile,
+          loadStateFile: seededStateFile,
           requestBody: { undoFirmwareEdits: true },
         });
         assertCleanInstall(undoOn, 'edited-undo(on)');
@@ -274,8 +302,8 @@ async function runCases(suite, ids) {
       id: 'FI5',
       name: 'FI5: unlisted graph (firmware present, no list) — safety ON matches installed safety OFF and writes list',
       fn: () => {
-        const instOff = ensureInstalledOff();
-        const unlistedOn = runInstallCase({ safetyOn: true, initialMode: 'unlisted', loadStateFile: stateFile });
+        const instOff = ensureSeededInstalledOff();
+        const unlistedOn = runInstallCase({ safetyOn: true, initialMode: 'unlisted', loadStateFile: seededStateFile });
         assertCleanInstall(unlistedOn, 'unlisted(on)');
         const diff = diffSnapshots(unlistedOn.snapshot, instOff.snapshot, 'unlisted(on vs installed off)');
         assert(!diff, diff);
