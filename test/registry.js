@@ -920,6 +920,12 @@ const suites = [
   { file: 'api-routes-firmware-locks-multinode.test.js' },
   // UI refusal rendering on ImportPage, DListOverview, and DatabaseSettings (ADR firmware-safety-switch/0006). Stack-free.
   { file: 'firmware-refusal-pages.test.js' },
+  // Firmware install graph writes go through graph.writeTransaction and report failures and unconfirmed commits. Stack-free.
+  { file: 'firmware-install-direct-writes.test.js' },
+  // What the scripts that start a firmware install do when its answer lists failed or unconfirmed steps. Stack-free: a stand-in curl.
+  { file: 'firmware-install-callers.test.js' },
+  // Dedicated POST /api/neo4j/wipe route: access, firmware safety, single transaction, outcome-unknown, cache invalidation. Stack-free.
+  { file: 'neo4j-wipe-route.test.js' },
   // Relationship, fork, reconcile, primary-property migration locks, and 410 route closures (ADR firmware-safety-switch/0006). Stack-free.
   { file: 'api-routes-firmware-locks-relationships-and-retirements.test.js' },
 ];

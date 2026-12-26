@@ -3618,7 +3618,9 @@ paths:
           description: >-
             Installation log. With keepFirmwareEdits and firmware edits in the graph: { success, skipped:
             'firmware-edits', note, edits, list }, from lifecycle seed-firmware run alone. A dry run over firmware
-            edits runs as before and adds `edits`, the edits a real run would undo.
+            edits runs as before and adds `edits`, the edits a real run would undo. An install can end with steps that
+            failed or whose commit couldn't be confirmed: the answer is then still 200, lists them, and holds
+            `incomplete`; running the install again is safe. Failures in pass 3 are only logged.
           content:
             application/json:
               schema:
@@ -3630,6 +3632,18 @@ paths:
                     type: array
                     items:
                       type: string
+                  incomplete:
+                    type: object
+                    description: >-
+                      Only when the answer lists steps that failed or couldn't be confirmed: how many of each it lists,
+                      over both passes and the community references. A failure that is only logged isn't counted.
+                      The entries are in the `errors` and `unconfirmed` of `pass1`, `pass2` and `communityReferences`; a
+                      concept that was refused has its error in `pass1.results`.
+                    properties:
+                      failed:
+                        type: integer
+                      unconfirmed:
+                        type: integer
 
   /api/firmware/manifest:
     get:
@@ -3776,6 +3790,39 @@ paths:
             direct-local caller
         '409':
           description: Write query refused while firmware safety is on (`firmware-node`) unless run through `POST /api/firmware/install`
+
+  /api/neo4j/wipe:
+    post:
+      tags: [Neo4j]
+      summary: Wipe all Neo4j nodes and relationships
+      description: >-
+        Deletes every node and relationship from Neo4j in one transaction, including the installed-firmware record.
+        Takes no query and no options; request bodies are ignored. Allowed only for the owner's session or a
+        direct-local caller, never an admin (src/middleware/routeAccess.js), and only while firmware safety is off.
+        Invalidates the cached installed-firmware list afterward whether the wipe succeeds, fails, or ends unconfirmed.
+      responses:
+        '200':
+          description: Wipe succeeded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  deleted:
+                    type: integer
+        '401':
+          description: Not signed in
+        '403':
+          description: Signed in, but not the owner
+        '409':
+          description: Refused while firmware safety is on (`firmware-node`). Nothing changed.
+        '500':
+          description: >-
+            Database refusal (fixed sentence saying nothing changed; database details stay in the log), or
+            `outcome-unknown` when the commit could not be confirmed (the graph may or may not have been wiped; check
+            the database counts, and wiping again is safe).
 
   /api/neo4j/event-check:
     get:

@@ -114,6 +114,7 @@ With the rule off, each of these behaves as it does today for a request that cam
 |---|---|---|---|
 | `callerOf` in `src/operations/http.js` | is the role `local`: every operation, owner-only ones too, and its change entries name no key | the caller is the owner, an admin, signed-in or a visitor; a change entry names the key that wrote it | Wanted. The CLI's admin calls every operation open to admins. Owner-only operations need the owner's key |
 | `src/api/neo4j/queryPost.js` | may write Cypher, and reads with no public limits | a write needs the owner or an admin signed in; a read with no session is a public read | Not needed |
+| `src/api/neo4j/wipe.js` | may wipe the Neo4j graph while firmware safety is off | only the owner signed in (never an admin) | Not needed |
 | `src/api/normalize/index.js` (16 checks), `nodes.js`, `relationships.js` | may call the normalize writes | owner or admin signed in | Not needed; `lifecycle seed-firmware` and the graph operations write through the operations' own path |
 | `src/api/brain/index.js` (8 checks) | may call the brain routes | owner or admin signed in | Not needed |
 | `src/api/strfry/wipe.js`, `routerConfig.js`, `negentropyAccess.js`, `commands/publishEvent.js` | may wipe, save the router's config, run syncs, publish as the assistant | owner or admin signed in | Not needed; a run from a checkout has no strfry |

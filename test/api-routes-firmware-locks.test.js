@@ -1129,6 +1129,7 @@ test('RL7: ADR 0005 records the landing-address check, Dictionary edit/resync sw
     '/api/dictionaries/concepts/edit',
     '/api/dictionaries/concepts/resync',
     '/api/list-headers/my-assistant/:handle',
+    '/api/neo4j/wipe',
     '/api/normalize/save-element-json',
     '/api/normalize/set-b-tag',
     '/api/normalize/set-json-tag',

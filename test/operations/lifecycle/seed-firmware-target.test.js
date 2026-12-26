@@ -489,14 +489,19 @@ test('ST33 [Amendment 3, item 8; review round 1, N7; round 2, R2-N3]: the tripwi
   const PINNED = [
     // Updated for story graph-operations-first-slice #47 (pass 1a passes each header file's word.wordTypes; ADR 0047 Decision 9), once target.js followed it.
     // Updated for story graph-operations-first-slice #51 (pass 1b looks elements up with element-sync.js's elementsNamed, which finds what install's own did; ADR 0051 Amendment 1). target.js builds from the files and looks nothing up, so it doesn't change.
-    [INSTALL, 'pass1_bootstrap', /^async function pass1_bootstrap\(/m, /^\/\/ ── Pass 2: Enrich/m, '197c302ff872d1e3b73f71b27e4994e37899f8a84409779137c41bee0e7bcd13'],
+    // Updated when install.js moved its graph writes to graph.writeTransaction and recorded refused and unconfirmed writes; target.js builds the same graph.
+    // Updated when pass 1c came to skip a node that is an element already, and an entry naming a concept the manifest
+    // doesn't define, before it calls the route: target.js leaves out the same entries and builds the same links.
+    [INSTALL, 'pass1_bootstrap', /^async function pass1_bootstrap\(/m, /^\/\/ ── Pass 2: Enrich/m, '549e8806b0e1717bf7d95cbdab8af2cee61e4cfac63131107e30599a8204a5e3'],
     [INSTALL, 'pass2_enrich', /^async function pass2_enrich\(/m, /^\/\/ ── Community references/m, 'bf2a3bc6ebf2a94726dac347562142c34afb8c4f2114fc16b2ff58e4e0261b9c'],
     // Updated for story community-reference #39 (each import pruned after it, a reference the assistant curates itself
     // skipped, seededB set once the stored letter carries the b; ADR community-reference/0035 and its Amendment 1), once
     // target.js and the oracle followed it.
-    [INSTALL, 'pass_communityReferences', /^async function pass_communityReferences\(/m, /^\/\/ ── Full install/m, '11c57a1aab6c0c25e2fbe3ce20d184a366b13617ccd1f50ca7b791d98cb9f433'],
+    // Updated when an install came to name a superset link it leaves out, and to count its failed and unconfirmed steps in
+    // its answer and closing lines; what a whole install writes is the same, so target.js doesn't change.
+    [INSTALL, 'pass_communityReferences', /^async function pass_communityReferences\(/m, /^\/\/ ── Full install/m, 'e9a5e5bb53399f56a9987b8d4e8edee2517fe1c9eede3ac12276cad9508ebd63'],
     [INSTALL, 'install\'s pass 3 (derive, apply enumerations, wire implicit elements, the community-reference edges)', /^ {2}\/\/ ── Pass 3: Derive \+ Apply Enumerations \+ Wire Implicit Elements ──/m,
-      /^ {2}console\.log\('\\n╔═+╗'\);\n {2}console\.log\('║ +FIRMWARE INSTALL COMPLETE/m, 'c531d428fa704c760b6014b3a6d4d49321657e288f298282e8b9d5742f3d1e29'],
+      /^ {2}console\.log\('\\n╔═+╗'\);\n {2}console\.log\(incomplete\n {4}\? '║ +FIRMWARE INSTALL NOT COMPLETE/m, '6d7f47f4e35a46e70419384e7bbee7740cc79dec2f8d9a4abdc268e6e220ff79'],
     // Pass 3c's route, POST /api/normalize/wire-implicit-elements, which install's pass 3 calls and the oracle doesn't
     // run (review round 2, R2-N3).
     // Updated when handleWireImplicitElements simulated the full multi-concept wire and prune pass before the first write

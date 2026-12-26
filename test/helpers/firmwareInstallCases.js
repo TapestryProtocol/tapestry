@@ -148,6 +148,7 @@ function diffSnapshots(rawGot, rawWant, label) {
 
 function assertCleanInstall(out, label, { expectList = 'written' } = {}) {
   assert(out.status === 200 && out.body && out.body.success === true, `${label}: expected 200 success; got ${out.status} ${JSON.stringify(out.body).slice(0, 400)}`);
+  assert(!('incomplete' in out.body) && !('communityReferences' in out.body), `${label}: a clean install names no failed or unconfirmed step; got ${JSON.stringify({ incomplete: out.body.incomplete, communityReferences: out.body.communityReferences }).slice(0, 400)}`);
   assert(out.hasRecord === true, `${label}: installed-firmware record must exist in graph`);
   assert(out.body.list && out.body.list.state === expectList, `${label}: expected list.state=${expectList}; got ${JSON.stringify(out.body.list)}`);
   if (out.body.pass1) {
