@@ -146,7 +146,7 @@ Seen on david.tapestry.ninja on 2026-12-23, once *tapestry value* had its first 
   - Every page and public API answered 200, apart from `get-user-data`'s expected 504.
   - The served API docs list 93 operations, where there were 92. `graph/create-atoms` is the new one, and none is gone. A signed-out call to it is refused with 401.
   - Staging serves `index-T5Qcc5DG.js` (before: `index-D5kYNtXT.js`).
-- **In a Chrome session signed in on staging:** the tab draws for "Rover" and for "wot.grapevine.network" (`1d9b5b14-b5ad-4326-b29f-91deac223f41`), which can be reduced. Its dry run is refused, naming the two concepts and three relationship types staging doesn't have (AC11). "Check again" keeps the answer in view. The console showed no errors.
+- **In a Chrome session signed in on staging:** the tab draws for "Rover", which can't be reduced, and for "wot.grapevine.network" (`1d9b5b14-b5ad-4326-b29f-91deac223f41`), which can. The second one's dry run is refused, naming the two concepts and three relationship types staging doesn't have (AC11). "Check again" keeps the answer in view. The console showed no errors.
 
 **On david.tapestry.ninja (2026-12-23, UTC).** The hosted instances took staging's code at the owner's "Update now" (run 51344110610, at `aef784ae4`). At "Backup, then create.", Holland Lop (`0d14d876-e8de-4215-97c1-95eac123e459`) got its Atoms.
 - **The backup:** `20261223T134845Z-58892fbf`, with 29,916 nodes and 28,877 relationships, and no warnings. The graph was offline for 62 seconds.
