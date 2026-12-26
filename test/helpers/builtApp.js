@@ -3,7 +3,8 @@
  * The real app of src/app.js, on a port of its own, for a suite that asks it over HTTP and signs in for real.
  *
  *   const app = await startBuiltApp({ conf, env });   conf: lines of the instance's conf file; env: more variables
- *   await app.ask({ method, path, headers, body, cookie })   → { status, headers, text, json, cookie }
+ *   await app.ask({ method, path, headers, body, cookie })   → { status, headers, text, json, cookie }; a body that is a
+ *                                                              string is sent as it is, any other as JSON
  *   await app.signIn(person, { check, login, headers })      → { check, login, cookie }: both answers, and the last cookie
  *   app.log()                       everything the app has written to stdout and stderr since the last clearLog()
  *   app.clearLog()
@@ -12,7 +13,7 @@
  *   makePerson()                    { sk, pubkey }, keys made for the test
  *
  * Two routes are the helper's own, added by afterRegister for every method: ECHO_API, which no route table entry names,
- * and ECHO_PAGE, outside /api/. Each answers { method, signedInAs, local }: whose session the request was found to have,
+ * and ECHO_PAGE, outside /api/, with every path below it. Each answers { method, signedInAs, local }: whose session the request was found to have,
  * and whether it was taken for a local caller's. The header X-Signed-In-As says the first too, for a HEAD request.
  *
  * A request carries X-Forwarded-For, as every request that came through the web server does, unless `direct` is true.
@@ -92,7 +93,7 @@ async function startBuiltApp({ conf = [], env: more = {} } = {}) {
   }
 
   const ask = ({ method = 'GET', path: p, headers = {}, body, cookie, direct = false }) => new Promise((resolve, reject) => {
-    const sent = body === undefined ? null : JSON.stringify(body);
+    const sent = body === undefined ? null : typeof body === 'string' ? body : JSON.stringify(body);
     const all = {
       ...(direct ? {} : FORWARDED),
       ...(cookie ? { Cookie: cookie } : {}),
@@ -178,7 +179,7 @@ async function serve() {
   };
   const app = await buildApp({
     sessionStore: store,
-    afterRegister: (a) => { a.all(ECHO_API, echo); a.all(ECHO_PAGE, echo); },
+    afterRegister: (a) => { a.all(ECHO_API, echo); a.use(ECHO_PAGE, echo); },
   });
   const server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));

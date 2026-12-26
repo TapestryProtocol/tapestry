@@ -76,6 +76,42 @@ test('a sign-in from another origin gives no session', async () => {
   }
 });
 
+test('a sign-in check from another origin sets no cookie, and the owner stays signed in', async () => {
+  const FORM = { 'Content-Type': 'application/x-www-form-urlencoded', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' };
+  const { pubkey } = makePerson();
+  const setsCookie = (r) => 'set-cookie' in r.headers;
+  const cookie = cookies.get(unnamed);
+  const stillIn = async (what) => {
+    const s = (await ask({ Origin: OWN }, { path: '/api/auth/status' })).json;
+    assert(s.authenticated === true && s.pubkey === OWNER.pubkey, `${what}: the owner's cookie still shows them signed in; got ${show(s)}`);
+  };
+  for (const p of ['/api/auth/verify', '/api/auth/verify-user']) {
+    for (const [what, headers, body] of [
+      ['a sibling\'s script', { Origin: 'https://two.brains.example', 'Sec-Fetch-Site': 'same-site', 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty' }, { pubkey }],
+      ['another site\'s form', { ...FORM, Origin: OTHER, 'Sec-Fetch-Site': 'cross-site' }, `pubkey=${pubkey}`],
+      ['a sibling\'s form', { ...FORM, Origin: 'https://two.brains.example', 'Sec-Fetch-Site': 'same-site' }, `pubkey=${pubkey}`],
+      ['another origin, with no Sec-Fetch-Site', { Origin: OTHER }, { pubkey }],
+    ]) {
+      for (const sent of [cookie, undefined]) {
+        const r = await ask(headers, { method: 'POST', path: p, body, cookie: sent });
+        assert(r.status === 200 && r.json.authorized === true && !setsCookie(r), `${p}, ${what}: answered, with no cookie; got ${got(r)} ${show(r.headers['set-cookie'])}`);
+      }
+      await stillIn(`${p}, ${what}`);
+    }
+    const form = await ask({ ...FORM, Origin: OWN, 'Sec-Fetch-Site': 'same-origin' }, { method: 'POST', path: p, body: `pubkey=${pubkey}`, cookie: undefined });
+    assert(setsCookie(form), `control: ${p} keeps the challenge for a form of the brain's own; got ${got(form)}`);
+  }
+  for (const p of ['/api/auth/login', '/api/auth/login-user', '/api/auth/logout']) {
+    const r = await ask({ Origin: OTHER, 'Sec-Fetch-Site': 'cross-site' }, { method: 'POST', path: p, body: { event: {} } });
+    assert(!setsCookie(r), `${p} sets no cookie for another origin; got ${show(r.headers['set-cookie'])}`);
+    await stillIn(p);
+  }
+  for (const routes of [{ check: '/api/auth/verify', login: '/api/auth/login' }, {}]) {
+    const mine = await unnamed.signIn(OWNER, { ...routes, headers: { Host: HOST, Origin: OWN, 'Sec-Fetch-Site': 'same-origin' } });
+    assert(setsCookie(mine.check) && mine.login.json.success === true, `control: the brain's own page signs in; got ${got(mine.login)}`);
+  }
+});
+
 test('a sibling name, a null origin and an origin that does not parse count as another origin', async () => {
   const others = ['https://two.brains.example', 'https://brains.example', `https://x.${HOST}`, `https://${HOST}.example`, 'null', '', 'nonsense', HOST, 'file:///', `${OWN}, ${OTHER}`];
   for (const origin of others) {
@@ -119,6 +155,11 @@ test('following a link from another site to a page keeps the session; to an API 
     const r = await page({ 'Sec-Fetch-Site': site });
     assert(keeps(r), `a link to a page, ${site}: the session is kept; got ${got(r)}`);
   }
+  // An API path starts with /api/. A page's path or query may hold the same text.
+  for (const p of [`${ECHO_PAGE}/api/page`, `${ECHO_PAGE}?next=/api/x`]) {
+    const r = await page({}, { path: p });
+    assert(keeps(r), `a link to the page ${p}: the session is kept; got ${got(r)}`);
+  }
   const head = await page({}, { method: 'HEAD' });
   assert(head.status === 200 && head.headers['x-signed-in-as'] === OWNER.pubkey, `a HEAD request for a page is judged as a GET is; got ${head.status} ${show(head.headers)}`);
   for (const [what, headers, more] of [
@@ -152,6 +193,39 @@ test('without Sec-Fetch-Site, an Origin that matches the configured domain name 
   assert(refused(r), `with no known domain name, Origin localhost is another origin for a brain asked by another name; got ${got(r)}`);
   const own = await ask({ Host: 'localhost:7001', Origin: 'http://localhost:5173' });
   assert(keeps(own), `control: a brain asked as localhost has it as its own; got ${got(own)}`);
+});
+
+test('with a configured domain name, an Origin that matches Host still counts as the brain\'s own', async () => {
+  const r = await ask({ Origin: OWN }, { app: named });
+  assert(keeps(r), `Host and Origin are both a second name: the session is kept; got ${got(r)}`);
+  const other = await ask({ Origin: OTHER }, { app: named });
+  assert(refused(other), `control: an Origin that is neither name is another origin; got ${got(other)}`);
+});
+
+test('X-Forwarded-Host is never read', async () => {
+  for (const app of [named, unnamed]) {
+    const theirs = await ask({ Origin: OTHER, 'X-Forwarded-Host': 'elsewhere.example' }, { app });
+    assert(refused(theirs), `it makes no other origin the brain's own; got ${got(theirs)}`);
+    const own = await ask({ Origin: OWN, 'X-Forwarded-Host': 'elsewhere.example' }, { app });
+    assert(keeps(own), `and takes nothing from the brain's own; got ${got(own)}`);
+  }
+});
+
+test('DOMAIN_NAME is a host name: a value with a scheme matches no page of the brain', () => {
+  // src/utils/siteTrust.js takes it the same way: it writes https:// before the value.
+  const { isOwnOrigin } = require(path.join(ROOT, 'src/lib/instance-access.js'));
+  const before = process.env.DOMAIN_NAME;
+  const own = (value, host) => {
+    process.env.DOMAIN_NAME = value;
+    return isOwnOrigin({ method: 'POST', url: '/', headers: { host, origin: `https://${DOMAIN}` } });
+  };
+  try {
+    assert(own(`https://${DOMAIN}`, 'inside.internal') === false, 'with a scheme, the domain is not matched');
+    assert(own(`https://${DOMAIN}`, DOMAIN) === true, 'and Host still is');
+    assert(own(` ${DOMAIN} `, 'inside.internal') === true, 'control: the host name alone, spaces round it or not, is matched');
+  } finally {
+    if (before === undefined) delete process.env.DOMAIN_NAME; else process.env.DOMAIN_NAME = before;
+  }
 });
 
 test('a request that carries Upgrade follows the same rule', async () => {

@@ -110,6 +110,17 @@ test('the owner\'s sign-in route accepts the owner\'s signature and refuses anot
   assert(answers.size === 1 && [...answers][0] === `200 ${show({ success: false, message: 'Challenge verification failed' })}`, `a failed signature gets the signature's answer, for the owner's key and another; got ${[...answers].join(' / ')}`);
 });
 
+test('the general sign-in gives a failed signature one answer, whoever the key belongs to', async () => {
+  const want = { success: false, message: 'Invalid signed event' };
+  for (const [what, app, people] of [['with an owner', owned, { owner: OWNER, admin: ADMIN, stranger: STRANGER }], ['with no owner', unowned, { owner: OWNER, stranger: STRANGER }]]) {
+    for (const [who, person] of Object.entries(people)) {
+      const first = await post(app, '/api/auth/verify-user', { pubkey: person.pubkey });
+      const r = await post(app, '/api/auth/login-user', { event: signChallenge(person, 'not the challenge') }, first.cookie);
+      assert(r.status === 400 && show(r.json) === show(want), `${what}, ${who}: 400 ${show(want)}; got ${r.status} ${r.text}`);
+    }
+  }
+});
+
 test('a refused sign-in leaves no signed-in session and spends the challenge', async () => {
   for (const [app, person] of [[owned, STRANGER], [owned, ADMIN], [unowned, OWNER]]) {
     const r = await app.signIn(person, OWNERS_ROUTES);
@@ -117,6 +128,9 @@ test('a refused sign-in leaves no signed-in session and spends the challenge', a
     for (const cookie of new Set([r.check.cookie, r.cookie])) {
       const s = await statusOf(app, cookie);
       assert(signedOut(s), `no signed-in session; got ${show(s)}`);
+      // This route reads the session's key on its own.
+      const c = (await app.ask({ path: '/api/auth/user-classification', cookie })).json;
+      assert(c.classification === 'unauthenticated' && c.pubkey === null, `the refused key is not on the session; got ${show(c)}`);
       // The same signed event again, at both sign-ins: its challenge is spent.
       for (const p of ['/api/auth/login', '/api/auth/login-user']) {
         const again = await post(app, p, { event: r.event }, cookie);
@@ -159,9 +173,29 @@ test('a failed sign-in answers one fixed sentence', async () => {
   }
 });
 
-// What src/utils/config.js writes when any code reads a setting: the setting's name and the conf file, never a value.
-// It is the shared reader's own line, not the handshake's.
+// The lines of the shared settings reader (src/utils/config.js), which are not the handshake's.
 const READER = /^(?:Reading config for [A-Z_]+ from \S+|Found [A-Z_]+ \((?:un)?quoted\)|Found [A-Z_]+ \(quoted, empty\): using the default|Trying source command for [A-Z_]+|Source command for [A-Z_]+: (?:not )?found|Using default value for [A-Z_]+)$/;
+
+/** Resolve once the app's log matches. The log comes through a pipe, in the order it was written. */
+async function logged(app, pattern) {
+  for (let i = 0; i < 200; i++) {
+    if (pattern.test(app.log())) return;
+    await new Promise((resolve) => { setTimeout(resolve, 25); });
+  }
+  throw new Error(`control: the app's log holds ${pattern}; got ${app.log().slice(-400)}`);
+}
+
+test('the first step reads no setting', async () => {
+  const readerLines = () => owned.log().split(NL).filter((l) => READER.test(l));
+  owned.clearLog();
+  for (const p of CHECKS) for (const person of [OWNER, ADMIN, STRANGER]) await post(owned, p, { pubkey: person.pubkey });
+  // A failed check is logged, and asks for no setting. Once its line is here, so is all that was written before it.
+  await post(owned, CHECKS[0], { pubkey: 7 });
+  await logged(owned, /^\[failure\] sign-in check/m);
+  assert(readerLines().length === 0, `the settings reader was not called; got ${readerLines().join(NL)}`);
+  await owned.signIn(OWNER, OWNERS_ROUTES);
+  await logged(owned, /^Reading config for BRAINSTORM_OWNER_PUBKEY /m);
+});
 
 test('the handshake logs no key and no path', async () => {
   for (const app of [owned, unowned]) {
@@ -273,6 +307,12 @@ test('the API description says what the handshake answers', async () => {
   }
   for (const p of ['/api/auth/login', '/api/auth/login-user']) {
     assert(show(Object.keys(deref(doc.paths[p].post.requestBody.content['application/json'].schema).properties)) === show(['event']), `${p}: the request holds event`);
+  }
+  const either = doc.paths['/api/auth/login'].post.responses['400'].content['application/json'].schema.oneOf.map((s) => Object.keys(deref(s).properties).sort());
+  const noEvent = await post(owned, '/api/auth/login', {});
+  const noChallenge = await post(owned, '/api/auth/login', { event: signChallenge(OWNER, 'none was given') });
+  for (const [i, r] of [noEvent, noChallenge].entries()) {
+    assert(r.status === 400 && Object.keys(r.json).every((k) => either[i].includes(k)) && either.length === 2, `the owner's sign-in describes both 400s; ${show(either)} against ${r.status} ${r.text}`);
   }
   assert(show(fields('/api/auth/login', '403')) === show(['message', 'success']), 'the owner\'s sign-in describes its 403');
   const told = Object.keys((await owned.signIn(STRANGER)).login.json).sort();

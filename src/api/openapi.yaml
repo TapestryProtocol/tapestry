@@ -134,7 +134,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
         '400':
-          description: No `event` in the request, or no challenge waiting in this session
+          description: No `event` in the request (`error`), or no challenge waiting in this session (`success` false and a `message`)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/AuthVerifyError'
+                  - $ref: '#/components/schemas/SuccessResponse'
         '403':
           description: The signature holds, and the key is not the owner's. The session is not signed in
           content:

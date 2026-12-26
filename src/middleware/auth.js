@@ -8,7 +8,7 @@ const fs = require('fs');
 const { getConfigFromFile, getAdminPubkeys } = require('../utils/config');
 const CustomerManager = require('../utils/customerManager');
 const { resolveRouteAccess, matchesRoute } = require('./routeAccess');
-const { isDirectLocal } = require('../lib/instance-access');
+const { isDirectLocal, isOwnOrigin } = require('../lib/instance-access');
 const { answerFailure } = require('../lib/answer-failure');
 
 // ── Signed-challenge verification (ADR security-auth-exposure/0003) ──
@@ -66,7 +66,10 @@ const PUBKEY_FORM = /^[0-9a-fA-F]{64}$/;
 /**
  * The first step of both sign-ins: give the key a challenge to sign. The answer is the same for every key of the right
  * form, whoever it belongs to and whether or not an owner is set (ADR security-auth-exposure/0011 Decision 1), so this
- * reads no configuration. It keeps a PENDING claim and never a session identity, which only a verified login sets.
+ * never reads who the owner is. It keeps a PENDING claim and never a session identity, which only a verified login sets.
+ *
+ * A request from another origin has no session (Decision 2), so its claim is not kept: the answer starts no session and
+ * sets no cookie.
  */
 function startSignIn(req, res) {
     try {
@@ -84,7 +87,7 @@ function startSignIn(req, res) {
         }
 
         const challenge = crypto.randomBytes(32).toString('hex');
-        req.session.pendingAuth = { pubkey, challenge };
+        if (isOwnOrigin(req)) req.session.pendingAuth = { pubkey, challenge };
         return res.json({ authorized: true, challenge });
     } catch (error) {
         // A request body of any type gets the same fixed sentence, and no stack (ADR security-auth-exposure/0008).

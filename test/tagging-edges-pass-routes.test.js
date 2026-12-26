@@ -75,7 +75,8 @@
  *   - A local call refused by sameHost carries the same sentence, "cross-site request refused", as every sameHost
  *     refusal in tagging-edges/index.js (:187, :272). D7 gives a local call { kind: 'local' } without ownerOrAdmin and
  *     fixes only "403 … each with a message" for it, so this sentence is the suite's choice (PX15's two local rows,
- *     PX34's local-other-site).
+ *     which call the handler). Through the middleware such a call is not local, and is refused 401 before the handler
+ *     (PX34's local-other-site, ADR security-auth-exposure/0011 Decision 3).
  *   - The randomKey seam. § Seams lists randomKey without saying what it returns, and D2 writes the id as
  *     'reconcileTaggingEdges-' + randomBytes(6).toString('hex'). Here randomKey() returns the whole job id
  *     (LINEUP_ID-shaped), not its hex: an implementation that adds the prefix to it again fails every LINEUP_ID check
