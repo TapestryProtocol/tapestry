@@ -29,7 +29,7 @@
 
 ### Option B: a second, faster check for the page
 - For: `_readiness.js` stays untouched.
-- Against: two copies of about 25 rules. AC2 would rest on tests alone, and the copies would drift.
+- Against: two copies of every rule. AC2 would rest on tests alone, and the copies would drift.
 
 ### Option C: ask for each word as today, more at once
 - For: no server change.
