@@ -8824,55 +8824,15 @@ test('FG5 (HTTP write input type validation): every input of all seven writes re
   }
 });
 
-// A test for each safety state and phase, so that the sweep, the suite's longest work, is shared out over its shares.
-for (const [safetyOn, phase] of [[true, 'p1'], [true, 'p2'], [false, 'p1'], [false, 'p2']]) test(`FG6 (installed-firmware record sweep): every node named by the installed-firmware record stays locked across all seven HTTP writes, with safety ${safetyOn ? 'on' : 'off'} and a phase-${phase === 'p1' ? 1 : 2} approval`, async () => {
-  const SF = require(path.join(ROOT, 'test/helpers/seedFirmwareFixtures.js'));
+// Shared setup, classification, runtime sampling, and opt-in full-sweep switch for FG6.
+async function runFirmwareSweep({ safetyOn, phase, full = false }) {
+  const SW = require(path.join(ROOT, 'test/helpers/mcpFirmwareSweep.js'));
   const GF = require(path.join(ROOT, 'test/helpers/graphFake.js'));
   const S = require(path.join(ROOT, 'test/helpers/graphOpsSuite.js'));
   const TA = S.TA;
   const stateDir = tmp('tapestry-mcp-fg6-graph-');
   const stateFile = path.join(stateDir, 'graph.json');
-  const state = JSON.parse(JSON.stringify(SF.seededState()));
-
-  // Populate one referenced concept header in full while leaving the remaining referenced nodes as stored by seeding
-  // so every node shape named by the installed-firmware record is swept.
-  const listNodeInit = state.nodes.find((n) => n.props && n.props.uuid === `39999:${TA}:installed-firmware` && !n.labels.includes('NostrEventTag'));
-  assert(listNodeInit, 'seeded state must hold installed-firmware record');
-  const initByEid = new Map(state.nodes.map((n) => [n.eid, n]));
-  const listTagInit = state.rels
-    .filter((r) => r.from === listNodeInit.eid && r.type === 'HAS_TAG')
-    .map((r) => initByEid.get(r.to))
-    .find((t) => t && t.props && t.props.type === 'json');
-  const initRecord = JSON.parse(listTagInit.props.value);
-  const foreignRefsInit = (initRecord.installedFirmware && Array.isArray(initRecord.installedFirmware.references)
-    ? initRecord.installedFirmware.references : []).filter((a) => typeof a === 'string' && a.split(':')[1] !== TA);
-  assert(foreignRefsInit.length >= 2, `expected at least 2 referenced nodes in installed-firmware record; got ${foreignRefsInit.length}`);
-  const namedRefAddr = foreignRefsInit.find((a) => a.endsWith(':tag')) || foreignRefsInit[0];
-  const namedConceptAddr = foreignRefsInit.find((a) => a !== namedRefAddr);
-  const namedConceptNode = state.nodes.find((n) => n.props && n.props.uuid === namedConceptAddr && !n.labels.includes('NostrEventTag'));
-  assert(namedConceptNode, `expected node for ${namedConceptAddr}`);
-  const [, refAuthorPubkey, refSlug] = namedConceptAddr.split(':');
-  const refDoc = { word: { name: 'Referenced Relay', plural: 'Referenced Relays', slug: refSlug, description: 'Referenced definition' } };
-  namedConceptNode.labels = ['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'];
-  Object.assign(namedConceptNode.props, {
-    pubkey: refAuthorPubkey,
-    kind: 39998,
-    id: 'a'.repeat(64),
-    created_at: 1700000000,
-    name: 'Referenced Relay',
-    dTag: refSlug,
-    tapestryValue: 'Referenced Relay',
-  });
-  let maxEid = Math.max(state.nextEid || 1, ...state.nodes.map((n) => n.eid), ...state.rels.map((r) => r.eid)) + 1;
-  const addTagToNode = (target, type, value) => {
-    const tagNode = { eid: maxEid++, labels: ['NostrEventTag', 'TapestryNode'], props: { type, value, tapestryKey: crypto.randomUUID() } };
-    state.nodes.push(tagNode);
-    state.rels.push({ eid: maxEid++, type: 'HAS_TAG', from: target.eid, to: tagNode.eid, props: {} });
-  };
-  addTagToNode(namedConceptNode, 'd', refSlug);
-  addTagToNode(namedConceptNode, 'name', 'Referenced Relay');
-  addTagToNode(namedConceptNode, 'json', JSON.stringify(refDoc));
-  state.nextEid = maxEid;
+  const { state, recordAddr, namedRefAddr, namedConceptAddr } = SW.prepareSweepState(TA);
   GF.writeState(stateFile, state);
 
   const realInst = await startRealGraphInstance(OWNER, ADMIN, stateFile, { firmwareSafety: true, graphFakeMemory: true, recordRequests: false });
@@ -8934,20 +8894,11 @@ for (const [safetyOn, phase] of [[true, 'p1'], [true, 'p2'], [false, 'p1'], [fal
     };
 
     // Read the installed-firmware record live at run time through MCP (so any new firmware version is covered automatically).
-    const recordAddr = `39999:${TA}:installed-firmware`;
     const liveRecDesc = await checkedCall('p2', 'graph_describe_node', { node: recordAddr, view: 'full' });
     assert(!liveRecDesc.isError && liveRecDesc.json && liveRecDesc.json.data && liveRecDesc.json.data.fields && liveRecDesc.json.data.fields.json,
       `reading installed-firmware record at runtime failed: ${show(liveRecDesc)}`);
     const liveRecJson = liveRecDesc.json.data.fields.json;
-    const namedAddrSet = new Set();
-    for (const entry of (liveRecJson.graph && Array.isArray(liveRecJson.graph.nodes) ? liveRecJson.graph.nodes : [])) {
-      if (entry && typeof entry.slug === 'string' && entry.slug) namedAddrSet.add(entry.slug);
-    }
-    for (const refAddr of (liveRecJson.installedFirmware && Array.isArray(liveRecJson.installedFirmware.references) ? liveRecJson.installedFirmware.references : [])) {
-      if (typeof refAddr === 'string' && refAddr) namedAddrSet.add(refAddr);
-    }
-    namedAddrSet.add(recordAddr);
-    const namedAddrs = [...namedAddrSet].sort();
+    const namedAddrs = SW.readNamedAddrsFromRecord(liveRecJson, recordAddr);
     const otherAuthorAddrs = namedAddrs.filter((a) => a.split(':')[1] !== TA);
     assert(namedAddrs.length > 0, 'installed-firmware record must name at least one node');
     assert(otherAuthorAddrs.length > 0, 'installed-firmware record must name at least one node of another author');
@@ -8955,21 +8906,7 @@ for (const [safetyOn, phase] of [[true, 'p1'], [true, 'p2'], [false, 'p1'], [fal
       'sweep list must include both named referenced nodes from the installed-firmware record');
 
     const currentState = GF.readState(stateFile);
-    const addrToKey = new Map();
-    const addrToNodeMeta = new Map();
-    const fwNodeIds = new Set();
-    for (const n of currentState.nodes) {
-      if (n.props && typeof n.props.uuid === 'string' && namedAddrSet.has(n.props.uuid) && !n.labels.includes('NostrEventTag')) {
-        addrToKey.set(n.props.uuid, n.props.tapestryKey);
-        addrToNodeMeta.set(n.props.uuid, {
-          key: n.props.tapestryKey,
-          labels: [...n.labels],
-          isAssistant: n.props.uuid.split(':')[1] === TA,
-          isConceptHeader: n.labels.includes('ConceptHeader') || n.labels.includes('ListHeader'),
-        });
-        fwNodeIds.add(n.eid);
-      }
-    }
+    const { addrToKey, addrToNodeMeta, fwNodeIds, isUnder } = SW.classifyNamedNodes(currentState, namedAddrs, TA, recordAddr);
     assert(addrToKey.size === namedAddrs.length,
       `every node named by installed-firmware record must exist in graph (${addrToKey.size}/${namedAddrs.length})`);
 
@@ -9043,52 +8980,11 @@ for (const [safetyOn, phase] of [[true, 'p1'], [true, 'p2'], [false, 'p1'], [fal
       assert(unexpected.length === 0, `[${ctxLabel}] unexpected firmware links added: ${show(unexpected.slice(0, 10))}`);
     };
 
-    // What each named node is, read from the graph before the sweep. Every expected answer below is worked out from it.
-    const sweepState = GF.readState(stateFile);
-    const sweepByEid = new Map(sweepState.nodes.map((n) => [n.eid, n]));
-    const tagsOf = (n) => sweepState.rels.filter((r) => r.from === n.eid && r.type === 'HAS_TAG').map((r) => sweepByEid.get(r.to)).filter(Boolean);
-    const jsonOfNode = (n) => JSON.parse(tagsOf(n).find((t) => t.props.type === 'json').props.value);
-    // The concepts of the parts of a concept, and of the rules: other operations make their elements.
-    const partConcepts = ['concept-graph', 'concept-header', 'core-nodes-graph', 'graph-rule', 'json-schema', 'primary-property',
-      'properties-set', 'property', 'property-tree-graph', 'set', 'superset'];
-    /** What adding an element that gives only a name and a slug meets: 'open', or the code of its refusal. */
-    const additionTo = (n, meta) => {
-      if (!meta.isConceptHeader) return 'unknown-concept';
-      const slug = n.props.uuid.split(':').slice(2).join(':');
-      const wired = (type) => sweepState.rels.filter((r) => r.type === type && (r.to === n.eid || r.from === n.eid))
-        .map((r) => sweepByEid.get(r.to === n.eid ? r.from : r.to));
-      const oKey = jsonOfNode(n).conceptHeader ? jsonOfNode(n).conceptHeader.oKeys.singular : null;
-      if (oKey === 'word' || oKey === 'graphContext') return 'reserved-key';
-      if (!wired('IS_THE_CONCEPT_FOR').some((x) => x.labels.includes('Superset'))) return 'no-superset';
-      if (meta.isAssistant && partConcepts.includes(slug)) return 'made-elsewhere';
-      const [schemaNode] = wired('IS_THE_JSON_SCHEMA_FOR');
-      const section = (jsonOfNode(schemaNode).jsonSchema.properties || {})[oKey] || {};
-      return (section.required || []).every((f) => f === 'name' || f === 'slug') ? 'open' : 'invalid-fields';
-    };
-    /** What placing the node into an owner's concept, with fields that give another name, meets: 'open', or its refusal. */
-    const placingOf = (n, meta, addr) => {
-      if (addr === recordAddr) return 'firmware-locked';
-      if (meta.isConceptHeader) return 'bad-fields';
-      const types = tagsOf(n).map((t) => t.props.type);
-      if (['nodeFrom', 'nodeTo', 'relationshipType'].every((t) => types.includes(t))) return 'firmware-locked';
-      const isPart = sweepState.rels.some((r) => r.type === 'HAS_ELEMENT' && r.to === n.eid
-        && partConcepts.some((c) => sweepByEid.get(r.from).props.uuid === `39999:${TA}:${c}-superset`));
-      if (isPart) return 'made-elsewhere';
-      return n.props.name ? 'bad-fields' : 'open';
-    };
-    for (const n of sweepState.nodes) {
-      const addr = n.props && n.props.uuid;
-      if (!addrToNodeMeta.has(addr) || n.labels.includes('NostrEventTag')) continue;
-      const meta = addrToNodeMeta.get(addr);
-      meta.addition = additionTo(n, meta);
-      meta.placing = placingOf(n, meta, addr);
-    }
-    const kindCount = (field, value) => [...addrToNodeMeta.values()].filter((m) => m[field] === value).length;
-    for (const [field, values] of [
-      ['addition', ['open', 'invalid-fields', 'made-elsewhere', 'reserved-key', 'no-superset', 'unknown-concept']],
-      ['placing', ['open', 'bad-fields', 'made-elsewhere', 'firmware-locked']],
-    ]) {
-      for (const v of values) assert(kindCount(field, v) > 0, `the record must name a node whose ${field} is ${v}`);
+    // Full-record shape check runs over every named node before picking any sample.
+    SW.assertRecordShapesPresent(addrToNodeMeta, assert);
+    const sweepAddrs = full ? namedAddrs : SW.pickSweepSample(namedAddrs, addrToNodeMeta, recordAddr).sampleAddrs;
+    if (!full) {
+      SW.assertSampleComplete(namedAddrs, sweepAddrs, addrToNodeMeta, recordAddr, assert);
     }
     // The links firmware's own nodes get when an owner makes a concept: its eight core nodes, then its three property nodes.
     const newConceptLinks = [
@@ -9104,15 +9000,7 @@ for (const [safetyOn, phase] of [[true, 'p1'], [true, 'p2'], [false, 'p1'], [fal
     const recordKey = addrToKey.get(recordAddr);
 
     const linkedConcepts = new Set(); // the concepts the owner's note was placed in
-    const supersetOf = (addr) => sweepState.nodes.find((n) => n.props && n.props.uuid === `${addr.replace(/^39998:/, '39999:')}-superset`);
-    /** Whether an element of the concept at `lower` is one of the concept at `upper` too, by the supersets between them. */
-    const isUnder = (lower, upper) => {
-      const [from, to] = [supersetOf(upper), supersetOf(lower)];
-      const seen = new Set(from ? [from.eid] : []);
-      for (const eid of seen) for (const r of sweepState.rels) if (r.type === 'IS_A_SUPERSET_OF' && r.from === eid) seen.add(r.to);
-      return !!from && !!to && seen.has(to.eid);
-    };
-    // This test's safety state and phase, across EVERY named node.
+    // This test's safety state and phase, across the selected nodes (a runtime sample in the gate, or all nodes when full).
     {
       realInst.setFirmwareSafety(safetyOn);
       await renewTokens();
@@ -9177,7 +9065,7 @@ for (const [safetyOn, phase] of [[true, 'p1'], [true, 'p2'], [false, 'p1'], [fal
             `[${pLabel}] create-concept must link its nodes to firmware's as every new concept does; expected ${show(newConceptLinks)}, got ${show(gained)}`);
         }
 
-        for (const addr of namedAddrs) {
+        for (const addr of sweepAddrs) {
           await ensureFreshTokens();
           const nodeKey = addrToKey.get(addr);
           const meta = addrToNodeMeta.get(addr);
@@ -9368,12 +9256,20 @@ for (const [safetyOn, phase] of [[true, 'p1'], [true, 'p2'], [false, 'p1'], [fal
     }
 
     const elapsedSec = ((Date.now() - sweepStart) / 1000).toFixed(1);
-    console.log(`    [FG6 sweep] ${namedAddrs.length} named nodes (${otherAuthorAddrs.length} other-author), ${totalCalls} MCP calls with safety ${safetyOn ? 'on' : 'off'}, ${phase} in ${elapsedSec}s`);
+    console.log(`    [FG6 sweep] ${sweepAddrs.length}/${namedAddrs.length} named nodes (${otherAuthorAddrs.length} other-author), ${totalCalls} MCP calls with safety ${safetyOn ? 'on' : 'off'}, ${phase} in ${elapsedSec}s`);
   } finally {
     if (mcp) await mcp.close();
     realInst.close();
   }
-});
+}
+
+// A test for each safety state and phase, so that the four sweeps stay spread across the shares.
+// Every node named by the installed-firmware record is checked directly in test/operations/graph/mcp-firmware-lock-every-node.test.js.
+for (const [safetyOn, phase] of [[true, 'p1'], [true, 'p2'], [false, 'p1'], [false, 'p2']]) {
+  test(`FG6 (installed-firmware record sample sweep): a sample of the nodes named by the installed-firmware record stays locked across all seven HTTP writes, with safety ${safetyOn ? 'on' : 'off'} and a phase-${phase === 'p1' ? 1 : 2} approval`, async () => {
+    await runFirmwareSweep({ safetyOn, phase, full: false });
+  });
+}
 
 test('FG7 (undeclared input refusal): undeclared inputs including __proto__ are refused locally with unknown-input across all seven HTTP writes and reads, bounded in the write record, while declared inputs and disallowed inputs keep their behaviour', async () => {
   const { toOperationInputs } = await import(pathToFileURL(path.join(MCP_DIR, 'src/mapping.js')).href);
@@ -16277,6 +16173,19 @@ test('HW21: codeless 401 and 403 over HTTP give reads sign-in-required or not-al
   }
 });
 
+// Opt-in full HTTP sweep over every node named by the installed-firmware record (off in the pull-request gate).
+// Kept at the very end so every existing test keeps its share, and each share receives one of the four.
+for (const [safetyOn, phase] of [[true, 'p1'], [true, 'p2'], [false, 'p1'], [false, 'p2']]) {
+  test(`FG6-full (installed-firmware record full sweep): every node named by the installed-firmware record stays locked across all seven HTTP writes, with safety ${safetyOn ? 'on' : 'off'} and a phase-${phase === 'p1' ? 1 : 2} approval`, async () => {
+    const SW = require(path.join(ROOT, 'test/helpers/mcpFirmwareSweep.js'));
+    if (!SW.fullFirmwareSweepOn()) {
+      console.log(`      (${SW.FULL_SWEEP_OFF_REASON})`);
+      return 'SKIP';
+    }
+    await runFirmwareSweep({ safetyOn, phase, full: true });
+  });
+}
+
 async function teardown() {
   for (const close of closeables.splice(0)) {
     try { await close(); } catch { /* best-effort */ }
@@ -16294,14 +16203,20 @@ async function run(options) {
   const mine = takeShare(tests, options);
   let pass = 0;
   let fail = 0;
+  let skipped = 0;
   const failures = [];
   try {
     await setup();
     for (const [name, fn] of mine.tests) {
       try {
-        await fn();
-        pass += 1;
-        console.log(`  ok - ${name}`);
+        const result = await fn();
+        if (result === 'SKIP') {
+          skipped += 1;
+          console.log(`  SKIP - ${name}`);
+        } else {
+          pass += 1;
+          console.log(`  ok - ${name}`);
+        }
       } catch (err) {
         fail += 1;
         const msg = err && err.stack ? err.stack : String(err);
@@ -16312,8 +16227,8 @@ async function run(options) {
   } finally {
     await teardown();
   }
-  console.log(`mcp-server-http: ${pass} passed, ${fail} failed, 0 skipped`);
-  return { pass, fail, failures, skipped: 0, share: mine.share };
+  console.log(`mcp-server-http: ${pass} passed, ${fail} failed, ${skipped} skipped`);
+  return { pass, fail, failures, skipped, share: mine.share };
 }
 
 module.exports = { run };
