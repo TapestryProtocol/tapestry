@@ -67,7 +67,7 @@
 
 - [ ] Take the corrected *word* into firmware, and fix production and the other instances: row `2026-12-22-corrected-word-not-in-firmware`.
 - [ ] Promote #594 to `main`, at the owner's word.
-- [ ] Creating Atoms (`node-reduction-verdict`, story 2) has the property nodes for *word* it was waiting for. The owner starts it himself.
+- [x] Creating Atoms (`node-reduction-verdict`, story 2) has the property nodes for *word* it was waiting for. The owner starts it himself. *(Done: story 2 shipped on 2026-12-23, and that book closed on 2026-12-26.)*
 - [ ] Other graph writes still leave the Tapestry LMDB behind, such as `move-element` and `remove-from-concept` (story 1, Out of scope).
 - [ ] *graph* and *dog* have a second section, `word`, in their JSON Schemas, so the property operations refuse them. They hold back only their own words, "Rover" among them (story 1, Out of scope).
 - [ ] *word*'s own JSON Schema node still can't be reduced: 7 of 23 rows on david.tapestry.ninja, 5 of 23 on staging.
