@@ -1,7 +1,7 @@
 # Test Plan: Story 3 — the-picture-of-a-words-atoms
 
-**Story:** `engineering-team/stories/done/node-reduction-verdict/3-the-picture-of-a-words-atoms.md`
-**ADR:** `engineering-team/decisions/done/node-reduction-verdict/0003-one-read-places-a-words-atoms.md`
+**Story:** `engineering-team/stories/node-reduction-verdict/3-the-picture-of-a-words-atoms.md`
+**ADR:** `engineering-team/decisions/node-reduction-verdict/0003-one-read-places-a-words-atoms.md`
 **Date:** 2026-12-23
 **Status:** Approved (by the owner, 2026-12-23: "Approve and build", with installing the project's listed packages)
 

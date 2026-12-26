@@ -3,9 +3,9 @@
 **Reviewer:** Claude (acting as Reviewer)
 **Date:** 2026-12-22
 **Diff:** `git diff origin/staging...HEAD` at `5833de402` (merge base `bd3c2a18f`; story `812feb461`, ADR `aae573410`, tests `17cc0d83d` and `d08f7effa`, implementation `073627e18`, staging merged in as `d8410b4d1`)
-**Story:** `engineering-team/stories/done/node-reduction-verdict/2-create-a-words-atoms.md`
-**ADR:** `engineering-team/decisions/done/node-reduction-verdict/0002-create-a-words-atoms.md`
-**Test plan:** `engineering-team/stories/done/node-reduction-verdict/2-create-a-words-atoms.test-plan.md`
+**Story:** `engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.md`
+**ADR:** `engineering-team/decisions/node-reduction-verdict/0002-create-a-words-atoms.md`
+**Test plan:** `engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.test-plan.md`
 
 ## In short
 

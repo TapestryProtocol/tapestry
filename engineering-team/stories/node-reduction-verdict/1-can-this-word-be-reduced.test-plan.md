@@ -1,7 +1,7 @@
 # Test Plan: Story 1 — can-this-word-be-reduced
 
-**Story:** `engineering-team/stories/done/node-reduction-verdict/1-can-this-word-be-reduced.md`
-**ADR:** `engineering-team/decisions/done/node-reduction-verdict/0001-can-this-word-be-reduced.md` (Amendment 1 holds the small points these tests settle)
+**Story:** `engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.md`
+**ADR:** `engineering-team/decisions/node-reduction-verdict/0001-can-this-word-be-reduced.md` (Amendment 1 holds the small points these tests settle)
 **Date:** 2026-12-21
 
 ## Coverage map

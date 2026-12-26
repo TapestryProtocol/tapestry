@@ -14,6 +14,4 @@ The test plan followed the ADR, so GB3 failed only in Implementation. The Implem
 
 **Candidate fix:** one line in the Architect's checklist (`engineering-team/roles/architect.md` or `workflows/2-architecture.md`): "When the design changes a string the repo states somewhere else (a rulebook entry, a description, a declaration), grep `test/` for that string before listing the suites to re-aim." For a rulebook entry that means `test/graph-rules-builder.test.js` (GB3 and GB4) and the rule's own suite.
 
-**Recurred 2026-12-22 (book `node-reduction-verdict`, audit § 7 F4).** ADR node-reduction-verdict/0002 changed `word-types-hold-concept-keys.js` and added three kinds of change entry. It didn't name `firmware-from-list` WT1, which let that file change by one line only, or `firmware-edits` FE17, which wants every kind of change classed. Both failed in Implementation, went back to Test Design, and changed at the owner's word.
-
 **Pointer:** review `engineering-team/reviews/graph-operations-first-slice/54-repair-gives-nodes-their-word-types.md` (process notes); the test plan's "Corrections after the Implementer's kick-back".

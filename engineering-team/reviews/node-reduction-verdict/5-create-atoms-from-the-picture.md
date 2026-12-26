@@ -3,9 +3,9 @@
 **Reviewer:** Claude (acting as Reviewer), with an independent read by a second reviewer that was given the code and not the Implementer's view
 **Date:** 2026-12-25
 **Diff:** `git diff origin/staging...HEAD` at `9672fa23b` (merge base `6c5d68ada`; story `885c380`, ADR `f3924cd`, tests `6855fd37e`, implementation `c632ebae7`, staging merged in as `9672fa23b`)
-**Story:** `engineering-team/stories/done/node-reduction-verdict/5-create-atoms-from-the-picture.md`
-**ADR:** `engineering-team/decisions/done/node-reduction-verdict/0004-one-create-atoms-control-on-two-tabs.md`
-**Test plan:** `engineering-team/stories/done/node-reduction-verdict/5-create-atoms-from-the-picture.test-plan.md`
+**Story:** `engineering-team/stories/node-reduction-verdict/5-create-atoms-from-the-picture.md`
+**ADR:** `engineering-team/decisions/node-reduction-verdict/0004-one-create-atoms-control-on-two-tabs.md`
+**Test plan:** `engineering-team/stories/node-reduction-verdict/5-create-atoms-from-the-picture.test-plan.md`
 
 ## In short
 

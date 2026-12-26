@@ -911,6 +911,8 @@ const suites = [
   { file: 'firmware-install-e2e.test.js' },
   { file: 'firmware-install-e2e-reinstall.test.js' },
   { file: 'firmware-install-e2e-restore.test.js' },
+  // What those three rest on: the in-memory graph an install child runs over (test/helpers/firmwareInstallGraph.js). Stack-free.
+  { file: 'firmware-install-graph.test.js' },
   // A set made with no event: its concept's pages, publishing the concept, its own page, and a firmware install over it.
   // Stack-free: the install suites' child process.
   { file: 'sets-with-no-event.test.js' },

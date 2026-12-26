@@ -10,4 +10,4 @@ On david.tapestry.ninja, the JSON in that property node's `json` tag has no `wor
 
 **Fix shape:** give the node's JSON a `word` block, then derive its Tapestry JSON again. That changes the owner's graph, so it waits for their word.
 
-**Pointer:** ADR `engineering-team/decisions/done/node-reduction-verdict/0001-can-this-word-be-reduced.md`, "The design tried on real data" and "Consequences"
+**Pointer:** ADR `engineering-team/decisions/node-reduction-verdict/0001-can-this-word-be-reduced.md`, "The design tried on real data" and "Consequences"

@@ -15,6 +15,4 @@ Step 4 of `engineering-team/workflows/0-intake.md` brackets every request with a
 
 **Seen from the close's side, 2026-12-20 (book `node-reduction-checklist`, audit § 7 F4).** The owner is building node reduction one step at a time, and this book was only the first step. L2 made the close retire epic `node-reduction`, though more of its stories are planned, and a later book can't list a retired epic. So the next step, whether a node is already reduced, will be exactly this row's case unless it opens a new epic in a new book. That is what the close recorded (epic file, audit § 6). The old epic's guardrails then have to be carried into the new epic file by hand. A fix here would serve features built step by step as well as bug fixes to shipped ones.
 
-**Again from the close's side, 2026-12-25 (book `node-reduction-verdict`, audit § 7 F7).** Epic `node-reduction-verdict` was retired with a fourth story proposed and not planned. Its home is now the audit's § 6, and it needs a new epic.
-
 **Pointer:** `engineering-team/reviews/tapestry-explorer-read/9-the-explorers-top-bar-matches-the-treasure-maps.md` (non-blocking findings 2 and 3, and harness friction 1; round 2's finding 4); OPEN.md row `2026-12-20-explorer-top-bar-departs-design-guide`.

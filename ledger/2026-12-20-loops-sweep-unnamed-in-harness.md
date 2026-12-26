@@ -19,6 +19,4 @@ Fix shape: one line where the Architect and the Tester will see it. For example,
 
 **Recurred 2026-12-25 (book `graph-health-overview`, audit § 7).** Story graph-health-overview #2 added walks, its ADR and test plan left the sweep out, and SW24 found it at the full gate, which cost a full run.
 
-**Recurred twice in one book, 2026-12-22 and 2026-12-23 (book `node-reduction-verdict`, audit § 7 F3).** Story node-reduction-verdict #2 added a walk to `list-set-links`, and #3 added `_atomPlaces.js`. Neither ADR nor test plan named the sweep. SW24 found both, the second in a full gate run, and they became SW46 and SW47.
-
 **Pointer:** `engineering-team/reviews/concept-sets-workspace/2-list-elements-lock-reasons.md` § Harness friction; `engineering-team/stories/concept-sets-workspace/2-list-elements-lock-reasons.test-plan.md` § Changed after Test Design

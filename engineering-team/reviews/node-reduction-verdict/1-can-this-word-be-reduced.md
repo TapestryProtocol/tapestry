@@ -3,9 +3,9 @@
 **Reviewer:** Claude (acting as Reviewer)
 **Date:** 2026-12-21
 **Diff:** `git diff origin/staging...HEAD` (merge base `28f2e2f8c`; story `e59191ab2`, ADR `02b891203`, tests `6b0727cf2`, implementation `3a37b3344`)
-**Story:** `engineering-team/stories/done/node-reduction-verdict/1-can-this-word-be-reduced.md`
-**ADR:** `engineering-team/decisions/done/node-reduction-verdict/0001-can-this-word-be-reduced.md`, with Amendment 1 (ratified)
-**Test plan:** `engineering-team/stories/done/node-reduction-verdict/1-can-this-word-be-reduced.test-plan.md`
+**Story:** `engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.md`
+**ADR:** `engineering-team/decisions/node-reduction-verdict/0001-can-this-word-be-reduced.md`, with Amendment 1 (ratified)
+**Test plan:** `engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.test-plan.md`
 
 ## In short
 

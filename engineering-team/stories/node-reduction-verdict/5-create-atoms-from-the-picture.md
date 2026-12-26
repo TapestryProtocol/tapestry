@@ -81,9 +81,9 @@ None. Two calls were stated in the approved design:
 - **The Atoms hold the same data.** The JSON rebuilt from them matches the word's own, and fits both its JSON Schemas.
 - **Again changes nothing.** A dry run after the press answered `already-atomized`.
 
-**Not checked on a live instance:** how the page looked, which only the owner saw. That covers the confirmation's new sentence (AC2) and the picture drawn again in place (AC3). The change entry doesn't say which of the two tabs the button was pressed on.
+**What the owner saw** when he pressed it, as he told it on 2026-12-26. The button was on the Graphical View tab. The confirmation said that it covers all of the word's concepts (AC2). The picture was then drawn again with solid Atoms (AC3).
 
 ## Linked artifacts
-- ADR: `engineering-team/decisions/done/node-reduction-verdict/0004-one-create-atoms-control-on-two-tabs.md`
-- Test plan: `engineering-team/stories/done/node-reduction-verdict/5-create-atoms-from-the-picture.test-plan.md`
-- Review: `engineering-team/reviews/done/node-reduction-verdict/5-create-atoms-from-the-picture.md`
+- ADR: `engineering-team/decisions/node-reduction-verdict/0004-one-create-atoms-control-on-two-tabs.md`
+- Test plan: `engineering-team/stories/node-reduction-verdict/5-create-atoms-from-the-picture.test-plan.md`
+- Review: `engineering-team/reviews/node-reduction-verdict/5-create-atoms-from-the-picture.md`

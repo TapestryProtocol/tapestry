@@ -2,7 +2,7 @@
 
 **Status:** Accepted (by the owner, 2026-12-21, with its new wording); Amendment 1 ratified (by the owner, 2026-12-21, at the Test Design gate); Amendment 2 ratified (by the owner, 2026-12-21, during the review, with its new wording)
 **Date:** 2026-12-21
-**Story:** `engineering-team/stories/done/node-reduction-verdict/1-can-this-word-be-reduced.md`
+**Story:** `engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.md`
 **Builds on:** ADR `node-reduction/0001` (step 1's checklist). Its Decision 5 left the two property tree rows as words only, "so when they are designed, the answer grows a member". This is that growth, and it replaces Decision 5.
 
 ## Context
