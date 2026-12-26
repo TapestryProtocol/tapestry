@@ -1,6 +1,6 @@
 # ADR 0001: Node Reduction runs the word's own rules, a hundred words at a time
 
-**Status:** Proposed
+**Status:** Accepted (by the owner, 2026-12-26: "Design approved. Proceed.")
 **Date:** 2026-12-26
 **Story:** `engineering-team/stories/graph-node-reduction/1-node-reduction.md`
 
