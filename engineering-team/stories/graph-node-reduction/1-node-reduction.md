@@ -105,5 +105,5 @@ Each has a pick, which stands unless the owner says otherwise.
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-node-reduction/0001-one-set-of-rules-a-hundred-words-at-a-time.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/graph-node-reduction/1-node-reduction.test-plan.md`
 - Review: (filled in after Review phase)

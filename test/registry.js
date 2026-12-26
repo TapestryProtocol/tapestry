@@ -816,6 +816,11 @@ const suites = [
   // list-node-status and graph check-validation have their own suites under test/operations/graph/.
   { file: 'graph-node-status-lib.test.js' },
   { file: 'graph-node-status.test.js' },
+  // graph-node-reduction #1 (ADR graph-node-reduction/0001): the whole graph's sub-tab "Node Reduction". Its words and pure
+  // module explorerNodeReduction.js, and NodeReduction rendered in Node via test/helpers/jsxRender.js. The read graph
+  // check-reduction-states has its own suite under test/operations/graph/.
+  { file: 'graph-node-reduction-lib.test.js' },
+  { file: 'graph-node-reduction.test.js' },
   // node-reduction-verdict #3 (ADR node-reduction-verdict/0003): a word's tab "Graphical View". Its pure module
   // (explorerWordAtoms.js, the words AT1 to AT11 and the address), and the tab rendered in Node. The read graph
   // describe-atoms has its own suite under test/operations/graph/.
