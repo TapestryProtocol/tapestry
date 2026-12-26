@@ -75,7 +75,7 @@ Records only: #585 (story 1 on production) and #653 (what staging was given).
 
 ## 5. Quality state at close
 
-- **Test gate over the closed tree:** run on this commit; the next one records the result.
+- **Test gate over the closed tree:** `20261226T020204Z-28523-f436` on `6d66427f1`, PASS, 15111 passed, 0 failed, 657 skipped, 843/843 suites. Only this line has changed since.
 - **At the last review** (story 5, round 2): `20261225T045234Z-1754-b9ef` on `6c10dde2`, PASS, 14,751 passed, 0 failed, 665 skipped, 814/814 suites. CI passed on each of the five pull requests before its merge.
 - **On a real instance, read back after each write:** the JSON rebuilt from the Atoms matches the word's own and fits each of its JSON Schemas, for both words. A second run is refused or changes nothing. "Holland Lop" was also compared before and after, and is unchanged.
 - **Seen by the owner:** "Holland Lop's atoms look right" (2026-12-23), and story 5's button, sentence and redrawn picture on staging (story 5, Evidence).
