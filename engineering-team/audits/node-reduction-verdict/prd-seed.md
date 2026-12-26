@@ -42,6 +42,8 @@
 From the audit's § 6, nearest first:
 - Names for Atoms in lists, and a page for a value node.
 - Taking Atoms out again, and having them follow an edit.
+- Few words can be reduced: about 38 of 3,041 on david.tapestry.ninja. Most of the others have a list, or are part of a concept's structure. Some are held back by their concept, which has no property nodes, or has a JSON Schema that fails one of its own. Those can be repaired in the graph.
+- A tapestry file leaves Atoms out, so a word moved by file arrives without them. A backup keeps them.
 - The two concepts and three relationship types on other instances, or in firmware.
 - Production, which has the verdict and nothing after it.
 - Lists, long values, other kinds of value, and many words at once.
@@ -53,4 +55,6 @@ From the audit's § 6, nearest first:
 - [ ] `[UNKNOWN]` Which copy wins in general, when a word and its Atoms disagree?
 - [ ] `[UNKNOWN]` Should every instance have the two concepts and the three types, or only one whose owner asks?
 - [ ] `[UNKNOWN]` What should *atom* and *tapestry value* be checked by?
+- [ ] `[UNKNOWN]` What comes first for reducing more words: Atoms for lists, or repairing the concepts that hold words back?
+- [ ] `[INFERRED]` The words file's sections 5.22 and 5.24, which engineering wrote and the product team hasn't read.
 - [ ] `[INFERRED]` Creating Atoms stays with the owner and admins.
