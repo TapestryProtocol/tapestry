@@ -229,7 +229,7 @@ async function deriveAll(label) {
  * through graph/_refresh.js, are update-node, create-element and add-to-concept; the six property operations (ADR
  * word-property-nodes/0001 Decision 5); create-concept, for each node it made (ADR
  * graph-operations-first-slice/0132 Decision 7); update-concept, for each node it changed (ADR
- * graph-operations-first-slice/0133 Decision 5); and import file for each node it made, changed or reached through a relationship
+ * graph-operations-first-slice/0133 Decision 5), its elements among them (ADR graph-operations-first-slice/0134); and import file for each node it made, changed or reached through a relationship
  * it added, removed or restored (story firmware-from-file #4; ADR firmware-from-file/0003 Decision 2).
  *
  * The guard (principle 4: neo4j is the self, and the LMDB a cache under it that can hold what exists nowhere else;
@@ -249,9 +249,12 @@ async function deriveAll(label) {
  * as they are, and a repeat after a refresh whose store or date write failed writes both. Nothing is removed first: a
  * derive that throws leaves the old entry in place, and no reader ever finds no entry.
  *
+ * `judge`, one checker for a list of nodes, as deriveAll's pass has one (ADR graph-operations-first-slice/0134 Decision 6);
+ * without it the deriver makes its own.
+ *
  * @returns {{ outcome: 'refreshed' | 'kept' | 'none' | 'failed', why: string|null, unchanged?: boolean }} never throws
  */
-async function refreshFromGraph(tapestryKey) {
+async function refreshFromGraph(tapestryKey, { judge = null } = {}) {
   try {
     if (!derivers.size) require('./derivers').registerAll();
     const node = await findByKey(tapestryKey);
@@ -271,7 +274,7 @@ async function refreshFromGraph(tapestryKey) {
     if (entry && !(typeof entry.rebuiltFrom === 'string' && entry.rebuiltFrom.startsWith('derive:'))) {
       return { outcome: 'kept', why: 'the stored entry was not written by the derive step, so it may hold what the graph does not' };
     }
-    const data = await deriver.fn(node, { fromGraph: true });
+    const data = await deriver.fn(node, { fromGraph: true, judge });
     if (!data) return { outcome: 'none', why: 'the deriver built nothing for this node' };
     const expectedStamp = `derive:${deriver.label}`;
     // writeDerived puts the entry, then dates the node with the entry's updatedAt, so two that differ leave the
