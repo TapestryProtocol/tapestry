@@ -344,6 +344,7 @@
     "operations/graph/list-elements": 20180,
     "operations/graph/list-elements-agent-through-cli": 3699,
     "operations/graph/list-elements-lock-reasons": 333482,
+    "operations/graph/list-elements-lock-reasons-one-concept": 208000,
     "operations/graph/list-elements-sets": 24331,
     "operations/graph/list-graphs": 4713,
     "operations/graph/list-labels": 20633,
