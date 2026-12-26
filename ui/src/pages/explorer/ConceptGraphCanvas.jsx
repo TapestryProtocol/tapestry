@@ -20,7 +20,8 @@ import { fitView, groundOf, labelOf, linePoints as conceptLinePoints, openingVie
  *
  * So does a graph's picture "Graphical View" (ADR graph-graphical-view/0001 Decision 4). Its nodes are of the kind `card`:
  * a box of the node's own w and h with its name inside, and `words.note(node)` under the name. `linePoints` says how a line
- * runs in place of the one-concept rule, and `layout.captions`, { text, x, y, w, small }, are words on the ground.
+ * runs in place of the one-concept rule, `words.line(edge)` what pointing at it says in place of its type, and
+ * `layout.captions`, { text, x, y, w, small }, are words on the ground.
  *
  * Two fingers zoom about the point between them, in all three.
  *
@@ -52,13 +53,13 @@ function headOf(points) {
   return pathOf([[x2, y2], [bx - uy * half, by + ux * half], [bx + uy * half, by - ux * half]]).concat(' Z');
 }
 
-const Line = memo(function Line({ id, type, d, head, crossing, proposed, lit, dim, onSelect }) {
+const Line = memo(function Line({ id, type, title, d, head, crossing, proposed, lit, dim, onSelect }) {
   const cls = ['explorer-whole-line', crossing && 'is-crossing', proposed && 'is-proposed', lit && 'is-lit', dim && 'is-dim'].filter(Boolean).join(' ');
   return (
     <g className={cls} data-type={type}>
       <path className="explorer-whole-stroke" d={d} />
       <path className="explorer-whole-head" d={head} />
-      <path className="explorer-whole-hit" d={d} onClick={() => onSelect(id)}><title>{type}</title></path>
+      <path className="explorer-whole-hit" d={d} onClick={() => onSelect(id)}><title>{title}</title></path>
     </g>
   );
 });
@@ -325,7 +326,7 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
             <svg aria-hidden="true" className="explorer-whole-lines" width="1" height="1">
               {[...lines.filter((e) => !lit.has(e.id)), ...lines.filter((e) => lit.has(e.id))].map((e) => {
                 const pts = linePoints(e, layout, places);
-                return <Line key={e.id} id={e.id} type={e.type} d={pathOf(pts)} head={headOf(pts)} crossing={e.crossing} proposed={e.proposed} lit={lit.has(e.id)} dim={anyLit && !lit.has(e.id)} onSelect={selectLine} />;
+                return <Line key={e.id} id={e.id} type={e.type} title={words.line ? words.line(e) : e.type} d={pathOf(pts)} head={headOf(pts)} crossing={e.crossing} proposed={e.proposed} lit={lit.has(e.id)} dim={anyLit && !lit.has(e.id)} onSelect={selectLine} />;
               })}
             </svg>
             {(layout.captions || []).map((c) => (

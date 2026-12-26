@@ -91,7 +91,8 @@ It takes the read's answer and `foldHubs`' result, and gives the nodes, the line
    - **One concept over both A and B.** Where a concept subsumes the B of a triangle, at any depth, and its A too, it leaves A
      to B's family, so the triangle keeps its shape under it. An A that subsumes something itself keeps a family of its own.
    - **A row's order.** The families in a row stand in the order the lines between them ask for, whichever of their concepts
-     those lines join. Where no line says, or the lines go round, what B also supplies comes last and larger families first.
+     those lines join. Where the lines go round, one gives way as in point 7. Where no line says, what B also supplies comes
+     last and larger families first.
 3. **Groups, by search.** Families joined by drawn lines form a group. The search moves whole families, never a concept within
    one. A move is scored on the lines and families it touches, and known scores are kept. The score adds up overlap, lines
    that run against their direction, crossings, lines behind a concept, length and spread.

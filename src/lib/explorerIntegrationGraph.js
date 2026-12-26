@@ -26,9 +26,10 @@
  *   INTEGRATION_WORDS  the view's own strings, until the words file has them (ledger row
  *       2026-12-25-a-graphs-graphical-view-awaits-design)
  *
- * The arrangement depends on the answer alone, and the same answer gives the same one in every browser. So the search
- * counts steps and reads no clock, its random numbers start from a fixed seed, and the arithmetic is + - * / and exact
- * functions (exp, pow and hypot may round differently from one browser to the next).
+ * The arrangement depends on the concepts, in the order the read gives them, and on the lines, in any order. The same graph
+ * gives the same one in every browser. So the search counts steps and reads no clock, its random numbers start from a fixed
+ * seed, and the arithmetic is + - * / and exact functions (exp, pow and hypot may round differently from one browser to the
+ * next).
  *
  * Plain CommonJS with no require and no import: vite bundles it for the UI (@tapestry/explorerIntegrationGraph) and the
  * Node tests require it.
@@ -37,6 +38,7 @@
 const SUBSUMES = 'SUBSUMES';
 const INSTANCE = 'HAS_INSTANCE';
 const VALUES = 'PROVIDES_VALUES_FOR';
+const KINDS = [SUBSUMES, INSTANCE, VALUES];
 
 const INTEGRATION_WORDS = {
   kinds: { SUBSUMES: 'subsumes', HAS_INSTANCE: 'has as an instance', PROVIDES_VALUES_FOR: 'provides values for' },
@@ -169,6 +171,20 @@ function boxAround(points) {
   return box;
 }
 const clear = (p, q) => p[0] > q[2] || q[0] > p[2] || p[1] > q[3] || q[1] > p[3];
+/** Whether the straight piece from a to b passes through a box: what is left of it once each side has cut it. */
+function passes([ax, ay], [bx, by], [x1, y1, x2, y2]) {
+  let [from, to] = [0, 1];
+  const cut = (d, room) => {
+    if (d < 0) from = Math.max(from, room / d);
+    else if (d > 0) to = Math.min(to, room / d);
+    else if (room <= 0) to = -1;
+  };
+  cut(ax - bx, ax - x1);
+  cut(bx - ax, x2 - ax);
+  cut(ay - by, ay - y1);
+  cut(by - ay, y2 - ay);
+  return from < to;
+}
 
 /**
  * Lets each line choose the way that passes behind the fewest cards, then crosses the fewest lines, then is shortest.
@@ -182,8 +198,9 @@ function runLines(at, size, lines) {
       if (k === l.a || k === l.b) continue;
       const { x, y } = at[k];
       const [w, h] = [size[k].w / 2 + pad, size[k].h / 2 + pad];
-      if (clear(box, [x - w, y - h, x + w, y + h])) continue;
-      if (points.some((p) => Math.abs(p[0] - x) < w && Math.abs(p[1] - y) < h)) n += 1;
+      const card = [x - w, y - h, x + w, y + h];
+      if (clear(box, card)) continue;
+      if (points.some((p, i) => i > 0 && passes(points[i - 1], p, card))) n += 1;
     }
     return n;
   };
@@ -199,9 +216,7 @@ function runLines(at, size, lines) {
       const [dx, dy] = [points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]];
       length += Math.sqrt(dx * dx + dy * dy);
     }
-    // A straight line is looked at along its length, as a curve is.
-    const seen = points.length === 2 ? Array.from({ length: PIECES + 1 }, (_, i) => [0, 1].map((k) => points[0][k] + (points[1][k] - points[0][k]) * i / PIECES)) : points;
-    return { points, seen, box, length, behind: behind(l, seen, box, OFF) };
+    return { points, box, length, behind: behind(l, points, box, OFF) };
   }));
   const taken = ways.map((w) => w[0]);
   for (let pass = 0; pass < 2; pass++) {
@@ -220,10 +235,92 @@ function runLines(at, size, lines) {
   let crossings = 0;
   let hidden = 0;
   lines.forEach((l, i) => {
-    hidden += behind(l, taken[i].seen, taken[i].box, -1);
+    hidden += behind(l, taken[i].points, taken[i].box, -1);
     for (let j = i + 1; j < lines.length; j++) if (!shareAnEnd(l, lines[j]) && cross(taken[i], taken[j])) crossings += 1;
   });
   return { points: taken.map((w) => w.points), crossings, behind: hidden };
+}
+
+/** The two concepts of a line, the one that stands further left first. */
+const leftAndRight = (l) => (l.type === SUBSUMES ? [l.b, l.a] : [l.a, l.b]);
+
+/** Whether a line runs against its direction: down-left, down-right, or rightward. */
+function isAgainst(type, dx, dy) {
+  if (type === VALUES) return dx <= 0;
+  return dy <= 0 || (type === SUBSUMES ? dx >= 0 : dx <= 0);
+}
+
+/** Whether a way leads from one to another, where next[i] lists what comes after i. */
+function leads(next, from, to) {
+  const seen = new Set([from]);
+  const queue = [from];
+  while (queue.length) {
+    const i = queue.pop();
+    if (i === to) return true;
+    for (const j of next[i]) if (!seen.has(j)) { seen.add(j); queue.push(j); }
+  }
+  return false;
+}
+
+// ── what holds for any graph ─────────────────────────────────────────────────────────────────────────────────────────
+
+const ASIDE = 64;         // how far past another card's middle a card is moved, to stand to the right of it
+const ROOM = 60;          // between the two cards of a line of values, so that it runs from a right side to a left side
+const UNDER = 125;        // and how far under another card's middle, to stand under it
+const CLEAR = 18;         // and below a card that it stood on
+
+/**
+ * Moves cards, only where it must, until every line follows its direction that can and no two cards overlap. A line gives
+ * way only where it closes a loop with lines that are kept. The vertical kinds are kept before "provides values for", and
+ * what already follows its direction before what doesn't; a folded line is kept where it follows and asks for nothing.
+ * Cards move to the right and down, each after those it must stand beyond, so one pass is enough. An arrangement with
+ * nothing wrong comes back as it was. `at` holds the middles, or nothing for a card that has no place yet.
+ */
+function settle(at, size, lines) {
+  const beyond = at.map(() => []); // the cards that must stand to the right of each
+  const below = at.map(() => []);  // and those that must stand under it
+  const byValues = new Set();      // the pairs in `beyond` that a line of values joins
+  const wrong = (l) => isAgainst(l.type, at[l.b].x - at[l.a].x, at[l.b].y - at[l.a].y);
+  const ranked = [[], [], [], []];
+  for (const l of lines) if (at[l.a] && at[l.b] && !(l.folded && wrong(l))) ranked[(l.type === VALUES ? 2 : 0) + (wrong(l) ? 1 : 0)].push(l);
+  for (const l of ranked.flat()) {
+    const [p, q] = leftAndRight(l);
+    if (leads(beyond, q, p) || (l.type !== VALUES && leads(below, l.b, l.a))) continue; // it would close a loop
+    beyond[p].push(q);
+    if (l.type === VALUES) byValues.add(`${p} ${q}`); else below[l.a].push(l.b);
+  }
+
+  const out = at.map((p) => p && { x: p.x, y: p.y });
+  /** Each card after those that must come before it, the one with the least `by` first. */
+  const inTurn = (next, by, visit) => {
+    const waits = at.map(() => 0);
+    for (const list of next) for (const j of list) waits[j] += 1;
+    const left = at.map((_, i) => i).filter((i) => at[i]);
+    while (left.length) {
+      let k = -1;
+      for (let j = 0; j < left.length; j++) if (!waits[left[j]] && (k < 0 || by(left[j]) < by(left[k]))) k = j;
+      const [i] = left.splice(k, 1);
+      visit(i);
+      for (const j of next[i]) waits[j] -= 1;
+    }
+  };
+  const aside = (i, j) => (byValues.has(`${i} ${j}`) ? Math.max(ASIDE, (size[i].w + size[j].w) / 2 + ROOM) : ASIDE);
+  inTurn(beyond, (i) => out[i].x, (i) => { for (const j of beyond[i]) if (out[j].x <= out[i].x) out[j].x = out[i].x + aside(i, j); });
+  const set = [];
+  inTurn(below, (i) => out[i].y, (i) => {
+    for (let again = true; again;) {
+      again = false;
+      for (const j of set) {
+        if (Math.abs(out[i].x - out[j].x) < (size[i].w + size[j].w) / 2 && Math.abs(out[i].y - out[j].y) < (size[i].h + size[j].h) / 2) {
+          out[i].y = out[j].y + (size[i].h + size[j].h) / 2 + CLEAR;
+          again = true;
+        }
+      }
+    }
+    set.push(i);
+    for (const j of below[i]) if (out[j].y <= out[i].y) out[j].y = out[i].y + UNDER;
+  });
+  return out;
 }
 
 // ── families, by rule ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -264,15 +361,52 @@ function familiesOf(size, lines, busy) {
   };
   const alone = (i) => family([{ i, x: 0, y: 0 }]);
 
+  /**
+   * Families from left to right as the lines between them ask, and otherwise in the order they came. Where lines go round,
+   * one gives way as in `settle`: the vertical kinds are kept first.
+   */
+  const asking = [...lines.filter((l) => l.type !== VALUES), ...lines.filter((l) => l.type === VALUES)].map(leftAndRight);
+  const inOrder = (list) => {
+    const home = new Map(list.flatMap((f, k) => f.spots.map((s) => [s.i, k])));
+    const beyond = list.map(() => []);
+    const waits = list.map(() => 0);
+    for (const [left, right] of list.length > 1 ? asking : []) {
+      const [p, q] = [home.get(left), home.get(right)];
+      if (p === undefined || q === undefined || p === q || leads(beyond, q, p)) continue;
+      beyond[p].push(q);
+      waits[q] += 1;
+    }
+    const rest = list.map((_, k) => k);
+    const out = [];
+    while (rest.length) {
+      const [k] = rest.splice(rest.findIndex((n) => !waits[n]), 1);
+      out.push(list[k]);
+      for (const n of beyond[k]) waits[n] -= 1;
+    }
+    return out;
+  };
+
+  // Which of the concepts that b subsumes are left for another family: the A of a triangle whose B stands somewhere under b
+  // too. B's family gives it its place at the upper left. An A that subsumes something itself keeps a family of its own.
+  const leftFor = (b) => {
+    const free = (list) => list.filter((i) => !placed.has(i));
+    const below = new Set(free(under.get(b)));
+    for (const i of below) for (const k of free(under.get(i))) below.add(k); // grows as it is walked
+    return (a) => !free(under.get(a)).length && supplies.get(a).some((B) => B !== a && below.has(B)
+      && free(under.get(B)).some((c) => c !== a && instances.get(a).includes(c)));
+  };
+
   // b is placed already.
   const familyOf = (b) => {
-    const kids = take(under.get(b)).map((i) => ({ i, family: null }));
+    const waits = leftFor(b);
+    const kids = take(under.get(b).filter((i) => !waits(i))).map((i) => ({ i, family: null }));
     for (const k of kids) k.family = familyOf(k.i);
+    for (const i of take(under.get(b))) kids.push({ i, family: familyOf(i) });
     // What b also supplies stands at its right end, then the larger families first.
     const right = new Set(supplies.get(b));
     kids.sort((p, q) => right.has(p.i) - right.has(q.i) || q.family.spots.length - p.family.spots.length || p.i - q.i);
-    const above = take(kids.flatMap((k) => instanceOf.get(k.i)));
-    const row = [...take(above.flatMap((a) => instances.get(a))).map(alone), ...kids.map((k) => k.family)];
+    const above = inOrder(take(kids.flatMap((k) => instanceOf.get(k.i))).reverse().map(alone)).reverse().map((f) => f.spots[0].i);
+    const row = inOrder([...take(above.flatMap((a) => instances.get(a))).map(alone), ...kids.map((k) => k.family)]);
     if (!row.length) return alone(b);
 
     const at = [];
@@ -303,7 +437,7 @@ function familiesOf(size, lines, busy) {
     placed.add(a);
     const spots = [{ i: a, x: 0, y: 0 }];
     let x = LEAN + 30;
-    take(instances.get(a)).forEach((i, k) => {
+    inOrder(take(instances.get(a)).map(alone)).map((f) => f.spots[0].i).forEach((i, k) => {
       spots.push({ i, x: x + (k ? size[i].w / 2 : 0), y: 120 });
       x += (k ? size[i].w : size[i].w / 2) + GAP;
     });
@@ -343,23 +477,25 @@ const wideOf = (families, xs, ys) => {
 };
 const spread = (box) => (box.x2 - box.x1) * 0.7 + (box.y2 - box.y1) * 1.1;
 
-/** Whether a line runs against its direction: down-left, down-right, or rightward. */
-function isAgainst(type, dx, dy) {
-  if (type === VALUES) return dx <= 0;
-  return dy <= 0 || (type === SUBSUMES ? dx >= 0 : dx <= 0);
-}
+/** The box round some cards. */
+const cardsBox = (at, size) => ({
+  x1: Math.min(...at.map((p, k) => p.x - size[k].w / 2)),
+  x2: Math.max(...at.map((p, k) => p.x + size[k].w / 2)),
+  y1: Math.min(...at.map((p, k) => p.y - size[k].h / 2)),
+  y2: Math.max(...at.map((p, k) => p.y + size[k].h / 2)),
+});
 
 /**
  * Moves the families of a group about until their lines run well. A move takes a whole family, never one concept of it, and
- * is scored on the lines and the families it touches alone: what each line scored before is kept. Gives where each family
- * stands (xs, ys) and the steps taken.
+ * is scored on the lines and the families it touches alone: what each line scored before is kept. Gives the group's cards,
+ * where each one stands once the arrangement is settled (at), the box round them, and the steps taken.
  */
 function arrangeGroup(families, size, lines, random) {
   const m = families.length;
-  if (m === 1) return { xs: [0], ys: [0], steps: 0 };
 
   // The cards, each standing off its family's own point, and the lines between them.
   const cards = families.flatMap((f, home) => f.spots.map((s) => ({ i: s.i, home, dx: s.x, dy: s.y, w: size[s.i].w / 2, h: size[s.i].h / 2 })));
+  const cardSizes = cards.map((c) => size[c.i]);
   const cardOf = new Map(cards.map((c, k) => [c.i, k]));
   const L = lines.filter((l) => cardOf.has(l.a)).map((l) => {
     const [a, b] = [cardOf.get(l.a), cardOf.get(l.b)];
@@ -596,8 +732,8 @@ function arrangeGroup(families, size, lines, random) {
   const everyFamily = families.map((_, f) => f);
 
   const few = m <= 4;
-  const tries = few ? 60 * m : Math.round(300 * m * Math.min(1, 900 / (NL * NL)));
-  const attempts = few || NL > 100 ? 2 : 6;
+  const tries = m === 1 ? 0 : few ? 60 * m : Math.round(300 * m * Math.min(1, 900 / (NL * NL)));
+  const attempts = m === 1 ? 1 : few || NL > 100 ? 2 : 6;
   let steps = 0;
   let best = null;
   for (let attempt = 0; attempt < attempts; attempt++) {
@@ -657,15 +793,15 @@ function arrangeGroup(families, size, lines, random) {
       end(moving);
     }
 
-    // The best attempt has the fewest lines against their direction, then the fewest crossings and lines behind a card as
+    // Each attempt is settled first, so that only arrangements that hold are compared. The best has the fewest lines against their direction, then the fewest crossings and lines behind a card as
     // they are drawn, then the least spread. Without the first, a line too many can run backward.
-    const at = cards.map((c) => ({ x: kept[0][c.home] + c.dx, y: kept[1][c.home] + c.dy }));
-    const drawn = runLines(at, cards.map((c) => size[c.i]), L);
+    const at = settle(cards.map((c) => ({ x: kept[0][c.home] + c.dx, y: kept[1][c.home] + c.dy })), cardSizes, L);
+    const drawn = runLines(at, cardSizes, L);
     const against = L.filter((l) => isAgainst(l.type, at[l.b].x - at[l.a].x, at[l.b].y - at[l.a].y)).length;
-    const cost = against * 5000 + drawn.crossings * 80 + drawn.behind * 400 + spread(wideOf(families, kept[0], kept[1]));
-    if (!best || cost < best.cost) best = { cost, xs: kept[0], ys: kept[1] };
+    const cost = against * 5000 + drawn.crossings * 200 + drawn.behind * 400 + spread(cardsBox(at, cardSizes));
+    if (!best || cost < best.cost) best = { cost, at };
   }
-  return { xs: best.xs, ys: best.ys, steps };
+  return { cards, at: best.at, box: cardsBox(best.at, cardSizes), steps };
 }
 
 /** The groups that the drawn lines join, largest first: { n, w, h, spots: [{ i, x, y }] }, from the top left corner. */
@@ -683,8 +819,8 @@ function groupsOf(size, lines, busy) {
   const groups = [...joined.values()].map((list) => {
     const found = arrangeGroup(list, size, lines, random);
     steps += found.steps;
-    const { x1, x2, y1, y2 } = wideOf(list, found.xs, found.ys);
-    const spots = list.flatMap((f, k) => f.spots.map((s) => ({ i: s.i, x: found.xs[k] + s.x - x1, y: found.ys[k] + s.y - y1 })));
+    const { x1, x2, y1, y2 } = found.box;
+    const spots = found.cards.map((c, k) => ({ i: c.i, x: found.at[k].x - x1, y: found.at[k].y - y1 }));
     return { n: spots.length, w: x2 - x1, h: y2 - y1, spots };
   }).sort((p, q) => q.n - p.n || q.w - p.w);
   return { groups, steps };
@@ -713,8 +849,10 @@ function shelve(groups, across) {
 }
 
 function layoutIntegrationGraph(graph) {
-  const { nodes, edges } = graph;
+  const { nodes } = graph;
   const index = new Map(nodes.map((n, i) => [n.key, i]));
+  // The read's own order, whatever order the lines came in.
+  const edges = [...graph.edges].sort((e, f) => index.get(e.from) - index.get(f.from) || KINDS.indexOf(e.type) - KINDS.indexOf(f.type) || index.get(e.to) - index.get(f.to));
   const size = nodes.map((n) => ({ w: n.w, h: n.h }));
 
   // Two lines between the same two concepts stand side by side. A folded one also leaves the middle to a line of values,
@@ -734,8 +872,9 @@ function layoutIntegrationGraph(graph) {
     else if (n && pair.values.length && pair.straight[0].folded.length) beside.set(pair.straight[0].id, APART / 2);
   }
 
-  const lines = edges.filter((e) => e.from !== e.to && !e.folded.length)
-    .map((e) => ({ id: e.id, type: e.type, a: index.get(e.from), b: index.get(e.to), off: beside.get(e.id) || 0 }));
+  const every = edges.filter((e) => e.from !== e.to)
+    .map((e) => ({ id: e.id, type: e.type, a: index.get(e.from), b: index.get(e.to), off: beside.get(e.id) || 0, folded: e.folded.length > 0 }));
+  const lines = every.filter((l) => !l.folded);
 
   // The frame: a concept whose instances fold stands at the top left, any other whose lines fold at the top right.
   const folds = (type) => new Set(edges.filter((e) => e.type === type && e.folded.includes(e.from)).map((e) => index.get(e.from)));
@@ -786,9 +925,14 @@ function layoutIntegrationGraph(graph) {
   for (const g of underRight) { x -= g.w; put(g, x, roof - top); x -= BETWEEN; }
   if (largest) put(largest, 0, 0);
   for (const s of page.shelves.at) put(s.g, (largest ? bigW + BESIDE : 0) + s.x, s.y);
+  // Once more, for the frame's own lines and the groups under it. The strip has no place yet.
+  settle(Array.from(size, (_, i) => at[i]), size, every).forEach((p, i) => { if (p) at[i] = p; });
 
   // The strip, in the read's name order.
-  const under = largest || page.shelves.at.length ? Math.max(bigH, page.shelves.h) : -top + tall / 2 + (busy.size ? 60 : 0);
+  const under = Math.max(
+    largest || page.shelves.at.length ? Math.max(bigH, page.shelves.h) : -top + tall / 2 + (busy.size ? 60 : 0),
+    ...at.flatMap((p, i) => [p.y + size[i].h / 2]), // flatMap passes over the cards with no place yet
+  );
   let y = under + HEADED + CARD_H / 2;
   x = 0;
   for (const i of alone) {

@@ -70,6 +70,7 @@ export default function GraphGraphical({ scope, graphKey, graphName, tablePath, 
       label: (n) => n.name,
       note: (n) => counted.get(n.key),
       name: (n) => [n.name, counted.get(n.key)].filter(Boolean).join(', '),
+      line: (e) => OWN.kinds[e.type],
     };
   }, [made]);
 
