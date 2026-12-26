@@ -298,6 +298,9 @@ const suites = [
   { file: 'auth-path-case.test.js' },
   { file: 'task-routes-owner-admin.test.js' },
   { file: 'auth-head-requests.test.js' },
+  // src/app.js builds the whole app and bin/control-panel.js starts it. Stack-free: the real app in a child process,
+  // with an in-memory session store.
+  { file: 'app-build.test.js' },
   // security-auth-exposure #8 — the admin-action sweep: one total route table, default-deny (ADR 0005). The structural
   // half (route-walk coverage, AC-6, resolver agreement) and the behavioural half (AC-1/2/3/4/5/7 + the two owner-only
   // parameter rules) through the real middleware and the conf seam. The named half pins class-A members and the two

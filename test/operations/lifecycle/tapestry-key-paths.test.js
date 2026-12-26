@@ -500,7 +500,8 @@ test('G17: the control panel calls ensureUuidIndexOnBoot when it starts, without
   assert(at >= 0, 'bin/control-panel.js calls require(\'../src/lib/tapestry-node-index\').ensureUuidIndexOnBoot({ … })');
   const before = src.slice(Math.max(0, at - 200), at);
   assert(!/await\s*$/.test(before.trimEnd()), 'the call is not awaited: startup never waits on the graph');
-  const regs = src.search(/await\s+api\.register\(\s*app\s*\)/);
+  assert(/await\s+api\.register\(\s*app\s*\)/.test(read('src/app.js')), 'src/app.js, which builds the app, registers the routes and waits for them');
+  const regs = src.search(/await\s+buildApp\(/);
   assert(regs >= 0 && regs < at, 'it is called once the routes are registered, beside ensureTagsConstraintOnBoot');
 });
 
