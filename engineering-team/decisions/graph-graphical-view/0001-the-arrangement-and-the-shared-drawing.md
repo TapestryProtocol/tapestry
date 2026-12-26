@@ -1,6 +1,7 @@
 # ADR 0001: The Graphical View of a graph: a searched arrangement, on the shared drawing
 
-**Status:** Accepted (the owner, 2026-12-25: "Approve it")
+**Status:** Accepted (the owner, 2026-12-25: "Approve it"). Amended 2026-12-26 after review 1, on the owner's yes: Decision 2
+points 2 and 4 to 7, Decision 3's count of what a line passes behind, and `words.line` in Decision 4.
 **Date:** 2026-12-25
 **Story:** `engineering-team/stories/graph-graphical-view/1-graphical-view-of-a-graph.md`
 
@@ -87,33 +88,47 @@ It takes the read's answer and `foldHubs`' result, and gives the nodes, the line
    family under it. Every A that has some of that row as instances stands to the upper left. The row's drop is 0.56 of its
    width, from 125 to 400 px. Where a concept could belong to two families, the first by the read's name order takes it. A loop
    is entered at its first concept by name.
+   - **One concept over both A and B.** Where a concept subsumes the B of a triangle, at any depth, and its A too, it leaves A
+     to B's family, so the triangle keeps its shape under it. An A that subsumes something itself keeps a family of its own.
+   - **A row's order.** The families in a row stand in the order the lines between them ask for, whichever of their concepts
+     those lines join. Where no line says, or the lines go round, what B also supplies comes last and larger families first.
 3. **Groups, by search.** Families joined by drawn lines form a group. The search moves whole families, never a concept within
    one. A move is scored on the lines and families it touches, and known scores are kept. The score adds up overlap, lines
    that run against their direction, crossings, lines behind a concept, length and spread.
 4. **Attempts.** Six short ones for a group of more than four families, two for a smaller one, and two for one with more than
-   100 lines. The best is the one with the fewest lines against their direction, then the fewest crossings and lines behind a
-   concept *as Decision 3 draws them*, then the smallest. This order matters: without it, one start in five sent a seventh line
-   leftward.
-5. **The same every time.** The search counts steps and never reads the clock. Its random numbers come from a fixed start, by
+   100 lines. Each is settled (point 7) before they are compared, so only arrangements that hold can win. The best is the one
+   with the fewest lines against their direction, then the fewest crossings and lines behind a concept *as Decision 3 draws
+   them*, then the smallest. This order matters: without it, one start in five sent a seventh line leftward. A crossing weighs
+   200 here and a line behind a concept 400.
+5. **The same every time.** The lines are put in the read's own order first (by origin, kind and destination), so the order
+   they arrive in doesn't matter. The concepts' order does, and is the read's. The search counts steps and never reads the clock. Its random numbers come from a fixed start, by
    whole-number arithmetic. It uses only `+ - * /` and exact functions (`min`, `max`, `abs`, `round`, `floor`, `sqrt`, `imul`),
    because `exp`, `pow` and `hypot` can differ between browsers. A worse move is taken when it costs less than a limit that
    shrinks to zero, which needs no `exp`.
 6. **The page.** The largest group stands at the left and the others in shelves beside it, at the width that best fills a
    2-to-1 box. The strip stands at the bottom, in name order, headed by X259 and X260, or X261 when no line is drawn at all.
+7. **Settling: what holds for any graph.** The rules and the search make a good arrangement but guarantee nothing. A last step
+   does. It decides which lines can all follow their direction: it takes them one at a time and leaves out a line only where
+   that line would close a loop with lines already taken. The vertical kinds go before "provides values for", and lines that
+   already follow go before lines that don't. Then it moves cards right until every line taken runs the right way, and down
+   until every vertical one does and no two cards overlap. Each card moves after those it must stand beyond, so one pass is
+   enough. Folded lines are taken only where they already follow. An arrangement with nothing wrong is left as it is, and the
+   saved graph is one. It runs on each attempt, and once more on the whole page for the frame's own lines.
 
 ### Decision 3: lines choose a way round
 
 Vertical lines are straight. "Provides values for" leaves a right side and enters a left side on a curve. Each tries a fixed
 list of curves, bowed up or down by set amounts, and takes the one that passes behind the fewest concepts, then crosses the
-fewest lines, then is shortest. A line that must run backward goes round a side. This is what takes lines behind a concept from
+fewest lines, then is shortest. Whether it passes behind one is judged on every piece of the curve, not on its points alone. A line that must run backward goes round a side. This is what takes lines behind a concept from
 8 to 0 to 2, for about 30 ms. A dragged concept's lines take the plain curve until "Put back", as in the one-concept view. A
 curve reaches the canvas as a list of points, so the canvas needs nothing new for it.
 
-### Decision 4: the shared canvas learns four things, each off unless asked for
+### Decision 4: the shared canvas learns five things, each off unless asked for
 
 `WholePicture.jsx` and `ConceptGraphCanvas.jsx` gain:
 
 - **`linePoints`**, a prop that defaults to today's function.
+- **`words.line(edge)`**, what pointing at a line says. Without it a line still says its stored type, as in the other two views.
 - **A node of kind `card`**: a box with its name inside, sized by the node's own `w` and `h`, with an optional line under the
   name for its count.
 - **`edge.folded`**, the keys of the concepts that folded a line. Such a line shows only while one of them, or the line itself,
@@ -142,13 +157,34 @@ green `#0f9d74` solid for "subsumes", orange `#d27f0c` (dark `#d28e05`) dotted f
 This departs from PRD D70, which makes every line of "Concept headers only" gray, for the new view alone and on the owner's
 words. ADR `tapestry-explorer-concept-headers-only/0001` stands unchanged.
 
+### Amendment, 2026-12-26: why settling, and not only the two rules
+
+Review 1 found triangles drawn backward where one concept subsumes both A and B, and overlapping cards in graphs of 25 to 60
+concepts. Measured on more graphs, the first problem was wider. In tapestries cut from the saved graph, word among their 5 to 16
+concepts, 87 of 120 had a line running against its direction with nothing forcing it. The rules of point 2 mend most of them, but
+the search moves whole families, so some lines can't be met by moving families alone. AC-3 to AC-5 state rules for any graph, so
+something has to enforce them.
+
+| | Before | With points 2 and 7 |
+|---|---|---|
+| Graphs with a line needlessly against its direction, of 320 tapestries cut from the saved graph | 98 | 0 |
+| The same, of 108 made-up graphs of 6 to 60 concepts and 9 to 120 lines | 101 | 0 |
+| Overlapping cards, of the same 428 graphs | 12 | 0 |
+| The saved graph: where its concepts stand | | the same |
+
+*Considered and left out:* more search steps (AC-10's second is nearly spent, and more steps still guarantee nothing), and
+settling alone without point 2's rules (it holds the directions but pulls rows and triangles apart to do it).
+
 ## Consequences
 
 - No server change, no new package, nothing written to the graph.
 - **The page waits while the arrangement is worked out**, for about half a second on the saved graph. "Drawing the picture of
   {name}…" is on screen before it starts. If that ever feels slow, the module can move to a background worker unchanged.
 - **Much larger graphs get a less tidy picture.** Three copies of the saved graph joined together (272 concepts) took about 2.7 s
-  of processor time and had about 500 crossings. Families still follow their directions by rule. A graph near that size needs a further decision.
+  of processor time and had about 500 crossings. Directions still hold and nothing overlaps. A graph near that size needs a
+  further decision.
+- **Settling can cost tidiness.** Where it has to move a card, it can take one out of its row, and a densely joined graph gets
+  wider and has more crossings than it would with lines running backward.
 - **A change to the graph can rearrange the largest group.** Families and triangles keep their shape, but where they stand can
   differ after a concept is added.
 - **The largest group won't match the mockup concept for concept.** The rules, the frame, the triangles and the strip are the
