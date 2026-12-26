@@ -5019,7 +5019,7 @@ test('HW2: writing grant executes all three phase-1 writes against the real cata
   const GF = require(path.join(ROOT, 'test/helpers/graphFake.js'));
   const seed = await CEG.seedCreateElement();
   const stateFile = seed.file(tmp('tapestry-mcp-hw2-graph-'));
-  const realInst = await startRealGraphInstance(OWNER, ADMIN, stateFile);
+  const realInst = await startRealGraphInstance(OWNER, ADMIN, stateFile, { graphFakeMemory: true });
   const storePath = path.join(tmp('tapestry-mcp-hw2-store-'), 'mcp-oauth.json');
   const mcp = await startMcpHttp({
     TAPESTRY_INSTANCE: realInst.url,
@@ -6156,7 +6156,7 @@ test('P2_OFF: with phase 1 on and phase 2 off, all four phase-2 writes are refus
   const CEG = require(path.join(ROOT, 'test/helpers/createElementGraph.js'));
   const seed = await CEG.seedCreateElement();
   const stateFile = seed.file(tmp('tapestry-mcp-p2off-graph-'));
-  const realInst = await startRealGraphInstance(OWNER, ADMIN, stateFile);
+  const realInst = await startRealGraphInstance(OWNER, ADMIN, stateFile, { graphFakeMemory: true });
   const mcp = await startMcpHttp({
     TAPESTRY_INSTANCE: realInst.url,
     TAPESTRY_HOME: newHome(),
@@ -6206,7 +6206,7 @@ test('GATE1 (phase-2 gate 1): every phase-2 write records its earlier value (was
   const GF = require(path.join(ROOT, 'test/helpers/cypherGraphFake.js'));
   const stateFile = path.join(tmp('tapestry-mcp-g1-graph-'), 'state.json');
   GF.writeState(stateFile, SFF.seededState());
-  const realInst = await startRealGraphInstance(OWNER, ADMIN, stateFile);
+  const realInst = await startRealGraphInstance(OWNER, ADMIN, stateFile, { graphFakeMemory: true });
   const storePath = path.join(tmp('tapestry-mcp-g1-store-'), 'mcp-oauth.json');
   const mcp = await startMcpHttp({
     TAPESTRY_INSTANCE: realInst.url,
@@ -6350,7 +6350,7 @@ test('GATE2 (phase-2 gate 2): every phase-2 write records assistant, approval, t
   const GF = require(path.join(ROOT, 'test/helpers/cypherGraphFake.js'));
   const stateFile = path.join(tmp('tapestry-mcp-g2-graph-'), 'state.json');
   GF.writeState(stateFile, SFF.seededState());
-  const realInst = await startRealGraphInstance(OWNER, ADMIN, stateFile);
+  const realInst = await startRealGraphInstance(OWNER, ADMIN, stateFile, { graphFakeMemory: true });
   const storePath = path.join(tmp('tapestry-mcp-g2-store-'), 'mcp-oauth.json');
   const mcp = await startMcpHttp({
     TAPESTRY_INSTANCE: realInst.url,
@@ -6829,7 +6829,7 @@ test('GATE5 (phase-2 gate 5): firmware stays locked over HTTP with safety ON and
 
   // Start real-catalog instance, materialize firmware dog-breed's property nodes (seedFirmware installs
   // schemas without child property nodes until caught up), then turn firmware safety ON before MCP runs.
-  const realInst = await startRealGraphInstance(OWNER, ADMIN, stateFile, { firmwareSafety: false });
+  const realInst = await startRealGraphInstance(OWNER, ADMIN, stateFile, { firmwareSafety: false, graphFakeMemory: true });
   const storePath = path.join(tmp('tapestry-mcp-g5-store-'), 'mcp-oauth.json');
   let mcp = null;
   try {
@@ -8651,7 +8651,7 @@ test('FG5 (HTTP write input type validation): every input of all seven writes re
   const stateFile = path.join(stateDir, 'graph.json');
   GF.writeState(stateFile, SF.seededState());
 
-  const realInst = await startRealGraphInstance(OWNER, ADMIN, stateFile, { firmwareSafety: true });
+  const realInst = await startRealGraphInstance(OWNER, ADMIN, stateFile, { firmwareSafety: true, graphFakeMemory: true });
   const storePath = path.join(tmp('tapestry-mcp-fg5-store-'), 'mcp-oauth.json');
   let mcp = null;
   try {
@@ -11748,7 +11748,7 @@ test('HW9: ruling input is omitted and refused locally on all 7 HTTP write tools
   const GF = require(path.join(ROOT, 'test/helpers/cypherGraphFake.js'));
   const stateFile = path.join(tmp('tapestry-mcp-hw9-graph-'), 'state.json');
   GF.writeState(stateFile, SFF.seededState());
-  const realInst = await startRealGraphInstance(OWNER, ADMIN, stateFile);
+  const realInst = await startRealGraphInstance(OWNER, ADMIN, stateFile, { graphFakeMemory: true });
   const cliOwnerEnv = { TAPESTRY_INSTANCE: realInst.url, TAPESTRY_KEY_FILE: OWNER_KEY_FILE };
 
   // Owner creates a concept `secret note`, a `protected` control concept marking `secret note`, and a `ruling` opening `secret note`.
