@@ -107,7 +107,7 @@ apart.
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-graphical-view/0001-the-arrangement-and-the-shared-drawing.md`
 - Test plan: `engineering-team/stories/graph-graphical-view/1-graphical-view-of-a-graph.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/graph-graphical-view/1-graphical-view-of-a-graph.md`: CHANGES_REQUESTED (2026-12-26)
 
 ## Deviations
 
