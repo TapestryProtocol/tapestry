@@ -888,6 +888,108 @@
 .explorer .explorer-status-checks > li:first-child {
   border-top: none;
 }
+/* "Node Reduction" for the whole graph (ADR graph-node-reduction/0001 Decision 4): the counts, a bar split among the four
+   states with its key, what is in the way, then the words. */
+.explorer .explorer-reduction-summary,
+.explorer .explorer-reduction-way {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-4);
+}
+.explorer .explorer-reduction-summary > p,
+.explorer .explorer-reduction-way > p,
+.explorer .explorer-reduction-way > h3,
+.explorer .explorer-reduction-words {
+  margin: 0;
+}
+.explorer .explorer-reduction-way > h3,
+.explorer .explorer-reduction-words {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-reduction-split {
+  display: flex;
+  gap: var(--line-2);
+  height: var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+}
+.explorer .explorer-reduction-split > span {
+  min-width: var(--space-1);
+}
+.explorer .explorer-reduction-key {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.explorer .explorer-reduction-key > li {
+  display: grid;
+  align-content: start;
+}
+.explorer .explorer-reduction-dot {
+  display: inline-block;
+  width: var(--shape-sm);
+  height: var(--shape-sm);
+  margin-right: var(--space-2);
+  border-radius: var(--radius-pill);
+}
+.explorer .explorer-reduction-is-reduced {
+  background: var(--tone-emerald-text);
+}
+.explorer .explorer-reduction-is-ready {
+  background: var(--text-link);
+}
+.explorer .explorer-reduction-is-not-ready {
+  background: var(--text-muted);
+}
+.explorer .explorer-reduction-is-part {
+  background: var(--border-hairline);
+}
+.explorer .explorer-reduction-state {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-reduction-words {
+  padding: var(--space-4) var(--space-4) 0;
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-reasons {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.explorer .explorer-reduction-note {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+/* A name over its note: a word over its concepts, a reason over what it means. */
+.explorer .explorer-reduction-name {
+  display: grid;
+  gap: var(--space-0-5);
+  overflow-wrap: anywhere;
+}
+/* What is in the way: its columns start at the card's inset, and a count stands as a link does. */
+.explorer .explorer-reduction-way .explorer-table :is(thead th, th, td) {
+  padding-left: 0;
+  vertical-align: top;
+}
+.explorer .explorer-reduction-way th:first-child {
+  width: 52%;
+}
+.explorer .explorer-reduction-count {
+  font-variant-numeric: tabular-nums;
+}
+.explorer .explorer-reduction-count .explorer-text-control {
+  min-width: var(--control-h);
+  margin: calc(-1 * var(--space-3)) 0;
+  padding: 0;
+}
+.explorer .explorer-reduction-picture {
+  white-space: nowrap;
+}
 /* A table's panel for sorting and filtering: its controls in a row that wraps, each with its label over it. */
 .explorer .explorer-table-panel {
   display: flex;

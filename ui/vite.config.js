@@ -81,6 +81,7 @@ const explorerConceptHealthCore = fileURLToPath(new URL('../src/lib/explorerConc
 const explorerJsonSchemasCore = fileURLToPath(new URL('../src/lib/explorerJsonSchemas.js', import.meta.url))
 const explorerGraphHealthCore = fileURLToPath(new URL('../src/lib/explorerGraphHealth.js', import.meta.url))
 const explorerNodeStatusCore = fileURLToPath(new URL('../src/lib/explorerNodeStatus.js', import.meta.url))
+const explorerNodeReductionCore = fileURLToPath(new URL('../src/lib/explorerNodeReduction.js', import.meta.url))
 // List panel and preview panel rules (ADR tapestry-explorer-finish/0001).
 const explorerPanelsCore = fileURLToPath(new URL('../src/lib/explorerPanels.js', import.meta.url))
 // Search and the results page helpers (ADR tapestry-explorer-search-tapestries/0003).
@@ -144,6 +145,7 @@ export default defineConfig({
       '@tapestry/explorerJsonSchemas': explorerJsonSchemasCore,
       '@tapestry/explorerGraphHealth': explorerGraphHealthCore,
       '@tapestry/explorerNodeStatus': explorerNodeStatusCore,
+      '@tapestry/explorerNodeReduction': explorerNodeReductionCore,
       '@tapestry/explorerConceptHealth': explorerConceptHealthCore,
       '@tapestry/explorerPanels': explorerPanelsCore,
       '@tapestry/explorerSearch': explorerSearchCore,
@@ -162,7 +164,7 @@ export default defineConfig({
     outDir: '../dist',
     emptyOutDir: true,
     commonjsOptions: {
-      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerTable/, /src\/lib\/explorerAddress/, /src\/lib\/explorerConcept\.js/, /src\/lib\/explorerWord\.js/, /src\/lib\/explorerNodes\.js/, /src\/lib\/explorerNodeMarks\.js/, /src\/lib\/explorerTrail\.js/, /src\/lib\/explorerPicture\.js/, /src\/lib\/explorerHeadersPicture\.js/, /src\/lib\/explorerConceptGraph\.js/, /src\/lib\/explorerWordRelationships\.js/, /src\/lib\/explorerRelationship\.js/, /src\/lib\/explorerLinks\.js/, /src\/lib\/explorerNonWord\.js/, /src\/lib\/explorerPart\.js/, /src\/lib\/explorerPanels\.js/, /src\/lib\/explorerAdvanced\.js/, /src\/lib\/explorerSearch\.js/, /src\/lib\/explorerGraphPicker\.js/, /src\/lib\/explorerTapestry\.js/, /src\/lib\/explorerFailure\.js/, /src\/lib\/explorerFloating\.js/, /src\/lib\/explorerChange\.js/, /src\/lib\/explorerTrust\.js/, /src\/lib\/explorerSafety\.js/, /src\/lib\/conceptNames\.js/, /src\/lib\/slug\.js/, /src\/lib\/explorerSetsWorkspace\.js/, /node_modules/, /src\/lib\/explorerReduction\.js/, /src\/lib\/explorerConceptHealth\.js/, /src\/lib\/explorerJsonSchemas\.js/, /src\/lib\/explorerGraphHealth\.js/, /src\/lib\/explorerNodeStatus\.js/, /src\/lib\/explorerWordAtoms\.js/],
+      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerTable/, /src\/lib\/explorerAddress/, /src\/lib\/explorerConcept\.js/, /src\/lib\/explorerWord\.js/, /src\/lib\/explorerNodes\.js/, /src\/lib\/explorerNodeMarks\.js/, /src\/lib\/explorerTrail\.js/, /src\/lib\/explorerPicture\.js/, /src\/lib\/explorerHeadersPicture\.js/, /src\/lib\/explorerConceptGraph\.js/, /src\/lib\/explorerWordRelationships\.js/, /src\/lib\/explorerRelationship\.js/, /src\/lib\/explorerLinks\.js/, /src\/lib\/explorerNonWord\.js/, /src\/lib\/explorerPart\.js/, /src\/lib\/explorerPanels\.js/, /src\/lib\/explorerAdvanced\.js/, /src\/lib\/explorerSearch\.js/, /src\/lib\/explorerGraphPicker\.js/, /src\/lib\/explorerTapestry\.js/, /src\/lib\/explorerFailure\.js/, /src\/lib\/explorerFloating\.js/, /src\/lib\/explorerChange\.js/, /src\/lib\/explorerTrust\.js/, /src\/lib\/explorerSafety\.js/, /src\/lib\/conceptNames\.js/, /src\/lib\/slug\.js/, /src\/lib\/explorerSetsWorkspace\.js/, /node_modules/, /src\/lib\/explorerReduction\.js/, /src\/lib\/explorerConceptHealth\.js/, /src\/lib\/explorerJsonSchemas\.js/, /src\/lib\/explorerGraphHealth\.js/, /src\/lib\/explorerNodeStatus\.js/, /src\/lib\/explorerNodeReduction\.js/, /src\/lib\/explorerWordAtoms\.js/],
     },
   },
   server: {

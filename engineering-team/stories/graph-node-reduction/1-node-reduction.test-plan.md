@@ -55,8 +55,8 @@ RS8 and RS9 hold the read's inputs, who may call it, its shape, its command and 
 - [x] An address that asks for a state, a reason or a page, opened while the words are checked.
 - [x] One of three requests fails while others are out; the page is left meanwhile.
 - [x] No words; more than 50,000.
-- [ ] **By eye, at implementation:** light and dark, 1360 and 760 px, beside the mockup.
-- [ ] **On the owner's instance, before the review, read-only:** the time for every word (AC9), and the answers beside each word's own tab.
+- [x] **By eye, at implementation:** light and dark, 1360 and 760 px, beside the mockup. Done 2026-12-26 in Chromium, on the built app over the owner's real rows: checking, done, stopped and tried again. (Results under Verification.)
+- [x] **On the owner's instance, before the review, read-only:** the time for every word (AC9), and the answers beside each word's own tab. (Results under Verification.)
 
 ## Test infrastructure
 
@@ -88,4 +88,10 @@ operations: loops-sweep: 48 passed, 2 failed          red: SW24 SW50
 
 **They notice faults.** The build was broken 46 ways, one at a time, and 42 are noticed. One of those was missed at first, and is noticed since four parts of a concept that no label names became words of the first graph. The four still missed change no answer: a json tag's row that this read doesn't report, a store that only saves time, a sort that an earlier step already does, and which concept a part belongs to, which this answer doesn't give.
 
-The full `npm test` was not run.
+The full `npm test` was not run in this phase.
+
+**The build on the owner's graph, 2026-12-26, read-only.** The branch's operation ran in a container over david.tapestry.ninja, with the words' Tapestry JSON copied to a store of its own.
+
+- All 3,253 words in 11.7 s: 33 requests, three at once, median 0.9 s, slowest 1.9 s, 331 statements. AC9 allows 30 s.
+- 1 reduced, 48 ready, 1,696 not ready, 1,508 parts. Every state is the one `check-reduction-readiness` gave that word on 2026-12-25, and every word not ready has a reason.
+- In Chromium, `?choice=not-ready&also=list&page=3` kept its page while the words were checked, then showed 51 to 75 of 1,184. The tests can't see looks, and the first drawing had names run into the text under them, a small headline and two wrong colours. These now match the mockup, and nothing overflows at 760 px.

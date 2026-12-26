@@ -229,7 +229,7 @@ function GoToPage({ pages, onPage }) {
   );
 }
 
-const sameView = (a, b) => a.filter === b.filter && a.choice === b.choice && a.which === b.which && a.size === b.size && a.sort === b.sort && a.dir === b.dir && a.page === b.page;
+const sameView = (a, b) => a.filter === b.filter && a.choice === b.choice && a.which === b.which && a.also === b.also && a.size === b.size && a.sort === b.sort && a.dir === b.dir && a.page === b.page;
 
 /** The total line's words, its figures with a comma for thousands. A filtered table with a panel reads HA53 for X74. */
 function totalText(line, noun, panel) {
@@ -310,7 +310,7 @@ export default function ExplorerTable({
   // A panel's "Clear the filters" goes away once pressed, so focus goes to the panel's button.
   const clearAll = () => {
     setBox((b) => typeInBox(b, ''));
-    change({ filter: '', choice: 'all', page: 1, ...(spec.which ? { which: spec.which.values[0] } : {}) });
+    change({ filter: '', choice: 'all', page: 1, ...(spec.which ? { which: spec.which.values[0] } : {}), ...(spec.also ? { also: spec.also.values[0] } : {}) });
     if (panelOpener.current) panelOpener.current.focus();
   };
   const on = panel ? filtersOn(view, spec) : 0;
@@ -332,7 +332,7 @@ export default function ExplorerTable({
   }, [screenKeys, onShown]);
 
   // Another page, order, filter, choice or set of chosen types opens at the top of the box.
-  const place = [shown.filter, shown.choice, shown.which, shown.size, String(shown.types), shown.sort, shown.dir, arranged.page].join(String.fromCharCode(10));
+  const place = [shown.filter, shown.choice, shown.which, shown.also, shown.size, String(shown.types), shown.sort, shown.dir, arranged.page].join(String.fromCharCode(10));
   useEffect(() => {
     if (scrollBox.current) scrollBox.current.scrollTop = 0;
   }, [place]);
