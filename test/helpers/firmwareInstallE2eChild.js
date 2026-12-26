@@ -160,13 +160,13 @@ async function main() {
     'MATCH $1 RETURN count(*) AS $2',
   );
   const runCypher = async (cypher, params = {}) => E.run(fakeGraph.state, adaptCypher(cypher), params || {}, { write: false }).rows;
-  const writeCypher = async (cypher, params = {}) => E.run(fakeGraph.state, adaptCypher(cypher), params || {}, { write: true }).rows;
+  const writeCypher = async (cypher, params = {}) => (await fakeGraph.write(adaptCypher(cypher), params || {})).rows;
   const writeStatements = async (statements) => {
     const out = [];
     for (const s of statements) {
       const cypher = typeof s === 'string' ? s : s.cypher;
       const params = typeof s === 'string' ? {} : (s.params || {});
-      out.push(E.run(fakeGraph.state, adaptCypher(cypher), params || {}, { write: true }).rows);
+      out.push((await fakeGraph.write(adaptCypher(cypher), params || {})).rows);
     }
     return out;
   };
