@@ -11,6 +11,10 @@
  *   await app.stop()
  *   makePerson()                    { sk, pubkey }, keys made for the test
  *
+ * Two routes are the helper's own, added by afterRegister for every method: ECHO_API, which no route table entry names,
+ * and ECHO_PAGE, outside /api/. Each answers { method, signedInAs, local }: whose session the request was found to have,
+ * and whether it was taken for a local caller's. The header X-Signed-In-As says the first too, for a HEAD request.
+ *
  * A request carries X-Forwarded-For, as every request that came through the web server does, unless `direct` is true.
  *
  * The app runs in a CHILD PROCESS (this file, run as a program): a temp folder holds all it reads and writes, its
@@ -28,6 +32,8 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const CONTAINER_PREFIX = '/usr/local/lib/node_modules/brainstorm/';
 const NL = String.fromCharCode(10);
 const START_MS = 60000;
+const ECHO_API = '/api/built-app-echo';
+const ECHO_PAGE = '/built-app-echo';
 const FORWARDED = { 'X-Forwarded-For': '203.0.113.9' };
 
 // ── The parent's side ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -165,7 +171,15 @@ async function serve() {
   process.on('disconnect', () => process.exit(0));
 
   const { buildApp } = require(path.join(ROOT, 'src/app.js'));
-  const app = await buildApp({ sessionStore: store });
+  const echo = (req, res) => {
+    const signedInAs = req.session && req.session.authenticated ? req.session.pubkey : null;
+    if (signedInAs) res.set('X-Signed-In-As', signedInAs);
+    res.json({ method: req.method, signedInAs, local: req.localTrusted === true });
+  };
+  const app = await buildApp({
+    sessionStore: store,
+    afterRegister: (a) => { a.all(ECHO_API, echo); a.all(ECHO_PAGE, echo); },
+  });
   const server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   process.send({ port: server.address().port });
@@ -173,4 +187,4 @@ async function serve() {
 
 if (require.main === module) serve().catch((err) => { console.error(err); process.exit(1); });
 
-module.exports = { startBuiltApp, makePerson, signChallenge };
+module.exports = { startBuiltApp, makePerson, signChallenge, ECHO_API, ECHO_PAGE };
