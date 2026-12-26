@@ -972,7 +972,8 @@
   overflow-wrap: anywhere;
 }
 /* What is in the way: its columns start at the card's inset, and a count stands as a link does. */
-.explorer .explorer-reduction-way .explorer-table :is(thead th, th, td) {
+.explorer .explorer-reduction-way .explorer-table th,
+.explorer .explorer-reduction-way .explorer-table td {
   padding-left: 0;
   vertical-align: top;
 }
