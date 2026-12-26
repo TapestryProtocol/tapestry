@@ -1777,7 +1777,7 @@ test('PX33: on /api/run-task?taskName=reconcileTaggingEdges through the real aut
   report(p);
 });
 
-test('PX34: through the real middleware, the owner lines up this pass with D7\'s 200 and is recorded with role and shortened key, and an admin is refused by the middleware 403 with nothing lined up (the route is owner-only since ADR graph-operations-first-slice/0125; an admin runs the pass from /api/tagging-edges/pass/run); the owner from another site is refused by the delegate 403 { success: false, error: "cross-site request refused", message } with nothing lined up or recorded; a direct local call (loopback, no forwarding header) lines up a pass recorded as { kind: "local" }; a local call carrying another site\'s Origin is refused 403 cross-site [AC-4 "it refuses … a request from another site", "Requests the app already trusts as direct local calls stay exempt from the who-may check … but not from the rest"; AC-5 "a local call"; ADR tagging-edges/0006 D7]', () => {
+test('PX34: through the real middleware, the owner lines up this pass with D7\'s 200 and is recorded with role and shortened key, and an admin is refused by the middleware 403 with nothing lined up (the route is owner-only since ADR graph-operations-first-slice/0125; an admin runs the pass from /api/tagging-edges/pass/run); the owner from another site is refused by the delegate 403 { success: false, error: "cross-site request refused", message } with nothing lined up or recorded; a direct local call (loopback, no forwarding header) lines up a pass recorded as { kind: "local" }; a loopback call carrying another site\'s Origin is no local call, and is refused 401 by the middleware (ADR security-auth-exposure/0011 Decision 3) [AC-4 "it refuses … a request from another site", "Requests the app already trusts as direct local calls stay exempt from the who-may check … but not from the rest"; AC-5 "a local call"; ADR tagging-edges/0006 D7]', () => {
   const p = [];
   p.push(...mwLinedUpProblems('the owner', mwGet('owner'), H.whoOf('owner')));
   const admin = mwGet('admin');
@@ -1785,7 +1785,11 @@ test('PX34: through the real middleware, the owner lines up this pass with D7\'s
   if (admin.delegateCalls) p.push(`an admin: reached the delegate ${admin.delegateCalls} time(s)`);
   p.push(...mwNothingProblems('an admin', admin));
   p.push(...mwLinedUpProblems('a direct local call', mwGet('local'), { kind: 'local' }));
-  for (const id of ['owner-other-site', 'local-other-site']) {
+  const localOther = mwGet('local-other-site');
+  if (localOther.status !== 401 || exact(localOther.body) !== exact(MW_401)) p.push(`local-other-site: should answer 401 ${show(MW_401)} (the middleware's own body); it answered ${localOther.status} ${show(localOther.body)}`);
+  if (localOther.delegateCalls) p.push(`local-other-site: reached the delegate ${localOther.delegateCalls} time(s)`);
+  p.push(...mwNothingProblems('local-other-site', localOther));
+  for (const id of ['owner-other-site']) {
     const x = mwGet(id);
     if (x.delegateCalls !== 1) p.push(`${id}: the refusal should be the delegate's (it was reached ${x.delegateCalls} time(s))${mwWhy()}`);
     if (x.status !== 403 || !refusedBody(x.body, EXSITE) || typeof x.body.message !== 'string' || !x.body.message.trim()) p.push(`${id}: should answer 403 { success: false, error: ${show(EXSITE)}, message } (${adr('D7')}); it answered ${x.status} ${show(x.body)}`);
