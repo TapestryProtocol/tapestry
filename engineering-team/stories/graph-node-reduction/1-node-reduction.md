@@ -104,6 +104,6 @@ Each has a pick, which stands unless the owner says otherwise.
 3. **What about a graph with very many words?** *Pick: above Node Status's limit of 50,000 rows, the page says that there are too many words to check.*
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/graph-node-reduction/0001-one-set-of-rules-a-hundred-words-at-a-time.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
