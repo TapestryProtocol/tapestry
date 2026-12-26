@@ -9,6 +9,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const { startBuiltApp, makePerson, signChallenge } = require('./helpers/builtApp');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -187,6 +188,71 @@ test('the handshake logs no key and no path', async () => {
   // Four handlers failed, each logged through the shared helper.
   const logged = owned.log().split(NL).filter((l) => l.startsWith('[failure] sign-in'));
   assert(logged.length === 10, `control: the log is read, and holds one line for each failure; got ${logged.length}`);
+});
+
+/**
+ * Run a sign-in page's own script against the real app, with a stand-in page and Nostr extension, and press its button.
+ * → { before: what the status line said until the extension was asked to sign, after: what it said from then on,
+ *     asked: whether it was asked, inside: what the status line holds beside its text, read: the fields the page read
+ *     from the check's answer }
+ */
+async function pressSignIn(page, app, person, pubkey = person.pubkey) {
+  const html = fs.readFileSync(path.join(ROOT, 'public/pages', page), 'utf8');
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join(NL);
+  const seen = { before: [], after: [], asked: false, inside: [], read: new Set() };
+  const status = {
+    style: {},
+    appendChild: (el) => { seen.inside.push(el); },
+    set textContent(text) { seen.inside = []; seen[seen.asked ? 'after' : 'before'].push(text); },
+  };
+  let press = null;
+  const button = { addEventListener: (_, fn) => { press = fn; } };
+  const window = {
+    location: {},
+    addEventListener: () => {},
+    nostr: {
+      getPublicKey: async () => pubkey,
+      // As JSON: the page's objects belong to its own context, and nostr-tools takes only this one's.
+      signEvent: async (event) => { seen.asked = true; return require('nostr-tools').finalizeEvent(JSON.parse(JSON.stringify(event)), person.sk); },
+    },
+  };
+  const document = {
+    addEventListener: (name, fn) => { if (name === 'DOMContentLoaded') fn(); },
+    getElementById: (id) => ({ signInBtn: button, signInStatus: status }[id]),
+    createElement: () => ({}),
+  };
+  let cookie = null;
+  const fetch = async (p, { method, body }) => {
+    const r = await app.ask({ method, path: p, body: JSON.parse(body), cookie });
+    cookie = r.cookie || cookie;
+    const answer = CHECKS.includes(p) ? new Proxy(r.json, { get: (o, k) => { seen.read.add(k); return o[k]; } }) : r.json;
+    return { json: async () => answer };
+  };
+  vm.runInNewContext(script, { window, document, fetch, console: { log() {}, error() {} }, setTimeout: () => {} });
+  await press();
+  return seen;
+}
+
+test('a sign-in page says nothing of whose key it is before the signature, and reads no details from the check', async () => {
+  const PAGES = [['sign-in-owner.html', 'Authentication failed: Only the owner can sign in here.'], ['sign-in.html', 'Guest authentication successful! Redirecting to sign up page...']];
+  for (const [page, strangersEnd] of PAGES) {
+    const said = [];
+    for (const [who, person] of [['the owner', OWNER], ['a stranger', STRANGER]]) {
+      const r = await pressSignIn(page, owned, person);
+      const end = r.after[r.after.length - 1] || '';
+      assert(r.asked && (person === OWNER ? /successful! Redirecting/.test(end) : end === strangersEnd), `control: ${page} runs to its end for ${who}; got ${show(r.after)}`);
+      const claim = r.before.find((text) => /match|owner|success|authenticated|authorized/i.test(text));
+      assert(!claim, `${page}, ${who}: nothing is claimed before the signature; got ${show(claim)}`);
+      said.push(show(r.before).split(person.pubkey.slice(0, 8)).join('<key>'));
+      assert(!r.read.has('details') && !r.read.has('isOwner'), `${page}, ${who}: reads ${show([...r.read].map(String))} from the check`);
+    }
+    assert(said[0] === said[1], `${page}: the owner and a stranger read the same words; got ${said.join(' / ')}`);
+
+    const refused = await pressSignIn(page, owned, STRANGER, 'abc');
+    assert(!refused.asked && refused.before.some((text) => text.endsWith(': Invalid pubkey format. Must be 64-character hex string.')), `${page}: a refused check is told, and nothing is signed; got ${show(refused.before)}`);
+    assert(!refused.read.has('details'), `${page}: a refusal's details are not read`);
+    if (page === 'sign-in-owner.html') assert(refused.inside.length === 0, 'the owner\'s page adds nothing to the refusal\'s sentence');
+  }
 });
 
 test('the API description says what the handshake answers', async () => {
