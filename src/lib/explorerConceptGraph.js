@@ -26,7 +26,8 @@
  *       them, else a line between where they stand now
  *   openingView(layout, box) → { zoom, x, y, whole }, fitView(layout, box) → { zoom, x, y }: a scale, and the point of
  *       the layout at the box's top left corner. A layout with a `focus` opens on that: { x1, x2, far, y }, what must show
- *       from x1 to x2, what may as far as far, and the height in the middle (explorerWordAtoms.js)
+ *       from x1 to x2, what may as far as far, and the height in the middle (explorerWordAtoms.js). One with `whole` opens
+ *       on all of it, however small that makes it (explorerIntegrationGraph.js)
  *   seenWidth({ width, left, window }) → how much of a box's width is on screen
  *   groundOf(layout, box, zoom) → { x, y, w, h }: the ground the drawing stands and scrolls on
  *   sizeOf(kind), shapeOf(kind), shapeBox(node, place), labelOf(kind), nodeBox(node, place), kindsDrawn(graph)
@@ -616,15 +617,16 @@ function groundOf(layout, box, zoom) {
     // Rounded up, or the last fraction of a pixel of the view it starts on is out of reach.
     return [from, Math.ceil(Math.max(low + size + GROUND, ...starts.map((s) => s + whole)) - from)];
   };
-  const start = layout.focus ? focusAt(layout, box, zoom) : { x: FRAME.x + FRAME.w / 2 - across / 2, y: FRAME.y - PAD };
-  const [x, w] = span(b.x, b.w, [b.x + b.w / 2 - across / 2, start.x], (box.full || box.w) / zoom);
-  const [y, h] = span(b.y, b.h, [b.y + b.h / 2 - down / 2, start.y], down);
+  const middle = { x: b.x + b.w / 2 - across / 2, y: b.y + b.h / 2 - down / 2 };
+  const start = layout.whole ? middle : layout.focus ? focusAt(layout, box, zoom) : { x: FRAME.x + FRAME.w / 2 - across / 2, y: FRAME.y - PAD };
+  const [x, w] = span(b.x, b.w, [middle.x, start.x], (box.full || box.w) / zoom);
+  const [y, h] = span(b.y, b.h, [middle.y, start.y], down);
   return { x, y, w, h };
 }
 
 function openingView(layout, box) {
   const fit = fitView(layout, box);
-  if (fit.zoom >= WHOLE) return { ...fit, whole: true };
+  if (layout.whole || fit.zoom >= WHOLE) return { ...fit, whole: true };
   if (layout.focus) {
     const { x1, x2, far } = layout.focus;
     const least = Math.max(SMALLEST, Math.min(READABLE, (box.w - PAD / 2) / (x2 - x1)));

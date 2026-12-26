@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { useLocation, useOutletContext } from 'react-router-dom';
 import { conceptsPath, pictureChoiceOf, picturePath } from '@tapestry/explorerAddress';
 import { isGraphFailure } from '@tapestry/explorerFailure';
+import { GRAPHICAL_WORDS } from '@tapestry/explorerConceptGraph';
 import { FILLS, WORDS } from '@tapestry/explorerWords';
 import { useGraph } from './GraphContext';
 import GraphFailurePanel from './GraphFailurePanel';
+import GraphGraphical from './GraphGraphical';
 import GraphHead from './GraphHead';
 import GraphPicture from './GraphPicture';
 import GraphTabs from './GraphTabs';
@@ -16,9 +18,10 @@ import NoNode from './NoNode';
  * whole-graph picture or the tapestry's scoped picture (Call 50; ADR tapestry-explorer-search-tapestries/0005),
  * or P15 GraphFailurePanel on initial graph-unreachable or timeout failure.
  *
- * Two pictures share the tab (ADR tapestry-explorer-concept-headers-only/0001 Decision 5): "Concepts with their
- * supersets", as before, and with `picture=headers` "Concept headers only". The choice links (X248) stand under the
- * card's title, and choosing one pushes its address.
+ * Three pictures share the tab: "Concepts with their supersets", as before, with `picture=headers` "Concept headers only"
+ * (ADR tapestry-explorer-concept-headers-only/0001 Decision 5), and with `picture=graphical` "Graphical View" (ADR
+ * graph-graphical-view/0001 Decision 1). The choice links stand under the card's title, and choosing one pushes its
+ * address.
  */
 export default function PicturePage() {
   const { onReadStatus } = useOutletContext();
@@ -44,14 +47,16 @@ export default function PicturePage() {
   const choices = [
     { label: WORDS.X248[0], to: picturePath(graphKey, 'supersets'), current: choice === 'supersets' },
     { label: WORDS.X248[1], to: picturePath(graphKey, 'headers'), current: choice === 'headers' },
+    { label: GRAPHICAL_WORDS.tab, to: picturePath(graphKey, 'graphical'), current: choice === 'graphical' },
   ];
 
-  if (choice === 'headers') {
+  if (choice !== 'supersets') {
+    const Headers = choice === 'graphical' ? GraphGraphical : HeadersPicture;
     return (
       <>
         <GraphHead />
         <GraphTabs />
-        <HeadersPicture
+        <Headers
           key={graphKey || 'whole'}
           scope={graphKey ? 'tapestry' : 'whole'}
           graphKey={graphKey}

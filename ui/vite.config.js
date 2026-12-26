@@ -60,6 +60,9 @@ const explorerPictureCore = fileURLToPath(new URL('../src/lib/explorerPicture.js
 const explorerHeadersPictureCore = fileURLToPath(new URL('../src/lib/explorerHeadersPicture.js', import.meta.url))
 // A concept drawn whole: what the tab "Graphical View" draws and where (ADR concept-graphical-view/0001). Same CJS treatment.
 const explorerConceptGraphCore = fileURLToPath(new URL('../src/lib/explorerConceptGraph.js', import.meta.url))
+// A graph's concept headers arranged by how they are integrated: a graph's picture "Graphical View" (ADR
+// graph-graphical-view/0001). Same CJS treatment.
+const explorerIntegrationGraphCore = fileURLToPath(new URL('../src/lib/explorerIntegrationGraph.js', import.meta.url))
 // A word's Atoms beside a concept's property tree: what a word's tab "Graphical View" draws and says (ADR node-reduction-verdict/0003). Same CJS treatment.
 const explorerWordAtomsCore = fileURLToPath(new URL('../src/lib/explorerWordAtoms.js', import.meta.url))
 // A word's Relationships tab rules, URL view state, totals and neighbor kinds (ADR tapestry-explorer-connections/0002).
@@ -133,6 +136,7 @@ export default defineConfig({
       '@tapestry/explorerPicture': explorerPictureCore,
       '@tapestry/explorerHeadersPicture': explorerHeadersPictureCore,
       '@tapestry/explorerConceptGraph': explorerConceptGraphCore,
+      '@tapestry/explorerIntegrationGraph': explorerIntegrationGraphCore,
       '@tapestry/explorerWordRelationships': explorerWordRelationshipsCore,
       '@tapestry/explorerWordAtoms': explorerWordAtomsCore,
       '@tapestry/explorerRelationship': explorerRelationshipCore,
@@ -162,7 +166,7 @@ export default defineConfig({
     outDir: '../dist',
     emptyOutDir: true,
     commonjsOptions: {
-      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerTable/, /src\/lib\/explorerAddress/, /src\/lib\/explorerConcept\.js/, /src\/lib\/explorerWord\.js/, /src\/lib\/explorerNodes\.js/, /src\/lib\/explorerNodeMarks\.js/, /src\/lib\/explorerTrail\.js/, /src\/lib\/explorerPicture\.js/, /src\/lib\/explorerHeadersPicture\.js/, /src\/lib\/explorerConceptGraph\.js/, /src\/lib\/explorerWordRelationships\.js/, /src\/lib\/explorerRelationship\.js/, /src\/lib\/explorerLinks\.js/, /src\/lib\/explorerNonWord\.js/, /src\/lib\/explorerPart\.js/, /src\/lib\/explorerPanels\.js/, /src\/lib\/explorerAdvanced\.js/, /src\/lib\/explorerSearch\.js/, /src\/lib\/explorerGraphPicker\.js/, /src\/lib\/explorerTapestry\.js/, /src\/lib\/explorerFailure\.js/, /src\/lib\/explorerFloating\.js/, /src\/lib\/explorerChange\.js/, /src\/lib\/explorerTrust\.js/, /src\/lib\/explorerSafety\.js/, /src\/lib\/conceptNames\.js/, /src\/lib\/slug\.js/, /src\/lib\/explorerSetsWorkspace\.js/, /node_modules/, /src\/lib\/explorerReduction\.js/, /src\/lib\/explorerConceptHealth\.js/, /src\/lib\/explorerJsonSchemas\.js/, /src\/lib\/explorerGraphHealth\.js/, /src\/lib\/explorerNodeStatus\.js/, /src\/lib\/explorerWordAtoms\.js/],
+      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerTable/, /src\/lib\/explorerAddress/, /src\/lib\/explorerConcept\.js/, /src\/lib\/explorerWord\.js/, /src\/lib\/explorerNodes\.js/, /src\/lib\/explorerNodeMarks\.js/, /src\/lib\/explorerTrail\.js/, /src\/lib\/explorerPicture\.js/, /src\/lib\/explorerHeadersPicture\.js/, /src\/lib\/explorerConceptGraph\.js/, /src\/lib\/explorerIntegrationGraph\.js/, /src\/lib\/explorerWordRelationships\.js/, /src\/lib\/explorerRelationship\.js/, /src\/lib\/explorerLinks\.js/, /src\/lib\/explorerNonWord\.js/, /src\/lib\/explorerPart\.js/, /src\/lib\/explorerPanels\.js/, /src\/lib\/explorerAdvanced\.js/, /src\/lib\/explorerSearch\.js/, /src\/lib\/explorerGraphPicker\.js/, /src\/lib\/explorerTapestry\.js/, /src\/lib\/explorerFailure\.js/, /src\/lib\/explorerFloating\.js/, /src\/lib\/explorerChange\.js/, /src\/lib\/explorerTrust\.js/, /src\/lib\/explorerSafety\.js/, /src\/lib\/conceptNames\.js/, /src\/lib\/slug\.js/, /src\/lib\/explorerSetsWorkspace\.js/, /node_modules/, /src\/lib\/explorerReduction\.js/, /src\/lib\/explorerConceptHealth\.js/, /src\/lib\/explorerJsonSchemas\.js/, /src\/lib\/explorerGraphHealth\.js/, /src\/lib\/explorerNodeStatus\.js/, /src\/lib\/explorerWordAtoms\.js/],
     },
   },
   server: {

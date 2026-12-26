@@ -108,3 +108,14 @@ apart.
 - ADR: `engineering-team/decisions/graph-graphical-view/0001-the-arrangement-and-the-shared-drawing.md`
 - Test plan: `engineering-team/stories/graph-graphical-view/1-graphical-view-of-a-graph.test-plan.md`
 - Review: (filled in after Review phase)
+
+## Deviations
+
+Implementation, 2026-12-25. Judgment calls the ADR leaves open; none changes a decision of it.
+
+- **The read moved to a hook of its own, `useIntegrationRead.js`.** "Concept headers only" and this view make the same one read and handle its failures the same way, so both use it.
+- **Straight lines between the same two concepts stand 20 px apart, at any angle.** Without that, a counted line hides the one under it, as between *word* and *concept header*, or *word* and *node type*. A counted line also keeps clear of a "provides values for" line between the same two.
+- **A concept's line to itself has a card corner for each kind,** so that two kinds of it never cover each other.
+- **A group with a line to a framing concept stands under the side of the frame it touches,** left or right. The ADR says "right under it".
+- **When the best attempt is chosen, a vertical line counts as against its direction too,** and not only a "provides values for" line that runs leftward. The ADR names the count and not which lines are in it.
+- **The control that draws the busy concepts' lines reads "Draw the lines the counts stand for".** The ADR gives no wording. It waits for the product team in the ledger row `2026-12-25-a-graphs-graphical-view-awaits-design`.
