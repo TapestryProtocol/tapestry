@@ -1,7 +1,7 @@
 # Epic: Node reduction, can this word be reduced?
 
 **Created:** 2026-12-21
-**Status:** Active
+**Status:** Done *(stories 1, 2, 3 and 5 Done and on staging; story 4 was never planned and is carried forward in the book's audit § 6. The book closed on 2026-12-26. The folders stay outside `done/`: the audit's § 5 says why)*
 **Book:** `engineering-team/audits/node-reduction-verdict/book.md` (acceptance frame)
 **Follows:** epic `node-reduction` (Done, retired with its book). That epic built the tab's readiness checklist, step 1.
 **Source:** the owner's conversation of 2026-12-21, starting from step 1's `prd-seed.md` and his Keynote deck "Tapestry LMDB Protocol".
@@ -33,7 +33,7 @@ A word is reduced when all three hold:
 1. **Can this word be reduced?** Approved 2026-12-21, as the check only.
 2. **Create a word's Atoms, value nodes and edges.** Planned with the owner on 2026-12-22. It strips nothing, and takes no Atoms out again. What it needed first is there: property nodes for *word* (on david.tapestry.ninja and staging, book `word-property-nodes`), concepts for Atoms and for Tapestry Values (on david.tapestry.ninja, and on staging since 2026-12-25), and a rule for a value node's key (the value itself).
 3. **The picture of a word's Atoms,** on the word's page and seen from one concept (owner, 2026-12-23), not on the tab "Node reduction". Planned, built and reviewed on 2026-12-23.
-4. **Names for Atoms in the Explorer's lists, and a page for a value node.** Proposed with story 3, and not planned yet.
+4. **Names for Atoms in the Explorer's lists, and a page for a value node.** Proposed with story 3 and never planned. The owner agreed on 2026-12-26 to close the book with it as future work, so a later epic takes it up.
 5. **Create a word's Atoms from its picture** (owner, 2026-12-25): "Create its Atoms…" on the word's Graphical View too, with a confirmation that says it covers all of the word's concepts. It reverses story 3, which kept that tab read only. Built, reviewed and on staging the same day.
 
 ## ADRs
