@@ -1,9 +1,9 @@
 # Book of Work: The whole graph's Node Reduction
 
 **Slug:** graph-node-reduction
-**Status:** Open
+**Status:** Closed
 **Opened:** 2026-12-26
-**Closed:** —
+**Closed:** 2026-12-27, by the owner on 2026-12-26: "Yes, do both of those things.", once the page was checked on david.tapestry.ninja
 **Gating:** Human-gated. The owner answers every gate.
 
 ## Intent anchor
@@ -12,17 +12,17 @@
 
 ### Acceptance frame
 
-- [ ] The page says which words are reduced, ready, not ready yet, or part of a concept's structure.
-- [ ] It says what is in the way, and how many words each reason stops.
-- [ ] It names each word, with its reasons, and leads from a ready word to where its Atoms are created.
+- [x] The page says which words are reduced, ready, not ready yet, or part of a concept's structure.
+- [x] It says what is in the way, and how many words each reason stops.
+- [x] It names each word, with its reasons, and leads from a ready word to where its Atoms are created.
 
 ## Epics in this book
 - `graph-node-reduction`: story 1.
 
 ## Provenance
 - **Mode:** Acceptance-frame
-- **Confidence at close:** —
+- **Confidence at close:** high
 
-## Close artifacts *(filled by `/close-book`)*
+## Close artifacts
 - Build audit: `engineering-team/audits/graph-node-reduction/audit.md`
 - Product feedback: `engineering-team/audits/graph-node-reduction/prd-seed.md`
