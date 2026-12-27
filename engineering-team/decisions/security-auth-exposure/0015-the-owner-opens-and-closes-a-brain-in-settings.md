@@ -21,12 +21,15 @@ No concepts, event kinds or firmware are touched.
    with its copy in one exported constant.
 
 2. **It is two labelled choices.** With a checkbox, a reader would have to work out whether "on" means open or closed. The
-   choice in force is always the one the server last answered.
+   choice shown is the one in the server's last answer. When the state can't be read, on opening the page or after a save,
+   neither choice is shown, both are disabled, and an open question closes. The control reads again when the tab
+   is opened again, or after a save in the notice.
 
 3. **It asks once before each change, in place.** The two answers have words of their own. The app's `ConfirmDialog` has
    fixed button words and takes no focus, so the question is part of the component, as it is for the publish switch. The
-   answer that changes nothing has the focus when the question opens, and Escape gives that answer. When the question
-   closes, the focus goes back to the choice in force.
+   answer that changes nothing has the focus when the question opens. Escape gives that answer while the focus is inside the
+   question. Tab can leave the question, and Escape does nothing from outside it. When the question closes, the focus goes
+   back to the choice in force, if one is shown.
 
 4. **The words**, all approved with this story:
 
@@ -58,8 +61,8 @@ No concepts, event kinds or firmware are touched.
 
 7. **The control and the notice of an upgrade follow each other on the page.** Each calls one function in
    `ui/src/utils/readAccessSaved.js` after a save, and each listens. On a save the notice ends, because either choice ends
-   the mark, and the control reads the state again. The two components share no parent but the root. A context there would
-   have held a second copy of what the server knows.
+   the mark. The control drops the line about an earlier save that failed and reads the state again. The two components
+   share no parent but the root. A context there would have held a second copy of what the server knows.
 
 ## What stays as it was
 
@@ -75,6 +78,10 @@ No concepts, event kinds or firmware are touched.
 - A page that is open in another tab shows the old state until it is loaded again. The gate goes by the new one from the
   next request.
 - While the settings file can't be read, the owner can still ask to open the brain. The server refuses and says why.
+- This control reaches `staging` before the relay path and the database pages ask. Until they do, `docs/CONFIGURATION.md`
+  keeps its warning, and `deploy/RUNBOOK.md` and the launcher's page keep saying that a brain is not yet private. Those
+  pages are what "The words come last" in ADR 0012 Decision 4 is about, and `docs/CONFIGURATION.md` follows the same rule.
+  The control's words describe a brain whose every door asks.
 - **Firmware reinstall required?** No.
 
 ## Out of scope

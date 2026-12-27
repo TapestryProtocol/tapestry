@@ -12,7 +12,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { jsxEnv, text, all, buttons, press } = require('./helpers/jsxRender');
+const { jsxEnv, text, all, lines, buttons, press } = require('./helpers/jsxRender');
 const { startBuiltApp, makePerson } = require('./helpers/builtApp');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -85,10 +85,10 @@ async function brain({ mode, marked = false }, fn) {
  */
 async function page(at, who, fn, { onGet = (send) => send(), onPut = (send) => send() } = {}) {
   const kept = { fetch: globalThis.fetch, error: console.error };
-  const state = { asked: [], bodies: [], logged: [], focused: [] };
+  const state = { asked: [], cached: [], bodies: [], logged: [], focused: [] };
   let open = 0;
   let done = 0;
-  const answer = async (url, { method = 'GET', headers, body } = {}) => {
+  const answer = async (url, { method = 'GET', headers, body, cache } = {}) => {
     const p = String(url);
     const send = async () => {
       const r = await at.app.ask({ method, path: p, headers, body, cookie: at.cookies.get(who) });
@@ -96,6 +96,7 @@ async function page(at, who, fn, { onGet = (send) => send(), onPut = (send) => s
     };
     if (p === URL_PATH) {
       state.asked.push(`${method} ${p}`);
+      if (cache !== 'no-store') state.cached.push(`${method} ${p}`);
       if (method === 'GET') return onGet(send);
       state.bodies.push(body);
       return onPut(send);
@@ -138,6 +139,9 @@ async function page(at, who, fn, { onGet = (send) => send(), onPut = (send) => s
       const got = { private: !!radio('private').props.checked, public: !!radio('public').props.checked, enabled: !radio('private').props.disabled && !radio('public').props.disabled, asks: question() && text(question().children[0]) };
       const want = { private: mode === 'private', public: mode === 'public', enabled, asks };
       assert(show(got) === show(want), `${what}: the control shows ${show(want)}; got ${show(got)}`);
+      const known = Object.values(COPY);
+      const other = lines(control()).filter((l) => !known.includes(l) && !l.startsWith(COPY.failedPrefix) && !l.startsWith(COPY.loadFailedPrefix));
+      assert(other.length === 0, `${what}: the control says nothing but its copy; got ${show(other)}`);
     };
     const choose = async (mode) => { radio(mode).props.onChange({ target: { value: mode, checked: true } }); await env.settle(); };
     const button = (words, inside = control()) => buttons(inside).find((b) => text(b) === words);
@@ -152,6 +156,7 @@ async function page(at, who, fn, { onGet = (send) => send(), onPut = (send) => s
     const answerWith = async (words, inside) => { await start(words, inside); await still(); };
     await fn({ env, state, main, control, notice, radio, has, question, shows, choose, button, start, answerWith, still });
     const failed = (await Promise.all(pressing)).filter(Boolean);
+    assert(state.cached.length === 0, `no answer about the read access may come from a cache; got ${show(state.cached)}`);
     assert(env.errors.length === 0 && failed.length === 0 && state.logged.length === 0, `no error in the page; got ${show([...env.errors.map(String), ...failed.map(String), ...state.logged])}`);
   } finally {
     globalThis.fetch = kept.fetch;
@@ -365,6 +370,42 @@ test('a refused or failed save leaves it as it was and says why; a lost answer i
   }, { onPut: async (send) => { await send(); return lose(); } });
 }));
 
+test('a save whose answer is lost, and the read after it too, shows neither choice until a read goes well', () => brain({ mode: 'private' }, async (at) => {
+  const lose = async () => { throw new TypeError('no network'); };
+  for (const [what, onPut] of [['the answer is lost', async (send) => { await send(); return lose(); }], ['the answer comes', (send) => send()]]) {
+    at.restart();
+    let down = false;
+    await page(at, OWNER, async ({ env, shows, choose, answerWith, has, still }) => {
+      shows('private', {}, 'control: before');
+      await choose('public');
+      down = true;
+      await answerWith(COPY.confirmPublicYes);
+      assert(await at.state() === 'public, owner', `${what}: control: the brain is open`);
+      shows(null, { enabled: false }, `${what}, and nothing can be read`);
+      assert(has(`${COPY.loadFailedPrefix}no network`), `${what}: says so`);
+      assert(!has(COPY.starting), `${what}: and claims nothing about the source`);
+      down = false;
+      env.load('ui/src/utils/readAccessSaved.js').sayReadAccessSaved();
+      await still();
+      shows('public', {}, `${what}, then a read that goes well`);
+      assert(!has(COPY.loadFailedPrefix) && !has(COPY.failedPrefix), `${what}: no failure line is left`);
+      await choose('private');
+      shows('public', { asks: COPY.confirmPrivate }, 'control: a question');
+      down = true;
+      env.load('ui/src/utils/readAccessSaved.js').sayReadAccessSaved();
+      await still();
+      shows(null, { enabled: false }, `${what}, then a read that fails while a question is open`);
+    }, { onPut, onGet: (send) => (down ? lose() : send()) });
+  }
+}));
+
+test('a refusal is a refusal, also when the state is already what was asked for', () => brain({ mode: 'private' }, (at) => page(at, OWNER, async ({ shows, choose, answerWith, has }) => {
+  await choose('public');
+  await answerWith(COPY.confirmPublicYes);
+  shows('public', {}, 'the state in force');
+  assert(has(`${COPY.failedPrefix}no`), 'and the refusal is said');
+}, { onPut: async (send) => { await send(); return reply(500, { success: false, error: 'no' })(); } })));
+
 test('a save the server refuses for its own reason shows its sentence and the state in force', () => brain({ mode: 'private' }, (at) => page(at, OWNER, async ({ shows, choose, answerWith, has }) => {
   fs.writeFileSync(at.settings, '{ broken');
   await choose('public');
@@ -419,6 +460,58 @@ test('an admin sees the state, disabled, and can send nothing', async () => {
   }
 });
 
+/** The component of `file` alone, with `who.user` signed in and a server that answers `mode`; `fn` gets the requests so far. */
+async function alone(file, who, fn, { mode = 'private', stubs = {} } = {}) {
+  const kept = globalThis.fetch;
+  const asked = [];
+  globalThis.fetch = async (url, { method = 'GET' } = {}) => { asked.push(`${method} ${url}`); return reply(200, { success: true, mode, source: 'owner', leftPublicByUpgrade: false })(); };
+  const env = jsxEnv({ stubs: () => ({ 'context/AuthContext': { useAuth: () => who }, ...stubs }) });
+  try {
+    await env.mount(env.h(env.load(file).default, {}));
+    await fn({ env, asked });
+    assert(env.errors.length === 0, `no error; got ${env.errors.map(String)}`);
+  } finally { globalThis.fetch = kept; }
+}
+const CONTROL = 'ui/src/pages/settings/ReadAccessSwitch.jsx';
+const NOTICE = 'ui/src/components/ReadAccessNotice.jsx';
+
+test('an answer to an open question sends nothing once the person is no longer the owner', async () => {
+  const who = { user: { classification: 'owner' } };
+  await alone(CONTROL, who, async ({ env, asked }) => {
+    all(env.tree, (n) => n.type === 'input' && n.props.value === 'public')[0].props.onChange();
+    await env.settle();
+    who.user = { classification: 'admin' };
+    env.load('ui/src/utils/readAccessSaved.js').sayReadAccessSaved(); // it reads, so it draws itself anew
+    await env.settle();
+    const yes = buttons(env.tree).find((b) => text(b) === COPY.confirmPublicYes);
+    assert(yes && text(env.tree).includes(COPY.ownerOnly), 'control: the question is open and the person is an admin');
+    await press(env, yes);
+    assert(!asked.includes(PUT), `nothing is sent; got ${show(asked)}`);
+  });
+});
+
+test('the control and the notice stop listening when they leave the page', async () => {
+  const who = { user: { classification: 'owner' } };
+  await alone(CONTROL, who, async ({ env, asked }) => {
+    const { sayReadAccessSaved } = env.load('ui/src/utils/readAccessSaved.js');
+    sayReadAccessSaved();
+    await env.settle();
+    assert(show(asked) === show([GET, GET]), `control: on the page it reads again; got ${show(asked)}`);
+    await env.mount(env.h('p', {}));
+    sayReadAccessSaved();
+    await env.settle();
+    assert(asked.length === 2, `the control has left and asks nothing; got ${show(asked)}`);
+  });
+  // The notice asks nothing when it hears a save, so what it listens with is counted.
+  const listening = new Set();
+  const stubs = { 'utils/readAccessSaved': { onReadAccessSaved: (fn) => { listening.add(fn); return () => listening.delete(fn); }, sayReadAccessSaved() {} } };
+  await alone(NOTICE, who, async ({ env, asked }) => {
+    assert(listening.size === 1 && show(asked) === show([GET]), `control: on the page it listens; got ${listening.size}, ${show(asked)}`);
+    await env.mount(env.h('p', {}));
+    assert(listening.size === 0 && asked.length === 1, `the notice has left and listens no more; got ${listening.size}, ${show(asked)}`);
+  }, { stubs });
+});
+
 // ── The notice of an upgrade ──────────────────────────────────────────────────────────────────────────────────────────
 
 test('the notice follows a save of either value, and the control follows a save in the notice', () => brain({ mode: 'public', marked: true }, async (at) => {
@@ -437,12 +530,17 @@ test('the notice follows a save of either value, and the control follows a save 
   at.restart();
 
   let refuse = true;
-  await page(at, OWNER, async ({ notice, choose, answerWith }) => {
+  await page(at, OWNER, async ({ env, notice, choose, answerWith, shows, has }) => {
     await choose('private');
     await answerWith(COPY.confirmPrivateYes);
     assert(notice().startsWith(NOTICE_OPEN), 'a refused save leaves the notice');
+    assert(has(`${COPY.failedPrefix}no`), 'and the control says that it failed');
     refuse = false;
+    await answerWith('Make it private', all(env.tree, (n) => n.props && n.props.className === 'bs-read-access-notice')[0]);
+    shows('private', {}, 'saved in the notice');
+    assert(!has(COPY.failedPrefix), 'and the control no longer says that a save failed');
   }, { onPut: (send) => (refuse ? reply(500, { success: false, error: 'no' })() : send()) });
+  at.restart();
 
   await page(at, OWNER, async ({ env, state, notice, choose, answerWith, shows }) => {
     await choose('private');
@@ -499,11 +597,19 @@ test('the docs say where it is, who sees it and who can change it', () => {
   const [read, save] = section.split(`${NL}    put:${NL}`).map((s) => s.replace(/\s+/g, ' '));
   assert(/The owner, admins and direct-local callers/.test(read) && !/an admin gets 403|owner-only/.test(read), 'the read answers admins');
   assert(/an admin gets 403/.test(save), 'the save does not');
-  assert(/Settings → Accounts/.test(read), 'and where the control is');
+  assert(/Settings → Accounts shows it to the owner, who can change it there, and to an admin, who can't\./.test(read), 'and where the control is, and for whom');
+  const refusals = (part) => [...part.matchAll(/'(40[13])': description: (.*?)(?= '\d{3}':| put:|$)/g)].map((m) => `${m[1]} ${m[2].trim()}`);
+  const signIn = '401 Not signed in or, on a private brain, signed in as neither the owner nor an admin';
+  assert(show(refusals(read)) === show([signIn, '403 On a public brain, signed in as neither the owner nor an admin']), `the read's refusals; got ${show(refusals(read))}`);
+  assert(show(refusals(save)) === show([signIn, '403 Signed in as an admin or, on a public brain, as anyone else who is not the owner']), `the save's refusals; got ${show(refusals(save))}`);
   const conf = fs.readFileSync(path.join(ROOT, 'docs/CONFIGURATION.md'), 'utf8');
   const part = conf.slice(conf.indexOf('### Read access'), conf.indexOf('### Where the server keeps its files'));
   assert(part.includes('**Settings → Accounts**') && part.includes(COPY.label), 'the configuration page names the control and its place');
   assert(/An admin sees it and can't change it/.test(part) && /`GET \/api\/read-access` answers the owner, admins and direct-local callers/.test(part), 'and who sees it');
+  // The control's words don't take the place of the warning (ADR 0015, Consequences).
+  assert(part.includes('It does not cover the relay path or the database pages yet'), 'and what the setting does not cover yet');
+  const record = fs.readFileSync(path.join(ROOT, 'engineering-team/decisions/security-auth-exposure/0015-the-owner-opens-and-closes-a-brain-in-settings.md'), 'utf8').replace(/\s+/g, ' ');
+  assert(record.includes('This control reaches `staging` before the relay path and the database pages ask.'), 'the record says which comes first');
 });
 
 async function run() {

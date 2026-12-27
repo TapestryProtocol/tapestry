@@ -66,23 +66,27 @@ export default function ReadAccessSwitch() {
   const chosen = useRef(null);
   const wasAsking = useRef(false);
 
-  /** Reads the server's state and shows it. A read that a later one has overtaken shows nothing. */
+  /**
+   * Reads the server's state and shows it. When it can't be read, neither choice is shown and no question stays open. A read
+   * that a later one has overtaken shows nothing.
+   */
   async function read() {
     const turn = ++lastRead.current;
     const answer = await request();
     if (turn !== lastRead.current) return answer;
     setLoadError(answer.error || null);
-    if (!answer.error) {
-      setAccess(answer);
-      // A question about what is already so has nothing left to ask.
-      setPending((mode) => (mode === answer.mode ? null : mode));
-    }
+    setAccess(answer.error ? null : answer);
+    // A question about what is already so has nothing left to ask.
+    setPending((mode) => (answer.error || mode === answer.mode ? null : mode));
     return answer;
   }
 
   useEffect(() => {
     read();
-    return onReadAccessSaved(read);
+    return onReadAccessSaved(() => {
+      setError(null); // what an earlier save could not do no longer matters
+      read();
+    });
   }, []);
 
   // The question takes the focus when it opens. When it closes, the focus goes back to the choice in force.
@@ -119,7 +123,7 @@ export default function ReadAccessSwitch() {
       const now = await read();
       saved = !answer.refused && now.mode === mode;
     }
-    if (saved) sayReadAccessSaved(); // read() above hears this too, and reads the state again
+    if (saved) sayReadAccessSaved(); // the effect above hears this too, and reads the state again
     else setError(answer.error);
     setPending(null);
     setBusy(false);
