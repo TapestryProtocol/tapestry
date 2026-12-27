@@ -1,6 +1,6 @@
 # Story 1: "Graphical View" on a graph's Picture tab
 
-**Status:** Approved
+**Status:** Done
 **Approved:** The owner, 2026-12-25: "Approved. Proceed."
 **Created:** 2026-12-24
 **Type:** Feature
@@ -107,7 +107,7 @@ apart.
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-graphical-view/0001-the-arrangement-and-the-shared-drawing.md`
 - Test plan: `engineering-team/stories/graph-graphical-view/1-graphical-view-of-a-graph.test-plan.md`
-- Review: `engineering-team/reviews/graph-graphical-view/1-graphical-view-of-a-graph.md`: CHANGES_REQUESTED (2026-12-26)
+- Review: `engineering-team/reviews/graph-graphical-view/1-graphical-view-of-a-graph.md`: `PASS` (2026-12-26, round 2)
 
 ## Deviations
 

@@ -140,5 +140,117 @@ Not applicable: the book has no PRD. The new words and colors are in the ledger 
 2. `tag-detail` sets no time limit on its requests after the first check (`test/tag-detail.test.js:45`), so a slow local stack can hold the whole gate open with one suite left. New OPEN.md row `2026-12-26-stuck-live-suite-holds-gate-open`.
 3. The live suites run whenever the local stack answers at all. When it answers slowly they fail instead of skipping, and from a worktree they test another branch. The second half is already OPEN.md row `2026-09-20-live-tier-fails-on-stale-stack`.
 
-## Verdict
+## Verdict (round 1)
 **CHANGES_REQUESTED**
+
+## Round 2
+
+**Date:** 2026-12-26
+**Diff:** `git diff 533b8ab66..HEAD` (head 339d97d09): the ADR's amendment (2a933e2ec), the tests (ce4cfd008), the implementation (339d97d09). The whole diff is `git diff b25f742f1...HEAD`.
+
+### Quality gates (run by reviewer, not trusted)
+
+- [ ] `npm test`: **FAIL**, 17 of 835 suites, none of them caused by this diff:
+
+  > 20261226T213645Z-38107-ea97 [ggv-review-2] started 2026-12-26T21:36:45.833Z on 339d97d0 — FAIL, exit 1, 15035 passed, 47 failed, 631 skipped, 835/835 suites
+
+  The machine didn't sleep during the run. For its first twenty minutes my own checks ran beside it, at a load of 20 to 30. Nothing outside `ui/` and the Explorer suites loads a changed file, so no server suite can feel the change.
+
+  | Failing suites | Why they don't count |
+  |---|---|
+  | operations/graph/list-misfits-whole-graph, operations/graph/delete-concept-agent-through-cli, operations/all-pages-agent-through-cli | Stopped by their time limits on the loaded machine. All three pass when rerun: `20261226T234458Z-23834-f1fd [ggv-review-2-rerun1]`, PASS, 4/4 suites. |
+  | assistant-taggings-publish | One live test, stopped by its time limit. It passes in that same rerun. |
+  | unified-tag-index, unified-tags-directory, event-less-create-set, site-trust-signals, llms-txt, information-for-agents, relay-scan-bounds | Only live tests fail, against the local stack, which runs the main checkout. With no stack to reach they skip and the rest passes: `20261226T234509Z-23960-4c61 [ggv-review-2-rerun2]`, PASS, 8/8 suites. |
+  | router-stream-limit-on-connect, failure-answers-walk, firmware-install-e2e, firmware-install-e2e-reinstall, firmware-install-e2e-restore | They fail on the code without this diff too, with the same counts (saved runs `base-quick` and `base-seven`). |
+  | mcp-server-http | One of 121 fails: GATE5, "node read failed". It passed on the code without this diff, so I ran it by itself on this head, and it passes. |
+
+- [x] The 102 Explorer suites, run first and by themselves: `20261226T213924Z-38915-e183 [ggv-review-2-explorer]`, **PASS**, 1607 passed, 0 failed, 102/102 suites. The full run agrees.
+- [ ] `npm run test:playwright`: not run. The test plan has no spec for this view. See "In a browser".
+- [x] `bash scripts/harness-lint.sh`: clean, 0 violations, before this review was written. It now asks for `**Status:** Done` in the story, which goes in with this review's commit.
+
+### What became of round 1's findings
+
+My own generators and checker, which share nothing with the test files or the implementing session's scripts.
+
+| Round 1 | Now |
+|---|---|
+| Blocking 1: triangles the wrong way round, lines against their direction for no reason | **Fixed.** With one concept over both A and B, the triangle was wrong in 24 of 24 orders of names and is now wrong in none. The two triangles and the bot team under word are right, in Node and in Chromium. |
+| Blocking 2: cards overlap | **Fixed.** At round 1's six sizes, 12 graphs of each: the old code overlaps in 10 of 72, the new in none. |
+| Non-blocking 1: lines behind a card judged on points | **Fixed.** Every line now takes a way that passes behind the fewest cards, with 3 px to spare. On the saved graph 5 lines pass behind one, where 7 did by the same count. |
+| Non-blocking 2: the order of the lines matters | **Fixed.** 12 shuffles of three graphs change no place and no route. |
+| Non-blocking 3: a line shows its stored type | **Fixed.** Pointing at a line says the key's words, in Chromium too. A concept's and a word's views still say the type. |
+
+**The two guarantees hold.** Over 1,505 graphs I found no line that runs against its direction without closing a loop with lines that follow theirs, and no two overlapping cards. They were tapestries cut from the saved graph, the saved graph with up to 49 concepts added and up to 11 dropped, and made-up graphs. They have up to 159 concepts, several busy ones, separate groups, loops, lines both ways, pairs joined by two or three kinds, long names and deep chains. The same checker finds both faults in the old code. Reading `settle` gives the same answer: a line is left out only when lines already taken lead back to it, each card moves only after everything it must stand beyond, and it only ever moves right or down.
+
+**Triangles.** 520 tapestries cut around the owner's two triangles hold 636 triangles. All have A left of B and every C between and below them. The Cs leave their row only where one stands over another.
+
+### Spec adherence
+
+| The saved graph | Story | Measured |
+|---|---|---|
+| "Subsumes" down and left | 27 of 27 | 27 |
+| "Has as an instance" down and right | 8 of 9, not node type to word | 8, the same exception |
+| "Provides values for" rightward | at least 42 of 48 | 42 |
+| Vertical lines more down than sideways | at least 21 of 36 | 21 |
+| Concepts overlapping | 0 | 0 |
+| Strip at the bottom | 28 | 28 |
+| Pairs of lines crossing | at most 33 | 25 |
+| Lines behind a concept | at most 8 | 5 |
+| Counts | word 61, concept header 91 | 61 and 91 |
+| Time to work out | at most 1 s | 0.23 to 0.29 s in Chromium from the answer to the cards, five openings; 0.2 to 0.5 s in Node; load above 20 |
+
+All 92 concepts stand where round 1 saw them, and 6 of 84 lines run another way.
+
+**In a browser.** Chromium, on the build in `fix/dist2`. Its sources match the head, and in eight openings every card stood where the head's module puts it in Node. One read, only GETs, no page errors. Hiding each kind and drawing the counts' lines move nothing, a drag moves a card and selects nothing, "Put back" restores every place, and Enter selects. I looked at the whole graph, five tapestries and a made-up graph of 40 concepts, one of them in Dark.
+
+- [x] AC-1 to AC-10 met. Nothing round 1 passed has been lost.
+
+### ADR adherence
+
+- [x] The code does what the amended points say, and changes only the files they name.
+- [x] The amendment's table is right. The implementing session's script, run again on the old code, gives 98 of 320, 101 of 108, 12 of 428 and 87 of 120.
+- [ ] Four of its other statements are off (non-blocking 1).
+
+### Tests
+
+- [x] No earlier test was changed or removed: the two test files gain 149 lines and lose none, and the implementation commit touches nothing under `test/`.
+- [x] On the old module L18 to L23 fail and the other 20 pass. On the old canvas U15 fails. The check in U14 guards the other views: it fails if they say anything but the type.
+- [ ] Taking out one part of the fix at a time, the tests catch the loss of the overlap step, the second settling, the sort, the whole-curve count and the strip's new height. They don't catch the loss of point 2's rules (non-blocking 2).
+
+### The other two views
+
+`words.line` is the only change to the shared canvas, and neither the concept's page nor the word's sets it, so their lines still say their type. Their four suites are unedited and pass. I didn't open them in a browser: the stand-in server has no data for them.
+
+### House rules and concept graph
+
+- [x] No handle, no assistant key, no new package or tooling, no concept definition, no firmware reinstall. No secret, debug code or TODO.
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **The amended ADR says four things that aren't so** (`engineering-team/decisions/graph-graphical-view/0001-the-arrangement-and-the-shared-drawing.md`).
+   - **Line 123:** choosing a way round takes lines behind a concept "from 8 to 0 to 2". On the saved graph it is 5, and GGV-L23 allows 5. The trial's "0 to 2", here and in the table on line 65, was counted on points alone, which the sentence before says is no longer the way.
+   - **Line 165:** "The rules of point 2 mend most of them". With settling switched off, 55 of the 120 still have such a line, against 87 before. It is true of the lines: 313 before, 59 after.
+   - **Line 101:** the best attempt is the one "with the fewest lines against their direction, then" the fewest crossings. The code adds weights up (5000, 200 and 400), so 26 crossings outweigh a line. In 3 of 42 groups of made-up graphs, the attempt taken had one or two more lines against than another. On the saved graph it makes no difference.
+   - **Line 176:** "AC-10's second is nearly spent". It takes a quarter of a second to half a second.
+
+   **Asked change:** correct the four.
+2. **`test/graph-graphical-view-lib.test.js:374-404`: no test notices if point 2's two rules are lost.** Without the row's order, or without leaving A to B's family, all 26 tests still pass, because settling puts the directions right afterwards. The picture is worse, though. Without the row's order, the four under graph type and graph pile up in one column in a tapestry of those six with word and concept header. Without the other rule, A stands 125 px above B in L18's own case "B two steps down". **Asked change:** in L18, check that the four stand in one row in that tapestry, and that A stands level with B in that case.
+3. **`src/lib/explorerIntegrationGraph.js:408-409`: a C can leave its row with nothing forcing it.** Take breed and m with c1, c2 and c3, where c2 also has o as an instance and another concept, a, subsumes o. Then c2 stands 125 px below c1 and c3. When a is called z, all three stand in one row. The family built first takes c2, as the ADR says ("the first by the read's name order takes it"), and it was so in round 1. I don't count it against AC-4: the directions hold, the story's own third triangle has Cs that stand with other families, and it happened in none of the 344 rows I cut from the saved graph. **Asked change:** none now. Say so in the ADR's Consequences, or keep a ledger row.
+4. **`src/lib/explorerIntegrationGraph.js:285`: a line can run backward because of a line that isn't shown.** Folded lines that already follow are kept before drawn ones that don't. In 5 of 150 tapestries cut from the saved graph, "word subsumes concept header" runs upward because of the folded "concept header has word as an instance". It is a real loop, so AC-3 allows it, and the ADR says folded lines are taken. But the reader sees no reason for it until the count is selected. **Asked change:** none now. Look at it if the owner asks why.
+5. **`src/lib/explorerIntegrationGraph.js:219`**: a way that clears a card by less than 3 px counts as passing behind it. So two of the saved graph's five lines run 84 and 99 px behind a card while another way just clears it: person to physics manuscript, and project to harness reference file. The limit is 8, so it is within the story.
+
+### Harness friction
+
+1. Time limits of 100 s in the `operations/` suites fail when the machine is loaded, and the record doesn't say it was. This time my own checks were part of the load. Already OPEN.md row `2026-12-04-co-tenant-gate-load-fails-suites`.
+2. A live suite that reaches a slow or near-empty local stack fails instead of skipping. Already OPEN.md row `2026-09-20-live-tier-fails-on-stale-stack`.
+
+Nothing new to file.
+
+## Verdict
+**PASS**
