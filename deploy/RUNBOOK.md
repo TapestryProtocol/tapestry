@@ -248,6 +248,7 @@ After a reboot nothing needs doing: brains restart on their own, and the launche
 | Against real Docker, on a dev machine | `deploy/launcher/test/integration.sh` | `docker build -t tapestry-brains:local .` first |
 | Isolation, on the droplet with two brains up | `deploy/launcher/test/isolation.sh` | as root |
 | What the launcher refuses, on the droplet | `deploy/launcher/test/security.sh tapestry.ninja` | as root |
+| Whether a brain's doors are closed from outside | `deploy/launcher/test/read-access.js` | `node deploy/launcher/test/read-access.js https://<slug>.tapestry.ninja` (add `--expect public` or `--owner` with `BRAIN_SESSION_COOKIE`) |
 
 Also on the droplet: roll with three brains; roll with one broken on purpose (a wrong `NEO4J_PASSWORD` in its `.env`), which
 should stop there, mark it `failed` and leave the rest alone; reboot, after which every brain should answer within five
