@@ -76,7 +76,7 @@ node test/operations/graph/promote-to-concept.test.js
 
 ## Amendment 2: tests for the review's findings (2026-12-27)
 
-**Status:** Proposed; for the owner's approval at the Implementation gate. No test expects less than it did.
+**Status:** Approved (the owner, 2026-12-27: "Approve both amendments and start the second review"). No test expects less than it did.
 
 - **PR27** is new: another call saves an edit to a node that names the old address while the promotion runs, and a second node starts naming it at the same moment. The edit is kept, both nodes follow the address, and the history entry holds the text that was replaced.
 - **PR28** is new: an address right after a line break, a tab or another escape is seen in another node's JSON, in the node's own, and in JSON kept in the LMDB.

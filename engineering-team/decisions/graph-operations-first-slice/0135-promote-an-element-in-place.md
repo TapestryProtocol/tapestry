@@ -121,7 +121,7 @@ We chose **Option A**. It meets AC2 by not touching what must stay, and leaves n
 
 Decision 5's list of text the call can't safely change gains one case: a node of firmware's own that names the old address. A firmware reinstall would write its text again as it was, and with firmware safety on no write may change it. The call is refused `named-by-address`, naming it. No firmware file names an element an owner made, so this is only for one edited by hand.
 
-## Amendment 2 (2026-12-27, proposed at the Implementation gate, after the review's first round)
+## Amendment 2 (2026-12-27, after the review's first round; approved by the owner, "Approve both amendments and start the second review")
 
 - **Decision 7 gains the nodes Decision 5 changes.** They are found, locked in tapestryKey order after the headers, and read again until no new one turns up. An edit another call saves meanwhile is kept. An edit and a promotion that each wait for the other are a deadlock, which Neo4j ends and the write path tries again.
 - **Decision 5 covers the promoted node's own `tapestryOwnSections`,** as it does any other node's.
