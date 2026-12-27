@@ -23,6 +23,8 @@ const { finalizeEvent, generateSecretKey, getPublicKey } = nostrPure;
 const DEFAULT_TIMEOUT_MS = 15000;
 const MAX_TIMEOUT_MS = 2147483647;
 const MAX_BODY_BYTES = 64 * 1024;
+const MAX_MESSAGE_BYTES = 128 * 1024;
+const MAX_KEPT_MESSAGES = 32;
 const MAX_FIELD_LEN = 200;
 const LONGEST_NEXT = 2000;
 const FOREIGN_ORIGIN = 'https://elsewhere.example';
@@ -153,6 +155,27 @@ function sanitizeField(value, cookie, maxLen = MAX_FIELD_LEN) {
   return visible.length > maxLen ? `${visible.slice(0, maxLen)}...` : visible;
 }
 
+/**
+ * The rule for every line this script prints: a report line holds the label the script chose, the path the script
+ * asked, a status number, and fixed words from the script. It holds no text that the brain chose: no address, header,
+ * status text, body or error message. The one exception is a reason word of a relay's refusal, which relayReasonWord
+ * picks from the script's own list. A failed connection is named by Node's own error code. sanitizeField and
+ * redactCookie are second guards behind this rule, not a reason to print more.
+ */
+function formatReportLine(label, state, ok, detail, cookie) {
+  const safeLabel = sanitizeField(label, cookie);
+  const safeState = sanitizeField(state, cookie);
+  const safeDetail = detail ? sanitizeField(detail, cookie) : '';
+  return `${ok ? 'ok' : 'FAIL'}  ${safeLabel}: ${safeState}${safeDetail ? ` (${safeDetail})` : ''}`;
+}
+
+// Names a failed request by Node's error code, never by the error's message.
+function failureWord(err, fallback) {
+  if (err && err.message === 'timeout') return 'timeout';
+  const code = err && err.code;
+  return typeof code === 'string' && /^[A-Z][A-Z0-9_/]{0,79}$/.test(code) ? code : fallback;
+}
+
 function createBodyCollector() {
   const chunks = [];
   let kept = 0;
@@ -194,7 +217,7 @@ function httpRequest(origin, { method = 'GET', path = '/', headers = {}, body = 
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      resolve(result);
+      resolve({ ...result, askedPath: path });
     };
     const reqHeaders = { ...headers };
     if (body !== null && reqHeaders['content-length'] === undefined && reqHeaders['Content-Length'] === undefined) {
@@ -227,7 +250,7 @@ function httpRequest(origin, { method = 'GET', path = '/', headers = {}, body = 
           res.on('close', () => {
             if (!res.complete) done({ ok: false, error: 'response closed early' });
           });
-          res.on('error', (err) => done({ ok: false, error: err.code || err.message || 'response error' }));
+          res.on('error', (err) => done({ ok: false, error: failureWord(err, 'response error') }));
         },
       );
     } catch (err) {
@@ -239,7 +262,7 @@ function httpRequest(origin, { method = 'GET', path = '/', headers = {}, body = 
       done({ ok: false, error: 'unexpected 101 upgrade' });
     });
     req.on('close', () => done({ ok: false, error: 'connection closed' }));
-    req.on('error', (err) => done({ ok: false, error: err.message === 'timeout' ? 'timeout' : (err.code || err.message || 'connection error') }));
+    req.on('error', (err) => done({ ok: false, error: failureWord(err, 'connection error') }));
     if (body !== null) req.write(body);
     req.end();
   });
@@ -303,7 +326,7 @@ function wsRequest(origin, { path = '/', headers = {}, messages = [], expectRepl
       settled = true;
       clearTimeout(timer);
       if (frameTimer) clearTimeout(frameTimer);
-      resolve(result);
+      resolve({ ...result, askedPath: path });
     };
     try {
       req = lib.request({
@@ -330,27 +353,23 @@ function wsRequest(origin, { path = '/', headers = {}, messages = [], expectRepl
       if (!messages.length) {
         try { socket.end(encodeWsCloseFrame()); } catch {}
         setImmediate(() => { try { socket.destroy(); } catch {} });
-        done({ ok: true, status: 101, headers: res.headers, body: '', frames: [], truncated: false, closedEarly: false, timedOut: false });
+        done({ ok: true, status: 101, headers: res.headers, body: '', frames: [], truncated: false, ended: 'accepted' });
         return;
       }
       clearTimeout(timer);
       const frames = [];
       let buf = head && head.length ? Buffer.from(head) : Buffer.alloc(0);
-      let gotTarget = false;
-      const finish = (closedEarly = false, timedOut = false) => {
-        if (timedOut) {
+      // ended says why the wait is over: answered, closed, timeout or too-large.
+      const finish = (ended) => {
+        if (ended === 'timeout') {
           try { socket.destroy(); } catch {}
         } else {
           try { socket.end(encodeWsCloseFrame()); } catch {}
           setImmediate(() => { try { socket.destroy(); } catch {} });
         }
-        done({ ok: true, status: 101, headers: res.headers, body: frames.join('\n'), frames, truncated: false, closedEarly, timedOut });
+        done({ ok: true, status: 101, headers: res.headers, body: frames.join('\n'), frames, truncated: false, ended });
       };
       const drainBuffer = () => {
-        if (buf.length > MAX_BODY_BYTES * 2) {
-          finish(false, false);
-          return;
-        }
         while (buf.length >= 2) {
           const opcode = buf[0] & 0x0f;
           let len = buf[1] & 0x7f;
@@ -364,39 +383,40 @@ function wsRequest(origin, { path = '/', headers = {}, messages = [], expectRepl
             len = Number(buf.readBigUInt64BE(2));
             offset = 10;
           }
+          if (len > MAX_MESSAGE_BYTES) {
+            finish('too-large');
+            return;
+          }
           if (buf.length < offset + len) return;
           const payload = buf.subarray(offset, offset + len);
           buf = buf.subarray(offset + len);
           if (opcode === 0x1) {
             const text = payload.toString('utf8');
-            if (frames.length < 32) frames.push(text);
-            if (isTargetRelayFrame(text, expectReply)) {
-              gotTarget = true;
-              finish(false, false);
-              return;
-            }
-            if (!expectReply && frames.length >= messages.length) {
-              gotTarget = true;
-              finish(false, false);
+            // The message being waited for is always kept, however many others came first.
+            const isTarget = isTargetRelayFrame(text, expectReply);
+            if (isTarget || frames.length < MAX_KEPT_MESSAGES) frames.push(text);
+            if (isTarget || (!expectReply && frames.length >= messages.length)) {
+              finish('answered');
               return;
             }
           } else if (opcode === 0x8) {
-            finish(!gotTarget, false);
+            finish('closed');
             return;
           }
         }
       };
       for (const msg of messages) socket.write(encodeWsTextFrame(JSON.stringify(msg)));
       const remaining = Math.max(1, deadline - Date.now());
-      frameTimer = setTimeout(() => finish(false, true), remaining);
+      frameTimer = setTimeout(() => finish('timeout'), remaining);
       if (buf.length > 0) drainBuffer();
       if (settled) return;
       socket.on('data', (chunk) => {
+        if (settled) return;
         buf = Buffer.concat([buf, chunk]);
         drainBuffer();
       });
-      socket.on('end', () => finish(!gotTarget, false));
-      socket.on('close', () => finish(!gotTarget, false));
+      socket.on('end', () => finish('closed'));
+      socket.on('close', () => finish('closed'));
     });
     req.on('response', (res) => {
       const collector = createBodyCollector();
@@ -415,12 +435,12 @@ function wsRequest(origin, { path = '/', headers = {}, messages = [], expectRepl
       res.on('close', () => {
         if (!res.complete) done({ ok: false, error: 'response closed early' });
       });
-      res.on('error', (err) => done({ ok: false, error: err.code || err.message || 'response error' }));
+      res.on('error', (err) => done({ ok: false, error: failureWord(err, 'response error') }));
     });
     req.on('close', () => {
       if (!activeSocket) done({ ok: false, error: 'connection closed' });
     });
-    req.on('error', (err) => done({ ok: false, error: err.message === 'timeout' ? 'timeout' : (err.code || err.message || 'connection error') }));
+    req.on('error', (err) => done({ ok: false, error: failureWord(err, 'connection error') }));
     req.end();
   });
 }
@@ -474,10 +494,7 @@ function expectedSignInLocation(pathAndQuery) {
   return encoded.length > LONGEST_NEXT ? '/sign-in' : `/sign-in?next=${encoded}`;
 }
 
-function isExactSignInRedirect(res, origin, expectedPathAndQuery) {
-  if (res.status !== 302) return false;
-  if (res.truncated || (res.body && res.body.length > 0)) return false;
-  const loc = res.headers?.location;
+function isSignInAddress(loc, origin, expectedPathAndQuery) {
   if (typeof loc !== 'string' || !loc || loc.startsWith('//')) return false;
   if (!expectedPathAndQuery) return false;
   const expectedRel = expectedSignInLocation(expectedPathAndQuery);
@@ -494,12 +511,32 @@ function isExactSignInRedirect(res, origin, expectedPathAndQuery) {
   return `${target.pathname}${target.search}${target.hash}` === expectedRel;
 }
 
+function isExactSignInRedirect(res, origin, expectedPathAndQuery) {
+  if (res.status !== 302) return false;
+  if (res.truncated || (res.body && res.body.length > 0)) return false;
+  return isSignInAddress(res.headers?.location, origin, expectedPathAndQuery);
+}
+
+// Says in fixed words where a redirect leads. The address itself is the brain's text and is never printed.
+function redirectWords(res, origin) {
+  const loc = res.headers?.location;
+  if (res.status < 300 || res.status >= 400 || !loc) return '';
+  if (isSignInAddress(loc, origin, res.askedPath)) return ' to its sign-in page';
+  if (/^[\\/]{2}/.test(loc)) return ' to another host';
+  try {
+    if (new URL(loc, new URL(res.askedPath || '/', origin)).origin === origin) return ' to another address on this brain';
+  } catch {
+    // an address that can't be read is on no known host
+  }
+  return ' to another host';
+}
+
 function redirectTemplate(loc) {
   if (typeof loc !== 'string') return '';
   return loc.replace(/(\?next=)[^&#]*/, '$1<next>');
 }
 
-function checkRelayReply(frames, closedEarly, timedOut, requireAnswer, opts) {
+function checkRelayReply(frames, ended, requireAnswer, opts) {
   const parsed = [];
   for (const f of (frames || [])) {
     try {
@@ -515,10 +552,10 @@ function checkRelayReply(frames, closedEarly, timedOut, requireAnswer, opts) {
     }
     const closed = parsed.find((m) => m[0] === 'CLOSED' && m[1] === opts.subId);
     if (closed) return { ok: false, detail: `101 CLOSED: ${relayReasonWord(closed[2])}` };
+    if (ended === 'too-large') return { ok: false, detail: '101 answer too large' };
     const notice = parsed.find((m) => m[0] === 'NOTICE');
     if (notice) return { ok: false, detail: `101 NOTICE: ${relayReasonWord(notice[1])}` };
-    if (timedOut) return { ok: false, detail: '101 no answer in time' };
-    return { ok: false, detail: closedEarly ? '101 closed before EOSE/EVENT' : '101 no answer in time' };
+    return { ok: false, detail: ended === 'timeout' ? '101 no answer in time' : '101 closed before EOSE/EVENT' };
   }
   if (requireAnswer === 'relay-write') {
     const okMsg = parsed.find((m) => m[0] === 'OK' && m[1] === opts.eventId);
@@ -529,10 +566,10 @@ function checkRelayReply(frames, closedEarly, timedOut, requireAnswer, opts) {
       }
       return { ok: true, detail: '101 OK' };
     }
+    if (ended === 'too-large') return { ok: false, detail: '101 answer too large' };
     const notice = parsed.find((m) => m[0] === 'NOTICE');
     if (notice) return { ok: false, detail: `101 NOTICE: ${relayReasonWord(notice[1])}` };
-    if (timedOut) return { ok: false, detail: '101 no answer in time' };
-    return { ok: false, detail: closedEarly ? '101 closed before OK' : '101 no answer in time' };
+    return { ok: false, detail: ended === 'timeout' ? '101 no answer in time' : '101 closed before OK' };
   }
   return { ok: true, detail: '101' };
 }
@@ -542,7 +579,7 @@ function classify(kind, res, origin, opts = {}) {
   const cut = res.truncated ? '; body cut at 64 KiB' : '';
   if (kind === 'ws' && res.status === 101) {
     if (opts.requireAnswer) {
-      const r = checkRelayReply(res.frames, res.closedEarly, res.timedOut, opts.requireAnswer, opts);
+      const r = checkRelayReply(res.frames, res.ended, opts.requireAnswer, opts);
       return { state: r.ok ? 'open' : 'unknown', detail: `${r.detail}${cut}` };
     }
     return { state: 'open', detail: `101${cut}` };
@@ -558,16 +595,15 @@ function classify(kind, res, origin, opts = {}) {
   }
   if (kind === 'api') {
     if (res.status === 401 && isClosedAppJson(res.body, res.truncated)) return { state: 'closed', detail: '401 sign-in-required' };
-    const loc = res.status >= 300 && res.status < 400 && res.headers?.location ? ` -> ${res.headers.location}` : '';
-  return { state: 'unknown', detail: `${res.status}${loc}${cut}` };
+    return { state: 'unknown', detail: `${res.status}${redirectWords(res, origin)}${cut}` };
   }
   if (kind === 'page') {
     if (res.status === 401 && isClosedAppJson(res.body, res.truncated)) return { state: 'closed', detail: '401 sign-in-required' };
     if (isExactSignInRedirect(res, origin, opts.expectedPath)) {
-      return { state: 'closed', detail: `${res.status} -> ${res.headers.location}` };
+      return { state: 'closed', detail: `${res.status}${redirectWords(res, origin)}` };
     }
     const nonEmpty = res.status === 302 && res.body && res.body.length > 0 && !res.truncated ? '; non-empty body' : '';
-    return { state: 'unknown', detail: `${res.status}${res.headers?.location ? ` -> ${res.headers.location}` : ''}${nonEmpty}${cut}` };
+    return { state: 'unknown', detail: `${res.status}${redirectWords(res, origin)}${nonEmpty}${cut}` };
   }
   // Door (relay HTTP/WS, database paths, root WS).
   if (res.status === 401) {
@@ -580,8 +616,7 @@ function classify(kind, res, origin, opts = {}) {
     const note = isClosedAppJson(res.body, res.truncated) ? ' (note: body carried sign-in-required)' : '';
     return { state: 'closed', detail: `401${note}` };
   }
-  const loc = res.status >= 300 && res.status < 400 && res.headers?.location ? ` -> ${res.headers.location}` : '';
-  return { state: 'unknown', detail: `${res.status}${loc}${cut}` };
+  return { state: 'unknown', detail: `${res.status}${redirectWords(res, origin)}${cut}` };
 }
 
 function allowsForeignCredentials(res, foreignOrigin) {
@@ -646,14 +681,14 @@ async function runStrangerChecks({ origin, expectMode, timeoutMs, pubkey, secret
     );
     if (samplePageClosed && missing.c.state === 'closed') {
       const sameStatus = missing.res.status === samplePageClosed.status;
-      const sameTemplate = missing.res.status !== 302
+      const sameTemplate = !sameStatus || missing.res.status !== 302
         || redirectTemplate(missing.res.headers.location) === redirectTemplate(samplePageClosed.headers.location);
       if (!sameStatus || !sameTemplate) {
         report(
           'page /no-such-page matches closed page',
           'unknown',
           false,
-          `${missing.res.status} ${missing.res.headers.location || ''} vs ${samplePageClosed.status} ${samplePageClosed.headers.location || ''}`,
+          sameStatus ? 'the redirect address differs' : `the status differs: ${missing.res.status} and ${samplePageClosed.status}`,
         );
       }
     }
@@ -837,10 +872,7 @@ async function main() {
   let failed = false;
   const report = (label, state, ok, detail = '') => {
     if (!ok) failed = true;
-    const safeLabel = sanitizeField(label, cookie);
-    const safeState = sanitizeField(state, cookie);
-    const safeDetail = detail ? sanitizeField(detail, cookie) : '';
-    console.log(`${ok ? 'ok' : 'FAIL'}  ${safeLabel}: ${safeState}${safeDetail ? ` (${safeDetail})` : ''}`);
+    console.log(formatReportLine(label, state, ok, detail, cookie));
   };
 
   await runAlwaysOpenChecks({ origin, timeoutMs, report });
@@ -863,6 +895,9 @@ module.exports = {
   relayReasonWord,
   redactCookie,
   sanitizeField,
+  formatReportLine,
+  failureWord,
+  redirectWords,
   isLoopbackHost,
   isClosedAppJson,
   isOwnerRouteRefusal,

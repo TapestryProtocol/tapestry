@@ -14,7 +14,11 @@ const {
   relayReasonWord,
   redactCookie,
   sanitizeField,
+  formatReportLine,
+  failureWord,
+  redirectWords,
   isLoopbackHost,
+  isOwnerRouteRefusal,
 } = require('./read-access');
 
 const SCRIPT = path.join(__dirname, 'read-access.js');
@@ -25,18 +29,27 @@ function acceptKey(clientKey) {
   return crypto.createHash('sha1').update(clientKey + WS_GUID).digest('base64');
 }
 
-function sendWsText(socket, text) {
+function wsTextFrame(text) {
   const payload = Buffer.from(text, 'utf8');
   let header;
   if (payload.length < 126) {
     header = Buffer.from([0x81, payload.length]);
-  } else {
+  } else if (payload.length < 65536) {
     header = Buffer.alloc(4);
     header[0] = 0x81;
     header[1] = 126;
     header.writeUInt16BE(payload.length, 2);
+  } else {
+    header = Buffer.alloc(10);
+    header[0] = 0x81;
+    header[1] = 127;
+    header.writeBigUInt64BE(BigInt(payload.length), 2);
   }
-  socket.write(Buffer.concat([header, payload]));
+  return Buffer.concat([header, payload]);
+}
+
+function sendWsText(socket, text) {
+  socket.write(wsTextFrame(text));
 }
 
 function sendWsClose(socket) {
@@ -64,20 +77,26 @@ function createStandInBrain(opts = {}) {
     missingPageLocation = null,
     missingPageStatus = null,
     missingPageValid401 = false,
+    missingPageAbsolute = false,
     pageRedirectStatus = 302,
     corsCredsPath = null,
     crossSiteStatus = null,
     crossSiteOwnerStatus = null,
     doorAppBody401Path = null,
     wwwAuth401Path = null,
+    wwwAuth401Value = 'Basic realm="Neo4j"',
     queryResult = { success: true, data: [{ ok: 1 }], cypherResults: 'ok\n1\n' },
     wsReplyMode = 'normal',
+    wsHandshakeDelayMs = 0,
+    echo = null,
     controlPanelRedirect = true,
   } = opts;
 
   const requests = [];
   const storedEvents = [];
   const receivedWsMessages = [];
+  const relayHeldMs = [];
+  let echoed = 0;
   const openSockets = new Set();
   const timers = new Set();
 
@@ -163,6 +182,35 @@ function createStandInBrain(opts = {}) {
   function sendJson(res, status, obj, extraHeaders = {}) {
     res.writeHead(status, { 'content-type': 'application/json', ...extraHeaders });
     res.end(JSON.stringify(obj));
+  }
+
+  // Answers with a text of the test's choice in every place an answer has: status text, headers, address and body.
+  function echoAnswer(text, urlPath) {
+    const isApi = urlPath.startsWith('/api/');
+    if (echo.place === 'broken') return `HTTP/1.1 ${text}\r\n${text}\r\n\r\n`;
+    const body = JSON.stringify({ success: false, code: text, error: text, [text]: text });
+    const status = echo.place === 'redirect' ? 302 : 401;
+    const location = echo.place === 'redirect'
+      ? `Location: ${isApi ? 'https://elsewhere.example/' : '/login?s='}${text}\r\n`
+      : '';
+    return `HTTP/1.1 ${status} ${text}\r\n${location}X-Echo: ${text}\r\nSet-Cookie: ${text}\r\n`
+      + `Access-Control-Allow-Origin: ${text}\r\nWWW-Authenticate: ${text}\r\nContent-Type: application/json\r\n`
+      + `Content-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`;
+  }
+
+  function echoOverRelay(socket, text) {
+    echoed++;
+    socket.write(`HTTP/1.1 101 ${text}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nX-Echo: ${text}\r\n\r\n`);
+    socket.once('data', () => {
+      if (echo.place === 'redirect') {
+        for (const sub of ['ra-read', 'ra-search', 'ra-owner-read', 'ra-own-read']) {
+          sendWsText(socket, JSON.stringify(['CLOSED', sub, `${text}: ${text}`]));
+        }
+      }
+      sendWsText(socket, JSON.stringify(['NOTICE', `error: ${text}`]));
+      const reason = Buffer.from(text).subarray(0, 100);
+      socket.end(Buffer.concat([Buffer.from([0x88, reason.length + 2, 0x03, 0xe8]), reason]));
+    });
   }
 
   const server = http.createServer((req, res) => {
@@ -263,6 +311,12 @@ function createStandInBrain(opts = {}) {
       else sendJson(res, readyStatus, { ready: false });
       return;
     }
+    const echoText = echo && echo.text(req);
+    if (echoText) {
+      echoed++;
+      req.socket.end(echoAnswer(echoText, u.pathname));
+      return;
+    }
     if (u.pathname === '/api/auth/status') {
       sendJson(res, 200, { authenticated: isOwnerAllowed(req) });
       return;
@@ -332,7 +386,7 @@ function createStandInBrain(opts = {}) {
     }
 
     if (wwwAuth401Path && u.pathname === wwwAuth401Path) {
-      res.writeHead(401, { 'content-type': 'text/plain', 'www-authenticate': 'Basic realm="Neo4j"', ...extraHeaders });
+      res.writeHead(401, { 'content-type': 'text/plain', 'www-authenticate': wwwAuth401Value, ...extraHeaders });
       res.end('Unauthorized');
       return;
     }
@@ -360,7 +414,7 @@ function createStandInBrain(opts = {}) {
       const nextVal = encodeURIComponent(`${u.pathname}${u.search}`);
       const loc = u.pathname === '/no-such-page' && missingPageLocation
         ? missingPageLocation
-        : `${signInLocation}?next=${nextVal}`;
+        : `${u.pathname === '/no-such-page' && missingPageAbsolute ? `http://${req.headers.host}` : ''}${signInLocation}?next=${nextVal}`;
       const st = u.pathname === '/no-such-page' && missingPageStatus
         ? missingPageStatus
         : pageRedirectStatus;
@@ -372,8 +426,27 @@ function createStandInBrain(opts = {}) {
   });
 
   server.on('upgrade', (req, socket) => {
+    if (wsHandshakeDelayMs === 0) {
+      acceptUpgrade(req, socket);
+      return;
+    }
+    const t = trackTimer(setTimeout(() => {
+      timers.delete(t);
+      acceptUpgrade(req, socket);
+    }, wsHandshakeDelayMs));
+  });
+  // Runs first, so the time a relay connection is held includes the wait for the handshake.
+  server.prependListener('upgrade', (req, socket) => {
+    const started = Date.now();
     openSockets.add(socket);
-    socket.on('close', () => openSockets.delete(socket));
+    socket.on('error', () => {});
+    socket.on('close', () => {
+      openSockets.delete(socket);
+      if (req.url === '/relay') relayHeldMs.push(Date.now() - started);
+    });
+  });
+
+  function acceptUpgrade(req, socket) {
     const u = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
     requests.push({ kind: 'ws', method: req.method, path: u.pathname, search: u.search, headers: { ...req.headers } });
 
@@ -390,6 +463,17 @@ function createStandInBrain(opts = {}) {
       }
     }
 
+    const echoText = echo && echo.text(req);
+    if (echoText) {
+      if (u.pathname === '/relay' && echo.place !== 'broken') {
+        echoOverRelay(socket, echoText);
+      } else {
+        echoed++;
+        socket.end(echoAnswer(echoText, u.pathname));
+      }
+      return;
+    }
+
     const door = doorNameFor('GET', u.pathname, true);
     const hasOwnerCookie = (req.headers.cookie || '').includes(ownerCookie);
     if (crossSiteOwnerStatus && crossSiteOwnerStatus.wsOnly && u.pathname === crossSiteOwnerStatus.path && isCrossSiteRequest(req) && hasOwnerCookie) {
@@ -403,7 +487,7 @@ function createStandInBrain(opts = {}) {
         ? `Access-Control-Allow-Origin: ${req.headers.origin}\r\nAccess-Control-Allow-Credentials: true\r\n`
         : '';
       if (wwwAuth401Path && u.pathname === wwwAuth401Path) {
-        socket.end(`HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm="Neo4j"\r\n${extra}Content-Length: 12\r\nConnection: close\r\n\r\nUnauthorized`);
+        socket.end(`HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: ${wwwAuth401Value}\r\n${extra}Content-Length: 12\r\nConnection: close\r\n\r\nUnauthorized`);
         return;
       }
       socket.end(`HTTP/1.1 401 Unauthorized\r\n${extra}Content-Length: 12\r\nConnection: close\r\n\r\nUnauthorized`);
@@ -411,9 +495,26 @@ function createStandInBrain(opts = {}) {
     }
 
     const key = req.headers['sec-websocket-key'];
-    socket.write(
-      `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${acceptKey(key)}\r\n\r\n`,
-    );
+    const handshake = `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${acceptKey(key)}\r\n\r\n`;
+    if (wsReplyMode === 'with-101') {
+      // The answers travel in the same write as the 101, and nothing follows.
+      socket.write(Buffer.concat([
+        Buffer.from(handshake),
+        wsTextFrame(JSON.stringify(['EOSE', 'ra-read'])),
+        wsTextFrame(JSON.stringify(['EOSE', 'ra-search'])),
+      ]));
+      socket.resume();
+      return;
+    }
+    socket.write(handshake);
+    if (wsReplyMode === 'flood') {
+      const t = trackTimer(setInterval(() => {
+        if (!socket.destroyed) sendWsText(socket, JSON.stringify(['EVENT', 'different-sub-id', { content: 'x' }]));
+      }, 20));
+      socket.on('close', () => { clearInterval(t); timers.delete(t); });
+      socket.resume();
+      return;
+    }
 
     const isOwnOriginReq = req.headers.origin && req.headers['sec-fetch-site'] === 'same-origin';
     const effectiveWsMode = (ownOriginWsReplyMode && isOwnOriginReq) ? ownOriginWsReplyMode : wsReplyMode;
@@ -456,6 +557,21 @@ function createStandInBrain(opts = {}) {
           try { msg = JSON.parse(payload.toString('utf8')); } catch { continue; }
           receivedWsMessages.push({ path: u.pathname, msg });
           if (effectiveWsMode === 'silent') continue;
+          if (effectiveWsMode === 'others-first') {
+            for (let i = 0; i < 40; i++) {
+              sendWsText(socket, JSON.stringify(msg[0] === 'REQ'
+                ? ['EVENT', 'different-sub-id', { content: String(i) }]
+                : ['OK', 'f'.repeat(64), true, '']));
+            }
+          }
+          if (effectiveWsMode === 'message-over-cap') {
+            sendWsText(socket, JSON.stringify(['EVENT', msg[1], { content: 'x'.repeat(200 * 1024) }]));
+            continue;
+          }
+          if (effectiveWsMode === 'message-under-cap' && msg[0] === 'REQ') {
+            sendWsText(socket, JSON.stringify(['EVENT', msg[1], { content: 'x'.repeat(100 * 1024) }]));
+            continue;
+          }
           if (effectiveWsMode === 'notice-auth') {
             sendWsText(socket, JSON.stringify(['NOTICE', 'auth-required: sign in']));
             continue;
@@ -519,10 +635,12 @@ function createStandInBrain(opts = {}) {
         }
       }
     });
-  });
+  }
 
   return {
     requests,
+    relayHeldMs,
+    echoedCount: () => echoed,
     storedEvents,
     receivedWsMessages,
     async start() {
@@ -792,6 +910,7 @@ test('closed for a page requires exact 302 to /sign-in?next=<encoded> or 401 wit
     ['missing page wrong path', { missingPageLocation: '/sign-in.html?next=%2Fno-such-page' }],
     ['missing page wrong status', { missingPageStatus: 401 }],
     ['missing page valid 401 vs 302 pages', { missingPageValid401: true }],
+    ['missing page absolute address', { missingPageAbsolute: true }],
   ]) {
     const brain = createStandInBrain({ mode: 'private', ...opts });
     const base = await brain.start();
@@ -800,7 +919,19 @@ test('closed for a page requires exact 302 to /sign-in?next=<encoded> or 401 wit
       assert.equal(r.code, 1, `${label}: ${r.out}`);
       assert.match(r.out, /read access: FAIL\s*$/, `${label}: ${r.out}`);
       if (label === 'missing page valid 401 vs 302 pages') {
-        assert.match(r.out, /FAIL {2}page \/no-such-page matches closed page/);
+        assert.match(r.out, /FAIL {2}page \/no-such-page matches closed page: unknown \(the status differs: 401 and 302\)/);
+      }
+      if (label === 'missing page absolute address') {
+        assert.match(r.out, /FAIL {2}page \/no-such-page matches closed page: unknown \(the redirect address differs\)/);
+      }
+      if (['other host', 'scheme-relative', 'wrong scheme', 'wrong port'].includes(label)) {
+        assert.match(r.out, /page \/explorer: unknown \(302 to another host\)/, `${label}: ${r.out}`);
+      }
+      if (['missing next', 'wrong next', 'extra param'].includes(label)) {
+        assert.match(r.out, /page \/explorer: unknown \(302 to another address on this brain\)/, `${label}: ${r.out}`);
+      }
+      if (label === '302 with body') {
+        assert.match(r.out, /page \/explorer: unknown \(302 to its sign-in page; non-empty body\)/, r.out);
       }
     } finally {
       await brain.close();
@@ -827,6 +958,19 @@ test('a door 401 with WWW-Authenticate is unknown and a sign-in-required body at
     assert.match(r.out, /database WS \/bolt: unknown \(401 with WWW-Authenticate/);
   } finally {
     await wwwAuthWs.close();
+  }
+
+  // The header alone decides, also when it is empty.
+  for (const [door, line] of [['/neo4j/', 'database /neo4j/'], ['/bolt', 'database WS /bolt']]) {
+    const empty = createStandInBrain({ mode: 'private', wwwAuth401Path: door, wwwAuth401Value: '' });
+    const baseEmpty = await empty.start();
+    try {
+      const r = await runScript([baseEmpty, '--timeout', '500']);
+      assert.equal(r.code, 1, r.out);
+      assert.ok(r.out.includes(`FAIL  ${line}: unknown (401 with WWW-Authenticate`), r.out);
+    } finally {
+      await empty.close();
+    }
   }
 
   const appBody = createStandInBrain({ mode: 'private', doorAppBody401Path: '/neo4j/' });
@@ -1231,6 +1375,8 @@ test('the session is in no output, also after an error, and redactCookie hides f
   assert.equal(redactCookie(`hdr ${OWNER_COOKIE}`, OWNER_COOKIE), 'hdr [redacted]');
   assert.equal(redactCookie('tok secret-owner-cookie-value-99999', OWNER_COOKIE), 'tok [redacted]');
   assert.equal(redactCookie('keep spaces', '   '), 'keep spaces');
+  assert.equal(redactCookie('a s:made/up+value b', 'sid=s%3Amade%2Fup%2Bvalue'), 'a [redacted] b');
+  assert.equal(redactCookie('a sid=s:made/up+value b', 'sid=s%3Amade%2Fup%2Bvalue'), 'a [redacted] b');
 
   // Redaction runs before length cap and control chars become visible marks.
   const longWithCookie = `${'p'.repeat(190)}${OWNER_COOKIE}\nread access: PASS\x1b[8m`;
@@ -1257,7 +1403,7 @@ test('the session is in no output, also after an error, and redactCookie hides f
     assert.equal(r.code, 1, r.out);
     assert.ok(!r.out.includes(OWNER_COOKIE), `cookie leaked in report line: ${r.out}`);
     assert.ok(!r.out.includes('secret-owner-cookie-value-99999'), `cookie value leaked in report line: ${r.out}`);
-    assert.match(r.out, /FAIL {2}owner page \/: unknown \(302 -> \/bad\/\[redacted\]\)/, `expected [redacted] on report line: ${r.out}`);
+    assert.match(r.out, /FAIL {2}owner page \/: unknown \(302 to another address on this brain\)/, r.out);
   } finally {
     await echoLoc.close();
   }
@@ -1337,6 +1483,199 @@ test('no relay free text or control character is printed into report lines', asy
     assert.ok(!r.out.includes('secret-relay-detail'), r.out);
   } finally {
     await okSec.close();
+  }
+});
+
+// Every text a report line may carry after its state.
+const REASON = '(?:auth-required|restricted|blocked|invalid|error|rate-limited|duplicate|pow|refused)';
+const DETAIL = new RegExp(`^(?:${[
+  '\\d{3}(?: to (?:its sign-in page|another address on this brain|another host))?(?:; non-empty body)?',
+  '\\d{3} (?:ok=1|without ok=1 result|empty body|sign-in-required|owner-route-refusal)',
+  '401 with WWW-Authenticate \\(service asked for its own credentials\\)',
+  '401 \\(note: body carried sign-in-required\\)',
+  '101 (?:answered|OK|answer too large|no answer in time|closed before EOSE/EVENT|closed before OK)',
+  `101 (?:CLOSED|NOTICE|OK): ${REASON}`,
+  'timeout|connection closed|connection error|response aborted|response closed early|response error|unexpected 101 upgrade',
+  '[A-Z][A-Z0-9_/]+',
+].join('|')})(?:; body cut at 64 KiB)?(?:; allows credentials!)?$`);
+
+test('a report line holds only the script\'s own words, whatever text the brain puts in its answers', async () => {
+  const marker = 'chosen-by-the-brain';
+  for (const mode of ['private', 'public']) {
+    for (const place of ['redirect', 'error', 'broken']) {
+      const brain = createStandInBrain({ mode, echo: { place, text: () => marker } });
+      const base = await brain.start();
+      try {
+        const r = await runScript([base, '--owner', '--expect', mode, '--timeout', '500'], { BRAIN_SESSION_COOKIE: OWNER_COOKIE });
+        assert.equal(r.code, 1, `${mode} ${place}: ${r.out}`);
+        assert.ok(!r.out.includes(marker), `${mode} ${place}: ${r.out}`);
+        assert.equal(r.stderr, '');
+        const lines = r.stdout.trimEnd().split('\n');
+        assert.equal(lines.pop(), 'read access: FAIL');
+        assert.ok(lines.length > 25, `${mode} ${place}: ${r.out}`);
+        for (const line of lines) {
+          const m = /^(?:ok|FAIL) {2}.+: (?:closed|open|unknown)(?: \((.*)\))?$/.exec(line);
+          assert.ok(m && DETAIL.test(m[1]), `${mode} ${place}: a line outside the script's own words: ${line}`);
+        }
+      } finally {
+        await brain.close();
+      }
+    }
+  }
+
+  const origin = 'http://brain.example:8080';
+  const to = (location, status = 302) => redirectWords({ status, headers: { location }, askedPath: '/explorer' }, origin);
+  assert.equal(to('/sign-in?next=%2Fexplorer'), ' to its sign-in page');
+  assert.equal(to(`${origin}/sign-in?next=%2Fexplorer`), ' to its sign-in page');
+  assert.equal(to('/sign-in?next=%2Fother'), ' to another address on this brain');
+  assert.equal(to('login'), ' to another address on this brain');
+  assert.equal(to(`${origin}/login`), ' to another address on this brain');
+  for (const other of ['//brain.example:8080/login', '/\\elsewhere.example/', 'http://brain.example/login', 'https://brain.example:8080/login', 'data:text/plain,x', 'http://[']) {
+    assert.equal(to(other), ' to another host', other);
+  }
+  assert.equal(to('/login', 404), '');
+
+  // A failed connection is named by Node's code, never by a message.
+  assert.equal(failureWord(Object.assign(new Error(marker), { code: 'ECONNRESET' }), 'connection error'), 'ECONNRESET');
+  assert.equal(failureWord(new Error(marker), 'connection error'), 'connection error');
+  assert.equal(failureWord(Object.assign(new Error('x'), { code: marker }), 'connection error'), 'connection error');
+});
+
+test('a report line escapes control characters and hides the session in each of its fields', () => {
+  const raw = `a\tb\nc\x1bd\x85e\x9bf ${OWNER_COOKIE}`;
+  const safe = 'a\\x09b\\x0ac\\x1bd\\x85e\\x9bf [redacted]';
+  assert.equal(formatReportLine(raw, 'open', true, '200', OWNER_COOKIE), `ok  ${safe}: open (200)`);
+  assert.equal(formatReportLine('page /', raw, false, '200', OWNER_COOKIE), `FAIL  page /: ${safe} (200)`);
+  assert.equal(formatReportLine('page /', 'open', true, raw, OWNER_COOKIE), `ok  page /: open (${safe})`);
+  assert.equal(formatReportLine('page /', 'open', true, 'x'.repeat(5000), ''), `ok  page /: open (${'x'.repeat(200)}...)`);
+});
+
+test('a brain that echoes the session in any form and any place gets none of it printed', async () => {
+  const value = 's%3Asid-made-up-0001112223.sigMadeUp%2BabcDEF%2F99ghiJKL';
+  const cookie = `connect.sid=${value}`;
+  const decoded = decodeURIComponent(value);
+  const forms = {
+    'as sent': cookie,
+    decoded,
+    'encoded once more': encodeURIComponent(value),
+    'lower-case hex': value.replace(/%[0-9A-F]{2}/g, (h) => h.toLowerCase()),
+    base64: Buffer.from(value).toString('base64'),
+    'session id alone': 'sid-made-up-0001112223',
+    'first half': value.slice(0, value.length / 2),
+  };
+  const pieces = new Set();
+  for (const text of [value, ...Object.values(forms)]) {
+    for (let i = 0; i + 12 <= text.length; i++) pieces.add(text.slice(i, i + 12));
+  }
+  for (const mode of ['private', 'public']) {
+    for (const place of ['redirect', 'error', 'broken']) {
+      for (const [name, text] of Object.entries(forms)) {
+        const what = `${mode}, ${place}, ${name}`;
+        const brain = createStandInBrain({
+          mode,
+          ownerCookie: cookie,
+          echo: { place, text: (req) => (req.headers.cookie === cookie ? text : null) },
+        });
+        const base = await brain.start();
+        try {
+          const r = await runScript([base, '--owner', '--expect', mode, '--timeout', '500'], { BRAIN_SESSION_COOKIE: cookie });
+          assert.equal(r.code, 1, `${what}: ${r.out}`);
+          assert.ok(brain.echoedCount() >= 14, `${what}: the stand-in must have echoed the session`);
+          for (const piece of pieces) {
+            assert.ok(!r.stdout.includes(piece) && !r.stderr.includes(piece), `${what}: printed ${piece}: ${r.out}`);
+          }
+        } finally {
+          await brain.close();
+        }
+      }
+    }
+  }
+});
+
+test('a relay answer that comes after many others or with the 101 counts, and one over the size cap is named so', async () => {
+  for (const wsReplyMode of ['others-first', 'message-under-cap']) {
+    const brain = createStandInBrain({ mode: 'public', wsReplyMode });
+    const base = await brain.start();
+    try {
+      const r = await runScript([base, '--expect', 'public', '--timeout', '2000']);
+      assert.equal(r.code, 0, `${wsReplyMode}: ${r.out}`);
+      assert.match(r.out, /ok {2}relay WS read \/relay: open \(101 answered\)/);
+      assert.match(r.out, /ok {2}relay WS write \(ephemeral\) \/relay: open \(101 OK\)/);
+    } finally {
+      await brain.close();
+    }
+  }
+
+  const large = createStandInBrain({ mode: 'public', wsReplyMode: 'message-over-cap' });
+  const baseLarge = await large.start();
+  try {
+    const r = await runScript([baseLarge, '--expect', 'public', '--timeout', '2000']);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /FAIL {2}relay WS read \/relay: unknown \(101 answer too large\)/);
+    assert.match(r.out, /FAIL {2}relay WS write \(ephemeral\) \/relay: unknown \(101 answer too large\)/);
+    assert.doesNotMatch(r.out, /in time/);
+  } finally {
+    await large.close();
+  }
+
+  const early = createStandInBrain({ mode: 'public', wsReplyMode: 'with-101' });
+  const baseEarly = await early.start();
+  try {
+    const r = await runScript([baseEarly, '--expect', 'public', '--timeout', '500']);
+    assert.match(r.out, /ok {2}relay WS read \/relay: open \(101 answered\)/, r.out);
+    assert.match(r.out, /ok {2}relay WS search \/relay: open \(101 answered\)/, r.out);
+  } finally {
+    await early.close();
+  }
+});
+
+test('a relay that never stops sending is left at the time limit, which does not start again after the handshake', async () => {
+  for (const wsHandshakeDelayMs of [0, 700]) {
+    const brain = createStandInBrain({ mode: 'public', wsReplyMode: 'flood', wsHandshakeDelayMs });
+    const base = await brain.start();
+    try {
+      const r = await runScript([base, '--expect', 'public', '--timeout', '1000']);
+      assert.equal(r.code, 1, r.out);
+      assert.match(r.out, /FAIL {2}relay WS read \/relay: unknown \(101 no answer in time\)/);
+      assert.match(r.out, /FAIL {2}relay WS write \(ephemeral\) \/relay: unknown \(101 no answer in time\)/);
+      // The stand-in may see the last connection close a moment after the script has ended.
+      for (let i = 0; i < 50 && brain.relayHeldMs.length < 3; i++) await new Promise((done) => setTimeout(done, 20));
+      assert.equal(brain.relayHeldMs.length, 3, r.out);
+      for (const ms of brain.relayHeldMs) {
+        assert.ok(ms > 800 && ms < 1500, `handshake after ${wsHandshakeDelayMs}ms: held ${ms}ms with a limit of 1000ms`);
+      }
+    } finally {
+      await brain.close();
+    }
+  }
+});
+
+test('in public mode the owner\'s refusal is the app\'s exact answer and nothing near it', async () => {
+  const error = 'Sign in as the owner or an admin to do this.';
+  const refusal = (body, headers = {}) => isOwnerRouteRefusal({ ok: true, status: 401, headers, body: JSON.stringify(body), truncated: false });
+  assert.equal(refusal({ success: false, error }), true);
+  assert.equal(refusal({ success: false, code: 'sign-in-required', error }), true);
+  const near = [
+    ['extra key', { success: false, error, extra: 1 }],
+    ['empty error', { success: false, error: '' }],
+    ['error that is no text', { success: false, error: ['Sign in'] }],
+    ['another error', { success: false, error: 'something else' }],
+    ['empty error with the code', { success: false, code: 'sign-in-required', error: '' }],
+    ['error that is no text with the code', { success: false, code: 'sign-in-required', error: 5 }],
+    ['WWW-Authenticate', { success: false, error }, { 'www-authenticate': 'Basic' }],
+    ['empty WWW-Authenticate', { success: false, error }, { 'www-authenticate': '' }],
+  ];
+  for (const [label, body, headers] of near) {
+    assert.equal(refusal(body, headers), false, label);
+    const brain = createStandInBrain({ mode: 'public', crossSiteOwnerStatus: { path: '/api/read-access', status: 401, body, headers } });
+    const base = await brain.start();
+    try {
+      const r = await runScript([base, '--owner', '--expect', 'public', '--timeout', '500'], { BRAIN_SESSION_COOKIE: OWNER_COOKIE });
+      assert.equal(r.code, 1, `${label}: ${r.out}`);
+      assert.match(r.out, /FAIL {2}owner refused api \/api\/read-access \(foreign Origin alone\): unknown \(401\)/, `${label}: ${r.out}`);
+    } finally {
+      await brain.close();
+    }
   }
 });
 
