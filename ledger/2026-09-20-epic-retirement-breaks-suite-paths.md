@@ -64,3 +64,5 @@ before moving folders. (a) is durable and (b) is free; they are not exclusive.
 **Recurred 2026-12-22 (book `word-property-nodes`, audit § 5 and § 7 F3).** The epic is flipped Done and its folders stay outside `done/`. The headers of its two suites and of `test/helpers/wordPropertyFixtures.js` cite its story, ADR or test-plan paths (none as a constant).
 
 **Recurred 2026-12-22 (book `concept-sets-workspace`, audit § 5 and § 7 F6).** The epic is flipped Done and its folders stay outside `done/`. 22 test files cite its story, ADR or test-plan paths (none as a constant), and so do 14 of the ledger's files before this close and two under `docs/`.
+
+**Recurred 2026-12-26 (book `node-reduction-verdict`, audit § 5 and § 7 F2).** The epic is flipped Done and its folders stay outside `done/`. The headers of eleven test files cite its story, ADR or test-plan paths (none as a constant), and so do two open ledger rows and `docs/TAPESTRY_LMDB_PROTOCOL_DESIGN_HANDOFF.md`.

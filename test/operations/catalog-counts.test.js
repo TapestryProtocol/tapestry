@@ -128,6 +128,8 @@ const GUARDED = [
   // Story graph-health-overview #2 (ADR graph-health-overview/0002 Decisions 1 and 4): NS10 and CV7, their own suites.
   ['NS10', 'Graph reads', ['list-node-status']],
   ['CV7', 'Graph reads', ['check-validation']],
+  // Story graph-node-reduction #1 (ADR graph-node-reduction/0001 Decision 2): its own suite, RS9.
+  ['RS9', 'Graph reads', ['check-reduction-states']],
   // Story node-reduction-verdict #3 (ADR node-reduction-verdict/0003 Decision 1): describe-atoms' suite, DA18.
   ['DA18', 'Graph reads', ['describe-atoms']],
 ];

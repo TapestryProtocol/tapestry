@@ -535,7 +535,7 @@ t('S1 (AC-5): relationships.js\'s import surface is exactly neo4j-driver + lib/r
   const re = /require\(\s*['"]([^'"]+)['"]\s*\)/g;
   let m;
   while ((m = re.exec(src)) !== null) specifiers.push(m[1]);
-  const expected = ['../../lib/neo4j-driver', '../../lib/routeFirmware', '../../middleware/auth'];
+  const expected = ['../../lib/neo4j-driver', '../../lib/routeFirmware', '../../lib/routeFirmwareLock', '../../middleware/auth'];
   assert(JSON.stringify(specifiers.slice().sort()) === JSON.stringify(expected),
     `relationships.js must require EXACTLY ${JSON.stringify(expected)} — the import boundary IS the ` +
     `no-strfry guarantee (ADR Option A); got ${JSON.stringify(specifiers.sort())}.`);

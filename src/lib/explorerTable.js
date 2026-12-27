@@ -22,6 +22,9 @@
  * the view a `which`, the first of its values keeping every row. `keeps(row, choice)` lets a row fit more than one choice.
  * A spec with none of them reads, writes and arranges its view as before.
  *
+ * The table of Node Reduction (ADR graph-node-reduction/0001 Decision 6) adds `also`, a third filter that works as `which` does,
+ * with a part `also` of the view and the address. A spec without it reads, writes and arranges its view as before.
+ *
  * Pure CJS, zero requires. Imported by the browser through the `@tapestry/explorerTable` alias in ui/vite.config.js.
  */
 
@@ -49,7 +52,7 @@ function readTypes(params) {
 
 // The view an address names. A part it cannot read opens at its default: no filter, the first choice, the first sort,
 // A to Z, page 1, the opening types, and no label. `params` is a URLSearchParams; `spec` is
-// { choices, sorts, typeOf?, labels?, which?, sizes? }.
+// { choices, sorts, typeOf?, labels?, which?, also?, sizes? }.
 function readView(params, spec) {
   const get = (k) => {
     const v = params.get(k);
@@ -66,6 +69,7 @@ function readView(params, spec) {
     page: PAGE.test(page) ? Number(page) : 1,
   };
   if (spec.which) view.which = spec.which.values.includes(get('which')) ? get('which') : spec.which.values[0];
+  if (spec.also) view.also = spec.also.values.includes(get('also')) ? get('also') : spec.also.values[0];
   if (spec.sizes) view.size = spec.sizes.find((n) => String(n) === get('size')) || spec.sizes[0];
   if (spec.typeOf) view.types = readTypes(params);
   if (Array.isArray(spec.labels)) {
@@ -75,7 +79,7 @@ function readView(params, spec) {
   return view;
 }
 
-// The address of a view: each part away from its default, in the order filter, choice, which, type, label, sort, dir,
+// The address of a view: each part away from its default, in the order filter, choice, which, also, type, label, sort, dir,
 // size, page.
 // The chosen types stand as one type parameter each, or one empty type for none chosen, and not at all for the opening
 // set. The pressed labels stand as one label parameter each.
@@ -84,6 +88,7 @@ function viewParams(view, spec) {
   if (view.filter) out.set('filter', view.filter);
   if (view.choice !== spec.choices[0]) out.set('choice', view.choice);
   if (spec.which && view.which !== spec.which.values[0]) out.set('which', view.which);
+  if (spec.also && view.also !== spec.also.values[0]) out.set('also', view.also);
   if (spec.typeOf && Array.isArray(view.types)) {
     if (view.types.length) for (const t of view.types) out.append('type', t);
     else out.append('type', '');
@@ -102,6 +107,7 @@ function withView(params, view, spec) {
   const out = new URLSearchParams(params);
   for (const k of VIEW_KEYS) out.delete(k);
   if (spec.which) out.delete('which');
+  if (spec.also) out.delete('also');
   if (spec.sizes) out.delete('size');
   if (spec.typeOf) out.delete('type');
   if (Array.isArray(spec.labels)) out.delete('label');
@@ -112,9 +118,9 @@ function withView(params, view, spec) {
 // The rows a page of the view holds.
 const sizeOf = (view) => view.size || PAGE_SIZE;
 
-// How many filters a view of `spec` has on: the filter box, the choice and `which` count one each.
+// How many filters a view of `spec` has on: the filter box, the choice, `which` and `also` count one each.
 function filtersOn(view, spec) {
-  return [view.filter !== '', view.choice !== 'all', !!spec.which && view.which !== spec.which.values[0]].filter(Boolean).length;
+  return [view.filter !== '', view.choice !== 'all', !!spec.which && view.which !== spec.which.values[0], !!spec.also && view.also !== spec.also.values[0]].filter(Boolean).length;
 }
 
 // Two values of a column: numbers by size; text without case, then as written.
@@ -131,7 +137,7 @@ function compare(kind, a, b) {
  * The sorted column orders the rows, A to Z or Low to high, or the reverse; a row with no value in it comes last either
  * way, and ties keep the order the rows came in, which is name order. The page is clamped to the pages there are.
  * `spec` is { name(row), choice(row), columns: { [sort]: { kind, value(row), waiting } }, typeOf?, opening?, matches?,
- * keeps?, which? }.
+ * keeps?, which?, also? }.
  * Returns { rows, total, matched, page, pages, start, end, waiting }: start and end count from 1, 0 and 0 with no row.
  * A spec with typeOf also gives `whole`, the number of rows given.
  */
@@ -149,6 +155,7 @@ function arrange(rows, view, spec) {
       }
     }
     if (spec.which && view.which !== spec.which.values[0] && !spec.which.keeps(row, view.which)) return false;
+    if (spec.also && view.also !== spec.also.values[0] && !spec.also.keeps(row, view.also)) return false;
     if (view.choice === 'all') return true;
     return spec.keeps ? spec.keeps(row, view.choice) : spec.choice(row) === view.choice;
   });
@@ -222,7 +229,7 @@ function settleTypes(view, rows, spec) {
 
 /**
  * The total line under a table, as the words file's id and its values, or null where none stands (no row, or no row
- * matches). While the sorted column waits on its read: X77. With a filter, a choice or `which` (whose first value is `all`): X73 on one page, X74 over more.
+ * matches). While the sorted column waits on its read: X77. With a filter, a choice, `which` or `also` (whose first value is `all`): X73 on one page, X74 over more.
  * Otherwise: L20 on one page, X75 on a last page of one row, X72 on any other page. L20's values say n; the page picks
  * its form, and fills X73's {things}.
  */
@@ -230,7 +237,7 @@ function totalLine(arranged, view) {
   const { total, matched, start, end } = arranged;
   if (!total || !matched) return null;
   if (arranged.waiting) return { id: 'X77', values: { a: start, b: end } };
-  if (view.filter || view.choice !== 'all' || (view.which && view.which !== 'all')) {
+  if (view.filter || view.choice !== 'all' || (view.which && view.which !== 'all') || (view.also && view.also !== 'all')) {
     return matched <= sizeOf(view)
       ? { id: 'X73', values: { m: matched, n: total } }
       : { id: 'X74', values: { a: start, b: end, m: matched, n: total } };

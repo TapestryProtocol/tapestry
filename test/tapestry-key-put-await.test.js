@@ -1,29 +1,14 @@
 /**
- * Regression guard: POST /api/tapestry-key/:key (handlePut) must AWAIT the
- * async LMDB write before it reads the envelope and responds.
+ * POST /api/tapestry-key/:key (handlePut) is closed (410), and every store write left in its module is awaited.
  *
- * The bug: handlePut called `const envelope = store.put(key, data, meta)` with
- * no `await`. Because tapestry-store.put is async, `envelope` was a *pending
- * Promise*, so:
- *   - `envelope.updatedAt` was `undefined` → Neo4j's `tapestryJsonUpdatedAt`
- *     was written as undefined/null, and
- *   - `res.json({ data: envelope })` serialized the Promise to `{}`, and
- *   - the LMDB write was not guaranteed durable before the response.
- * Every other call site (tapestry-derive, and the offload handlers until story
- * tapestry-lmdb-protocol #4 closed their routes)
- * awaits store.put correctly — handlePut was the lone outlier.
+ *   TI1, TI2  handlePut answers 410, names what to use instead, and calls neither the store nor Neo4j, whatever the body
+ *             holds.
+ *   RI1       no store.put or store.remove in src/api/tapestry-key/index.js runs without an await: both are async, so
+ *             without one the answer goes out before the write is durable, and the envelope read back is a Promise.
  *
- * Stack-free: this suite needs neither LMDB nor Neo4j. It injects fake
- * tapestry-store and neo4j-driver modules into the require cache (the seam used
- * by close-unauth-write-surface.test.js), loads handlePut fresh, and asserts
- * the resolved envelope — not a Promise — reaches both the Cypher write and the
- * response body. Originals are restored in run()'s finally so later suites in
- * the shared runner are not contaminated.
- *
- * TI1, TI2 : FAIL against the un-awaited code, PASS once the `await` lands.
- * RI1      : PASS pre AND post — a source sentinel mirroring the sibling-audit
- *            grep; flips to FAIL if any un-awaited store.put/store.remove is
- *            (re)introduced anywhere in tapestry-key/index.js.
+ * Stack-free: this suite needs neither LMDB nor Neo4j. It injects fake tapestry-store and neo4j-driver modules into the
+ * require cache (the seam used by close-unauth-write-surface.test.js) and loads handlePut fresh. Originals are restored
+ * in run()'s finally so later suites in the shared runner are not contaminated.
  */
 
 const fs = require('fs');
@@ -47,9 +32,7 @@ function mkRes() {
   };
 }
 
-// A fixed, non-Date epoch the fake store stamps onto every envelope. If
-// handlePut forgets to await, the handler reads `.updatedAt` off the pending
-// Promise (undefined) instead of this number — the discriminating signal.
+// The epoch the fake store stamps onto every envelope.
 const FAKE_TS = 1234567890;
 
 /**
@@ -97,32 +80,29 @@ function loadHandlerWithStubs() {
 const tests = [];
 function test(name, fn) { tests.push({ name, fn }); }
 
-test('TI1: handlePut awaits store.put — the Neo4j timestamp write gets the resolved numeric updatedAt (not undefined)', async () => {
+test('TI1: handlePut is closed (410) and performs neither store.put nor writeCypher', async () => {
   const { handlePut, storeCalls, cypherCalls } = loadHandlerWithStubs();
   const res = mkRes();
   await handlePut({ params: { key: 'k1' }, body: { data: { hello: 'world' } } }, res);
 
-  assert(storeCalls.length === 1, `expected store.put to be called once, got ${storeCalls.length}`);
-  const write = cypherCalls.find((c) => c.fn === 'writeCypher');
-  assert(write, 'expected a writeCypher call to set tapestryJsonUpdatedAt');
-  assert(
-    write.params && write.params.ts === FAKE_TS,
-    `tapestryJsonUpdatedAt must be the resolved numeric updatedAt (${FAKE_TS}); got ${write.params && write.params.ts} — store.put was not awaited.`
-  );
+  assert(res.statusCode === 410 && res.body && res.body.success === false,
+    `expected 410 { success: false }, got ${res.statusCode} ${JSON.stringify(res.body)}`);
+  assert(/derive|graph update-node/i.test(String(res.body.error || '')),
+    `expected 410 error to name replacement operation; got ${JSON.stringify(res.body)}`);
+  assert(storeCalls.length === 0, `expected zero store.put calls on closed route, got ${storeCalls.length}`);
+  assert(cypherCalls.length === 0, `expected zero Cypher calls on closed route, got ${cypherCalls.length}`);
 });
 
-test('TI2: handlePut response body carries the resolved envelope, not a pending Promise', async () => {
-  const { handlePut } = loadHandlerWithStubs();
+test('TI2: handlePut answers 410 with a plain error sentence regardless of payload', async () => {
+  const { handlePut, storeCalls, cypherCalls } = loadHandlerWithStubs();
   const res = mkRes();
   await handlePut({ params: { key: 'k2' }, body: { data: { a: 1 } } }, res);
 
-  assert(res.body && res.body.success === true, `expected { success: true }, got ${JSON.stringify(res.body)}`);
-  const env = res.body.data;
-  assert(
-    env && typeof env.updatedAt === 'number',
-    `response data must be the resolved envelope with a numeric updatedAt; got ${JSON.stringify(env)} — an un-awaited Promise serializes to {}.`
-  );
-  assert(env.data && env.data.a === 1, 'the response envelope must carry the written data.');
+  assert(res.statusCode === 410 && res.body && res.body.success === false,
+    `expected 410 { success: false }, got ${res.statusCode} ${JSON.stringify(res.body)}`);
+  assert(typeof res.body.error === 'string' && res.body.error.includes('closed'),
+    `expected error to state the route is closed; got ${JSON.stringify(res.body)}`);
+  assert(storeCalls.length === 0 && cypherCalls.length === 0, 'closed route must write nothing');
 });
 
 test('RI1: no un-awaited store.put(/store.remove( remains in tapestry-key/index.js (sibling-audit sentinel)', () => {

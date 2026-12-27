@@ -10,7 +10,8 @@
  *
  * stdin JSON: {
  *   safetyOn?: boolean (default true),
- *   initialMode: 'empty' | 'installed' | 'edited-undo' | 'edited-keep' | 'unlisted',
+ *   initialMode: 'empty' | 'seed-only' | 'installed' | 'edited-undo' | 'edited-keep' | 'unlisted' | 'sets-with-no-event',
+ *   queries?: { sets, counts, setPage }, the pages' own query texts, for 'sets-with-no-event',
  *   requestBody?: object,
  *   extraRequests?: Array<{ method, url, body, headers }>,
  * }
@@ -145,28 +146,12 @@ async function main() {
 
   // Shared in-memory graph state + cypherEngine + lifecycleFake (kept in RAM; zero disk I/O per query)
   const E = require(path.join(ROOT, 'test/helpers/cypherEngine'));
+  const { memoryGraph } = require(path.join(ROOT, 'test/helpers/firmwareInstallGraph'));
   const LF = require(path.join(ROOT, 'test/helpers/lifecycleFakes'));
   const lifecycleFile = path.join(tmpDir, 'lifecycle.json');
-  let state = { nodes: [], rels: [], nextEid: 1, failures: {}, log: [] };
+  const fakeGraph = memoryGraph();
   LF.newFakeState(lifecycleFile, { failures: {} });
   const fakeSys = LF.fakeSystem(lifecycleFile);
-
-  const fakeGraph = {
-    read: async (cypher, params = {}) => E.run(state, cypher, params || {}, { write: false }).rows,
-    writeTransaction: async (fn) => {
-      const snap = JSON.parse(JSON.stringify(state));
-      const tx = {
-        read: async (cypher, params = {}) => E.run(state, cypher, params || {}, { write: false }).rows,
-        run: async (cypher, params = {}) => E.run(state, cypher, params || {}, { write: true }),
-      };
-      try {
-        return await fn(tx);
-      } catch (err) {
-        state = snap;
-        throw err;
-      }
-    },
-  };
 
   // Stub neo4j-driver to use the exact same in-memory state via cypherEngine
   const toJS = (x) => x;
@@ -174,14 +159,14 @@ async function main() {
     /MATCH\s+p\s*=\s*(\([\s\S]*?\))\s+RETURN\s+count\s*\(\s*p\s*\)\s+AS\s+(\w+)/i,
     'MATCH $1 RETURN count(*) AS $2',
   );
-  const runCypher = async (cypher, params = {}) => E.run(state, adaptCypher(cypher), params || {}, { write: false }).rows;
-  const writeCypher = async (cypher, params = {}) => E.run(state, adaptCypher(cypher), params || {}, { write: true }).rows;
+  const runCypher = async (cypher, params = {}) => E.run(fakeGraph.state, adaptCypher(cypher), params || {}, { write: false }).rows;
+  const writeCypher = async (cypher, params = {}) => (await fakeGraph.write(adaptCypher(cypher), params || {})).rows;
   const writeStatements = async (statements) => {
     const out = [];
     for (const s of statements) {
       const cypher = typeof s === 'string' ? s : s.cypher;
       const params = typeof s === 'string' ? {} : (s.params || {});
-      out.push(E.run(state, adaptCypher(cypher), params || {}, { write: true }).rows);
+      out.push((await fakeGraph.write(adaptCypher(cypher), params || {})).rows);
     }
     return out;
   };
@@ -241,7 +226,9 @@ async function main() {
       if (!prev || (ev.created_at || 0) >= (prev.created_at || 0)) relayByAddr.set(addr, ev);
     }
   }
+  const scans = [];
   function scanEvents(filter = {}) {
+    scans.push(filter);
     const out = [];
     for (const ev of relayById.values()) {
       if (filter.kinds && !filter.kinds.includes(ev.kind)) continue;
@@ -381,11 +368,92 @@ async function main() {
   // Stage initial state according to initialMode (reusing pre-installed stateFile when provided)
   if (spec.loadStateFile && fs.existsSync(spec.loadStateFile)) {
     const loaded = JSON.parse(fs.readFileSync(spec.loadStateFile, 'utf8'));
-    state = loaded.state;
+    fakeGraph.state = loaded.state;
     for (const ev of loaded.relayEvents || []) storeEvent(ev);
     for (const [k, v] of loaded.lmdbEntries || []) lmdb.set(k, v);
   }
-  if (spec.initialMode !== 'empty') {
+  const viaOwner = { via: 'http', caller: { role: 'owner', pubkey: OWNER_PUB } };
+  /** One operation's data, run as the owner; it throws when the operation refuses. */
+  const operate = async (group, name, inputs) => {
+    const { findOperation, callOperation } = require(path.join(ROOT, 'src/operations'));
+    const r = await callOperation(findOperation(group, name), inputs, viaOwner);
+    if (r.status !== 200 || !r.body?.success) throw new Error(`Setup ${group} ${name} failed: ${r.status} ${JSON.stringify(r.body).slice(0, 600)}`);
+    return r.body.data;
+  };
+  let made = null;
+  if (spec.initialMode === 'seed-only') {
+    fs.writeFileSync(settingsPath, JSON.stringify({ firmwareSafety: { on: false } }));
+    installedFirmware.invalidate();
+    const seedData = await operate('lifecycle', 'seed-firmware', {});
+    installedFirmware.invalidate();
+    if (spec.saveStateFile) {
+      fs.writeFileSync(spec.saveStateFile, JSON.stringify({
+        state: fakeGraph.state,
+        relayEvents: [...relayById.values()],
+        lmdbEntries: [...lmdb.entries()],
+      }));
+    }
+    const hasRecord = fakeGraph.state.nodes.some((n) => n.props && n.props.uuid === recAddr);
+    const snapshot = normalizeGraphSnapshot(fakeGraph.state);
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    process.stdout.write(`\n@@RESULT@@${JSON.stringify({
+      taPub: TA_PUB,
+      status: 200,
+      body: { success: true, data: seedData },
+      hasRecord,
+      snapshot,
+      made: null,
+      errorLogs: logs.filter((l) => l.startsWith('[error]') || l.includes('Error') || l.includes('failed')).slice(0, 20),
+    })}\n`);
+    return;
+  }
+  if (spec.initialMode === 'sets-with-no-event') {
+    await operate('lifecycle', 'seed-firmware', {});
+    installedFirmware.invalidate();
+    const { handleConceptExportSet } = require(path.join(ROOT, 'src/api/concept/exportSet'));
+    app.get('/api/concept/:handle/export-set', handleConceptExportSet);
+    const at = (uuid) => fakeGraph.state.nodes.find((n) => n.props && n.props.uuid === uuid);
+    const keyAt = (uuid) => at(uuid).props.tapestryKey;
+    const exported = async (header) => {
+      const from = scans.length;
+      const r = await dispatch('GET', `/api/concept/${encodeURIComponent(header)}/export-set`);
+      return { status: r.status, asked: scans.slice(from).flatMap((f) => f.ids).sort(), addresses: (r.body.events || []).map((e) => `${e.kind}:${e.pubkey}:${e.tags.find((t) => t[0] === 'd')[1]}`).sort() };
+    };
+    const seen = async (header, set) => ({
+      sets: await runCypher(spec.queries.sets.split('${uuid}').join(header)),
+      counts: (await runCypher(spec.queries.counts, { conceptUuid: header }))[0],
+      setPage: set ? await runCypher(spec.queries.setPage.split('${decodedSetUuid}').join(set)) : null,
+      exported: await exported(header),
+    });
+    /** Two sets, one in the other, with three members among them, under the concept at `header`; every one with no event. */
+    const makeSets = async (header, superset) => {
+      const outer = (await operate('graph', 'create-set', { parent: keyAt(superset), name: 'Outer Set' })).set;
+      const inner = (await operate('graph', 'create-set', { parent: outer.tapestryKey, name: 'Inner Set' })).set;
+      const members = [];
+      for (const [name, set] of [['Member One', outer], ['Member Two', outer], ['Member Three', inner]]) {
+        members.push((await operate('graph', 'create-element', { concept: keyAt(header), name, set: set.tapestryKey, tolerate: true })).element.address);
+      }
+      return { header, superset, outer: outer.address, inner: inner.address, members };
+    };
+    // A concept whose nodes all have events, made by the route that signs them.
+    const concept = await dispatch('POST', '/api/normalize/create-concept', { name: 'survey', plural: 'surveys' });
+    if (concept.status !== 200 || !concept.body?.success) throw new Error(`Setup create-concept failed: ${concept.status} ${JSON.stringify(concept.body).slice(0, 600)}`);
+    const headerOf = fakeGraph.state.nodes.find((n) => n.labels.includes('ListHeader') && n.props.name === 'survey').props.uuid;
+    const supersetOf = (header) => {
+      const h = at(header);
+      const link = fakeGraph.state.rels.find((r) => r.type === 'IS_THE_CONCEPT_FOR' && r.from === h.eid);
+      return fakeGraph.state.nodes.find((n) => n.eid === link.to).props.uuid;
+    };
+    const before = await seen(headerOf, null);
+    const own = await makeSets(headerOf, supersetOf(headerOf));
+    const after = await seen(headerOf, own.outer);
+    // The same under a concept of firmware's, whose class thread an install works on.
+    const firmwareHeader = `39998:${TA_PUB}:nostr-kind`;
+    const firmware = await makeSets(firmwareHeader, supersetOf(firmwareHeader));
+    made = { own, firmware, before, after, setHasId: at(own.outer).props.id !== undefined && at(own.outer).props.id !== null };
+    fs.writeFileSync(settingsPath, JSON.stringify({ firmwareSafety: { on: spec.safetyOn !== false } }));
+    installedFirmware.invalidate();
+  } else if (spec.initialMode !== 'empty') {
     if (!spec.loadStateFile) {
       // First run a clean install with safety off to establish a real installed graph
       fs.writeFileSync(settingsPath, JSON.stringify({ firmwareSafety: { on: false } }));
@@ -399,7 +467,7 @@ async function main() {
       // Make a real firmware edit via graph update-node (safety off) so _edits.js detects it!
       fs.writeFileSync(settingsPath, JSON.stringify({ firmwareSafety: { on: false } }));
       installedFirmware.invalidate();
-      const rover = state.nodes.find((n) => n.props && typeof n.props.uuid === 'string' && n.props.uuid.startsWith(`39999:${TA_PUB}:rover-`));
+      const rover = fakeGraph.state.nodes.find((n) => n.props && typeof n.props.uuid === 'string' && n.props.uuid.startsWith(`39999:${TA_PUB}:rover-`));
       if (!rover) throw new Error('Setup: could not find firmware rover element');
       const { findOperation, callOperation } = require(path.join(ROOT, 'src/operations'));
       const updOp = findOperation('graph', 'update-node');
@@ -409,10 +477,10 @@ async function main() {
       }
     } else if (spec.initialMode === 'unlisted') {
       // Remove the installed-firmware node + its tags so firmwareState() === 'unlisted'
-      const gone = new Set(state.nodes.filter((n) => n.props && n.props.uuid === recAddr).map((n) => n.eid));
-      for (const r of state.rels) if (r.type === 'HAS_TAG' && gone.has(r.from)) gone.add(r.to);
-      state.nodes = state.nodes.filter((n) => !gone.has(n.eid));
-      state.rels = state.rels.filter((r) => !gone.has(r.from) && !gone.has(r.to));
+      const gone = new Set(fakeGraph.state.nodes.filter((n) => n.props && n.props.uuid === recAddr).map((n) => n.eid));
+      for (const r of fakeGraph.state.rels) if (r.type === 'HAS_TAG' && gone.has(r.from)) gone.add(r.to);
+      fakeGraph.state.nodes = fakeGraph.state.nodes.filter((n) => !gone.has(n.eid));
+      fakeGraph.state.rels = fakeGraph.state.rels.filter((r) => !gone.has(r.from) && !gone.has(r.to));
     }
     // Now restore requested safety setting and invalidate reader cache
     fs.writeFileSync(settingsPath, JSON.stringify({ firmwareSafety: { on: spec.safetyOn !== false } }));
@@ -423,13 +491,13 @@ async function main() {
   const response = await dispatch('POST', '/api/firmware/install', spec.requestBody || {});
   if (spec.saveStateFile) {
     fs.writeFileSync(spec.saveStateFile, JSON.stringify({
-      state,
+      state: fakeGraph.state,
       relayEvents: [...relayById.values()],
       lmdbEntries: [...lmdb.entries()],
     }));
   }
-  const hasRecord = state.nodes.some((n) => n.props && n.props.uuid === recAddr);
-  const snapshot = normalizeGraphSnapshot(state);
+  const hasRecord = fakeGraph.state.nodes.some((n) => n.props && n.props.uuid === recAddr);
+  const snapshot = normalizeGraphSnapshot(fakeGraph.state);
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
   process.stdout.write(`\n@@RESULT@@${JSON.stringify({
@@ -438,6 +506,7 @@ async function main() {
     body: response.body,
     hasRecord,
     snapshot,
+    made,
     errorLogs: logs.filter((l) => l.startsWith('[error]') || l.includes('Error') || l.includes('failed')).slice(0, 20),
   })}\n`);
 }

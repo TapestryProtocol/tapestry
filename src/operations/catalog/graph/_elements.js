@@ -44,6 +44,10 @@
  *                                                     name, title and slug, where they held what the old name gave
  *   CONCEPTS                                          the schema of an answer's concepts, each with whether it fits
  *
+ * graph update-concept adds (story graph-operations-first-slice #134; ADR graph-operations-first-slice/0134 Decision 2):
+ *   madeIn(uuid, header, headers)                    whether an element's address says it was made in that concept
+ *   followConcept(json, { name, made, held, slugs, oKey, now })   an element's JSON once its concept has the names `now`
+ *
  * Like _nodes.js and _sets.js, it opens nothing when it loads: firmware, the assistant's key and the LMDB store are
  * required when first called. It never signs, publishes or reads a key.
  */
@@ -565,6 +569,47 @@ function renamedJson(json, { was, now }) {
   return { json: Object.fromEntries(out), sections };
 }
 
+/**
+ * Whether the element at `uuid` was made in the concept whose header is at `header`, by its address, which never changes:
+ * create-element ends its d-tag in the hash of its concept's (src/lib/dtag.js's childDTag, plainAddress above) → true,
+ * false for one of `headers`, the Set of every concept's hash, or null for an address that says nothing:
+ * a d-tag given by hand, one that ends in a date, or one whose concept the graph doesn't hold.
+ */
+function madeIn(uuid, header, headers) {
+  const d = typeof uuid === 'string' ? uuid.split(':').slice(2).join(':') : '';
+  const end = /-([0-9a-f]{8})(?:~[0-9a-z]+)?$/.exec(d);
+  if (!end) return null;
+  if (typeof header === 'string' && end[1] === dtag.hash8(header)) return true;
+  return headers.has(end[1]) ? false : null;
+}
+
+/**
+ * An element's JSON once its concept has the names `now`, { name, title } → { json, was }, or null when nothing changes
+ * (ADR graph-operations-first-slice/0134 Decision 2). `name` is the element's own; `held` the names the concept has held,
+ * each { name, title }; `slugs` its slugs; `oKey` its key, null when its header holds none. The word block's name and
+ * title, which elementJson made as "<concept>: <element>", are judged each by itself: one that is exactly a held name (or
+ * its title), ": " and the element's name takes the new one, and any other value stays. An element made in another
+ * concept stays (Amendment 1): `made` is madeIn's answer, and where that is null its word block tells, by a slug that starts
+ * with another concept's slug and "--", or wordTypes that give another concept's key first after `word`. `was` is the held
+ * name it said.
+ */
+function followConcept(json, { name, made, held, slugs, oKey, now }) {
+  const word = isObject(json) && isObject(json.word) ? json.word : null;
+  if (!word || typeof name !== 'string' || !name || made === false) return null;
+  if (made === null) {
+    const maker = typeof word.slug === 'string' && word.slug.includes('--') ? word.slug.split('--')[0] : null;
+    if (maker !== null && !slugs.includes(maker)) return null;
+    const first = Array.isArray(word.wordTypes) ? word.wordTypes.find((k) => k !== 'word') : undefined;
+    if (oKey && typeof first === 'string' && first !== oKey) return null;
+  }
+  // A title made another way from the name the concept has now isn't an earlier name's.
+  const said = (field) => held.find((h) => h.name !== now.name && h[field] !== now[field] && word[field] === `${h[field]}: ${name}`);
+  const [byName, byTitle] = [said('name'), said('title')];
+  if (!byName && !byTitle) return null;
+  const block = { ...word, ...(byName ? { name: `${now.name}: ${name}` } : {}), ...(byTitle ? { title: `${now.title}: ${name}` } : {}) };
+  return { json: { ...json, word: block }, was: (byName || byTitle).name };
+}
+
 /** The answer's schemas. */
 const ELEMENT = Object.freeze({
   type: 'object',
@@ -610,7 +655,7 @@ module.exports = {
   BAD_NAME, BAD_FIELDS, MADE_ELSEWHERE_REFUSAL, NO_SETS, requireSetsAllowed, requireOpen, NO_SUPERSET, NOT_INSTALLED, UNKNOWN_SET, NOT_A_SET, NOT_IN_CLASS_THREAD, NO_FREE_ADDRESS, RESERVED_KEY,
   say, conceptLabel, cleanName, parseFields, madeElsewhere, addRefusalOf, conceptsReaching, whereTo, findRepeat, plainAddress, differsOf, freeAddress,
   elementJson, elementTags, describeElement, link,
-  CHANGED_ELSEWHERE, CHANGED_BY_LABEL, CONCEPTS, changedElsewhere, firmwareElementOf, repeatsOf, mergeSection, renamedJson,
+  CHANGED_ELSEWHERE, CHANGED_BY_LABEL, CONCEPTS, changedElsewhere, firmwareElementOf, repeatsOf, mergeSection, renamedJson, madeIn, followConcept,
   // lifecycle seed-firmware's builder names each element file as install does (ADR graph-operations-first-slice/0037 Decision 4).
   installName,
 };

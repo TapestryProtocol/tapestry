@@ -326,6 +326,7 @@ const KINDS = {
   'property-changed': ['property', { concept: 'kz', node: K, field: 'f', path: ['f'], was: {}, now: {} }],
   'property-removed': ['property', { concept: 'kz', node: K, field: 'f', path: ['f'], was: {} }],
   'core-nodes-renamed': ['node', { concept: 'kz', nodes: [K], count: 1 }],
+  'elements-renamed': ['node', { concept: 'kz', nodes: [K], count: 1, was: 'x', now: 'y' }],
   'copies-set': ['node', { property: 'p', nodes: [K], count: 1 }],
   'copies-removed': ['node', { property: 'p', nodes: [K], count: 1 }],
   'field-marked': ['node', { node: K, concept: 'kz', field: 'f', property: 'kp' }],

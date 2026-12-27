@@ -190,7 +190,6 @@ function main() {
     const b = I.worldB();
     const common = { ownEvents: b.ownEvents };
     COMMON = common;
-    const seeded = SF.seededState();
 
     // ── Base + Layer fixture (shared across multiple tests) ──
     const sBuild = F.emptyGraph();
@@ -247,12 +246,15 @@ function main() {
     });
     const layerWithUnrelDoc = D.fileOf(expWithUnrel, 'layer').doc;
 
-    return {
-      b, common, seeded, alphaDoc, layerDoc, layerWithUnrelDoc,
+    const out = {
+      b, common, alphaDoc, layerDoc, layerWithUnrelDoc,
       baseElemAddrP: D.neutral(uuidOf(baseElemKey)),
       // The instance both were exported from, for a test that changes it with the graph operations and exports again.
       source: { state: sL, ownEvents: evA, alphaTap, layerTap, baseC, layerC, baseElemKey },
     };
+    // A graph lifecycle seed-firmware made. Only some suites start from it, so the seed runs when a test first reads it;
+    // it isn't enumerable, so a copy of the rest, { ...m }, neither runs it nor holds it.
+    return Object.defineProperty(out, 'seeded', { get: () => SF.seededState() });
   })();
   return MAIN;
 }

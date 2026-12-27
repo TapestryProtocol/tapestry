@@ -1,6 +1,6 @@
 # Story 133: a rename keeps the property tree and the stored JSON right
 
-**Status:** In Progress. Story, design and tests approved by the owner 2026-12-24, "Build the rename fix".
+**Status:** Done. Story, design and tests approved by the owner 2026-12-24, "Build the rename fix". Merged into staging in PR 638 the same day, where the owner renamed *widget* to *wadget*: "it seems to have worked".
 **Created:** 2026-12-24
 **Type:** Bug
 **Loom:** no item of its own. A10.20.c, which nobody owns, says `update-concept` should come to keep its nodes' stored JSON up to date.

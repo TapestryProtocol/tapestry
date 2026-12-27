@@ -13,6 +13,9 @@
  *   { file, expand }     the same, and every *.test.js under test/<expand>/ also runs as a
  *                        suite of its own, right after it (ADR test-gate-speed/0001
  *                        Decision 3). Only operations.test.js has one.
+ *   { file, shares: n }  one file run as n suites side by side, <name>/share-<i>-of-<n>, each with every n-th test
+ *                        (ADR test-gate-speed/0001 Amendment 6). For a suite too long for one CI part. A test added
+ *                        to the file lands in a share by its place; the suite picks its tests with takeShare().
  *
  * Every entry has a file: a function can't be handed to another process. The config smoke
  * check, once a { name, run } entry here, is test/config-loading.test.js.
@@ -460,7 +463,8 @@ const suites = [
   { file: 'mcp-server.test.js' },
   // mcp-server #3: Streamable HTTP transport and OAuth 2.1 with NIP-07 consent (ADR mcp-server/0003).
   // Drives clients/mcp/bin/tapestry-mcp.js --http over loopback against externalCliServer.js children.
-  { file: 'mcp-server-http.test.js' },
+  // Its tests take longer than a CI part should, so it runs in shares (ADR test-gate-speed/0001 Amendment 6).
+  { file: 'mcp-server-http.test.js', shares: 4 },
   // Standalone MCP HTTP commit confirmation checks (kept separate from mcp-server-http.test.js).
   { file: 'mcp-server-http-commit-confirmation.test.js' },
   // graph-operations-foundation #8: a firmware install's Pass 3 rebuilds only the nodes with an address, and no rebuild
@@ -503,6 +507,8 @@ const suites = [
   // fixture suites in a temp dir (test/helpers/gateFixtures.js).
   { file: 'gate-side-by-side.test.js' },
   { file: 'gate-parts-by-time.test.js' },
+  // One suite file run in shares, each a unit of its own (ADR test-gate-speed/0001 Amendment 6).
+  { file: 'gate-suite-shares.test.js' },
   // owner-assistant #1 (Loom G5.9.a, ADR owner-assistant/0002): the owner's work stays the SBA's, and customer code
   // never writes or removes the owner's key slot. Stack-free. The backup half is operations/lifecycle/owner-assistant-backup.test.js.
   { file: 'owner-assistant-authoring.test.js' },
@@ -815,6 +821,11 @@ const suites = [
   // list-node-status and graph check-validation have their own suites under test/operations/graph/.
   { file: 'graph-node-status-lib.test.js' },
   { file: 'graph-node-status.test.js' },
+  // graph-node-reduction #1 (ADR graph-node-reduction/0001): the whole graph's sub-tab "Node Reduction". Its words and pure
+  // module explorerNodeReduction.js, and NodeReduction rendered in Node via test/helpers/jsxRender.js. The read graph
+  // check-reduction-states has its own suite under test/operations/graph/.
+  { file: 'graph-node-reduction-lib.test.js' },
+  { file: 'graph-node-reduction.test.js' },
   // node-reduction-verdict #3 (ADR node-reduction-verdict/0003): a word's tab "Graphical View". Its pure module
   // (explorerWordAtoms.js, the words AT1 to AT11 and the address), and the tab rendered in Node. The read graph
   // describe-atoms has its own suite under test/operations/graph/.
@@ -910,10 +921,23 @@ const suites = [
   { file: 'firmware-install-e2e.test.js' },
   { file: 'firmware-install-e2e-reinstall.test.js' },
   { file: 'firmware-install-e2e-restore.test.js' },
+  // What those three rest on: the in-memory graph an install child runs over (test/helpers/firmwareInstallGraph.js). Stack-free.
+  { file: 'firmware-install-graph.test.js' },
+  // A set made with no event: its concept's pages, publishing the concept, its own page, and a firmware install over it.
+  // Stack-free: the install suites' child process.
+  { file: 'sets-with-no-event.test.js' },
   // Multi-node normalize routes and set/link firmware locks (ADR firmware-safety-switch/0006). Stack-free.
   { file: 'api-routes-firmware-locks-multinode.test.js' },
   // UI refusal rendering on ImportPage, DListOverview, and DatabaseSettings (ADR firmware-safety-switch/0006). Stack-free.
   { file: 'firmware-refusal-pages.test.js' },
+  // Firmware install graph writes go through graph.writeTransaction and report failures and unconfirmed commits. Stack-free.
+  { file: 'firmware-install-direct-writes.test.js' },
+  // What the scripts that start a firmware install do when its answer lists failed or unconfirmed steps. Stack-free: a stand-in curl.
+  { file: 'firmware-install-callers.test.js' },
+  // Dedicated POST /api/neo4j/wipe route: access, firmware safety, single transaction, outcome-unknown, cache invalidation. Stack-free.
+  { file: 'neo4j-wipe-route.test.js' },
+  // Relationship, fork, reconcile, primary-property migration locks, and 410 route closures (ADR firmware-safety-switch/0006). Stack-free.
+  { file: 'api-routes-firmware-locks-relationships-and-retirements.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

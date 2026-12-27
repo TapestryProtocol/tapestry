@@ -6,13 +6,11 @@
  *   GET  /api/tapestry-key/status         — count of initialized vs uninitialized nodes
  *   POST /api/tapestry-key/initialize     — assign tapestryKey to all nodes that lack one
  *   GET  /api/tapestry-key/:key           — fetch tapestryJSON from LMDB by tapestryKey
- *   POST /api/tapestry-key/:key           — write tapestryJSON to LMDB and update Neo4j timestamp
+ *   POST /api/tapestry-key/:key           — closed (410): only the derive step writes to the cache
  */
 
 const crypto = require('crypto');
 const { runCypher, writeCypher } = require('../../lib/neo4j-driver');
-const firmware = require('../../lib/routeFirmware');
-const firmwareLock = require('../../lib/routeFirmwareLock');
 const store = require('../../lib/tapestry-store');
 const { deriveByKey, deriveAll, registeredLabels } = require('../../lib/tapestry-derive');
 const { registerAll } = require('../../lib/derivers');
@@ -171,46 +169,21 @@ function handleGet(req, res) {
   }
 }
 
-// ── Put tapestryJSON ──
+// ── Put tapestryJSON: closed ──
 
 /**
  * POST /api/tapestry-key/:key
- * Write tapestryJSON to LMDB and update tapestryJsonUpdatedAt in Neo4j.
- * Body: { data: { ... }, rebuiltFrom?: string }
+ * Closed (410): only the derive step writes to the Tapestry LMDB cache.
+ * Use graph update-node to change a node's JSON, and POST /api/tapestry-key/derive/:key
+ * or POST /api/tapestry-key/derive-all/:label to rebuild the cache.
  */
-async function handlePut(req, res) {
-  try {
-    const { key } = req.params;
-    const { data, rebuiltFrom } = req.body;
+const PUT_CLOSED =
+  'POST /api/tapestry-key/:key is closed. Only the derive step writes to the cache: '
+  + 'use graph update-node to change a node\'s JSON, and POST /api/tapestry-key/derive/:key '
+  + 'or POST /api/tapestry-key/derive-all/:label to rebuild the cache.';
 
-    if (!data || typeof data !== 'object') {
-      return res.status(400).json({ success: false, error: 'Request body must include a "data" object.' });
-    }
-
-    await firmware.load();
-    const targetRows = await runCypher(`
-      MATCH (n { tapestryKey: $key })
-      RETURN n.uuid AS uuid, coalesce(n.tapestryValue, n.name) AS name
-    `, { key });
-    for (const row of targetRows) {
-      if (row && row.uuid && firmwareLock.refuseLockedNode(res, row.uuid, { name: row.name })) return;
-    }
-
-    // Write to LMDB
-    const meta = rebuiltFrom ? { rebuiltFrom } : {};
-    const envelope = await store.put(key, data, meta);
-
-    // Update Neo4j timestamp
-    await writeCypher(`
-      MATCH (n { tapestryKey: $key })
-      SET n.tapestryJsonUpdatedAt = $ts
-    `, { key, ts: envelope.updatedAt });
-
-    res.json({ success: true, data: envelope });
-  } catch (err) {
-    console.error('[tapestry-key] put error:', err.message);
-    res.status(500).json({ success: false, error: err.message });
-  }
+function handlePut(_req, res) {
+  return res.status(410).json({ success: false, error: PUT_CLOSED });
 }
 
 // ── Offload: closed ──
@@ -228,7 +201,7 @@ async function handlePut(req, res) {
  * becomes is still the owner's to decide (Decision 13, e).
  *
  * Both stay registered, ahead of POST /api/tapestry-key/:key, which would
- * otherwise store a request's `data` under the key "offload" or "offload-all".
+ * otherwise answer for them with its own closed message.
  * They read nothing and write nothing, whatever the body holds. The route
  * table still turns away anyone who is not the owner, an admin or direct-local.
  */

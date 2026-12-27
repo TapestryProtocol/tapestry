@@ -62,6 +62,7 @@ const GRAPHICAL_WORDS = {
   suppliesFailed: 'The Explorer could not read which fields of other concepts it supplies values for.',
   lines: 'Relationships lists its relationships as a table.',
   named: '{name}, {role}',
+  noJson: 'This node has no Tapestry JSON.',
 };
 
 const KINDS = ['header', 'superset', 'schema', 'primary', 'property', 'set', 'element', 'concept', 'atom', 'value', 'place'];

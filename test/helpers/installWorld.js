@@ -54,16 +54,17 @@ async function makeInstallWorld(dir, { owner, admins = [] }) {
     });
     let out = '';
     let err = '';
-    const timer = setTimeout(() => child.kill('SIGKILL'), COMMAND_MS);
+    let late = false;
+    const timer = setTimeout(() => { late = true; child.kill('SIGKILL'); }, COMMAND_MS);
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { err += d; });
     child.on('error', reject);
-    child.on('close', (code) => {
+    child.on('close', (code, signal) => {
       clearTimeout(timer);
       let body = null;
       try { body = JSON.parse(out); } catch { /* said below */ }
       if (code === 0 && body && body.success === true) resolve(body.data);
-      else reject(new Error(`tapestry ${args.join(' ')} exited ${code}: ${out.slice(-800)} ${err.slice(-800)}`));
+      else reject(new Error(`tapestry ${args.join(' ')} ${late ? `was still running after ${COMMAND_MS / 1000} s and was killed` : signal ? `was ended by ${signal}` : `exited ${code}`}: ${out.slice(-800)} ${err.slice(-800)}`));
     });
   });
 

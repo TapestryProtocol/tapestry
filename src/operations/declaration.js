@@ -76,7 +76,8 @@ const reservedFor = (decl) => new Set([...RESERVED_CODES,
   ...(hasFileBody(decl) ? ['too-large'] : [])]);
 
 // One compiler for checking that a declaration's schemas compile (the meta-schema catches a nonsense type).
-const schemaChecker = new Ajv({ allErrors: true, strict: false });
+// Compiled validators are discarded here, so disable codegen optimization while keeping verdicts and error text identical.
+const schemaChecker = new Ajv({ allErrors: true, strict: false, code: { optimize: false } });
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const nonEmpty = (s) => typeof s === 'string' && s.trim().length > 0;

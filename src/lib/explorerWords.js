@@ -266,6 +266,26 @@ const WORDS = {
   HA54: 'The Explorer could not check every word.',
   HA55: 'You can use this when the Explorer has checked every word.',
   HA56: ['All {m} checks pass.', "{n} of {m} checks don't pass.", "1 of {m} checks doesn't pass.", "{n} couldn't be checked."],
+  // Story graph-node-reduction #1 (ADR graph-node-reduction/0001 Decisions 3 to 6): the whole graph's Health Audit sub-tab "Node
+  // Reduction". HA54 and HA55 above, and HA34's panel words, serve it too.
+  HA57: ['{n} of {m} words are reduced. {r} more can be.', '1 of {m} words is reduced. {r} more can be.', '{n} of {m} words are reduced. {r} more can be, so far.', '1 of {m} words is reduced. {r} more can be, so far.', 'This graph has no words.', 'This graph has too many words to check here.'],
+  HA58: ['{n} reduced words are out of date. Their Atoms no longer match their data or their JSON Schemas.', '1 reduced word is out of date. Its Atoms no longer match its data or its JSON Schemas.', 'Show them', 'Show it'],
+  HA59: ['Checked {c} of {m} words.', 'Words checked'],
+  HA60: ['Reduced', 'Ready', 'Not ready yet', "Part of a concept's structure"],
+  HA61: ['They have their Atoms.', 'They can be reduced now.', 'Something is in the way.', "Such as its sets and properties. These aren't reduced."],
+  HA62: ['What is in the way', 'A word can have more than one reason, so these add up to more than {n}.', 'Fixing one makes ready the words with no other reason.', 'Reason', 'Words it stops', 'Words with no other reason', 'None'],
+  HA63: ['Show the {n} words', 'Show the 1 word', 'Show the {n} words with no other reason', 'Show the 1 word with no other reason'],
+  HA64: ['A field is a list', "A JSON Schema it is checked against doesn't validate", 'It has no Tapestry JSON', 'A value is too long', "A value is empty or isn't text", "The word doesn't validate", 'A field has no property node', "A JSON Schema and its property tree don't match", "A JSON Schema can't be used", "A JSON Schema it is checked against can't be checked itself", 'It has no JSON Schema to fit', 'Two fields share a property node', "A property tree can't be read", 'It has no data of its own', "A value is another node's key", "The Explorer can't check it"],
+  HA65: ["Lists can't be reduced yet.", 'Fixing one JSON Schema clears this for every word of its concept.', "Its data can't be read, so it may have other reasons too.", 'Over 1,978 bytes.', 'Such as a number, or true or false.', 'Its data fails one of its JSON Schemas.', 'An Atom needs one, to say which field it holds.', 'Such as a field that is in one and not in the other.', 'Its Tapestry JSON is missing, or holds no JSON Schema that works.', "No JSON Schema is there to check it against, or that one can't be used.", 'None of its concepts has one.', "An Atom couldn't say which field it holds.", "One of its property nodes can't be read, or it is too large.", 'There is nothing to make an Atom of.', 'So no Atom can hold it.', 'It has no tapestryKey that the check can use.'],
+  HA66: ['A list', "JSON Schema doesn't validate", 'No Tapestry JSON', 'Too long', 'Empty or not text', "Doesn't validate", 'No property node', 'Property tree differs', "JSON Schema can't be used", "JSON Schema can't be checked", 'No JSON Schema', 'Shared property node', "Property tree can't be read", 'No data of its own', "Another node's key", "Can't be checked"],
+  HA67: ['All {n}', 'Ready {n}', 'Not ready yet {n}', 'Reduced {n}', 'Out of date {n}', "Part of a concept's structure {n}"],
+  HA68: ['Word', 'State', "What's in the way"],
+  HA69: ['Reduced', 'Reduced, out of date', 'Ready', 'Not ready yet', 'Part of a concept', 'Not checked yet'],
+  HA70: ['Its {a} Atoms match its data.', 'Its 1 Atom matches its data.', 'Its {a} Atoms no longer match its data or its JSON Schemas.', 'Its 1 Atom no longer matches its data or its JSON Schemas.', "It has {a} Atoms. Whether they match its data can't be checked.", "It has 1 Atom. Whether it matches its data can't be checked.", 'Nothing is in the way.', 'It is a {part}.', '{names} and {n} more'],
+  HA71: ['concept graph', 'concept header', 'primary property', 'core nodes graph', 'property tree graph', 'properties set', 'JSON Schema', 'superset', 'set', 'property'],
+  HA72: ['Graphical View', 'Graphical View of {name}'],
+  HA73: ['Words', 'Reason', 'Any or none', 'Only: {reason}', 'Number of reasons', 'Ready first', 'Ready last', 'Fewest first', 'Most first', 'No word fits these filters.'],
+  HA74: ['{n} words', '1 word', 'words', 'the words of this graph', 'Reading the words of this graph…'],
   // ADR tapestry-explorer-nodes/0001 Amendment 3 (PRD D60): a graph too large to list at once. X244 stands in the
   // table's place with no label pressed, X245 with labels pressed; X246 under the label buttons on such a graph.
   X244: ["Too many nodes to list at once.", "This graph holds {n} nodes. The table lists up to {bound} at a time, so press a label that holds no more than that."],

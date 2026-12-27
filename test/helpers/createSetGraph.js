@@ -15,15 +15,15 @@
  *                 nothing unless `mark` is given.
  *   word          firmware's header, given firmware's own JSON schema, which requires graphContext; and word ─▶ set's
  *                 superset, as firmware's existing-sets put it (firmware/versions/v1.0.0/manifest.json, sets.words).
- *   parents       beagleSuperset (own, today's create-concept's), showBeagles (own, add-subset's, under it), walkers
+ *   parents       beagleSuperset (own, today's create-concept's), showBeagles (own, made with no event, under it), walkers
  *                 (under dog's and pet's supersets), dogSuperset (firmware's shape), relationshipTypeSuperset (a firmware
  *                 concept's), relaySuperset (OTHER's nostr relay concept's), peerSet (OTHER's, lettered, under
- *                 relaySuperset) and orphanSet (own, add-subset's, under no parent).
+ *                 relaySuperset) and orphanSet (own, made with no event, under no parent).
  *   not parents   cardSet (labelled Set, with no address, as the trust pipeline makes one), rover (an element), beagle
  *                 (a concept header), loner (a node of no concept) and G (a change entry).
  *   the repeat, under beagleSuperset:
  *                 showDogs ('Show Dogs', own, lettered as today's create-set signs one, described 'dogs for shows');
- *                 puppies ('Puppies', own, add-subset's, described 'young ones'); oddOnes (own, at the address the name
+ *                 puppies ('Puppies', own, made with no event, described 'young ones'); oddOnes (own, at the address the name
  *                 Odd Ones gives, named 'Odd Ones!'); nonceSet (own, at Nonce's address with ~1, named 'Nonce Set');
  *                 twinNonced (own, 'Twin', at ~2, the lowest key) and twinPlain (own, 'Twin', at the plain address, the
  *                 highest key); echoHigh (own, 'Echo', at ~1, the highest key) and echoLow (own, 'Echo', at ~2, the
@@ -35,7 +35,7 @@
  *                 the address the name and beagleSuperset give, but under lapPets only); heldNode (a node that isn't a
  *                 set, at the address the name Held and beagleSuperset give); setCrowd0 to setCrowd99 (nodes at the
  *                 address the name Crowd and beagleSuperset give, and at each nonce to ~99).
- *   probe         ('Probe', own, add-subset's, under no parent): the set the parity suite links with link-set.
+ *   probe         ('Probe', own, made with no event, under no parent): the set the parity suite links with link-set.
  *
  * Options:
  *   mark          the first set marks the set concept's slug field, so a set made carries set_slug;
@@ -63,7 +63,7 @@ const dtag = require(path.join(ROOT, 'src/lib/dtag.js'));
 
 const hex = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const firmwareJson = (concept, file) => JSON.parse(fs.readFileSync(path.join(FIRMWARE, concept, file), 'utf8'));
-/** The address today's create-set and add-subset give a set of `name` under the parent at `parentUuid`, with a nonce. */
+/** The address POST /api/normalize/create-set gives a set of `name` under the parent at `parentUuid`, with a nonce. */
 const setAddress = (name, parentUuid, nonce = null) => `39999:${TA}:${dtag.childDTag(name, parentUuid, nonce === null ? undefined : nonce)}`;
 const SET_CONCEPT = `39998:${TA}:set`;
 const FIRST_SET = `39999:${TA}:the-set-of-neo4j-properties-that-are-also-fields`;
@@ -101,9 +101,9 @@ async function seedCreateSet(opts = {}) {
   const setSuperset = supersetOf(setHeader);
   named('setConcept', setHeader);
   named('setSuperset', setSuperset);
-  /** A set's tags, as today's create-set signs them and add-subset writes them: d, name, z, s, then description. */
+  /** A set's tags, as POST /api/normalize/create-set signs them: d, name, z, s, then description. */
   const setTags = (uuid, name, parentUuid, description) => [['d', uuid.split(':').slice(2).join(':')], ['name', name], ['z', SET_CONCEPT], ['s', parentUuid], ...(description ? [['description', description]] : [])];
-  /** An own set under `parent` (null for none), registered under the set concept, lettered or as add-subset makes one. */
+  /** An own set under `parent` (null for none), registered under the set concept, lettered or made with no event. */
   const aSet = (parent, { uuid, name, description = null, isLettered = false, author = TA, tapestryKey = null, parentUuid = null }) => {
     const tags = setTags(uuid, name, parentUuid || (parent ? parent.props.uuid : ''), description);
     let n;

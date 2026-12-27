@@ -2,16 +2,17 @@
 /**
  * An instance's older write routes in a process of their own, over the graph file of test/helpers/installWorld.js's world,
  * so an install command can run beside them. Started with the world's overGraph environment, whose preload puts the graph
- * file in place of the Neo4j driver. It mounts the real /api/normalize and /api/tapestry-key routes on a
- * loopback port of its own and writes one line, {"port":…}, when it listens.
+ * file in place of the Neo4j driver. It mounts the real /api/normalize routes and POST /api/strfry/publish on a loopback
+ * port of its own, each caller the local operator, and writes one line, {"port":…}, when it listens.
  *
- *   startRouteWrites(world) → { post(path, body), get(path) → { status, body }, stored(), reads(), close() }
- *     stored()  every document the tapestry-key route has put in the store, by key
- *     reads()   how many statements the routes have read since the last call: { all, stamp }, stamp being the reads of
- *               the installed-firmware list's stamp alone
+ *   startRouteWrites(world) → { post(path, body), get(path) → { status, body }, published(), reads(), close() }
+ *     published()  every event the routes have given the relay, in order
+ *     reads()      how many statements the routes have read since the last call: { all, stamp }, stamp being the reads of
+ *                  the installed-firmware list's stamp alone
  *
- * The reader's clock stands still, so only a different list, never the snapshot's age, makes it load again. The store is
- * a Map. There is no relay: PATH is empty, so nothing outside this process is run.
+ * The reader's clock stands still, so only a different list, never the snapshot's age, makes it load again. The relay
+ * is a list: `strfry import` adds to it, and `strfry scan` finds nothing. PATH is empty, so nothing outside this process
+ * is run.
  */
 
 const path = require('path');
@@ -29,18 +30,18 @@ async function serve() {
     return read(cypher, params);
   };
 
-  const stored = new Map();
-  const storeFile = path.join(ROOT, 'src/lib/tapestry-store.js');
-  require.cache[storeFile] = {
-    id: storeFile, filename: storeFile, loaded: true, children: [], paths: [],
-    exports: {
-      put: async (key, data, meta = {}) => { const env = { updatedAt: Date.now(), ...meta, data }; stored.set(key, env); return env; },
-      get: (key) => stored.get(key) || null,
-      remove: async (key) => { stored.delete(key); },
-      stats: () => ({ count: stored.size, path: '(in memory)' }),
-      listKeys: () => [...stored.keys()],
-      close: () => {},
-    },
+  const published = [];
+  const childProcess = require('child_process');
+  childProcess.exec = (command, opts, done) => {
+    const stdin = new (require('events'))();
+    let text = '';
+    stdin.write = (chunk) => { text += chunk; return true; };
+    stdin.end = () => {
+      if (command === 'strfry import') published.push(...text.split('\n').filter(Boolean).map((line) => JSON.parse(line)));
+      setImmediate(() => done(null, '', ''));
+    };
+    if (command !== 'strfry import') stdin.end();
+    return { stdin };
   };
 
   const reader = require(path.join(ROOT, 'src/lib/installedFirmware.js'));
@@ -51,9 +52,10 @@ async function serve() {
   const express = require('express');
   const app = express();
   app.use(express.json({ limit: '5mb' }));
+  app.use((req, res, next) => { req.localTrusted = true; next(); });
   await require(path.join(ROOT, 'src/api/normalize/index.js')).registerNormalizeRoutes(app);
-  require(path.join(ROOT, 'src/api/tapestry-key/index.js')).registerTapestryKeyRoutes(app);
-  app.get('/test/stored', (req, res) => res.json(Object.fromEntries(stored)));
+  app.post('/api/strfry/publish', require(path.join(ROOT, 'src/api/strfry/commands/publishEvent.js')).handlePublishEvent);
+  app.get('/test/published', (req, res) => res.json(published));
   app.get('/test/reads', (req, res) => { res.json({ ...count }); count.all = 0; count.stamp = 0; });
   const server = app.listen(0, '127.0.0.1', () => process.stdout.write(`${JSON.stringify({ port: server.address().port })}\n`));
 }
@@ -83,7 +85,7 @@ function startRouteWrites(world) {
       resolve({
         post: (url, body) => send('POST', url, body),
         get: (url) => send('GET', url),
-        stored: async () => (await send('GET', '/test/stored')).body,
+        published: async () => (await send('GET', '/test/published')).body,
         reads: async () => (await send('GET', '/test/reads')).body,
         close: () => child.kill('SIGKILL'),
       });

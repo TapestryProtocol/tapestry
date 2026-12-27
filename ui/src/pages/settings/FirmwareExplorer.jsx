@@ -4,11 +4,17 @@ import {
   fetchFirmwareManifest, fetchFirmwareConcept,
   fetchFirmwareVersions, fetchInstallStatus, installFirmware,
 } from '../../api/firmware';
+import { installProblems } from '../../utils/firmwareInstallSteps';
 
 export const FIRMWARE_REINSTALL_COPY = {
   button: '🔄 Reinstall Firmware',
   reinstalling: '⏳ Reinstalling…',
   reinstalledHeading: '✅ Firmware reinstalled!',
+  // An install that ran to its end with steps that failed or can't be confirmed.
+  incompleteHeading: '⚠️ The firmware install is not complete',
+  incompleteHint: 'Running the install again is safe: it goes through every step again.',
+  failedSteps: 'These steps failed, so their changes were not saved:',
+  unconfirmedSteps: "The database didn't confirm these steps, so their changes may or may not have been saved:",
   confirmText: 'Reinstall firmware? This re-creates or updates all firmware concepts, relationship types, and the installed-firmware list while preserving user-created concepts and elements.',
   confirmButton: 'Confirm reinstall',
   cancelButton: 'Cancel',
@@ -36,6 +42,25 @@ function describeFirmwareEdit(item) {
   const when = last.at ? new Date(last.at).toLocaleString() : '';
   const who = c.roles[role] || role || '';
   return `${what}, ${c.lastChanged} ${when}${who ? ` ${c.by} ${who}` : ''}${last.operation ? ` (${last.operation})` : ''}`;
+}
+
+/** The steps of an install that failed, then those the database didn't confirm, each in plain words. */
+function InstallProblems({ problems }) {
+  const c = FIRMWARE_REINSTALL_COPY;
+  const lists = [[c.failedSteps, problems.failed], [c.unconfirmedSteps, problems.unconfirmed]].filter(([, lines]) => lines.length > 0);
+  return (
+    <div style={{ fontSize: '0.85rem', marginTop: '0.3rem' }}>
+      {lists.map(([lead, lines]) => (
+        <div key={lead} style={{ marginTop: '0.3rem' }}>
+          {lead}
+          <ul style={{ margin: '0.2rem 0 0', paddingLeft: '1.2rem' }}>
+            {lines.map((line) => <li key={line}>{line}</li>)}
+          </ul>
+        </div>
+      ))}
+      <div style={{ marginTop: '0.4rem' }}>{c.incompleteHint}</div>
+    </div>
+  );
 }
 import ConceptMembersView from './ConceptMembersView';
 // Per-concept core-node views, shared with the Tapestry Exploration page (ADR tapestries/0004).
@@ -254,6 +279,7 @@ export default function FirmwareExplorer() {
     } catch (e) {
       if (e.code === 'firmware-edited') setStopped({ error: e.message, edits: e.edits || null });
       else setError(e.message);
+      if (installProblems(e.install)) setInstallResult(e.install);
       setConfirmReinstall(false);
     } finally {
       setInstalling(false);
@@ -272,6 +298,8 @@ export default function FirmwareExplorer() {
 
   // The integration sections are instructions to an install; the manifest read from the graph carries none.
   const hasIntegrations = !!manifest && ['elements', 'enumerations', 'sets'].some(k => Object.keys(manifest[k] || {}).length > 0);
+
+  const problems = installProblems(installResult);
 
   if (loading) return <div className="loading">Loading firmware…</div>;
 
@@ -298,11 +326,17 @@ export default function FirmwareExplorer() {
       {installResult && (
         <div style={{
           padding: '0.75rem 1rem', margin: '0.75rem 0', borderRadius: '8px',
-          backgroundColor: 'rgba(34, 197, 94, 0.1)', border: '1px solid rgba(34, 197, 94, 0.3)',
+          backgroundColor: problems ? 'rgba(245, 158, 11, 0.1)' : 'rgba(34, 197, 94, 0.1)',
+          border: `1px solid ${problems ? 'rgba(245, 158, 11, 0.3)' : 'rgba(34, 197, 94, 0.3)'}`,
         }}>
-          <strong style={{ color: '#22c55e' }}>
-            {lastAction === 'reinstall' ? FIRMWARE_REINSTALL_COPY.reinstalledHeading : '✅ Firmware installed!'}
-          </strong>
+          {problems
+            ? <strong style={{ color: '#f59e0b' }}>{FIRMWARE_REINSTALL_COPY.incompleteHeading}</strong>
+            : (
+              <strong style={{ color: '#22c55e' }}>
+                {lastAction === 'reinstall' ? FIRMWARE_REINSTALL_COPY.reinstalledHeading : '✅ Firmware installed!'}
+              </strong>
+            )}
+          {problems && <InstallProblems problems={problems} />}
           {installResult.pass1 && (
             <div style={{ fontSize: '0.85rem', opacity: 0.8, marginTop: '0.3rem' }}>
               Pass 1: {Object.keys(installResult.pass1.results || {}).length} concepts created,

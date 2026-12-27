@@ -19,6 +19,7 @@
  *                path, with ON CREATE SET and ON MATCH SET; SET v.p = e, v += e, v = e, v:L; REMOVE v.p, v:L; DELETE
  *                and DETACH DELETE; FOREACH (x IN e | CREATE, MERGE, SET, REMOVE, DELETE or FOREACH …)
  *   patterns     (v:A|B:C {k: e}); -[r:T|U *a..b {k: e}]->, <-[…]-, and in a match -[…]-; -->, <-- and --
+ *                p = <pattern> in a MATCH clause, whose p length(p) alone reads: how many relationships the path has
  *   expressions  literals, $params, lists, maps {k: e}, v.p, v[e], list[a..b], v:L, + - * / %, unary -, = <> < > <= >=,
  *                =~, IS [NOT] NULL, IN, STARTS WITH, ENDS WITH, CONTAINS, NOT AND XOR OR (three-valued), CASE (both
  *                forms), [x IN list WHERE … | …], [(a)-[:R]->(b) WHERE … | …], a pattern as a predicate, EXISTS { … }
@@ -257,6 +258,18 @@ function parse(q) {
     while (isOp('-') || (isOp('<') && isOp('-', 1))) { rels.push(relPattern()); nodes.push(nodePattern()); }
     return { nodes, rels };
   }
+  const pathVars = new Set();
+  /** A MATCH clause's paths, each of which may be named: p = (a)-[…]->(b). */
+  function namedPatternList() {
+    const one = () => {
+      const pathVar = peek() && peek().t === 'id' && isOp('=', 1) ? take().v : null;
+      if (pathVar) { take(); pathVars.add(pathVar); }
+      return { ...pathPattern(), pathVar };
+    };
+    const paths = [one()];
+    while (isOp(',')) { take(); paths.push(one()); }
+    return paths;
+  }
   function patternList() { const paths = [pathPattern()]; while (isOp(',')) { take(); paths.push(pathPattern()); } return paths; }
 
   // ── expressions ──
@@ -391,6 +404,7 @@ function parse(q) {
       const fn = take().v.toLowerCase(); take();
       if (fn === 'count' && isOp('*')) { take(); op(')'); return { k: 'agg', fn: 'count', star: true }; }
       const distinct = isKw('DISTINCT') ? (take(), true) : false;
+      if (fn === 'length' && peek() && pathVars.has(peek().v) && isOp(')', 1)) { const v = take().v; op(')'); return { k: 'pathLength', v }; }
       const args = [];
       if (!isOp(')')) { args.push(expr()); while (isOp(',')) { take(); args.push(expr()); } }
       op(')');
@@ -399,7 +413,7 @@ function parse(q) {
       if (!FUNCTIONS.has(fn)) throw cantRun(`the function ${fn}()`, q);
       return { k: 'fn', fn, args };
     }
-    if (t.t === 'id') { take(); return { k: 'var', v: t.v }; }
+    if (t.t === 'id') { if (pathVars.has(t.v)) throw cantRun('a path read other than by length()', q); take(); return { k: 'var', v: t.v }; }
     throw cantRun(`${desc(t)} where an expression should be`, q);
   }
 
@@ -473,7 +487,7 @@ function parse(q) {
     if (!inForeach && (isKw('OPTIONAL') || isKw('MATCH'))) {
       const optional = isKw('OPTIONAL') ? (take(), true) : false;
       kw('MATCH');
-      const paths = patternList();
+      const paths = namedPatternList();
       const where = isKw('WHERE') ? (take(), expr()) : null;
       return { k: 'match', optional, paths, where };
     }
@@ -710,6 +724,9 @@ const ordering = (a, b) => {
   a = num(a); b = num(b); return a === b ? 0 : a === null || a === undefined ? 1 : b === null || b === undefined ? -1 : a < b ? -1 : 1;
 };
 
+/** What a named path's variable holds: how many relationships the path has. */
+class PathValue { constructor(length) { this.length = length; } }
+
 function evaluate(e, env, ctx) {
   const ev = (x) => evaluate(x, env, ctx);
   const { g } = ctx;
@@ -718,7 +735,11 @@ function evaluate(e, env, ctx) {
     case 'param': if (!(e.v in ctx.params)) throw neoError('Neo.ClientError.Statement.ParameterMissing', `Expected parameter(s): ${e.v}`); return ctx.params[e.v] === undefined ? null : ctx.params[e.v];
     case 'list': return e.items.map(ev);
     case 'map': return Object.fromEntries(e.entries.map(([k, x]) => [k, ev(x)]));
-    case 'var': if (!(e.v in env)) throw neoError('Neo.ClientError.Statement.SyntaxError', `Variable \`${e.v}\` not defined`); return env[e.v];
+    case 'var': if (!(e.v in env)) throw neoError('Neo.ClientError.Statement.SyntaxError', `Variable \`${e.v}\` not defined`); if (env[e.v] instanceof PathValue) throw cantRun('a path read other than by length()', ctx.q); return env[e.v];
+    case 'pathLength': {
+      if (!(e.v in env)) throw neoError('Neo.ClientError.Statement.SyntaxError', `Variable \`${e.v}\` not defined`);
+      return env[e.v] === null ? null : env[e.v].length;
+    }
     case 'prop': {
       const x = ev(e.e);
       if (x === null || x === undefined) return null;
@@ -1019,7 +1040,11 @@ function matchPaths(paths, env, ctx) {
       return { ...cur, [np.v]: node };
     };
     const hop = (i, node, cur, usedHere) => {
-      if (i === path.rels.length) { walkPath(pi + 1, cur, usedHere); return; }
+      if (i === path.rels.length) {
+        const { pathVar } = paths[pi];
+        walkPath(pi + 1, pathVar ? { ...cur, [pathVar]: new PathValue(usedHere.size - used.size) } : cur, usedHere);
+        return;
+      }
       const rp = path.rels[i];
       for (const [m, rs] of steps(node, rp, usedHere, cur, ctx)) {
         let next = bindNode(path.nodes[i + 1], m, cur);
@@ -1038,7 +1063,7 @@ function matchPaths(paths, env, ctx) {
   walkPath(0, env, new Set());
   return out;
 }
-const varsOf = (paths) => paths.flatMap((pa) => [...pa.nodes.map((n) => n.v), ...pa.rels.map((r) => r.v)]).filter(Boolean);
+const varsOf = (paths) => paths.flatMap((pa) => [...pa.nodes.map((n) => n.v), ...pa.rels.map((r) => r.v), pa.pathVar]).filter(Boolean);
 
 // ── writes ──
 function mapOf(entries, env, ctx) { return Object.fromEntries(entries.map(([k, x]) => [k, evaluate(x, env, ctx)])); }

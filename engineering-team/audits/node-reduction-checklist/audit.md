@@ -152,13 +152,13 @@ Harvested from the story's answers, Out of scope and Deviations, the ADR's Decis
 
 ## 6. Carry-forward register
 
-- [ ] **The two property tree checks** (rows 5 and 6). The owner set aside what it means for a JSON Schema to be associated with a property tree, and what counts as a match between them: "It's complicated enough we need to discuss it" (story answers 5 and 6; ADR Follow-ups). When designed, the read's answer grows a member and nothing has to be taken out (Decision 5).
-- [ ] **Whether the node is already reduced:** the owner's next step. It opens **a new epic in a new book**, because `node-reduction` is retired with this book (L2) and a later book can't list it. That new epic should carry this epic's guardrails:
+- [x] *(Done 2026-12-21, `node-reduction-verdict` #1.)* **The two property tree checks** (rows 5 and 6). The owner set aside what it means for a JSON Schema to be associated with a property tree, and what counts as a match between them: "It's complicated enough we need to discuss it" (story answers 5 and 6; ADR Follow-ups). When designed, the read's answer grows a member and nothing has to be taken out (Decision 5).
+- [ ] *(Still open. Book `node-reduction-verdict` says whether a word* can *be reduced; its audit § 6 carries the rest.)* **Whether the node is already reduced:** the owner's next step. It opens **a new epic in a new book**, because `node-reduction` is retired with this book (L2) and a later book can't list it. That new epic should carry this epic's guardrails:
   - the tab only reads until the owner asks for the reducing write;
   - verdicts are worked out on each visit and kept nowhere (D57, principle 3);
   - a reduced graph must not lose the self (principle 4, BIBLE §30);
   - the assistant key is resolved at runtime.
-- [ ] **Reducing a node,** the first write in this line of work, when the owner asks for it. By the LMDB design handoff's R1 (`docs/TAPESTRY_LMDB_PROTOCOL_DESIGN_HANDOFF.md`), a reduced node keeps only its tapestryKey, and the Tapestry LMDB holds no data for it. So that write empties the very entry this checklist requires, and its data must already sit in value nodes. It is checked against principle 4 before it is designed: moved, never dropped.
+- [ ] *(Half done 2026-12-23, `node-reduction-verdict` #2: a word gets its Atoms, and nothing is stripped. Its audit § 6 carries the stripping.)* **Reducing a node,** the first write in this line of work, when the owner asks for it. By the LMDB design handoff's R1 (`docs/TAPESTRY_LMDB_PROTOCOL_DESIGN_HANDOFF.md`), a reduced node keeps only its tapestryKey, and the Tapestry LMDB holds no data for it. So that write empties the very entry this checklist requires, and its data must already sit in value nodes. It is checked against principle 4 before it is designed: moved, never dropped.
 - [ ] **This tab and the other marks can disagree** while a JSON Schema node's json tag and its Tapestry JSON differ (§ 4 #2; answer 8). Moving every mark onto the Tapestry JSON would be a story of its own, if the owner wants it.
 - [ ] **The 5.22 cells the Implementer wrote** ("Where it stands", "Fill slots", the opening paragraph) and the corrected RS9 note, for the product team to read (§ 4 #7). The product team owns the words file.
 - [ ] **A literal ✓ in place of the "Passes" pill,** if the owner wants it: a design guide change for every mark in the Explorer (§ 4 #1; ADR Decision 8).
@@ -166,7 +166,7 @@ Harvested from the story's answers, Out of scope and Deviations, the ADR's Decis
 - [ ] **Why an own JSON Schema can't be read, on screen** (§ 4 #10; review non-blocking 4). A later reduction step may want it.
 - [ ] **`olderWordSchema`, a second schema source in row 4's fold** (§ 4 #11; review non-blocking 3), for the owner's awareness.
 - [ ] **One level deep** (§ 4 #3): a JSON Schema node's own JSON Schemas' JSON Schemas are not checked.
-- [ ] **Row 3 on other instances.** Row 3 judges each JSON Schema node against its own JSON Schema nodes. The Architect checked only on the local instance that `json-schema`'s header has one (ADR Constraints). Where it hasn't, row 3 has fewer checks, or none: "No JSON Schema has a validation thread to it." Look on staging or david.tapestry.ninja when the tab is first opened there.
+- [x] *(Looked at from 2026-12-21 on: row 3 gives real results on staging, production and david.tapestry.ninja.)* **Row 3 on other instances.** Row 3 judges each JSON Schema node against its own JSON Schema nodes. The Architect checked only on the local instance that `json-schema`'s header has one (ADR Constraints). Where it hasn't, row 3 has fewer checks, or none: "No JSON Schema has a validation thread to it." Look on staging or david.tapestry.ninja when the tab is first opened there.
 - [ ] **Two small code notes from the review:** memoize row 3's `wordOf` by schema key (non-blocking 5), and a test for a late answer dropped on a node change (non-blocking 6).
 
 ## 7. Process findings (harness)

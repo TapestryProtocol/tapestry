@@ -122,16 +122,18 @@ function settingsFile(dir, safety) {
   return file;
 }
 
-function run(where, requests, { safety = 'off', real = true, stub = {}, driverOverGraph, preload = [], cli = [], noAssistant = false } = {}) {
+function run(where, requests, { safety = 'off', real = true, stub = {}, driverOverGraph, preload = [], cli = [], noAssistant = false, limitMs = null } = {}) {
   const env = { ...S.childEnv(where.dir), TAPESTRY_SETTINGS_PATH: settingsFile(where.dir, safety) };
   if (noAssistant) delete env.TA_PUBKEY;
   const spec = {
     refreshStub: real ? 'real' : { ...stub, stateFile: where.file },
     preload: [...(real ? [BRIDGE] : []), ...preload],
     ...(driverOverGraph ? { driverOverGraph } : {}),
+    // A run over thousands of nodes takes longer than the harness's own limit on a busy machine.
+    ...(limitMs ? { timeoutMs: limitMs } : {}),
     scenarios: [{ graphFake: { stateFile: where.file, engine: 'cypher' }, requests, cli }],
   };
-  const raw = S.runHarness(spec, { dir: where.dir, env });
+  const raw = S.runHarness(spec, { dir: where.dir, env, ...(limitMs ? { timeout: limitMs + 20000 } : {}) });
   const a = S.answered(raw);
   const runs = (raw.data && raw.data.runs) || {};
   return {

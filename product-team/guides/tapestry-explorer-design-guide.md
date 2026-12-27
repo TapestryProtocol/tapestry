@@ -771,7 +771,7 @@ A screen on the canvas is a still. It cannot show these things, so this guide gi
 - **Source:** hand-built from tokens. The design system's Tabs draws buttons, and its unselected labels measure 4.40:1 on a Light card.
 - **Screen:** [R3-Dog](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Dog)
 - **Visual:** A navigation landmark that holds one row of links. Each tab is 44 px high with `--space-4` at each side and the radius `--radius-lg`, in `body-small`. The current tab is `--text-body` and semibold, on `--surface-card` with a 1 px `--border-hairline` edge. Every other tab is `--text-link` with no ground. "Advanced" is the last link of the same row, and an empty spacer pushes it to the end of the row. At 1440 px the row is one line. At 760 px the seven tabs of a concept wrap to two lines, 8 px apart.
-- **Behavior:** A tab is a link, because it opens a page with an address of its own (B24). A tab changes no step of the trail (B13). The current tab tells assistive technology that it is the current page. The landmark's accessible name is "Tabs of {name}" (L4), as in "Tabs of dog". "Advanced" opens Advanced (B21). The tabs of each page are the strings X126, X172, X177, X178 and X198. The Health Audit tab holds a second row inside its card: its sub-tabs, HA2. For the whole graph "Overview", "Node Status" and "JSON Schemas and Property Trees" are built, and the rest are placeholders.
+- **Behavior:** A tab is a link, because it opens a page with an address of its own (B24). A tab changes no step of the trail (B13). The current tab tells assistive technology that it is the current page. The landmark's accessible name is "Tabs of {name}" (L4), as in "Tabs of dog". "Advanced" opens Advanced (B21). The tabs of each page are the strings X126, X172, X177, X178 and X198. The Health Audit tab holds a second row inside its card: its sub-tabs, HA2. For the whole graph all four are built. For a tapestry they are placeholders.
 - **Empty / loading / error:** None.
 
 #### Notice line
@@ -1997,7 +1997,15 @@ The Pictures tab follows B22.
 - It opens with problems first: orphans, tapestryKey problems, words that don't validate, words that can't be checked, then the rest, each by name. A button for each kind of problem and the panel (Table card, rule 16) narrow it.
 - A name opens that node's own page. A node whose tapestryKey is missing or is no UUID has no page, and its name is plain text.
 
-**The whole graph's "JSON Schemas and Property Trees"** (2026-12-23; story `graph-health-audit` #1, words 5.25). A sub-tab of the graph's own "Health Audit". The owner settled its design on a mockup on 2026-12-23. "Node Reduction" and a tapestry's sub-tabs are still to be designed.
+**The whole graph's "Node Reduction"** (2026-12-26; story `graph-node-reduction` #1, words 5.28). A sub-tab of the graph's own "Health Audit". The owner settled its design on a mockup on 2026-12-26, and added the link to a word's "Graphical View".
+
+- First how many words are reduced and how many more can be, the largest text, then the four states with their counts, under a bar split among them. The bar is drawn for the eye alone; the counts say the same.
+- Then what is in the way: each reason, how many words it stops, and how many have no other reason, the one that stops the most first. A count shows those words in the table, with every other filter gone.
+- One row for each word: its name over its concepts, its state, then its reasons or, with none, one sentence. A name opens the word's "Node reduction" in Advanced. A ready or a reduced word's row links to its "Graphical View" too, where "Create its Atoms…" stands. This page changes nothing.
+- The words are checked when the tab opens, and it counts as it goes. No row moves until the last word is in, and until then a state or a reason is no filter, as on Node Status.
+- It opens with words out of date, then ready, reduced, not ready and the parts of concepts, each by name.
+
+**The whole graph's "JSON Schemas and Property Trees"** (2026-12-23; story `graph-health-audit` #1, words 5.25). A sub-tab of the graph's own "Health Audit". The owner settled its design on a mockup on 2026-12-23. A tapestry's sub-tabs are still to be designed.
 
 - First how many JSON Schemas match (HA26), the largest text, then a button for each result with its count (HA27), then the concepts with no JSON Schema (HA28), which have no row.
 - One row for each JSON Schema. A concept with two has two rows side by side, each marked "More than one" beside its name, and both count as problems.
