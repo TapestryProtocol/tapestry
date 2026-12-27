@@ -12,7 +12,7 @@
 left making a brain's contents private as separate work. This book is that work. Completion is *judged* against the bullets
 below.
 
-**Confirmation:** not confirmed yet.
+**Confirmation:** confirmed by the owner on 2026-12-26.
 
 ### Acceptance frame
 

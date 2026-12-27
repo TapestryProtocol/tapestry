@@ -108,6 +108,10 @@ async function start() {
     process.exit(1);
   }
 
+  // Whether this install already held data is asked before the app writes anything (ADR security-auth-exposure/0012
+  // Decision 7).
+  require('../src/lib/readAccess').recordFirstStart();
+
   // Loaded here, so requiring this file loads no more than its configuration, and after secure storage above.
   const { buildApp } = require('../src/app');
   const { useHTTPS, credentials } = httpsSettings();
