@@ -141,7 +141,7 @@ function problems() {
     .map(([name, unset]) => `${name} must be "on" or "off" (unset means ${unset}). The server did not start.`);
 }
 
-/** The two lines the server logs once it listens: the address, and whether local trust is on. */
+/** The three lines the server logs once it listens: the address, whether local trust is on, and whether the cookie's setting is. */
 function bootLines() {
   const host = listenHost();
   return [
@@ -149,6 +149,9 @@ function bootLines() {
     localTrustOn()
       ? 'Local trust is on: a loopback request with no X-Forwarded-For or X-Real-IP is a local caller.'
       : `Local trust is off (${TRUST}=off): every request is judged by its sign-in.`,
+    secureCookieOn()
+      ? `The session cookie is kept to HTTPS (${SECURE_COOKIE}=on).`
+      : `The session cookie's HTTPS setting is off (${SECURE_COOKIE} is not on).`,
   ];
 }
 

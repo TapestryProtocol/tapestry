@@ -202,6 +202,11 @@ test('a value that is neither on nor off stops the server and is not printed', (
   for (const value of [undefined, '', 'on', 'off']) {
     const r = start(value);
     assert(r.status === 7 && !r.output.includes(SETTING), `${show(value)}: the start goes on to the app; got ${r.status}: ${r.output.slice(-400)}`);
+    // The lines a start logs once it listens.
+    const print = `console.log(JSON.stringify(require(${show(path.join(ROOT, 'src/lib/instance-access.js'))}).bootLines()))`;
+    const said = JSON.parse(program(() => ['-e', print], value).output).filter((l) => l.includes(SETTING));
+    const want = value === 'on' ? `The session cookie is kept to HTTPS (${SETTING}=on).` : `The session cookie's HTTPS setting is off (${SETTING} is not on).`;
+    assert(show(said) === show([want]), `${show(value)}: one line at start says ${show(want)}; got ${show(said)}`);
   }
 });
 
