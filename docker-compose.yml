@@ -27,8 +27,10 @@ services:
       # remembers to configure it. Production sets ALLOW_INDEXING=true in .env.
       - ALLOW_INDEXING=${ALLOW_INDEXING:-false}
       # Who may read this instance (ADR security-auth-exposure/0012). Unset means
-      # private: the owner, an admin and a local caller. BRAINSTORM_READ_ACCESS=public
-      # in .env opens it to every visitor. See docs/CONFIGURATION.md, "Read access".
+      # private for a new instance: the owner, an admin and a local caller. One that
+      # already held data stays public until its owner chooses.
+      # BRAINSTORM_READ_ACCESS=public in .env opens it to every visitor. See
+      # docs/CONFIGURATION.md, "Read access".
       - BRAINSTORM_READ_ACCESS=${BRAINSTORM_READ_ACCESS:-}
       # Neo4j memory override (OPEN.md row 186) — set in .env on shared-VM dev
       # machines where MemTotal overcounts what is actually available; leave

@@ -12,7 +12,7 @@ Set in `docker-compose.yml` under `environment`:
 | `TAPESTRY_FIRMWARE_ON_BOOT` | No | unset (firmware is a manual step) | When exactly `true`, a fresh instance installs firmware once Neo4j is up. Safe on every start: firmware already installed means nothing happens. |
 | `NEO4J_BROWSER_URL` | No | `http://<DOMAIN_NAME>:7474` | Where the UI's Neo4j link points. Set it when the instance sits behind a proxy and publishes no Neo4j port. |
 | `BRAINSTORM_PUBLISH_LOCAL_ONLY` | No | unset (publish externally) | The **starting** publish setting: when exactly `true`, publishing starts on the local relay only. Once the owner uses the switch on Settings → Relays, the switch wins. See "Publish policy" below. |
-| `BRAINSTORM_READ_ACCESS` | No | unset (`private`) | Who may read this instance: `private` or `public`. Only the exact word `public` opens it to every visitor. Once the owner has saved a choice, that choice wins. See "Read access" below. |
+| `BRAINSTORM_READ_ACCESS` | No | unset (`private` for a new instance; one that already held data stays public until its owner chooses) | Who may read this instance: `private` or `public`. Only the exact word `public` opens it to every visitor. Once the owner has saved a choice, that choice wins. See "Read access" below. |
 
 ### Publish policy (external-publish guard)
 
@@ -47,7 +47,7 @@ then recreate the container (`docker compose up -d`).
 **Verify it's engaged** (don't assume) — query the policy endpoint:
 
 ```bash
-curl -s localhost:7778/api/publish-policy
+docker exec tapestry curl -s localhost:7778/api/publish-policy
 # local only -> {"success":true,"allowExternalPublish":false,"source":"owner"}
 # outside    -> {"success":true,"allowExternalPublish":true,"source":"default"}
 ```
@@ -71,9 +71,21 @@ Who may read this instance through its web app and its API (ADR security-auth-ex
 - `private`, the default, answers the owner, an admin and a direct-local caller. Anyone else is sent to the sign-in page, or gets a 401 from the API. An account that is neither the owner's nor an admin's gets the same answer.
 - `public` answers every visitor. What a visitor may do is still decided route by route.
 
-This setting governs the app's pages, files and API. The relay path and the database pages are served by the web server in front of the app, and a deployment covers them only when that server asks `GET /api/read-access/check` before it passes a request on. [`deploy/RUNBOOK.md`](../deploy/RUNBOOK.md) says where a hosted brain stands.
+This setting governs the app's pages, files and API. It does not cover the relay path or the database pages yet on any deployment in this repo, so until it does, treat what is in an instance as readable by anyone who can reach it. [`deploy/RUNBOOK.md`](../deploy/RUNBOOK.md) says where a hosted brain stands.
 
-The first of these that is set decides: the owner's saved choice (`readAccess.mode` in `settings.json`), `BRAINSTORM_READ_ACCESS` in the environment, the same name in `/etc/brainstorm.conf`, then the record this instance made at its first start. With none of them it is `private`. A misspelled value means `private`, and so does a `settings.json` that can't be read. An empty value in the environment or the conf counts as not set. `src/lib/readAccess.js` finds the value again for each request.
+The first of these that is set decides:
+
+1. the owner's saved choice (`readAccess.mode` in `settings.json`)
+2. the owner's `private`, which is kept a second time in `read-access.json` in the data folder, so the instance stays private if `settings.json` is lost or replaced
+3. `BRAINSTORM_READ_ACCESS` in the environment
+4. the same name in `/etc/brainstorm.conf`
+5. what this instance recorded in `read-access.json` at its first start
+
+With none of them it is `private`. A misspelled value means `private`, and so does a `settings.json` that can't be read. An empty value in the environment or the conf counts as not set. `src/lib/readAccess.js` finds the value again for each request.
+
+Inside a container `/etc/brainstorm.conf` is written anew at each start, so set the environment there. The conf file is for a server run outside a container.
+
+The record only moves from public to private. If the environment or the conf file says `private` when the app starts, a record that said public becomes private, and the instance stays private after that value is removed.
 
 A private instance still answers everyone on this short list:
 
@@ -86,7 +98,7 @@ Everything else is closed. That includes the Assistant's avatar under `/generate
 
 **To set it when you start the container**, put `BRAINSTORM_READ_ACCESS=public` in `.env` and run `docker compose up -d`.
 
-**To change it from inside**, the owner (or a direct-local caller) sends `PUT /api/read-access` with `{"mode": "private"}` or `{"mode": "public"}`. It takes effect on the next request, with no restart, and from then on the variable changes nothing on that instance. The general `/api/settings` routes refuse `readAccess`.
+**To change it from inside**, the owner (or a direct-local caller) sends `PUT /api/read-access` with `{"mode": "private"}` or `{"mode": "public"}`. It takes effect on the next request, with no restart, and from then on the variable changes nothing on that instance. The answer gives the mode in force; if that is not the one asked for, the save failed. The general `/api/settings` routes refuse `readAccess`.
 
 **To see what is in force**, ask from inside the container:
 
