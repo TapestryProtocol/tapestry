@@ -30,22 +30,30 @@ know the state of each.
 - [ ] **AC-2 Every path keeps the choices.** Update, restore, Start fresh, and a retry of a brain that has or hasn't run:
       each writes the read access, the upgrade marks and the publish setting that the record holds, for a private brain and
       for a public one. So does the launcher when it starts a brain whose container is gone.
-- [ ] **AC-3 A forgotten choice stops the write.** When the read access is missing or isn't one of the two values, or the
-      publish setting isn't text on one line, no file is written and no container is touched.
+- [ ] **AC-3 A forgotten choice stops the write.** When the read access is missing or isn't one of the two values, the
+      publish setting isn't text on one line, or a record holds both upgrade dates, no file is written and no container is
+      touched (including before deleting data in Start fresh or Retry).
 - [ ] **AC-4 A brain from before this becomes private, and is marked.** Given a record with no choices, when the launcher
       starts, then before it takes any work the record says `private` with `closedByUpgrade` and the date. It holds the
       publish setting from the brain's `.env`, or local-only where there is none. A second start changes nothing. So every
       such brain is marked before it first starts on a new image. A launcher that can't write the registry exits.
 - [ ] **AC-5 A brain named to stay open stays public.** Given its name is in `keepPublicAtUpgrade` in `launcher.json`, then
-      the record says `public` with `leftPublicByUpgrade` and the date. No record holds both dates. With no list, an empty
-      list, or a value that isn't a list of strings, no brain is kept open, and the log says which. A `launcher.json` that
-      can't be read stops the launcher, so nothing is marked and no update runs. A name with no record is logged and
-      changes nothing. The list is read at the marking only, so a later edit reopens nothing.
+      the record says `public` with `leftPublicByUpgrade` and the date. No record holds both dates. With no list or an empty
+      list, no brain is kept open, and the log says which. With a value that isn't a list of strings, or a name that matches
+      no live brain (exact match with the first column of `cli.js list`), the launcher stops before marking any record,
+      naming the key and what it found or the unknown name in quotes. A `launcher.json` that can't be read stops the launcher
+      the same way, so nothing is marked and no update runs. The list is read only when at least one live record still needs
+      marking, so a later edit reopens nothing and nothing is logged when nothing needs marking.
 - [ ] **AC-6 It is said in three places.** The launcher says which brains the upgrade closed and which it left open, with the
       date: on each one's row on the launcher's page, at the end of the update's output, and in a column of `cli.js list`.
-      The output names them also when that update didn't restart them or stopped early. A row for a brain left open says
-      "Open to anyone with the address". A row for a brain it closed says "This brain will be set to private at its next
-      update." until that brain's own update has succeeded. After that it says "The update of <date> set it to private. Its
+      A brain is called closed only once a start with `private` has succeeded (`closedByUpgradeDone`). The update's last
+      lines name every marked live brain once under the line that is true for it: `left public by upgrade:`,
+      `closed by upgrade:`, `marked private, still open until its next update:`,
+      `marked private, still open until it is started again with Retry:`, and `marked private, not running:`. Only non-empty
+      lines print. In `cli.js list`, a marked brain not yet closed reads `private, marked <date>, not closed yet`. A row for
+      a brain left open says "Open to anyone with the address". A row for a running marked brain not yet closed says "This
+      brain will be set to private at its next update."; for a `failed` one, "This brain will be set to private when it is
+      started again with Retry." After its own update has succeeded, it says "The update of <date> set it to private. Its
       owner can change that in the brain's own settings."
 - [ ] **AC-7 The record wins over a hand edit.** When a brain's `.env` disagrees with its record, the next write puts the
       record's value back, and the brain's log names the line and gives no value.

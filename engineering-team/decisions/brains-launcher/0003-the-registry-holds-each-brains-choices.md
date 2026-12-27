@@ -67,7 +67,7 @@ The launcher writes nothing, and each brain keeps its choice in its own `setting
    | `leftPublicByUpgrade` | the date the upgrade left it public, or `null` | `BRAINSTORM_READ_ACCESS_LEFT_PUBLIC` |
    | `closedByUpgrade` | the date the upgrade made it private, or `null` | nothing: it is the launcher's own note |
    | `publishLocalOnly` | the raw string of ADR 0002 | `BRAINSTORM_PUBLISH_LOCAL_ONLY` |
-   | `firmware` | not used yet (point 5) | nothing yet |
+   | `firmware` | `'v1'`, written now (point 5) | nothing yet |
 
    Every write of a brain's `.env` and compose file (create, update, restore, start fresh, retry) renders from the record.
    The launcher also writes both files from the record before it starts a brain whose container is gone.
@@ -86,33 +86,41 @@ The launcher writes nothing, and each brain keeps its choice in its own `setting
    setting made before this change is kept. If it can't write the registry, it exits and serves nothing.
 
    **The keep-open list** is `keepPublicAtUpgrade` in the launcher's `launcher.json`, a list of brain names. It is read
-   once, at the marking, and never again, so editing it later reopens nothing. With no list, an empty list, or a value that
-   isn't a list of strings, no brain is kept open, and the launcher's log says which of these it was. A `launcher.json`
-   that can't be read stops the launcher, so nothing is marked and no update runs. A name with no record is logged and
-   changes nothing.
+   only when at least one live record still has no `choices`, so editing it later reopens no marked record. Missing or
+   empty: no brain is kept open, and the log says which. Not a list of strings, or a name that matches no live brain
+   (exact match with the first column of `cli.js list`): the launcher stops before marking any record, with an error
+   naming the key and what it found or the unknown name in quotes. A `launcher.json` that can't be read stops the
+   launcher the same way, so nothing is marked and no update runs.
 
    **How this fits the app's own rule.** Left to itself, the app keeps an install that already holds data open (ADR
    `security-auth-exposure/0012` Decision 7). On a hosted brain the launcher's value comes before that first-start rule, so
    the launcher's marking decides.
 
-   The order is safe because `deploy/host/roll-brains.sh` rebuilds the edge stack, the launcher with it, before it runs
-   `cli.js roll`. Every existing brain is marked before its new image starts, so no brain meets the new version with
-   nothing set.
+   The order is safe in either merge order because `deploy/host/roll-brains.sh` rebuilds the edge stack, the launcher
+   with it, before it runs `cli.js roll`. If the launcher change arrives first, existing brains are marked before they
+   restart on an image that reads the setting. If the app's gate arrives first, existing brains stay open under the app's
+   first-start rule until the launcher marks them and restarts them with their values; any brain created in between is
+   already private and must not be added to `keepPublicAtUpgrade`.
 
-4. **The notice.** The launcher says which brains the upgrade closed and which it left open:
-   - on the launcher's page, the row of a brain left open says "Open to anyone with the address" and the date, and the row
-     of a brain it closed says that the brain will be set to private at its next update. Once that brain's own update has
-     succeeded, the row says that the update set it to private and that its owner can change that in the brain's own
-     settings;
-   - the update's output ends with the names of both kinds, whether or not that night restarted them;
-   - `cli.js list` shows it in a column.
+4. **The notice.** The launcher says which brains the upgrade closed and which it left open, and names a brain as closed
+   only after a start with `private` has succeeded (`closedByUpgradeDone`):
+   - on the launcher's page, the row of a brain left open says "Open to anyone with the address" and the date; the row
+     of a marked brain not yet closed says it will be set to private at its next update (or, when `failed`, when it is
+     started again with Retry). Once that brain's own update has succeeded, the row says that the update set it to private
+     and that its owner can change that in the brain's own settings;
+   - the update's output ends with separate lines naming every marked live brain once: `left public by upgrade:`,
+     `closed by upgrade:`, `marked private, still open until its next update:`,
+     `marked private, still open until it is started again with Retry:`, and `marked private, not running:`. Only
+     non-empty lines print;
+   - `cli.js list` shows `private, closed by the update of <date>` only once closed, and otherwise
+     `private, marked <date>, not closed yet`.
 
    The owner of a brain left open also sees a notice inside the brain while it is public (ADR
    `security-auth-exposure/0012` Decision 7), which is where the action that closes it is. The launcher passes
    `leftPublicByUpgrade` in for that.
 
-5. **The firmware choice will live in the same record.** The field is named here so there is one place for it. A later
-   change fills it in and says what it does.
+5. **The firmware choice lives in the same record.** `'v1'` is written now into every new and marked record so a later
+   change needs no second marking. Nothing reads the field yet.
 
 6. **When `.env` and the record disagree, the record wins.** The next write replaces the file and notes the replaced
    line's name in the brain's log.
@@ -156,8 +164,9 @@ The launcher writes nothing, and each brain keeps its choice in its own `setting
   owner can open it from inside. The list has to be in place before the launcher is first rebuilt with this change.
 - The first update after this change restarts every brain, even one whose image didn't change, because its settings did.
 - An older launcher ignores `choices` and would write `.env` without the read-access line. A brain whose owner has saved
-  no choice would then be private (ADR `security-auth-exposure/0012` Decision 7), those left public included, until the
-  launcher is rolled forward again.
+  no choice would then follow its own first-start rule: private if the launcher change ran first, or whatever first-start
+  recorded if the app's gate ran first (ADR `security-auth-exposure/0012` Decision 7), until the launcher is rolled
+  forward again.
 - **Firmware reinstall required?** No.
 
 ## Implementation notes
