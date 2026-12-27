@@ -98,9 +98,10 @@ It takes the read's answer and `foldHubs`' result, and gives the nodes, the line
    that run against their direction, crossings, lines behind a concept, length and spread.
 4. **Attempts.** Six short ones for a group of more than four families, two for a smaller one, and two for one with more than
    100 lines. Each is settled (point 7) before they are compared, so only arrangements that hold can win. The best is the one
-   with the fewest lines against their direction, then the fewest crossings and lines behind a concept *as Decision 3 draws
-   them*, then the smallest. This order matters: without it, one start in five sent a seventh line leftward. A crossing weighs
-   200 here and a line behind a concept 400.
+   with the lowest sum: 5000 for each line against its direction, 400 for each line behind a concept and 200 for each
+   crossing, both counted *as Decision 3 draws them*, and a little for size. So one line more against its direction can win
+   only where it saves 25 crossings or more. The weight on direction matters: without it, one start in five sent a seventh
+   line leftward.
 5. **The same every time.** The lines are put in the read's own order first (by origin, kind and destination), so the order
    they arrive in doesn't matter. The concepts' order does, and is the read's. The search counts steps and never reads the clock. Its random numbers come from a fixed start, by
    whole-number arithmetic. It uses only `+ - * /` and exact functions (`min`, `max`, `abs`, `round`, `floor`, `sqrt`, `imul`),
@@ -120,8 +121,9 @@ It takes the read's answer and `foldHubs`' result, and gives the nodes, the line
 
 Vertical lines are straight. "Provides values for" leaves a right side and enters a left side on a curve. Each tries a fixed
 list of curves, bowed up or down by set amounts, and takes the one that passes behind the fewest concepts, then crosses the
-fewest lines, then is shortest. Whether it passes behind one is judged on every piece of the curve, not on its points alone. A line that must run backward goes round a side. This is what takes lines behind a concept from
-8 to 0 to 2, for about 30 ms. A dragged concept's lines take the plain curve until "Put back", as in the one-concept view. A
+fewest lines, then is shortest. Whether it passes behind one is judged on every piece of the curve, not on its points alone. A line that must run backward goes round a side. On the saved graph this
+leaves 5 lines behind a concept, for about 30 ms. The trial's "0 to 2" in the table above was counted on the curve's points
+alone, which misses some. A dragged concept's lines take the plain curve until "Put back", as in the one-concept view. A
 curve reaches the canvas as a list of points, so the canvas needs nothing new for it.
 
 ### Decision 4: the shared canvas learns five things, each off unless asked for
@@ -162,8 +164,9 @@ words. ADR `tapestry-explorer-concept-headers-only/0001` stands unchanged.
 
 Review 1 found triangles drawn backward where one concept subsumes both A and B, and overlapping cards in graphs of 25 to 60
 concepts. Measured on more graphs, the first problem was wider. In tapestries cut from the saved graph, word among their 5 to 16
-concepts, 87 of 120 had a line running against its direction with nothing forcing it. The rules of point 2 mend most of them, but
-the search moves whole families, so some lines can't be met by moving families alone. AC-3 to AC-5 state rules for any graph, so
+concepts, 87 of 120 had a line running against its direction with nothing forcing it. The rules of point 2 alone mend most of those lines
+(59 are left, of 313) but not most of those graphs (55 still have one). The search moves whole families, so some lines can't
+be met by moving families alone. AC-3 to AC-5 state rules for any graph, so
 something has to enforce them.
 
 | | Before | With points 2 and 7 |
@@ -173,7 +176,7 @@ something has to enforce them.
 | Overlapping cards, of the same 428 graphs | 12 | 0 |
 | The saved graph: where its concepts stand | | the same |
 
-*Considered and left out:* more search steps (AC-10's second is nearly spent, and more steps still guarantee nothing), and
+*Considered and left out:* more search steps (they cost time on every opening and still guarantee nothing), and
 settling alone without point 2's rules (it holds the directions but pulls rows and triangles apart to do it).
 
 ## Consequences
@@ -186,6 +189,12 @@ settling alone without point 2's rules (it holds the directions but pulls rows a
   further decision.
 - **Settling can cost tidiness.** Where it has to move a card, it can take one out of its row, and a densely joined graph gets
   wider and has more crossings than it would with lines running backward.
+- **A C can leave its row with nothing forcing it.** Where a C also has an instance that another concept subsumes, and that
+  concept's name sorts first, the C goes to that concept's family (point 2) and can stand below the rest of its row. The
+  directions still hold. It happens nowhere in the saved graph.
+- **A visible line can run backward because of a folded one.** "Word subsumes concept header" runs upward in a few tapestries,
+  because concept header has word as an instance and that line is folded into a count. It is a true loop, but the reader sees
+  why only after drawing the counts' lines.
 - **A change to the graph can rearrange the largest group.** Families and triangles keep their shape, but where they stand can
   differ after a concept is added.
 - **The largest group won't match the mockup concept for concept.** The rules, the frame, the triangles and the strip are the

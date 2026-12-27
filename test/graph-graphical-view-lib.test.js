@@ -391,6 +391,12 @@ test('GGV-L18 (AC-4): a triangle keeps its shape under a concept that subsumes b
   const deep = arrange('deep', made(['a', 'b', 'c', 'mid', 'top'], [[S, 'top', 'a'], [S, 'top', 'mid'], [S, 'mid', 'b'], [S, 'b', 'c'], [I, 'a', 'c'], [P, 'a', 'b']]));
   checkTriangles(deep, 'B two steps down');
   assert(needless(deep).length === 0, needless(deep).join('; '));
+  // Settling mends a direction whatever the rules do, so these two look at what only the rules keep.
+  assert(deep.at('a').y === deep.at('b').y, `B two steps down: A stands level with B, not ${deep.at('a').y} and ${deep.at('b').y}`);
+  const four = triangles(saved())[2].cs.map((k) => saved().names.get(k));
+  const framed = arrange('graph type and graph under word and concept header', cut(['word', 'concept header', 'graph', 'graph type', ...four]));
+  const heights = four.map((n) => framed.at(n).y);
+  assert(four.length === 4 && new Set(heights).size === 1, `under word and concept header, ${four.join(', ')} stand in one row: ${heights.join(', ')}`);
 });
 
 test('GGV-L19 (AC-3): the concepts of a row stand in the order their lines ask for: the bot team under word', () => {
