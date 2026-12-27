@@ -73,3 +73,12 @@ node test/operations/graph/promote-to-concept.test.js
 - **PR22** listed three locks. There is a fourth, last: create-concept's own code locks the Properties Set it has just made, a node no other call can see. The test now expects those four, in that order.
 - **PR26** is new: an address that only starts with the old one, such as the same address with a nonce, is another node's and is left alone.
 - **Two existing suites count what the catalog holds**, and the full gate showed they needed the new operation: `protected-concepts` PC18 expects 31 writes, not 30; `firmware-edits` classes the two new change kinds, `element-promoted` and `address-followed`, as changes to the node they name.
+
+## Amendment 2: tests for the review's findings (2026-12-27)
+
+**Status:** Proposed; for the owner's approval at the Implementation gate. No test expects less than it did.
+
+- **PR27** is new: another call saves an edit to a node that names the old address while the promotion runs, and a second node starts naming it at the same moment. The edit is kept, both nodes follow the address, and the history entry holds the text that was replaced.
+- **PR28** is new: an address right after a line break, a tab or another escape is seen in another node's JSON, in the node's own, and in JSON kept in the LMDB.
+- **PR29** is new: the node's own `tapestryOwnSections` follows its address, or the call is refused.
+- **PR22** now expects the nodes that name the address to be locked too, in key order, after the headers.

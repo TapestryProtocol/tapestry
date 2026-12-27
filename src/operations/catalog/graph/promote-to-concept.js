@@ -84,6 +84,21 @@ async function isWired(read, key) {
   return rows.length > 0 && Number(rows[0].n) > 0;
 }
 
+/**
+ * What names the old address (Decision 5), read under a lock on each node to be changed (Decision 7), so an edit another
+ * call saves meanwhile is kept. The nodes are locked in tapestryKey order, and read again until none is new.
+ */
+async function planUnderLocks(tx, read, at) {
+  const locked = new Set();
+  for (;;) {
+    const plan = await W.planOf(read, at);
+    const more = plan.changed.map((c) => c.facts.key).filter((k) => !locked.has(k)).sort();
+    // A call that will be refused writes nothing, so it needs no lock.
+    if (plan.stuck.length || !more.length) return plan;
+    for (const k of more) { await S.lockNode(tx, k); locked.add(k); }
+  }
+}
+
 /** The node whole, for the change entry: its labels, its properties, and its tags with every value each has. */
 async function wholeOf(read, key) {
   const [row] = await read('MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange RETURN n, labels(n) AS labels', { key });
@@ -248,14 +263,14 @@ module.exports = {
     for (const c of conceptKeys) {
       const before = await Sch.fits(read, c, base, { record: facts.record });
       const now = await Sch.fits(read, c, json, { record: facts.record });
-      if (now.fits === false && before.fits !== false) {
+      if (now.fits === false && before.fits === true) {
         throw refusal(INVALID_FIELDS.code, `As a concept header, ${label} would no longer fit the JSON schema of ${X.conceptLabel(byKey.get(c) || { key: c })}: ${Sch.listProblems(now.problems)}. Nothing changed.`, { ...about, problems: now.problems });
       }
       concepts.push({ concept: c, key: (byKey.get(c) || {}).oKey || null, fits: now.fits, problems: now.problems, problem: now.problem, waiting: now.waiting });
     }
 
     // 7. What names its old address (Decision 5): every other node's text, and its own.
-    const others = moves ? await W.planOf(read, { key, was, now: address }) : { rows: [], changed: [], stuck: [] };
+    const others = moves ? await planUnderLocks(tx, read, { key, was, now: address }) : { rows: [], changed: [], stuck: [] };
     const kept = tags.filter((t) => !HEADER_TAGS.includes(t.type) && !(t.type === 'description' && given.description));
     const { tags: whole } = await M.readNode(read, key, { values: true });
     const keptRows = [];
@@ -268,6 +283,10 @@ module.exports = {
       });
       if (Object.keys(props).length) keptRows.push({ key: t.key, props });
     }
+    const wasWhole = await wholeOf(read, key);
+    const beside = moves ? W.change(wasWhole.properties.tapestryOwnSections, { was, now: address, json: true }) : null;
+    if (beside && beside.why) stuck = true;
+    else if (beside) keptRows.push({ key, props: { tapestryOwnSections: beside.now } });
     const inTheWay = [...(stuck ? [{ facts, why: 'its own text names the address inside a longer text' }] : []), ...others.stuck];
     if (inTheWay.length) {
       throw refusal(NAMED_BY_ADDRESS.code, say.namedBy(label, was, inTheWay), { ...about, nodes: inTheWay.map((x) => ({ tapestryKey: x.facts.key, name: x.facts.name, author: x.facts.author })) });
@@ -276,7 +295,6 @@ module.exports = {
     const tree = await P.planNewTree(read, { nodes: built.nodes, oKey: names.oKeys.singular, inst });
 
     // 8. The node made the header, then the rest of its concept (Decisions 2 and 3).
-    const wasWhole = await wholeOf(read, key);
     const drop = tags.filter((t) => !kept.includes(t));
     if (drop.some((t) => typeof t.key !== 'string')) throw new Error(`a tag of ${label} has no tapestryKey, so it can't be changed; run lifecycle migrate first`);
     const headerTags = built.nodes.conceptHeader.tags

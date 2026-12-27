@@ -570,7 +570,8 @@ function renamedJson(json, { was, now }) {
 }
 
 /**
- * Whether the element at `uuid` was made in the concept whose header is at `header`, by its address, which never changes:
+ * Whether the element at `uuid` was made in the concept whose header is at `header`, by its address, which changes
+ * only when graph promote-to-concept makes the element a concept, whose address says nothing of this:
  * create-element ends its d-tag in the hash of its concept's (src/lib/dtag.js's childDTag, plainAddress above) → true,
  * false for one of `headers`, the Set of every concept's hash, or null for an address that says nothing:
  * a d-tag given by hand, one that ends in a date, or one whose concept the graph doesn't hold.

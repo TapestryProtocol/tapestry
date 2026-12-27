@@ -9,6 +9,8 @@
  *                                      longer text
  *   names(text, address)               whether a text names the address, itself or inside it; a longer address that only
  *                                      starts with it doesn't
+ *   change(text, { was, now, json })   what one text of a node becomes → { now }, { why } when this can't safely change it,
+ *                                      or null when it doesn't name the address
  *   planOf(read, { key, was, now })    every place that names `was`, but for the node keyed `key`, which the caller
  *                                      writes → { rows, changed, stuck }: `rows`, what F.writeCopies writes; `changed`,
  *                                      [{ facts, was, now, letterOutOfDate }], a node each; `stuck`, [{ facts, why }],
@@ -16,7 +18,8 @@
  *
  * It scans json tags, every other tag's values and tapestryOwnSections. The installed-firmware record is left out: it
  * lists firmware's own nodes alone, and it is firmware's. A change entry is history, so it keeps the address it was
- * written with. It writes nothing. Its name starts with `_`, so the loader skips it.
+ * written with. It writes nothing and locks nothing, so a caller that writes `rows` locks the nodes in `changed` and asks
+ * again. Its name starts with `_`, so the loader skips it.
  */
 
 const N = require('./_nodes');
@@ -27,10 +30,16 @@ const LMDB = 'lmdb:';
 const isText = (v) => typeof v === 'string';
 const escaped = (s) => s.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 
+/**
+ * What may stand right before an address: no letter or number, unless it ends an escape. In JSON text a line break is
+ * the two characters \n, and its n is no part of a word.
+ */
+const BEFORE = '(?:(?<![\\p{L}\\p{N}])|(?<=\\\\(?:[bfnrt]|u[0-9a-fA-F]{4})))';
+
 /** Whether the text names the address: what comes right after it isn't more of a longer address, such as a nonce. */
 function names(text, address) {
   if (!isText(text) || !text.includes(address)) return false;
-  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped(address)}(?!-*[\\p{L}\\p{N}_~])`, 'u').test(text);
+  return new RegExp(`${BEFORE}${escaped(address)}(?!-*[\\p{L}\\p{N}_~])`, 'u').test(text);
 }
 
 function follow(text, was, now) {
@@ -53,7 +62,6 @@ const SECTIONS = `MATCH (n:TapestryNode)
   RETURN n.tapestryKey AS node, n.tapestryOwnSections AS own
   ORDER BY node`;
 
-/** One text that names the address → { now } or { why }; null when it doesn't name it. */
 function change(text, { was, now, json }) {
   if (!isText(text)) return null;
   if (text.startsWith(LMDB)) {
@@ -124,4 +132,4 @@ async function planOf(read, { key, was, now }) {
   return out;
 }
 
-module.exports = { follow, names, planOf };
+module.exports = { follow, names, change, planOf };

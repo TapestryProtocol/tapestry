@@ -41,6 +41,10 @@
  *   PR24 [D2] what create-concept makes is unchanged, and it answers already-exists for a promoted concept
  *   PR25 [D1] the declaration: inputs, outcomes, refusals; each answer fits it; the command answers as the route does;
  *        the catalog and the CLI skill have it
+ *   PR26 [D5] a longer address that only starts with the old one is left alone
+ *   PR27 [AC2, D7] what another call saves to a node that names the address, while the promotion runs, is kept
+ *   PR28 [AC2, D5] an address right after a line break, a tab or another escape is seen
+ *   PR29 [AC2, D5] the node's own tapestryOwnSections follows its address, or is refused
  *
  * EXPECTED before the story is built: PR0 passes, and every other test fails saying the operation doesn't exist.
  */
@@ -625,7 +629,7 @@ op("PR22 [Decision 7]: it locks the concept lock, the node and its concepts' hea
   assert(changed.data('go').outcome === 'promoted' && W.jsonOf(changed.state(), lop).rabbitBreed.description === 'edited meanwhile', `PR22: an edit made while it waited for the node is kept; got ${show(W.jsonOf(changed.state(), lop).rabbitBreed)}`);
   const locked = writes.flatMap((e) => (e.lock === 'set' ? e.keys : []));
   // The last is create-concept's own, on the Properties Set the call has just made, which no other call can see.
-  assert(show(locked) === show([lop, ...sorted([breed.conceptHeader, k.of.pet.conceptHeader]), d.concept.nodes.properties]), `PR22: then the node, then its two concepts' headers in key order, then the new Properties Set; got ${show(locked)}`);
+  assert(show(locked) === show([lop, ...sorted([breed.conceptHeader, k.of.pet.conceptHeader]), ...sorted([k.Dutch, k.Lettered]), d.concept.nodes.properties]), `PR22: then the node, its two concepts' headers in key order, the nodes that name its address in key order, and the new Properties Set; got ${show(locked)}`);
 });
 
 op("PR23 [Decision 4]: a rename moves the node's name with its concept's, though their case differs", async () => {
@@ -688,6 +692,72 @@ op('PR26 [Decision 5]: a longer address that starts with the old one is another 
   }
   for (const prose of [`see ${was}.`, `(${was})`, `${was} - a rabbit`]) assert(names(prose, was) && follow(JSON.stringify({ a: prose }), was, now).stuck, `PR26: "${prose}" names it`);
   assert(follow(`{ "a" : "${was}", "n": 1.0 }`, was, now).text === `{ "a" : "${now}", "n": 1.0 }`, 'PR26: only the address changes in the text');
+});
+
+op('PR27 [AC2, Decision 7]: an edit another call saves to a node that names the address, while the promotion runs, is kept', async () => {
+  const { lop, k } = await scene();
+  const { lopAddress } = k;
+  const w = await from('race-holder');
+  const s = W.stateOf(w);
+  // Clover is of rabbit alone, so no header lock the promotion takes holds its editors back. Loose names the address only
+  // from that same moment, so a scan made before the locks misses it.
+  editJson(s, k.Clover, (j) => { j.rabbit.kin = lopAddress; });
+  const edit = (key, fn) => {
+    const t = tagNodes(s, key).find((n) => n.props.type === 'json');
+    const j = JSON.parse(t.props.value);
+    fn(j);
+    return { key: t.props.tapestryKey, props: { value: JSON.stringify(j) } };
+  };
+  const one = { match: k.Clover, set: [edit(k.Clover, (j) => { j.rabbit.description = 'edited meanwhile'; }), edit(k.Loose, (j) => { j.strict.kin = lopAddress; })] };
+  fs.writeFileSync(w.file, JSON.stringify({ ...s, failures: { meanwhile: [one] } }));
+  const r = W.run(w, [promote('go', lop, GIVEN)], { real: false });
+  const d = r.data('go');
+  const after = r.state();
+  assert((after.log || []).some((e) => e.call === 'meanwhile'), 'PR27: the path under test ran: the other call saved first');
+  const clover = W.jsonOf(after, k.Clover).rabbit;
+  assert(clover.description === 'edited meanwhile', `PR27: the edit is kept; got ${show(clover)}`);
+  assert(clover.kin === NEW_ADDRESS && W.jsonOf(after, k.Loose).strict.kin === NEW_ADDRESS, `PR27: both name the new address; got ${show(clover)}, ${show(W.jsonOf(after, k.Loose).strict)}`);
+  const said = d.readdressed.map((n) => n.tapestryKey);
+  assert(said.includes(k.Clover) && said.includes(k.Loose), `PR27: the answer names both; got ${show(d.readdressed)}`);
+  const entry = after.nodes.filter((n) => n.labels.includes('GraphChange')).flatMap((n) => JSON.parse(n.props.changes)).find((c) => c.change === 'address-followed' && c.node === k.Clover);
+  assert(entry && show(entry.was).includes('edited meanwhile'), `PR27: the entry's was is the text that was replaced; got ${show(entry)}`);
+});
+
+op('PR28 [AC2, Decision 5]: an address right after a line break, a tab or another escape is seen, wherever it stands', async () => {
+  const { follow, names } = require(path.join(path.dirname(DECL), '_readdress.js'));
+  const was = `39999:${TA}:lop`;
+  for (const before of ['\n', '\t', '\r', '\b', '\f', '\u000b', '\r\n\t']) {
+    for (const json of [{ a: `Kin:${before}${was}` }, { [`Kin:${before}${was}`]: 1 }, { a: JSON.stringify({ b: `Kin:${before}${was}` }) }]) {
+      const t = JSON.stringify(json);
+      assert(names(t, was) && follow(t, was, 'x').stuck, `PR28: ${t} names it`);
+    }
+  }
+  const { lop, k } = await scene();
+  const old = k.lopAddress;
+  const prose = `Its kin:\n${old}\nand others`;
+  const refused = async (label, holder, opts) => {
+    const w = await from(`break-${label}`, opts);
+    const before = W.stateOf(w);
+    const r = W.run(w, [promote('go', lop, GIVEN)], { real: false });
+    const x = r.req('go');
+    assert(x.status === 409 && x.body.code === 'named-by-address', `PR28 ${label}: refused; got ${x.status} ${show(x.body).slice(0, 300)}`);
+    assert(show(x.body.nodes.map((n) => n.tapestryKey)) === show([holder]), `PR28 ${label}: names its node; got ${show(x.body.nodes)}`);
+    assert(text(r.state()) === text(before), `PR28 ${label}: nothing changed`);
+  };
+  await refused('another', k.Clover, { edit: (s) => editJson(s, k.Clover, (j) => { j.rabbit.description = prose; }) });
+  await refused('own', lop, { edit: (s) => editJson(s, lop, (j) => { j.rabbitBreed.description = prose; }) });
+  const stored = W.jsonOf((await scene()).state, k.Clover);
+  stored.rabbit.description = prose;
+  await refused('store', k.Clover, { entries: [[k.Clover, stored, {}]], edit: (s) => setJson(s, k.Clover, `lmdb:${k.Clover}`) });
+});
+
+op("PR29 [AC2, Decision 5]: the node's own tapestryOwnSections follows its address too, or is refused", async () => {
+  const { lop, k } = await scene();
+  const put = (v) => ({ edit: (s) => { byKey(s, lop).props.tapestryOwnSections = JSON.stringify({ pet: { kin: v } }); } });
+  const r = W.run(await from('own-sections', put(k.lopAddress)), [promote('go', lop, GIVEN)], { real: false });
+  assert(r.data('go').outcome === 'promoted' && byKey(r.state(), lop).props.tapestryOwnSections === JSON.stringify({ pet: { kin: NEW_ADDRESS } }), `PR29: it names the new address; got ${byKey(r.state(), lop).props.tapestryOwnSections}`);
+  const x = W.run(await from('own-prose', put(`see ${k.lopAddress}`)), [promote('go', lop, GIVEN)], { real: false }).req('go');
+  assert(x.status === 409 && x.body.code === 'named-by-address', `PR29: inside a longer text it is refused; got ${x.status} ${show(x.body).slice(0, 300)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
