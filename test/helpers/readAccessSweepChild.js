@@ -15,8 +15,8 @@
  * The result: {
  *   error        why the child gave up, or null
  *   aboveGate    the names of the app's layers that stand above the gate; null when there is no gate
- *   doors        [{ kind: 'route' | 'folder' | 'mount', name, madeUp, meets }]; `madeUp` is false, 'plain' or 'under an
- *                open entry', and `meets` holds the indices of the open entries whose paths the door can answer. A route also has `real`, whether it kept its own
+ *   doors        [{ kind: 'route' | 'folder' | 'mount', name, madeUp, meets }]; `madeUp` is false, 'plain', 'under an
+ *                open entry' or 'with a taken name', and `meets` holds the indices of the open entries whose paths the door can answer. A route also has `real`, whether it kept its own
  *                handler, and a folder { root, file, sha }: a real file in it and that file's hash, or null for both
  *   unread       what the walk met and couldn't turn into a request, by name
  *   asks         [{ door, method, path, accept, what }]: the requests of one pass. `door` is an index into doors, or null
@@ -34,7 +34,8 @@
  *
  * Some doors are the child's own, which nothing else knows. They are added where a new route would be, by afterRegister.
  * Four are plain: a route under /api/, a page route, a folder and a mounted router. A last pass moves them above the gate.
- * Three stand under the open entry of the web app's code: a route, a folder and a mount.
+ * Three stand under the open entry of the web app's code: a route, a folder and a mount. Two have the name of a door the
+ * app has already: a second catch-all, which answers one path under that entry, and a second GET /robots.txt.
  */
 
 const fs = require('fs');
@@ -134,6 +135,7 @@ express.static = function (root, options) {
 // ── The made-up doors ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 const MADE_UP = '/sweep-made-up';
+const SECOND = '/assets/sweep-second'; // what the second catch-all answers
 function addMadeUpDoors(app) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sweep-made-up-'));
   process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }));
@@ -153,7 +155,11 @@ function addMadeUpDoors(app) {
     app.use('/assets', express.static(root));
     app.use(`/assets${MADE_UP}-mount`, answer);
   });
-  return { plain, underOpen };
+  const takenName = added(() => {
+    app.get('*', (req, res, next) => (req.path === SECOND ? answer(req, res) : next()));
+    app.get('/robots.txt', answer);
+  });
+  return { plain, underOpen, takenName };
 }
 
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -241,7 +247,8 @@ function readDoors(app, madeUpDoors) {
 
   const walk = (stack, prefix, inMadeUp) => {
     for (const layer of stack) {
-      const madeUp = inMadeUp || (madeUpDoors.plain.includes(layer) && 'plain') || (madeUpDoors.underOpen.includes(layer) && 'under an open entry');
+      const madeUp = inMadeUp || (madeUpDoors.plain.includes(layer) && 'plain') || (madeUpDoors.underOpen.includes(layer) && 'under an open entry')
+        || (madeUpDoors.takenName.includes(layer) && 'with a taken name');
       if (layer.route) { addRoute(layer, prefix, madeUp); continue; }
       const at = mountPath(layer);
       if (at === null) { unread.push(`the mount ${layer.regexp}`); continue; }
@@ -258,6 +265,8 @@ function readDoors(app, madeUpDoors) {
     }
   };
   walk(app._router.stack, '', false);
+
+  addAsk(null, 'GET', SECOND, 'the second catch-all');
 
   // The task queue's pages, which are not mounted here because the queue is off.
   for (const p of ['/admin/queues', '/admin/queues/api/queues']) addAsk(null, 'GET', p, 'the task queue');

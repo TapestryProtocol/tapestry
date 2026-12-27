@@ -147,6 +147,9 @@ const calls = (door) => `${door.kind} ${door.name}`;
 const intruders = (doors) => doors.flatMap((door) => door.meets.filter((i) => calls(door) !== CATCH_ALL && !OPEN[i].doors.includes(calls(door)))
   .map((i) => `${calls(door)} answers under ${OPEN[i].method} ${OPEN[i].path || OPEN[i].pattern}, which is for ${OPEN[i].doors.join(' and ')}`));
 
+/** Every name that more than one of these doors has. The doors an entry is for go by name, so a second one would pass for the first. */
+const sharedNames = (doors) => [...new Set(doors.map(calls).filter((name, i, all) => all.indexOf(name) !== i))];
+
 // ── The doors ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 test('every door is read from the app, the made-up ones included', () => {
@@ -250,11 +253,11 @@ test('the open list equals its fixture, and each entry has a reason', () => {
 test('each open entry is met by the doors it is for, and by no other', () => {
   const found = intruders(swept.doors.filter((d) => !d.madeUp));
   assert(found.length === 0, `these doors are open to everyone and the list doesn't say so, ${listed(found)}`);
-  const known = new Set(swept.doors.map(calls));
+  const known = new Set(swept.doors.filter((d) => !d.madeUp).map(calls));
   const gone = OPEN.flatMap((e) => e.doors.filter((d) => !known.has(d)).map((d) => `${d}, for ${e.path || e.pattern}`));
   assert(OPEN.every((e) => e.doors.length > 0) && gone.length === 0, `each entry names a door of the app; not ${listed(gone)}`);
   // Seen from the doors as well, or a sweep that finds nothing under any entry would pass. A folder has no file under one until it is built.
-  const unmet = OPEN.flatMap((e, i) => swept.doors.filter((d) => e.doors.includes(calls(d)) && d.kind === 'route' && !d.meets.includes(i)).map((d) => `${calls(d)}, for ${e.path || e.pattern}`));
+  const unmet = OPEN.flatMap((e, i) => swept.doors.filter((d) => !d.madeUp && e.doors.includes(calls(d)) && d.kind === 'route' && !d.meets.includes(i)).map((d) => `${calls(d)}, for ${e.path || e.pattern}`));
   assert(unmet.length === 0, `each route an entry names is found under it; not ${listed(unmet)}`);
 });
 
@@ -267,6 +270,20 @@ test('a door added under an open entry fails the sweep by name', () => {
   const [route] = doors.filter((d) => d.kind === 'route');
   const i = swept.asks.findIndex((ask) => doorOf(ask) === route);
   for (const caller of STRANGERS) assert(answersOf(caller, 'private')[i].reached === route.name, `control: ${caller} reaches it on a private brain`);
+});
+
+test('no two doors have the same name', () => {
+  const shared = sharedNames(swept.doors.filter((d) => !d.madeUp));
+  assert(shared.length === 0, `the second door with a name is never the one that was judged; these names are used twice, ${listed(shared)}`);
+});
+
+test('a second door with the name of an open one fails the sweep', () => {
+  const shared = sharedNames(swept.doors);
+  assert(show([...shared].sort()) === show([CATCH_ALL, 'route GET /robots.txt'].sort()), `the made-up second catch-all and second GET /robots.txt are named, and nothing else; got ${show(shared)}`);
+  // Why it has to fail here: neither meets an entry it isn't for, and the gate lets everyone through to the first.
+  assert(intruders(madeUpDoors('with a taken name')).length === 0, 'control: the open entries alone do not show them');
+  const i = swept.asks.findIndex((ask) => ask.what === 'the second catch-all');
+  for (const caller of STRANGERS) assert(answersOf(caller, 'private')[i].text === show({ madeUp: true }), `control: ${caller} reaches the second catch-all on a private brain`);
 });
 
 test('each always-open entry answers', () => {
