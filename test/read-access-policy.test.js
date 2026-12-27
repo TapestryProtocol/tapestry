@@ -363,6 +363,26 @@ test('the mark shows only while the brain is public and the owner has not chosen
   marks({}, OFF, 'a record whose mark is not true');
 }));
 
+test('a mode that is private never carries the mark, whichever source it comes from', () => install((at) => {
+  const env = { [LEFT]: '2027-05-06T07:08:09Z' };
+  const closed = (source, more) => {
+    const got = at.read({ ...env, ...more });
+    assert(show(got) === show({ mode: 'private', source, leftPublicByUpgrade: false, leftPublicSince: null }), `${source}: private, without the mark; got ${show(got)}`);
+  };
+  closed('default');
+  at.put(at.record, record('private', true));
+  closed('first-start');
+  at.put(at.record, record('public', true));
+  assert(at.read(env).leftPublicByUpgrade === true, 'control: the record and the variable mark a public brain');
+  closed('environment', { [SETTING]: 'private' });
+  at.put(at.conf, confLine('private'));
+  closed('conf');
+  at.put(at.settings, saved('private'));
+  closed('owner');
+  at.put(at.settings, '{ broken');
+  closed('unreadable');
+}));
+
 test('the owner, an admin and the direct-local caller pass; a stranger who signed in does not', () => install((at) => {
   at.put(at.conf, KEYS.join(NL) + NL);
   const FORWARDED = { 'x-forwarded-for': '203.0.113.9' };

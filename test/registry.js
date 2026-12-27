@@ -315,6 +315,9 @@ const suites = [
   // The sign-in page of a private brain and the address it returns to. Stack-free: the real page and providers, rendered
   // in Node with a stand-in server.
   { file: 'sign-in-return.test.js' },
+  // The owner's notice on a brain that an upgrade left public. Stack-free: the real component and providers, rendered in
+  // Node, over the real app.
+  { file: 'read-access-notice.test.js' },
   // security-auth-exposure #8 — the admin-action sweep: one total route table, default-deny (ADR 0005). The structural
   // half (route-walk coverage, AC-6, resolver agreement) and the behavioural half (AC-1/2/3/4/5/7 + the two owner-only
   // parameter rules) through the real middleware and the conf seam. The named half pins class-A members and the two
