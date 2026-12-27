@@ -75,8 +75,9 @@ async function startBuiltApp({ readAccess, conf = [], env: more = {}, data: give
     TAPESTRY_SETTINGS_PATH: path.join(data, 'settings.json'), BRAINSTORM_SECURE_STORAGE_ENV: path.join(dir, 'none.env'),
     TA_PUBKEY: '22'.repeat(32), NEO4J_URI: 'bolt://127.0.0.1:1', NEO4J_PASSWORD: 'none', REDIS_HOST: '127.0.0.1', REDIS_PORT: '1',
   };
-  for (const k of ['USE_HTTPS', 'TASK_QUEUE_ENABLED', 'SESSION_SECRET', 'TAPESTRY_LOCAL_TRUST', 'CONTROL_PANEL_HOST', 'DOMAIN_NAME',
-    'BRAINSTORM_OWNER_PUBKEY', 'BRAINSTORM_ADMIN_PUBKEYS', 'BRAINSTORM_READ_ACCESS', 'BRAINSTORM_READ_ACCESS_LEFT_PUBLIC']) delete env[k];
+  for (const k of ['USE_HTTPS', 'TASK_QUEUE_ENABLED', 'SESSION_SECRET', 'TAPESTRY_LOCAL_TRUST', 'TAPESTRY_SECURE_COOKIE',
+    'CONTROL_PANEL_HOST', 'DOMAIN_NAME', 'BRAINSTORM_OWNER_PUBKEY', 'BRAINSTORM_ADMIN_PUBKEYS',
+    'BRAINSTORM_READ_ACCESS', 'BRAINSTORM_READ_ACCESS_LEFT_PUBLIC']) delete env[k];
   if (readAccess !== undefined) env.BRAINSTORM_READ_ACCESS = readAccess;
   Object.assign(env, more);
 
