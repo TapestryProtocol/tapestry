@@ -322,6 +322,10 @@ const suites = [
   { file: 'admin-action-sweep.test.js' },
   { file: 'admin-action-sweep-access.test.js' },
   { file: 'admin-action-sweep-named.test.js' },
+  // security-auth-exposure #31 (ADR 0012) — the read-access sweep: every route, static folder and mount, read from the real
+  // app and asked over HTTP as five callers, on a private brain and on a public one. A door that answers a stranger on a
+  // private brain fails it by name, unless the list of what is open names it with a reason. Stack-free: one child process.
+  { file: 'read-access-sweep.test.js' },
   // graph-operations-first-slice #125: the legacy routes that write the concept graph, run code, control services, sign
   // or hold keys are the owner's alone, and an admin's write Cypher is refused (ADR graph-operations-first-slice/0125).
   // Stack-free: the real middleware in front of markers in a child process; queryPost with the driver stubbed.
