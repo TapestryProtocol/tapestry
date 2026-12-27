@@ -28,8 +28,37 @@ function load(configDir) {
     if (!/^[0-9a-f]{64}$/.test(entry.pubkey)) throw new Error(`allowlist.json: a pubkey must be 64 hex characters, not "${entry.pubkey}"`);
   }
   const overrides = JSON.parse(fs.readFileSync(path.join(configDir, 'launcher.json'), 'utf8'));
+  if (overrides === null || typeof overrides !== 'object' || Array.isArray(overrides)) {
+    throw new Error(`launcher.json must be a JSON object, not ${describeType(overrides)}`);
+  }
   const merged = { ...DEFAULTS, ...overrides, allowlist };
   return { ...merged, baseUrl: merged.baseUrl ?? `https://${merged.baseDomain}` };
+}
+
+function describeType(value) {
+  if (value === null) return 'null';
+  if (Array.isArray(value)) return 'array';
+  return typeof value;
+}
+
+function keepPublicAtUpgradeList(cfg, log = console.log) {
+  if (!cfg || !Object.prototype.hasOwnProperty.call(cfg, 'keepPublicAtUpgrade') || cfg.keepPublicAtUpgrade === undefined) {
+    throw new Error('keepPublicAtUpgrade is not set in launcher.json; set it to the list of brain names to keep open, or [] to keep none');
+  }
+  const raw = cfg.keepPublicAtUpgrade;
+  if (!Array.isArray(raw)) {
+    throw new Error(`keepPublicAtUpgrade must be an array of strings, not ${describeType(raw)}`);
+  }
+  for (let i = 0; i < raw.length; i++) {
+    if (typeof raw[i] !== 'string') {
+      throw new Error(`keepPublicAtUpgrade[${i}] must be a string, not ${describeType(raw[i])}`);
+    }
+  }
+  if (raw.length === 0) {
+    log('[launcher] keepPublicAtUpgrade is empty; no existing brain will be kept open');
+    return [];
+  }
+  return raw.slice();
 }
 
 /** Editing these files is a root job. The launcher reads them at start and on SIGHUP. */
@@ -49,4 +78,4 @@ function createConfig({ configDir, log = console.log }) {
   };
 }
 
-module.exports = { createConfig };
+module.exports = { createConfig, keepPublicAtUpgradeList };

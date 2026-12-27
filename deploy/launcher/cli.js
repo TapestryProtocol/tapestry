@@ -14,11 +14,29 @@ const requests = {
   list: ['GET', '/list'],
 };
 
+function readAccessColumn(b) {
+  if (b.readAccess === 'private') {
+    if (!b.closedByUpgrade) return 'private';
+    if (b.closedByUpgradeDone) return `private, closed by the update of ${b.closedByUpgrade}`;
+    if (b.status === 'failed') return `private, marked ${b.closedByUpgrade}, not confirmed closed`;
+    return `private, marked ${b.closedByUpgrade}, not closed yet`;
+  }
+  if (b.readAccess === 'public') {
+    return b.leftPublicByUpgrade ? `public, left by the update of ${b.leftPublicByUpgrade}` : 'public';
+  }
+  return '-';
+}
+
 function finish(result) {
   if (result.brains) {
     for (const b of result.brains) {
-      // The build it runs, by its commit, and when it moved onto it; a dash until a roll or a start has recorded one.
-      console.log([b.slug, b.status, b.ownerLabel, b.url, b.build ? b.build.slice(0, 9) : '-', b.updatedAt ?? '-'].join('  '));
+      // The build it runs, by its commit, when it moved onto it, and its recorded read access.
+      console.log([
+        b.slug, b.status, b.ownerLabel, b.url,
+        b.build ? b.build.slice(0, 9) : '-',
+        b.updatedAt ?? '-',
+        readAccessColumn(b),
+      ].join('  '));
     }
   }
   if (result.reaped) console.log(result.reaped.length ? `reaped: ${result.reaped.join(', ')}` : 'nothing to reap');

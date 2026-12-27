@@ -4,20 +4,23 @@
  * file in the launcher that knows what a container is. A second implementation (a droplet per brain, say) is a second
  * file with these same verbs:
  *
- *   create({ slug, ownerPubkey, imageTag, publishLocalOnly, onPhase })
+ *   create({ slug, ownerPubkey, imageTag, choices, onPhase })
  *                                                      make it and wait until it is ready
  *   destroy(slug)                                      stop it and keep its data
- *   restore({ slug, imageTag, onPhase })               start it on its kept data and wait until it is ready; also how a
+ *   restore({ slug, imageTag, choices, expectedChoices, onPhase, onReplaced })
+ *                                                      start it on its kept data and wait until it is ready; also how a
  *                                                      running brain moves to a new image
  *   purge(slug)                                        delete it and its data
- *   ensureUp(slug)                                     make sure it is up, without waiting for ready
+ *   ensureUp({ slug, imageTag, choices, expectedChoices })
+ *                                                      rewrite its files from the record and make sure it is up, without
+ *                                                      waiting for ready
  *   pullImages(imageTag)                               fetch an image version ahead of time
  *   containerId(slug)                                  the id of the brain's main container, or null; a roll compares
  *                                                      it before and after to tell whether the brain restarted
  *   imageBuild(imageTag)                               the commit the box's image at that tag was built from, or null
  *   readLog(slug), readPassword(slug)                  what the owner may see
  *   readPublishLocalOnly(slug)                         the brain's BRAINSTORM_PUBLISH_LOCAL_ONLY as its .env holds it,
- *                                                      or null; read before a purge so the value can be carried over
+ *                                                      or null; read once when adopting records that predate choices
  */
 const { execFile } = require('node:child_process');
 const fs = require('node:fs');
@@ -109,12 +112,46 @@ function createComposeBackend({ brainsDir, caddyContainer, template, getConfig, 
     return fs.existsSync(envFile) ? parseEnv(fs.readFileSync(envFile, 'utf8')) : {};
   }
 
+  const CHOICE_ENV_KEYS = ['BRAINSTORM_PUBLISH_LOCAL_ONLY', 'BRAINSTORM_READ_ACCESS', 'BRAINSTORM_READ_ACCESS_LEFT_PUBLIC'];
+
+  function choicesToEnv(choices) {
+    return {
+      BRAINSTORM_PUBLISH_LOCAL_ONLY: choices.publishLocalOnly,
+      BRAINSTORM_READ_ACCESS: choices.readAccess,
+      BRAINSTORM_READ_ACCESS_LEFT_PUBLIC: choices.leftPublicByUpgrade ?? '',
+    };
+  }
+
+  function rewriteFiles(slug, { imageTag, choices, expectedChoices, onReplaced = () => {} }) {
+    const env = readEnv(slug);
+    if (!env.OWNER_PUBKEY) throw new Error(`${slug} has no saved settings to start from`);
+    const rendered = renderBrain({
+      slug, ownerPubkey: env.OWNER_PUBKEY, imageTag, config: getConfig(), template, neo4jPassword: env.NEO4J_PASSWORD, choices,
+    });
+    const want = choicesToEnv(choices);
+    const expected = expectedChoices ? choicesToEnv(expectedChoices) : want;
+    const replaced = [];
+    for (const key of CHOICE_ENV_KEYS) {
+      if (Object.prototype.hasOwnProperty.call(env, key) && env[key] !== want[key] && env[key] !== expected[key]) {
+        replaced.push(key);
+      }
+    }
+    writeFiles(slug, rendered);
+    if (replaced.length > 0) {
+      note(slug, `replaced ${replaced.join(', ')} in .env from the record`);
+      onReplaced(replaced);
+    }
+  }
+
   return {
     brainsDir,
 
-    async create({ slug, ownerPubkey, imageTag, publishLocalOnly = 'true', onPhase = () => {} }) {
+    async create({ slug, ownerPubkey, imageTag, choices, onPhase = () => {} }) {
+      // Validate slug and choices before creating directories or writing files.
+      dirOf(slug);
+      const rendered = renderBrain({ slug, ownerPubkey, imageTag, config: getConfig(), template, choices });
       fs.mkdirSync(dirOf(slug), { recursive: true });
-      writeFiles(slug, renderBrain({ slug, ownerPubkey, imageTag, config: getConfig(), template, publishLocalOnly }));
+      writeFiles(slug, rendered);
       onPhase('starting containers');
       await compose(slug, 'up', '-d', '--pull', 'missing');
       await attachCaddy(slug);
@@ -128,13 +165,8 @@ function createComposeBackend({ brainsDir, caddyContainer, template, getConfig, 
       await compose(slug, 'down');
     },
 
-    async restore({ slug, imageTag, onPhase = () => {} }) {
-      const env = readEnv(slug);
-      if (!env.OWNER_PUBKEY) throw new Error(`${slug} has no saved settings to start from`);
-      writeFiles(slug, renderBrain({
-        slug, ownerPubkey: env.OWNER_PUBKEY, imageTag, config: getConfig(), template, neo4jPassword: env.NEO4J_PASSWORD,
-        publishLocalOnly: env.BRAINSTORM_PUBLISH_LOCAL_ONLY ?? 'true',
-      }));
+    async restore({ slug, imageTag, choices, expectedChoices, onPhase = () => {}, onReplaced = () => {} }) {
+      rewriteFiles(slug, { imageTag, choices, expectedChoices, onReplaced });
       onPhase('starting containers');
       await compose(slug, 'up', '-d', '--pull', 'missing');
       await attachCaddy(slug);
@@ -150,7 +182,8 @@ function createComposeBackend({ brainsDir, caddyContainer, template, getConfig, 
       fs.rmSync(dir, { recursive: true, force: true });
     },
 
-    async ensureUp(slug) {
+    async ensureUp({ slug, imageTag, choices, expectedChoices }) {
+      rewriteFiles(slug, { imageTag, choices, expectedChoices });
       // --no-recreate: a brain moves to a new image only in a roll, with its ready check and its stop on failure.
       await compose(slug, 'up', '-d', '--no-recreate');
       await attachCaddy(slug);
