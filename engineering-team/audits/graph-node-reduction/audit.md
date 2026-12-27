@@ -47,7 +47,7 @@ The epic's folders are under `done/` since this close.
 
 ## 5. Quality state at close
 
-- **Test gate over the closed tree:** GATE_LINE
+- **Test gate over the closed tree:** `20261227T095306Z-28250-53a6` on 92198d2f, PASS, 15268 passed, 0 failed, 661 skipped, 857/857 suites. Only this line has changed since.
 - **At the review:** `20261226T040314Z-19529-62f4` on ca6477920, PASS, 15148 passed, 0 failed, 657 skipped, 846/846 suites. All of #660's checks passed too.
 - **On the instances,** in a signed-in browser from outside, read-only:
 
