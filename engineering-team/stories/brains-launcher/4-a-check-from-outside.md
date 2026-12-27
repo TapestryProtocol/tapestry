@@ -32,9 +32,14 @@ don't have to take the setting's word for it.
       of its own.
 - [ ] **AC-4 What stays open is open.** It also checks that the health check, the sign-in status, `robots.txt` and the
       sign-in page answer.
-- [ ] **AC-5 As the owner.** Given the owner's session, it checks that every door answers the owner, and that a request
-      from another site is refused with that session. The session is never printed.
-- [ ] **AC-6 It leaves nothing behind.** It stores nothing on the brain, follows no redirect and calls no other host.
+- [ ] **AC-5 As the owner.** Given the owner's session, it runs the stranger checks first (for whichever expected mode was
+      given) and then checks that every door answers the owner and that a request from another site is refused with that
+      session. It refuses plain `http://` unless the host is loopback. The session is never printed.
+- [ ] **AC-6 It leaves nothing behind.** It stores nothing on the brain (its relay write check sends an event with an
+      invalid signature), follows no redirect and calls no other host. In public mode it omits `/api/profiles` so an open
+      brain is not asked to look up a profile on outside relays.
+
+A `PASS` is about strangers on the network; whoever runs the host is outside what it checks.
 
 ## Concepts touched
 
