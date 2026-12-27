@@ -1,9 +1,8 @@
 'use strict';
 /**
- * Guards the web server's read-access doors (docker/nginx.conf), the inner class-thread caller, and (when added)
- * the edge's root WebSocket door (deploy/edge/Caddyfile).
+ * Guards the web server's read-access doors (docker/nginx.conf) and the inner class-thread caller.
  *
- * Text checks and the child-process class-thread check always run.
+ * Text checks, the backend stand-in cleanup check, and the child-process class-thread check always run.
  * Real-nginx checks run when `nginx` is on PATH with http_auth_request_module; otherwise they are reported as skipped.
  */
 const assert = require('node:assert/strict');
@@ -21,6 +20,19 @@ const ROUTE_ACCESS = path.join(ROOT, 'src/middleware/routeAccess.js');
 
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
+
+const DOORS = [
+  { path: '/relay', stubKey: 'relayStub', wsUpgrades: true },
+  { path: '/neo4j/', stubKey: 'httpDbStub', wsUpgrades: false },
+  { path: '/browser/', stubKey: 'httpDbStub', wsUpgrades: false },
+  { path: '/bolt', stubKey: 'boltDbStub', wsUpgrades: true },
+];
+
+const CLOSED_APP_BODY = JSON.stringify({
+  success: false,
+  code: 'sign-in-required',
+  error: 'Sign in as the owner or an admin to open this.',
+});
 
 /** Parses top-level `location ... { ... }` blocks inside `server { ... }` in nginx.conf. */
 function parseLocations(conf) {
@@ -47,12 +59,13 @@ function stripComments(text) {
 
 function detectNginx() {
   const probe = spawnSync('nginx', ['-V'], { encoding: 'utf8' });
-  if (probe.error) return { ok: false, reason: 'nginx is not installed on PATH' };
+  if (probe.error) return { ok: false, reason: 'nginx is not installed on PATH', version: null };
   const info = `${probe.stdout || ''}\n${probe.stderr || ''}`;
   if (!info.includes('http_auth_request_module')) {
-    return { ok: false, reason: 'nginx lacks http_auth_request_module' };
+    return { ok: false, reason: 'nginx lacks http_auth_request_module', version: null };
   }
-  return { ok: true, reason: null };
+  const vm = info.match(/nginx version:\s*([^\s]+)/);
+  return { ok: true, reason: null, version: vm ? vm[1] : 'unknown' };
 }
 
 function freePort() {
@@ -66,24 +79,95 @@ function freePort() {
   });
 }
 
-function httpReq(port, { method = 'GET', reqPath = '/', headers = {}, body = null, timeoutMs = 4000 } = {}) {
+function httpReq(port, { method = 'GET', reqPath = '/', headers = {}, body = null, chunked = false, timeoutMs = 4000 } = {}) {
   return new Promise((resolve) => {
-    const req = http.request({ hostname: '127.0.0.1', port, path: reqPath, method, headers, timeout: timeoutMs }, (res) => {
+    let settled = false;
+    const reqHeaders = { ...headers };
+    if (body !== null && !chunked && reqHeaders['content-length'] === undefined && reqHeaders['Content-Length'] === undefined) {
+      reqHeaders['Content-Length'] = Buffer.byteLength(body);
+    }
+    if (chunked && reqHeaders['transfer-encoding'] === undefined && reqHeaders['Transfer-Encoding'] === undefined) {
+      reqHeaders['Transfer-Encoding'] = 'chunked';
+    }
+    const timer = setTimeout(() => {
+      req.destroy(new Error('timeout'));
+      done({ error: 'timeout' });
+    }, timeoutMs);
+    const done = (val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(val);
+    };
+    const req = http.request({ hostname: '127.0.0.1', port, path: reqPath, method, headers: reqHeaders }, (res) => {
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
-      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString('utf8') }));
+      res.on('end', () => done({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString('utf8') }));
+      res.on('error', (err) => done({ error: err.message }));
+      res.on('close', () => { if (!res.complete) done({ error: 'response closed early' }); });
     });
-    req.on('timeout', () => { req.destroy(new Error('timeout')); });
-    req.on('error', (err) => resolve({ error: err.message }));
-    if (body !== null) req.write(body);
+    req.on('error', (err) => done({ error: err.message }));
+    if (body !== null) {
+      const buf = Buffer.isBuffer(body) ? body : Buffer.from(body);
+      if (chunked) {
+        const half = Math.max(1, Math.floor(buf.length / 2));
+        req.write(buf.subarray(0, half));
+        req.write(buf.subarray(half));
+      } else {
+        req.write(buf);
+      }
+    }
     req.end();
+  });
+}
+
+function rawHttpReq(port, rawRequest, timeoutMs = 4000) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const chunks = [];
+    const sock = net.connect(port, '127.0.0.1');
+    const timer = setTimeout(() => {
+      sock.destroy();
+      done({ error: 'timeout' });
+    }, timeoutMs);
+    const done = (val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      sock.destroy();
+      resolve(val);
+    };
+    sock.on('connect', () => { sock.write(rawRequest); });
+    sock.on('data', (c) => chunks.push(c));
+    sock.on('end', () => {
+      const text = Buffer.concat(chunks).toString('utf8');
+      const sep = text.indexOf('\r\n\r\n');
+      const head = sep >= 0 ? text.slice(0, sep) : text;
+      const body = sep >= 0 ? text.slice(sep + 4) : '';
+      const lines = head.split('\r\n');
+      const statusMatch = (lines[0] || '').match(/^HTTP\/\d\.\d\s+(\d+)/);
+      const headers = {};
+      for (const line of lines.slice(1)) {
+        const idx = line.indexOf(':');
+        if (idx > 0) headers[line.slice(0, idx).trim().toLowerCase()] = line.slice(idx + 1).trim();
+      }
+      done({ status: statusMatch ? Number(statusMatch[1]) : 0, headers, body });
+    });
+    sock.on('error', (err) => done({ error: err.message }));
   });
 }
 
 function wsReq(port, { reqPath = '/', headers = {}, timeoutMs = 4000 } = {}) {
   return new Promise((resolve) => {
     const key = crypto.randomBytes(16).toString('base64');
-    const timer = setTimeout(() => { req.destroy(); resolve({ error: 'timeout' }); }, timeoutMs);
+    let settled = false;
+    const timer = setTimeout(() => { req.destroy(); done({ error: 'timeout' }); }, timeoutMs);
+    const done = (val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(val);
+    };
     const req = http.request({
       hostname: '127.0.0.1',
       port,
@@ -102,23 +186,27 @@ function wsReq(port, { reqPath = '/', headers = {}, timeoutMs = 4000 } = {}) {
       socket.on('error', () => {});
       socket.write('hello');
       const chunks = [];
-      const done = () => {
+      const finish = () => {
+        clearTimeout(t);
         socket.destroy();
-        resolve({ status: 101, headers: res.headers, echo: Buffer.concat(chunks).toString('utf8') });
+        done({ status: 101, headers: res.headers, echo: Buffer.concat(chunks).toString('utf8') });
       };
-      const t = setTimeout(done, 150);
+      const t = setTimeout(finish, 300);
       socket.on('data', (c) => {
         chunks.push(c);
-        if (Buffer.concat(chunks).toString('utf8').includes('echo:hello')) { clearTimeout(t); done(); }
+        if (Buffer.concat(chunks).toString('utf8').includes('echo:hello')) finish();
       });
+      socket.on('close', finish);
     });
     req.on('response', (res) => {
       clearTimeout(timer);
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
-      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString('utf8') }));
+      res.on('end', () => done({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString('utf8') }));
+      res.on('error', (err) => done({ error: err.message }));
+      res.on('close', () => { if (!res.complete) done({ error: 'response closed early' }); });
     });
-    req.on('error', (err) => { clearTimeout(timer); resolve({ error: err.message }); });
+    req.on('error', (err) => done({ error: err.message }));
     req.end();
   });
 }
@@ -129,14 +217,25 @@ function acceptKey(clientKey) {
 
 function createBackendStub() {
   const hits = [];
+  const openSockets = new Set();
   let statusCode = 200;
+  let respHeaders = { 'content-type': 'text/plain' };
+  let respBody = null;
   const server = http.createServer((req, res) => {
-    hits.push({ kind: 'http', method: req.method, url: req.url, headers: { ...req.headers } });
-    res.writeHead(statusCode, { 'content-type': 'text/plain' });
-    res.end(`backend:${req.method}:${req.url}`);
+    let bodyBytes = 0;
+    req.on('data', (c) => { bodyBytes += c.length; });
+    req.on('end', () => {
+      hits.push({ kind: 'http', method: req.method, url: req.url, headers: { ...req.headers }, bodyBytes });
+      res.writeHead(statusCode, respHeaders);
+      res.end(respBody !== null ? respBody : `backend:${req.method}:${req.url}`);
+    });
   });
   server.on('upgrade', (req, socket) => {
-    hits.push({ kind: 'ws', method: req.method, url: req.url, headers: { ...req.headers } });
+    openSockets.add(socket);
+    socket.on('close', () => openSockets.delete(socket));
+    socket.on('error', () => {});
+    socket.on('end', () => socket.destroy());
+    hits.push({ kind: 'ws', method: req.method, url: req.url, headers: { ...req.headers }, bodyBytes: 0 });
     socket.write(
       `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${acceptKey(req.headers['sec-websocket-key'])}\r\n\r\n`,
     );
@@ -144,19 +243,26 @@ function createBackendStub() {
   });
   return {
     hits,
-    setStatus(code) { statusCode = code; },
+    setStatus(code) { statusCode = code; respHeaders = { 'content-type': 'text/plain' }; respBody = null; },
+    setResponse(code, headers = {}, body = null) {
+      statusCode = code;
+      respHeaders = { 'content-type': 'text/plain', ...headers };
+      respBody = body;
+    },
     async start() {
       await new Promise((r) => server.listen(0, '127.0.0.1', r));
       return server.address().port;
     },
     async close() {
+      for (const s of openSockets) s.destroy();
+      openSockets.clear();
       server.closeAllConnections();
       await new Promise((r) => server.close(r));
     },
   };
 }
 
-async function withRealNginx(fn) {
+async function withRealNginx(fn, { caseTimeoutMs = 20000, connectTimeout = null, readTimeout = null } = {}) {
   const probe = detectNginx();
   if (!probe.ok) return { skipped: probe.reason };
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nginx-doors-'));
@@ -164,12 +270,17 @@ async function withRealNginx(fn) {
   const appHits = [];
   let appMode = { kind: 'status', status: 204, body: '' };
   const appServer = http.createServer((req, res) => {
-    appHits.push({ method: req.method, url: req.url, headers: { ...req.headers } });
-    if (appMode.kind === 'hang') return;
-    if (appMode.kind === 'drop') { req.socket.destroy(); return; }
-    if (appMode.kind === 'redirect') { res.writeHead(302, { location: '/sign-in' }); res.end(); return; }
-    res.writeHead(appMode.status, appMode.headers || {});
-    res.end(appMode.body || '');
+    const baseHit = { method: req.method, url: req.url, headers: { ...req.headers }, rawHeaders: [...req.rawHeaders], bodyBytes: 0 };
+    if (appMode.kind === 'hang') { appHits.push(baseHit); return; }
+    if (appMode.kind === 'drop') { appHits.push(baseHit); req.socket.destroy(); return; }
+    let bodyBytes = 0;
+    req.on('data', (c) => { bodyBytes += c.length; });
+    req.on('end', () => {
+      appHits.push({ ...baseHit, bodyBytes });
+      if (appMode.kind === 'redirect') { res.writeHead(302, { location: '/sign-in' }); res.end(); return; }
+      res.writeHead(appMode.status, appMode.headers || {});
+      res.end(appMode.body || '');
+    });
   });
   await new Promise((r) => appServer.listen(0, '127.0.0.1', r));
   const appPort = appServer.address().port;
@@ -180,13 +291,15 @@ async function withRealNginx(fn) {
   const httpDbPort = await httpDbStub.start();
   const boltDbPort = await boltDbStub.start();
 
-  const rawConf = fs.readFileSync(NGINX_CONF, 'utf8')
+  let rawConf = fs.readFileSync(NGINX_CONF, 'utf8')
     .replace(/listen\s+80\s*;/, `listen 127.0.0.1:${listenPort};`)
     .replaceAll('127.0.0.1:7778', `127.0.0.1:${appPort}`)
     .replaceAll('127.0.0.1:7780', `127.0.0.1:${relayPort}`)
     .replaceAll('127.0.0.1:7474', `127.0.0.1:${httpDbPort}`)
     .replaceAll('127.0.0.1:7687', `127.0.0.1:${boltDbPort}`)
     .replace(/include\s+\/etc\/nginx\/mime\.types\s*;/, '');
+  if (connectTimeout) rawConf = rawConf.replace('proxy_connect_timeout 3s;', `proxy_connect_timeout ${connectTimeout};`);
+  if (readTimeout) rawConf = rawConf.replace('proxy_read_timeout 10s;', `proxy_read_timeout ${readTimeout};`);
   const fullConf = `pid ${path.join(dir, 'nginx.pid')};
 error_log ${path.join(dir, 'error.log')} warn;
 events { worker_connections 64; }
@@ -203,36 +316,99 @@ ${rawConf}
   const confPath = path.join(dir, 'nginx.conf');
   fs.writeFileSync(confPath, fullConf);
   const child = spawn('nginx', ['-c', confPath, '-g', 'daemon off;'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let stderr = '';
+  child.stderr.on('data', (d) => { stderr += d; });
+  const resetCounts = () => {
+    appHits.length = 0;
+    relayStub.hits.length = 0;
+    httpDbStub.hits.length = 0;
+    boltDbStub.hits.length = 0;
+  };
+  let caseTimer = null;
   try {
     let up = false;
     for (let i = 0; i < 40; i++) {
-      const conn = await httpReq(listenPort, { reqPath: '/relay', timeoutMs: 200 });
+      // Probe the internal check path so nginx answers 404 without contacting the app or any door backend.
+      const conn = await httpReq(listenPort, { reqPath: '/_read_access_check', timeoutMs: 200 });
       if (!conn.error) { up = true; break; }
       await new Promise((r) => setTimeout(r, 50));
     }
-    assert.ok(up, 'nginx did not start listening on loopback');
-    await fn({
+    assert.ok(up, `nginx did not start listening on loopback: ${stderr}`);
+    resetCounts();
+    const ctx = {
       listenPort,
       appHits,
       relayStub,
       httpDbStub,
       boltDbStub,
+      resetCounts,
       setAppMode(m) { appMode = m; },
       async stopApp() { appServer.closeAllConnections(); await new Promise((r) => appServer.close(r)); },
-    });
+    };
+    await Promise.race([
+      fn(ctx),
+      new Promise((_, reject) => {
+        caseTimer = setTimeout(() => reject(new Error(`real-nginx case timed out after ${caseTimeoutMs}ms`)), caseTimeoutMs);
+      }),
+    ]);
     return { skipped: null };
   } finally {
+    if (caseTimer) clearTimeout(caseTimer);
     try { process.kill(child.pid, 'SIGTERM'); } catch {}
-    await new Promise((r) => {
-      const t = setTimeout(r, 1000);
-      child.once('exit', () => { clearTimeout(t); r(); });
-    });
+    if (child.exitCode === null && child.signalCode === null) {
+      await new Promise((r) => {
+        const t = setTimeout(() => { try { process.kill(child.pid, 'SIGKILL'); } catch {} r(); }, 1000);
+        child.once('exit', () => { clearTimeout(t); r(); });
+      });
+    }
     appServer.closeAllConnections();
     await new Promise((r) => appServer.close(r)).catch(() => {});
     await relayStub.close();
     await httpDbStub.close();
     await boltDbStub.close();
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function runDoorMatrix(ctx, { expectOpen, label, reqTimeoutMs = 4000 }) {
+  const { listenPort, appHits, relayStub, httpDbStub, boltDbStub, resetCounts } = ctx;
+  const stubs = { relayStub, httpDbStub, boltDbStub };
+  for (const door of DOORS) {
+    // Plain HTTP
+    resetCounts();
+    const rHttp = await httpReq(listenPort, { reqPath: door.path, timeoutMs: reqTimeoutMs });
+    if (expectOpen) {
+      assert.equal(rHttp.status, 200, `${label} HTTP ${door.path}: ${JSON.stringify(rHttp)}`);
+      assert.equal(appHits.length, 1, `${label} HTTP ${door.path}: must ask check once`);
+      assert.equal(stubs[door.stubKey].hits.length, 1, `${label} HTTP ${door.path}: backend must see 1 hit`);
+    } else {
+      assert.equal(rHttp.status, 401, `${label} HTTP ${door.path}: ${JSON.stringify(rHttp)}`);
+      assert.equal(rHttp.headers['www-authenticate'], undefined, `${label} HTTP ${door.path}: unexpected WWW-Authenticate`);
+      assert.equal(relayStub.hits.length, 0, `${label} HTTP ${door.path}: relay must see 0 hits`);
+      assert.equal(httpDbStub.hits.length, 0, `${label} HTTP ${door.path}: httpDb must see 0 hits`);
+      assert.equal(boltDbStub.hits.length, 0, `${label} HTTP ${door.path}: boltDb must see 0 hits`);
+    }
+
+    // Upgrade request
+    resetCounts();
+    const rWs = await wsReq(listenPort, { reqPath: door.path, timeoutMs: reqTimeoutMs });
+    if (expectOpen) {
+      if (door.wsUpgrades) {
+        assert.equal(rWs.status, 101, `${label} WS ${door.path}: ${JSON.stringify(rWs)}`);
+        assert.ok(rWs.echo && rWs.echo.includes('echo:hello'), `${label} WS ${door.path}: bytes must flow both ways`);
+        assert.equal(stubs[door.stubKey].hits[0]?.headers?.upgrade?.toLowerCase(), 'websocket');
+      } else {
+        assert.equal(rWs.status, 200, `${label} WS ${door.path}: ${JSON.stringify(rWs)}`);
+      }
+      assert.equal(appHits.length, 1, `${label} WS ${door.path}: must ask check once`);
+      assert.equal(stubs[door.stubKey].hits.length, 1, `${label} WS ${door.path}: backend must see 1 hit`);
+    } else {
+      assert.equal(rWs.status, 401, `${label} WS ${door.path}: ${JSON.stringify(rWs)}`);
+      assert.equal(rWs.headers['www-authenticate'], undefined, `${label} WS ${door.path}: unexpected WWW-Authenticate`);
+      assert.equal(relayStub.hits.length, 0, `${label} WS ${door.path}: relay must see 0 hits`);
+      assert.equal(httpDbStub.hits.length, 0, `${label} WS ${door.path}: httpDb must see 0 hits`);
+      assert.equal(boltDbStub.hits.length, 0, `${label} WS ${door.path}: boltDb must see 0 hits`);
+    }
   }
 }
 
@@ -266,16 +442,32 @@ test('the question goes to the app\'s own port from an internal location, with n
 
 test('the file reads no read-access setting, and every path that goes past the app asks', () => {
   const conf = fs.readFileSync(NGINX_CONF, 'utf8');
+  const stripped = stripComments(conf);
   assert.doesNotMatch(conf, /BRAINSTORM_READ_ACCESS/);
-  assert.doesNotMatch(stripComments(conf), /\binclude\s+(?!\/etc\/nginx\/mime\.types\b)/);
+  assert.doesNotMatch(stripped, /\binclude\s+(?!\/etc\/nginx\/mime\.types\s*;)/, 'only /etc/nginx/mime.types may be included');
+  assert.doesNotMatch(stripped, /\bsatisfy\b/i, 'satisfy directive is not allowed');
+  assert.doesNotMatch(stripped, /\ballow\b/i, 'allow directive is not allowed');
+  assert.doesNotMatch(stripped, /\bdeny\b/i, 'deny directive is not allowed');
+  assert.doesNotMatch(stripped, /\bproxy_pass_request_headers\b/i, 'proxy_pass_request_headers is not allowed');
+  assert.doesNotMatch(stripped, /\bproxy_intercept_errors\b/i, 'proxy_intercept_errors is not allowed');
+  assert.equal((stripped.match(/\bserver\s*\{/g) || []).length, 1, 'expected exactly one server block');
 
-  const locations = parseLocations(stripComments(conf));
+  const locations = parseLocations(stripped);
+  const locationWords = (stripped.match(/\blocation\b/g) || []).length;
+  assert.equal(locationWords, locations.length, `found ${locationWords} location words but parsed ${locations.length} blocks`);
+
   const nonApp = locations.filter((l) => /proxy_pass\s+/.test(l.body) && !/proxy_pass\s+http:\/\/127\.0\.0\.1:7778\b/.test(l.body));
   assert.ok(nonApp.length >= 4, `expected at least 4 non-app proxy locations, found ${nonApp.length}`);
   for (const loc of nonApp) {
     assert.match(loc.body, /\bauth_request\s+\/_read_access_check\s*;/, `${loc.target} must call auth_request /_read_access_check`);
     assert.match(loc.body, /\berror_page\s+401\s+403\s+500\s*=\s*@read_access_denied\s*;/, `${loc.target} must map 401/403/500 to @read_access_denied`);
-    assert.doesNotMatch(loc.body, /\bproxy_intercept_errors\s+on\s*;/, `${loc.target} must not intercept upstream errors`);
+  }
+  const relayLoc = locations.find((l) => l.target === '/relay');
+  const boltLoc = locations.find((l) => l.target === '/bolt');
+  for (const loc of [relayLoc, boltLoc]) {
+    assert.ok(loc, 'missing upgrade door location');
+    assert.match(loc.body, /\bproxy_set_header\s+Upgrade\s+\$http_upgrade\s*;/, `${loc.target} must forward Upgrade`);
+    assert.match(loc.body, /\bproxy_set_header\s+Connection\s+"upgrade"\s*;/i, `${loc.target} must set Connection "upgrade"`);
   }
   const denied = locations.find((l) => l.target === '@read_access_denied');
   assert.ok(denied, 'missing location @read_access_denied');
@@ -298,6 +490,36 @@ test('every location that passes a request to the app adds the forwarding header
 test('the app in the same tree has the check route', () => {
   const src = fs.readFileSync(ROUTE_ACCESS, 'utf8');
   assert.ok(src.includes("'GET /api/read-access/check'"), "src/middleware/routeAccess.js is missing 'GET /api/read-access/check'");
+});
+
+test('the backend stand-in closes cleanly after an upgraded connection', async () => {
+  const stub = createBackendStub();
+  const port = await stub.start();
+  const client = await new Promise((resolve) => {
+    const key = crypto.randomBytes(16).toString('base64');
+    const req = http.request({
+      hostname: '127.0.0.1',
+      port,
+      path: '/relay',
+      headers: { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': key },
+    });
+    req.on('upgrade', (_res, socket) => {
+      socket.on('error', () => {});
+      socket.write('hello');
+      socket.once('data', () => resolve(socket));
+    });
+    req.end();
+  });
+  try {
+    const started = Date.now();
+    await Promise.race([
+      stub.close(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('backend stub close hung after upgrade')), 1000).unref()),
+    ]);
+    assert.ok(Date.now() - started < 1000, 'close() must finish promptly after upgrade');
+  } finally {
+    client.destroy();
+  }
 });
 
 /* ── Child-process inner caller check (always runs) ── */
@@ -402,70 +624,52 @@ test('pulling a class thread works on a private brain', async () => {
 /* ── Real nginx checks (skipped when nginx or http_auth_request_module is absent) ── */
 
 test('each door asks before it opens, for WebSocket and plain HTTP', async () => {
-  return withRealNginx(async ({ listenPort, appHits, setAppMode }) => {
-    setAppMode({ kind: 'status', status: 204 });
-    for (const p of ['/relay', '/relay/status', '/neo4j/', '/browser/', '/bolt']) {
-      appHits.length = 0;
-      const r = await httpReq(listenPort, { reqPath: p });
-      assert.equal(r.status, 200, `${p}: ${r.status}`);
-      assert.equal(appHits.length, 1, `${p} must ask check route once`);
-    }
-    for (const p of ['/relay', '/bolt']) {
-      appHits.length = 0;
-      const r = await wsReq(listenPort, { reqPath: p });
-      assert.equal(r.status, 101, `ws ${p}: ${r.status}`);
-      assert.equal(appHits.length, 1, `ws ${p} must ask check route once`);
-    }
+  return withRealNginx(async (ctx) => {
+    ctx.setAppMode({ kind: 'status', status: 204 });
+    await runDoorMatrix(ctx, { expectOpen: true, label: '204' });
   });
 });
 
 test('a refused caller gets 401, and the stand-in behind the door records no request', async () => {
-  return withRealNginx(async ({ listenPort, relayStub, httpDbStub, boltDbStub, setAppMode }) => {
-    for (const mode of [
-      { kind: 'status', status: 401, body: '{"code":"sign-in-required"}' },
-      { kind: 'status', status: 403, body: 'forbidden' },
-      { kind: 'status', status: 404, body: 'missing' },
-      { kind: 'redirect' },
-      { kind: 'drop' },
-    ]) {
-      setAppMode(mode);
-      relayStub.hits.length = 0;
-      httpDbStub.hits.length = 0;
-      boltDbStub.hits.length = 0;
-      for (const p of ['/relay', '/relay/status', '/neo4j/', '/browser/', '/bolt']) {
-        const r = await httpReq(listenPort, { reqPath: p });
-        assert.equal(r.status, 401, `${JSON.stringify(mode)} ${p}: got ${r.status}`);
-      }
-      for (const p of ['/relay', '/bolt']) {
-        const r = await wsReq(listenPort, { reqPath: p });
-        assert.equal(r.status, 401, `${JSON.stringify(mode)} ws ${p}: got ${r.status}`);
-      }
-      assert.equal(relayStub.hits.length, 0);
-      assert.equal(httpDbStub.hits.length, 0);
-      assert.equal(boltDbStub.hits.length, 0);
+  return withRealNginx(async (ctx) => {
+    const modes = [
+      ['401', { kind: 'status', status: 401, headers: { 'content-type': 'application/json' }, body: CLOSED_APP_BODY }],
+      ['403', { kind: 'status', status: 403, body: 'forbidden' }],
+      ['404', { kind: 'status', status: 404, body: 'missing' }],
+      ['431', { kind: 'status', status: 431, body: 'headers too large' }],
+      ['302', { kind: 'redirect' }],
+      ['drop', { kind: 'drop' }],
+    ];
+    for (const [label, mode] of modes) {
+      ctx.setAppMode(mode);
+      await runDoorMatrix(ctx, { expectOpen: false, label });
     }
   });
 });
 
 test('the door stays shut when the app is down, slow, or answers 500', async () => {
-  return withRealNginx(async ({ listenPort, relayStub, httpDbStub, boltDbStub, setAppMode, stopApp }) => {
-    setAppMode({ kind: 'status', status: 500, body: 'boom' });
-    assert.equal((await httpReq(listenPort, { reqPath: '/relay' })).status, 401);
-    assert.equal((await wsReq(listenPort, { reqPath: '/bolt' })).status, 401);
+  return withRealNginx(async (ctx) => {
+    assert.equal(ctx.appHits.length, 0, 'appHits must start at zero once nginx is up');
+    assert.equal(ctx.relayStub.hits.length, 0, 'relayStub hits must start at zero once nginx is up');
+    assert.equal(ctx.httpDbStub.hits.length, 0, 'httpDbStub hits must start at zero once nginx is up');
+    assert.equal(ctx.boltDbStub.hits.length, 0, 'boltDbStub hits must start at zero once nginx is up');
 
-    await stopApp();
-    assert.equal((await httpReq(listenPort, { reqPath: '/neo4j/' })).status, 401);
-    assert.equal((await wsReq(listenPort, { reqPath: '/relay' })).status, 401);
-    assert.equal(relayStub.hits.length, 0);
-    assert.equal(httpDbStub.hits.length, 0);
-    assert.equal(boltDbStub.hits.length, 0);
-  });
+    ctx.setAppMode({ kind: 'status', status: 500, body: 'boom' });
+    await runDoorMatrix(ctx, { expectOpen: false, label: '500' });
+
+    ctx.setAppMode({ kind: 'hang' });
+    await runDoorMatrix(ctx, { expectOpen: false, label: 'hang', reqTimeoutMs: 4000 });
+
+    await ctx.stopApp();
+    await runDoorMatrix(ctx, { expectOpen: false, label: 'stopped' });
+  }, { connectTimeout: '1s', readTimeout: '1s', caseTimeoutMs: 30000 });
 });
 
 test('the question carries the caller\'s own headers, unchanged', async () => {
-  return withRealNginx(async ({ listenPort, appHits, setAppMode }) => {
+  return withRealNginx(async (ctx) => {
+    const { listenPort, appHits, relayStub, boltDbStub, resetCounts, setAppMode } = ctx;
     setAppMode({ kind: 'status', status: 204 });
-    appHits.length = 0;
+    resetCounts();
     await httpReq(listenPort, {
       reqPath: '/relay?x=1',
       headers: {
@@ -480,7 +684,8 @@ test('the question carries the caller\'s own headers, unchanged', async () => {
     assert.equal(appHits.length, 1);
     const h = appHits[0].headers;
     assert.equal(appHits[0].method, 'GET');
-    assert.ok(h['x-forwarded-for']);
+    assert.equal(appHits[0].url, '/api/read-access/check');
+    assert.equal(h['x-forwarded-for'], '127.0.0.1');
     assert.equal(h.host, 'one.tapestry.test');
     assert.equal(h.cookie, 'bs_session=abc');
     assert.equal(h.origin, 'https://one.tapestry.test');
@@ -488,24 +693,143 @@ test('the question carries the caller\'s own headers, unchanged', async () => {
     assert.equal(h['sec-fetch-mode'], 'cors');
     assert.equal(h['sec-fetch-dest'], 'empty');
 
-    appHits.length = 0;
+    resetCounts();
     await httpReq(listenPort, { reqPath: '/neo4j/' });
     const h2 = appHits[0].headers;
     for (const k of ['cookie', 'origin', 'sec-fetch-site', 'sec-fetch-mode', 'sec-fetch-dest']) {
       assert.equal(h2[k], undefined, `expected ${k} to stay absent`);
     }
+
+    // Forwarding header handling: none, empty, 127.0.0.1, ::1, and two separate X-Forwarded-For headers.
+    const xffCases = [
+      ['none', 'GET /relay HTTP/1.1\r\nHost: one.tapestry.test\r\nConnection: close\r\n\r\n', '127.0.0.1'],
+      ['empty', 'GET /relay HTTP/1.1\r\nHost: one.tapestry.test\r\nX-Forwarded-For: \r\nConnection: close\r\n\r\n', ', 127.0.0.1'],
+      ['127.0.0.1', 'GET /relay HTTP/1.1\r\nHost: one.tapestry.test\r\nX-Forwarded-For: 127.0.0.1\r\nConnection: close\r\n\r\n', '127.0.0.1, 127.0.0.1'],
+      ['::1', 'GET /relay HTTP/1.1\r\nHost: one.tapestry.test\r\nX-Forwarded-For: ::1\r\nConnection: close\r\n\r\n', '::1, 127.0.0.1'],
+      ['two headers', 'GET /relay HTTP/1.1\r\nHost: one.tapestry.test\r\nX-Forwarded-For: 10.0.0.1\r\nX-Forwarded-For: 10.0.0.2\r\nConnection: close\r\n\r\n', '10.0.0.1, 10.0.0.2, 127.0.0.1'],
+    ];
+    for (const [label, raw, expectedXff] of xffCases) {
+      resetCounts();
+      const res = await rawHttpReq(listenPort, raw);
+      assert.equal(res.status, 200, `XFF ${label}: ${JSON.stringify(res)}`);
+      assert.equal(appHits.length, 1, `XFF ${label}: check hit count`);
+      assert.equal(appHits[0].headers['x-forwarded-for'], expectedXff, `XFF ${label}: got ${appHits[0].headers['x-forwarded-for']}`);
+    }
+
+    // Upgrade and Connection stay off the check while reaching the backend on WS doors.
+    resetCounts();
+    const wsBolt = await wsReq(listenPort, { reqPath: '/bolt' });
+    assert.equal(wsBolt.status, 101);
+    assert.equal(appHits[0].headers.upgrade, undefined, 'Upgrade must stay off the check');
+    assert.notEqual(String(appHits[0].headers.connection || '').toLowerCase(), 'upgrade', 'Connection: upgrade must stay off the check');
+    assert.equal(boltDbStub.hits[0].headers.upgrade.toLowerCase(), 'websocket');
+
+    // POST 5 MB body (Content-Length and chunked): check sees no body, no length, no chunked header.
+    const bigBody = Buffer.alloc(5 * 1024 * 1024, 'x');
+    for (const [label, chunked] of [['Content-Length', false], ['chunked', true]]) {
+      setAppMode({ kind: 'status', status: 401, body: CLOSED_APP_BODY });
+      resetCounts();
+      const denied = await httpReq(listenPort, { method: 'POST', reqPath: '/relay', body: bigBody, chunked, timeoutMs: 8000 });
+      assert.equal(denied.status, 401, `POST ${label} denied: ${JSON.stringify(denied)}`);
+      assert.equal(appHits[0].method, 'GET');
+      assert.equal(appHits[0].bodyBytes, 0, `POST ${label} check must have 0 body bytes`);
+      assert.equal(appHits[0].headers['transfer-encoding'], undefined, `POST ${label} check must not have transfer-encoding`);
+      assert.ok(!appHits[0].headers['content-length'] || appHits[0].headers['content-length'] === '0', `POST ${label} check must have no body length`);
+      assert.equal(relayStub.hits.length, 0, `POST ${label} denied must not reach relay`);
+
+      setAppMode({ kind: 'status', status: 204 });
+      resetCounts();
+      const allowed = await httpReq(listenPort, { method: 'POST', reqPath: '/relay', body: bigBody, chunked, timeoutMs: 8000 });
+      assert.equal(allowed.status, 200, `POST ${label} allowed: ${JSON.stringify(allowed)}`);
+      assert.equal(appHits[0].method, 'GET');
+      assert.equal(appHits[0].bodyBytes, 0);
+      assert.equal(relayStub.hits.length, 1);
+      assert.equal(relayStub.hits[0].bodyBytes, bigBody.length, `POST ${label} relay must receive whole 5 MB body`);
+    }
   });
 });
 
 test('on a public brain each door answers, and an error from behind it is unchanged', async () => {
-  return withRealNginx(async ({ listenPort, relayStub, setAppMode }) => {
+  return withRealNginx(async (ctx) => {
+    const { listenPort, relayStub, httpDbStub, boltDbStub, resetCounts, setAppMode } = ctx;
     setAppMode({ kind: 'status', status: 204 });
-    const ws = await wsReq(listenPort, { reqPath: '/relay?foo=bar' });
-    assert.equal(ws.status, 101);
-    assert.ok(ws.echo.includes('echo:hello'));
+
+    // Exact path and query that reach the relay and database through each open door.
+    const pathCases = [
+      ['/neo4j/a/b?c=d', httpDbStub, '/a/b?c=d'],
+      ['/browser/a?b', httpDbStub, '/browser/a?b'],
+      ['/relay/status', relayStub, '//status'],
+      ['/relay/status?k=v', relayStub, '//status?k=v'],
+      ['/bolt/x?y', boltDbStub, '/bolt/x?y'],
+    ];
+    for (const [reqPath, stub, expectedUrl] of pathCases) {
+      resetCounts();
+      const r = await httpReq(listenPort, { reqPath });
+      assert.equal(r.status, 200, `${reqPath}: ${JSON.stringify(r)}`);
+      assert.equal(stub.hits.length, 1, `${reqPath}: expected 1 hit`);
+      assert.equal(stub.hits[0].url, expectedUrl, `${reqPath}: expected ${expectedUrl}, got ${stub.hits[0].url}`);
+    }
+
+    // Upgraded bytes flow both ways on /relay and /bolt.
+    for (const p of ['/relay?foo=bar', '/bolt?foo=bar']) {
+      resetCounts();
+      const ws = await wsReq(listenPort, { reqPath: p });
+      assert.equal(ws.status, 101, `${p}: ${JSON.stringify(ws)}`);
+      assert.ok(ws.echo.includes('echo:hello'), `${p}: expected echoed bytes`);
+    }
+
+    // Errors from behind an open door pass through unchanged.
     relayStub.setStatus(500);
-    const err = await httpReq(listenPort, { reqPath: '/relay?foo=bar' });
-    assert.equal(err.status, 500);
+    const relayErr = await httpReq(listenPort, { reqPath: '/relay?foo=bar' });
+    assert.equal(relayErr.status, 500);
+
+    httpDbStub.setResponse(401, { 'www-authenticate': 'Basic realm="Neo4j"' }, 'db-401');
+    const db401 = await httpReq(listenPort, { reqPath: '/neo4j/' });
+    assert.equal(db401.status, 401);
+    assert.equal(db401.headers['www-authenticate'], 'Basic realm="Neo4j"');
+    assert.equal(db401.body, 'db-401');
+
+    httpDbStub.setStatus(403);
+    assert.equal((await httpReq(listenPort, { reqPath: '/neo4j/' })).status, 403);
+    httpDbStub.setStatus(500);
+    assert.equal((await httpReq(listenPort, { reqPath: '/neo4j/' })).status, 500);
+  });
+});
+
+test('path variants and the internal check path cannot bypass a closed door', async () => {
+  return withRealNginx(async (ctx) => {
+    const { listenPort, appHits, relayStub, httpDbStub, boltDbStub, resetCounts, setAppMode } = ctx;
+    setAppMode({ kind: 'status', status: 401, headers: { 'content-type': 'application/json' }, body: CLOSED_APP_BODY });
+
+    for (const p of ['/relayx', '/relay/', '/relay%2f', '/%72elay', '//relay', '/./relay', '/x/../bolt', '/bolt/anything', '/relay%252f']) {
+      resetCounts();
+      const r = await httpReq(listenPort, { reqPath: p });
+      assert.ok(r.status === 401 || r.status === 400 || r.status === 404, `${p}: unexpected status ${r.status}`);
+      assert.equal(r.headers['www-authenticate'], undefined, `${p}: unexpected WWW-Authenticate`);
+      assert.equal(relayStub.hits.length, 0, `${p}: relay must see 0 hits`);
+      assert.equal(httpDbStub.hits.length, 0, `${p}: httpDb must see 0 hits`);
+      assert.equal(boltDbStub.hits.length, 0, `${p}: boltDb must see 0 hits`);
+    }
+
+    // Paths that match location / go to the app, never directly to a door backend.
+    for (const p of ['/RELAY', '/browser/../db/x']) {
+      resetCounts();
+      const r = await httpReq(listenPort, { reqPath: p });
+      assert.equal(r.status, 401, `${p}: ${JSON.stringify(r)}`);
+      assert.equal(appHits.length, 1, `${p}: must reach app`);
+      assert.equal(relayStub.hits.length, 0);
+      assert.equal(httpDbStub.hits.length, 0);
+      assert.equal(boltDbStub.hits.length, 0);
+    }
+
+    // Internal check path is never reachable from outside.
+    resetCounts();
+    const internal = await httpReq(listenPort, { reqPath: '/_read_access_check' });
+    assert.equal(internal.status, 404);
+    assert.equal(appHits.length, 0);
+    assert.equal(relayStub.hits.length, 0);
+    assert.equal(httpDbStub.hits.length, 0);
+    assert.equal(boltDbStub.hits.length, 0);
   });
 });
 
@@ -513,11 +837,13 @@ async function run() {
   let pass = 0;
   let fail = 0;
   let skipped = 0;
+  const skipReasons = new Map();
   for (const t of tests) {
     try {
       const res = await t.fn();
       if (res && res.skipped) {
         console.log(`  - ${t.name} (SKIPPED: ${res.skipped})`);
+        skipReasons.set(res.skipped, (skipReasons.get(res.skipped) || 0) + 1);
         skipped++;
       } else {
         console.log(`  ✓ ${t.name}`);
@@ -529,7 +855,16 @@ async function run() {
       fail++;
     }
   }
+  console.log(`\nread access, the doors: ${pass} passed, ${fail} failed, ${skipped} skipped`);
+  if (skipped > 0) {
+    const summary = [...skipReasons.entries()].map(([reason, count]) => `${count} ${reason}`).join('; ');
+    console.log(`skipped cases: ${skipped} skipped (${summary})`);
+  }
   return { pass, fail, skipped };
+}
+
+if (require.main === module) {
+  run().then(({ fail }) => process.exit(fail ? 1 : 0), (err) => { console.error(err); process.exit(1); });
 }
 
 module.exports = { run };
