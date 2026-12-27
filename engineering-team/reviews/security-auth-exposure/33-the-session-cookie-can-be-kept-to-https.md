@@ -111,9 +111,23 @@ three comments, and no other code. The reviewer did not read them. The author's 
 `read-access-policy` (39), `read-access-sweep` (16), `read-access-notice` (7), `external-cli` (70), `openapi-coverage`
 (13), `openapi-document` (11), `failure-answers-scan` (31) and the lint on them. All passed.
 
+## Checked in a container, by the author's side
+
+The branch, with `staging` and story 31 merged in, was built into the container image and started from the launcher's
+template on a developer's machine, one instance at a time. Requests went through the container's own web server, with
+the forwarding header a host's outer web server sets.
+
+With the setting unset the instance behaved as story 31's does, and its session cookie had no `Secure`. With
+`TAPESTRY_SECURE_COOKIE=on` the start line said that the session cookie is kept to HTTPS. Each of the four sign-in
+routes, asked without HTTPS, answered `400` with the code `https-required` and set no cookie. Asked over HTTPS, the
+cookie was `Secure`, `HttpOnly` and `SameSite=Lax` with no `Domain`. The owner signed in and stayed signed in, and a
+caller inside the container still read without a session.
+
+The reviewer did not see these runs. A real browser, a real Redis and a host's outer web server were not part of them.
+
 ## In the same commit
 
 - [x] The story's `**Status:**` is `Done`, its link to this review is filled in, and the epic has its line.
 - [x] ADR `graph-operations-first-slice/0070` has its "Amended by" line.
-- [ ] A run in a container: not yet. This record gains a section when it has been done.
+- [x] A run in a container: done after the review. The section above has it.
 - [x] Firmware reinstall: not needed. No concept definition changed.
