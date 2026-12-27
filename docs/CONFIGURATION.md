@@ -101,9 +101,9 @@ Everything else is closed. That includes the Assistant's avatar under `/generate
 
 **To set it when you start the container**, put `BRAINSTORM_READ_ACCESS=public` in `.env` and run `docker compose up -d`.
 
-**To change it from inside**, the owner (or a direct-local caller) sends `PUT /api/read-access` with `{"mode": "private"}` or `{"mode": "public"}`. It takes effect on the next request, with no restart, and from then on the variable changes nothing on that instance. The status of the answer says whether the choice was saved, and `mode` says what is in force. While `settings.json` can't be read, `private` can still be saved and `public` is refused. The general `/api/settings` routes refuse `readAccess`.
+**To change it from inside**, the owner opens **Settings → Accounts** and answers `Who can read this brain`. An admin sees it and can't change it. The same change over the API is `PUT /api/read-access` with `{"mode": "private"}` or `{"mode": "public"}`, from the owner or a direct-local caller. It takes effect on the next request, with no restart, and from then on the variable changes nothing on that instance. The status of the answer says whether the choice was saved, and `mode` says what is in force. While `settings.json` can't be read, `private` can still be saved and `public` is refused. The general `/api/settings` routes refuse `readAccess`.
 
-**To see what is in force**, ask from inside the container:
+**To see what is in force**, look there, or ask the API. `GET /api/read-access` answers the owner, admins and direct-local callers. From inside the container:
 
 ```bash
 docker exec tapestry curl -s localhost:7778/api/read-access

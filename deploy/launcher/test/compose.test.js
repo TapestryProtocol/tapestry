@@ -275,3 +275,66 @@ test('#2: readPublishLocalOnly gives the raw value, and null with no .env or no 
   editEnv(brainsDir, (t) => t.replace(/^BRAINSTORM_PUBLISH_LOCAL_ONLY=.*\n/m, ''));
   assert.equal(backend.readPublishLocalOnly('avi'), null, 'no line');
 });
+
+function parseStopGraceSeconds(template) {
+  const services = template.slice(template.indexOf('\nservices:'));
+  const tapestry = services.match(/^ {2}tapestry:\n([\s\S]*?)(?=^ {2}[\w-]+:|^volumes:)/m);
+  assert.ok(tapestry, 'tapestry service not found');
+  const m = tapestry[1].match(/^ {4}stop_grace_period:\s*(\d+)s\s*$/m);
+  assert.ok(m, 'tapestry service needs stop_grace_period in seconds');
+  const redis = services.match(/^ {2}redis:\n([\s\S]*?)(?=^ {2}[\w-]+:|^volumes:)/m);
+  assert.ok(redis, 'redis service not found');
+  assert.doesNotMatch(redis[1], /stop_grace_period/, 'redis should keep Docker\'s default stop wait');
+  return Number(m[1]);
+}
+
+function sumSupervisorStopWaits(conf) {
+  const sections = [...conf.matchAll(/^\[program:([^\]]+)\]\n([\s\S]*?)(?=^\[|(?![\s\S]))/gm)];
+  assert.ok(sections.length > 0, 'no [program:...] sections found in docker/supervisord.conf');
+  let total = 0;
+  for (const [, , body] of sections) {
+    const m = body.match(/^stopwaitsecs\s*=\s*(\d+)\s*$/m);
+    total += m ? Number(m[1]) : 10;
+  }
+  return { count: sections.length, total };
+}
+
+test('the brain template gives the main container longer to stop than the waits inside it add up to', () => {
+  const template = fs.readFileSync(path.join(__dirname, '../../templates/brain.compose.yml'), 'utf8');
+  const conf = fs.readFileSync(path.join(__dirname, '../../../docker/supervisord.conf'), 'utf8');
+  const grace = parseStopGraceSeconds(template);
+  const { count, total } = sumSupervisorStopWaits(conf);
+  assert.ok(count > 0, 'expected at least one program');
+  assert.ok(grace >= total + 15, `stop_grace_period (${grace}s) must be at least 15s more than supervisor sum (${total}s)`);
+});
+
+test('no launcher command stops a brain with a shorter wait than the template\'s', async () => {
+  const template = fs.readFileSync(path.join(__dirname, '../../templates/brain.compose.yml'), 'utf8');
+  const grace = parseStopGraceSeconds(template);
+  const { backend, argvs } = setup();
+  await backend.create({ slug: 'one', ownerPubkey: owner, imageTag: 'dogfood' });
+  await backend.restore({ slug: 'one', imageTag: 'dogfood' });
+  await backend.ensureUp('one');
+  await backend.destroy('one');
+  await backend.purge('one');
+  for (const argv of argvs) {
+    for (let i = 0; i < argv.length; i++) {
+      if (argv[i] === '-t' || argv[i] === '--timeout') {
+        const val = Number(argv[i + 1]);
+        assert.ok(val >= grace, `command passed shorter timeout ${val}s < ${grace}s: ${argv.join(' ')}`);
+      }
+      const eq = argv[i].match(/^--timeout=(\d+)$/);
+      if (eq) {
+        const val = Number(eq[1]);
+        assert.ok(val >= grace, `command passed shorter timeout ${val}s < ${grace}s: ${argv.join(' ')}`);
+      }
+    }
+  }
+  const hostDir = path.join(__dirname, '../../host');
+  for (const name of fs.readdirSync(hostDir).filter((f) => f.endsWith('.sh'))) {
+    const src = fs.readFileSync(path.join(hostDir, name), 'utf8');
+    for (const m of src.matchAll(/(?:--timeout[= ]|-t\s+)(\d+)/g)) {
+      assert.ok(Number(m[1]) >= grace, `${name} passes shorter timeout ${m[1]}s < ${grace}s`);
+    }
+  }
+});
