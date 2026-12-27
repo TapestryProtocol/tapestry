@@ -1,7 +1,7 @@
 # Epic: graph-graphical-view
 
 **Created:** 2026-12-24
-**Status:** Active
+**Status:** Done
 **Book:** `engineering-team/audits/graph-graphical-view/book.md` (acceptance frame)
 
 ## Goal
