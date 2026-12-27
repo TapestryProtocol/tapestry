@@ -5093,6 +5093,124 @@ paths:
           description: The settings file can't be read, so nothing was changed (code settings-unreadable)
 
   # ──────────────────────────────────────────────
+  # Read access
+  # ──────────────────────────────────────────────
+  /api/read-access:
+    get:
+      tags: [Settings]
+      summary: Who may read this brain (the owner, admins and the instance itself)
+      description: >-
+        The owner, admins and direct-local callers (src/middleware/routeAccess.js, an owner read). Settings → Accounts
+        shows it to the owner, who can change it there, and to an admin, who can't. A brain is private or public. The
+        first source that answers wins (ADR security-auth-exposure/0012 Decision 2): a settings file that can't be read
+        means private; then the first-start record when it says that the owner closed the brain (source owner); then the
+        owner's saved choice; then a first-start record that is there and can't be read or names no mode, which means
+        private (source first-start); then BRAINSTORM_READ_ACCESS in the environment, then in brainstorm.conf; then what
+        the first start recorded; otherwise private. Only the exact word public opens it, and an empty value counts as
+        not set.
+      responses:
+        '200':
+          description: The mode in force and where it comes from
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  mode:
+                    type: string
+                    enum: [private, public]
+                  source:
+                    type: string
+                    enum: [unreadable, owner, environment, conf, first-start, default]
+                  leftPublicByUpgrade:
+                    type: boolean
+                    description: An upgrade left this brain public and its owner has not chosen since
+                  leftPublicSince:
+                    type: string
+                    nullable: true
+                    description: The date of that, when it is known
+        '401':
+          description: Not signed in or, on a private brain, signed in as neither the owner nor an admin
+        '403':
+          description: On a public brain, signed in as neither the owner nor an admin
+    put:
+      tags: [Settings]
+      summary: Set who may read this brain (the owner and the instance itself)
+      description: >-
+        The owner and direct-local callers only; an admin gets 403 (src/middleware/routeAccess.js, owner-only). A
+        direct-local caller can save a choice as the owner can. Stores the choice, which wins over the environment and
+        the conf and holds from the next request. A choice of private is kept in the first-start record and in
+        settings.json, so the brain stays private when settings.json is lost or replaced; a choice of public takes it
+        out of the record. While settings.json can't be read, private is still saved, since the record holds it, and
+        public is refused. The status says whether the choice was saved; mode in the body says what is in force. The
+        general settings routes never write it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              additionalProperties: false
+              properties:
+                mode:
+                  type: string
+                  enum: [private, public]
+      responses:
+        '200':
+          description: Saved; the read access as GET now answers it
+        '400':
+          description: The body is not exactly { mode private or public } (code bad-request)
+        '401':
+          description: Not signed in or, on a private brain, signed in as neither the owner nor an admin
+        '403':
+          description: Signed in as an admin or, on a public brain, as anyone else who is not the owner
+        '500':
+          description: >-
+            The choice was not saved. Private is saved once the first-start record holds it; public once the record no
+            longer says closed and settings.json holds it. The answer holds the mode in force and its source, as GET
+            does. The code is settings-unreadable when settings.json can't be read, and not-saved otherwise
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [false]
+                  code:
+                    type: string
+                    enum: [settings-unreadable, not-saved]
+                  error:
+                    type: string
+                  mode:
+                    type: string
+                    enum: [private, public]
+                  source:
+                    type: string
+                    enum: [unreadable, owner, environment, conf, first-start, default]
+                  leftPublicByUpgrade:
+                    type: boolean
+                  leftPublicSince:
+                    type: string
+                    nullable: true
+  /api/read-access/check:
+    get:
+      tags: [Settings]
+      summary: Whether this caller may read this brain
+      description: >-
+        For the sign-in page and for a web server in front of the instance. On a public brain everyone may read. On a
+        private one the owner, an admin and direct-local callers may (ADR security-auth-exposure/0012 Decision 3). It
+        never redirects, gives no reason, and is never cached.
+      responses:
+        '204':
+          description: The caller may read
+        '401':
+          description: The caller may not read (code sign-in-required)
+
+  # ──────────────────────────────────────────────
   # Firmware safety
   # ──────────────────────────────────────────────
   /api/firmware-safety:

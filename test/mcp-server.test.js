@@ -17,6 +17,7 @@
  *   N1–N4   MCP instructions generated from clients/cli/skill/SKILL.md and drift detection         [AC5]
  *   W1–W10  gated write phases (Story 2, ADR mcp-server/0002): off default, phase-1, phase-2,
  *           catalog validation, missing-write warnings, never-offered & unoffered call guards     [Story 2 AC1–AC6]
+ *   (named) the deploy-safety read signs in when the instance asks for it, and only then          [ADR security-auth-exposure/0012]
  *   P1–P6   package pins, bin, .dockerignore, CI workflow, README, CLI context export              [AC6, AC7]
  *   A1–A3   audit over all requests: only sign-in & /api/tapestry/, no leaked secrets, no relays   [AC4]
  */
@@ -2212,6 +2213,102 @@ test('U9: toOperationInputs uses a null-prototype object and refuses undeclared 
   } finally {
     await mcp.close();
   }
+});
+
+// ── D: The deploy-safety read, on a public instance and on a private one (ADR security-auth-exposure/0012) ───────
+
+/**
+ * An HTTP server on a loopback port that writes down each request and gives it to `answer(entry, req, res)`. Closed with
+ * close(). Requests are { method, path, cookie }.
+ */
+async function recordingServer(answer) {
+  const requests = [];
+  const server = http.createServer((req, res) => {
+    const entry = { method: req.method, path: req.url, cookie: !!req.headers.cookie };
+    requests.push(entry);
+    answer(entry, req, res);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return { url: `http://127.0.0.1:${server.address().port}`, requests, close: () => { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); } };
+}
+
+/** The real app, private or public, behind a stand-in for its web server, which adds the forwarding header. */
+async function withInstance(readAccess, fn) {
+  const { startBuiltApp } = require('./helpers/builtApp');
+  const app = await startBuiltApp({ readAccess, conf: [`export BRAINSTORM_OWNER_PUBKEY="${OWNER.pubkey}"`, `export BRAINSTORM_ADMIN_PUBKEYS="${ADMIN.pubkey}"`] });
+  const front = await recordingServer((entry, req, res) => {
+    const headers = { ...req.headers, 'x-forwarded-for': '203.0.113.9' };
+    req.pipe(http.request(app.url + req.url, { method: req.method, headers }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); }).on('error', () => res.destroy()));
+  });
+  try { return await fn(front); } finally { await front.close(); await app.stop(); }
+}
+
+async function mcpClient(url, key, home = newHome()) {
+  const { createTapestryClient } = await import(pathToFileURL(path.join(MCP_DIR, 'src/client.js')).href);
+  return createTapestryClient({ env: { TAPESTRY_INSTANCE: url, TAPESTRY_HOME: home, TAPESTRY_KEY_FILE: keyFile(key) }, io: { err: () => {} } });
+}
+
+const STATUS_READ = '/api/deploy-safety/status';
+const steps = (requests) => requests.map((r) => `${r.method} ${r.path}${r.cookie ? ' with a cookie' : ''}`);
+const SIGNING_IN = ['POST /api/auth/verify-user', 'POST /api/auth/login-user with a cookie'];
+
+test('a public instance is asked once, with no sign-in', () => withInstance('public', async (instance) => {
+  for (const key of [OWNER, STRANGER]) {
+    instance.requests.length = 0;
+    const r = await (await mcpClient(instance.url, key)).fetchDeploySafety();
+    assert(r.status === 200 && r.json.success === true && r.json.firmware, `the status; got ${r.status} ${show(r.json)}`);
+    assert(same(steps(instance.requests), [`GET ${STATUS_READ}`]), `one request, without a cookie; got ${show(steps(instance.requests))}`);
+  }
+}));
+
+test("the MCP server's first read works with the owner's key", () => withInstance('private', async (instance) => {
+  for (const key of [OWNER, ADMIN]) {
+    instance.requests.length = 0;
+    const client = await mcpClient(instance.url, key);
+    const first = await client.fetchDeploySafety();
+    assert(first.status === 200 && first.json.success === true && first.json.firmware, `the status; got ${first.status} ${show(first.json)}`);
+    assert(same(steps(instance.requests), [`GET ${STATUS_READ}`, ...SIGNING_IN, `GET ${STATUS_READ} with a cookie`]), `asked, refused, signed in, asked again; got ${show(steps(instance.requests))}`);
+    instance.requests.length = 0;
+    assert((await client.fetchDeploySafety()).status === 200, 'a later read works too');
+    assert(same(steps(instance.requests), [`GET ${STATUS_READ}`, `GET ${STATUS_READ} with a cookie`]), `with the sign-in it kept; got ${show(steps(instance.requests))}`);
+  }
+}));
+
+test('a key that may not read gets the refusal back', () => withInstance('private', async (instance) => {
+  const r = await (await mcpClient(instance.url, STRANGER)).fetchDeploySafety();
+  assert(r.status === 401 && r.json.success === false && r.json.code === 'sign-in-required', `the instance's own refusal; got ${r.status} ${show(r.json)}`);
+  const reads = instance.requests.filter((x) => x.path === STATUS_READ && x.cookie).length;
+  assert(reads > 0 && reads <= 2, `after it signed in, and it doesn't go on trying; got ${show(steps(instance.requests))}`);
+}));
+
+test('a refusal that is not about signing in is given back as it came', async () => {
+  for (const [status, body] of [[401, { success: false, code: 'needs-approval' }], [403, { success: false }], [500, { success: false }]]) {
+    const instance = await recordingServer((entry, req, res) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); });
+    try {
+      const r = await (await mcpClient(instance.url, OWNER)).fetchDeploySafety();
+      assert(r.status === status && same(r.json, body), `${status} ${show(body)}; got ${r.status} ${show(r.json)}`);
+      assert(instance.requests.length === 1, `asked once, with no sign-in; got ${show(steps(instance.requests))}`);
+    } finally { await instance.close(); }
+  }
+});
+
+test("the caller's time limit holds for the signed-in read too", async () => {
+  const instance = await recordingServer((entry, req, res) => {
+    if (entry.cookie) return; // never answered
+    res.writeHead(401, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: false, code: 'sign-in-required' }));
+  });
+  const home = newHome();
+  try {
+    const client = await mcpClient(instance.url, OWNER, home);
+    require(path.join(CLI_DIR, 'src/sessions.js')).put(home, client.origin, OWNER.pubkey, { cookie: 'connect.sid=kept', expires: null });
+    let limit = null;
+    const late = new Promise((resolve) => { limit = setTimeout(() => resolve('no answer in 20 s'), 20000); });
+    const ended = await Promise.race([client.fetchDeploySafety({ timeout: 1500 }).then((r) => `status ${r.status}`, (err) => (err.transport || {}).kind), late]);
+    clearTimeout(limit);
+    assert(ended === 'timeout', `it gives up; got ${ended}`);
+    assert(same(steps(instance.requests), [`GET ${STATUS_READ}`, `GET ${STATUS_READ} with a cookie`]), `on the signed-in read; got ${show(steps(instance.requests))}`);
+  } finally { await instance.close(); }
 });
 
 // ── P: Package, bin, Docker isolation, CI, README, CLI export (AC6, AC7) ────────────────────────────────────────

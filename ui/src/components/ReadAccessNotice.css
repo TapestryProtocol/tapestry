@@ -1,0 +1,35 @@
+/* ── The owner's notice on a brain that an upgrade left public (ReadAccessNotice, ADR security-auth-exposure/0012). It
+   stands at the foot of every page, over the page and under menus, modals and toasts; the page grows by its height, so
+   it never hides the last line. ── */
+.bs-read-access-notice {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  z-index: 45;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.75rem 1rem;
+  background: var(--bsp-surface, #181d2f);
+  border: 1px solid var(--bsp-warn-tint-4, rgba(210,153,34,0.45));
+  border-radius: 8px;
+  box-shadow: 0 8px 24px var(--bsp-shadow-2, rgba(0,0,0,0.35));
+  color: var(--bsp-ink-primary, #c9d1e0);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.bs-read-access-notice-btn {
+  padding: 0.4rem 0.9rem;
+  border: none;
+  border-radius: 6px;
+  background: var(--bsp-warn, #d29922);
+  color: var(--bsp-on-accent, #0f0f1a);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bs-read-access-notice-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.bs-read-access-notice-btn:focus-visible { outline: 2px solid var(--bsp-warn, #e3b341); outline-offset: 2px; }
+body:has(.bs-read-access-notice) { padding-bottom: 7rem; }

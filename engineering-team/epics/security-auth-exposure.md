@@ -47,6 +47,10 @@ The write surface signs events **as the instance's Tapestry Assistant** and can 
 
 30. `stories/security-auth-exposure/30-sign-in-and-other-origins.md`: sign-in, and requests from other origins (ADR 0011). Book: `audits/private-by-default/`. **Done** (reviewed 2026-12-26 over two rounds and a third pass).
 
+31. `stories/security-auth-exposure/31-a-brain-is-private-by-default.md`: a brain is private unless its owner opens it, and one gate before every route asks who may read (ADR 0012). Book: `audits/private-by-default/`. **Done** (reviewed 2026-12-26 and 2026-12-27 over three rounds).
+
+34. `stories/security-auth-exposure/34-the-owner-opens-and-closes-a-brain-in-settings.md`: the owner opens and closes a brain on Settings → Accounts, and an admin sees which it is (ADR 0015). Book: `audits/private-by-default/`. **Done** (built and reviewed 2026-12-27, over two rounds and a look in a browser).
+
 *(Further stories drawn at Planning as the work proceeds.)*
 
 ## Key facts / guardrails
