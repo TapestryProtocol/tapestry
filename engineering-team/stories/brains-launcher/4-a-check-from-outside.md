@@ -25,19 +25,23 @@ don't have to take the setting's word for it.
       each door that ADR 0012 Decision 9 names, and a sample of the pages and the API, as a stranger, and prints one line
       for each.
 - [ ] **AC-2 Three answers.** Each line says `closed`, `open` or `unknown`. `closed` is only the answer a private brain
-      gives: a 401, or for a page the redirect to its sign-in page. `open` is a success with a body, or an accepted
-      WebSocket. Anything else is `unknown`. An `unknown` fails the check, and its line names the address and the status.
+      gives: for a page or the API, the app's exact three-key `401` (`success`, `code: "sign-in-required"`, `error`) or,
+      for a page, the exact `302` redirect to its sign-in page with an empty body; for a door, a short `401` with no
+      `WWW-Authenticate`. A `401` with `WWW-Authenticate` is `unknown`. `open` is a success with a body, or an accepted
+      WebSocket; where `open` is wanted, a relay must answer and the raw query must return `ok=1`, not only connect.
+      Anything else is `unknown`. An `unknown` fails the check, and its line names the address and the status.
 - [ ] **AC-3 A verdict to act on.** It can be told to expect a private brain, which is the default, or a public one. The
       last line says pass or fail and the exit code agrees. With no ready brain at the address it says so and gives a code
       of its own.
 - [ ] **AC-4 What stays open is open.** It also checks that the health check, the sign-in status, `robots.txt` and the
       sign-in page answer.
 - [ ] **AC-5 As the owner.** Given the owner's session, it runs the stranger checks first (for whichever expected mode was
-      given) and then checks that every door answers the owner and that a request from another site is refused with that
-      session. It refuses plain `http://` unless the host is loopback. The session is never printed.
+      given) and then checks that each kind of door answers the owner and that a request from another site is refused with
+      that session. It refuses plain `http://` unless the host is loopback. The session is never printed.
 - [ ] **AC-6 It leaves nothing behind.** It stores nothing on the brain (its relay write check sends an event with an
       invalid signature), follows no redirect and calls no other host. In public mode it omits `/api/profiles` so an open
-      brain is not asked to look up a profile on outside relays.
+      brain is not asked to look up a profile on outside relays; the default private mode still asks it, so an open brain
+      checked with the default mode looks a made-up key up on outside relays once.
 
 A `PASS` is about strangers on the network; whoever runs the host is outside what it checks.
 
