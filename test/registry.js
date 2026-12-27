@@ -307,6 +307,9 @@ const suites = [
   // security-auth-exposure #30 (ADR 0011): a request from another origin has no session, is no local caller and may send
   // no credentials. Stack-free, as above.
   { file: 'own-origin.test.js' },
+  // security-auth-exposure #31 (ADR 0012): who may read a brain, where the setting is found, and what the first start
+  // records. Stack-free: child processes with a temp folder each, and the real app for the owner's route.
+  { file: 'read-access-policy.test.js' },
   // security-auth-exposure #8 — the admin-action sweep: one total route table, default-deny (ADR 0005). The structural
   // half (route-walk coverage, AC-6, resolver agreement) and the behavioural half (AC-1/2/3/4/5/7 + the two owner-only
   // parameter rules) through the real middleware and the conf seam. The named half pins class-A members and the two

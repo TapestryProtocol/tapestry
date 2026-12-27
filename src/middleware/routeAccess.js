@@ -377,6 +377,9 @@ const ROUTE_ACCESS = Object.freeze({
   // it; only the owner's sign-in or the instance itself flips it, never an admin.
   'GET /api/firmware-safety': OWNER_READ,
   'PUT /api/firmware-safety': OWNER_ONLY_ACTION,
+  // Who may read this brain (ADR security-auth-exposure/0012): the owner and local callers, never an admin.
+  'GET /api/read-access': OWNER_ONLY_READ,
+  'PUT /api/read-access': OWNER_ONLY_ACTION,
   'POST /api/publish-signed-kind10040': allow('signed-in',
     "Publishing a validly signed kind 10040 (any author; the handler verifies the signature and relays it as signed, principle 2); legacy customer pages."),
   'GET /api/ranking-status': PUBLIC_READ,

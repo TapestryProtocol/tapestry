@@ -1,0 +1,235 @@
+'use strict';
+/**
+ * Who may read this brain (ADR security-auth-exposure/0012).
+ *
+ * A brain is `private` or `public`. This module is the only place that compares a mode or says who passes. A door asks
+ * mayRead(req) and nothing else, so a change to the rule changes no door.
+ *
+ *   getReadAccess()     { mode, source, leftPublicByUpgrade, leftPublicSince }
+ *   isPublic()          whether the mode in force is `public`
+ *   mayRead(req)        whether this caller may read the brain
+ *   isMode(value)       whether a value names a mode
+ *   recordFirstStart()  bin/control-panel.js calls it once, before the app is built (Decision 7)
+ *
+ * The mode is found on every call, so a change holds from the next request. The first source that answers wins:
+ *
+ *   unreadable    the settings file is there and can't be read, or doesn't hold an object   → private
+ *   owner         readAccess.mode in the settings file, saved by PUT /api/read-access
+ *   environment   BRAINSTORM_READ_ACCESS, not empty
+ *   conf          the same name in brainstorm.conf, not empty; a conf that is there and can't be read → private
+ *   first-start   read-access.json in the data folder, which the first start writes; one that can't be read → private
+ *   default       none of these                                                             → private
+ *
+ * In every source only the exact word `public` opens the brain. An empty value counts as not set in the environment and
+ * the conf, where a line without a value is written that way; a saved mode is never empty, so an empty one is private.
+ *
+ * The mark says that an upgrade left the brain public and its owner hasn't chosen since. The first-start record holds it,
+ * or BRAINSTORM_READ_ACCESS_LEFT_PUBLIC does. It is true only while the mode in force is `public`.
+ *
+ * Nothing here starts a process.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const { confPath, dataPath } = require('./instance-paths');
+const { isDirectLocal } = require('./instance-access');
+
+const PRIVATE = 'private';
+const PUBLIC = 'public';
+const MODES = Object.freeze([PRIVATE, PUBLIC]);
+
+const SETTING = 'BRAINSTORM_READ_ACCESS';
+const LEFT_PUBLIC = 'BRAINSTORM_READ_ACCESS_LEFT_PUBLIC';
+const FIRST_START_FILE = 'read-access.json';
+
+const isMode = (value) => MODES.includes(value);
+const modeOf = (value) => (value === PUBLIC ? PUBLIC : PRIVATE);
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/** Whether something is at `file`. Only "absent" is false: any other reason it can't be looked at throws. */
+function isThere(file) {
+  try {
+    fs.lstatSync(file);
+  } catch (err) {
+    if (err.code === 'ENOENT') return false;
+    throw err;
+  }
+  fs.statSync(file); // a link that leads nowhere is not "absent"
+  return true;
+}
+
+// ── The sources ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The owner's saved choice, or null when there is none. Throws when the settings file is there and can't be read. */
+function ownerChoice() {
+  const settings = require('../config/settings');
+  if (!isThere(settings.getSettingsPath())) return null;
+  const { readAccess } = settings.getOverridesStrict();
+  if (readAccess === undefined) return null;
+  if (!isObject(readAccess)) return PRIVATE;
+  return readAccess.mode === undefined ? null : modeOf(readAccess.mode);
+}
+
+// KEY="value", KEY='value' or KEY=value at the start of a line, `export` before it or not. A comment line doesn't match.
+const CONF_LINE = new RegExp(`^\\s*(?:export\\s+)?${SETTING}=(?:(["'])(.*?)\\1|(\\S*))`, 'm');
+let confRead = { stamp: null, value: null };
+
+/**
+ * The conf file's value, or null when it has none. Throws when the file is there and can't be read. The value is kept
+ * until the file's time or size changes. getConfigFromFile is not used: it runs bash for a key the file doesn't have.
+ */
+function confValue() {
+  const file = confPath();
+  if (!isThere(file)) return null;
+  const { mtimeMs, ctimeMs, size } = fs.statSync(file);
+  const stamp = [file, mtimeMs, ctimeMs, size].join('|');
+  if (confRead.stamp !== stamp) {
+    const found = CONF_LINE.exec(fs.readFileSync(file, 'utf8'));
+    confRead = { stamp, value: (found && (found[2] || found[3])) || null };
+  }
+  return confRead.value;
+}
+
+/** What the first start recorded: null when it recorded nothing, {} when the record can't be read. */
+function firstStartRecord() {
+  const file = dataPath(FIRST_START_FILE);
+  try {
+    if (!isThere(file)) return null;
+    const record = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return isObject(record) ? record : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The value set in the environment or the conf, as { value, source }, or null. Throws as confValue() does. */
+function configuredValue() {
+  if (process.env[SETTING]) return { value: process.env[SETTING], source: 'environment' };
+  const value = confValue();
+  return value ? { value, source: 'conf' } : null;
+}
+
+function modeInForce() {
+  let choice;
+  try {
+    choice = ownerChoice();
+  } catch {
+    return { mode: PRIVATE, source: 'unreadable' };
+  }
+  if (choice !== null) return { mode: choice, source: 'owner' };
+  let configured;
+  try {
+    configured = configuredValue();
+  } catch {
+    return { mode: PRIVATE, source: 'conf' };
+  }
+  if (configured) return { mode: modeOf(configured.value), source: configured.source };
+  const record = firstStartRecord();
+  return record ? { mode: modeOf(record.mode), source: 'first-start' } : { mode: PRIVATE, source: 'default' };
+}
+
+// ── The answers ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const isDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) && !Number.isNaN(Date.parse(value));
+
+/** @returns {{ mode: string, source: string, leftPublicByUpgrade: boolean, leftPublicSince: string|null }} */
+function getReadAccess() {
+  const { mode, source } = modeInForce();
+  const none = { mode, source, leftPublicByUpgrade: false, leftPublicSince: null };
+  if (mode !== PUBLIC || source === 'owner') return none;
+  const record = firstStartRecord() || {};
+  const marked = process.env[LEFT_PUBLIC];
+  if (!marked && !(source === 'first-start' && record.leftPublicByUpgrade === true)) return none;
+  const since = [marked, record.decidedAt].find(isDate) || null;
+  return { mode, source, leftPublicByUpgrade: true, leftPublicSince: since };
+}
+
+function isPublic() {
+  return modeInForce().mode === PUBLIC;
+}
+
+/**
+ * Whether this caller may read the brain: anyone on a public one; on a private one a genuinely local caller, the owner
+ * and an admin. Being signed in is not enough. The local test comes first and reads neither the session nor the
+ * response. An error means no.
+ */
+function mayRead(req) {
+  try {
+    if (isDirectLocal(req) || isPublic()) return true;
+    // Loaded here, so that the first start loads no more than it needs.
+    return require('../middleware/auth').isOwnerOrAdmin(req) === true;
+  } catch {
+    return false;
+  }
+}
+
+// ── The first start ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+const holdsAFile = (dir) => isThere(dir) && fs.readdirSync(dir, { withFileTypes: true }).some((entry) => !entry.isDirectory());
+
+/**
+ * Whether the install already holds data, by a list of files that only use creates. The container's own start-up makes
+ * session.secret, secure-keys/ and some state folders before the app's first start, so none of those is on the list.
+ * Every path is looked at, and one that can't be throws: the install may hold data that this start can't see.
+ */
+function holdsData() {
+  const store = require('./tapestry-store');
+  const files = [
+    require('../config/settings').getSettingsPath(),
+    process.env.FIRMWARE_ON_BOOT_MARKER || dataPath('firmware-on-boot.installed'), // as src/api/firmware/ready.js
+    path.join(store.storePath(), 'data.mdb'),
+    path.join(store.legacyPath(), 'data.mdb'),
+    dataPath('customers', 'customers.json'),
+    dataPath('scheduled-tasks.json'),
+  ];
+  const found = [...files.map(isThere), ...[dataPath('user-prefs'), dataPath('generated')].map(holdsAFile)];
+  return found.includes(true);
+}
+
+/** Write the record whole or not at all: a temporary file beside it, then a rename. */
+function writeFirstStart(record) {
+  const file = dataPath(FIRST_START_FILE);
+  const temporary = `${file}.${process.pid}.tmp`;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  try {
+    fs.writeFileSync(temporary, `${JSON.stringify(record, null, 2)}\n`);
+    fs.renameSync(temporary, file);
+  } catch (err) {
+    fs.rmSync(temporary, { force: true });
+    throw err;
+  }
+}
+
+/** Decide and write the record, unless there is one. Returns what the start's log line adds about it: '' for nothing. */
+function decideFirstStart() {
+  let record;
+  try {
+    if (isThere(dataPath(FIRST_START_FILE))) return '';
+    const data = holdsData();
+    const isSet = ownerChoice() !== null || configuredValue() !== null;
+    const keepPublic = data && !isSet;
+    record = { mode: keepPublic ? PUBLIC : PRIVATE, leftPublicByUpgrade: keepPublic, decidedAt: new Date().toISOString() };
+  } catch (err) {
+    return ` Nothing was recorded, because this start can't tell whether the install holds data (${err.code || err.name}); the next start decides.`;
+  }
+  try {
+    writeFirstStart(record);
+    return '';
+  } catch (err) {
+    return ` The first-start record could not be written (${err.code || err.name}).`;
+  }
+}
+
+/**
+ * At the first start with this setting, record whether the install already held data: `public` with the mark when it did
+ * and nothing is set, else `private`. Later starts leave the record alone. Logs one line. Never throws.
+ */
+function recordFirstStart() {
+  const note = decideFirstStart();
+  const { mode, source } = getReadAccess();
+  const unset = source === 'first-start' || source === 'default';
+  const hint = mode === PRIVATE && unset ? ` ${SETTING}=${PUBLIC} opens it.` : '';
+  console.log(`Read access: ${mode} (${source}).${note}${hint}`);
+}
+
+module.exports = { getReadAccess, isPublic, mayRead, isMode, recordFirstStart };

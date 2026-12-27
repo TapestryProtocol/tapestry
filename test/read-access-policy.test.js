@@ -1,0 +1,496 @@
+'use strict';
+/**
+ * Who may read a brain: where the setting is found, who passes, what the first start records, and the owner's route
+ * (story security-auth-exposure #31, ADR security-auth-exposure/0012 Decisions 1 to 3 and 7).
+ *
+ * Stack-free. The module is asked in child processes (test/helpers/readAccessChild.js), each case in a temp folder of its
+ * own; a second start is a second process on the same folder. The routes are asked over HTTP in the real app
+ * (test/helpers/builtApp.js), with real sign-ins.
+ */
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const { startBuiltApp, makePerson } = require('./helpers/builtApp');
+
+const ROOT = path.resolve(__dirname, '..');
+const CHILD = path.join(ROOT, 'test/helpers/readAccessChild.js');
+const NL = String.fromCharCode(10);
+const SETTING = 'BRAINSTORM_READ_ACCESS';
+const LEFT = 'BRAINSTORM_READ_ACCESS_LEFT_PUBLIC';
+
+const tests = [];
+function test(name, fn) { tests.push([name, fn]); }
+function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion failed'); }
+const show = (v) => JSON.stringify(v);
+
+const OWNER = makePerson();
+const ADMIN = makePerson();
+const STRANGER = makePerson();
+const KEYS = [`export BRAINSTORM_OWNER_PUBKEY="${OWNER.pubkey}"`, `export BRAINSTORM_ADMIN_PUBKEYS="${ADMIN.pubkey}"`];
+
+/** A temp folder that stands for one install, for as long as `fn` runs. */
+async function install(fn) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'read-access-'));
+  const data = path.join(dir, 'data');
+  fs.mkdirSync(data);
+  const at = {
+    dir,
+    data,
+    conf: path.join(dir, 'brainstorm.conf'),
+    settings: path.join(data, 'settings.json'),
+    record: path.join(data, 'read-access.json'),
+  };
+  at.put = (file, text = 'x') => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
+  at.recorded = () => (fs.existsSync(at.record) ? JSON.parse(fs.readFileSync(at.record, 'utf8')) : null);
+  /** One process on this install: the steps' answers, or the only one's. */
+  at.ask = (steps, env = {}) => {
+    const all = { ...process.env, HOME: dir, BRAINSTORM_CONF_PATH: at.conf, BRAINSTORM_BASE_DIR: data, BRAINSTORM_LOG_DIR: dir };
+    for (const k of [SETTING, LEFT, 'TAPESTRY_SETTINGS_PATH', 'TAPESTRY_LMDB_PATH', 'TAPESTRY_LMDB_LEGACY_PATH', 'FIRMWARE_ON_BOOT_MARKER',
+      'TAPESTRY_LOCAL_TRUST', 'DOMAIN_NAME']) delete all[k];
+    const list = Array.isArray(steps) ? steps : [steps];
+    const r = spawnSync(process.execPath, [CHILD, JSON.stringify(list)], { cwd: ROOT, env: { ...all, ...env }, encoding: 'utf8', timeout: 60000 });
+    assert(r.status === 0, `the child failed (exit ${r.status}): ${(r.stderr || '').slice(0, 600)}`);
+    const answers = JSON.parse(r.stdout);
+    return Array.isArray(steps) ? answers : answers[0];
+  };
+  at.read = (env) => at.ask({ do: 'read' }, env);
+  at.start = (env) => at.ask([{ do: 'start' }, { do: 'read' }], env);
+  try { return await fn(at); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
+const is = (got, mode, source, what) => assert(got.mode === mode && got.source === source, `${what}: ${mode}, ${source}; got ${show(got)}`);
+const confLine = (value) => `export ${SETTING}="${value}"${NL}`;
+const saved = (mode) => show({ readAccess: { mode } });
+const record = (mode, leftPublicByUpgrade = false) => show({ mode, leftPublicByUpgrade, decidedAt: '2027-01-02T03:04:05.000Z' });
+
+test('each source in turn decides, and the first that answers wins', () => install((at) => {
+  // From the last source to the first. Each is laid over the ones before it, which say the opposite.
+  const env = {};
+  is(at.read(env), 'private', 'default', 'nothing set');
+  for (const mode of ['public', 'private']) {
+    const other = mode === 'public' ? 'private' : 'public';
+    at.put(at.record, record(mode));
+    is(at.read(env), mode, 'first-start', 'the first-start record');
+    at.put(at.conf, confLine(other));
+    is(at.read(env), other, 'conf', 'the conf over the record');
+    env[SETTING] = mode;
+    is(at.read(env), mode, 'environment', 'the environment over the conf');
+    at.put(at.settings, saved(other));
+    is(at.read(env), other, 'owner', 'the owner over the environment');
+    at.put(at.settings, '{ not json');
+    is(at.read(env), 'private', 'unreadable', 'a settings file that cannot be parsed, over everything');
+    for (const f of [at.settings, at.conf, at.record]) fs.rmSync(f);
+    delete env[SETTING];
+  }
+}));
+
+test('nothing set is private', () => install((at) => {
+  assert(show(at.read()) === show({ mode: 'private', source: 'default', leftPublicByUpgrade: false, leftPublicSince: null }), `got ${show(at.read())}`);
+  at.put(at.settings, show({ aRelays: {}, readAccess: {} }));
+  at.put(at.conf, `# ${SETTING}=public${NL}export ${LEFT}="public"${NL}export MY_${SETTING}=public${NL}`);
+  is(at.read(), 'private', 'default', 'settings without the key, and a conf that names it only in a comment or inside another name');
+}));
+
+test('only the exact word public opens; an empty value is not set; an unreadable file is private', () => install((at) => {
+  const near = ['Public', 'PUBLIC', ' public', 'public ', 'public,', 'true', 'open', 'private', '1'];
+  for (const value of near) is(at.read({ [SETTING]: value }), 'private', 'environment', `environment ${show(value)}`);
+  is(at.read({ [SETTING]: 'public' }), 'public', 'environment', 'environment public');
+
+  for (const value of near) { at.put(at.conf, confLine(value)); is(at.read(), 'private', 'conf', `conf ${show(value)}`); }
+  for (const line of [`export ${SETTING}="public"`, `${SETTING}='public'`, `  ${SETTING}=public`, `${SETTING}=public # a note`]) {
+    at.put(at.conf, `# a comment${NL}${NL}${line}${NL}`);
+    is(at.read(), 'public', 'conf', `conf line ${show(line)}`);
+  }
+
+  // Empty: the next source decides.
+  at.put(at.conf, confLine('public'));
+  is(at.read({ [SETTING]: '' }), 'public', 'conf', 'an empty environment value');
+  at.put(at.record, record('public'));
+  for (const line of [`export ${SETTING}=""`, `${SETTING}=''`, `${SETTING}=`]) {
+    at.put(at.conf, `${line}${NL}`);
+    is(at.read(), 'public', 'first-start', `an empty conf line ${show(line)}`);
+  }
+
+  // A saved mode, or a record, that is not the word.
+  for (const mode of ['Public', '', null, true, ['public'], { public: true }]) {
+    at.put(at.settings, show({ readAccess: { mode } }));
+    is(at.read({ [SETTING]: 'public' }), 'private', 'owner', `saved ${show(mode)}`);
+  }
+  for (const readAccess of ['public', null, ['public']]) {
+    at.put(at.settings, show({ readAccess }));
+    is(at.read({ [SETTING]: 'public' }), 'private', 'owner', `readAccess ${show(readAccess)}`);
+  }
+  fs.rmSync(at.settings);
+  fs.rmSync(at.conf);
+  for (const text of ['', '{', 'null', '"public"', '["public"]', '{}', show({ mode: 'Public', leftPublicByUpgrade: true })]) {
+    at.put(at.record, text);
+    is(at.read(), 'private', 'first-start', `record ${show(text)}`);
+  }
+
+  // Files that are there and can't be read, though every later source says public.
+  at.put(at.record, record('public', true));
+  const open = { [SETTING]: 'public' };
+  for (const text of ['', '{', 'null', '[]', '"public"', '7']) {
+    at.put(at.settings, text);
+    is(at.read(open), 'private', 'unreadable', `settings ${show(text)}`);
+  }
+  fs.rmSync(at.settings);
+  fs.mkdirSync(at.settings);
+  is(at.read(open), 'private', 'unreadable', 'a folder where the settings file belongs');
+  fs.rmdirSync(at.settings);
+  fs.symlinkSync(path.join(at.dir, 'nowhere'), at.settings);
+  is(at.read(open), 'private', 'unreadable', 'a settings link that leads nowhere');
+  fs.rmSync(at.settings);
+  at.put(at.settings, '{}');
+  is(at.ask([{ do: 'deny', file: at.settings }, { do: 'read' }], open)[1], 'private', 'unreadable', 'settings that can\'t be looked at');
+  fs.mkdirSync(at.conf);
+  is(at.read(), 'private', 'conf', 'a folder where the conf belongs');
+}));
+
+test('a change holds from the next request', () => install((at) => {
+  const read = { do: 'read' };
+  const steps = [
+    [read, 'private', 'default'],
+    [{ do: 'write', file: at.record, text: record('public') }], [read, 'public', 'first-start'],
+    [{ do: 'write', file: at.conf, text: confLine('private') }], [read, 'private', 'conf'],
+    [{ do: 'write', file: at.conf, text: confLine('public') }], [read, 'public', 'conf'],
+    [{ do: 'env', name: SETTING, value: 'private' }], [read, 'private', 'environment'],
+    [{ do: 'write', file: at.settings, text: saved('public') }], [read, 'public', 'owner'],
+    [{ do: 'write', file: at.settings, text: saved('private') }], [read, 'private', 'owner'],
+    [{ do: 'write', file: at.settings, text: null }], [read, 'private', 'environment'],
+    [{ do: 'env', name: SETTING, value: null }], [read, 'public', 'conf'],
+    [{ do: 'write', file: at.conf, text: null }], [read, 'public', 'first-start'],
+    [{ do: 'write', file: at.record, text: null }], [read, 'private', 'default'],
+  ];
+  const answers = at.ask(steps.map(([step]) => step));
+  steps.forEach(([step, mode, source], i) => { if (step === read) is(answers[i], mode, source, `step ${i}, in one process`); });
+}));
+
+// ── The first start ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Each kind of evidence, alone: how to make it, and the variables that say where it is. */
+const EVIDENCE = [
+  ['the settings file', (at) => at.put(at.settings, '{}')],
+  ['the settings file where TAPESTRY_SETTINGS_PATH says', (at) => at.put(path.join(at.dir, 's.json'), '{}'), (at) => ({ TAPESTRY_SETTINGS_PATH: path.join(at.dir, 's.json') })],
+  ['the firmware marker', (at) => at.put(path.join(at.data, 'firmware-on-boot.installed'))],
+  ['the firmware marker where FIRMWARE_ON_BOOT_MARKER says', (at) => at.put(path.join(at.dir, 'marker')), (at) => ({ FIRMWARE_ON_BOOT_MARKER: path.join(at.dir, 'marker') })],
+  ['the store', (at) => at.put(path.join(at.data, 'tapestry-lmdb', 'data.mdb'))],
+  ['the store where it was before', (at) => at.put(path.join(at.dir, '.tapestry', 'lmdb', 'data.mdb'))],
+  ['the customers', (at) => at.put(path.join(at.data, 'customers', 'customers.json'), '{}')],
+  ['the scheduled tasks', (at) => at.put(path.join(at.data, 'scheduled-tasks.json'), '{}')],
+  ['one person\'s preferences', (at) => at.put(path.join(at.data, 'user-prefs', `${OWNER.pubkey}.json`), '{}')],
+  ['a generated picture', (at) => at.put(path.join(at.data, 'generated', 'a.png'))],
+];
+
+const UTC = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
+const recordedAs = (at, mode, marked, what) => {
+  const r = at.recorded();
+  assert(r && show(Object.keys(r)) === show(['mode', 'leftPublicByUpgrade', 'decidedAt']) && r.mode === mode && r.leftPublicByUpgrade === marked && UTC.test(r.decidedAt),
+    `${what}: recorded ${mode}, mark ${marked}, with the date; got ${show(r)}`);
+  assert(fs.readdirSync(at.data).filter((f) => f.startsWith('read-access')).length === 1, `${what}: nothing else is left beside the record`);
+  return r;
+};
+
+test('first start: data and nothing set is public and marked; no data is private; a value set is recorded private', async () => {
+  for (const [what, make, env = () => ({})] of EVIDENCE) {
+    await install((at) => {
+      make(at);
+      const [lines, now] = at.start(env(at));
+      const r = recordedAs(at, 'public', true, what);
+      assert(show(now) === show({ mode: 'public', source: 'first-start', leftPublicByUpgrade: true, leftPublicSince: r.decidedAt }), `${what}: got ${show(now)}`);
+      assert(show(lines) === show(['Read access: public (first-start).']), `${what}: one line; got ${show(lines)}`);
+    });
+  }
+  await install((at) => {
+    const [lines, now] = at.start();
+    recordedAs(at, 'private', false, 'no data');
+    is(now, 'private', 'first-start', 'no data');
+    assert(show(lines) === show([`Read access: private (first-start). ${SETTING}=public opens it.`]), `one line, which says how to open it; got ${show(lines)}`);
+  });
+  for (const mode of ['public', 'private']) {
+    for (const [source, set, env] of [
+      ['environment', () => {}, { [SETTING]: mode }],
+      ['conf', (at) => at.put(at.conf, confLine(mode)), {}],
+      ['owner', (at) => at.put(at.settings, saved(mode)), {}],
+    ]) {
+      for (const data of [true, false]) {
+        await install((at) => {
+          if (data) at.put(path.join(at.data, 'scheduled-tasks.json'), '{}');
+          set(at);
+          const [lines, now] = at.start(env);
+          recordedAs(at, 'private', false, `${source} ${mode}, data ${data}`);
+          is(now, mode, source, 'the value still decides');
+          assert(show(lines) === show([`Read access: ${mode} (${source}).`]), `one line; got ${show(lines)}`);
+        });
+      }
+    }
+  }
+});
+
+test('a new install is recorded private, with the files its own start-up makes already there', () => install((at) => {
+  for (const f of ['session.secret', 'secure-keys/.master-key', 'secure-keys/tapestry-assistant.json', 'tagging-edges/realtime/daemon.lock', 'auto-adopt/daemon.lock']) at.put(path.join(at.data, f));
+  for (const d of ['monitoring', 'generated', 'user-prefs', 'customers', 'tapestry-lmdb', 'user-prefs/a-folder']) fs.mkdirSync(path.join(at.data, d), { recursive: true });
+  const [, now] = at.start();
+  recordedAs(at, 'private', false, 'a new container');
+  is(now, 'private', 'first-start', 'a new container');
+}));
+
+test('a later start changes nothing, also after data has been added', async () => {
+  for (const before of [record('public', true), record('private'), '{ not json', '']) {
+    await install((at) => {
+      at.put(at.record, before);
+      for (const [, make] of EVIDENCE.filter(([, , env]) => !env)) make(at);
+      for (const env of [{}, { [SETTING]: 'public' }, { [SETTING]: 'private' }]) {
+        at.start(env);
+        assert(fs.readFileSync(at.record, 'utf8') === before, `the record ${show(before)} is left alone; got ${show(fs.readFileSync(at.record, 'utf8'))}`);
+      }
+      is(at.read(), before.includes('"public"') ? 'public' : 'private', 'first-start', `the record ${show(before)}`);
+    });
+  }
+  await install((at) => {
+    at.start();
+    at.put(at.settings, '{}');
+    is(at.start()[1], 'private', 'first-start', 'a new install that has been used, at its second start');
+  });
+});
+
+test('a private brain that loses its setting stays private', async () => {
+  await install((at) => {
+    at.put(path.join(at.data, 'scheduled-tasks.json'), '{}');
+    is(at.start({ [SETTING]: 'private' })[1], 'private', 'environment', 'with its setting');
+    is(at.start()[1], 'private', 'first-start', 'without it');
+  });
+  await install((at) => {
+    at.put(at.settings, saved('private'));
+    at.start();
+    fs.rmSync(at.settings);
+    is(at.start()[1], 'private', 'first-start', 'a saved choice, and then no settings file');
+  });
+});
+
+test("a first start that can't tell writes nothing and logs one line; the brain is private, and a later start that can tell records it", async () => {
+  const cannot = (lines, mode, source, what) => assert(lines.length === 1 && lines[0].startsWith(`Read access: ${mode} (${source}). Nothing was recorded`) && /the next start decides/.test(lines[0]), `${what}: one line that says so; got ${show(lines)}`);
+  const PATHS = ['settings.json', 'firmware-on-boot.installed', 'tapestry-lmdb/data.mdb', '../.tapestry/lmdb/data.mdb', 'customers/customers.json', 'scheduled-tasks.json', 'user-prefs', 'generated'];
+  for (const p of PATHS) {
+    await install((at) => {
+      // Another path on the list shows data, and it changes nothing: one path can't be looked at.
+      at.put(path.join(at.data, p === 'scheduled-tasks.json' ? 'customers/customers.json' : 'scheduled-tasks.json'), '{}');
+      const denied = path.join(at.data, p);
+      const [, lines, now] = at.ask([{ do: 'deny', file: denied }, { do: 'start' }, { do: 'read' }]);
+      const source = p === 'settings.json' ? 'unreadable' : 'default';
+      cannot(lines, 'private', source, p);
+      assert(/EACCES/.test(lines[0]) && !lines[0].includes(at.dir), `the line gives the reason; got ${lines[0]}`);
+      assert(at.recorded() === null, `${p}: nothing is written; got ${show(at.recorded())}`);
+      is(now, 'private', source, p);
+      at.start();
+      recordedAs(at, 'public', true, `${p}, at a start that can look`);
+    });
+  }
+  // Errors a file system gives by itself, with a value set and with none.
+  for (const [what, make] of [
+    ['a file where the preferences folder belongs', (at) => at.put(path.join(at.data, 'user-prefs'))],
+    ['a file where the customers folder belongs', (at) => at.put(path.join(at.data, 'customers'))],
+    ['a settings file that cannot be parsed', (at) => at.put(at.settings, '{')],
+  ]) {
+    await install((at) => {
+      make(at);
+      const own = what.includes('settings') ? 'unreadable' : null;
+      const [lines, now] = at.start();
+      cannot(lines, 'private', own || 'default', what);
+      is(now, 'private', own || 'default', what);
+      const [set, open] = at.start({ [SETTING]: 'public' });
+      cannot(set, own ? 'private' : 'public', own || 'environment', `${what}, with a value set`);
+      is(open, own ? 'private' : 'public', own || 'environment', `${what}, with a value set`);
+      assert(at.recorded() === null, `${what}: nothing is written; got ${show(at.recorded())}`);
+    });
+  }
+});
+
+test('a record that cannot be written is logged, and the start goes on', () => install((at) => {
+  const [lines, now] = at.start({ BRAINSTORM_BASE_DIR: path.join(at.dir, 'absent') });
+  is(now, 'private', 'first-start', 'control: a data folder that is not there yet is made');
+  assert(lines.length === 1, `got ${show(lines)}`);
+  fs.chmodSync(at.data, 0o500);
+  try {
+    if (typeof process.getuid === 'function' && process.getuid() === 0) return; // root writes anywhere
+    const [said, after] = at.start();
+    is(after, 'private', 'default', 'a folder that takes no file');
+    assert(said.length === 1 && /could not be written \(EACCES\)/.test(said[0]), `one line that says so; got ${show(said)}`);
+  } finally {
+    fs.chmodSync(at.data, 0o700);
+  }
+}));
+
+test('the first start is recorded once the settings are checked, and before the app is loaded', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'bin/control-panel.js'), 'utf8');
+  const order = ['async function start() {', '= problems();', 'process.exit(1);', "require('../src/lib/readAccess').recordFirstStart();", "require('../src/app')", 'new Redis(', 'await buildApp('];
+  const places = order.map((s, i) => src.indexOf(s, i === 0 ? 0 : src.indexOf(order[0])));
+  assert(places.every((p, i) => p >= 0 && (i === 0 || p > places[i - 1])), `start() holds these in order: ${show(order)}; found at ${show(places)}`);
+  assert((src.match(/recordFirstStart/g) || []).length === 1, 'it is called once');
+});
+
+test('the mark shows only while the brain is public and the owner has not chosen', () => install((at) => {
+  const DAY = '2027-05-06T07:08:09Z';
+  const marks = (env, want, what) => {
+    const { leftPublicByUpgrade, leftPublicSince } = at.read(env);
+    assert(show([leftPublicByUpgrade, leftPublicSince]) === show(want), `${what}: ${show(want)}; got ${show([leftPublicByUpgrade, leftPublicSince])}`);
+  };
+  const OFF = [false, null];
+  marks({ [SETTING]: 'public', [LEFT]: DAY }, [true, DAY], 'opened by the environment, with the variable');
+  marks({ [SETTING]: 'public', [LEFT]: 'yes' }, [true, null], 'a variable that is no date still marks');
+  marks({ [SETTING]: 'public', [LEFT]: '1' }, [true, null], 'and so does a number');
+  marks({ [SETTING]: 'public', [LEFT]: '' }, OFF, 'an empty variable is not set');
+  marks({ [SETTING]: 'public' }, OFF, 'opened by the environment alone');
+  marks({ [SETTING]: 'private', [LEFT]: DAY }, OFF, 'closed by the environment');
+  marks({ [LEFT]: DAY }, OFF, 'private by default');
+  at.put(at.record, record('public', true));
+  marks({}, [true, '2027-01-02T03:04:05.000Z'], 'the first-start record');
+  marks({ [LEFT]: DAY }, [true, DAY], 'the record, and the variable\'s date');
+  marks({ [SETTING]: 'public', [LEFT]: 'yes' }, [true, '2027-01-02T03:04:05.000Z'], 'the variable without a date takes the record\'s');
+  marks({ [SETTING]: 'public' }, OFF, 'the record\'s mark is not the environment\'s');
+  marks({ [SETTING]: 'private' }, OFF, 'the environment closes a brain whose record holds the mark');
+  for (const mode of ['public', 'private']) {
+    at.put(at.settings, saved(mode));
+    marks({ [LEFT]: DAY }, OFF, `the owner chose ${mode}`);
+  }
+  fs.rmSync(at.settings);
+  at.put(at.conf, confLine('private'));
+  marks({}, OFF, 'the conf closes it');
+  fs.rmSync(at.conf);
+  at.put(at.record, record('public', 'yes'));
+  marks({}, OFF, 'a record whose mark is not true');
+}));
+
+test('the owner, an admin and the direct-local caller pass; a stranger who signed in does not', () => install((at) => {
+  at.put(at.conf, KEYS.join(NL) + NL);
+  const FORWARDED = { 'x-forwarded-for': '203.0.113.9' };
+  const as = (person, more = {}) => ({ method: 'GET', url: '/', ip: '127.0.0.1', headers: FORWARDED, session: { authenticated: true, pubkey: person.pubkey }, ...more });
+  const callers = [
+    ['the owner', as(OWNER), true],
+    ['an admin', as(ADMIN), true],
+    ['a local caller', { method: 'GET', url: '/', ip: '127.0.0.1', headers: {}, session: {} }, true],
+    ['a local caller with no session at all', { method: 'GET', url: '/', ip: '::1', headers: {} }, true],
+    ['a stranger who signed in', as(STRANGER), false],
+    ['a stranger', { method: 'GET', url: '/', ip: '127.0.0.1', headers: FORWARDED, session: {} }, false],
+    ['a stranger with no session', { method: 'GET', url: '/', ip: '203.0.113.9', headers: {} }, false],
+    ['a sign-in that was not finished', as(OWNER, { session: { pubkey: OWNER.pubkey } }), false],
+    ['a local caller whose request comes from another origin', { method: 'GET', url: '/', ip: '127.0.0.1', headers: { 'sec-fetch-site': 'cross-site' } }, false],
+    ['a request that can\'t be read', null, false],
+  ];
+  const ask = (env) => at.ask({ do: 'may', callers: callers.map(([, req]) => req) }, env);
+  ask({ [SETTING]: 'private' }).forEach((got, i) => assert(got === callers[i][2], `private: ${callers[i][0]}: ${callers[i][2]}; got ${got}`));
+  assert(ask({ [SETTING]: 'public' }).every((got) => got === true), 'public: everyone');
+  const off = ask({ [SETTING]: 'private', TAPESTRY_LOCAL_TRUST: 'off' });
+  assert(show(off.slice(0, 4)) === show([true, true, false, false]), `with local trust off a local caller is judged by its sign-in; got ${show(off.slice(0, 4))}`);
+  // No owner is set: nobody is the owner.
+  at.put(at.conf, '');
+  const none = at.ask({ do: 'may', callers: [as(OWNER), as({ pubkey: '' })] }, { [SETTING]: 'private' });
+  assert(show(none) === show([false, false]), `with no owner set nobody signs in as one; got ${show(none)}`);
+}));
+
+test('reading the mode starts no process', () => install((at) => {
+  const steps = [{ do: 'start' }, { do: 'read' }, { do: 'write', file: at.conf, text: `export SOMETHING="else"${NL}` }, { do: 'read' }, { do: 'write', file: at.conf, text: confLine('') }, { do: 'read' }, { do: 'processes' }];
+  assert(at.ask(steps).pop() === 0, 'with no conf, a conf without the key, and an empty key');
+}));
+
+// ── The owner's route, in the real app ────────────────────────────────────────────────────────────────────────────────
+
+const URL_PATH = '/api/read-access';
+const KEYS_OF_ANSWER = ['success', 'mode', 'source', 'leftPublicByUpgrade', 'leftPublicSince'];
+
+/** The real app on this install, with whoever signs in, for as long as `fn` runs. */
+async function running(at, env, fn) {
+  const app = await startBuiltApp({ conf: KEYS, env, data: at.data });
+  try {
+    const as = async (person) => (await app.signIn(person)).cookie;
+    const get = (cookie, more) => app.ask({ path: URL_PATH, cookie, ...more });
+    const put = (cookie, body, more) => app.ask({ method: 'PUT', path: URL_PATH, cookie, body, ...more });
+    return await fn({ app, as, get, put });
+  } finally {
+    await app.stop();
+  }
+}
+const said = (r) => `${r.status} ${r.text.slice(0, 200)}`;
+const answers = (r, mode, source, what) => assert(r.status === 200 && show(Object.keys(r.json)) === show(KEYS_OF_ANSWER) && r.json.success === true && r.json.mode === mode && r.json.source === source,
+  `${what}: ${mode}, ${source}, in the agreed shape; got ${said(r)}`);
+
+test('the owner saves each value, and it wins over the environment after a restart', () => install(async (at) => {
+  for (const [mode, other] of [['public', 'private'], ['private', 'public']]) {
+    const env = { [SETTING]: other };
+    await running(at, env, async ({ as, get, put }) => {
+      const owner = await as(OWNER);
+      answers(await put(owner, { mode }), mode, 'owner', `saved ${mode}`);
+      answers(await get(owner), mode, 'owner', 'read back');
+    });
+    await running(at, env, async ({ as, get }) => answers(await get(await as(OWNER)), mode, 'owner', `${mode}, after a restart, with ${other} in the environment`));
+    assert(show(JSON.parse(fs.readFileSync(at.settings, 'utf8')).readAccess) === show({ mode }), 'the settings file holds the choice and nothing more');
+  }
+}));
+
+test("an admin, a stranger and the general settings routes can't change it", () => install((at) => running(at, { [SETTING]: 'public' }, async ({ app, as, get, put }) => {
+  const [owner, admin, stranger] = [await as(OWNER), await as(ADMIN), await as(STRANGER)];
+  for (const [who, cookie, status] of [['an admin', admin, 403], ['a signed-in stranger', stranger, 403], ['a visitor', undefined, 401]]) {
+    for (const r of [await get(cookie), await put(cookie, { mode: 'private' })]) assert(r.status === status, `${who}: ${status}; got ${said(r)}`);
+  }
+  for (const cookie of [owner, admin]) {
+    const patch = await app.ask({ method: 'PUT', path: '/api/settings', cookie, body: { readAccess: { mode: 'private' } } });
+    const reset = await app.ask({ method: 'DELETE', path: '/api/settings/readAccess.mode', cookie });
+    for (const r of [patch, reset]) assert(r.status === 403 && /PUT \/api\/read-access/.test(r.text), `the general routes refuse the key and name its own; got ${said(r)}`);
+  }
+  for (const body of [{}, { mode: 'Public' }, { mode: null }, { mode: ['public'] }, { mode: 'private', more: 1 }, { readAccess: 'private' }, []]) {
+    const r = await put(owner, body);
+    assert(r.status === 400 && r.json.code === 'bad-request' && r.json.success === false, `the body ${show(body)}: 400; got ${said(r)}`);
+  }
+  answers(await get(owner), 'public', 'environment', 'nothing changed');
+  assert(!fs.existsSync(at.settings), 'and nothing was saved');
+
+  at.put(at.settings, '{ broken');
+  const r = await put(owner, { mode: 'public' });
+  assert(r.status === 500 && r.json.code === 'settings-unreadable' && r.json.success === false, `a settings file that can't be read: 500; got ${said(r)}`);
+  assert(fs.readFileSync(at.settings, 'utf8') === '{ broken', 'and it is left as it was');
+})));
+
+test('a direct-local caller reads the mode and its source', () => install(async (at) => {
+  at.put(at.record, record('public', true));
+  await running(at, {}, async ({ get }) => {
+    const r = await get(undefined, { direct: true });
+    answers(r, 'public', 'first-start', 'a local caller with no session');
+    assert(r.json.leftPublicByUpgrade === true && r.json.leftPublicSince === '2027-01-02T03:04:05.000Z', `with the mark and its date; got ${said(r)}`);
+  });
+  await running(at, { [SETTING]: 'private' }, async ({ get }) => answers(await get(undefined, { direct: true }), 'private', 'environment', 'on a private brain'));
+}));
+
+test('saving either value ends the mark', () => install(async (at) => {
+  for (const mode of ['public', 'private']) {
+    fs.rmSync(at.settings, { force: true });
+    at.put(at.record, record('public', true));
+    await running(at, {}, async ({ as, get, put }) => {
+      const owner = await as(OWNER);
+      assert((await get(owner)).json.leftPublicByUpgrade === true, 'control: the mark stands');
+      const r = await put(owner, { mode });
+      answers(r, mode, 'owner', `saved ${mode}`);
+      assert(r.json.leftPublicByUpgrade === false && r.json.leftPublicSince === null, `the mark is gone; got ${said(r)}`);
+    });
+  }
+}));
+
+async function run() {
+  console.log(`${NL}=== read access: the policy ===`);
+  let pass = 0, fail = 0;
+  const failures = [];
+  for (const [name, fn] of tests) {
+    try { await fn(); console.log(`  PASS  ${name}`); pass++; } catch (err) {
+      console.log(`  FAIL  ${name}${NL}        ${err.message}`);
+      failures.push({ name, message: err.message });
+      fail++;
+    }
+  }
+  console.log(`${NL}read access, the policy: ${pass} passed, ${fail} failed`);
+  return { pass, fail, failures, skipped: 0 };
+}
+
+if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+
+module.exports = { run };

@@ -2,7 +2,8 @@
 /**
  * The real app of src/app.js, on a port of its own, for a suite that asks it over HTTP and signs in for real.
  *
- *   const app = await startBuiltApp({ conf, env });   conf: lines of the instance's conf file; env: more variables
+ *   const app = await startBuiltApp({ conf, env, data });   conf: lines of the instance's conf file; env: more variables;
+ *                                                           data: a data folder of the caller's, kept when the app stops
  *   await app.ask({ method, path, headers, body, cookie })   → { status, headers, text, json, cookie }; a body that is a
  *                                                              string is sent as it is, any other as JSON
  *   await app.signIn(person, { check, login, headers })      → { check, login, cookie }: both answers, and the last cookie
@@ -53,9 +54,9 @@ function signChallenge(person, challenge) {
   return JSON.parse(JSON.stringify(nostr().finalizeEvent(template, person.sk)));
 }
 
-async function startBuiltApp({ conf = [], env: more = {} } = {}) {
+async function startBuiltApp({ conf = [], env: more = {}, data: given } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'built-app-'));
-  const data = path.join(dir, 'data');
+  const data = given || path.join(dir, 'data');
   fs.mkdirSync(path.join(data, 'generated'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'logs'));
   const confFile = path.join(dir, 'brainstorm.conf');
@@ -68,7 +69,7 @@ async function startBuiltApp({ conf = [], env: more = {} } = {}) {
     TA_PUBKEY: '22'.repeat(32), NEO4J_URI: 'bolt://127.0.0.1:1', NEO4J_PASSWORD: 'none', REDIS_HOST: '127.0.0.1', REDIS_PORT: '1',
   };
   for (const k of ['USE_HTTPS', 'TASK_QUEUE_ENABLED', 'SESSION_SECRET', 'TAPESTRY_LOCAL_TRUST', 'CONTROL_PANEL_HOST', 'DOMAIN_NAME',
-    'BRAINSTORM_OWNER_PUBKEY', 'BRAINSTORM_ADMIN_PUBKEYS']) delete env[k];
+    'BRAINSTORM_OWNER_PUBKEY', 'BRAINSTORM_ADMIN_PUBKEYS', 'BRAINSTORM_READ_ACCESS', 'BRAINSTORM_READ_ACCESS_LEFT_PUBLIC']) delete env[k];
   Object.assign(env, more);
 
   const child = fork(__filename, [], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], execArgv: [] });

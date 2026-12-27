@@ -5093,6 +5093,77 @@ paths:
           description: The settings file can't be read, so nothing was changed (code settings-unreadable)
 
   # ──────────────────────────────────────────────
+  # Read access
+  # ──────────────────────────────────────────────
+  /api/read-access:
+    get:
+      tags: [Settings]
+      summary: Who may read this brain (the owner and the instance itself)
+      description: >-
+        The owner and direct-local callers only; an admin gets 403 (src/middleware/routeAccess.js, owner-only). A brain
+        is private or public. The first source that answers wins (ADR security-auth-exposure/0012 Decision 2): a settings
+        file that can't be read means private; then the owner's saved choice; then BRAINSTORM_READ_ACCESS in the
+        environment, then in brainstorm.conf; then what the first start recorded; otherwise private. Only the exact word
+        public opens it, and an empty value counts as not set.
+      responses:
+        '200':
+          description: The mode in force and where it comes from
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  mode:
+                    type: string
+                    enum: [private, public]
+                  source:
+                    type: string
+                    enum: [unreadable, owner, environment, conf, first-start, default]
+                  leftPublicByUpgrade:
+                    type: boolean
+                    description: An upgrade left this brain public and its owner has not chosen since
+                  leftPublicSince:
+                    type: string
+                    nullable: true
+                    description: The date of that, when it is known
+        '401':
+          description: Not signed in
+        '403':
+          description: Signed in, but not the owner
+    put:
+      tags: [Settings]
+      summary: Set who may read this brain (the owner only)
+      description: >-
+        The owner and direct-local callers only; an admin gets 403 (src/middleware/routeAccess.js, owner-only). Stores
+        the choice in settings.json, where it wins over every other source, and holds from the next request. The general
+        settings routes never write it. Answers as GET does.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              additionalProperties: false
+              properties:
+                mode:
+                  type: string
+                  enum: [private, public]
+      responses:
+        '200':
+          description: Saved; the read access as GET now answers it
+        '400':
+          description: The body is not exactly { mode private or public } (code bad-request)
+        '401':
+          description: Not signed in
+        '403':
+          description: Signed in, but not the owner
+        '500':
+          description: The settings file can't be read, so nothing was changed (code settings-unreadable)
+
+  # ──────────────────────────────────────────────
   # Firmware safety
   # ──────────────────────────────────────────────
   /api/firmware-safety:
