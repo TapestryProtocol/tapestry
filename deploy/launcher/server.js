@@ -36,6 +36,8 @@ const brains = createBrains({
   },
 });
 
+brains.adoptOldRecords();
+
 http.createServer(createHandler({ brains, config, publicDir: path.join(__dirname, 'public') }))
   .listen(PORT, () => console.log(`[launcher] listening on ${PORT}`));
 

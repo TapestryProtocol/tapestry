@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createConfig } = require('../lib/config');
+const { createConfig, keepPublicAtUpgradeList } = require('../lib/config');
 const { tempDir } = require('./helpers');
 
 const A = 'a'.repeat(64);
@@ -65,4 +65,25 @@ test('isAllowed checks the list', () => {
   const config = createConfig({ configDir: dir() });
   assert.equal(config.isAllowed(A), true);
   assert.equal(config.isAllowed('b'.repeat(64)), false);
+});
+
+test('a list that is missing, empty or not a list of strings keeps no brain open, and the log says which', () => {
+  const cases = [
+    ['missing', {}, /not set|missing/i],
+    ['empty', { keepPublicAtUpgrade: [] }, /empty/i],
+    ['string', { keepPublicAtUpgrade: 'one' }, /not a list of strings/i],
+    ['number', { keepPublicAtUpgrade: 42 }, /not a list of strings/i],
+    ['object', { keepPublicAtUpgrade: { one: true } }, /not a list of strings/i],
+    ['mixed array', { keepPublicAtUpgrade: ['one', 2] }, /not a list of strings/i],
+  ];
+  for (const [label, launcher, pattern] of cases) {
+    const logs = [];
+    const list = keepPublicAtUpgradeList(createConfig({ configDir: dir({ launcher }) }).current(), (m) => logs.push(m));
+    assert.deepEqual(list, [], label);
+    assert.ok(logs.some((l) => pattern.test(l)), `${label}: expected ${pattern} in ${JSON.stringify(logs)}`);
+  }
+  const okLogs = [];
+  const valid = keepPublicAtUpgradeList(createConfig({ configDir: dir({ launcher: { keepPublicAtUpgrade: ['one', 'two'] } }) }).current(), (m) => okLogs.push(m));
+  assert.deepEqual(valid, ['one', 'two']);
+  assert.deepEqual(okLogs, []);
 });

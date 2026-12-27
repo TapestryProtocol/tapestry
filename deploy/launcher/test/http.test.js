@@ -228,3 +228,111 @@ test('#2 AC2: the page sends the box with the launch, and Retry still sends the 
     'publishOutside must be read from the #publish-outside box when the form is sent');
   assert.match(js, /signedFetch\('POST', '\/api\/brains', \{ slug: b\.slug \}\)/, 'Retry posts the name alone');
 }));
+
+test('the form has no box for it, and a request that names a read access is ignored', async () => withServer(async ({ call, brains }) => {
+  const page = (await call('GET', '/')).text;
+  const form = page.slice(page.indexOf('<form id="launch"'), page.indexOf('</form>', page.indexOf('<form id="launch"')));
+  const fields = [...form.matchAll(/<(?:input|select|textarea)\b[^>]*>/gi)].map((m) => m[0]);
+  assert.equal(fields.length, 2, `unexpected form fields: ${JSON.stringify(fields)}`);
+  assert.doesNotMatch(form, /read[- ]?access|readAccess/i);
+  assert.doesNotMatch(fields.join(' '), /private|public/i);
+  const r = await call('POST', '/api/brains', {
+    key: owner,
+    body: JSON.stringify({ slug: 'one', readAccess: 'public' }),
+  });
+  assert.equal(r.status, 202);
+  assert.deepEqual(brains.calls, [['create', owner.pubkey, 'one', { publishOutside: false }]]);
+}));
+
+function renderBrainRowFromPage(js, brain, viewerPubkey) {
+  const vm = require('node:vm');
+  function makeEl(tag) {
+    return {
+      tagName: tag.toUpperCase(),
+      children: [],
+      textContent: '',
+      className: '',
+      hidden: false,
+      append(...nodes) { this.children.push(...nodes); },
+      replaceChildren(...nodes) { this.children = nodes; },
+      addEventListener() {},
+      querySelector() { return makeEl('button'); },
+    };
+  }
+  const elements = new Map();
+  const getEl = (id) => {
+    if (!elements.has(id)) elements.set(id, makeEl('div'));
+    return elements.get(id);
+  };
+  const sandbox = {
+    URL,
+    Date,
+    Map,
+    Uint8Array,
+    TextEncoder,
+    Promise,
+    console,
+    location: { origin: 'https://launcher.test', host: 'launcher.test' },
+    document: { createElement: makeEl, getElementById: getEl },
+    window: {
+      nostr: { getPublicKey: async () => viewerPubkey, signEvent: async (e) => e },
+      confirm: () => false,
+      prompt: () => null,
+    },
+    crypto: { subtle: { digest: async () => new Uint8Array(32).buffer } },
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    fetch: async () => ({ ok: true, status: 200, json: async () => ({ brains: [brain] }) }),
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+  };
+  const instrumented = js.replace('function brainRow(b)', 'globalThis.__brainRow = brainRow; function brainRow(b)');
+  vm.runInNewContext(instrumented, sandbox);
+  const row = sandbox.__brainRow(brain);
+  const collectText = (n) => (typeof n === 'string' ? n : [n.textContent || '', ...(n.children || []).map(collectText)].join(' '));
+  return collectText(row);
+}
+
+test('each marked brain has its sentence on its row', async () => withServer(async ({ call }) => {
+  const js = (await call('GET', '/page.js')).text;
+  const pubDated = renderBrainRowFromPage(js, {
+    slug: 'one', ownerPubkey: owner.pubkey, ownerLabel: 'Ana', status: 'running', url: 'https://one.launcher.test',
+    readAccess: 'public', leftPublicByUpgrade: '2026-12-27', closedByUpgrade: null, closedByUpgradeDone: false,
+  }, stranger.pubkey);
+  assert.match(pubDated, /Open to anyone with the address\./);
+  assert.match(pubDated, /The update of 2026-12-27 left it that way\./);
+  assert.match(pubDated, /If its owner has since closed it in the brain's own settings, that setting wins\./);
+
+  const pubUndated = renderBrainRowFromPage(js, {
+    slug: 'two', ownerPubkey: owner.pubkey, ownerLabel: 'Ana', status: 'running', url: 'https://two.launcher.test',
+    readAccess: 'public', leftPublicByUpgrade: null, closedByUpgrade: null, closedByUpgradeDone: false,
+  }, owner.pubkey);
+  assert.match(pubUndated, /Open to anyone with the address\./);
+  assert.doesNotMatch(pubUndated, /left it that way/);
+  assert.match(pubUndated, /If its owner has since closed it in the brain's own settings, that setting wins\./);
+
+  const freshPrivate = renderBrainRowFromPage(js, {
+    slug: 'three', ownerPubkey: owner.pubkey, ownerLabel: 'Ana', status: 'running', url: 'https://three.launcher.test',
+    readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: null, closedByUpgradeDone: false,
+  }, owner.pubkey);
+  assert.doesNotMatch(freshPrivate, /Open to anyone|private/i);
+}));
+
+test('before its own update a closed brain\'s row says that it will be set to private at its next update', async () => withServer(async ({ call }) => {
+  const js = (await call('GET', '/page.js')).text;
+  const rowText = renderBrainRowFromPage(js, {
+    slug: 'one', ownerPubkey: owner.pubkey, ownerLabel: 'Ana', status: 'running', url: 'https://one.launcher.test',
+    readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27', closedByUpgradeDone: false,
+  }, stranger.pubkey);
+  assert.match(rowText, /This brain will be set to private at its next update\./);
+  assert.doesNotMatch(rowText, /The update of 2026-12-27 set it to private/);
+}));
+
+test('after its own update a closed brain\'s row says that the update set it to private', async () => withServer(async ({ call }) => {
+  const js = (await call('GET', '/page.js')).text;
+  const rowText = renderBrainRowFromPage(js, {
+    slug: 'one', ownerPubkey: owner.pubkey, ownerLabel: 'Ana', status: 'running', url: 'https://one.launcher.test',
+    readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27', closedByUpgradeDone: true,
+  }, stranger.pubkey);
+  assert.match(rowText, /The update of 2026-12-27 set it to private\. Its owner can change that in the brain's own settings\./);
+  assert.doesNotMatch(rowText, /will be set to private/);
+}));

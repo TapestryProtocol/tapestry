@@ -1,6 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 const { createBrains } = require('../lib/brains');
 const { createRegistry } = require('../lib/registry');
@@ -13,10 +14,9 @@ const T0 = Date.parse('2026-11-04T12:00:00Z');
 const BUILD1 = '0b87cc21e9a1f2b3c4d5e6f708192a3b4c5d6e7f';
 const BUILD2 = 'e1f2ed9bf0a1b2c3d4e5f60718293a4b5c6d7e8f';
 
-function setup({ config = {}, failing = {}, disk = 100 } = {}) {
+function setup({ config = {}, failing = {}, disk = 100, log = () => {}, readPublish } = {}) {
   const calls = [];
   const args = [];
-  // Each brain's BRAINSTORM_PUBLISH_LOCAL_ONLY as its .env holds it; purge deletes the .env, so it deletes this too.
   const saved = {};
   const fail = { ...failing };
   const verb = (name) => async (arg) => {
@@ -26,8 +26,6 @@ function setup({ config = {}, failing = {}, disk = 100 } = {}) {
     if (fail[`${name} ${slug}`] || fail[name]) throw new Error(`${name} went wrong`);
   };
   const purge = verb('purge');
-  // What is on GHCR, what the box has pulled, and each brain's container. As compose does, starting a brain makes a new
-  // container only when the box's image differs from the one the brain's container runs.
   const images = { published: { id: 'img-1', build: BUILD1 }, local: { id: 'img-1', build: BUILD1 } };
   const containers = {};
   let made = 0;
@@ -49,24 +47,27 @@ function setup({ config = {}, failing = {}, disk = 100 } = {}) {
     containerId: async (slug) => (fail.containerId ? null : containers[slug]?.id ?? null),
     imageBuild: async () => images.local.build,
     readLog: () => 'the log', readPassword: () => 'the password',
-    readPublishLocalOnly: (slug) => saved[slug] ?? null,
+    readPublishLocalOnly: (slug) => (readPublish ? readPublish(slug) : (saved[slug] ?? null)),
   };
-  const registry = createRegistry({ file: path.join(tempDir(), 'registry.json') });
+  const regFile = path.join(tempDir(), 'registry.json');
+  const registry = createRegistry({ file: regFile });
   const queue = createQueue();
   let now = T0;
+  let liveConfig = {
+    baseDomain: 'tapestry.test', imageTag: 'dogfood', graceDays: 7, maxBrainsPerOwner: 3, maxBrainsTotal: 3, minFreeDiskGb: 10,
+    allowlist: [{ pubkey: A, label: 'Ana' }, { pubkey: B, label: 'Bo' }], ...config,
+  };
   const brains = createBrains({
     registry, backend, queue,
-    getConfig: () => ({
-      baseDomain: 'tapestry.test', imageTag: 'dogfood', graceDays: 7, maxBrainsPerOwner: 3, maxBrainsTotal: 3, minFreeDiskGb: 10,
-      allowlist: [{ pubkey: A, label: 'Ana' }, { pubkey: B, label: 'Bo' }], ...config,
-    }),
+    getConfig: () => liveConfig,
     freeDiskGb: async () => disk,
     now: () => now,
-    log: () => {},
+    log,
   });
   return {
-    brains, registry, calls, args, saved, fail, queue, containers, advance: (ms) => { now += ms; }, idle: () => brains.idle(),
-    /** A push to staging: a new image on GHCR, which the box has not pulled yet. */
+    brains, registry, regFile, calls, args, saved, fail, queue, containers,
+    setConfig: (next) => { liveConfig = { ...liveConfig, ...next }; },
+    advance: (ms) => { now += ms; }, idle: () => brains.idle(),
     publish: (id, build) => { images.published = { id, build }; },
   };
 }
@@ -598,13 +599,14 @@ test('public status holds status words only', async () => {
 // brains-launcher #2 (Loom G6.6): a brain keeps its publish setting, and a launch can ask to publish outside.
 // ADR engineering-team/decisions/done/brains-launcher/0002-the-brains-env-holds-its-publish-setting.md
 
-/** The publishLocalOnly the backend's create was handed, the last time it was called. */
-const createdWith = (ctx) => ctx.args.filter(([name]) => name === 'create').at(-1)?.[1]?.publishLocalOnly;
+/** The choices the backend's create was handed, the last time it was called. */
+const createdChoices = (ctx) => ctx.args.filter(([name]) => name === 'create').at(-1)?.[1]?.choices;
+const createdWith = (ctx) => createdChoices(ctx)?.publishLocalOnly;
 
 test('#2 AC1: a launch that does not ask to publish outside creates a local-only brain', async () => {
   const ctx = setup();
   await launched(ctx);
-  assert.equal(createdWith(ctx), 'true', 'the backend must be told to write BRAINSTORM_PUBLISH_LOCAL_ONLY=true');
+  assert.equal(createdWith(ctx), 'true', 'the record must hold publishLocalOnly=true');
 });
 
 test('#2 AC1: publishOutside other than true creates a local-only brain', async () => {
@@ -619,23 +621,22 @@ test('#2 AC2: a launch that asks to publish outside creates a brain that does', 
   await ctx.brains.create(A, 'avi', { publishOutside: true });
   await ctx.idle();
   assert.equal(ctx.registry.find('avi').status, 'running');
-  assert.equal(createdWith(ctx), 'false', 'the backend must be told to write BRAINSTORM_PUBLISH_LOCAL_ONLY=false');
+  assert.equal(createdWith(ctx), 'false', 'the record must hold publishLocalOnly=false');
 });
 
-test('#2: start fresh keeps the brain\'s earlier choice, read before its .env is deleted', async () => {
+test('#3: start fresh keeps the brain\'s earlier choice from its record', async () => {
   const ctx = setup();
   await ctx.brains.create(A, 'avi', { publishOutside: true });
   await ctx.idle();
-  ctx.saved.avi = 'false';
   await ctx.brains.destroy(A, 'avi');
   await ctx.idle();
   await ctx.brains.startFresh(A, 'avi');
   await ctx.idle();
   assert.deepEqual(ctx.calls.slice(-2), ['purge avi', 'create avi']);
-  assert.equal(createdWith(ctx), 'false', 'start fresh must carry over the value its .env held before the purge');
+  assert.equal(createdWith(ctx), 'false', 'start fresh must render from the record, not from .env');
 });
 
-test('#2: start fresh on a brain whose .env had no line creates it local-only', async () => {
+test('#3: start fresh on a local-only brain keeps it local-only from its record', async () => {
   const ctx = setup();
   await launched(ctx);
   await ctx.brains.destroy(A, 'avi');
@@ -646,14 +647,276 @@ test('#2: start fresh on a brain whose .env had no line creates it local-only', 
   assert.equal(createdWith(ctx), 'true');
 });
 
-test('#2: retry of a brain that never ran keeps its first choice, though Retry sends no box', async () => {
+test('#3: retry of a brain that never ran keeps its first choice from its record', async () => {
   const ctx = setup({ failing: { create: true } });
   await ctx.brains.create(A, 'avi', { publishOutside: true });
   await ctx.idle();
-  ctx.saved.avi = 'false';
   ctx.fail.create = false;
   await ctx.brains.create(A, 'avi');
   await ctx.idle();
   assert.deepEqual(ctx.calls, ['create avi', 'purge avi', 'create avi']);
-  assert.equal(createdWith(ctx), 'false', 'a retry must carry over the value its .env held before the purge');
+  assert.equal(createdWith(ctx), 'false', 'a retry must render from the record, not from .env');
+});
+
+// brains-launcher #3: the registry holds each brain's choices (ADR brains-launcher/0003).
+
+const { createComposeBackend } = require('../backends/compose');
+const { parseEnv } = require('../lib/render');
+const BRAIN_TEMPLATE = fs.readFileSync(path.join(__dirname, '../../templates/brain.compose.yml'), 'utf8');
+
+function setupWithCompose({ config = {}, failing = {}, log = () => {}, readPublishOverride } = {}) {
+  const brainsDir = tempDir();
+  const regFile = path.join(tempDir(), 'registry.json');
+  const registry = createRegistry({ file: regFile });
+  const calls = [];
+  const run = async (file, argv, options) => {
+    if (!options || !options.timeout) throw new Error('missing timeout');
+    const line = [file, ...argv].join(' ');
+    calls.push(line);
+    if (failing.curl && line.includes('/api/ready')) throw new Error('not ready');
+    if (line.startsWith('docker inspect')) return { stdout: 'cid-1\n', stderr: '' };
+    if (line.startsWith('docker image inspect')) return { stdout: `${BUILD1}\n`, stderr: '' };
+    return { stdout: '', stderr: '' };
+  };
+  const realBackend = createComposeBackend({
+    brainsDir, caddyContainer: 'edge-caddy', template: BRAIN_TEMPLATE,
+    getConfig: () => ({
+      baseDomain: 'tapestry.test', image: 'img', searchImage: 'search', imageTag: 'dogfood',
+      neo4jHeapMb: 512, neo4jCacheMb: 256, neo4jTxMaxMb: 256, readyTimeoutSeconds: 0.05, readyPollSeconds: 0,
+      ...config,
+    }),
+    run, sleep: async () => {},
+  });
+  const backend = readPublishOverride ? { ...realBackend, readPublishLocalOnly: readPublishOverride } : realBackend;
+  let now = T0;
+  const brains = createBrains({
+    registry, backend, queue: createQueue(),
+    getConfig: () => ({
+      baseDomain: 'tapestry.test', imageTag: 'dogfood', graceDays: 7, maxBrainsPerOwner: 10, maxBrainsTotal: 10, minFreeDiskGb: 1,
+      allowlist: [{ pubkey: A, label: 'Ana' }, { pubkey: B, label: 'Bo' }], ...config,
+    }),
+    freeDiskGb: async () => 100,
+    now: () => now,
+    log,
+  });
+  return { brains, backend, registry, regFile, brainsDir, calls, advance: (ms) => { now += ms; }, idle: () => brains.idle() };
+}
+
+const envOf = (brainsDir, slug) => parseEnv(fs.readFileSync(path.join(brainsDir, slug, '.env'), 'utf8'));
+
+test('a launch records private and writes it to .env', async () => {
+  const ctx = setupWithCompose();
+  await ctx.brains.create(A, 'one');
+  await ctx.idle();
+  const rec = ctx.registry.find('one');
+  assert.deepEqual(rec.choices, {
+    readAccess: 'private',
+    leftPublicByUpgrade: null,
+    closedByUpgrade: null,
+    publishLocalOnly: 'true',
+    firmware: 'v1',
+  });
+  assert.equal(rec.startedReadAccess, 'private');
+  const env = envOf(ctx.brainsDir, 'one');
+  assert.equal(env.BRAINSTORM_READ_ACCESS, 'private');
+  assert.equal(env.BRAINSTORM_READ_ACCESS_LEFT_PUBLIC, '');
+  assert.equal(env.BRAINSTORM_PUBLISH_LOCAL_ONLY, 'true');
+});
+
+test('update, restore, Start fresh and both retries write what the record holds, for each value', async () => {
+  const variants = [
+    ['private', { readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27', publishLocalOnly: 'true', firmware: 'v1' }],
+    ['public with date', { readAccess: 'public', leftPublicByUpgrade: '2026-12-27', closedByUpgrade: null, publishLocalOnly: 'true', firmware: 'v1' }],
+    ['publish outside', { readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: null, publishLocalOnly: 'false', firmware: 'v1' }],
+  ];
+  const paths = ['create', 'retry-never-ran', 'start-fresh', 'owner-restore', 'retry-ran', 'roll'];
+  for (const [label, choices] of variants) {
+    for (const p of paths) {
+      const ctx = setupWithCompose();
+      const slug = 'one';
+      const checkEnv = () => {
+        const env = envOf(ctx.brainsDir, slug);
+        assert.equal(env.BRAINSTORM_READ_ACCESS, choices.readAccess, `${label} / ${p}`);
+        assert.equal(env.BRAINSTORM_READ_ACCESS_LEFT_PUBLIC, choices.leftPublicByUpgrade ?? '', `${label} / ${p}`);
+        assert.equal(env.BRAINSTORM_PUBLISH_LOCAL_ONLY, choices.publishLocalOnly, `${label} / ${p}`);
+      };
+      if (p === 'create') {
+        await ctx.brains.create(A, slug, { publishOutside: choices.publishLocalOnly === 'false' });
+        await ctx.idle();
+        if (choices.readAccess === 'public') {
+          ctx.registry.patch(slug, { choices });
+          await ctx.brains.roll('dogfood');
+        }
+        checkEnv();
+        continue;
+      } else if (p === 'retry-never-ran') {
+        ctx.registry.add({ slug, ownerPubkey: A, status: 'failed', imageTag: 'dogfood', createdAt: 't', destroyedAt: null, reapAfter: null, lastError: 'e', everRunning: false, choices });
+        await ctx.brains.create(A, slug);
+        await ctx.idle();
+      } else {
+        await ctx.brains.create(A, slug);
+        await ctx.idle();
+        ctx.registry.patch(slug, { choices });
+        if (p === 'start-fresh') {
+          await ctx.brains.destroy(A, slug);
+          await ctx.idle();
+          await ctx.brains.startFresh(A, slug);
+          await ctx.idle();
+        } else if (p === 'owner-restore') {
+          await ctx.brains.destroy(A, slug);
+          await ctx.idle();
+          await ctx.brains.restore(A, slug);
+          await ctx.idle();
+        } else if (p === 'retry-ran') {
+          ctx.registry.transition(slug, 'failed', { lastError: 'e' });
+          await ctx.brains.create(A, slug);
+          await ctx.idle();
+        } else if (p === 'roll') {
+          await ctx.brains.roll('dogfood');
+        }
+      }
+      checkEnv();
+      assert.equal(ctx.registry.find(slug).choices.closedByUpgrade, choices.closedByUpgrade, `${label} / ${p} closedByUpgrade`);
+    }
+  }
+});
+
+test('an old record in each status becomes private, dated, with its publish setting', () => {
+  const logs = [];
+  const ctx = setup({
+    log: (m) => logs.push(m),
+    readPublish: (slug) => {
+      if (slug === 's-true') return 'true';
+      if (slug === 's-false') return 'false';
+      if (slug === 's-odd') return 'custom';
+      if (slug === 's-missing') return null;
+      if (slug === 's-unreadable') throw new Error('EACCES');
+      return null;
+    },
+  });
+  const mk = (slug, status) => ctx.registry.add({
+    slug, ownerPubkey: A, status, imageTag: 'dogfood', createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: status !== 'creating',
+  });
+  mk('s-true', 'running');
+  mk('s-false', 'stopped');
+  mk('s-odd', 'failed');
+  mk('s-missing', 'creating');
+  mk('s-unreadable', 'running');
+  mk('already', 'running');
+  const existingChoices = { readAccess: 'public', leftPublicByUpgrade: '2026-12-01', closedByUpgrade: null, publishLocalOnly: 'false', firmware: 'v1' };
+  ctx.registry.patch('already', { choices: existingChoices });
+  ctx.registry.add({ slug: 'gone', ownerPubkey: A, status: 'destroyed', imageTag: 'dogfood', createdAt: 't', destroyedAt: 't', reapAfter: null, lastError: null, everRunning: true });
+
+  ctx.brains.adoptOldRecords();
+  const day = new Date(T0).toISOString().slice(0, 10);
+  for (const [slug, expectedPub] of [['s-true', 'true'], ['s-false', 'false'], ['s-odd', 'custom'], ['s-missing', 'true'], ['s-unreadable', 'true']]) {
+    const rec = ctx.registry.find(slug);
+    assert.deepEqual(rec.choices, {
+      readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: day, publishLocalOnly: expectedPub, firmware: 'v1',
+    }, slug);
+  }
+  assert.deepEqual(ctx.registry.find('already').choices, existingChoices, 'existing choices must be untouched');
+  assert.equal(ctx.registry.list().find((r) => r.slug === 'gone').choices, undefined, 'destroyed records stay untouched');
+  assert.ok(logs.some((l) => l.includes('s-unreadable')), `expected unreadable brain logged: ${JSON.stringify(logs)}`);
+});
+
+test('a second start changes no byte of the registry file', () => {
+  const ctx = setup();
+  ctx.registry.add({ slug: 'one', ownerPubkey: A, status: 'running', imageTag: 'dogfood', createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true });
+  ctx.brains.adoptOldRecords();
+  const afterFirst = fs.readFileSync(ctx.regFile, 'utf8');
+  ctx.advance(DAY);
+  ctx.brains.adoptOldRecords();
+  assert.equal(fs.readFileSync(ctx.regFile, 'utf8'), afterFirst);
+});
+
+test('an old record whose name is on the list becomes public, dated; no record has both dates', () => {
+  const ctx = setup({ config: { keepPublicAtUpgrade: ['one'] } });
+  const mk = (slug) => ctx.registry.add({ slug, ownerPubkey: A, status: 'running', imageTag: 'dogfood', createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true });
+  mk('one');
+  mk('ONE');
+  mk('two');
+  ctx.brains.adoptOldRecords();
+  const day = new Date(T0).toISOString().slice(0, 10);
+  const r1 = ctx.registry.find('one').choices;
+  const rUpper = ctx.registry.find('ONE').choices;
+  const r2 = ctx.registry.find('two').choices;
+  assert.equal(r1.readAccess, 'public');
+  assert.equal(r1.leftPublicByUpgrade, day);
+  assert.equal(r1.closedByUpgrade, null);
+  assert.equal(rUpper.readAccess, 'private', 'letter case mismatch must not match');
+  assert.equal(r2.readAccess, 'private');
+  assert.equal(r2.closedByUpgrade, day);
+  assert.equal(r2.leftPublicByUpgrade, null);
+  for (const r of [r1, rUpper, r2]) assert.ok(!(r.leftPublicByUpgrade && r.closedByUpgrade));
+});
+
+test('a name with no record is logged and changes nothing', () => {
+  const logs = [];
+  const ctx = setup({ config: { keepPublicAtUpgrade: ['ghost'] }, log: (m) => logs.push(m) });
+  ctx.registry.add({ slug: 'one', ownerPubkey: A, status: 'running', imageTag: 'dogfood', createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true });
+  ctx.brains.adoptOldRecords();
+  assert.ok(logs.some((l) => l.includes('ghost')), JSON.stringify(logs));
+  assert.equal(ctx.registry.find('one').choices.readAccess, 'private');
+});
+
+test('the list is changed after the marking, and no record changes at the next start', () => {
+  const ctx = setup({ config: { keepPublicAtUpgrade: [] } });
+  ctx.registry.add({ slug: 'one', ownerPubkey: A, status: 'running', imageTag: 'dogfood', createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true });
+  ctx.brains.adoptOldRecords();
+  const afterFirst = fs.readFileSync(ctx.regFile, 'utf8');
+  ctx.setConfig({ keepPublicAtUpgrade: ['one'] });
+  ctx.advance(DAY);
+  ctx.brains.adoptOldRecords();
+  assert.equal(ctx.registry.find('one').choices.readAccess, 'private');
+  assert.equal(fs.readFileSync(ctx.regFile, 'utf8'), afterFirst);
+});
+
+test('after the marking and an update, the brain on the list starts with public and the other with private', async () => {
+  const ctx = setupWithCompose({ config: { keepPublicAtUpgrade: ['keep-me'] } });
+  for (const slug of ['keep-me', 'close-me']) {
+    fs.mkdirSync(path.join(ctx.brainsDir, slug), { recursive: true });
+    fs.writeFileSync(path.join(ctx.brainsDir, slug, '.env'), `SLUG=${slug}\nOWNER_PUBKEY=${A}\nNEO4J_PASSWORD=pw\nBRAINSTORM_PUBLISH_LOCAL_ONLY=true\n`);
+    ctx.registry.add({ slug, ownerPubkey: A, status: 'running', imageTag: 'dogfood', createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true });
+  }
+  ctx.brains.adoptOldRecords();
+  assert.equal(ctx.brains.list().find((b) => b.slug === 'close-me').closedByUpgradeDone, false);
+  await ctx.brains.roll('dogfood');
+  assert.equal(envOf(ctx.brainsDir, 'keep-me').BRAINSTORM_READ_ACCESS, 'public');
+  assert.equal(envOf(ctx.brainsDir, 'close-me').BRAINSTORM_READ_ACCESS, 'private');
+  assert.equal(ctx.brains.list().find((b) => b.slug === 'close-me').closedByUpgradeDone, true);
+
+  // A closed brain whose update fails keeps closedByUpgradeDone false.
+  const failingCtx = setupWithCompose({ failing: { curl: true } });
+  fs.mkdirSync(path.join(failingCtx.brainsDir, 'close-fail'), { recursive: true });
+  fs.writeFileSync(path.join(failingCtx.brainsDir, 'close-fail/.env'), `SLUG=close-fail\nOWNER_PUBKEY=${A}\nNEO4J_PASSWORD=pw\nBRAINSTORM_PUBLISH_LOCAL_ONLY=true\n`);
+  failingCtx.registry.add({ slug: 'close-fail', ownerPubkey: A, status: 'running', imageTag: 'dogfood', createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true });
+  failingCtx.brains.adoptOldRecords();
+  assert.equal(failingCtx.brains.list().find((b) => b.slug === 'close-fail').closedByUpgradeDone, false);
+  const failedRoll = await failingCtx.brains.roll('dogfood');
+  assert.equal(failedRoll.ok, false);
+  assert.equal(failingCtx.brains.list().find((b) => b.slug === 'close-fail').closedByUpgradeDone, false);
+});
+
+test('a hand edit is replaced at the next write, and the log names the line without its value', async () => {
+  const ctx = setupWithCompose();
+  await ctx.brains.create(A, 'one');
+  await ctx.idle();
+  const envFile = path.join(ctx.brainsDir, 'one/.env');
+  fs.writeFileSync(envFile, fs.readFileSync(envFile, 'utf8').replace('BRAINSTORM_READ_ACCESS=private', 'BRAINSTORM_READ_ACCESS=hand-value'));
+  const lines = [];
+  await ctx.brains.roll('dogfood', (l) => lines.push(l));
+  assert.equal(envOf(ctx.brainsDir, 'one').BRAINSTORM_READ_ACCESS, 'private');
+  const brainLog = fs.readFileSync(path.join(ctx.brainsDir, 'one/create.log'), 'utf8');
+  assert.match(brainLog, /BRAINSTORM_READ_ACCESS/);
+  assert.ok(!brainLog.includes('hand-value'));
+  assert.ok(lines.some((l) => l.includes('BRAINSTORM_READ_ACCESS') && !l.includes('hand-value')), lines.join('\n'));
+
+  // A launcher-made change to the record is not reported as a hand edit.
+  const nextChoices = { ...ctx.registry.find('one').choices, readAccess: 'public' };
+  ctx.registry.patch('one', { writtenChoices: ctx.registry.find('one').choices, choices: nextChoices });
+  const lines2 = [];
+  await ctx.brains.roll('dogfood', (l) => lines2.push(l));
+  assert.equal(envOf(ctx.brainsDir, 'one').BRAINSTORM_READ_ACCESS, 'public');
+  assert.ok(!lines2.some((l) => l.includes('replaced')), lines2.join('\n'));
 });

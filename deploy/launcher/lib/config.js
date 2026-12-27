@@ -32,11 +32,29 @@ function load(configDir) {
   return { ...merged, baseUrl: merged.baseUrl ?? `https://${merged.baseDomain}` };
 }
 
+function keepPublicAtUpgradeList(cfg, log = console.log) {
+  if (!cfg || !Object.prototype.hasOwnProperty.call(cfg, 'keepPublicAtUpgrade') || cfg.keepPublicAtUpgrade === undefined) {
+    log('[launcher] keepPublicAtUpgrade is not set; no existing brain will be kept open');
+    return [];
+  }
+  const raw = cfg.keepPublicAtUpgrade;
+  if (!Array.isArray(raw) || !raw.every((x) => typeof x === 'string')) {
+    log('[launcher] keepPublicAtUpgrade is not a list of strings; no existing brain will be kept open');
+    return [];
+  }
+  if (raw.length === 0) {
+    log('[launcher] keepPublicAtUpgrade is empty; no existing brain will be kept open');
+    return [];
+  }
+  return raw.slice();
+}
+
 /** Editing these files is a root job. The launcher reads them at start and on SIGHUP. */
 function createConfig({ configDir, log = console.log }) {
   let current = load(configDir);
   return {
     current: () => current,
+    keepPublicAtUpgrade: () => keepPublicAtUpgradeList(current, log),
     isAllowed: (pubkey) => current.allowlist.some((a) => a.pubkey === pubkey),
     reload() {
       try {
@@ -49,4 +67,4 @@ function createConfig({ configDir, log = console.log }) {
   };
 }
 
-module.exports = { createConfig };
+module.exports = { createConfig, keepPublicAtUpgradeList };

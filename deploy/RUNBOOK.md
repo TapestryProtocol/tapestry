@@ -22,7 +22,7 @@ These are the answers to the questions the design left open, read from the code 
 | Does the entrypoint size memory from the host? | Yes, from `/proc/meminfo`, unless `BRAINSTORM_NEO4J_*` is set. | The template sets all three. The entrypoint now also honours a container memory limit. |
 | Do new brains start blank? | Router presets are all off, but first boot ran an old config with live streams until the app replaced it. | First boot now starts the router idle. |
 | Does signing in bring anything in? | It did. The home page is the search page, and it downloaded a person's whole set of scores (kind 30382, 160,359 events on one instance) when the brain had none. The settings page did too. Those scores fill the search index, which brains do not run. | Both pages now check for a search index first. The button on the settings page still fetches them on request. |
-| Do new brains publish outside? | By default the UI publishes to public relays too. | The launcher sets `BRAINSTORM_PUBLISH_LOCAL_ONLY=true` unless the launch ticks "Publish to outside relays". That is the brain's **starting** setting: once its owner uses the switch on Settings → Relays, the switch (in `settings.json` on the data volume) wins (publish-switch ADR 0001). A brain keeps the variable, a hand edit to its `.env` included, through rolls, restores, Retry and Start fresh (brains-launcher ADR 0002). |
+| Do new brains publish outside? | By default the UI publishes to public relays too. | The launcher sets `BRAINSTORM_PUBLISH_LOCAL_ONLY=true` unless the launch ticks "Publish to outside relays". The launcher's registry holds the brain's starting value (brains-launcher ADR 0003). A hand edit to `.env` is replaced from the record at the next update. Once an owner changes a running brain from inside it (Settings → Relays, `settings.json` on the data volume), that setting wins. |
 | Do added admins survive a roll? | Yes. They are in `settings.json` on the data volume, and `ADMIN_PUBKEYS` is only the fallback. | None. |
 
 ## Run one brain yourself
@@ -46,6 +46,7 @@ The launcher does nothing you cannot do by hand. On any box with Docker, in an e
    BRAINSTORM_NEO4J_TX_MAX_MB=256
    TAPESTRY_FIRMWARE_ON_BOOT=true
    BRAINSTORM_PUBLISH_LOCAL_ONLY=true
+   BRAINSTORM_READ_ACCESS=private
    ```
 3. `docker compose up -d`
 4. Point a TLS proxy at the container's port 80. The template publishes no ports, so add one, or join the proxy to the
@@ -122,6 +123,11 @@ Four handovers, in order. Each person can follow theirs with no other context.
    JSON
    chmod 600 /opt/launcher/config/*.json
    ```
+   To keep named existing brains open when upgrading a launcher to record read access (brains-launcher ADR 0003), add
+   `"keepPublicAtUpgrade": ["<slug>"]` to `launcher.json` before the launcher is first rebuilt with that change. The
+   launcher reads that list once, when it first marks records that have no `choices` object, and ignores later edits.
+   Every other existing brain is recorded as `private`. To open a brain afterwards, its owner changes it from inside
+   the brain.
 7. Add the deploy key and the GitHub secrets. Adding secrets needs admin on `TapestryProtocol/tapestry`, so someone with admin
    does this on their own machine, and the private key never leaves it.
    ```bash
@@ -195,7 +201,7 @@ Then run the checks under Tests.
 
 | To | Do |
 |---|---|
-| See what is there | The page, or `docker exec edge-launcher node cli.js list`, whose last two columns are each brain's build (its commit) and when it moved onto it. An owner sees the same under "Details and log". |
+| See what is there | The page, or `docker exec edge-launcher node cli.js list`, whose last three columns are each brain's build (its commit), when it moved onto it, and its recorded read access (including whether an upgrade closed it or left it public, with the date). The page shows the same notice on each marked brain's row, and each update prints the marked brains at the end. An owner sees the build and date under "Details and log". |
 | Add or remove a person | Edit `/opt/launcher/config/allowlist.json`, then `docker exec edge-launcher kill -HUP 1` |
 | Add an agent as an admin | The owner signs in on their brain, then opens `<slug>.tapestry.ninja/pages/manage/manage-administrators.html`. An admin cannot publish as the Assistant: only the owner's own session can. |
 | Update every brain | Push to `staging`. The publish workflow builds and publishes the images when the push changes something a brain runs or serves (the `paths` list in `publish-image.yml`: code, the UI, firmware, the images' files, `deploy/`), and stops there. Docs, tests, records and tooling don't run it, and neither does a push to `main`. Every night at 04:00 New York time, `brains-roll.timer` runs `deploy/host/roll-brains.sh staging`, which brings the checkout and the launcher up to date, then moves the brains onto the newest images one at a time. A brain whose image hasn't changed isn't restarted, so a night with nothing new restarts nothing; a brain that is restarted is down for a minute or two in its turn. For an urgent fix, run the workflow by hand on `staging` (`gh workflow run publish-image.yml --ref staging`): it builds, then rolls at once through the same script. Running it by hand on `main` tries `main`'s build until the first night after the next push to `staging`. On the box, `systemctl start brains-roll` rolls what is already published. Only ever re-run the newest workflow run: a re-run builds its original commit, so an older one puts old code on `dogfood` for the next roll. |

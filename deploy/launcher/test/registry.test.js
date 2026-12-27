@@ -88,3 +88,59 @@ test('patch changes fields without changing status', () => {
   assert.throws(() => r.patch('avi', { status: 'running' }), /status/);
   assert.equal(r.patch('avi', { lastError: 'x' }).lastError, 'x');
 });
+
+test('choices survive a reload, a status change and a patch of another field', () => {
+  const f = file();
+  const r = createRegistry({ file: f });
+  const choices = {
+    readAccess: 'public',
+    leftPublicByUpgrade: '2026-12-27',
+    closedByUpgrade: null,
+    publishLocalOnly: 'false',
+    firmware: 'v1',
+  };
+  r.add({ ...record('one', 'creating'), choices });
+  r.transition('one', 'running', { everRunning: true });
+  r.patch('one', { lastError: 'note' });
+  const reloaded = createRegistry({ file: f });
+  assert.deepEqual(reloaded.find('one').choices, choices);
+});
+
+test('the password is carried across, and the registry file never holds it', async () => {
+  const f = file();
+  const { createBrains } = require('../lib/brains');
+  const { createQueue } = require('../lib/queue');
+  const { createComposeBackend } = require('../backends/compose');
+  const brainsDir = tempDir();
+  const A = 'a'.repeat(64);
+  const backend = createComposeBackend({
+    brainsDir,
+    caddyContainer: 'edge-caddy',
+    template: 'name: brain-${SLUG}\n',
+    getConfig: () => ({
+      baseDomain: 'tapestry.test', image: 'img', searchImage: 'search', imageTag: 'dogfood',
+      neo4jHeapMb: 512, neo4jCacheMb: 256, neo4jTxMaxMb: 256, readyTimeoutSeconds: 0.05, readyPollSeconds: 0,
+    }),
+    run: async () => ({ stdout: '', stderr: '' }),
+    sleep: async () => {},
+  });
+  const registry = createRegistry({ file: f });
+  const brains = createBrains({
+    registry, backend, queue: createQueue(),
+    getConfig: () => ({
+      baseDomain: 'tapestry.test', imageTag: 'dogfood', graceDays: 7, maxBrainsPerOwner: 3, maxBrainsTotal: 3, minFreeDiskGb: 1,
+      allowlist: [{ pubkey: A, label: 'Ana' }],
+    }),
+    freeDiskGb: async () => 100,
+    log: () => {},
+  });
+  await brains.create(A, 'one');
+  await brains.idle();
+  const pw = backend.readPassword('one');
+  assert.match(pw, /^[0-9a-f]{32}$/);
+  await brains.roll('sha-next');
+  assert.equal(backend.readPassword('one'), pw);
+  const registryText = fs.readFileSync(f, 'utf8');
+  assert.ok(!registryText.includes(pw), 'registry file must never hold NEO4J_PASSWORD');
+  assert.ok(!registryText.toLowerCase().includes('neo4jpassword'), 'registry file must never hold a neo4jPassword field');
+});
