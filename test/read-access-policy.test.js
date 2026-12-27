@@ -149,6 +149,41 @@ test('only the exact word public opens; an empty value is not set; an unreadable
   is(at.read(), 'private', 'conf', 'a folder where the conf belongs');
 }));
 
+/** What bash itself makes of a conf file. */
+const inBash = (file) => {
+  const r = spawnSync('bash', ['-c', `. "$1" >/dev/null 2>&1; printf '%s' "$${SETTING}"`, 'bash', file], { encoding: 'utf8', env: { PATH: process.env.PATH } });
+  assert(r.status === 0, `bash reads the conf; got exit ${r.status}`);
+  return r.stdout;
+};
+
+test('when the conf names the setting on two lines, the last one wins', () => install((at) => {
+  for (const [lines, mode, source] of [
+    [['public', 'private'], 'private', 'conf'],
+    [['private', 'public'], 'public', 'conf'],
+    [['public', 'Public'], 'private', 'conf'],
+    [['public', ''], 'private', 'default'],
+  ]) {
+    at.put(at.conf, lines.map(confLine).join(`# a comment${NL}`));
+    is(at.read(), mode, source, `the lines ${show(lines)}`);
+    assert(inBash(at.conf) === lines[1], 'control: bash takes the last one');
+  }
+}));
+
+test('a conf value opens only when it is exactly public once its quotes are off', () => install((at) => {
+  for (const [value, opens] of [
+    ["'public'", true], ['"public"', true], ['pub"lic"', true], ["'public' # a note", true], ['public; # a note', true],
+    ["'public'x", false], ['"public"x', false], ["x'public'", false], ["'public'#x", false], ['"public "', false], ["'\"public\"'", false], ['public\r', false],
+  ]) {
+    at.put(at.conf, `export ${SETTING}=${value}${NL}`);
+    is(at.read(), opens ? 'public' : 'private', 'conf', `the value ${show(value)}`);
+    assert((inBash(at.conf) === 'public') === opens, `control: bash agrees on ${show(value)}; got ${show(inBash(at.conf))}`);
+  }
+  for (const value of ['public other', '"public', 'public && true', '$HOME']) { // no plain word
+    at.put(at.conf, `export ${SETTING}=${value}${NL}`);
+    is(at.read(), 'private', 'conf', `the value ${show(value)}`);
+  }
+}));
+
 test('a change holds from the next request', () => install((at) => {
   const read = { do: 'read' };
   const steps = [

@@ -76,8 +76,19 @@ function ownerChoice() {
   return readAccess.mode === undefined ? null : modeOf(readAccess.mode);
 }
 
-// KEY="value", KEY='value' or KEY=value at the start of a line, `export` before it or not. A comment line doesn't match.
-const CONF_LINE = new RegExp(`^\\s*(?:export\\s+)?${SETTING}=(?:(["'])(.*?)\\1|(\\S*))`, 'm');
+// A line that sets the name, `export` before it or not, and what follows the `=`. A comment line doesn't match.
+const CONF_LINE = new RegExp(`^[ \\t]*(?:export[ \\t]+)?${SETTING}=([^]*)$`);
+// What follows, as bash takes it: pieces with or without quotes, joined into one word, then the end of the command.
+const CONF_WORD = /^((?:"[^"]*"|'[^']*'|[^\s"';#]|(?<=[^\s;])#)*)[ \t]*(?:;[ \t]*)?(?:(?<=[\s;])#[^]*)?$/;
+
+/** The last line that sets the name wins. A value that can't be read as one plain word is given as it stands: no mode. */
+function confWord(text) {
+  const last = text.split('\n').map((line) => CONF_LINE.exec(line)).filter(Boolean).pop();
+  if (!last) return null;
+  const word = CONF_WORD.exec(last[1]);
+  return word ? word[1].replace(/"([^"]*)"|'([^']*)'/g, (_, a, b) => a || b || '') : last[1];
+}
+
 let confRead = { stamp: null, value: null };
 
 /**
@@ -90,8 +101,7 @@ function confValue() {
   const { mtimeMs, ctimeMs, size } = fs.statSync(file);
   const stamp = [file, mtimeMs, ctimeMs, size].join('|');
   if (confRead.stamp !== stamp) {
-    const found = CONF_LINE.exec(fs.readFileSync(file, 'utf8'));
-    confRead = { stamp, value: (found && (found[2] || found[3])) || null };
+    confRead = { stamp, value: confWord(fs.readFileSync(file, 'utf8')) || null };
   }
   return confRead.value;
 }
