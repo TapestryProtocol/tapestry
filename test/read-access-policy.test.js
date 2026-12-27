@@ -347,11 +347,50 @@ test('a record that cannot be written is logged, and the start goes on', () => i
   try {
     if (typeof process.getuid === 'function' && process.getuid() === 0) return; // root writes anywhere
     const [said, after] = at.start();
-    is(after, 'private', 'default', 'a folder that takes no file');
+    is(after, 'private', 'first-start', 'a folder that takes no file');
     assert(said.length === 1 && /could not be written \(EACCES\)/.test(said[0]), `one line that says so; got ${show(said)}`);
   } finally {
     fs.chmodSync(at.data, 0o700);
   }
+}));
+
+const START = { do: 'start' }, READ = { do: 'read' }, TRIES = { do: 'tries' };
+const refuse = (on) => ({ do: 'refuse', on });
+const wait = (seconds) => ({ do: 'wait', seconds });
+
+test('a decision that could not be written still decides, and is written once the folder allows it', async () => {
+  for (const [what, data, mode] of [['an install that holds data', true, 'public'], ['a new one', false, 'private']]) {
+    await install((at) => {
+      if (data) at.put(path.join(at.data, 'scheduled-tasks.json'), '{}');
+      const [, lines, first, tried, , again, , later, retried, , , soon, notYet, , written] = at.ask([refuse(true), START, READ, TRIES,
+        wait(50), READ, wait(11), READ, TRIES, refuse(false), wait(50), READ, TRIES, wait(11), READ]);
+      const held = first.leftPublicSince;
+      for (const got of [first, again, later, soon, written]) {
+        assert(show(got) === show({ mode, source: 'first-start', leftPublicByUpgrade: data, leftPublicSince: held }), `${what}: ${mode} at every read, the mark ${data}, one date; got ${show(got)}`);
+      }
+      assert(lines.length === 1 && lines[0].startsWith(`Read access: ${mode} (first-start). The first-start record could not be written (EACCES); it is tried again while the app runs.`), `${what}: one line that says so; got ${show(lines)}`);
+      assert(show([tried, retried, notYet]) === show([1, 2, 2]), `${what}: tried at the start, then once a minute at most; got ${show([tried, retried, notYet])}`);
+      const r = recordedAs(at, mode, data, `${what}, once the folder allows it`);
+      if (data) assert(r.decidedAt === held, `with the date of the decision; got ${show(r)}`);
+      is(at.start()[1], mode, 'first-start', `${what}, after a restart`);
+    });
+  }
+});
+
+test('a record that could not be closed is closed for this process, and written later', () => install((at) => {
+  at.put(at.record, record('public', true));
+  const steps = [refuse(true), START, { do: 'env', name: SETTING, value: null }, READ, refuse(false), wait(61), READ];
+  const answers = at.ask(steps, { [SETTING]: 'private' });
+  for (const i of [3, 6]) is(answers[i], 'private', 'first-start', `step ${i}, with the value gone`);
+  recordedAs(at, 'private', false, 'the record');
+}));
+
+test('a decision that waits gives way to a record that has come to be', () => install((at) => {
+  at.put(path.join(at.data, 'scheduled-tasks.json'), '{}');
+  const answers = at.ask([refuse(true), START, READ, refuse(false), { do: 'write', file: at.record, text: record('private') }, wait(61), READ]);
+  is(answers[2], 'public', 'first-start', 'control: the decision');
+  is(answers[6], 'private', 'first-start', 'the record that is there now');
+  assert(fs.readFileSync(at.record, 'utf8') === record('private'), 'and it is left as it is');
 }));
 
 test('the first start is recorded once the settings are checked, and before the app is loaded', () => {

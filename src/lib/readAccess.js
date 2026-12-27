@@ -96,8 +96,13 @@ function confValue() {
   return confRead.value;
 }
 
+// A decision this process made about the record and could not write: { record, isNew, triedAt }. It counts as the record
+// until it is written.
+let held = null;
+
 /** What the first start recorded: null when it recorded nothing, {} when the record can't be read. */
 function firstStartRecord() {
+  if (held) return held.record;
   const file = dataPath(FIRST_START_FILE);
   try {
     if (!isThere(file)) return null;
@@ -119,6 +124,7 @@ function configuredValue() {
 }
 
 function modeInForce() {
+  retryHeld();
   let choice;
   try {
     choice = ownerChoice();
@@ -243,6 +249,18 @@ function writeFirstStart(record) {
   }
 }
 
+const RETRY_SECONDS = 60;
+
+/** Try a held decision again, once a minute at most. A new record gives way to one that has come to be there since. */
+function retryHeld() {
+  if (!held || process.uptime() - held.triedAt < RETRY_SECONDS) return;
+  held.triedAt = process.uptime();
+  try {
+    if (!held.isNew || !isThere(dataPath(FIRST_START_FILE))) writeFirstStart(held.record);
+    held = null;
+  } catch { /* still held */ }
+}
+
 /** Whether the environment or the conf holds a value that closes the brain. A conf that can't be read holds none. */
 function isClosedByConfiguration() {
   try {
@@ -272,7 +290,9 @@ function recordToWrite() {
 /** Decide and write the record, when there is one to write. Returns what the start's log line adds: '' for nothing. */
 function decideFirstStart() {
   let record;
+  let isNew;
   try {
+    isNew = !isThere(dataPath(FIRST_START_FILE));
     record = recordToWrite();
   } catch (err) {
     return ` Nothing was recorded, because this start can't tell whether the install holds data (${err.code || err.name}); the next start decides.`;
@@ -282,7 +302,8 @@ function decideFirstStart() {
     writeFirstStart(record);
     return '';
   } catch (err) {
-    return ` The first-start record could not be written (${err.code || err.name}).`;
+    held = { record, isNew, triedAt: process.uptime() };
+    return ` The first-start record could not be written (${err.code || err.name}); it is tried again while the app runs.`;
   }
 }
 
@@ -304,6 +325,7 @@ function recordFirstStart() {
 function closeRecord() {
   const { decidedAt } = firstStartRecord() || {};
   writeFirstStart({ mode: PRIVATE, leftPublicByUpgrade: false, decidedAt: isDate(decidedAt) ? decidedAt : new Date().toISOString(), closedByOwner: true });
+  held = null;
 }
 
 function reopenRecord() {

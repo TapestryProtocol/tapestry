@@ -13,6 +13,9 @@
  *   { do: 'write', file, text }         writes a file; text null removes it
  *   { do: 'env', name, value }          sets a variable; value null removes it
  *   { do: 'deny', file }                looking at this path fails with EACCES from here on; file null ends it
+ *   { do: 'refuse', on }                 putting a file in place fails with EACCES from here on; on false ends it
+ *   { do: 'tries' }                     how many times it was tried so far
+ *   { do: 'wait', seconds }             moves the process's own clock on
  *   { do: 'processes' }                 how many processes were started so far, by any function of child_process
  */
 
@@ -37,6 +40,19 @@ for (const name of ['lstatSync', 'statSync']) {
   };
 }
 
+let refusing = false;
+let tries = 0;
+const rename = fs.renameSync;
+fs.renameSync = (...a) => {
+  tries += 1;
+  if (refusing) throw Object.assign(new Error('refused by the test'), { code: 'EACCES' });
+  return rename.apply(fs, a);
+};
+
+let waited = 0;
+const uptime = process.uptime;
+process.uptime = () => uptime.call(process) + waited;
+
 const access = require(path.resolve(__dirname, '../../src/lib/readAccess'));
 
 const STEPS = {
@@ -46,6 +62,9 @@ const STEPS = {
   write: ({ file, text }) => (text === null ? fs.rmSync(file, { force: true }) : fs.writeFileSync(file, text)),
   env: ({ name, value }) => { if (value === null) delete process.env[name]; else process.env[name] = value; },
   deny: ({ file }) => { denied = file; },
+  refuse: ({ on }) => { refusing = on; },
+  tries: () => tries,
+  wait: ({ seconds }) => { waited += seconds; },
   processes: () => processes,
 };
 
