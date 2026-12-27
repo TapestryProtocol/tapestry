@@ -70,7 +70,7 @@ The epic's folders are under `done/` since this close.
 
 ## 6. Carry-forward register
 
-- [ ] "Node Reduction" for the whole graph, the database stats, and all four sub-tabs for one tapestry (row `2026-12-22-health-audit-tab-holds-placeholder`)
+- [ ] *("Node Reduction" for the whole graph is done, book `graph-node-reduction`.)* The database stats, and all four sub-tabs for one tapestry (row `2026-12-22-health-audit-tab-holds-placeholder`)
 - [ ] A concept for score cards (story 2, Out of scope; the owner will do it later)
 - [ ] Which of tags, change entries and people should belong to concepts, without which "Orphans" can't pass (ADR 0003, Consequences)
 - [ ] Mend what the checks find: on david.tapestry.ninja 562 words that don't validate and 15 listed orphans (story 2, Out of scope)
