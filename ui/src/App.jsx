@@ -152,6 +152,7 @@ import PinRedirect from './components/PinRedirect';
 import BrainstormFeed from './pages/BrainstormFeed';
 import BrainstormEvent from './pages/BrainstormEvent';
 import NotFound from './pages/NotFound';
+import SignIn from './pages/SignIn';
 // The action pages that are built, by action key; every other action routes to the placeholder
 // (assistant-identification-tags #2, ADR 0002 sub-decision 1; Outbox Relays: assistant-outbox-relays #2, ADR 0002; the
 // profile's checklist: assistant-profile-checklist #2, ADR 0002; the Duty Menu: assistant-duty-menu #1, ADR 0001; Scores:
@@ -275,6 +276,11 @@ const router = createBrowserRouter([
   {
     path: '/developers/relay-tools',
     element: <DevelopersRelayTools />,
+  },
+  {
+    // Where a private brain sends a visitor who asks for a page (ADR security-auth-exposure/0012).
+    path: '/sign-in',
+    element: <SignIn />,
   },
   {
     path: '/setup',
