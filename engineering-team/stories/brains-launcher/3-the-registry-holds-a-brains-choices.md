@@ -1,6 +1,6 @@
 # Story 3: The registry holds a brain's choices
 
-**Status:** Draft
+**Status:** Done
 **Created:** 2026-12-26
 **Type:** Feature
 **Epic:** `brains-launcher`
@@ -87,4 +87,4 @@ None.
 ## Linked artifacts
 - ADR: `engineering-team/decisions/brains-launcher/0003-the-registry-holds-each-brains-choices.md`
 - Test plan: `engineering-team/stories/brains-launcher/3-the-registry-holds-a-brains-choices.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/brains-launcher/3-the-registry-holds-a-brains-choices.md`
