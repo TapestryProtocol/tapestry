@@ -560,6 +560,11 @@ function parse(q) {
 
 // ── the graph, while a statement runs ──
 const push = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
+const indexKey = (raw) => {
+  const v = plainValue(raw);
+  if (v === null || typeof v === 'object') return null;
+  return `${typeof v}:${v}`;
+};
 
 class Graph {
   constructor(state, counters) {
@@ -587,7 +592,6 @@ class Graph {
     if (this.gone.has(x)) throw neoError('Neo.ClientError.Statement.EntityNotFound', `${this.isRel(x) ? 'Relationship' : 'Node'} with id ${x.eid} has been deleted in this transaction`);
     return x.props;
   }
-  changed() { this.index.clear(); }
   addNode(labels, props) {
     const node = { eid: this.s.nextEid++, labels: [...new Set(labels)], props: {} };
     this.s.nodes.push(node);
@@ -597,7 +601,6 @@ class Graph {
     this.counters.labelsAdded += node.labels.length;
     for (const [k, v] of Object.entries(props)) this.setProp(node, k, v);
     this.touched.add(node);
-    this.changed();
     return node;
   }
   addRel(type, from, to, props) {
@@ -612,17 +615,36 @@ class Graph {
   }
   setProp(x, k, v) {
     this.props(x);
+    const isNode = this.isNode(x);
+    const m = isNode ? this.index.get(k) : null;
+    const oldKey = m ? indexKey(x.props[k]) : null;
     if (v === null || v === undefined) {
       if (Object.prototype.hasOwnProperty.call(x.props, k)) { delete x.props[k]; this.counters.propertiesSet++; }
     } else {
       x.props[k] = storable(v, k);
       this.counters.propertiesSet++;
     }
-    if (this.isNode(x)) this.touched.add(x);
-    this.changed();
+    if (!isNode) return;
+    this.touched.add(x);
+    if (!m) return;
+    const newKey = indexKey(x.props[k]);
+    if (oldKey === newKey) return;
+    if (oldKey !== null) {
+      const prev = m.get(oldKey);
+      if (prev) {
+        const next = prev.filter((n) => n !== x);
+        if (next.length) m.set(oldKey, next); else m.delete(oldKey);
+      }
+    }
+    if (newKey !== null) {
+      const dest = m.get(newKey);
+      if (!dest || dest.length === 0) m.set(newKey, [x]);
+      else if (this.s.nodes[this.s.nodes.length - 1] === x) m.set(newKey, [...dest, x]);
+      else this.index.delete(k);
+    }
   }
-  addLabel(x, l) { this.props(x); if (!x.labels.includes(l)) { x.labels.push(l); this.counters.labelsAdded++; this.touched.add(x); this.changed(); } }
-  removeLabel(x, l) { this.props(x); const i = x.labels.indexOf(l); if (i >= 0) { x.labels.splice(i, 1); this.counters.labelsRemoved++; this.changed(); } }
+  addLabel(x, l) { this.props(x); if (!x.labels.includes(l)) { x.labels.push(l); this.counters.labelsAdded++; this.touched.add(x); } }
+  removeLabel(x, l) { this.props(x); const i = x.labels.indexOf(l); if (i >= 0) { x.labels.splice(i, 1); this.counters.labelsRemoved++; } }
   relsOf(node) { return [...(this.out.get(node.eid) || []), ...(this.inc.get(node.eid) || []).filter((r) => r.from !== r.to)]; }
   removeRel(r) {
     if (!this.relSet.has(r)) return;
@@ -640,17 +662,26 @@ class Graph {
     this.gone.add(node);
     this.byEid.delete(node.eid);
     this.s.nodes = this.s.nodes.filter((x) => x !== node);
+    for (const [prop, m] of this.index) {
+      const key = indexKey(node.props[prop]);
+      if (key !== null) {
+        const prev = m.get(key);
+        if (prev) {
+          const next = prev.filter((n) => n !== node);
+          if (next.length) m.set(key, next); else m.delete(key);
+        }
+      }
+    }
     this.counters.nodesDeleted++;
-    this.changed();
   }
-  /** Nodes whose `prop` equals `value` (plain), through an index made when first asked for. */
+  /** Nodes whose `prop` equals `value` (plain), through an index kept in state.nodes order within one statement. */
   byProp(prop, value) {
     if (!this.index.has(prop)) {
       const m = new Map();
       for (const x of this.s.nodes) {
-        const v = plainValue(x.props[prop]);
-        if (v === null || typeof v === 'object') continue;
-        push(m, `${typeof v}:${v}`, x);
+        const k = indexKey(x.props[prop]);
+        if (k === null) continue;
+        push(m, k, x);
       }
       this.index.set(prop, m);
     }
@@ -1298,4 +1329,4 @@ function danglingRels(state) {
 /** Whether a statement parses within the subset and writes. */
 function writesOf(cypher) { return parse(String(cypher)).writes; }
 
-module.exports = { run, parse, writesOf, danglingRels, isCantRun, CONSTRAINTS, PREFIX, plainValue, plainProps, isNeoInt, isStoredInt };
+module.exports = { run, parse, writesOf, danglingRels, isCantRun, CONSTRAINTS, PREFIX, plainValue, plainProps, isNeoInt, isStoredInt, Graph };
