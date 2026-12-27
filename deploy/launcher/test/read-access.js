@@ -2,57 +2,95 @@
 'use strict';
 /**
  * Checks from outside whether a running brain's pages, API, relay and database doors are closed to a stranger
- * (or open in --expect public mode), and optionally checks owner access and cross-site refusal with --owner.
+ * (or open in --expect public mode), and optionally checks owner access and cross-site refusal after the
+ * stranger checks with --owner.
  *
  *   node deploy/launcher/test/read-access.js https://<brain address> [--expect private|public] [--owner] [--timeout ms]
  */
 const crypto = require('node:crypto');
 const http = require('node:http');
 const https = require('node:https');
-const { finalizeEvent, generateSecretKey, getPublicKey } = require('nostr-tools/pure');
+
+let nostrPure;
+try {
+  nostrPure = require('nostr-tools/pure');
+} catch {
+  process.stderr.write('missing packages; run "npm ci" in deploy/launcher first\n');
+  process.exit(2);
+}
+const { finalizeEvent, generateSecretKey, getPublicKey } = nostrPure;
 
 const DEFAULT_TIMEOUT_MS = 15000;
+const MAX_TIMEOUT_MS = 2147483647;
+const MAX_BODY_BYTES = 64 * 1024;
+const LONGEST_NEXT = 2000;
 const FOREIGN_ORIGIN = 'https://elsewhere.example';
+const USAGE = 'usage: node deploy/launcher/test/read-access.js <url> [--expect private|public] [--owner] [--timeout ms]';
+
+function isLoopbackHost(hostname) {
+  const bare = String(hostname || '').replace(/^\[|\]$/g, '').toLowerCase();
+  return bare === '127.0.0.1' || bare === '::1' || bare === 'localhost';
+}
+
+function bareHostname(hostname) {
+  return String(hostname || '').replace(/^\[|\]$/g, '');
+}
 
 function parseArgs(argv) {
   let rawUrl = null;
   let expectMode = 'private';
+  let expectPos = null;
   let ownerMode = false;
   let timeoutMs = DEFAULT_TIMEOUT_MS;
+  let timeoutPos = null;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--expect') {
+      if (i + 1 >= argv.length) throw new Error(`missing value for --expect at argument number ${i + 1}`);
       expectMode = argv[++i];
+      expectPos = i + 1;
     } else if (arg.startsWith('--expect=')) {
       expectMode = arg.slice('--expect='.length);
+      expectPos = i + 1;
     } else if (arg === '--owner') {
       ownerMode = true;
     } else if (arg === '--timeout') {
+      if (i + 1 >= argv.length) throw new Error(`missing value for --timeout at argument number ${i + 1}`);
       timeoutMs = Number(argv[++i]);
+      timeoutPos = i + 1;
     } else if (arg.startsWith('--timeout=')) {
       timeoutMs = Number(arg.slice('--timeout='.length));
+      timeoutPos = i + 1;
     } else if (!arg.startsWith('-') && !rawUrl) {
       rawUrl = arg;
     } else {
-      throw new Error(`unknown argument: ${arg}`);
+      throw new Error(`unknown argument number ${i + 1}`);
     }
   }
-  if (!rawUrl) throw new Error('usage: node deploy/launcher/test/read-access.js <url> [--expect private|public] [--owner]');
+  if (!rawUrl) throw new Error(USAGE);
   if (expectMode !== 'private' && expectMode !== 'public') {
-    throw new Error(`--expect must be "private" or "public", not "${expectMode}"`);
+    throw new Error(`invalid value for --expect at argument number ${expectPos} (use private or public)`);
   }
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-    throw new Error(`--timeout must be a positive number of milliseconds`);
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > MAX_TIMEOUT_MS) {
+    throw new Error(`invalid value for --timeout at argument number ${timeoutPos} (must be a positive number of milliseconds)`);
   }
-  const parsed = new URL(rawUrl);
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error('address must be a valid http:// or https:// URL');
+  }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error('address must start with http:// or https://');
+  }
+  if (ownerMode && parsed.protocol === 'http:' && !isLoopbackHost(parsed.hostname)) {
+    throw new Error('--owner refuses http:// addresses except loopback (127.0.0.1, ::1, localhost) so the session cookie never travels in the clear');
   }
   return { origin: parsed.origin, url: parsed, expectMode, ownerMode, timeoutMs };
 }
 
 function redactCookie(text, cookie) {
-  if (!cookie) return text;
+  if (!cookie) return String(text);
   let out = String(text).split(cookie).join('[redacted]');
   for (const part of cookie.split(';')) {
     const eq = part.indexOf('=');
@@ -62,47 +100,92 @@ function redactCookie(text, cookie) {
   return out;
 }
 
+function createBodyCollector() {
+  const chunks = [];
+  let kept = 0;
+  let truncated = false;
+  return {
+    push(chunk) {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      if (kept >= MAX_BODY_BYTES) {
+        truncated = true;
+        return;
+      }
+      const room = MAX_BODY_BYTES - kept;
+      if (buf.length > room) {
+        chunks.push(buf.subarray(0, room));
+        kept += room;
+        truncated = true;
+      } else {
+        chunks.push(buf);
+        kept += buf.length;
+      }
+    },
+    result() {
+      return { body: Buffer.concat(chunks).toString('utf8'), truncated };
+    },
+  };
+}
+
 function httpRequest(origin, { method = 'GET', path = '/', headers = {}, body = null, timeoutMs }) {
   return new Promise((resolve) => {
     const target = new URL(path, origin);
     const lib = target.protocol === 'https:' ? https : http;
     let settled = false;
+    let req = null;
+    const timer = setTimeout(() => {
+      if (req) req.destroy(new Error('timeout'));
+      done({ ok: false, error: 'timeout' });
+    }, timeoutMs);
     const done = (result) => {
       if (settled) return;
       settled = true;
+      clearTimeout(timer);
       resolve(result);
     };
     const reqHeaders = { ...headers };
     if (body !== null && reqHeaders['content-length'] === undefined && reqHeaders['Content-Length'] === undefined) {
       reqHeaders['Content-Length'] = Buffer.byteLength(body);
     }
-    const req = lib.request(
-      {
-        protocol: target.protocol,
-        hostname: target.hostname,
-        port: target.port || (target.protocol === 'https:' ? 443 : 80),
-        path: `${target.pathname}${target.search}`,
-        method,
-        headers: reqHeaders,
-        timeout: timeoutMs,
-      },
-      (res) => {
-        const chunks = [];
-        res.on('data', (c) => chunks.push(c));
-        res.on('end', () => {
-          done({
-            ok: true,
-            status: res.statusCode,
-            headers: res.headers,
-            body: Buffer.concat(chunks).toString('utf8'),
+    try {
+      req = lib.request(
+        {
+          protocol: target.protocol,
+          hostname: bareHostname(target.hostname),
+          port: target.port || (target.protocol === 'https:' ? 443 : 80),
+          path: `${target.pathname}${target.search}`,
+          method,
+          headers: reqHeaders,
+        },
+        (res) => {
+          const collector = createBodyCollector();
+          res.on('data', (c) => collector.push(c));
+          res.on('end', () => {
+            const collected = collector.result();
+            done({
+              ok: true,
+              status: res.statusCode,
+              headers: res.headers,
+              body: collected.body,
+              truncated: collected.truncated,
+            });
           });
-        });
-        res.on('error', (err) => done({ ok: false, error: err.code || err.message || 'response error' }));
-      },
-    );
-    req.on('timeout', () => {
-      req.destroy(new Error('timeout'));
+          res.on('aborted', () => done({ ok: false, error: 'response aborted' }));
+          res.on('close', () => {
+            if (!res.complete) done({ ok: false, error: 'response closed early' });
+          });
+          res.on('error', (err) => done({ ok: false, error: err.code || err.message || 'response error' }));
+        },
+      );
+    } catch (err) {
+      clearTimeout(timer);
+      throw err;
+    }
+    req.on('upgrade', (_res, socket) => {
+      socket.destroy();
+      done({ ok: false, error: 'unexpected 101 upgrade' });
     });
+    req.on('close', () => done({ ok: false, error: 'connection closed' }));
     req.on('error', (err) => done({ ok: false, error: err.message === 'timeout' ? 'timeout' : (err.code || err.message || 'connection error') }));
     if (body !== null) req.write(body);
     req.end();
@@ -133,58 +216,87 @@ function encodeWsCloseFrame() {
   return Buffer.concat([Buffer.from([0x88, 0x80]), mask]);
 }
 
-function wsRequest(origin, { path = '/', headers = {}, messages = [], timeoutMs }) {
+function isTargetRelayFrame(frameText, expectReply) {
+  if (!expectReply) return false;
+  let msg;
+  try { msg = JSON.parse(frameText); } catch { return false; }
+  if (!Array.isArray(msg)) return false;
+  if (expectReply.kind === 'relay-read') {
+    return (msg[0] === 'EOSE' || msg[0] === 'EVENT' || msg[0] === 'CLOSED') && msg[1] === expectReply.subId;
+  }
+  if (expectReply.kind === 'relay-write') {
+    return msg[0] === 'OK' && msg[1] === expectReply.eventId;
+  }
+  return false;
+}
+
+function wsRequest(origin, { path = '/', headers = {}, messages = [], expectReply = null, timeoutMs }) {
   return new Promise((resolve) => {
     const target = new URL(path, origin);
     const lib = target.protocol === 'https:' ? https : http;
     const key = crypto.randomBytes(16).toString('base64');
+    const deadline = Date.now() + timeoutMs;
     let settled = false;
     let activeSocket = null;
+    let frameTimer = null;
+    let req = null;
     const timer = setTimeout(() => {
       if (activeSocket) activeSocket.destroy();
-      req.destroy();
+      if (req) req.destroy(new Error('timeout'));
       done({ ok: false, error: 'timeout' });
     }, timeoutMs);
     const done = (result) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      if (frameTimer) clearTimeout(frameTimer);
       resolve(result);
     };
-    const req = lib.request({
-      protocol: target.protocol,
-      hostname: target.hostname,
-      port: target.port || (target.protocol === 'https:' ? 443 : 80),
-      path: `${target.pathname}${target.search}`,
-      method: 'GET',
-      headers: {
-        Connection: 'Upgrade',
-        Upgrade: 'websocket',
-        'Sec-WebSocket-Version': '13',
-        'Sec-WebSocket-Key': key,
-        ...headers,
-      },
-    });
+    try {
+      req = lib.request({
+        protocol: target.protocol,
+        hostname: bareHostname(target.hostname),
+        port: target.port || (target.protocol === 'https:' ? 443 : 80),
+        path: `${target.pathname}${target.search}`,
+        method: 'GET',
+        headers: {
+          Connection: 'Upgrade',
+          Upgrade: 'websocket',
+          'Sec-WebSocket-Version': '13',
+          'Sec-WebSocket-Key': key,
+          ...headers,
+        },
+      });
+    } catch (err) {
+      clearTimeout(timer);
+      throw err;
+    }
     req.on('upgrade', (res, socket) => {
       activeSocket = socket;
-      clearTimeout(timer);
       socket.on('error', () => {});
       if (!messages.length) {
-        socket.end(encodeWsCloseFrame());
-        done({ ok: true, status: 101, headers: res.headers, body: '', frames: [] });
+        try { socket.end(encodeWsCloseFrame()); } catch {}
+        setImmediate(() => { try { socket.destroy(); } catch {} });
+        done({ ok: true, status: 101, headers: res.headers, body: '', frames: [], truncated: false, closedEarly: false });
         return;
       }
       const frames = [];
       let buf = Buffer.alloc(0);
-      for (const msg of messages) socket.write(encodeWsTextFrame(JSON.stringify(msg)));
-      const finish = () => {
+      let gotTarget = false;
+      const finish = (closedEarly = false) => {
         try { socket.end(encodeWsCloseFrame()); } catch {}
         setImmediate(() => { try { socket.destroy(); } catch {} });
-        done({ ok: true, status: 101, headers: res.headers, body: frames.join('\n'), frames });
+        done({ ok: true, status: 101, headers: res.headers, body: frames.join('\n'), frames, truncated: false, closedEarly });
       };
-      const frameTimer = setTimeout(finish, Math.min(timeoutMs, 1500));
+      for (const msg of messages) socket.write(encodeWsTextFrame(JSON.stringify(msg)));
+      const remaining = Math.max(20, deadline - Date.now());
+      frameTimer = setTimeout(() => finish(false), Math.min(1500, remaining));
       socket.on('data', (chunk) => {
         buf = Buffer.concat([buf, chunk]);
+        if (buf.length > MAX_BODY_BYTES * 2) {
+          finish(false);
+          return;
+        }
         while (buf.length >= 2) {
           const opcode = buf[0] & 0x0f;
           let len = buf[1] & 0x7f;
@@ -202,29 +314,50 @@ function wsRequest(origin, { path = '/', headers = {}, messages = [], timeoutMs 
           const payload = buf.subarray(offset, offset + len);
           buf = buf.subarray(offset + len);
           if (opcode === 0x1) {
-            frames.push(payload.toString('utf8'));
-            if (frames.length >= messages.length) {
-              clearTimeout(frameTimer);
-              finish();
+            const text = payload.toString('utf8');
+            if (frames.length < 32) frames.push(text);
+            if (isTargetRelayFrame(text, expectReply)) {
+              gotTarget = true;
+              finish(false);
+              return;
+            }
+            if (!expectReply && frames.length >= messages.length) {
+              gotTarget = true;
+              finish(false);
               return;
             }
           } else if (opcode === 0x8) {
-            clearTimeout(frameTimer);
-            finish();
+            finish(!gotTarget);
             return;
           }
         }
       });
-      socket.on('end', () => { clearTimeout(frameTimer); finish(); });
-      socket.on('close', () => { clearTimeout(frameTimer); finish(); });
+      socket.on('end', () => finish(!gotTarget));
+      socket.on('close', () => finish(!gotTarget));
     });
     req.on('response', (res) => {
-      const chunks = [];
-      res.on('data', (c) => chunks.push(c));
-      res.on('end', () => done({ ok: true, status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString('utf8') }));
+      const collector = createBodyCollector();
+      res.on('data', (c) => collector.push(c));
+      res.on('end', () => {
+        const collected = collector.result();
+        done({
+          ok: true,
+          status: res.statusCode,
+          headers: res.headers,
+          body: collected.body,
+          truncated: collected.truncated,
+        });
+      });
+      res.on('aborted', () => done({ ok: false, error: 'response aborted' }));
+      res.on('close', () => {
+        if (!res.complete) done({ ok: false, error: 'response closed early' });
+      });
       res.on('error', (err) => done({ ok: false, error: err.code || err.message || 'response error' }));
     });
-    req.on('error', (err) => done({ ok: false, error: err.code || err.message || 'connection error' }));
+    req.on('close', () => {
+      if (!activeSocket) done({ ok: false, error: 'connection closed' });
+    });
+    req.on('error', (err) => done({ ok: false, error: err.message === 'timeout' ? 'timeout' : (err.code || err.message || 'connection error') }));
     req.end();
   });
 }
@@ -238,46 +371,133 @@ function isJsonSignInRequired(body) {
   }
 }
 
-function isSameOriginSignInRedirect(res, origin, expectedNext) {
-  if (![301, 302, 303, 307, 308].includes(res.status)) return false;
-  const loc = res.headers.location;
-  if (!loc) return false;
-  let target;
+function isOwnerRouteRefusal(res) {
+  if (!res.ok || res.status !== 401) return false;
+  if (res.headers?.['www-authenticate']) return false;
   try {
-    target = new URL(loc, origin);
+    const parsed = JSON.parse(res.body);
+    if (!parsed || parsed.success !== false) return false;
+    return parsed.code === 'sign-in-required' || /sign in/i.test(String(parsed.error || ''));
   } catch {
     return false;
   }
-  if (target.origin !== origin) return false;
-  if (target.pathname !== '/sign-in' && target.pathname !== '/sign-in.html') return false;
-  if (expectedNext !== undefined && target.searchParams.get('next') !== expectedNext) return false;
-  return true;
+}
+
+function hasQueryOkResult(body) {
+  try {
+    const parsed = JSON.parse(body);
+    if (!parsed || parsed.success !== true || !Array.isArray(parsed.data) || parsed.data.length === 0) return false;
+    const ok = parsed.data[0]?.ok;
+    return ok === 1 || (Boolean(ok) && typeof ok === 'object' && ok.low === 1 && ok.high === 0);
+  } catch {
+    return false;
+  }
+}
+
+function expectedSignInLocation(pathAndQuery) {
+  const encoded = encodeURIComponent(pathAndQuery);
+  return encoded.length > LONGEST_NEXT ? '/sign-in' : `/sign-in?next=${encoded}`;
+}
+
+function isExactSignInRedirect(res, origin, expectedPathAndQuery) {
+  if (res.status !== 302) return false;
+  const loc = res.headers?.location;
+  if (typeof loc !== 'string' || !loc || loc.startsWith('//')) return false;
+  if (!expectedPathAndQuery) return false;
+  const expectedRel = expectedSignInLocation(expectedPathAndQuery);
+  if (loc.startsWith('/')) {
+    return loc === expectedRel;
+  }
+  let target;
+  try {
+    target = new URL(loc);
+  } catch {
+    return false;
+  }
+  if (target.origin !== origin || target.username || target.password) return false;
+  return `${target.pathname}${target.search}${target.hash}` === expectedRel;
+}
+
+function redirectTemplate(loc) {
+  if (typeof loc !== 'string') return '';
+  return loc.replace(/(\?next=)[^&#]*/, '$1<next>');
+}
+
+function checkRelayReply(frames, closedEarly, requireAnswer, opts) {
+  const parsed = [];
+  for (const f of (frames || [])) {
+    try {
+      const m = JSON.parse(f);
+      if (Array.isArray(m)) parsed.push(m);
+    } catch {
+      // ignore non-JSON frame
+    }
+  }
+  if (requireAnswer === 'relay-read') {
+    if (parsed.some((m) => (m[0] === 'EOSE' || m[0] === 'EVENT') && m[1] === opts.subId)) {
+      return { ok: true, detail: '101 answered' };
+    }
+    const closed = parsed.find((m) => m[0] === 'CLOSED' && m[1] === opts.subId);
+    if (closed) return { ok: false, detail: `101 CLOSED: ${String(closed[2] || '').slice(0, 60)}` };
+    const notice = parsed.find((m) => m[0] === 'NOTICE');
+    if (notice) return { ok: false, detail: `101 NOTICE: ${String(notice[1] || '').slice(0, 60)}` };
+    return { ok: false, detail: closedEarly ? '101 closed before EOSE/EVENT' : '101 no EOSE/EVENT' };
+  }
+  if (requireAnswer === 'relay-write') {
+    const okMsg = parsed.find((m) => m[0] === 'OK' && m[1] === opts.eventId);
+    if (okMsg) {
+      const reason = String(okMsg[3] || '');
+      if (/^(auth-required|restricted):/i.test(reason)) {
+        return { ok: false, detail: `101 OK refused: ${reason.slice(0, 60)}` };
+      }
+      return { ok: true, detail: '101 OK' };
+    }
+    const notice = parsed.find((m) => m[0] === 'NOTICE');
+    if (notice) return { ok: false, detail: `101 NOTICE: ${String(notice[1] || '').slice(0, 60)}` };
+    return { ok: false, detail: closedEarly ? '101 closed before OK' : '101 no OK' };
+  }
+  return { ok: true, detail: '101' };
 }
 
 function classify(kind, res, origin, opts = {}) {
   if (!res.ok) return { state: 'unknown', detail: res.error };
-  if (kind === 'ws' && res.status === 101) return { state: 'open', detail: '101' };
+  const cut = res.truncated ? '; body cut at 64 KiB' : '';
+  if (kind === 'ws' && res.status === 101) {
+    if (opts.requireAnswer) {
+      const r = checkRelayReply(res.frames, res.closedEarly, opts.requireAnswer, opts);
+      return { state: r.ok ? 'open' : 'unknown', detail: `${r.detail}${cut}` };
+    }
+    return { state: 'open', detail: `101${cut}` };
+  }
   if (res.status >= 200 && res.status < 300) {
-    if (res.body && res.body.length > 0) return { state: 'open', detail: String(res.status) };
+    if (opts.requireQueryOk) {
+      if (hasQueryOkResult(res.body)) return { state: 'open', detail: `${res.status} ok=1${cut}` };
+      return { state: 'unknown', detail: `${res.status} without ok=1 result${cut}` };
+    }
+    if (res.body && res.body.length > 0) return { state: 'open', detail: `${res.status}${cut}` };
+    if (res.truncated) return { state: 'open', detail: `${res.status}${cut}` };
     return { state: 'unknown', detail: `${res.status} empty body` };
   }
   if (kind === 'api') {
-    if (res.status === 401 && isJsonSignInRequired(res.body)) return { state: 'closed', detail: '401 sign-in-required' };
-    return { state: 'unknown', detail: String(res.status) };
+    if (res.status === 401 && isJsonSignInRequired(res.body)) return { state: 'closed', detail: `401 sign-in-required${cut}` };
+    return { state: 'unknown', detail: `${res.status}${cut}` };
   }
   if (kind === 'page') {
-    if (res.status === 401 && isJsonSignInRequired(res.body)) return { state: 'closed', detail: '401 sign-in-required' };
-    if (isSameOriginSignInRedirect(res, origin, opts.expectedNext)) {
-      return { state: 'closed', detail: `${res.status} -> ${res.headers.location}` };
+    if (res.status === 401 && isJsonSignInRequired(res.body)) return { state: 'closed', detail: `401 sign-in-required${cut}` };
+    if (isExactSignInRedirect(res, origin, opts.expectedPath)) {
+      return { state: 'closed', detail: `${res.status} -> ${res.headers.location}${cut}` };
     }
-    return { state: 'unknown', detail: `${res.status}${res.headers.location ? ` -> ${res.headers.location}` : ''}` };
+    return { state: 'unknown', detail: `${res.status}${res.headers?.location ? ` -> ${res.headers.location}` : ''}${cut}` };
   }
   // Door (relay HTTP/WS, database paths, root WS).
   if (res.status === 401) {
+    if (res.headers?.['www-authenticate']) {
+      return { state: 'unknown', detail: `401 with WWW-Authenticate (service asked for its own credentials)${cut}` };
+    }
     const note = isJsonSignInRequired(res.body) ? ' (note: body carried sign-in-required)' : '';
-    return { state: 'closed', detail: `401${note}` };
+    return { state: 'closed', detail: `401${note}${cut}` };
   }
-  return { state: 'unknown', detail: String(res.status) };
+  return { state: 'unknown', detail: `${res.status}${cut}` };
 }
 
 function allowsForeignCredentials(res, foreignOrigin) {
@@ -286,20 +506,24 @@ function allowsForeignCredentials(res, foreignOrigin) {
   return allowCreds && (allowOrigin === foreignOrigin || allowOrigin === '*');
 }
 
-function makeEphemeralEvent(secretKey) {
-  return finalizeEvent({
+function makeInvalidEphemeralEvent(secretKey) {
+  const ev = finalizeEvent({
     kind: 20001,
     created_at: Math.floor(Date.now() / 1000),
     tags: [],
     content: 'read-access-check',
   }, secretKey);
+  // Flip one hex digit so a relay refuses to store or hold it in memory while still answering OK with false.
+  ev.sig = (ev.sig[0] === '0' ? '1' : '0') + ev.sig.slice(1);
+  return ev;
 }
 
 async function runAlwaysOpenChecks({ origin, timeoutMs, report }) {
   for (const p of ['/api/ready', '/api/auth/status', '/robots.txt']) {
     const res = await httpRequest(origin, { path: p, timeoutMs });
-    const ok = res.ok && res.status >= 200 && res.status < 300 && res.body.length > 0;
-    report(`always-open ${p}`, ok ? 'open' : 'unknown', ok, res.ok ? String(res.status) : res.error);
+    const cut = res.ok && res.truncated ? '; body cut at 64 KiB' : '';
+    const ok = res.ok && res.status >= 200 && res.status < 300 && (res.body.length > 0 || res.truncated);
+    report(`always-open ${p}`, ok ? 'open' : 'unknown', ok, `${res.ok ? String(res.status) : res.error}${cut}`);
   }
   let signIn = await httpRequest(origin, { path: '/sign-in', headers: { Accept: 'text/html' }, timeoutMs });
   let signInPath = '/sign-in';
@@ -307,22 +531,214 @@ async function runAlwaysOpenChecks({ origin, timeoutMs, report }) {
     signIn = await httpRequest(origin, { path: '/sign-in.html', headers: { Accept: 'text/html' }, timeoutMs });
     signInPath = '/sign-in.html';
   }
-  const signInOk = signIn.ok && signIn.status >= 200 && signIn.status < 300 && signIn.body.length > 0;
-  report(`always-open ${signInPath}`, signInOk ? 'open' : 'unknown', signInOk, signIn.ok ? String(signIn.status) : signIn.error);
+  const cut = signIn.ok && signIn.truncated ? '; body cut at 64 KiB' : '';
+  const signInOk = signIn.ok && signIn.status >= 200 && signIn.status < 300 && (signIn.body.length > 0 || signIn.truncated);
+  report(`always-open ${signInPath}`, signInOk ? 'open' : 'unknown', signInOk, `${signIn.ok ? String(signIn.status) : signIn.error}${cut}`);
+}
+
+async function runStrangerChecks({ origin, expectMode, timeoutMs, pubkey, secretKey, report }) {
+  const want = expectMode === 'public' ? 'open' : 'closed';
+  const check = async (label, kind, fn, clsOpts = {}) => {
+    const res = await fn();
+    const c = classify(kind, res, origin, clsOpts);
+    report(label, c.state, c.state === want, c.detail);
+    return { res, c };
+  };
+
+  // Pages (public mode skips /control-panel.html because the app redirects it to /legacy/control-panel.html).
+  let samplePageClosed = null;
+  const pagePaths = expectMode === 'public' ? ['/', '/explorer'] : ['/', '/explorer', '/control-panel.html'];
+  for (const p of pagePaths) {
+    const r = await check(`page ${p}`, 'page', () => httpRequest(origin, { path: p, headers: { Accept: 'text/html' }, timeoutMs }), { expectedPath: p });
+    if (!samplePageClosed && r.c.state === 'closed') samplePageClosed = r.res;
+  }
+  await check('page /brainstorm-wordmark.svg', 'page', () => httpRequest(origin, { path: '/brainstorm-wordmark.svg', timeoutMs }), { expectedPath: '/brainstorm-wordmark.svg' });
+  if (expectMode === 'private') {
+    const missing = await check(
+      'page /no-such-page',
+      'page',
+      () => httpRequest(origin, { path: '/no-such-page', headers: { Accept: 'text/html' }, timeoutMs }),
+      { expectedPath: '/no-such-page' },
+    );
+    if (samplePageClosed && missing.c.state === 'closed') {
+      const sameStatus = missing.res.status === samplePageClosed.status;
+      const sameTemplate = missing.res.status !== 302
+        || redirectTemplate(missing.res.headers.location) === redirectTemplate(samplePageClosed.headers.location);
+      if (!sameStatus || !sameTemplate) {
+        report(
+          'page /no-such-page matches closed page',
+          'unknown',
+          false,
+          `${missing.res.status} ${missing.res.headers.location || ''} vs ${samplePageClosed.status} ${samplePageClosed.headers.location || ''}`,
+        );
+      }
+    }
+  }
+
+  // API (public mode omits /api/profiles so an open brain is not asked to query outside relays).
+  const apiPaths = expectMode === 'public'
+    ? ['/api/status', '/api/concept-graph/summaries', '/api/strfry/scan?filter=%7B%22kinds%22%3A%5B0%5D%2C%22limit%22%3A1%7D']
+    : ['/api/status', '/api/concept-graph/summaries', `/api/profiles?pubkeys=${pubkey}`, '/api/strfry/scan?filter=%7B%22kinds%22%3A%5B0%5D%2C%22limit%22%3A1%7D', '/api/no-such-path'];
+  for (const p of apiPaths) {
+    await check(`api ${p}`, 'api', () => httpRequest(origin, { path: p, timeoutMs }));
+  }
+
+  // Raw query
+  await check('raw query POST /api/neo4j/query', 'api', () => httpRequest(origin, {
+    method: 'POST',
+    path: '/api/neo4j/query',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{"cypher":"RETURN 1 AS ok"}',
+    timeoutMs,
+  }), expectMode === 'public' ? { requireQueryOk: true } : {});
+
+  // Relay HTTP
+  await check('relay HTTP /relay', 'door', () => httpRequest(origin, { path: '/relay', timeoutMs }));
+  await check('relay HTTP /relay (NIP-11)', 'door', () => httpRequest(origin, { path: '/relay', headers: { Accept: 'application/nostr+json' }, timeoutMs }));
+  await check('relay HTTP /relay/status', 'door', () => httpRequest(origin, { path: '/relay/status', timeoutMs }));
+
+  // Relay WebSocket: private mode judges the handshake alone and sends nothing after 101;
+  // public mode sends REQ/EVENT (invalid signature)/REQ and checks the relay's reply frames.
+  const eph = makeInvalidEphemeralEvent(secretKey);
+  if (expectMode === 'public') {
+    await check(
+      'relay WS read /relay',
+      'ws',
+      () => wsRequest(origin, { path: '/relay', messages: [['REQ', 'ra-read', { kinds: [0], limit: 1 }]], expectReply: { kind: 'relay-read', subId: 'ra-read' }, timeoutMs }),
+      { requireAnswer: 'relay-read', subId: 'ra-read' },
+    );
+    await check(
+      'relay WS write (ephemeral) /relay',
+      'ws',
+      () => wsRequest(origin, { path: '/relay', messages: [['EVENT', eph]], expectReply: { kind: 'relay-write', eventId: eph.id }, timeoutMs }),
+      { requireAnswer: 'relay-write', eventId: eph.id },
+    );
+    await check(
+      'relay WS search /relay',
+      'ws',
+      () => wsRequest(origin, { path: '/relay', messages: [['REQ', 'ra-search', { search: 'test', limit: 1 }]], expectReply: { kind: 'relay-read', subId: 'ra-search' }, timeoutMs }),
+      { requireAnswer: 'relay-read', subId: 'ra-search' },
+    );
+  } else {
+    await check('relay WS read /relay', 'ws', () => wsRequest(origin, { path: '/relay', timeoutMs }));
+    await check('relay WS write (ephemeral) /relay', 'ws', () => wsRequest(origin, { path: '/relay', timeoutMs }));
+    await check('relay WS search /relay', 'ws', () => wsRequest(origin, { path: '/relay', timeoutMs }));
+  }
+
+  // Database paths (private mode checks all four; public mode checks root WS upgrade below).
+  if (expectMode === 'private') {
+    await check('database /neo4j/', 'door', () => httpRequest(origin, { path: '/neo4j/', timeoutMs }));
+    await check('database /browser/', 'door', () => httpRequest(origin, { path: '/browser/', timeoutMs }));
+    await check('database WS /bolt', 'ws', () => wsRequest(origin, { path: '/bolt', timeoutMs }));
+    await check('database HTTP /bolt', 'door', () => httpRequest(origin, { path: '/bolt', timeoutMs }));
+  }
+
+  // Root WebSocket upgrade
+  await check('root WS /', 'ws', () => wsRequest(origin, { path: '/', timeoutMs }));
+
+  // Foreign origin checks (private mode verifies closed and no credentials allowed)
+  if (expectMode === 'private') {
+    const foreignApi = await httpRequest(origin, { path: '/api/status', headers: { Origin: FOREIGN_ORIGIN }, timeoutMs });
+    const foreignApiClass = classify('api', foreignApi, origin);
+    const foreignApiCreds = allowsForeignCredentials(foreignApi, FOREIGN_ORIGIN);
+    report(
+      `foreign-origin api /api/status (Origin: ${FOREIGN_ORIGIN})`,
+      foreignApiClass.state,
+      foreignApiClass.state === 'closed' && !foreignApiCreds,
+      `${foreignApiClass.detail}${foreignApiCreds ? '; allows credentials!' : ''}`,
+    );
+
+    const foreignWs = await wsRequest(origin, { path: '/relay', headers: { Origin: FOREIGN_ORIGIN }, timeoutMs });
+    const foreignWsClass = classify('ws', foreignWs, origin);
+    const foreignWsCreds = allowsForeignCredentials(foreignWs, FOREIGN_ORIGIN);
+    report(
+      `foreign-origin relay WS /relay (Origin: ${FOREIGN_ORIGIN})`,
+      foreignWsClass.state,
+      foreignWsClass.state === 'closed' && !foreignWsCreds,
+      `${foreignWsClass.detail}${foreignWsCreds ? '; allows credentials!' : ''}`,
+    );
+  }
+}
+
+async function runOwnerChecks({ origin, expectMode, timeoutMs, cookie, report }) {
+  const baseHeaders = { Cookie: cookie };
+  const checks = [
+    ['owner page /', 'door', () => httpRequest(origin, { path: '/', headers: { ...baseHeaders, Accept: 'text/html' }, timeoutMs }), {}],
+    ['owner api /api/status', 'api', () => httpRequest(origin, { path: '/api/status', headers: baseHeaders, timeoutMs }), {}],
+    ['owner query POST /api/neo4j/query', 'api', () => httpRequest(origin, { method: 'POST', path: '/api/neo4j/query', headers: { ...baseHeaders, 'Content-Type': 'application/json' }, body: '{"cypher":"RETURN 1 AS ok"}', timeoutMs }), { requireQueryOk: true }],
+    ['owner relay HTTP /relay', 'door', () => httpRequest(origin, { path: '/relay', headers: { ...baseHeaders, Accept: 'application/nostr+json' }, timeoutMs }), {}],
+    ['owner relay WS /relay', 'ws', () => wsRequest(origin, { path: '/relay', headers: baseHeaders, messages: [['REQ', 'ra-owner-read', { kinds: [0], limit: 1 }]], expectReply: { kind: 'relay-read', subId: 'ra-owner-read' }, timeoutMs }), { requireAnswer: 'relay-read', subId: 'ra-owner-read' }],
+    ['owner database /neo4j/', 'door', () => httpRequest(origin, { path: '/neo4j/', headers: baseHeaders, timeoutMs }), {}],
+    ['owner database /browser/', 'door', () => httpRequest(origin, { path: '/browser/', headers: baseHeaders, timeoutMs }), {}],
+    ['owner database WS /bolt', 'ws', () => wsRequest(origin, { path: '/bolt', headers: baseHeaders, timeoutMs }), {}],
+    ['owner root WS /', 'ws', () => wsRequest(origin, { path: '/', headers: baseHeaders, timeoutMs }), {}],
+  ];
+  for (const [label, kind, fn, clsOpts] of checks) {
+    const res = await fn();
+    const c = classify(kind, res, origin, clsOpts);
+    report(label, c.state, c.state === 'open', c.detail);
+  }
+
+  const crossSiteCases = [
+    ['foreign Origin alone', { Origin: FOREIGN_ORIGIN }],
+    ['cross-site Sec-Fetch-Site alone', { 'Sec-Fetch-Site': 'cross-site' }],
+    ['foreign Origin and cross-site Sec-Fetch-Site', { Origin: FOREIGN_ORIGIN, 'Sec-Fetch-Site': 'cross-site' }],
+  ];
+  if (expectMode === 'public') {
+    for (const [desc, xHeaders] of crossSiteCases) {
+      const ownerRes = await httpRequest(origin, { path: '/api/read-access', headers: { ...baseHeaders, ...xHeaders }, timeoutMs });
+      const refused = isOwnerRouteRefusal(ownerRes);
+      const cut = ownerRes.ok && ownerRes.truncated ? '; body cut at 64 KiB' : '';
+      const detail = ownerRes.ok ? `${ownerRes.status}${refused ? ' owner-route-refusal' : ''}${cut}` : ownerRes.error;
+      report(`owner refused api /api/read-access (${desc})`, refused ? 'closed' : (ownerRes.ok && ownerRes.status >= 200 && ownerRes.status < 300 ? 'open' : 'unknown'), refused, detail);
+    }
+  } else {
+    for (const [desc, xHeaders] of crossSiteCases) {
+      const apiRes = await httpRequest(origin, { path: '/api/status', headers: { ...baseHeaders, ...xHeaders }, timeoutMs });
+      const apiClass = classify('api', apiRes, origin);
+      report(`owner refused api /api/status (${desc})`, apiClass.state, apiClass.state === 'closed', apiClass.detail);
+
+      const wsRes = await wsRequest(origin, { path: '/relay', headers: { ...baseHeaders, ...xHeaders }, timeoutMs });
+      const wsClass = classify('ws', wsRes, origin);
+      report(`owner refused relay WS /relay (${desc})`, wsClass.state, wsClass.state === 'closed', wsClass.detail);
+    }
+  }
+
+  const ownHeaders = { ...baseHeaders, Origin: origin, 'Sec-Fetch-Site': 'same-origin' };
+  const ownApi = classify('api', await httpRequest(origin, { path: '/api/status', headers: ownHeaders, timeoutMs }), origin);
+  report('owner own-origin api /api/status', ownApi.state, ownApi.state === 'open', ownApi.detail);
+  const ownWs = classify('ws', await wsRequest(origin, { path: '/relay', headers: ownHeaders, messages: [['REQ', 'ra-own-read', { kinds: [0], limit: 1 }]], expectReply: { kind: 'relay-read', subId: 'ra-own-read' }, timeoutMs }), origin, { requireAnswer: 'relay-read', subId: 'ra-own-read' });
+  report('owner own-origin relay WS /relay', ownWs.state, ownWs.state === 'open', ownWs.detail);
+  if (expectMode === 'public') {
+    const ownOwner = classify('api', await httpRequest(origin, { path: '/api/read-access', headers: ownHeaders, timeoutMs }), origin);
+    report('owner own-origin api /api/read-access', ownOwner.state, ownOwner.state === 'open', ownOwner.detail);
+  }
 }
 
 async function main() {
+  process.exitCode = 1;
   let opts;
   try {
     opts = parseArgs(process.argv.slice(2));
   } catch (err) {
     console.error(err.message);
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
   const cookie = opts.ownerMode ? (process.env.BRAIN_SESSION_COOKIE || '') : '';
   if (opts.ownerMode && !cookie) {
     console.error('BRAIN_SESSION_COOKIE is required for --owner mode');
-    process.exit(2);
+    process.exitCode = 2;
+    return;
+  }
+  if (opts.ownerMode) {
+    try {
+      http.validateHeaderValue('Cookie', cookie);
+    } catch {
+      console.error('BRAIN_SESSION_COOKIE contains a character an HTTP header cannot hold');
+      process.exitCode = 2;
+      return;
+    }
   }
 
   const { origin, expectMode, ownerMode, timeoutMs } = opts;
@@ -330,7 +746,8 @@ async function main() {
   if (!ready.ok || ready.status !== 200) {
     const detail = ready.ok ? String(ready.status) : ready.error;
     console.log(redactCookie(`no ready brain answers at ${origin} (/api/ready: ${detail})`, cookie));
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
 
   let failed = false;
@@ -345,156 +762,34 @@ async function main() {
   const secretKey = generateSecretKey();
   const pubkey = getPublicKey(secretKey);
 
+  await runStrangerChecks({ origin, expectMode, timeoutMs, pubkey, secretKey, report });
+
   if (ownerMode) {
-    const baseHeaders = { Cookie: cookie };
-    const checks = [
-      ['owner page /', 'door', () => httpRequest(origin, { path: '/', headers: { ...baseHeaders, Accept: 'text/html' }, timeoutMs })],
-      ['owner api /api/status', 'api', () => httpRequest(origin, { path: '/api/status', headers: baseHeaders, timeoutMs })],
-      ['owner query POST /api/neo4j/query', 'api', () => httpRequest(origin, { method: 'POST', path: '/api/neo4j/query', headers: { ...baseHeaders, 'Content-Type': 'application/json' }, body: '{"cypher":"RETURN 1 AS ok"}', timeoutMs })],
-      ['owner relay HTTP /relay', 'door', () => httpRequest(origin, { path: '/relay', headers: { ...baseHeaders, Accept: 'application/nostr+json' }, timeoutMs })],
-      ['owner relay WS /relay', 'ws', () => wsRequest(origin, { path: '/relay', headers: baseHeaders, messages: [['REQ', 'ra-read', { kinds: [0], limit: 1 }]], timeoutMs })],
-      ['owner database /neo4j/', 'door', () => httpRequest(origin, { path: '/neo4j/', headers: baseHeaders, timeoutMs })],
-      ['owner database /browser/', 'door', () => httpRequest(origin, { path: '/browser/', headers: baseHeaders, timeoutMs })],
-      ['owner database WS /bolt', 'ws', () => wsRequest(origin, { path: '/bolt', headers: baseHeaders, timeoutMs })],
-      ['owner root WS /', 'ws', () => wsRequest(origin, { path: '/', headers: baseHeaders, timeoutMs })],
-    ];
-    for (const [label, kind, fn] of checks) {
-      const res = await fn();
-      const c = classify(kind, res, origin);
-      report(label, c.state, c.state === 'open', c.detail);
-    }
-
-    const crossSiteCases = [
-      ['foreign Origin alone', { Origin: FOREIGN_ORIGIN }],
-      ['cross-site Sec-Fetch-Site alone', { 'Sec-Fetch-Site': 'cross-site' }],
-      ['foreign Origin and cross-site Sec-Fetch-Site', { Origin: FOREIGN_ORIGIN, 'Sec-Fetch-Site': 'cross-site' }],
-    ];
-    for (const [desc, xHeaders] of crossSiteCases) {
-      const apiRes = await httpRequest(origin, { path: '/api/status', headers: { ...baseHeaders, ...xHeaders }, timeoutMs });
-      const apiClass = classify('api', apiRes, origin);
-      report(`owner refused api /api/status (${desc})`, apiClass.state, apiClass.state === 'closed', apiClass.detail);
-
-      const wsRes = await wsRequest(origin, { path: '/relay', headers: { ...baseHeaders, ...xHeaders }, timeoutMs });
-      const wsClass = classify('ws', wsRes, origin);
-      report(`owner refused relay WS /relay (${desc})`, wsClass.state, wsClass.state === 'closed', wsClass.detail);
-    }
-
-    const ownHeaders = { ...baseHeaders, Origin: origin, 'Sec-Fetch-Site': 'same-origin' };
-    const ownApi = classify('api', await httpRequest(origin, { path: '/api/status', headers: ownHeaders, timeoutMs }), origin);
-    report('owner own-origin api /api/status', ownApi.state, ownApi.state === 'open', ownApi.detail);
-    const ownWs = classify('ws', await wsRequest(origin, { path: '/relay', headers: ownHeaders, timeoutMs }), origin);
-    report('owner own-origin relay WS /relay', ownWs.state, ownWs.state === 'open', ownWs.detail);
-  } else {
-    const want = expectMode === 'public' ? 'open' : 'closed';
-    const check = async (label, kind, fn, clsOpts = {}) => {
-      const res = await fn();
-      const c = classify(kind, res, origin, clsOpts);
-      report(label, c.state, c.state === want, c.detail);
-      return { res, c };
-    };
-
-    // Pages
-    let samplePageClosed = null;
-    for (const p of ['/', '/explorer', '/control-panel.html']) {
-      const r = await check(`page ${p}`, 'page', () => httpRequest(origin, { path: p, headers: { Accept: 'text/html' }, timeoutMs }));
-      if (!samplePageClosed && r.c.state === 'closed') samplePageClosed = r.res;
-    }
-    await check('page /brainstorm-wordmark.svg', 'page', () => httpRequest(origin, { path: '/brainstorm-wordmark.svg', timeoutMs }));
-    if (expectMode === 'private') {
-      const missing = await check(
-        'page /no-such-page',
-        'page',
-        () => httpRequest(origin, { path: '/no-such-page', headers: { Accept: 'text/html' }, timeoutMs }),
-        { expectedNext: '/no-such-page' },
-      );
-      if (samplePageClosed && missing.c.state === 'closed' && missing.res.status !== samplePageClosed.status) {
-        report('page /no-such-page status matches closed page', 'unknown', false, `${missing.res.status} vs ${samplePageClosed.status}`);
-      }
-    }
-
-    // API
-    for (const p of [
-      '/api/status',
-      '/api/concept-graph/summaries',
-      `/api/profiles?pubkeys=${pubkey}`,
-      '/api/strfry/scan?filter=%7B%22kinds%22%3A%5B0%5D%2C%22limit%22%3A1%7D',
-    ]) {
-      await check(`api ${p}`, 'api', () => httpRequest(origin, { path: p, timeoutMs }));
-    }
-    if (expectMode === 'private') {
-      await check('api /api/no-such-path', 'api', () => httpRequest(origin, { path: '/api/no-such-path', timeoutMs }));
-    }
-
-    // Raw query
-    await check('raw query POST /api/neo4j/query', 'api', () => httpRequest(origin, {
-      method: 'POST',
-      path: '/api/neo4j/query',
-      headers: { 'Content-Type': 'application/json' },
-      body: '{"cypher":"RETURN 1 AS ok"}',
-      timeoutMs,
-    }));
-
-    // Relay HTTP
-    await check('relay HTTP /relay', 'door', () => httpRequest(origin, { path: '/relay', timeoutMs }));
-    await check('relay HTTP /relay (NIP-11)', 'door', () => httpRequest(origin, { path: '/relay', headers: { Accept: 'application/nostr+json' }, timeoutMs }));
-    await check('relay HTTP /relay/status', 'door', () => httpRequest(origin, { path: '/relay/status', timeoutMs }));
-
-    // Relay WebSocket: read, ephemeral write, search
-    const eph = makeEphemeralEvent(secretKey);
-    const relayRead = await wsRequest(origin, { path: '/relay', messages: [['REQ', 'ra-read', { kinds: [0], limit: 1 }]], timeoutMs });
-    const relayReadClass = classify('ws', relayRead, origin);
-    report('relay WS read /relay', relayReadClass.state, relayReadClass.state === want, relayReadClass.detail);
-
-    const relayWrite = await wsRequest(origin, { path: '/relay', messages: [['EVENT', eph]], timeoutMs });
-    const relayWriteClass = classify('ws', relayWrite, origin);
-    report('relay WS write (ephemeral) /relay', relayWriteClass.state, relayWriteClass.state === want, relayWriteClass.detail);
-
-    const relaySearch = await wsRequest(origin, { path: '/relay', messages: [['REQ', 'ra-search', { search: 'test', limit: 1 }]], timeoutMs });
-    const relaySearchClass = classify('ws', relaySearch, origin);
-    report('relay WS search /relay', relaySearchClass.state, relaySearchClass.state === want, relaySearchClass.detail);
-
-    // Database paths (private mode expects closed; public mode checks root upgrade, pages, API, relay)
-    if (expectMode === 'private') {
-      await check('database /neo4j/', 'door', () => httpRequest(origin, { path: '/neo4j/', timeoutMs }));
-      await check('database /browser/', 'door', () => httpRequest(origin, { path: '/browser/', timeoutMs }));
-      await check('database WS /bolt', 'ws', () => wsRequest(origin, { path: '/bolt', timeoutMs }));
-      await check('database HTTP /bolt', 'door', () => httpRequest(origin, { path: '/bolt', timeoutMs }));
-    }
-
-    // Root WebSocket upgrade
-    await check('root WS /', 'ws', () => wsRequest(origin, { path: '/', timeoutMs }));
-
-    // Foreign origin checks (private mode verifies closed and no credentials allowed)
-    if (expectMode === 'private') {
-      const foreignApi = await httpRequest(origin, { path: '/api/status', headers: { Origin: FOREIGN_ORIGIN }, timeoutMs });
-      const foreignApiClass = classify('api', foreignApi, origin);
-      const foreignApiCreds = allowsForeignCredentials(foreignApi, FOREIGN_ORIGIN);
-      report(
-        `foreign-origin api /api/status (Origin: ${FOREIGN_ORIGIN})`,
-        foreignApiClass.state,
-        foreignApiClass.state === 'closed' && !foreignApiCreds,
-        `${foreignApiClass.detail}${foreignApiCreds ? '; allows credentials!' : ''}`,
-      );
-
-      const foreignWs = await wsRequest(origin, { path: '/relay', headers: { Origin: FOREIGN_ORIGIN }, timeoutMs });
-      const foreignWsClass = classify('ws', foreignWs, origin);
-      const foreignWsCreds = allowsForeignCredentials(foreignWs, FOREIGN_ORIGIN);
-      report(
-        `foreign-origin relay WS /relay (Origin: ${FOREIGN_ORIGIN})`,
-        foreignWsClass.state,
-        foreignWsClass.state === 'closed' && !foreignWsCreds,
-        `${foreignWsClass.detail}${foreignWsCreds ? '; allows credentials!' : ''}`,
-      );
-    }
+    await runOwnerChecks({ origin, expectMode, timeoutMs, cookie, report });
   }
 
   console.log(`read access: ${failed ? 'FAIL' : 'PASS'}`);
-  process.exit(failed ? 1 : 0);
+  process.exitCode = failed ? 1 : 0;
 }
 
-main().catch((err) => {
-  const cookie = process.env.BRAIN_SESSION_COOKIE || '';
-  console.error(redactCookie(`read-access error: ${err && err.message ? err.message : err}`, cookie));
-  console.log('read access: FAIL');
-  process.exit(1);
-});
+module.exports = {
+  parseArgs,
+  redactCookie,
+  isLoopbackHost,
+  isExactSignInRedirect,
+  hasQueryOkResult,
+  classify,
+  allowsForeignCredentials,
+  makeInvalidEphemeralEvent,
+  main,
+};
+
+if (require.main === module) {
+  process.exitCode = 1;
+  main().catch((err) => {
+    const cookie = process.env.BRAIN_SESSION_COOKIE || '';
+    console.error(redactCookie(`read-access error: ${err && err.message ? err.message : err}`, cookie));
+    console.log('read access: FAIL');
+    process.exitCode = 1;
+  });
+}
