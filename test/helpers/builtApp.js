@@ -14,6 +14,9 @@
  *   app.url                         where the app listens
  *   app.log()                       everything the app has written to stdout and stderr since the last clearLog()
  *   app.clearLog()
+ *   await app.logged(pattern, ms)   → the log, once it matches the pattern, or as it stands after `ms` (5000 when not
+ *                                   given). The log comes through a pipe, so a line can arrive after the answer to the
+ *                                   request that wrote it
  *   await app.failNextSave(text)    the session store refuses its next save, with an error holding this text
  *   await app.failNextRead(text)    the same for its next read
  *   await app.sessionReads()        how many times the session store has been read
@@ -139,6 +142,11 @@ async function startBuiltApp({ readAccess, conf = [], env: more = {}, data: give
     url: `http://127.0.0.1:${port}`,
     log: () => log,
     clearLog: () => { log = ''; },
+    logged: async (pattern, ms = 5000) => {
+      const until = Date.now() + ms;
+      while (!pattern.test(log) && Date.now() < until) await new Promise((resolve) => { setTimeout(resolve, 20); });
+      return log;
+    },
     failNextSave: (text) => { const done = reply(); child.send({ failNextSave: text }); return done; },
     failNextRead: (text) => { const done = reply(); child.send({ failNextRead: text }); return done; },
     viaInstaller: async (method, p, body) => {

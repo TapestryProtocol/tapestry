@@ -210,6 +210,11 @@ test('the handshake logs no key and no path', async () => {
     }
   }
   await failures();
+  // Four handlers failed, each logged through the shared helper. The log comes through a pipe, so the last line can
+  // arrive after the answer to the request that wrote it: wait for it before anything is read.
+  const failed = () => owned.log().split(NL).filter((l) => l.startsWith('[failure] sign-in'));
+  for (let i = 0; i < 200 && failed().length < 10; i++) await new Promise((resolve) => { setTimeout(resolve, 25); });
+  assert(failed().length === 10, `control: the log is read, and holds one line for each failure; got ${failed().length}`);
   for (const app of [owned, unowned]) {
     const lines = app.log().split(NL).filter(Boolean);
     const keys = [OWNER, ADMIN, STRANGER].flatMap((p) => [p.pubkey, p.pubkey.slice(0, 8)]);
@@ -221,9 +226,6 @@ test('the handshake logs no key and no path', async () => {
     assert(withPath.length === 0, `no line of the handshake's holds a path or configuration text; got ${withPath.slice(0, 5).join(NL)}`);
     assert(!app.log().includes(MARK), 'nor an error\'s text');
   }
-  // Four handlers failed, each logged through the shared helper.
-  const logged = owned.log().split(NL).filter((l) => l.startsWith('[failure] sign-in'));
-  assert(logged.length === 10, `control: the log is read, and holds one line for each failure; got ${logged.length}`);
 });
 
 /**
