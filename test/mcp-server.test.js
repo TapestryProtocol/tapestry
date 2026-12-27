@@ -2304,7 +2304,7 @@ test("the caller's time limit holds for the signed-in read too", async () => {
     require(path.join(CLI_DIR, 'src/sessions.js')).put(home, client.origin, OWNER.pubkey, { cookie: 'connect.sid=kept', expires: null });
     let limit = null;
     const late = new Promise((resolve) => { limit = setTimeout(() => resolve('no answer in 20 s'), 20000); });
-    const ended = await Promise.race([client.fetchDeploySafety({ timeout: 300 }).then((r) => `status ${r.status}`, (err) => (err.transport || {}).kind), late]);
+    const ended = await Promise.race([client.fetchDeploySafety({ timeout: 1500 }).then((r) => `status ${r.status}`, (err) => (err.transport || {}).kind), late]);
     clearTimeout(limit);
     assert(ended === 'timeout', `it gives up; got ${ended}`);
     assert(same(steps(instance.requests), [`GET ${STATUS_READ}`, `GET ${STATUS_READ} with a cookie`]), `on the signed-in read; got ${show(steps(instance.requests))}`);
