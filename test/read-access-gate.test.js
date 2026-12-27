@@ -110,14 +110,14 @@ test('a browser asking for a page is sent to the sign-in page; any other request
   }
 });
 
-test('an address longer than 2,000 characters is sent to the sign-in page without it', async () => {
+test('an address longer than 2,000 characters once encoded is sent to the sign-in page without it', async () => {
   const headers = { Accept: HTML };
-  const ofLength = (n, start) => start + 'a'.repeat(n - start.length);
-  for (const start of ['/', '/tapestry?q=']) {
-    assertSentToSignIn(await brain.ask({ path: ofLength(2000, start), headers }), ofLength(2000, start), `2,000 characters from ${start}`);
+  const ofLength = (n, start) => start + 'a'.repeat(n - encodeURIComponent(start).length);
+  for (const start of ['/', '/tapestry?q=', `/tapestry?q=${'&'.repeat(600)}`]) {
+    assertSentToSignIn(await brain.ask({ path: ofLength(2000, start), headers }), ofLength(2000, start), `2,000 characters from ${start.slice(0, 20)}`);
     for (const n of [2001, 9000]) {
       const r = await brain.ask({ path: ofLength(n, start), headers });
-      assert(r.status === 302 && r.headers.location === '/sign-in', `${n} characters from ${start}: sent to /sign-in alone; got ${r.status} ${String(r.headers.location).slice(0, 80)}`);
+      assert(r.status === 302 && r.headers.location === '/sign-in', `${n} characters from ${start.slice(0, 20)}: sent to /sign-in alone; got ${r.status} ${String(r.headers.location).slice(0, 80)}`);
     }
   }
 });
