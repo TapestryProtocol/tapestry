@@ -1,25 +1,26 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { isGraphFailure } from '@tapestry/explorerFailure';
+import { useCallback, useMemo, useState } from 'react';
 import { FILLS, WORDS, fill } from '@tapestry/explorerWords';
 import { DEFAULT_ZOOM_INDEX, ZOOM_STEPS, stepZoom } from '@tapestry/explorerPicture';
 import {
-  conceptLines,
+  conceptPreview,
   countWords,
   foldHubs,
   layoutHeadersPicture,
   lightOf,
+  linePreview,
   lineWords,
+  ownPreview,
   ownWords,
   placeTargets,
-  routeRows,
 } from '@tapestry/explorerHeadersPicture';
 import GraphFailurePanel from './GraphFailurePanel';
 import HeadersCanvas from './HeadersCanvas';
 import HeadersFitAll from './HeadersFitAll';
 import PictureCard from './PictureCard';
 import PictureFoot from './PictureFoot';
-import { FAILED, IN, READING, useReadOne } from './readAll';
+import { FAILED, IN, READING } from './readAll';
 import { usePanels } from './PanelsContext';
+import useIntegrationRead from './useIntegrationRead';
 
 /**
  * The picture "Concept headers only" (story tapestry-explorer-concept-headers-only #1; ADR
@@ -27,24 +28,13 @@ import { usePanels } from './PanelsContext';
  * with &tapestry={key} inside a tapestry, and holds the filter, the selection, the kinds pressed, the mode and the zoom.
  * The cards keep their places whatever those are; they change only looks.
  */
-const INTEGRATION_API = '/api/tapestry/graph/concept-integration';
 const KINDS = WORDS.X251;
 const EMPTY = { concepts: [], lines: [] };
-
-function pickIntegration(data) {
-  if (!data || !Array.isArray(data.concepts) || !Array.isArray(data.lines)) return null;
-  return data;
-}
 
 const sameSelection = (a, b) => Boolean(a && b) && a.kind === b.kind && ['key', 'index', 'concept', 'type', 'dir'].every((k) => a[k] === b[k]);
 
 export default function HeadersPicture({ scope, graphKey, graphName, tablePath, choices, onReadStatus, onGraphFailure }) {
-  const query = useMemo(() => (graphKey ? { pov: 'everyone', tapestry: graphKey } : { pov: 'everyone' }), [graphKey]);
-  const read = useReadOne(INTEGRATION_API, query, pickIntegration, onReadStatus);
-  const graphFail = read.state === FAILED && isGraphFailure(read.failure) ? read.failure : null;
-  useEffect(() => {
-    if (onGraphFailure) onGraphFailure(graphFail);
-  }, [graphFail, onGraphFailure]);
+  const { read, graphFail } = useIntegrationRead({ graphKey, onReadStatus, onGraphFailure });
   if (graphFail && !onGraphFailure) return <GraphFailurePanel failure={graphFail} onTryAgain={read.retry} />;
   return (
     <HeadersPictureInner
@@ -81,21 +71,14 @@ function HeadersPictureInner({ scope, graphName, tablePath, choices, read }) {
     const next = { kind: 'concept', key };
     if (sameSelection(selection, next)) { close(); return; }
     setSelection(next);
-    const rows = conceptLines(key, data.concepts, folds).map((r) => ({
-      label: WORDS.X265[r.label],
-      count: r.n === undefined ? null : fill(WORDS.X267, { n: Number(r.n).toLocaleString('en-US') }),
-      concepts: (r.keys || []).map((k) => ({ key: k, name: nameOf(k) })),
-    }));
-    openPreview({ kind: 'headers-concept', key, name: nameOf(key), lines: rows });
+    openPreview(conceptPreview(key, data.concepts, folds, nameOf, WORDS, fill));
   }, [selection, close, data.concepts, folds, nameOf, openPreview]);
 
   const selectLine = useCallback((index) => {
     const next = { kind: 'line', index };
     if (sameSelection(selection, next)) { close(); return; }
     setSelection(next);
-    const line = folds.drawn[index];
-    const w = lineWords(line, nameOf, WORDS, fill);
-    openPreview({ kind: 'headers-line', name: w.head, sentence: w.sentence, rows: routeRows(line, nameOf, WORDS, fill) });
+    openPreview(linePreview(folds.drawn[index], nameOf, WORDS, fill));
   }, [selection, close, folds, nameOf, openPreview]);
 
   const selectCount = useCallback((count) => {
@@ -112,14 +95,7 @@ function HeadersPictureInner({ scope, graphName, tablePath, choices, read }) {
     const next = { kind: 'own', concept: own.concept, type: own.type };
     if (sameSelection(selection, next)) { close(); return; }
     setSelection(next);
-    const w = ownWords(own, nameOf, WORDS, fill);
-    const rows = routeRows(own.line, nameOf, WORDS, fill);
-    if (own.type === 'HAS_INSTANCE') {
-      openPreview({ kind: 'headers-self-instance', conceptKey: own.concept, name: w.label, rows });
-    } else {
-      const items = rows.map((r) => ({ key: r.to.tapestryKey, name: r.to.name || WORDS.X84, template: r.template, values: r.values }));
-      openPreview({ kind: 'own-properties', conceptKey: own.concept, name: w.label, items });
-    }
+    openPreview(ownPreview(own, nameOf, WORDS, fill));
   }, [selection, close, nameOf, openPreview]);
 
   const toggleKind = useCallback((type) => {
