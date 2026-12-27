@@ -184,7 +184,7 @@ test('a conf value opens only when it is exactly public once its quotes are off'
   }
 }));
 
-const DAMAGED = ['', '{', 'null', '[]', '{}', show({ mode: 'Public' }), show({ leftPublicByUpgrade: true })];
+const DAMAGED = ['', '{', 'null', '[]', '{}', show({ mode: 'Public' }), show({ leftPublicByUpgrade: true, decidedAt: '2027-01-02T03:04:05.000Z' })];
 
 test("a record that can't be read closes the brain whatever the environment says", () => install((at) => {
   const env = { [SETTING]: 'public', [LEFT]: '2027-05-06T07:08:09Z' };
@@ -193,9 +193,10 @@ test("a record that can't be read closes the brain whatever the environment says
   for (const text of DAMAGED) {
     at.put(at.record, text);
     const [lines, now] = at.start(env);
-    is(now, 'private', 'first-start', `the record ${show(text)}`);
-    is(at.read(), 'private', 'first-start', `the record ${show(text)}, and the conf says public`);
-    assert(show(lines) === show(['Read access: private (first-start).']), `one line, which doesn't say that the setting opens it; got ${show(lines)}`);
+    for (const [what, got] of [['the environment', now], ['the conf', at.read()], ['the conf, and the variable that marks', at.read({ [LEFT]: env[LEFT] })]]) {
+      assert(show(got) === show({ mode: 'private', source: 'first-start', leftPublicByUpgrade: false, leftPublicSince: null }), `the record ${show(text)}, public in ${what}: private, without the mark; got ${show(got)}`);
+    }
+    assert(show(lines) === show(["Read access: private (first-start). The first-start record can't be read, so the brain is private until its owner saves a choice."]), `one line, which says why and how to open it; got ${show(lines)}`);
     assert(fs.readFileSync(at.record, 'utf8') === text, 'the record is left as it is');
   }
   fs.rmSync(at.record);

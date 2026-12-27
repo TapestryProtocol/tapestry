@@ -333,9 +333,11 @@ function decideFirstStart() {
 function recordFirstStart() {
   const note = decideFirstStart();
   const { mode, source } = getReadAccess();
-  const unset = source === 'default' || (source === 'first-start' && !isDamaged(firstStartRecord()));
+  const damaged = source === 'first-start' && isDamaged(firstStartRecord());
+  const unset = source === 'default' || (source === 'first-start' && !damaged);
   const hint = mode === PRIVATE && unset ? ` ${SETTING}=${PUBLIC} opens it.` : '';
-  console.log(`Read access: ${mode} (${source}).${note}${hint}`);
+  const why = damaged ? " The first-start record can't be read, so the brain is private until its owner saves a choice." : '';
+  console.log(`Read access: ${mode} (${source}).${note}${why}${hint}`);
 }
 
 // ── The owner's choice ────────────────────────────────────────────────────────────────────────────────────────────────
