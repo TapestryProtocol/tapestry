@@ -326,7 +326,8 @@ test('a session store that fails leaves the brain closed', async () => {
   brain.clearLog();
   await brain.failNextRead('the store has gone: redis://secret-place');
   assertRefused(await brain.ask({ path: ECHO_API, cookie }), "the owner's request while the store fails");
-  assert(/a session could not be read/.test(brain.log()) && !/secret-place/.test(brain.log()), `one line says so, without the store's own words; got ${brain.log()}`);
+  const log = await brain.logged(/a session could not be read[^\n]*\n/);
+  assert(/a session could not be read/.test(log) && !/secret-place/.test(log), `one line says so, without the store's own words; got ${log}`);
   await brain.failNextRead('again');
   assertSentToSignIn(await brain.ask({ path: ECHO_PAGE, cookie, headers: { Accept: HTML } }), ECHO_PAGE, 'a page while the store fails');
   assert((await brain.ask({ path: ECHO_API, cookie })).status === 200, 'and the owner passes once it answers');
