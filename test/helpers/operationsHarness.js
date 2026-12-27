@@ -29,7 +29,10 @@
  *     fakeGraph(stateFile), so every graph operation reads and writes the graph kept in that file.
  *     (Story graph-operations-first-slice #32, ADR graph-operations-first-slice/0032) graphFake: { stateFile, engine:
  *     'cypher' } uses test/helpers/cypherGraphFake.js's instead, which runs every statement through
- *     test/helpers/cypherEngine.js, writes and the uniqueness rules included;
+ *     test/helpers/cypherEngine.js, writes and the uniqueness rules included.
+ *     Unless spec.progressFile, spec.refreshStub === 'real' or spec.driverOverGraph is set, the harness asks the fake
+ *     for { holdInMemory: true } so reads stay in memory and commits/rollbacks still write the file; held read log
+ *     lines are flushed before takeBackFirmwareList, before finish writes the result, at timeout, and at process exit;
  *   - (story graph-operations-first-slice #32, ADR 0032 Decision 2 and Implementation notes) install the fake relays:
  *     relayFake: { file } runs test/helpers/relayFake.js's install, before the catalog loads: the relay host guard's DNS
  *     answers from the fixture in that file, and src/operations/catalog/import/_relay.js's connect reaches its relays.
@@ -114,6 +117,9 @@ const OUT = process.argv[3] ? path.resolve(process.argv[3]) : null;
 const result = { error: null, scenarios: [], runs: {} };
 
 function finish(code) {
+  if (graphFakeHandle && graphFakeHandle.holdsInMemory === true && typeof graphFakeHandle.flush === 'function') {
+    graphFakeHandle.flush();
+  }
   takeBackFirmwareList();
   result.runs = globalThis.__opsRuns || {};
   result.reader = readerInfo();
@@ -370,7 +376,11 @@ function installFirmwareLoad() {
     let rows = [];
     if (graphFakeInstalled) {
       const fake = require(path.join(__dirname, graphFakeEngine === 'cypher' ? 'cypherGraphFake.js' : 'graphFake.js'));
-      rows = fake.exec(fake.readState(graphFakeInstalled), cypher, params || {}, { write: false }).rows;
+      const st = (graphFakeHandle && graphFakeHandle.holdsInMemory === true && typeof graphFakeHandle.currentState === 'function')
+        ? graphFakeHandle.currentState()
+        : fake.readState(graphFakeInstalled);
+      const safeSt = (graphFakeEngine === 'cypher' && st && (!Array.isArray(st.nodes) || !Array.isArray(st.rels) || !Number.isInteger(st.nextEid))) ? { ...st } : st;
+      rows = fake.exec(safeSt, cypher, params || {}, { write: false }).rows;
     }
     return withDefaultRulebook(rows, params, spec.rulebook === 'graph' || (currentScenario && currentScenario.rulebook === 'graph'));
   };
@@ -395,6 +405,7 @@ function readerInfo() {
 /** ADR graph-operations-foundation/0004 Decision 9: the graph fake in, over the graph kept in cfg.stateFile. */
 let graphFakeInstalled = null;
 let graphFakeEngine = null;
+let graphFakeHandle = null;
 function installGraphFake(cfg) {
   if (!cfg) return;
   if (graphFakeInstalled) {
@@ -404,11 +415,17 @@ function installGraphFake(cfg) {
   if (!fs.existsSync(path.join(ROOT, 'src/operations/graph.js'))) throw new Error('src/operations/graph.js does not exist yet (ADR graph-operations-foundation/0004 Decision 9)');
   const seam = need('src/operations/graph.js');
   const fakeFile = cfg.engine === 'cypher' ? 'cypherGraphFake.js' : 'graphFake.js';
-  addFirmwareList(require(path.join(__dirname, fakeFile)), cfg.stateFile);
-  const fake = require(path.join(__dirname, fakeFile)).fakeGraph(cfg.stateFile);
+  const mod = require(path.join(__dirname, fakeFile));
+  addFirmwareList(mod, cfg.stateFile);
+  const wantMemory = !spec.progressFile && spec.refreshStub !== 'real' && !spec.driverOverGraph;
+  const fake = wantMemory ? mod.fakeGraph(cfg.stateFile, { holdInMemory: true }) : mod.fakeGraph(cfg.stateFile);
   for (const k of ['writeTransaction', 'read']) seam[k] = fake[k];
   graphFakeInstalled = cfg.stateFile;
   graphFakeEngine = cfg.engine === 'cypher' ? 'cypher' : null;
+  graphFakeHandle = fake;
+  if (fake && fake.holdsInMemory === true && typeof fake.flush === 'function') {
+    process.on('exit', () => { fake.flush(); });
+  }
 }
 
 /** Story graph-operations-first-slice #110 (ADR 0110 Decision 11): spec.firmwareList, as the header says. */
@@ -422,6 +439,9 @@ function addFirmwareList(fake, stateFile) {
 /** The list addFirmwareList added, taken out at the end of the run when the run left it as it was (finish). */
 let defaultList = null;
 function takeBackFirmwareList() {
+  if (graphFakeHandle && graphFakeHandle.holdsInMemory === true && typeof graphFakeHandle.flush === 'function') {
+    graphFakeHandle.flush();
+  }
   if (!defaultList || !defaultList.token || spec.keepFirmwareList === true) return;
   try {
     require(path.join(__dirname, 'installedFirmwareGraph.js')).takeBackDefaultList(defaultList.fake, defaultList.stateFile, defaultList.token);
