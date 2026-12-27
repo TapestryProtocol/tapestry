@@ -174,22 +174,35 @@ test('CIX3: numeric values stored as number and $int share one bucket and object
 test('CIX4: previously handed-out list never mutates on subsequent addNode, setProp, or removeNode', () => {
   const state = makeBaseState();
   const g = new Graph(state, zeroCounters());
+  const assertUnchanged = (list, snap, msg) => {
+    assert(list.length === snap.length && list.every((n, i) => n === snap[i]), msg);
+  };
 
-  const held = g.byProp('grp', 'a');
-  const snapshot = [...held];
-  assert(snapshot.length === 2, `expected 2 nodes initially in grp=a; got ${snapshot.length}`);
+  const held1 = g.byProp('grp', 'a');
+  const snap1 = [...held1];
+  assert(snap1.length === 2, `expected 2 nodes initially in grp=a; got ${snap1.length}`);
 
   g.addNode(['TapestryNode'], { tapestryKey: 'k9', grp: 'a' });
-  assert(held.length === snapshot.length && held.every((n, i) => n === snapshot[i]),
-    'handed-out list grew after addNode');
+  assertUnchanged(held1, snap1, 'handed-out list mutated after addNode');
 
-  g.setProp(state.nodes[0], 'grp', 'z');
-  assert(held.length === snapshot.length && held.every((n, i) => n === snapshot[i]),
-    'handed-out list mutated after setProp');
+  const toChange = state.nodes[0];
+  const held2 = g.byProp('grp', 'a');
+  const snap2 = [...held2];
+  assert(snap2.includes(toChange), 'list taken before setProp must hold the node whose property changes');
 
-  g.removeNode(state.nodes[2], true);
-  assert(held.length === snapshot.length && held.every((n, i) => n === snapshot[i]),
-    'handed-out list mutated after removeNode');
+  g.setProp(toChange, 'grp', 'z');
+  assertUnchanged(held2, snap2, 'fresh handed-out list mutated after setProp');
+  assertUnchanged(held1, snap1, 'earlier handed-out list mutated after setProp');
+
+  const toRemove = state.nodes[2];
+  const held3 = g.byProp('grp', 'a');
+  const snap3 = [...held3];
+  assert(snap3.includes(toRemove), 'list taken before removeNode must hold the node to remove');
+
+  g.removeNode(toRemove, true);
+  assertUnchanged(held3, snap3, 'fresh handed-out list mutated after removeNode');
+  assertUnchanged(held2, snap2, 'second handed-out list mutated after removeNode');
+  assertUnchanged(held1, snap1, 'first handed-out list mutated after removeNode');
 
   assertMatchesScan(g, state, 'grp', ['a', 'b', 'z'], 'after-held-mutations');
 });

@@ -28,7 +28,8 @@ function loadData() {
   const r = spawnSync(process.execPath, [CHILD], {
     cwd: ROOT,
     encoding: 'utf8',
-    timeout: 180000,
+    // The child reads every named node twice, and total time grows with the firmware.
+    timeout: 300000,
     maxBuffer: 128 * 1024 * 1024,
   });
   const idx = String(r.stdout || '').indexOf('@@RESULT@@');
