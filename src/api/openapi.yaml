@@ -5162,6 +5162,19 @@ paths:
           description: Signed in, but not the owner
         '500':
           description: The settings file can't be read, so nothing was changed (code settings-unreadable)
+  /api/read-access/check:
+    get:
+      tags: [Settings]
+      summary: Whether this caller may read this brain
+      description: >-
+        For the sign-in page and for a web server in front of the instance. On a public brain everyone may read. On a
+        private one the owner, an admin and direct-local callers may (ADR security-auth-exposure/0012 Decision 3). It
+        never redirects, gives no reason, and is never cached.
+      responses:
+        '204':
+          description: The caller may read
+        '401':
+          description: The caller may not read (code sign-in-required)
 
   # ──────────────────────────────────────────────
   # Firmware safety

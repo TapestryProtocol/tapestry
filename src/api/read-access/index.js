@@ -7,9 +7,12 @@
  *                          which lets a genuinely local caller read it too.
  *   PUT /api/read-access   the owner's choice: a body of exactly { "mode": "private" } or { "mode": "public" }. Owner-only
  *                          in the route table. The only route that writes readAccess. Answers as GET does.
+ *   GET /api/read-access/check   whether this caller may read: 204 with no body, or the closed answer's 401. Public in the
+ *                          route table, since it answers about the caller only. Never a redirect.
  */
 
-const { getReadAccess, isMode } = require('../../lib/readAccess');
+const { getReadAccess, isMode, mayRead } = require('../../lib/readAccess');
+const { answerClosed } = require('../../middleware/readAccessGate');
 const { answerFailure } = require('../../lib/answer-failure');
 
 const BAD_BODY = 'Send { "mode": "private" } or { "mode": "public" }.';
@@ -42,4 +45,10 @@ function handlePutReadAccess(req, res) {
   }
 }
 
-module.exports = { handleGetReadAccess, handlePutReadAccess };
+function handleCheckReadAccess(req, res) {
+  if (!mayRead(req)) return answerClosed(res);
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(204).end();
+}
+
+module.exports = { handleGetReadAccess, handlePutReadAccess, handleCheckReadAccess };

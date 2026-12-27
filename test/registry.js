@@ -310,6 +310,8 @@ const suites = [
   // security-auth-exposure #31 (ADR 0012): who may read a brain, where the setting is found, and what the first start
   // records. Stack-free: child processes with a temp folder each, and the real app for the owner's route.
   { file: 'read-access-policy.test.js' },
+  // What a private brain answers, to whom, and what a public one still answers. Stack-free: the real app over HTTP.
+  { file: 'read-access-gate.test.js' },
   // The sign-in page of a private brain and the address it returns to. Stack-free: the real page and providers, rendered
   // in Node with a stand-in server.
   { file: 'sign-in-return.test.js' },

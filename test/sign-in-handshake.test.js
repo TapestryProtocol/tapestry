@@ -329,8 +329,9 @@ async function run() {
   let pass = 0, fail = 0;
   const failed = [];
   try {
-    owned = await startBuiltApp({ conf: [`export BRAINSTORM_OWNER_PUBKEY="${OWNER.pubkey}"`, `export BRAINSTORM_ADMIN_PUBKEYS="${ADMIN.pubkey}"`] });
-    unowned = await startBuiltApp({ conf: ['export BRAINSTORM_OWNER_PUBKEY=""', 'export BRAINSTORM_ADMIN_PUBKEYS=""'] });
+    // What any visitor is answered on a public brain; test/read-access-gate.test.js holds a private one's answers.
+    owned = await startBuiltApp({ readAccess: 'public', conf: [`export BRAINSTORM_OWNER_PUBKEY="${OWNER.pubkey}"`, `export BRAINSTORM_ADMIN_PUBKEYS="${ADMIN.pubkey}"`] });
+    unowned = await startBuiltApp({ readAccess: 'public', conf: ['export BRAINSTORM_OWNER_PUBKEY=""', 'export BRAINSTORM_ADMIN_PUBKEYS=""'] });
     for (const [name, fn] of tests) {
       try { await fn(); console.log(`  PASS  ${name}`); pass++; } catch (err) {
         console.log(`  FAIL  ${name}${NL}        ${err.message}`);

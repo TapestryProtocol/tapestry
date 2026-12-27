@@ -2,13 +2,14 @@
 /**
  * Who may read this brain (ADR security-auth-exposure/0012).
  *
- * A brain is `private` or `public`. This module is the only place that compares a mode or says who passes. A door asks
- * mayRead(req) and nothing else, so a change to the rule changes no door.
+ * A brain is `private` or `public`. This module is the only place that compares a mode, says who passes or lists what is
+ * open to everyone. A door asks mayRead(req) and nothing else, so a change to the rule changes no door.
  *
  *   getReadAccess()     { mode, source, leftPublicByUpgrade, leftPublicSince }
  *   isPublic()          whether the mode in force is `public`
  *   mayRead(req)        whether this caller may read the brain
  *   isMode(value)       whether a value names a mode
+ *   isAlwaysOpen(method, path)   whether a request is on the list of what a private brain answers everyone
  *   recordFirstStart()  bin/control-panel.js calls it once, before the app is built (Decision 7)
  *
  * The mode is found on every call, so a change holds from the next request. The first source that answers wins:
@@ -163,6 +164,39 @@ function mayRead(req) {
   }
 }
 
+// ── What is open to everyone ──────────────────────────────────────────────────────────────────────────────────────────
+
+const WHY_LENGTH = 20;
+
+/**
+ * The whole list. An entry names a `path`, matched exactly, or a `pattern` that holds the whole path, and says why the
+ * path is open. A GET entry covers HEAD. Case, a slash at the end and an escape all count: another spelling isn't open.
+ */
+const ALWAYS_OPEN = Object.freeze([
+  { method: 'GET', path: '/sign-in', why: 'the page where the owner signs in' },
+  { method: 'GET', pattern: /^\/assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/, why: "the web app's own code and styles, the same in every install" },
+  { method: 'GET', path: '/brainstorm.svg', why: "the sign-in page's icon" },
+  { method: 'GET', pattern: /^\/fonts\/(?:figtree-latin|figtree-latin-ext|ibm-plex-mono-500-latin|ibm-plex-mono-600-latin)\.woff2$/, why: "the web app's own fonts, the same in every install" },
+  { method: 'GET', path: '/api/auth/status', why: 'tells the page whether this browser is signed in, and answers about the caller only' },
+  { method: 'POST', path: '/api/auth/verify', why: "the first step of the owner's sign-in" },
+  { method: 'POST', path: '/api/auth/verify-user', why: "the first step of a person's sign-in" },
+  { method: 'POST', path: '/api/auth/login', why: "the signed step of the owner's sign-in" },
+  { method: 'POST', path: '/api/auth/login-user', why: "the signed step of a person's sign-in" },
+  { method: 'POST', path: '/api/auth/logout', why: "ends the caller's own session" },
+  { method: 'GET', path: '/api/ready', why: 'says only whether the instance is ready, for whoever waits on its start' },
+  { method: 'GET', path: '/robots.txt', why: 'tells crawlers to stay out' },
+].map((entry) => {
+  if (typeof entry.why !== 'string' || entry.why.length < WHY_LENGTH) {
+    throw new Error(`src/lib/readAccess.js: ${entry.method} ${entry.path || entry.pattern} needs a reason of ${WHY_LENGTH} characters or more`);
+  }
+  return Object.freeze(entry);
+}));
+
+function isAlwaysOpen(method, pathname) {
+  const asked = method === 'HEAD' ? 'GET' : method;
+  return ALWAYS_OPEN.some((entry) => entry.method === asked && (entry.pattern ? entry.pattern.test(pathname) : entry.path === pathname));
+}
+
 // ── The first start ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 const holdsAFile = (dir) => isThere(dir) && fs.readdirSync(dir, { withFileTypes: true }).some((entry) => !entry.isDirectory());
@@ -232,4 +266,4 @@ function recordFirstStart() {
   console.log(`Read access: ${mode} (${source}).${note}${hint}`);
 }
 
-module.exports = { getReadAccess, isPublic, mayRead, isMode, recordFirstStart };
+module.exports = { getReadAccess, isPublic, mayRead, isMode, ALWAYS_OPEN, isAlwaysOpen, recordFirstStart };

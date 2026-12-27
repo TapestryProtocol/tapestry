@@ -380,6 +380,8 @@ const ROUTE_ACCESS = Object.freeze({
   // Who may read this brain (ADR security-auth-exposure/0012): the owner and local callers, never an admin.
   'GET /api/read-access': OWNER_ONLY_READ,
   'PUT /api/read-access': OWNER_ONLY_ACTION,
+  // Answers about the caller only: whether it may read.
+  'GET /api/read-access/check': PUBLIC_READ,
   'POST /api/publish-signed-kind10040': allow('signed-in',
     "Publishing a validly signed kind 10040 (any author; the handler verifies the signature and relays it as signed, principle 2); legacy customer pages."),
   'GET /api/ranking-status': PUBLIC_READ,

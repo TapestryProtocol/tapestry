@@ -15,7 +15,9 @@ const WebSocket = require('ws');
 const { useWebSocketImplementation } = require('nostr-tools/pool');
 const { authMiddleware } = require('./middleware/auth');
 const { ownOrigin } = require('./middleware/ownOrigin');
+const { readAccessGate } = require('./middleware/readAccessGate');
 const { isOwnOrigin } = require('./lib/instance-access');
+const { isPublic } = require('./lib/readAccess');
 const { dataPath } = require('./lib/instance-paths');
 // Loaded before the API modules, which open WebSockets.
 require('websocket-polyfill');
@@ -103,6 +105,23 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
     // First, before anything can read a cookie: a request from another origin has no session.
     app.use(ownOrigin);
 
+    // The store is the caller's: bin/control-panel.js gives a Redis-backed one, so sessions survive Docker rebuilds.
+    const sessionOptions = {
+        store: sessionStore,
+        secret: getConfigFromFile('SESSION_SECRET', 'brainstorm-default-session-secret-please-change-in-production'),
+        resave: false,
+        saveUninitialized: false,
+        cookie: {
+            secure: useHTTPS,
+            maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+            sameSite: 'lax',
+        },
+    };
+
+    // Second, above everything that can answer: on a private brain only the owner, an admin and a local caller go on
+    // (ADR security-auth-exposure/0012 Decision 4).
+    app.use(readAccessGate(sessionOptions));
+
     // CORS: any origin may read what a visitor may, and only the instance's own may send credentials (ADR
     // security-auth-exposure/0011 Decision 4).
     app.use(cors((req, done) => {
@@ -188,7 +207,7 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
 
     app.get('/robots.txt', (req, res) => {
         res.set('Content-Type', 'text/plain; charset=utf-8');
-        res.send(buildRobotsTxt({ allowIndexing: process.env.ALLOW_INDEXING === 'true' }));
+        res.send(buildRobotsTxt({ allowIndexing: process.env.ALLOW_INDEXING === 'true', closed: !isPublic() }));
     });
 
     // Placement is load-bearing, identically to the two routes above: `.txt` is a
@@ -218,19 +237,8 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
         }
     });
 
-    // Session middleware. The store is the caller's: bin/control-panel.js gives a Redis-backed one, so sessions survive
-    // Docker rebuilds.
-    app.use(session({
-        store: sessionStore,
-        secret: getConfigFromFile('SESSION_SECRET', 'brainstorm-default-session-secret-please-change-in-production'),
-        resave: false,
-        saveUninitialized: false,
-        cookie: {
-            secure: useHTTPS,
-            maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
-            sameSite: 'lax',
-        },
-    }));
+    // Session middleware. It skips a request whose session the gate has read.
+    app.use(session(sessionOptions));
 
     // Legacy Brainstorm pages — served under /legacy/
     app.get('/legacy', (req, res) => {
