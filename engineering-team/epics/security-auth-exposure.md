@@ -49,6 +49,8 @@ The write surface signs events **as the instance's Tapestry Assistant** and can 
 
 31. `stories/security-auth-exposure/31-a-brain-is-private-by-default.md`: a brain is private unless its owner opens it, and one gate before every route asks who may read (ADR 0012). Book: `audits/private-by-default/`. **Done** (reviewed 2026-12-26 and 2026-12-27 over three rounds).
 
+33. `stories/security-auth-exposure/33-the-session-cookie-can-be-kept-to-https.md`: a named setting keeps the session cookie to HTTPS on an instance behind an HTTPS proxy (ADR 0014). Book: `audits/private-by-default/`. **Done** (reviewed 2026-12-27).
+
 *(Further stories drawn at Planning as the work proceeds.)*
 
 ## Key facts / guardrails
