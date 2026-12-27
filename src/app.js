@@ -16,6 +16,7 @@ const { useWebSocketImplementation } = require('nostr-tools/pool');
 const { authMiddleware } = require('./middleware/auth');
 const { ownOrigin } = require('./middleware/ownOrigin');
 const { readAccessGate } = require('./middleware/readAccessGate');
+const { SecureSessionStore } = require('./middleware/secureSessionStore');
 const { isOwnOrigin, secureCookieOn } = require('./lib/instance-access');
 const { isPublic } = require('./lib/readAccess');
 const { dataPath } = require('./lib/instance-paths');
@@ -91,14 +92,14 @@ function serveHtmlFile(filename, res) {
  * (ADR security-auth-exposure/0014 Decision 6).
  *
  * With TAPESTRY_SECURE_COOKIE=on the cookie is Secure, and the session's own `proxy` option reads X-Forwarded-Proto for
- * the one question of whether a request arrived over HTTPS. Express's `trust proxy` stays off, so req.ip is still the
+ * the one question of whether a request arrived over HTTPS. A stored session whose cookie is not Secure is then no session. Express's `trust proxy` stays off, so req.ip is still the
  * address of the socket's other end, which the local-caller rule needs.
  */
 function sessionOptionsFor({ sessionStore, useHTTPS }) {
     const keptToHttps = secureCookieOn();
     return {
         // The store is the caller's: bin/control-panel.js gives a Redis-backed one, so sessions survive Docker rebuilds.
-        store: sessionStore,
+        store: keptToHttps ? new SecureSessionStore(sessionStore) : sessionStore,
         secret: getConfigFromFile('SESSION_SECRET', 'brainstorm-default-session-secret-please-change-in-production'),
         resave: false,
         saveUninitialized: false,

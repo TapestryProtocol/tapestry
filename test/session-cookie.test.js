@@ -6,7 +6,8 @@
  * Stack-free. The real app (test/helpers/builtApp.js) in child processes, asked over HTTP with real sign-ins by keys
  * made for the test. X-Forwarded-Proto says how a request arrived, as a proxy in front would. This file is also run as a
  * child of its own, `node test/session-cookie.test.js <mode> <result.json>`, for what no answer shows: the options the
- * sessions are built from, and the address the app sees. A child opens no connection, and listens on 127.0.0.1 only.
+ * sessions are built from, the address the app sees, and what one session store's sessions are to an app started again
+ * with another value. A child opens no connection, and listens on 127.0.0.1 only.
  */
 
 const fs = require('fs');
@@ -51,7 +52,7 @@ function attributes(r) {
 }
 
 /** Run a program in a temp folder of its own, with the setting as given; → { status, output, result }. */
-function program(args, value) {
+function program(args, value, more = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'session-cookie-'));
   try {
     const data = path.join(dir, 'data');
@@ -64,7 +65,7 @@ function program(args, value) {
       BRAINSTORM_LOG_DIR: path.join(dir, 'logs'), TAPESTRY_SETTINGS_PATH: path.join(data, 'settings.json'),
       BRAINSTORM_SECURE_STORAGE_ENV: path.join(dir, 'none.env'), TA_PUBKEY: '22'.repeat(32), NEO4J_URI: 'bolt://127.0.0.1:1',
       NEO4J_PASSWORD: 'none', REDIS_HOST: '127.0.0.1', REDIS_PORT: '1', BRAINSTORM_READ_ACCESS: 'public',
-      ...(value === undefined ? {} : { [SETTING]: value }),
+      ...(value === undefined ? {} : { [SETTING]: value }), ...more,
     };
     const r = spawnSync(process.execPath, args(out, dir), { cwd: ROOT, env, encoding: 'utf8', timeout: 60000 });
     return { status: r.status, output: `${r.stdout}${r.stderr}`, result: fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : null };
@@ -74,8 +75,8 @@ function program(args, value) {
 }
 
 /** This file as a child, in a mode of its own; → what it reported. */
-function child(mode, value) {
-  const r = program((out) => [__filename, mode, out], value);
+function child(mode, value, more) {
+  const r = program((out) => [__filename, mode, out], value, more);
   assert(r.status === 0 && r.result, `the ${mode} child ends well; got exit ${r.status}: ${r.output.slice(-600)}`);
   return r.result;
 }
@@ -179,6 +180,35 @@ test('the setting does not change whose address the app sees', () => {
   }
 });
 
+// What a session is to an app started again: one child tells the whole story, and three tests read it.
+let told = null;
+const story = () => { told = told || child('restarts', undefined, { BRAINSTORM_READ_ACCESS: 'private' }); return told; };
+const SIGNED_IN = { status: 'the owner', check: 204, data: 200, cookie: null };
+const SIGNED_OUT = { status: null, check: 401, data: 401, cookie: null };
+
+test('with the setting on, a session made without it is signed out, and a new sign-in works', () => {
+  const { madeOff, turnedOn } = story();
+  assert(same(madeOff.asked, SIGNED_IN), `control: with the setting off, it is signed in; got ${show(madeOff.asked)}`);
+  assert(same(turnedOn.old, SIGNED_OUT), `turned on: signed out for the app and for the gate, with no cookie set; got ${show(turnedOn.old)}`);
+  assert(turnedOn.local === 200, `a local caller that sends the old cookie still reads; got ${turnedOn.local}`);
+  // The browser still sends the old cookie with both steps of the new sign-in.
+  assert(turnedOn.signIn.check === 200 && turnedOn.signIn.login === 200 && turnedOn.signIn.secure, `the new sign-in works, and each of its cookies is Secure; got ${show(turnedOn.signIn)}`);
+  assert(same(turnedOn.new, SIGNED_IN), `and holds; got ${show(turnedOn.new)}`);
+  assert(same(turnedOn.oldAfter, SIGNED_OUT), `the old cookie stays signed out; got ${show(turnedOn.oldAfter)}`);
+});
+
+test('a session made with the setting on stays signed in', () => {
+  const { startedAgain, turnedOff } = story();
+  assert(same(startedAgain.new, SIGNED_IN), `after another start; got ${show(startedAgain.new)}`);
+  assert(startedAgain.loggedOut.status === 200 && same(startedAgain.after, SIGNED_OUT), `until it is ended; got ${show(startedAgain)}`);
+  assert(same(turnedOff.madeOn, SIGNED_IN), `and with the setting off again; got ${show(turnedOff.madeOn)}`);
+});
+
+test('with the setting off, nothing changes for an existing session', () => {
+  const { stayedOff } = story();
+  for (const [value, asked] of Object.entries(stayedOff)) assert(same(asked, SIGNED_IN), `${value}, after another start: signed in, and no cookie set; got ${show(asked)}`);
+});
+
 // Loaded before bin/control-panel.js: the start ends with exit 7 where it would load the app, so nothing listens.
 const STOP_AT_THE_APP = [
   "const Module = require('module');",
@@ -218,7 +248,7 @@ test('the app\'s session and the gate\'s are built from one set of options', () 
     }
   }
   const { plain, tls } = child('options', 'on');
-  for (const o of [...plain.options, ...tls.options]) assert(same(o, optionsWith(true, { proxy: true })), `on, with USE_HTTPS=true or without: Secure, and the session alone reads the proxy's header; got ${show(o)}`);
+  for (const o of [...plain.options, ...tls.options]) assert(same(o, optionsWith(true, { proxy: true, store: 'a store around the store given' })), `on, with USE_HTTPS=true or without: Secure, the session alone reads the proxy's header, and the store given is asked through another; got ${show(o)}`);
 });
 
 // ── The child's side ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -239,7 +269,7 @@ async function options() {
     await buildApp({ ...parts, sessionStore: store, beforeRegister: () => { throw ended; } }).catch((err) => { if (err !== ended) throw err; });
     out[what] = {
       oneObject: given.every((o) => o === given[0]),
-      options: given.map((o) => ({ ...o, store: o.store === store ? 'the store given' : 'another store' })),
+      options: given.map((o) => ({ ...o, store: o.store === store ? 'the store given' : o.store.store === store ? 'a store around the store given' : 'another store' })),
     };
   }
   return out;
@@ -279,6 +309,65 @@ function askAddress(headers) {
   });
 }
 
+/** The owner's sessions in one store, asked of an app that is started again and again with the setting as given. */
+async function restarts() {
+  const session = require('express-session');
+  const owner = makePerson();
+  fs.appendFileSync(process.env.BRAINSTORM_CONF_PATH, `export BRAINSTORM_OWNER_PUBKEY="${owner.pubkey}"${NL}`);
+  require(path.join(ROOT, 'src/utils/assistantKeys')).getOwnerAssistantKeys = async () => ({ privkey: '11'.repeat(32), pubkey: '22'.repeat(32) });
+  require(path.join(ROOT, 'src/api/strfry/routerConfig')).initRouter = async () => {};
+  const { buildApp } = require(path.join(ROOT, 'src/app.js'));
+  const sessionStore = new session.MemoryStore();
+  let server = null;
+  const start = async (value) => {
+    if (server) server.close();
+    if (value === undefined) delete process.env[SETTING]; else process.env[SETTING] = value;
+    const app = await buildApp({ sessionStore, afterRegister: (a) => a.all(ECHO_API, (req, res) => res.json({})) });
+    server = http.createServer(app);
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    ownPort = server.address().port;
+  };
+  const send = (method, p, cookie, body, headers = { 'X-Forwarded-For': '203.0.113.9', ...HTTPS }) => new Promise((resolve, reject) => {
+    const sent = body === undefined ? undefined : JSON.stringify(body);
+    const all = { ...headers, ...(cookie ? { Cookie: cookie } : {}), ...(sent ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(sent) } : {}), Connection: 'close' };
+    http.request({ host: '127.0.0.1', port: ownPort, method, path: p, headers: all }, (res) => {
+      let text = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => { text += c; });
+      res.on('end', () => resolve({ status: res.statusCode, text, set: (res.headers['set-cookie'] || [null])[0] }));
+    }).on('error', reject).end(sent);
+  });
+  const signIn = async (old) => {
+    const check = await send('POST', '/api/auth/verify-user', old, { pubkey: owner.pubkey });
+    const pending = check.set ? check.set.split(';')[0] : old;
+    const login = await send('POST', '/api/auth/login-user', pending, { event: signChallenge(owner, JSON.parse(check.text).challenge) });
+    return { cookie: login.set.split(';')[0], check: check.status, login: login.status, secure: [check, login].every((r) => /; Secure(;|$)/.test(r.set || '')) };
+  };
+  // The app's own session answers the first; the gate's judges the other two.
+  const asked = async (cookie) => {
+    const [status, check, data] = [await send('GET', '/api/auth/status', cookie), await send('GET', '/api/read-access/check', cookie), await send('GET', ECHO_API, cookie)];
+    const { pubkey } = JSON.parse(status.text);
+    return { status: pubkey === owner.pubkey ? 'the owner' : pubkey, check: check.status, data: data.status, cookie: status.set || check.set || data.set };
+  };
+
+  await start(undefined);
+  const old = (await signIn(null)).cookie;
+  const out = { madeOff: { asked: await asked(old) }, stayedOff: {} };
+  for (const value of [undefined, '', 'off']) {
+    await start(value);
+    out.stayedOff[String(value)] = await asked(old);
+  }
+  await start('on');
+  out.turnedOn = { old: await asked(old), local: (await send('GET', ECHO_API, old, undefined, {})).status };
+  const { cookie: made, ...how } = await signIn(old);
+  Object.assign(out.turnedOn, { signIn: how, new: await asked(made), oldAfter: await asked(old) });
+  await start('off');
+  out.turnedOff = { madeOn: await asked(made) };
+  await start('on');
+  out.startedAgain = { new: await asked(made), loggedOut: { status: (await send('POST', '/api/auth/logout', made)).status }, after: await asked(made) };
+  return out;
+}
+
 async function runChild(mode, out) {
   const net = require('net');
   const Module = require('module');
@@ -296,7 +385,7 @@ async function runChild(mode, out) {
     process.nextTick(() => this.destroy(Object.assign(new Error('refused by the test'), { code: 'ECONNREFUSED' })));
     return this;
   };
-  const result = await { options, address }[mode]();
+  const result = await { options, address, restarts }[mode]();
   fs.writeFileSync(out, JSON.stringify(result));
   process.exit(0);
 }
