@@ -18,9 +18,10 @@
  *   unreadable    the settings file is there and can't be read, or doesn't hold an object   → private
  *   owner         closedByOwner in the first-start record, which a save of `private` sets → private
  *   owner         readAccess.mode in the settings file, saved by PUT /api/read-access
+ *   first-start   read-access.json in the data folder is there, and it can't be read or names no mode → private
  *   environment   BRAINSTORM_READ_ACCESS, not empty
  *   conf          the same name in brainstorm.conf, not empty; a conf that is there and can't be read → private
- *   first-start   read-access.json in the data folder, which the first start writes; one that can't be read → private
+ *   first-start   the mode in read-access.json, which the first start writes
  *   default       none of these                                                             → private
  *
  * In every source only the exact word `public` opens the brain. An empty value counts as not set in the environment and
@@ -126,6 +127,9 @@ function firstStartRecord() {
 /** Whether the record says that the owner closed the brain. Any value but `false` does. */
 const isClosedByOwner = (record) => !!record && record.closedByOwner !== undefined && record.closedByOwner !== false;
 
+/** Whether the record is there and names no mode, as one that can't be read. */
+const isDamaged = (record) => record !== null && !isMode(record.mode);
+
 /** The value set in the environment or the conf, as { value, source }, or null. Throws as confValue() does. */
 function configuredValue() {
   if (process.env[SETTING]) return { value: process.env[SETTING], source: 'environment' };
@@ -144,6 +148,7 @@ function modeInForce() {
   const record = firstStartRecord();
   if (isClosedByOwner(record)) return { mode: PRIVATE, source: 'owner' };
   if (choice !== null) return { mode: choice, source: 'owner' };
+  if (isDamaged(record)) return { mode: PRIVATE, source: 'first-start' };
   let configured;
   try {
     configured = configuredValue();
@@ -324,7 +329,7 @@ function decideFirstStart() {
 function recordFirstStart() {
   const note = decideFirstStart();
   const { mode, source } = getReadAccess();
-  const unset = source === 'first-start' || source === 'default';
+  const unset = source === 'default' || (source === 'first-start' && !isDamaged(firstStartRecord()));
   const hint = mode === PRIVATE && unset ? ` ${SETTING}=${PUBLIC} opens it.` : '';
   console.log(`Read access: ${mode} (${source}).${note}${hint}`);
 }

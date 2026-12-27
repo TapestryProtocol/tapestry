@@ -77,9 +77,10 @@ The first of these that is set decides:
 
 1. the owner's `private`, which is kept in `read-access.json` in the data folder as well as in `settings.json`
 2. the owner's saved choice (`readAccess.mode` in `settings.json`)
-3. `BRAINSTORM_READ_ACCESS` in the environment
-4. the same name in `/etc/brainstorm.conf`
-5. what this instance recorded in `read-access.json` at its first start
+3. a `read-access.json` that is there but can't be read or names no mode, which means `private`
+4. `BRAINSTORM_READ_ACCESS` in the environment
+5. the same name in `/etc/brainstorm.conf`
+6. what this instance recorded in `read-access.json` at its first start
 
 A brain its owner closed stays closed until the owner opens it. That holds when `settings.json` is lost or replaced, and when the environment says `public`.
 
@@ -109,7 +110,7 @@ docker exec tapestry curl -s localhost:7778/api/read-access
 # nothing set, new instance -> {"success":true,"mode":"private","source":"first-start","leftPublicByUpgrade":false,"leftPublicSince":null}
 ```
 
-`source` says what decided it: `owner`, `environment`, `conf`, `first-start`, `default`, or `unreadable` (a `settings.json` that can't be read).
+`source` says what decided it: `owner`, `environment`, `conf`, `first-start`, `default`, or `unreadable` (a `settings.json` that can't be read). `first-start` also stands for a damaged `read-access.json`. The owner's saved `public` still opens an instance with one.
 
 **Upgrading an instance that already holds data** leaves it public if nothing above is set, until its owner chooses. `leftPublicByUpgrade` is then `true`, and `leftPublicSince` gives the date. A new instance starts private.
 

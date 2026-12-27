@@ -5103,7 +5103,8 @@ paths:
         The owner and direct-local callers only; an admin gets 403 (src/middleware/routeAccess.js, owner-only). A brain
         is private or public. The first source that answers wins (ADR security-auth-exposure/0012 Decision 2): a settings
         file that can't be read means private; then the first-start record when it says that the owner closed the brain
-        (source owner); then the owner's saved choice; then BRAINSTORM_READ_ACCESS in the environment, then in
+        (source owner); then the owner's saved choice; then a first-start record that is there and can't be read or
+        names no mode, which means private (source first-start); then BRAINSTORM_READ_ACCESS in the environment, then in
         brainstorm.conf; then what the first start recorded; otherwise private. Only the exact word public opens it, and
         an empty value counts as not set.
       responses:

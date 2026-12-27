@@ -184,6 +184,33 @@ test('a conf value opens only when it is exactly public once its quotes are off'
   }
 }));
 
+const DAMAGED = ['', '{', 'null', '[]', '{}', show({ mode: 'Public' }), show({ leftPublicByUpgrade: true })];
+
+test("a record that can't be read closes the brain whatever the environment says", () => install((at) => {
+  const env = { [SETTING]: 'public', [LEFT]: '2027-05-06T07:08:09Z' };
+  at.put(at.conf, confLine('public'));
+  is(at.read(env), 'public', 'environment', 'control: with no record');
+  for (const text of DAMAGED) {
+    at.put(at.record, text);
+    const [lines, now] = at.start(env);
+    is(now, 'private', 'first-start', `the record ${show(text)}`);
+    is(at.read(), 'private', 'first-start', `the record ${show(text)}, and the conf says public`);
+    assert(show(lines) === show(['Read access: private (first-start).']), `one line, which doesn't say that the setting opens it; got ${show(lines)}`);
+    assert(fs.readFileSync(at.record, 'utf8') === text, 'the record is left as it is');
+  }
+  fs.rmSync(at.record);
+  fs.mkdirSync(at.record);
+  is(at.read(env), 'private', 'first-start', 'a folder where the record belongs');
+}));
+
+test("and the owner's saved public still opens it", () => install((at) => {
+  at.put(at.settings, saved('public'));
+  for (const text of DAMAGED) {
+    at.put(at.record, text);
+    is(at.read(), 'public', 'owner', `the record ${show(text)}`);
+  }
+}));
+
 test('a change holds from the next request', () => install((at) => {
   const read = { do: 'read' };
   const steps = [
@@ -734,10 +761,11 @@ test("a save of private that can't write the record saves nothing", () => instal
   const owner = await as(OWNER);
   fs.mkdirSync(at.record); // a folder where the record belongs takes no file
   const r = await put(owner, { mode: 'private' });
-  assert(r.status === 500 && r.json.success === false && r.json.code === 'not-saved' && r.json.mode === 'public' && r.json.source === 'environment', `500, with the mode in force; got ${said(r)}`);
+  assert(r.status === 500 && r.json.success === false && r.json.code === 'not-saved' && r.json.mode === 'private' && r.json.source === 'first-start', `500, with the mode in force; got ${said(r)}`);
   assert(!fs.existsSync(at.settings), 'the settings file is not written');
-  answers(await get(owner), 'public', 'environment', 'nothing changed');
+  answers(await get(owner), 'private', 'first-start', 'nothing changed');
   fs.rmdirSync(at.record);
+  answers(await get(owner), 'public', 'environment', 'control: without the folder the environment decides');
   answers(await put(owner, { mode: 'private' }), 'private', 'owner', 'control: once the record can be written');
 })));
 
