@@ -3,6 +3,9 @@
 **Status:** Accepted
 **Date:** 2026-12-02
 **Story:** `engineering-team/stories/brains-launcher/2-keep-the-publish-setting.md`
+**Superseded in part by:** ADR `brains-launcher/0003` (2026-12-26, proposed): the Decision (Option A) and the consequence
+that a hand edit to `.env` survives a roll. The launch-form box, the local-only default, the raw-string rule and the rule
+that only the JSON value `true` turns outside publishing on all stand.
 
 ## Context
 
