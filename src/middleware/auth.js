@@ -8,7 +8,7 @@ const fs = require('fs');
 const { getConfigFromFile, getAdminPubkeys } = require('../utils/config');
 const CustomerManager = require('../utils/customerManager');
 const { resolveRouteAccess, matchesRoute } = require('./routeAccess');
-const { isDirectLocal, isOwnOrigin } = require('../lib/instance-access');
+const { isDirectLocal, isOwnOrigin, secureCookieOn, arrivedOverHttps } = require('../lib/instance-access');
 const { answerFailure } = require('../lib/answer-failure');
 
 // ── Signed-challenge verification (ADR security-auth-exposure/0003) ──
@@ -63,6 +63,8 @@ function finalizeAuthenticatedSession(req, pubkey) {
 // A key as the handshake takes it. Case is left to the signature check.
 const PUBKEY_FORM = /^[0-9a-fA-F]{64}$/;
 
+const HTTPS_REQUIRED = Object.freeze({ success: false, code: 'https-required', error: 'This instance keeps its session only over HTTPS.' });
+
 /**
  * The first step of both sign-ins: give the key a challenge to sign. The answer is the same for every key of the right
  * form, whoever it belongs to and whether or not an owner is set (ADR security-auth-exposure/0011 Decision 1), so this
@@ -70,9 +72,14 @@ const PUBKEY_FORM = /^[0-9a-fA-F]{64}$/;
  *
  * A request from another origin has no session (Decision 2), so its claim is not kept: the answer starts no session and
  * sets no cookie.
+ *
+ * With the session cookie kept to HTTPS, a request that did not arrive over HTTPS can't be given one. It is told so
+ * before its key is looked at, and nothing is kept (ADR security-auth-exposure/0014 Decision 5).
  */
 function startSignIn(req, res) {
     try {
+        if (secureCookieOn() && !arrivedOverHttps(req)) return res.status(400).json(HTTPS_REQUIRED);
+
         const { pubkey } = req.body;
 
         if (!pubkey) {
