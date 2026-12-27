@@ -63,6 +63,6 @@ None for the owner. For the Architect, not blocking approval:
 - Whether a field marked on the node's concept (`graph mark-field`) keeps its copy on the promoted node.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/graph-operations-first-slice/0135-promote-an-element-in-place.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
