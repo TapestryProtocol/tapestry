@@ -532,6 +532,32 @@ test('the control and the notice stop listening when they leave the page', async
   }, { stubs });
 });
 
+test('the choice in force stands out when the control is disabled, and the question wears the classes of the app', () => brain({ mode: 'private' }, async (at) => {
+  const css = ['ui/src/styles.css', 'ui/src/pages/settings/ReadAccessSwitch.css'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join(NL);
+  const classes = (n) => (n.props.className || '').split(' ').filter(Boolean);
+  const styled = (n) => {
+    const bare = classes(n).filter((c) => !new RegExp(`\\.${c}(?![\\w-])[^{}]*\\{`).test(css));
+    assert(classes(n).length > 0 && bare.length === 0, `every class has a rule in the stylesheets; got ${show(classes(n))}, without one ${show(bare)}`);
+  };
+  const looks = (control, want, what) => {
+    const labels = all(control(), (n) => n.type === 'label');
+    labels.forEach(styled);
+    assert(labels.every((l) => classes(l).includes('radio-label')), `${what}: both choices are the app's radio labels`);
+    const got = labels.map((l) => classes(l).filter((c) => c.startsWith('is-')).join(' '));
+    assert(show(got) === show(want), `${what}: private, public look ${show(want)}; got ${show(got)}`);
+  };
+  await page(at, ADMIN, async ({ control }) => looks(control, ['is-in-force', 'is-dimmed'], 'an admin'));
+  await page(at, OWNER, async ({ control }) => looks(control, ['is-dimmed', 'is-dimmed'], 'a state that is not known'), { onGet: reply(500, { success: false, error: 'no' }) });
+  await page(at, OWNER, async ({ control, choose, button }) => {
+    looks(control, ['is-in-force', ''], 'the owner');
+    await choose('public');
+    const [yes, no] = [button(COPY.confirmPublicYes), button(COPY.confirmPublicNo)];
+    assert(show([classes(yes), classes(no)]) === show([['btn'], ['btn', 'btn-primary']]), `the answer that changes nothing is the primary one; got ${show([classes(yes), classes(no)])}`);
+    const row = all(control(), (n) => n.children && n.children.includes(yes) && n.children.includes(no))[0];
+    [yes, no, row].forEach(styled);
+  });
+}));
+
 // ── The notice of an upgrade ──────────────────────────────────────────────────────────────────────────────────────────
 
 test('the notice follows a save of either value, and the control follows a save in the notice', () => brain({ mode: 'public', marked: true }, async (at) => {

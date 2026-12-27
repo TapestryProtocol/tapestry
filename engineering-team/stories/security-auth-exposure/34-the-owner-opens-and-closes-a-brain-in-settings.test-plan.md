@@ -25,6 +25,7 @@ Every Node test below is in `test/read-access-switch.test.js` unless the table n
 | AC-4 | the route table: the owner and admins read it, and the owner alone saves | unit |
 | AC-4 | the real app: who reads and who saves, on a private brain and on a public one | integration |
 | AC-4 | an admin sees the state, disabled, and can send nothing | integration |
+| AC-3, AC-4 | the choice in force stands out when the control is disabled, and the question wears the classes of the app | integration |
 | AC-4 | an answer to an open question sends nothing once the person is no longer the owner | unit |
 | AC-4 | an admin, a stranger and the general settings routes can't change it (`test/read-access-policy.test.js`, changed: an admin's read is now answered) | integration |
 | AC-4 | W4 | browser |
@@ -69,4 +70,4 @@ npm test
 
 ## Verification
 
-The browser tests have been loaded and listed. They have not been run yet.
+The browser tests have passed in Chromium against the built UI. The checks of the look in W2 and W4 came after that run.

@@ -135,6 +135,11 @@ test.describe('Who can read this brain (security-auth-exposure #34)', () => {
     await expect(answer(page, CONFIRM_PUBLIC, 'Keep it private'), 'the answer that changes nothing has the focus').toBeFocused();
     await expect(choice(page, PRIVATE), 'it still shows the server\'s state').toBeChecked();
     expect(state.puts).toEqual([]);
+    const [yes, no] = [answer(page, CONFIRM_PUBLIC, 'Open it'), answer(page, CONFIRM_PUBLIC, 'Keep it private')];
+    await expect(yes).toHaveClass('btn');
+    await expect(no).toHaveClass('btn btn-primary');
+    const [left, right] = [await yes.boundingBox(), await no.boundingBox()];
+    expect(right.x - (left.x + left.width), 'the two answers stand apart').toBeGreaterThanOrEqual(4);
 
     await answer(page, CONFIRM_PUBLIC, 'Open it').click();
     await expect(choice(page, PUBLIC)).toBeChecked();
@@ -172,6 +177,14 @@ test.describe('Who can read this brain (security-auth-exposure #34)', () => {
     await expect(choice(page, PUBLIC)).toBeChecked();
     await expect(choice(page, PUBLIC)).toBeDisabled();
     await expect(choice(page, PRIVATE)).toBeDisabled();
+    const look = (name) => group(page).locator('label', { hasText: name }).evaluate((el) => {
+      const [label, radio] = [getComputedStyle(el), getComputedStyle(el.querySelector('input'))];
+      return { color: label.color, weight: label.fontWeight, radio: radio.opacity };
+    });
+    const [inForce, other] = [await look(PUBLIC), await look(PRIVATE)];
+    expect(inForce.color, 'the label of the other choice is dimmed').not.toBe(other.color);
+    expect(Number(inForce.weight)).toBeGreaterThan(Number(other.weight));
+    expect(Number(inForce.radio), 'and so is its radio button').toBeGreaterThan(Number(other.radio));
     // Open sign-up says the same words, so the control's own are the first.
     await expect(page.getByText(OWNER_ONLY, { exact: true }).first()).toBeVisible();
     await expect(page.getByText(STARTING, { exact: true }), 'it speaks to the owner').toHaveCount(0);

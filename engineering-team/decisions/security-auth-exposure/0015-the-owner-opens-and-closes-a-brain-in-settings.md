@@ -24,6 +24,7 @@ No concepts, event kinds or firmware are touched.
    choice shown is the one in the server's last answer. When the state can't be read, on opening the page or after a save,
    neither choice is shown, both are disabled, and an open question closes. The control reads again when the tab
    is opened again, or after a save in the notice.
+   While both are disabled, the choice in force keeps its full colour and the other is dimmed.
 
 3. **It asks once before each change, in place.** The two answers have words of their own. The app's `ConfirmDialog` has
    fixed button words and takes no focus, so the question is part of the component, as it is for the publish switch. The

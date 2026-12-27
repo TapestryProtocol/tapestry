@@ -1,0 +1,28 @@
+/* Who can read this brain (security-auth-exposure #34). The radio button is drawn here, because a browser greys out the
+   dot of a disabled one, and an admin has to see which choice is in force. It has a file of its own
+   because styles.css takes no new unscoped rule (ADR publish-switch/0001). */
+.settings-read-access-choice { color: var(--bsp-ink, var(--text)); }
+.settings-read-access-choice.is-in-force { font-weight: 500; }
+.settings-read-access-choice.is-dimmed { color: var(--bsp-muted, var(--text-muted)); }
+.settings-read-access-choice:has(input:disabled) { cursor: not-allowed; }
+.settings-read-access-choice input[type="radio"] {
+  appearance: none;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  padding: 2px;
+  border: 2px solid var(--bsp-muted, var(--text-muted));
+  border-radius: 50%;
+  cursor: inherit;
+}
+.settings-read-access-choice input[type="radio"]:checked {
+  border-color: var(--bsp-accent, var(--accent));
+  background: var(--bsp-accent, var(--accent)) content-box;
+}
+.settings-read-access-choice.is-dimmed input[type="radio"] { opacity: var(--bsp-opacity-dim, 0.5); }
+.settings-read-access-choice input[type="radio"]:focus-visible { outline: 2px solid var(--bsp-accent, var(--accent)); outline-offset: 2px; }
+/* A forced palette drops backgrounds, and the dot is one. */
+@media (forced-colors: active) {
+  .settings-read-access-choice input[type="radio"] { appearance: auto; }
+}
+.settings-read-access-answers { display: flex; flex-wrap: wrap; gap: 0.5rem; }

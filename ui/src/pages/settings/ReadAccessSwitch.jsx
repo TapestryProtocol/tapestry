@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { onReadAccessSaved, sayReadAccessSaved } from '../../utils/readAccessSaved';
+import './ReadAccessSwitch.css';
 
 /**
  * Who can read this brain, at the top of Settings → Accounts (security-auth-exposure #34, ADR
@@ -131,6 +132,13 @@ export default function ReadAccessSwitch() {
     setBusy(false);
   }
 
+  const disabled = !isOwner || busy || !access;
+  /** The choice in force stands out also when both are disabled, since an admin only sees them so. */
+  const look = (mode) => {
+    if (access?.mode === mode) return ' is-in-force';
+    return disabled ? ' is-dimmed' : '';
+  };
+
   // The starting line speaks to the owner. With an unreadable settings file it wouldn't be true: the brain can't be opened.
   const starts = isOwner && access && access.source !== 'owner' && access.source !== 'unreadable';
 
@@ -139,7 +147,7 @@ export default function ReadAccessSwitch() {
       <div role="radiogroup" aria-labelledby={`${id}-label`}>
         <div id={`${id}-label`} style={{ marginBottom: '0.5rem' }}>{COPY.label}</div>
         {MODES.map((mode) => (
-          <label key={mode} style={{ display: 'block' }}>
+          <label key={mode} className={`radio-label settings-read-access-choice${look(mode)}`}>
             <input
               type="radio"
               name={`${id}-mode`}
@@ -147,9 +155,9 @@ export default function ReadAccessSwitch() {
               ref={access?.mode === mode ? chosen : undefined}
               checked={access?.mode === mode}
               onChange={() => choose(mode)}
-              disabled={!isOwner || busy || !access}
+              disabled={disabled}
             />
-            {' '}{COPY[mode]}
+            <span>{COPY[mode]}</span>
           </label>
         ))}
       </div>
@@ -165,10 +173,11 @@ export default function ReadAccessSwitch() {
           onKeyDown={(e) => { if (e.key === 'Escape') keep(); }}
         >
           <p id={`${id}-question`} style={{ margin: '0 0 0.5rem' }}>{ASK[pending].words}</p>
-          <button type="button" className="settings-action-btn" onClick={save} disabled={busy}>{ASK[pending].yes}</button>
-          {' '}
-          {/* The answer that changes nothing has the focus. */}
-          <button type="button" className="settings-action-btn" onClick={keep} disabled={busy} autoFocus>{ASK[pending].no}</button>
+          <div className="settings-read-access-answers">
+            <button type="button" className="btn" onClick={save} disabled={busy}>{ASK[pending].yes}</button>
+            {/* The answer that changes nothing has the focus. */}
+            <button type="button" className="btn btn-primary" onClick={keep} disabled={busy} autoFocus>{ASK[pending].no}</button>
+          </div>
         </div>
       )}
       {error && <p className="settings-hint" role="status" style={{ margin: '0.5rem 0 0' }}>{COPY.failedPrefix}{error}</p>}
