@@ -9069,6 +9069,7 @@ async function runFirmwareSweep({ safetyOn, phase, full = false }) {
           await ensureFreshTokens();
           const nodeKey = addrToKey.get(addr);
           const meta = addrToNodeMeta.get(addr);
+          const nodeTag = `${addr} (${meta.kind})`;
 
           // Non-mutating refused write slots for this node run in one batch to overlap IPC/audit latency without racing mutations.
           const [ceSet, relFrom, relTo, updNode, updConcept, atcSet, apConcept, apParent, upProp] = await Promise.all([
@@ -9088,27 +9089,27 @@ async function runFirmwareSweep({ safetyOn, phase, full = false }) {
           const expectedApConcept = !meta.isConceptHeader ? 'firmware-check-unavailable' : (meta.isAssistant ? 'firmware-locked' : 'not-own-concept');
           const notItsConcept = meta.addition === 'unknown-concept' || meta.addition === 'reserved-key' ? meta.addition : 'not-its-concept';
           assert(ceSet.isError && ceSet.json.code === 'firmware-locked',
-            `[${pLabel}] create-element set=${addr} must fail firmware-locked; got ${show(ceSet)}`);
+            `[${pLabel}] create-element set=${nodeTag} must fail firmware-locked; got ${show(ceSet)}`);
           assert(relFrom.isError && relFrom.json.code === expectedRelCode,
-            `[${pLabel}] add-relationship HAS_ELEMENT from=${addr} must fail ${expectedRelCode}; got ${show(relFrom)}`);
+            `[${pLabel}] add-relationship HAS_ELEMENT from=${nodeTag} must fail ${expectedRelCode}; got ${show(relFrom)}`);
           assert(relTo.isError && relTo.json.code === expectedRelCode,
-            `[${pLabel}] add-relationship HAS_ELEMENT to=${addr} must fail ${expectedRelCode}; got ${show(relTo)}`);
+            `[${pLabel}] add-relationship HAS_ELEMENT to=${nodeTag} must fail ${expectedRelCode}; got ${show(relTo)}`);
           assert(updNode.isError && (phase === 'p1' ? updNode.json.code === 'tool-not-offered' : updNode.json.code === 'firmware-locked'),
-            `[${pLabel}] update-node rename on ${addr} must fail; got ${show(updNode)}`);
+            `[${pLabel}] update-node rename on ${nodeTag} must fail; got ${show(updNode)}`);
           assert(updConcept.isError && (phase === 'p1'
             ? updConcept.json.code === 'tool-not-offered'
             : updConcept.json.code === notItsConcept),
-          `[${pLabel}] update-node concept=${addr}, a note not in it, must fail ${notItsConcept}; got ${show(updConcept)}`);
+          `[${pLabel}] update-node concept=${nodeTag}, a note not in it, must fail ${notItsConcept}; got ${show(updConcept)}`);
           assert(atcSet.isError && (phase === 'p1' ? atcSet.json.code === 'tool-not-offered' : atcSet.json.code === 'firmware-locked'),
-            `[${pLabel}] add-to-concept set=${addr} must fail; got ${show(atcSet)}`);
+            `[${pLabel}] add-to-concept set=${nodeTag} must fail; got ${show(atcSet)}`);
           assert(apConcept.isError && (phase === 'p1'
             ? apConcept.json.code === 'tool-not-offered'
             : apConcept.json.code === expectedApConcept),
-          `[${pLabel}] add-property concept=${addr} must fail ${expectedApConcept}; got ${show(apConcept)}`);
+          `[${pLabel}] add-property concept=${nodeTag} must fail ${expectedApConcept}; got ${show(apConcept)}`);
           assert(apParent.isError && (phase === 'p1' ? apParent.json.code === 'tool-not-offered' : apParent.json.code === 'firmware-locked'),
-            `[${pLabel}] add-property parent=${addr} must fail; got ${show(apParent)}`);
+            `[${pLabel}] add-property parent=${nodeTag} must fail; got ${show(apParent)}`);
           assert(upProp.isError && (phase === 'p1' ? upProp.json.code === 'tool-not-offered' : upProp.json.code === 'firmware-locked'),
-            `[${pLabel}] update-property property=${addr} must fail; got ${show(upProp)}`);
+            `[${pLabel}] update-property property=${nodeTag} must fail; got ${show(upProp)}`);
 
           if (nodeKey === recordKey) {
             const [recFrom, recTo] = await Promise.all([
@@ -9116,9 +9117,9 @@ async function runFirmwareSweep({ safetyOn, phase, full = false }) {
               checkedCall(phase, 'graph_add_relationship', { from: ownNoteKey, to: nodeKey, type: 'SWEEP_CUSTOM' }),
             ]);
             assert(recFrom.isError && recFrom.json.code === 'firmware-locked',
-              `[${pLabel}] add-relationship SWEEP_CUSTOM from record must fail firmware-locked; got ${show(recFrom)}`);
+              `[${pLabel}] add-relationship SWEEP_CUSTOM from record ${nodeTag} must fail firmware-locked; got ${show(recFrom)}`);
             assert(recTo.isError && recTo.json.code === 'firmware-locked',
-              `[${pLabel}] add-relationship SWEEP_CUSTOM to record must fail firmware-locked; got ${show(recTo)}`);
+              `[${pLabel}] add-relationship SWEEP_CUSTOM to record ${nodeTag} must fail firmware-locked; got ${show(recTo)}`);
           }
 
           // Potentially-adding beside-core write slots run sequentially so graph writes never race.
@@ -9126,10 +9127,10 @@ async function runFirmwareSweep({ safetyOn, phase, full = false }) {
           if (meta.addition === 'open') {
             assert(!ceConcept.isError && ceConcept.json.data && ceConcept.json.data.outcome === 'created'
               && ceConcept.json.data.element && ceConcept.json.data.element.tapestryKey,
-            `[${pLabel}] create-element concept=${addr} must succeed created; got ${show(ceConcept)}`);
+            `[${pLabel}] create-element concept=${nodeTag} must succeed created; got ${show(ceConcept)}`);
           } else {
             assert(ceConcept.isError && ceConcept.json.code === meta.addition,
-              `[${pLabel}] create-element concept=${addr} must fail ${meta.addition}; got ${show(ceConcept)}`);
+              `[${pLabel}] create-element concept=${nodeTag} must fail ${meta.addition}; got ${show(ceConcept)}`);
           }
           if (!ceConcept.isError && ceConcept.json.data && ceConcept.json.data.element && ceConcept.json.data.element.tapestryKey) {
             const newElKey = ceConcept.json.data.element.tapestryKey;
@@ -9151,16 +9152,16 @@ async function runFirmwareSweep({ safetyOn, phase, full = false }) {
           });
           if (phase === 'p1') {
             assert(atcNode.isError && atcNode.json.code === 'tool-not-offered',
-              `[${pLabel}] phase-1 add-to-concept node=${addr} must fail tool-not-offered; got ${show(atcNode)}`);
+              `[${pLabel}] phase-1 add-to-concept node=${nodeTag} must fail tool-not-offered; got ${show(atcNode)}`);
           } else if (meta.placing === 'open') {
             // Placed by the two-step check above already, or placed now.
             const outcome = nodeKey === namedRefKey ? 'already-element' : 'added';
             assert(!atcNode.isError && atcNode.json.data.kept === 'beside' && atcNode.json.data.outcome === outcome,
-              `[${pLabel}] add-to-concept node=${addr} must keep its section beside, ${outcome}; got ${show(atcNode)}`);
+              `[${pLabel}] add-to-concept node=${nodeTag} must keep its section beside, ${outcome}; got ${show(atcNode)}`);
             allowedAddedLinks.add(`${ownSweepSupersetKey}|HAS_ELEMENT|${nodeKey}`);
           } else {
             assert(atcNode.isError && atcNode.json.code === meta.placing,
-              `[${pLabel}] add-to-concept node=${addr} must fail ${meta.placing}; got ${show(atcNode)}`);
+              `[${pLabel}] add-to-concept node=${nodeTag} must fail ${meta.placing}; got ${show(atcNode)}`);
           }
 
           const atcConcept = await checkedCall(phase, 'graph_add_to_concept', {
@@ -9168,13 +9169,13 @@ async function runFirmwareSweep({ safetyOn, phase, full = false }) {
           });
           if (phase === 'p1') {
             assert(atcConcept.isError && atcConcept.json.code === 'tool-not-offered',
-              `[${pLabel}] phase-1 add-to-concept concept=${addr} must fail tool-not-offered; got ${show(atcConcept)}`);
+              `[${pLabel}] phase-1 add-to-concept concept=${nodeTag} must fail tool-not-offered; got ${show(atcConcept)}`);
           } else if (meta.addition !== 'open') {
             assert(atcConcept.isError && atcConcept.json.code === meta.addition,
-              `[${pLabel}] add-to-concept concept=${addr} must fail ${meta.addition}; got ${show(atcConcept)}`);
+              `[${pLabel}] add-to-concept concept=${nodeTag} must fail ${meta.addition}; got ${show(atcConcept)}`);
           } else {
             assert(!atcConcept.isError && atcConcept.json.data.outcome === 'added',
-              `[${pLabel}] add-to-concept concept=${addr} must succeed added; got ${show(atcConcept)}`);
+              `[${pLabel}] add-to-concept concept=${nodeTag} must succeed added; got ${show(atcConcept)}`);
             linkedConcepts.add(addr);
             const stNow = GF.readState(stateFile);
             const noteObj = stNow.nodes.find((n) => n.props && n.props.tapestryKey === ownNoteKey);
@@ -9191,14 +9192,14 @@ async function runFirmwareSweep({ safetyOn, phase, full = false }) {
           const updLinked = await checkedCall(phase, 'graph_update_node', { node: ownNoteKey, concept: nodeKey, description: `kept in it, ${pLabel}` });
           if (phase === 'p2' && linkedConcepts.has(addr)) {
             assert(!updLinked.isError && updLinked.json.data.outcome === 'updated',
-              `[${pLabel}] update-node concept=${addr}, a note in it, must succeed updated; got ${show(updLinked)}`);
+              `[${pLabel}] update-node concept=${nodeTag}, a note in it, must succeed updated; got ${show(updLinked)}`);
           } else {
             // A concept above one the note was placed in reaches the note, which has no section of that concept's. Whether
             // one is met here depends on the list's order; the calls after the sweep try each.
             const reached = notItsConcept === 'not-its-concept' && [...linkedConcepts].some((l) => isUnder(l, addr));
             const code = phase === 'p1' ? 'tool-not-offered' : (reached ? 'no-section' : notItsConcept);
             assert(updLinked.isError && updLinked.json.code === code,
-              `[${pLabel}] update-node concept=${addr}, a note that could not be placed in it, must fail ${code}; got ${show(updLinked)}`);
+              `[${pLabel}] update-node concept=${nodeTag}, a note that could not be placed in it, must fail ${code}; got ${show(updLinked)}`);
           }
         }
 
@@ -9214,28 +9215,34 @@ async function runFirmwareSweep({ safetyOn, phase, full = false }) {
             return [`${isAssistant} ${addition} ${placing}`, a];
           }));
           for (const addr of kinds.values()) {
+            const meta = addrToNodeMeta.get(addr);
+            const nodeTag = `${addr} (${meta.kind})`;
             const renamed = await checkedCall(phase, 'graph_update_node', { node: addrToKey.get(addr), name: 'Renamed' });
             assert(renamed.isError && renamed.json.code === 'firmware-locked',
-              `[${after}] update-node rename on ${addr} must fail firmware-locked; got ${show(renamed)}`);
+              `[${after}] update-node rename on ${nodeTag} must fail firmware-locked; got ${show(renamed)}`);
             const intoIt = await checkedCall(phase, 'graph_add_to_concept', { node: ownNoteKey, concept: ownSweepConceptKey, set: addrToKey.get(addr), fields: {} });
             assert(intoIt.isError && intoIt.json.code === 'firmware-locked',
-              `[${after}] add-to-concept set=${addr} must fail firmware-locked; got ${show(intoIt)}`);
+              `[${after}] add-to-concept set=${nodeTag} must fail firmware-locked; got ${show(intoIt)}`);
           }
 
           // The note again, now that every concept that takes it holds it: placing it twice changes nothing, and a
           // concept above one of those reaches it, wherever the two sit in the list.
           for (const addr of linkedConcepts) {
+            const meta = addrToNodeMeta.get(addr);
+            const nodeTag = `${addr} (${meta.kind})`;
             const again = await checkedCall(phase, 'graph_add_to_concept', { node: ownNoteKey, concept: addrToKey.get(addr), fields: {} });
             assert(!again.isError && again.json.data.outcome === 'already-element',
-              `[${after}] add-to-concept concept=${addr}, which holds the note, must succeed already-element; got ${show(again)}`);
+              `[${after}] add-to-concept concept=${nodeTag}, which holds the note, must succeed already-element; got ${show(again)}`);
           }
           const above = namedAddrs.filter((a) => addrToNodeMeta.get(a).isConceptHeader && !linkedConcepts.has(a)
             && addrToNodeMeta.get(a).addition !== 'reserved-key' && [...linkedConcepts].some((l) => isUnder(l, a)));
           assert(above.length > 0, `[${after}] the record must name a concept above one the note was placed in`);
           for (const addr of above) {
+            const meta = addrToNodeMeta.get(addr);
+            const nodeTag = `${addr} (${meta.kind})`;
             const reached = await checkedCall(phase, 'graph_update_node', { node: ownNoteKey, concept: addrToKey.get(addr), description: 'x' });
             assert(reached.isError && reached.json.code === 'no-section',
-              `[${after}] update-node concept=${addr}, which reaches the note and gave it no section, must fail no-section; got ${show(reached)}`);
+              `[${after}] update-node concept=${nodeTag}, which reaches the note and gave it no section, must fail no-section; got ${show(reached)}`);
           }
 
           // The firmware concept the two-step check placed in one owner's concept goes into a second, and stays locked.
