@@ -231,6 +231,28 @@ test('a session made with the setting on stays signed in', () => {
   assert(same(turnedOff.madeOn, SIGNED_IN), `and with the setting off again; got ${show(turnedOff.madeOn)}`);
 });
 
+test('a session ended this way stays ended when the setting is turned off again', async () => {
+  const { turnedOff } = story();
+  assert(same(turnedOff.old, SIGNED_OUT), `the old cookie is signed out, with the setting off too; got ${show(turnedOff.old)}`);
+
+  // Ended in the store itself, before the answer. A store that can't end it doesn't make it count, nor fail the read.
+  const { SecureSessionStore } = require('../src/middleware/secureSessionStore');
+  const { error } = console;
+  for (const failure of [null, Object.assign(new Error('a text not for the log'), { code: 'ECONNRESET' })]) {
+    const steps = [];
+    const logged = [];
+    const store = {
+      on() {},
+      get: (id, done) => done(null, { cookie: { secure: false } }),
+      destroy: (id, done) => { steps.push(`ended ${id}`); done(failure); },
+    };
+    console.error = (...a) => logged.push(a.join(' '));
+    try { new SecureSessionStore(store).get('one', (err, session) => steps.push([err, session])); } finally { console.error = error; }
+    assert(show(steps) === show(['ended one', [null, null]]), `ended, then none; got ${show(steps)}`);
+    assert(logged.length === (failure ? 1 : 0) && logged.every((l) => l.includes('ECONNRESET') && !l.includes('not for the log')), `a failure is logged by its code; got ${show(logged)}`);
+  }
+});
+
 test('with the setting off, nothing changes for an existing session', () => {
   const { stayedOff } = story();
   for (const [value, asked] of Object.entries(stayedOff)) assert(same(asked, SIGNED_IN), `${value}, after another start: signed in, and no cookie set; got ${show(asked)}`);
@@ -389,7 +411,7 @@ async function restarts() {
   const { cookie: made, ...how } = await signIn(old);
   Object.assign(out.turnedOn, { signIn: how, new: await asked(made), oldAfter: await asked(old) });
   await start('off');
-  out.turnedOff = { madeOn: await asked(made) };
+  out.turnedOff = { madeOn: await asked(made), old: await asked(old) };
   await start('on');
   out.startedAgain = { new: await asked(made), loggedOut: { status: (await send('POST', '/api/auth/logout', made)).status }, after: await asked(made) };
   return out;

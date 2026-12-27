@@ -6,9 +6,10 @@
  * The rule beside ownOrigin's: that one drops a request's cookie by what the request says, before anything reads it, and
  * this one needs what is stored with the session, so it stands where a session is read. express-session keeps each
  * session's cookie attributes in the store and restores them from there, not from its options. This store asks the real
- * one and answers "none" for a session whose stored cookie isn't Secure. express-session then goes on as for a cookie it
- * doesn't know: signed out, with nothing set until a sign-in begins. src/app.js gives it to the app's session and the
- * gate's alike. The stored session is left alone, and ends at its own time.
+ * one, and a session whose stored cookie isn't Secure it ends there and answers as "none". express-session then goes on as
+ * for a cookie it doesn't know: signed out, with nothing set until a sign-in begins. The session stays ended if the
+ * setting is turned off again. One that can't be ended is still "none", and a line in the log says so. src/app.js gives
+ * this store to the app's session and the gate's alike.
  */
 
 const { Store } = require('express-session');
@@ -26,7 +27,11 @@ class SecureSessionStore extends Store {
   get(id, done) {
     this.store.get(id, (err, session) => {
       if (err) return done(err);
-      return done(null, session && session.cookie && session.cookie.secure === true ? session : null);
+      if (!session || (session.cookie && session.cookie.secure === true)) return done(null, session);
+      return this.store.destroy(id, (failure) => {
+        if (failure) console.error(`Session cookie: a session whose cookie is not Secure could not be ended (${failure.code || failure.name}); it counts as none.`);
+        done(null, null);
+      });
     });
   }
 
