@@ -806,6 +806,11 @@ const suites = [
   { file: 'tapestry-explorer-concept-pictures.test.js' },
   { file: 'concept-graphical-view-lib.test.js' },
   { file: 'concept-graphical-view.test.js' },
+  // graph-graphical-view #1 (ADR graph-graphical-view/0001): a graph's picture "Graphical View". Its address and pure module
+  // explorerIntegrationGraph.js, measured on the saved graph, and PicturePage rendered in Node via
+  // test/helpers/jsxRender.js. Stack-free.
+  { file: 'graph-graphical-view-lib.test.js' },
+  { file: 'graph-graphical-view.test.js' },
   // concept-health-audit #1 (ADR concept-health-audit/0001): a concept's tab "Health Audit". Its words and pure module
   // explorerConceptHealth.js, and ConceptHealthAudit rendered in Node via test/helpers/jsxRender.js. The read graph
   // check-concept has its own suite under test/operations/graph/. Stack-free.

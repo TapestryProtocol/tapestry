@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Graphical View mockup</title>
+<meta name="claude:search" content="A clickable mockup of a Graphical View for a graph of concept headers. Drag concepts, pan and zoom, press a concept or a line to read about it, and hide or show each of three kinds of line: subsumes, has as an instance, and provides values for. Blue rounded boxes joined by green, orange and violet lines.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;
+--page:light-dark(#f2f3f0,#0a0e18);--card:light-dark(#fff,#151c2a);--ink:light-dark(#0a0e18,#f2f3f0);--muted:light-dark(#5b636f,#a3a8b2);
+--hair:light-dark(#d6d9db,#2b3442);--link:light-dark(#7237ff,#a78bfa);--soft:light-dark(#f2f3f0,#1d2636);
+--node:light-dark(#1240e0,#6f8cff);--node-bg:light-dark(#eef2ff,#1b2647);--on-node:light-dark(#fff,#0a0e18);
+--S:light-dark(#0f9d74,#0f9d74);--I:light-dark(#d27f0c,#d28e05);--P:light-dark(#7c4dff,#9887ef)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--page);color:var(--ink);font:500 15px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1500px;margin:0 auto;padding:16px;min-height:100%;display:flex;flex-direction:column;gap:12px}
+.note{margin:0;color:var(--muted);font-size:14px}
+.note b{color:var(--ink);font-weight:600}
+.card{flex:1;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--hair);border-radius:12px;overflow:hidden}
+.head{padding:14px 18px 0}
+h1{margin:0;font-size:20px;line-height:1.3;font-weight:700;letter-spacing:-.01em}
+nav{display:flex;flex-wrap:wrap;gap:0 20px}
+nav span,nav b{min-height:40px;display:inline-flex;align-items:center}
+nav span{color:var(--link)}nav b{font-weight:600;box-shadow:inset 0 -2px var(--ink)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;padding:4px 10px;border-top:1px solid var(--hair)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.bar button{min-height:44px;padding:0 10px;color:var(--link);border-radius:8px}
+.bar button:hover:not(:disabled){background:var(--soft)}
+.bar button:disabled{color:var(--muted);opacity:.6;cursor:default}
+.kind{display:inline-flex;align-items:center;gap:8px;color:var(--ink)!important}
+.kind[aria-pressed=false]{color:var(--muted)!important;text-decoration:line-through}
+.kind[aria-pressed=false] svg{opacity:.3}
+.sep{width:1px;height:22px;background:var(--hair);margin:0 6px}
+:is(button,#box):focus-visible{outline:2px solid var(--link);outline-offset:-2px}
+#box{position:relative;flex:1;min-height:460px;height:66vh;overflow:hidden;border-block:1px solid var(--hair);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+#box.pan{cursor:grabbing}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+#lines{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible}
+#lines g{color:var(--c)}
+.S{--c:var(--S)}.I{--c:var(--I)}.P{--c:var(--P)}
+.st{fill:none;stroke:currentColor;stroke-width:1.8}
+.I .st{stroke-dasharray:1.5 5;stroke-width:2.6;stroke-linecap:round}
+.P .st{stroke-dasharray:7 5}
+.hd{fill:currentColor}
+.hit{fill:none;stroke:transparent;stroke-width:14;pointer-events:stroke;cursor:pointer}
+g.hub .st{stroke-width:1.2;opacity:.45}g.hub .hd{opacity:.5}
+.some g{opacity:.12}.some g.lit{opacity:1}.some g.lit .st{stroke-width:3;opacity:1}.some g.lit .hd{opacity:1}
+.n{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 9px;font-size:13.5px;line-height:16px;font-weight:600;border:1.6px solid var(--node);border-radius:9px;background:var(--node-bg);color:var(--ink);cursor:pointer;touch-action:none;text-wrap:balance}
+.n:hover{box-shadow:0 0 0 3px color-mix(in srgb,var(--node) 25%,transparent)}
+.n.hubn{flex-direction:column;background:var(--node);color:var(--on-node);font-size:18px;line-height:22px;border-radius:12px}
+.n.hubn small{font-size:12px;line-height:15px;font-weight:500}
+.n[aria-pressed=true]{background:var(--node);color:var(--on-node)}
+.some~.n:not(.near):not([aria-pressed=true]){opacity:.28}
+#strip{position:absolute;color:var(--muted);font-size:24px;border-top:1px solid var(--hair);padding-top:12px}
+#about{position:absolute;right:12px;top:12px;width:min(310px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:12px 14px;box-shadow:0 8px 28px rgb(0 0 0/.14);cursor:auto;user-select:text;-webkit-user-select:text;touch-action:auto}
+#about h2{margin:0 40px 6px 0;font-size:16px;line-height:1.35;font-weight:700}
+#about h3{margin:10px 0 2px;font-size:13px;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:8px}
+#about p{margin:0;font-size:14px}
+#about #x{position:absolute;right:2px;top:2px;min-width:44px;min-height:44px;color:var(--link);font-size:14px}
+.foot{padding:6px 18px 10px;display:flex;flex-wrap:wrap;gap:0 18px;align-items:center;color:var(--muted);font-size:14px}
+.try{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.try button{min-height:44px;padding:0 14px;border:1px solid var(--hair);border-radius:999px;background:var(--card);color:var(--link);font-size:14px}
+.try button:hover{border-color:var(--link)}
+</style>
+</head>
+<body>
+<main>
+<div class="try"><span class="note"><b>Mockup.</b> Your graph as saved on 19 December. Go to a triangle:</span>
+<button data-go="dog breed,dog,irish setter">dog breed, dog</button><button data-go="graph type,graph,concept graph,core nodes graph,property tree graph,tapestry">graph type, graph</button><button data-go="validation tool type,validation tool,image validation script,json schema">validation tool type, validation tool</button><button id="big">concept header, word</button></div>
+<section class="card" aria-label="Picture of the whole graph">
+<div class="head"><h1>The whole graph</h1>
+<nav aria-label="Pictures"><span>Concepts with their supersets</span><span>Concept headers only</span><b aria-current="page">Graphical View</b></nav></div>
+<div class="bar"><button id="in">Zoom in</button><button id="out">Zoom out</button><button id="fit">Fit all</button><button id="back" disabled>Put back</button><i class="sep"></i>
+<button class="kind S" data-k="S" aria-pressed="true"><svg width="34" height="10" aria-hidden="true"><path class="st" d="M1 5H25" style="stroke:var(--S)"/><path d="M33 5 24 1V9Z" style="fill:var(--S)"/></svg>subsumes</button>
+<button class="kind I" data-k="I" aria-pressed="true"><svg width="34" height="10" aria-hidden="true"><path class="st" d="M2 5H25" style="stroke:var(--I)"/><path d="M33 5 24 1V9Z" style="fill:var(--I)"/></svg>has as an instance</button>
+<button class="kind P" data-k="P" aria-pressed="true"><svg width="34" height="10" aria-hidden="true"><path class="st" d="M1 5H25" style="stroke:var(--P)"/><path d="M33 5 24 1V9Z" style="fill:var(--P)"/></svg>provides values for</button><i class="sep"></i>
+<button id="hubs" aria-pressed="false">Draw the lines of concept header and word</button></div>
+<div id="box" tabindex="0" aria-label="The drawing: drag to move, scroll to zoom"><div id="world"><svg id="lines" aria-hidden="true"></svg></div><div id="about" hidden></div></div>
+<div class="foot"><span>Drag a concept to move it, or the background to move the view. Scroll or pinch to zoom. Press a concept or a line to read about it.</span></div>
+</section>
+</main>
+<script>
+{
+const D={"names":["class thread","concept graph","concept graph rule","concept header","core nodes graph","custom nip","deployment","dog","dog breed","draft nip","external source","github account","github document","graperank","graph","graph rule","graph type","grok bot","grok bot profile","harness entry file","harness file","harness reference file","harness role file","image","image type","image validation script","irish setter","json data type","json schema","list","memory fact","neo4j property","ngit repository","node type","nostr event","nostr event tagging","nostr kind","nostr long form content","nostr relay","nostr user","nostr user tag","nostrhub nip","person","physics decision","physics document","physics glossary entry","physics idea","physics manuscript","physics note","physics paper version","physics reference","physics review","physics stub","podcast appearance","presentation","primary property","project","properties set","property","property tree graph","rabbit breed","relationship","relationship type","release stage","rendering tier","repository","ruling","set","source type","stored file","substack article","superset","tag","tag pinning","tagging with specific tag","talk","tapestry","tapestry glossary entry","tapestry implementation proposal","tapestry principle","tapestry protocol rule","tapestry role","validation method","validation tool","validation tool type","vulnerability","watchlist for dlists","web of trust","word","word wrapper","workstream","written content"],"size":[[114,44],[121,44],[99,44],[190,64],[99,44],[99,44],[99,44],[76,44],[92,44],[92,44],[84,44],[128,44],[84,44],[92,44],[76,44],[99,44],[99,44],[84,44],[84,44],[99,44],[114,44],[128,44],[92,44],[76,44],[99,44],[143,44],[114,44],[128,44],[106,44],[76,44],[106,44],[128,44],[99,44],[92,44],[106,44],[106,44],[99,44],[114,44],[106,44],[99,44],[128,44],[114,44],[76,44],[84,44],[84,44],[128,44],[114,44],[99,44],[114,44],[121,44],[92,44],[128,44],[114,44],[99,44],[114,44],[84,44],[77,44],[128,44],[84,44],[99,44],[114,44],[114,44],[114,44],[121,44],[128,44],[99,44],[76,44],[76,44],[106,44],[106,44],[84,44],[84,44],[76,44],[106,44],[114,44],[76,44],[84,44],[128,44],[194,44],[92,44],[121,44],[121,44],[99,44],[99,44],[99,44],[121,44],[99,44],[114,44],[190,64],[114,44],[99,44],[77,44]],"at":[[57,1200],[3067,291],[182,1200],[95,-330],[3203,291],[2407,385],[571,810],[2803,917],[2609,917],[2214,515],[3506,917],[241,770],[2524,385],[295,1200],[3510,22],[409,1200],[3003,22],[841,460],[1241,320],[751,297],[1091,90],[891,297],[1027,297],[3355,-78],[526,1200],[2281,793],[2739,1042],[2232,917],[2432,793],[631,1200],[991,550],[751,1200],[357,975],[3291,-198],[886,1200],[1010,1200],[1131,1200],[2649,385],[1251,1200],[1372,1200],[1503,1200],[2343,515],[451,770],[1223,770],[1831,406],[1081,650],[1981,580],[1340,770],[1473,770],[1616,770],[1651,330],[1767,770],[1642,1200],[2715,773],[2847,773],[2368,1042],[581,390],[3133,772],[2432,917],[3328,291],[1774,1200],[3157,917],[2987,957],[61,810],[1913,1200],[421,850],[791,580],[3329,639],[3356,917],[2048,1200],[2774,385],[3265,772],[2157,1200],[2266,1200],[2394,1200],[2911,639],[3446,291],[2533,1200],[2712,1200],[2873,1200],[2998,1200],[3137,1200],[3147,997],[2496,639],[2217,639],[591,890],[3265,1200],[3389,1200],[3453,-330],[57,1262],[1051,440],[2838,22]],"lines":[["S",88,33,1],["S",67,71,0],["S",88,77,1],["S",88,67,1],["S",88,63,1],["S",88,3,1],["S",88,61,1],["S",88,62,1],["S",88,31,1],["S",88,58,1],["S",58,55,0],["S",67,57,0],["S",83,28,0],["S",88,27,1],["S",88,14,1],["S",88,16,1],["S",14,59,0],["S",14,4,0],["S",14,1,0],["S",88,29,1],["S",88,83,1],["S",88,84,1],["S",88,23,1],["S",88,24,1],["S",83,25,0],["S",14,76,0],["S",88,39,1],["S",88,38,1],["S",88,8,1],["S",88,7,1],["S",88,34,1],["S",88,36,1],["S",88,0,1],["S",88,89,1],["S",88,72,1],["S",88,40,1],["S",88,15,1],["S",88,73,1],["S",88,35,1],["S",88,74,1],["S",88,11,1],["S",88,65,1],["S",88,6,1],["S",65,32,0],["S",88,2,1],["S",88,78,1],["S",88,56,1],["S",88,17,1],["S",88,91,1],["S",91,70,0],["S",91,37,0],["S",91,5,0],["S",5,41,0],["S",5,9,0],["S",88,75,1],["S",75,53,0],["S",75,54,0],["S",88,69,1],["S",88,64,1],["S",88,82,1],["S",88,85,1],["S",88,90,1],["S",88,42,1],["S",88,30,1],["S",88,45,1],["S",88,81,1],["S",44,47,0],["S",91,12,0],["S",88,52,1],["S",20,19,0],["S",88,18,1],["S",20,22,0],["S",88,20,1],["S",20,21,0],["S",88,79,1],["S",7,26,0],["S",88,60,1],["S",88,68,1],["S",88,10,1],["S",88,80,1],["S",88,86,1],["S",88,44,1],["S",44,49,0],["S",44,48,0],["S",44,51,0],["S",44,43,0],["S",88,46,1],["S",88,50,1],["I",33,23,0],["I",33,88,0],["I",3,33,1],["I",3,50,1],["I",3,46,1],["I",3,43,1],["I",3,51,1],["I",3,48,1],["I",3,49,1],["I",3,44,1],["I",3,86,1],["I",3,80,1],["I",3,10,1],["I",3,68,1],["I",3,60,1],["I",3,26,1],["I",3,79,1],["I",3,21,1],["I",3,20,1],["I",3,22,1],["I",3,18,1],["I",3,19,1],["I",3,52,1],["I",3,12,1],["I",3,47,1],["I",3,81,1],["I",3,45,1],["I",3,30,1],["I",3,42,1],["I",3,90,1],["I",3,66,1],["I",3,85,1],["I",3,82,1],["I",3,64,1],["I",3,69,1],["I",3,54,1],["I",3,53,1],["I",3,75,1],["I",3,9,1],["I",3,41,1],["I",3,5,1],["I",3,37,1],["I",3,70,1],["I",3,91,1],["I",3,17,1],["I",3,56,1],["I",3,78,1],["I",3,2,1],["I",3,15,1],["I",3,77,1],["I",3,32,1],["I",3,6,1],["I",3,65,1],["I",3,11,1],["I",3,31,1],["I",3,63,1],["I",3,71,1],["I",3,67,1],["I",3,3,0],["I",3,61,1],["I",3,62,1],["I",3,58,1],["I",3,55,1],["I",3,57,1],["I",3,28,1],["I",3,27,1],["I",3,14,1],["I",3,16,1],["I",3,59,1],["I",3,4,1],["I",3,1,1],["I",3,29,1],["I",3,88,1],["I",3,83,1],["I",3,84,1],["I",3,23,1],["I",3,24,1],["I",3,25,1],["I",3,76,1],["I",3,39,1],["I",3,38,1],["I",3,8,1],["I",3,7,1],["I",3,34,1],["I",3,36,1],["I",3,13,1],["I",3,87,1],["I",3,0,1],["I",3,89,1],["I",3,72,1],["I",3,40,1],["I",3,73,1],["I",3,35,1],["I",3,74,1],["I",16,76,0],["I",16,59,0],["I",16,1,0],["I",16,4,0],["I",84,25,0],["I",84,28,0],["I",8,26,0],["P",3,88,0],["P",16,14,0],["P",27,58,0],["P",62,61,0],["P",8,7,0],["P",56,17,0],["P",11,65,0],["P",65,6,0],["P",63,65,0],["P",63,6,0],["P",63,11,0],["P",62,82,0],["P",42,66,0],["P",56,66,0],["P",66,66,0],["P",17,90,0],["P",56,90,0],["P",66,90,0],["P",11,42,0],["P",17,30,0],["P",56,30,0],["P",30,30,0],["P",66,30,0],["P",66,45,0],["P",56,45,0],["P",17,17,0],["P",65,85,0],["P",45,47,0],["P",47,47,0],["P",42,47,0],["P",45,45,0],["P",56,19,0],["P",22,18,0],["P",56,18,0],["P",20,18,0],["P",56,22,0],["P",20,22,0],["P",18,22,0],["P",56,20,0],["P",56,21,0],["P",20,21,0],["P",18,21,0],["P",68,10,0],["P",45,44,0],["P",50,44,0],["P",44,44,0],["P",56,44,0],["P",17,48,0],["P",44,51,0],["P",66,43,0],["P",44,46,0],["P",45,46,0],["P",46,46,0],["P",66,46,0],["P",47,45,0]],"strip":1134.08,"width":3547.5,"bottom":1284.08,"CH":3,"WD":88,"lone":28};
+const N=D.names,Z=D.size,HOME=D.at,L=D.lines.map(([t,a,b,h],i)=>({t,a,b,h,i}));
+const SAY={S:['Subsumes','Subsumed by','subsumes'],I:['Has as instances','An instance of','has as an instance'],P:['Provides values for','Takes values from','provides values for']};
+const $=s=>document.querySelector(s),box=$('#box'),world=$('#world'),svg=$('#lines'),about=$('#about');
+const at=HOME.map(p=>[...p]);let v={z:1,x:0,y:0},on={S:1,I:1,P:1},hubs=false,sel=null;
+const NS='http://www.w3.org/2000/svg',el=(t,c,p)=>{const e=document.createElementNS(NS,t);if(c)e.setAttribute('class',c);p.append(e);return e};
+const back=(t,a,b)=>L.some(l=>l.t===t&&l.a===b&&l.b===a);
+
+// where a straight line from the middle of box i towards (x,y) leaves the box
+function edge(i,x,y,pad){const [cx,cy]=at[i],w=Z[i][0]/2+pad,h=Z[i][1]/2+pad,dx=x-cx,dy=y-cy,k=Math.min(w/(Math.abs(dx)||1e-6),h/(Math.abs(dy)||1e-6));return[cx+dx*Math.min(k,1),cy+dy*Math.min(k,1)]}
+const HD=10;
+function head(x,y,ux,uy){const bx=x-ux*HD,by=y-uy*HD;return`M${x} ${y}L${bx-uy*4.6} ${by+ux*4.6}L${bx+uy*4.6} ${by-ux*4.6}Z`}
+function shape(l){
+  const {a,b,t}=l,[ax,ay]=at[a],[bx,by]=at[b];
+  if(a===b){const x=ax+Z[a][0]/2-16,y=ay-Z[a][1]/2;return[`M${x-9} ${y}C${x-16} ${y-26} ${x+16} ${y-26} ${x+8} ${y-8}`,head(x+5,y,-.35,.94)]}
+  if(t!=='P'){ // straight, corner to corner
+    const p=edge(a,bx,by,0),q=edge(b,ax,ay,3),d=Math.hypot(q[0]-p[0],q[1]-p[1])||1,ux=(q[0]-p[0])/d,uy=(q[1]-p[1])/d;
+    return[`M${p[0]} ${p[1]}L${q[0]-ux*HD*.8} ${q[1]-uy*HD*.8}`,head(q[0],q[1],ux,uy)]}
+  const wa=Z[a][0]/2,wb=Z[b][0]/2;
+  if(bx-wb-(ax+wa)>12){ // out of the right side, into the left side
+    const two=back('P',a,b)?-9:0,p=[ax+wa,ay+two],q=[bx-wb-3,by+two],k=Math.max(24,(q[0]-p[0])*.45);
+    return[`M${p[0]} ${p[1]}C${p[0]+k} ${p[1]} ${q[0]-HD-k} ${q[1]} ${q[0]-HD*.8} ${q[1]}`,head(q[0],q[1],1,0)]}
+  if(by-ay>30||ay-by>30){ // below and not to the right: out of the right side, round, into the right side
+    const x=Math.max(ax+wa,bx+wb)+46,p=[ax+wa,ay],q=[bx+wb+3,by];
+    return[`M${p[0]} ${p[1]}C${x} ${p[1]} ${x} ${q[1]} ${q[0]+HD*.8} ${q[1]}`,head(q[0],q[1],-1,0)]}
+  const p=[ax-wa,ay+9],q=[bx+wb+3,by+9],k=Math.max(20,Math.abs(p[0]-q[0])*.4); // runs back to the left
+  return[`M${p[0]} ${p[1]}C${p[0]-k} ${p[1]} ${q[0]+HD+k} ${q[1]} ${q[0]+HD*.8} ${q[1]}`,head(q[0],q[1],-1,0)]}
+
+const G=L.map(l=>{const g=el('g',l.t+(l.h?' hub':''),svg),o={g,st:el('path','st',g),hd:el('path','hd',g),hit:el('path','hit',g)};
+  const s=el('title','',o.hit);s.textContent=`${N[l.a]} ${SAY[l.t][2]} ${N[l.b]}`;o.hit.addEventListener('click',()=>pick({line:l.i}));return o});
+const drawLine=l=>{const [d,h]=shape(l);G[l.i].st.setAttribute('d',d);G[l.i].hd.setAttribute('d',h);G[l.i].hit.setAttribute('d',d)};
+const strip=document.createElement('div');strip.id='strip';strip.style.cssText=`left:0;top:${D.strip}px;width:${D.width}px`;world.append(strip);
+const isHub=i=>i===D.CH||i===D.WD;
+const B=N.map((name,i)=>{const b=document.createElement('button');b.type='button';b.className='n'+(isHub(i)?' hubn':'');b.style.width=Z[i][0]+'px';b.style.height=Z[i][1]+'px';b.setAttribute('aria-pressed','false');
+  b.title=name;b.append(name);if(isHub(i)){const s=document.createElement('small');s.textContent=(i===D.WD?'subsumes ':'has ')+L.filter(l=>l.h&&l.a===i).length+(i===D.WD?' concepts':' concepts as instances');b.append(s)}
+  world.append(b);return b});
+const place=i=>{const [x,y]=at[i];B[i].style.left=x-Z[i][0]/2+'px';B[i].style.top=y-Z[i][1]/2+'px'};
+const moved=()=>at.some((p,i)=>p[0]!==HOME[i][0]||p[1]!==HOME[i][1]);
+N.forEach((_,i)=>place(i));L.forEach(drawLine);
+
+function apply(){world.style.transform=`translate(${-v.x*v.z}px,${-v.y*v.z}px) scale(${v.z})`}
+function show(x0,y0,x1,y1,max=1.25,min=.05){const w=box.clientWidth,h=box.clientHeight,m=26,z=Math.max(min,Math.min(max,(w-2*m)/(x1-x0),(h-2*m)/(y1-y0)));v={z,x:(x0+x1)/2-w/2/z,y:(y0+y1)/2-h/2/z};apply()}
+function around(ks,max){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const i of ks){x0=Math.min(x0,at[i][0]-Z[i][0]/2);x1=Math.max(x1,at[i][0]+Z[i][0]/2);y0=Math.min(y0,at[i][1]-Z[i][1]/2);y1=Math.max(y1,at[i][1]+Z[i][1]/2)}show(x0,y0-16,x1,y1+10,max)}
+const fit=()=>around(N.map((_,i)=>i));
+function zoom(by,px=box.clientWidth/2,py=box.clientHeight/2){const z=Math.max(.05,Math.min(2.5,v.z*by));v={z,x:v.x+px/v.z-px/z,y:v.y+py/v.z-py/z};apply()}
+
+const shown=l=>on[l.t]&&(!l.h||hubs||(sel&&(sel.line===l.i||(sel.node===l.a&&isHub(l.a)))));
+function paint(){
+  const some=!!sel;svg.classList.toggle('some',some);const near=new Set();
+  for(const l of L){const lit=some&&(sel.line===l.i||(sel.node!==undefined&&(l.a===sel.node||l.b===sel.node)&&shown(l)));G[l.i].g.style.display=shown(l)?'':'none';G[l.i].g.classList.toggle('lit',lit);if(lit){near.add(l.a);near.add(l.b)}}
+  B.forEach((b,i)=>{b.classList.toggle('near',near.has(i));b.setAttribute('aria-pressed',String(some&&sel.node===i))});
+  strip.textContent=hubs?'':D.lone+' concepts whose only lines come from concept header and word';
+  strip.hidden=hubs;tell()}
+function pick(s){sel=sel&&s&&sel.node===s.node&&sel.line===s.line?null:s;paint()}
+function tell(){about.hidden=!sel;about.replaceChildren();if(!sel)return;
+  const add=(t,x)=>{const e=document.createElement(t);e.textContent=x;about.append(e);return e};
+  const x=add('button','Close');x.id='x';x.onclick=()=>pick(null);
+  const list=ks=>ks.length>14?`${ks.length} concepts, lit in the drawing`:ks.map(i=>N[i]).join(', ');
+  if(sel.line!==undefined){const l=L[sel.line];add('h2',`${N[l.a]} ${SAY[l.t][2]} ${N[l.b]}`);add('p',l.t==='P'?'A horizontal integration.':'A vertical integration.');return}
+  const i=sel.node;add('h2',N[i]);
+  for(const t of ['S','I','P'])for(const [k,ks] of [[0,L.filter(l=>l.t===t&&l.a===i).map(l=>l.b)],[1,L.filter(l=>l.t===t&&l.b===i&&l.a!==i).map(l=>l.a)]])if(ks.length){add('h3',SAY[t][k]).style.color=`var(--${t})`;add('p',list(ks))}}
+
+// dragging a concept, or the ground; two fingers zoom
+const pts=new Map();let drag=null,pinch=0,slid=false;
+box.addEventListener('pointerdown',e=>{if(about.contains(e.target)||e.button)return;slid=false;pts.set(e.pointerId,[e.clientX,e.clientY]);
+  const n=B.indexOf(e.target.closest('.n'));drag=pts.size>1?null:{n,x:e.clientX,y:e.clientY,from:n<0?[v.x,v.y]:[...at[n]],id:e.pointerId,hit:!!e.target.closest('.hit')};pinch=0});
+addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size===2){const [p,q]=[...pts.values()],d=Math.hypot(p[0]-q[0],p[1]-q[1]),r=box.getBoundingClientRect();if(pinch)zoom(d/pinch,(p[0]+q[0])/2-r.left,(p[1]+q[1])/2-r.top);pinch=d;slid=true;return}
+  if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!slid&&Math.hypot(dx,dy)<4)return;slid=true;
+  if(drag.n<0){box.classList.add('pan');v.x=drag.from[0]-dx/v.z;v.y=drag.from[1]-dy/v.z;apply()}
+  else{at[drag.n]=[drag.from[0]+dx/v.z,drag.from[1]+dy/v.z];place(drag.n);L.forEach(l=>{if(l.a===drag.n||l.b===drag.n)drawLine(l)});$('#back').disabled=false}});
+const end=e=>{pts.delete(e.pointerId);if(e.type==='pointerup'&&drag&&drag.id===e.pointerId&&!slid&&drag.n<0&&!drag.hit&&sel)pick(null);drag=null;pinch=0;box.classList.remove('pan')};
+addEventListener('pointerup',end);addEventListener('pointercancel',end);
+B.forEach((b,i)=>b.addEventListener('click',()=>{if(slid){slid=false;return}pick({node:i})}));
+box.addEventListener('wheel',e=>{if(about.contains(e.target))return;e.preventDefault();const r=box.getBoundingClientRect();zoom(Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*(e.ctrlKey?.012:.004)),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+box.addEventListener('keydown',e=>{if(e.target!==box)return;const s=60/v.z,k={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[0,-s],ArrowDown:[0,s]}[e.key];if(k){v.x+=k[0];v.y+=k[1];apply();e.preventDefault()}else if(e.key==='+'||e.key==='=')zoom(1.25);else if(e.key==='-')zoom(.8)});
+$('#in').onclick=()=>zoom(1.25);$('#out').onclick=()=>zoom(.8);$('#fit').onclick=fit;
+$('#back').onclick=()=>{HOME.forEach((p,i)=>{at[i]=[...p];place(i)});L.forEach(drawLine);$('#back').disabled=true};
+document.querySelectorAll('.kind').forEach(b=>b.onclick=()=>{const k=b.dataset.k;on[k]=on[k]?0:1;b.setAttribute('aria-pressed',String(!!on[k]));paint()});
+const setHubs=x=>{hubs=x;$('#hubs').setAttribute('aria-pressed',String(x));$('#hubs').textContent=x?'Fold the lines of concept header and word':'Draw the lines of concept header and word';paint()};
+$('#hubs').onclick=()=>setHubs(!hubs);
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{sel=null;paint();around(b.dataset.go.split(',').map(n=>N.indexOf(n)),1.4)});
+$('#big').onclick=()=>{sel=null;setHubs(true);fit()};
+let was=0;const ro=new ResizeObserver(()=>{const w=box.clientWidth;if(w&&w!==was){was=w;fit()}});ro.observe(box);
+paint();fit();
+}
+</script>
+</body>
+</html>

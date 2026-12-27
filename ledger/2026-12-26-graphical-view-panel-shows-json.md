@@ -19,6 +19,8 @@ assuming it exists", and the panel "a little bit wider than what I see now (I am
 - The panel is 480 px wide (it was 320) in a window of 1280 px or more. What it adds comes first from the empty margin at the
   right, so from 1600 px the picture keeps the width it had. In a smaller window nothing changes.
 - Tests: CGV-U12 to CGV-U16 in `test/concept-graphical-view.test.js`.
+- A graph's "Graphical View" (`GraphGraphical.jsx`, story `graph-graphical-view` #1) asks for the same two, on the owner's yes
+  the same day. Tests: GGV-U8 and GGV-U9 in `test/graph-graphical-view.test.js`.
 
 **What is owed.** The product team writes the exception into `product-team/guides/tapestry-explorer-design-guide.md`, which says
 the preview panel is 320 px wide and "holds no table, no picture, no JSON viewer, no second filled control and no tabs". It

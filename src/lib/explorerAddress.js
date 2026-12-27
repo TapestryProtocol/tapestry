@@ -141,16 +141,19 @@ function withGraph(url, graphKey) {
 
 const conceptsPath = (graphKey = null) => withGraph(CONCEPTS_PATH, graphKey);
 const nodesPath = (graphKey = null) => withGraph(NODES_PATH, graphKey);
-// The Picture tab's two pictures (ADR tapestry-explorer-concept-headers-only/0001 Decision 5): picture=headers opens
-// "Concept headers only"; an address with no picture, or another, opens "Concepts with their supersets".
-const PICTURE_CHOICES = ['supersets', 'headers'];
+// The Picture tab's three pictures: picture=headers opens "Concept headers only" (ADR
+// tapestry-explorer-concept-headers-only/0001 Decision 5) and picture=graphical "Graphical View" (ADR
+// graph-graphical-view/0001 Decision 1); an address with no picture, or another, opens "Concepts with their supersets".
+const PICTURE_CHOICES = ['supersets', 'headers', 'graphical'];
+const inAddress = (choice) => choice !== 'supersets' && PICTURE_CHOICES.includes(choice);
 function pictureChoiceOf(search) {
-  return new URLSearchParams(search || '').get('picture') === 'headers' ? 'headers' : 'supersets';
+  const choice = new URLSearchParams(search || '').get('picture');
+  return inAddress(choice) ? choice : 'supersets';
 }
 function picturePath(graphKey = null, choice = 'supersets') {
   const base = withGraph(PICTURE_PATH, graphKey);
-  if (choice !== 'headers') return base;
-  return `${base}${base.includes('?') ? '&' : '?'}picture=headers`;
+  if (!inAddress(choice)) return base;
+  return `${base}${base.includes('?') ? '&' : '?'}picture=${choice}`;
 }
 function healthAuditPath(graphKey = null, part = 'overview') {
   const sub = part !== 'overview' && HEALTH_AUDIT_PARTS.includes(part) ? `/${part}` : '';
