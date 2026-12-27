@@ -349,6 +349,19 @@ test('an install closed by its environment stays closed when that value is dropp
   }
 });
 
+test("a start closes the record for any configured value that isn't exactly public", async () => {
+  for (const value of ['private', 'Private', 'Public', ' public', 'true']) {
+    for (const [what, set, env] of [['environment', () => {}, { [SETTING]: value }], ['conf', (at) => at.put(at.conf, confLine(value)), {}]]) {
+      await install((at) => {
+        at.put(at.record, record('public', true));
+        set(at);
+        at.start(env);
+        recordedAs(at, 'private', false, `${what} ${show(value)}`);
+      });
+    }
+  }
+});
+
 test('a private brain that loses its setting stays private', async () => {
   await install((at) => {
     at.put(path.join(at.data, 'scheduled-tasks.json'), '{}');
@@ -785,6 +798,18 @@ test('a private that was not saved is a failure, also on a brain that is already
     }));
   }
 });
+
+test("a failed save is logged once, and the owner's answer holds no file path", () => install((at) => running(at, {}, async ({ app, as, put }) => {
+  const owner = await as(OWNER);
+  fs.mkdirSync(at.record); // a folder where the record belongs takes no file
+  app.clearLog();
+  const r = await put(owner, { mode: 'private' });
+  assert(show(Object.keys(r.json).sort()) === show([...KEYS_OF_ANSWER, 'code', 'error'].sort()) && r.json.error === "The read access can't be changed.", `the fixed sentence, and nothing more; got ${said(r)}`);
+  assert(!r.text.includes(at.dir) && !r.text.includes('read-access.json'), `no path; got ${said(r)}`);
+  for (let i = 0; i < 100 && !app.log().includes('read access change'); i++) await new Promise((done) => setTimeout(done, 20));
+  await new Promise((done) => setTimeout(done, 50));
+  assert((app.log().match(/read access change/g) || []).length === 1, `one line in the log; got ${show(app.log())}`);
+})));
 
 test('the status says whether the choice was saved, and the mode says what is in force', () => install((at) => running(at, {}, async ({ as, put }) => {
   const owner = await as(OWNER);
