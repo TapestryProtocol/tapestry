@@ -3,7 +3,7 @@
 **Story:** `engineering-team/stories/graph-operations-first-slice/135-promote-an-element-to-a-concept.md`
 **ADR:** `engineering-team/decisions/graph-operations-first-slice/0135-promote-an-element-in-place.md`
 **Date:** 2026-12-27
-**Status:** Draft, for the owner's approval
+**Status:** Approved (the owner, 2026-12-27: "Approve and build")
 
 One new suite, **PR**: `test/operations/graph/promote-to-concept.test.js`. The real operations make its scene, on the graph a firmware 1.0.0 install makes, with a real Tapestry LMDB in a temporary folder and the real refresh. *Holland Lop* is an element of *rabbit breed*, in its set *lap breeds*, and also of *pet*. A rabbit's `breed` names it, and two other nodes hold its address. No Neo4j, relay, network or instance.
 
@@ -63,3 +63,12 @@ node test/operations/graph/promote-to-concept.test.js
 ```
 
 **Before the story is built** (2026-12-27): PR0 passes and the other 26 tests fail, each saying the operation doesn't exist. Run without that first check, each stops at the missing route or file. `catalog-counts` fails CC7 alone.
+
+## Amendment 1: mistakes in the tests, found while building (2026-12-27)
+
+**Status:** Proposed; for the owner's approval at the Implementation gate. No test expects less of the operation than it did.
+
+- **PR7** asked `graph list-elements` for a concept and a set in one call, which it refuses (`concept-or-set`). It now asks for the set alone.
+- **PR14**, "a name a concept can't have": the scene changed the node's `name` and left its `tapestryValue`, which is where a node's name is read first, so the node's name was still a good one. It now changes both.
+- **PR22** listed three locks. There is a fourth, last: create-concept's own code locks the Properties Set it has just made, a node no other call can see. The test now expects those four, in that order.
+- **PR26** is new: an address that only starts with the old one, such as the same address with a nonce, is another node's and is left alone.

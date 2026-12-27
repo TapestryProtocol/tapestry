@@ -14,6 +14,8 @@
  *   makeNode(tx, { uuid, kind, labels, name, tags, pubkey, createdAt }) → its tapestryKey
  *   addTags(tx, key, rows)            tag nodes under a node, from tagRows (C6)
  *   tagRows(uuid, tags, from = 0)     the rows for tags, the first at index `from`
+ *   becomeHeader(tx, key, { uuid, tags, drop })   an element with no event made a concept header, in place (ADR
+ *                                     graph-operations-first-slice/0135 Decision 3)
  *   LABELS, KINDS                     what a node may be given: labels never come from input
  *
  * It never signs, publishes or reads a key. Like _nodes.js, it opens nothing when it loads.
@@ -73,4 +75,30 @@ async function makeNode(tx, { uuid, kind, labels, name, tags = [], pubkey, creat
   return key;
 }
 
-module.exports = { LABELS, KINDS, tagRows, addTags, makeNode };
+/**
+ * The element keyed `key` made a concept header in place: its labels, its kind and its address; the tag nodes keyed in
+ * `drop` taken out, and `tags` made as a new node's are. Its tapestryKey, its other properties, its other tags and
+ * every relationship stay. The caller has checked that it is a plain element with no letter.
+ */
+async function becomeHeader(tx, key, { uuid, tags, drop = [] }) {
+  const { rows } = await tx.run(
+    `MATCH (n:ListItem:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange
+     REMOVE n:ListItem
+     SET n:ListHeader, n:ConceptHeader
+     SET n.kind = 39998, n.uuid = $uuid
+     RETURN count(n) AS n`,
+    { key, uuid },
+  );
+  if (!rows.length || Number(rows[0].n) !== 1) throw new Error(`the element ${key} was not found as one ListItem to make a concept header`);
+  if (drop.length) {
+    await tx.run(
+      `MATCH (:TapestryNode {tapestryKey: $key})-[:HAS_TAG]->(t:NostrEventTag)
+       WHERE t.tapestryKey IN $drop
+       DETACH DELETE t`,
+      { key, drop },
+    );
+  }
+  await addTags(tx, key, tagRows(uuid, tags));
+}
+
+module.exports = { LABELS, KINDS, tagRows, addTags, makeNode, becomeHeader };

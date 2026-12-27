@@ -32,7 +32,9 @@
  * firmware-safety-switch/0004 §§ 1a and 2a). And, for graph create-atoms' not-ready, what the instance lacks, `missing`, a
  * list kept to its strings (ADR node-reduction-verdict/0002 Decision 1). And, for import file's held-by-another-tapestry,
  * the `clashes` list naming every clashing own node with its key, name, the tapestry already there and the tapestry
- * arriving (ADR firmware-from-file/0002 Amendment 2).
+ * arriving (ADR firmware-from-file/0002 Amendment 2). And, for graph promote-to-concept's named-by-address, the `nodes`
+ * whose text names the old address, each { tapestryKey, name, author }, copied as `node` is (ADR
+ * graph-operations-first-slice/0135 Decision 5).
  */
 
 const EXTRA_FIELDS = Object.freeze(['rule', 'input', 'holds', 'author', 'loadBearing']);
@@ -123,6 +125,7 @@ class Refusal extends Error {
     if (holder) this.extra.holder = holder;
     const node = extra ? nodeOf(extra.node) : null;
     if (node) this.extra.node = node;
+    if (extra && Array.isArray(extra.nodes)) this.extra.nodes = extra.nodes.map(nodeOf).filter(Boolean);
     for (const k of ['other', 'via']) {
       const r = extra ? refOf(extra[k]) : null;
       if (r) this.extra[k] = r;

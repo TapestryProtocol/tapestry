@@ -642,6 +642,14 @@ The orientation reads AGENTS.md §3 describes (`src/api/concept-graph/index.js`)
 |--------|----------|-------------|
 | GET | `/api/relay/external?filter=<json>&relays=<csv>[&strict=1]` | Read the events matching a nostr filter from outside relays (`ws://` / `wss://` only), merged by id, within 8 s (`src/api/relay/fetchEvents.js`). **Without `strict`** the relays are read together through nostr-tools' `querySync`, which resolves empty when a relay refuses the connection, so an unreachable relay reads as **empty**: `{ success: true, events: [] }`, never an error (OPEN.md row 314 tracks the callers that still read this way). **With `strict=1`** each relay is read on its own through `readRelayEvents` (`src/api/_shared/relaySource.js`), which answers only from a relay proven reachable: `unreachable` lists the relays not read, and the answer is `success: false` when none was (`curated-dlist-update` ADR 0005). A reader that must tell "nothing there" from "could not ask" passes `strict=1`. Public |
 
+### Graph writes (graph operations)
+
+Every graph operation is listed in [docs/GRAPH_OPERATIONS_CATALOG.md](docs/GRAPH_OPERATIONS_CATALOG.md) and by `GET /api/tapestry/operations`; this one changes a node's kind and address, which no other does.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/tapestry/graph/promote-to-concept` | `graph promote-to-concept` (ADR graph-operations-first-slice/0135). For the owner and admins. Makes one of the instance's own elements (`node`, a tapestryKey; `plural?`, `description?`, `dryRun?`) a concept in place, in the graph only: the node becomes the header, keeps its tapestryKey and every relationship, and takes kind 39998 and a 39998 address |
+
 ### Import (graph operations)
 
 | Method | Endpoint | Description |

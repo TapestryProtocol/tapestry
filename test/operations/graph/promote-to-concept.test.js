@@ -319,7 +319,7 @@ op('PR7 [AC2]: every relationship it had is still there, and it is an element as
   const [was, now] = [W.jsonOf(before, lop), W.jsonOf(after, lop)];
   for (const section of ['rabbitBreed', 'pet']) assert(was[section] && W.same(now[section], was[section]), `PR7: its ${section} fields stay; got ${show(now[section])}`);
   const r = W.run(where, [
-    get('breed', 'list-elements', { concept: breed.conceptHeader, pov: 'everyone', limit: 200 }), get('set', 'list-elements', { concept: breed.conceptHeader, set: k.set, pov: 'everyone' }), get('pet', 'list-elements', { concept: k.of.pet.conceptHeader, pov: 'everyone' }),
+    get('breed', 'list-elements', { concept: breed.conceptHeader, pov: 'everyone', limit: 200 }), get('set', 'list-elements', { set: k.set, pov: 'everyone' }), get('pet', 'list-elements', { concept: k.of.pet.conceptHeader, pov: 'everyone' }),
     get('m-breed', 'list-misfits', { concept: breed.conceptHeader, pov: 'everyone' }), get('m-pet', 'list-misfits', { concept: k.of.pet.conceptHeader, pov: 'everyone' }),
   ]);
   for (const id of ['breed', 'set', 'pet']) assert(r.data(id).elements.some((e) => e.tapestryKey === lop && e.name === 'Holland Lop'), `PR7: list-elements still lists it (${id}); got ${show(r.data(id).elements.map((e) => e.name))}`);
@@ -437,7 +437,7 @@ const refusals = once(async () => {
     addRel(s, k.Reduced, 'IS_ATOMIZED_INTO', extra.atom);
     const alone = byKey(s, k['In No Concept']).eid;
     s.rels = s.rels.filter((r) => !(r.type === 'HAS_ELEMENT' && r.to === alone));
-    byKey(s, k['Bad Name']).props.name = '!!!';
+    Object.assign(byKey(s, k['Bad Name']).props, { name: '!!!', tapestryValue: '!!!' });
     tagNodes(s, k['Bad Name']).find((t) => t.props.type === 'name').props.value = '!!!';
     editJson(s, k['Bad Name'], (j) => { j.rabbitBreed.name = '!!!'; });
     setJson(s, k['Broken Json'], '{"word": ');
@@ -600,7 +600,7 @@ op('PR21 [AC1]: the owner and admins may, no one else may, and the owner\'s prot
 
 op("PR22 [Decision 7]: it locks the concept lock, the node and its concepts' headers in that order, and reads after them", async () => {
   const { lop, k, breed } = await scene();
-  const { r } = await main();
+  const { r, d } = await main();
   const log = r.state().log || [];
   const writes = log.filter((e) => e.call === 'tx.run' && e.kind === 'write');
   assert(writes.length && /tapestryLock/.test(writes[0].query), `PR22: the first write is the concept lock; got ${show(writes[0])}`);
@@ -624,7 +624,8 @@ op("PR22 [Decision 7]: it locks the concept lock, the node and its concepts' hea
   });
   assert(changed.data('go').outcome === 'promoted' && W.jsonOf(changed.state(), lop).rabbitBreed.description === 'edited meanwhile', `PR22: an edit made while it waited for the node is kept; got ${show(W.jsonOf(changed.state(), lop).rabbitBreed)}`);
   const locked = writes.flatMap((e) => (e.lock === 'set' ? e.keys : []));
-  assert(show(locked) === show([lop, ...sorted([breed.conceptHeader, k.of.pet.conceptHeader])]), `PR22: then the node, then its two concepts' headers in key order; got ${show(locked)}`);
+  // The last is create-concept's own, on the Properties Set the call has just made, which no other call can see.
+  assert(show(locked) === show([lop, ...sorted([breed.conceptHeader, k.of.pet.conceptHeader]), d.concept.nodes.properties]), `PR22: then the node, then its two concepts' headers in key order, then the new Properties Set; got ${show(locked)}`);
 });
 
 op("PR23 [Decision 4]: a rename moves the node's name with its concept's, though their case differs", async () => {
@@ -676,6 +677,17 @@ op('PR25 [Decision 1]: its declaration, its answers against it, its command, and
   const counted = OC.countedProblems(catalog, 'Graph writes', [OP]);
   assert(counted.length === 0, `PR25: "At a glance" counts it; ${counted.join('; ')}`);
   assert(fs.readFileSync(path.join(ROOT, 'clients/cli/skill/SKILL.md'), 'utf8').includes(`graph ${OP}`), 'PR25: the CLI skill names it');
+});
+
+op('PR26 [Decision 5]: a longer address that starts with the old one is another node\'s, and is left alone', async () => {
+  const { follow, names } = require(path.join(path.dirname(DECL), '_readdress.js'));
+  const [was, now] = [`39999:${TA}:lop`, `39998:${TA}:lop`];
+  for (const other of [`${was}~1`, `${was}-superset`, `${was}s`, `${was}é`]) {
+    const json = JSON.stringify({ a: other });
+    assert(!names(other, was) && show(follow(json, was, now)) === show({ text: json, stuck: false }), `PR26: ${other} is left alone; got ${show(follow(json, was, now))}`);
+  }
+  for (const prose of [`see ${was}.`, `(${was})`, `${was} - a rabbit`]) assert(names(prose, was) && follow(JSON.stringify({ a: prose }), was, now).stuck, `PR26: "${prose}" names it`);
+  assert(follow(`{ "a" : "${was}", "n": 1.0 }`, was, now).text === `{ "a" : "${now}", "n": 1.0 }`, 'PR26: only the address changes in the text');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
