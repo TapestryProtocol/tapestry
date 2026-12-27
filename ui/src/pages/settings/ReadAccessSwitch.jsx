@@ -118,13 +118,15 @@ export default function ReadAccessSwitch() {
       body: JSON.stringify({ mode }),
     });
     let saved = !answer.error;
+    let known = true; // whether the page can tell if the change was made
     if (saved) setAccess(answer);
     else {
       const now = await read();
       saved = !answer.refused && now.mode === mode;
+      known = answer.refused || !now.error;
     }
     if (saved) sayReadAccessSaved(); // the effect above hears this too, and reads the state again
-    else setError(answer.error);
+    else if (known) setError(answer.error);
     setPending(null);
     setBusy(false);
   }

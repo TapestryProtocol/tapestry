@@ -36,7 +36,8 @@ As an admin, I want to see whether the brain is open, so that I know who can rea
       `GET /api/read-access` answers the owner, admins and direct-local callers. A guest, a signed-out caller and a request
       from another origin get nothing from it, on a private brain and on a public one. `PUT` answers whom it did.
 - [x] **AC-5 After a save.** The page reads the state again. A save that is refused or fails leaves the choice as it was,
-      and the page says why until a later save works. The owner who closes the brain stays signed in and on the page.
+      and the page says why until a later save works. When the answer to a save is lost and the state can't be read after it,
+      the page says only that it can't be read. The owner who closes the brain stays signed in and on the page.
 - [x] **AC-6 The notice follows.** Given the notice is showing, when the owner saves either choice in Settings, then it
       stops saying that the brain is open, with no page load. A save in the notice shows in Settings the same way.
 - [x] **AC-7 The docs.** The API document and `docs/CONFIGURATION.md` say where the control is, who sees it, who can change

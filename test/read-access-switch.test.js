@@ -399,6 +399,26 @@ test('a save whose answer is lost, and the read after it too, shows neither choi
   }
 }));
 
+test('a save whose answer is lost says that it failed only when the server says so', () => brain({ mode: 'private' }, async (at) => {
+  const lose = async () => { throw new TypeError('no network'); };
+  const refuse = reply(500, { success: false, error: 'no' });
+  for (const [what, onPut, reads, line] of [
+    ['the answer and the read are lost', lose, false, null],
+    ['the answer is lost and the read shows the other mode', lose, true, 'no network'],
+    ['the server refuses and the read is lost', refuse, false, 'no'],
+  ]) {
+    let down = false;
+    await page(at, OWNER, async ({ shows, choose, answerWith, has }) => {
+      await choose('public');
+      down = !reads;
+      await answerWith(COPY.confirmPublicYes);
+      shows(reads ? 'private' : null, { enabled: reads }, what);
+      assert(has(COPY.loadFailedPrefix) === !reads, `${what}: the load-failed line shows only when the read fails`);
+      assert(line ? has(`${COPY.failedPrefix}${line}`) : !has(COPY.failedPrefix), `${what}: ${line ? 'says that the save failed' : "doesn't say that the save failed"}`);
+    }, { onPut, onGet: (send) => (down ? lose() : send()) });
+  }
+}));
+
 test('a refusal is a refusal, also when the state is already what was asked for', () => brain({ mode: 'private' }, (at) => page(at, OWNER, async ({ shows, choose, answerWith, has }) => {
   await choose('public');
   await answerWith(COPY.confirmPublicYes);

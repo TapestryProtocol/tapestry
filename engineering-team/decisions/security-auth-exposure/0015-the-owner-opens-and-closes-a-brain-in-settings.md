@@ -57,7 +57,8 @@ No concepts, event kinds or firmware are touched.
    from, and the mark and date of an upgrade.
 
 6. **After a save the control reads the state again.** When the server refuses, the control shows the server's reason. When
-   the answer to a save is lost, it goes by the state it reads next, since the save may have gone through.
+   the answer to a save is lost, it goes by the state it reads next, since the save may have gone through. When that read
+   fails too, the control says only that the state can't be read, and doesn't say that the save failed.
 
 7. **The control and the notice of an upgrade follow each other on the page.** Each calls one function in
    `ui/src/utils/readAccessSaved.js` after a save, and each listens. On a save the notice ends, because either choice ends

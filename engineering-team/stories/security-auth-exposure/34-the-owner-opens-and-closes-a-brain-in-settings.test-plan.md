@@ -32,6 +32,7 @@ Every Node test below is in `test/read-access-switch.test.js` unless the table n
 | AC-5 | of two reads the later one counts, whichever is answered first | integration |
 | AC-5 | a refused or failed save leaves it as it was and says why; a lost answer is checked | integration |
 | AC-5 | a save the server refuses for its own reason shows its sentence and the state in force | integration |
+| AC-5 | a save whose answer is lost says that it failed only when the server says so | integration |
 | AC-5 | a refusal is a refusal, also when the state is already what was asked for | integration |
 | AC-5 | the owner who closes the brain stays signed in and stays on the page | integration |
 | AC-5 | W5 | browser |
