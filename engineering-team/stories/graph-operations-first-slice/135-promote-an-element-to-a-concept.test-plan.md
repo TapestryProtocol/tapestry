@@ -66,7 +66,7 @@ node test/operations/graph/promote-to-concept.test.js
 
 ## Amendment 1: mistakes in the tests, found while building (2026-12-27)
 
-**Status:** Proposed; for the owner's approval at the Implementation gate. No test expects less of the operation than it did.
+**Status:** Approved (the owner, 2026-12-27: "Approve both amendments and start the review"). No test expects less of the operation than it did.
 
 - **PR7** asked `graph list-elements` for a concept and a set in one call, which it refuses (`concept-or-set`). It now asks for the set alone.
 - **PR14**, "a name a concept can't have": the scene changed the node's `name` and left its `tapestryValue`, which is where a node's name is read first, so the node's name was still a good one. It now changes both.
