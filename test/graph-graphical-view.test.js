@@ -440,6 +440,44 @@ test('GGV-U9 (AC-9, AC-2): selecting a line, or the small loop of a line to itse
   });
 });
 
+test('GGV-U16 (AC-9): the real panel, on a concept of the view: "Overview" ends with its lines in this picture, and "Tapestry JSON" shows its JSON alone', async () => {
+  let target = null;
+  await with_({}, async (p) => { target = await lastOpened(p, cardOf(p, 'dog')); });
+  const asked = [];
+  const fetchFn = async (url) => {
+    const u = new URL(url, 'https://home.example');
+    asked.push(`${u.pathname.split('/').pop()} ${u.searchParams.get('node') || u.searchParams.get('concept')}`);
+    const data = u.pathname.endsWith('/describe-stored-json')
+      ? { tapestryJson: { holds: 'json', text: '{ "word": "dog" }', json: { word: 'dog' }, builtAt: null, checks: [] } }
+      : { concepts: [{ tapestryKey: target.key, name: 'dog', names: { singular: 'dog', plural: 'dogs' }, counts: {}, placement: null }] };
+    return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ success: true, data }), text: async () => show({ success: true, data }) };
+  };
+  const restore = install({ fetch: fetchFn });
+  const env = jsxEnv({
+    stubs: (h) => ({
+      'react-router-dom': { __esModule: true, Link: ({ to, children, ...rest }) => h('a', { ...rest, href: to }, children) },
+      'pages/explorer/PanelsContext': { __esModule: true, usePanels: () => ({ preview: target, closePreview() {}, layoutMode: {} }) },
+      'pages/explorer/useTrail': { __esModule: true, useTrailLinks: () => ({ link: () => ({ to: '/open' }) }) },
+    }),
+  });
+  const settle = async () => { await env.settle(); await sleep(3); await env.settle(); };
+  const tabs = () => all(env.tree, (n) => n.props && n.props.role === 'tab');
+  const saysLines = () => flat(text(env.tree)).includes(WORDS.X265[0]);
+  try {
+    await env.mount(env.h(env.load(path.join(EXPLORER, 'PreviewPanel.jsx')).default, { onReadStatus() {} }));
+    await settle();
+    assert(all(env.tree, (n) => n.type === 'aside' && has(n, 'explorer-preview-wide')).length === 1, 'the wide panel');
+    assert(tabs().length === 2 && saysLines() && flat(text(env.tree)).includes('irish setter'), `the overview, and its lines; got ${flat(text(env.tree)).slice(0, 300)}`);
+    await press(env, tabs()[1]);
+    await settle();
+    assert(all(env.tree, (n) => n.type === 'pre').map(text).join() === '{ "word": "dog" }' && asked.includes(`describe-stored-json ${target.key}`), show(asked));
+    assert(!saysLines(), 'its lines are part of the overview, and give way with it');
+    await press(env, tabs()[0]);
+    await settle();
+    assert(saysLines() && all(env.tree, (n) => n.type === 'pre').length === 0, 'and back');
+  } finally { restore(); }
+});
+
 test('GGV-U10 (AC-9): each concept is a button a keyboard reaches, named by its name, and says what it is', async () => {
   await with_({ tapestry: 'bot team' }, async (p) => {
     drawn(p, 6);

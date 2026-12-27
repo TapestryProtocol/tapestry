@@ -118,3 +118,9 @@ claims of AC-3 to AC-5 are now checked as general claims.
 | GGV-L22 | The order the lines arrive in changes nothing | the saved graph was arranged differently |
 | GGV-L23 | Lines behind a concept are counted along the whole curve: at most 5 on the saved graph | 6 |
 | GGV-U15, and a check in GGV-U14 | Pointing at a line says the key's words here, and what it said before in the other views | it said `PROVIDES_VALUES_FOR` |
+
+## Added after review 2
+
+- **GGV-L18** also checks what settling can't put right: under word and concept header, graph type and graph's four stand in one row, and with B two steps down A stands level with B. Each fails when its rule of the ADR's point 2 is taken out.
+- **GGV-U8 and GGV-U9** expect the same previews as before, now in the wide panel, and a concept's with its Tapestry JSON. "Concept headers only" keeps the panel it had.
+- **GGV-U16 (AC-9)** opens the real preview panel on a concept of the view: "Overview" ends with its lines in this picture, and "Tapestry JSON" shows the JSON alone.

@@ -577,7 +577,7 @@ export default function PreviewPanel({ onReadStatus }) {
         </div>
       )}
 
-      {summaryKind === 'headers-concept' && (
+      {summaryKind === 'headers-concept' && !showJson && (
         <div className="explorer-panel-body">
           <div className="explorer-preview-fields explorer-headers-preview-lines">
             <p className="body-small explorer-preview-label">{WORDS.X265[0]}</p>
