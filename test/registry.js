@@ -318,6 +318,9 @@ const suites = [
   // The owner's notice on a brain that an upgrade left public. Stack-free: the real component and providers, rendered in
   // Node, over the real app.
   { file: 'read-access-notice.test.js' },
+  // security-auth-exposure #33 (ADR 0014): the setting that keeps the session cookie to HTTPS. Stack-free: the real app in
+  // child processes, with an in-memory session store.
+  { file: 'session-cookie.test.js' },
   // security-auth-exposure #34 (ADR 0015): the owner opens and closes a brain on Settings → Accounts, an admin sees it, and
   // who may ask the route. Stack-free: the real component, notice and providers, rendered in Node, over the real app.
   { file: 'read-access-switch.test.js' },

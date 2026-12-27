@@ -574,13 +574,14 @@ const HOST_UNSET = 'Listening on every interface (CONTROL_PANEL_HOST is not set)
 const TRUST_ON = 'Local trust is on: a loopback request with no X-Forwarded-For or X-Real-IP is a local caller.';
 const TRUST_OFF = 'Local trust is off (TAPESTRY_LOCAL_TRUST=off): every request is judged by its sign-in.';
 
-test('LB3: bootLines() is two lines for each of the four pairs, in the ADR\'s words, with the host as given and nothing else from the environment', async () => {
+test('LB3: bootLines() is three lines for each of the four pairs, in the ADR\'s words, with the host as given and nothing else from the environment', async () => {
   const { bootLines } = access();
+  const COOKIE_OFF = "The session cookie's HTTPS setting is off (TAPESTRY_SECURE_COOKIE is not on).";
   const cases = [
-    [{ [HOST]: '127.0.0.1', [TRUST]: 'off' }, [HOST_SET('127.0.0.1'), TRUST_OFF]],
-    [{ [HOST]: '::1', [TRUST]: undefined }, [HOST_SET('::1'), TRUST_ON]],
-    [{ [HOST]: undefined, [TRUST]: 'off' }, [HOST_UNSET, TRUST_OFF]],
-    [{ [HOST]: '', [TRUST]: 'on' }, [HOST_UNSET, TRUST_ON]],
+    [{ [HOST]: '127.0.0.1', [TRUST]: 'off' }, [HOST_SET('127.0.0.1'), TRUST_OFF, COOKIE_OFF]],
+    [{ [HOST]: '::1', [TRUST]: undefined }, [HOST_SET('::1'), TRUST_ON, COOKIE_OFF]],
+    [{ [HOST]: undefined, [TRUST]: 'off' }, [HOST_UNSET, TRUST_OFF, COOKIE_OFF]],
+    [{ [HOST]: '', [TRUST]: 'on' }, [HOST_UNSET, TRUST_ON, COOKIE_OFF]],
   ];
   for (const [vars, want] of cases) {
     await withEnv(vars, () => assert(show(bootLines()) === show(want), `${show(vars)}: ${show(want)}; got ${show(bootLines())}`));

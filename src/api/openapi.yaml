@@ -101,11 +101,20 @@ paths:
               schema:
                 $ref: '#/components/schemas/AuthVerifyResponse'
         '400':
-          description: No `pubkey` in the request
+          description: >-
+            No `pubkey` in the request (`error` alone); or, with TAPESTRY_SECURE_COOKIE=on, a request that did not arrive
+            over HTTPS (code https-required), whatever its key. No challenge is issued and no cookie is set
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthVerifyError'
+                type: object
+                required: [error]
+                properties:
+                  error:
+                    type: string
+                oneOf:
+                  - $ref: '#/components/schemas/AuthVerifyError'
+                  - $ref: '#/components/schemas/AuthHttpsRequired'
         '500':
           description: The check failed
           content:
@@ -134,13 +143,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
         '400':
-          description: No `event` in the request (`error`), or no challenge waiting in this session (`success` false and a `message`)
+          description: >-
+            No `event` in the request (`error`), or no challenge waiting in this session (`success` false and a `message`);
+            or, with TAPESTRY_SECURE_COOKIE=on, a request that did not arrive over HTTPS (code https-required). That one
+            leaves the challenge as it is
           content:
             application/json:
               schema:
                 oneOf:
                   - $ref: '#/components/schemas/AuthVerifyError'
                   - $ref: '#/components/schemas/AuthLoginRefusal'
+                  - $ref: '#/components/schemas/AuthHttpsRequired'
         '403':
           description: The signature holds, and the key is not the owner's. The session is not signed in
           content:
@@ -176,11 +189,20 @@ paths:
               schema:
                 $ref: '#/components/schemas/AuthVerifyResponse'
         '400':
-          description: No `pubkey` in the request
+          description: >-
+            No `pubkey` in the request (`error` alone); or, with TAPESTRY_SECURE_COOKIE=on, a request that did not arrive
+            over HTTPS (code https-required), whatever its key. No challenge is issued and no cookie is set
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthVerifyError'
+                type: object
+                required: [error]
+                properties:
+                  error:
+                    type: string
+                oneOf:
+                  - $ref: '#/components/schemas/AuthVerifyError'
+                  - $ref: '#/components/schemas/AuthHttpsRequired'
         '500':
           description: The check failed
           content:
@@ -221,11 +243,16 @@ paths:
                   pubkey:
                     type: string
         '400':
-          description: No `event` in the request, no challenge waiting in this session, or a signed challenge that did not hold
+          description: >-
+            No `event` in the request, no challenge waiting in this session, or a signed challenge that did not hold; or,
+            with TAPESTRY_SECURE_COOKIE=on, a request that did not arrive over HTTPS (code https-required). That one leaves
+            the challenge as it is
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                oneOf:
+                  - $ref: '#/components/schemas/AuthLoginRefusal'
+                  - $ref: '#/components/schemas/AuthHttpsRequired'
         '500':
           description: The sign-in failed
           content:
@@ -7322,6 +7349,19 @@ components:
       required: [error]
       additionalProperties: false
       properties:
+        error:
+          type: string
+    AuthHttpsRequired:
+      type: object
+      required: [success, code, error]
+      additionalProperties: false
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        code:
+          type: string
+          enum: [https-required]
         error:
           type: string
     AuthLoginRefusal:

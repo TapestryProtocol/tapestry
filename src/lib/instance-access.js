@@ -1,15 +1,18 @@
 'use strict';
 /**
- * Where the server listens, whether loopback is trusted, whether a caller is genuinely local, and whether a request
- * comes from the instance's own origin: the two settings of story graph-operations-first-slice #70 (ADR
- * graph-operations-first-slice/0070 Decision 1), the loopback rule that the central check asks (Decision 3), and the
- * origin rule (ADR security-auth-exposure/0011 Decision 2).
+ * Where the server listens, whether loopback is trusted, whether a caller is genuinely local, whether a request comes
+ * from the instance's own origin, and whether the session cookie is kept to HTTPS: the two settings of story
+ * graph-operations-first-slice #70 (ADR graph-operations-first-slice/0070 Decision 1), the loopback rule that the central
+ * check asks (Decision 3), the origin rule (ADR security-auth-exposure/0011 Decision 2), and the cookie's setting (ADR
+ * security-auth-exposure/0014).
  *
  *   CONTROL_PANEL_HOST    the address both servers listen on. Unset or empty: listen(port, callback), every interface,
  *                         as the container needs. Passed to node as given, never checked here.
  *   TAPESTRY_LOCAL_TRUST  `off`, exactly, turns the loopback rule of isDirectLocal() off. Unset, empty, `on` or
  *                         anything else leaves it on; bin/control-panel.js refuses to start on anything but unset,
  *                         empty, `on` or `off`.
+ *   TAPESTRY_SECURE_COOKIE  `on`, exactly, keeps the session cookie to HTTPS. Unset, empty or `off` leave it as it is;
+ *                         bin/control-panel.js refuses to start on anything else.
  *
  * It requires nothing and reads process.env on each call, so a test can change a setting between two calls and the
  * middleware answers each request by the value it finds then.
@@ -17,6 +20,7 @@
 
 const HOST = 'CONTROL_PANEL_HOST';
 const TRUST = 'TAPESTRY_LOCAL_TRUST';
+const SECURE_COOKIE = 'TAPESTRY_SECURE_COOKIE';
 
 /** CONTROL_PANEL_HOST as given, or null when it is unset or empty. */
 function listenHost() {
@@ -33,6 +37,21 @@ function listenArgs(port) {
 /** Whether the loopback rule runs: false only when TAPESTRY_LOCAL_TRUST is exactly `off`. */
 function localTrustOn() {
   return process.env[TRUST] !== 'off';
+}
+
+/** Whether the session cookie is kept to HTTPS: true only when TAPESTRY_SECURE_COOKIE is exactly `on`. */
+function secureCookieOn() {
+  return process.env[SECURE_COOKIE] === 'on';
+}
+
+/**
+ * Whether the request arrived over HTTPS: on a TLS socket of this server's own, or at a proxy that says so in
+ * X-Forwarded-Proto, whose first value is the first hop's. express-session asks the same question with its `proxy`
+ * option on, before it sets a `Secure` cookie, and the two must agree: test/session-cookie.test.js holds them to it.
+ */
+function arrivedOverHttps(req) {
+  if (req.socket && req.socket.encrypted) return true;
+  return (req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase() === 'https';
 }
 
 /** The host name of `<host>[:port]`, lower-case, or '' when there is none to read. */
@@ -112,14 +131,17 @@ function isDirectLocal(req) {
   }
 }
 
-/** [] when TAPESTRY_LOCAL_TRUST is unset, empty, `on` or `off`; else one line, naming the setting and never its value. */
+/**
+ * One line for each on-or-off setting whose value is not unset, empty, `on` or `off`, naming the setting and never its
+ * value; [] when there is none.
+ */
 function problems() {
-  const v = process.env[TRUST];
-  if (v === undefined || v === '' || v === 'on' || v === 'off') return [];
-  return [`${TRUST} must be "on" or "off" (unset means on). The server did not start.`];
+  return [[TRUST, 'on'], [SECURE_COOKIE, 'off']]
+    .filter(([name]) => ![undefined, '', 'on', 'off'].includes(process.env[name]))
+    .map(([name, unset]) => `${name} must be "on" or "off" (unset means ${unset}). The server did not start.`);
 }
 
-/** The two lines the server logs once it listens: the address, and whether local trust is on. */
+/** The three lines the server logs once it listens: the address, whether local trust is on, and whether the cookie's setting is. */
 function bootLines() {
   const host = listenHost();
   return [
@@ -127,7 +149,12 @@ function bootLines() {
     localTrustOn()
       ? 'Local trust is on: a loopback request with no X-Forwarded-For or X-Real-IP is a local caller.'
       : `Local trust is off (${TRUST}=off): every request is judged by its sign-in.`,
+    secureCookieOn()
+      ? `The session cookie is kept to HTTPS (${SECURE_COOKIE}=on).`
+      : `The session cookie's HTTPS setting is off (${SECURE_COOKIE} is not on).`,
   ];
 }
 
-module.exports = { listenHost, listenArgs, localTrustOn, isOwnOrigin, isDirectLocal, problems, bootLines };
+module.exports = {
+  listenHost, listenArgs, localTrustOn, secureCookieOn, arrivedOverHttps, isOwnOrigin, isDirectLocal, problems, bootLines,
+};
