@@ -1,7 +1,7 @@
 # Epic: graph-node-reduction
 
 **Created:** 2026-12-26
-**Status:** Active
+**Status:** Done
 **Book:** `engineering-team/audits/graph-node-reduction/book.md` (acceptance frame)
 **Source:** the owner's conversation of 2026-12-25; ledger row `2026-12-22-health-audit-tab-holds-placeholder`. It follows the epic `graph-health-overview`, whose book is closed.
 **Guides:** the Explorer's design guide, words file and style guide.
@@ -16,7 +16,7 @@ A word's own tab "Node reduction" answers this for one word. Nobody can see from
 
 ## Stories
 
-1. `stories/graph-node-reduction/1-node-reduction.md`: the page, from the owner's mockup.
+1. `stories/done/graph-node-reduction/1-node-reduction.md`: the page, from the owner's mockup.
 
 ## Key facts / guardrails
 
