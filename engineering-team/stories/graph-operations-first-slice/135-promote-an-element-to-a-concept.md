@@ -1,6 +1,6 @@
 # Story 135: an element becomes a concept, and stays the same node
 
-**Status:** Draft
+**Status:** Approved (by the owner, 2026-12-27, "Approve story 135")
 **Created:** 2026-12-27
 **Type:** Feature
 **Loom:** no item found, and no earlier decision.
