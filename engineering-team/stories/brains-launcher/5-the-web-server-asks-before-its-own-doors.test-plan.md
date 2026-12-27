@@ -11,8 +11,10 @@
 |---|---|---|---|
 | AC-1 | each door asks before it opens, for WebSocket and plain HTTP | `test/read-access-doors.test.js` | integration |
 | AC-1 | a refused caller gets 401, and the stand-in behind the door records no request | `test/read-access-doors.test.js` | integration |
+| AC-1 | path variants and the internal check path cannot bypass a closed door | `test/read-access-doors.test.js` | integration |
 | AC-1 | the question goes to the app's own port from an internal location, with no body and with time limits | `test/read-access-doors.test.js` | unit |
 | AC-1 | the app in the same tree has the check route | `test/read-access-doors.test.js` | unit |
+| AC-1 | the backend stand-in closes cleanly after an upgraded connection | `test/read-access-doors.test.js` | unit |
 | AC-2 | the door stays shut when the app is down, slow, or answers 500 | `test/read-access-doors.test.js` | integration |
 | AC-3 | the question carries the caller's own headers, unchanged | `test/read-access-doors.test.js` | integration |
 | AC-3 | every location that passes a request to the app adds the forwarding header | `test/read-access-doors.test.js` | unit |

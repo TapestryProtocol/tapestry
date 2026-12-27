@@ -25,7 +25,7 @@ private means the whole brain.
 
 - [ ] **AC-1 It asks first.** A request for the relay path or a database path, over WebSocket or plain HTTP and under any
       method, goes through only when the check route says that this caller may read the brain. A refused caller gets 401, and
-      nothing behind the door is contacted.
+      nothing behind the door is contacted. A door answers 401 to a browser too.
 - [ ] **AC-2 It fails closed.** When the app is down, is too slow, or gives any answer that isn't a yes, the door stays
       shut.
 - [ ] **AC-3 The app judges the real caller.** The question carries the caller's own headers, so the app gives the
@@ -36,7 +36,8 @@ private means the whole brain.
       no read-access setting. A test fails when it gains a path that goes past the app and doesn't ask. A brain publishes no
       port on the host.
 - [ ] **AC-6 The brain's own jobs still work.** Pulling a class thread works on a private brain. The runbook says that the
-      optional search service, off by default, can't index a private brain until it has a way in of its own.
+      optional search service, off by default on a brain the launcher makes, can't index a private brain until it has a way
+      in of its own.
 
 ## Concepts touched
 
