@@ -659,6 +659,48 @@ test('the owner opens it again and it is open', () => install(async (at) => {
   is(at.read({ [SETTING]: 'public' }), 'public', 'environment', 'and the environment decides again when the choice is gone');
 }));
 
+test('a settings file that says public does not open a brain its owner closed', () => install(async (at) => {
+  const env = { [SETTING]: 'public' };
+  await running(at, env, async ({ app, as, get, put }) => {
+    const owner = await as(OWNER);
+    const visitor = async () => (await app.ask({ path: `${URL_PATH}/check` })).status;
+    at.put(at.settings, saved('public'));
+    answers(await get(owner), 'public', 'owner', 'control: the file opens a brain its owner has not closed');
+    answers(await put(owner, { mode: 'private' }), 'private', 'owner', 'saved private');
+    at.put(at.settings, saved('public'));
+    answers(await get(owner), 'private', 'owner', 'the settings file replaced by one that says public');
+    assert(await visitor() === 401, 'and closed to a visitor');
+    // The same for a file that could not be read when the owner closed the brain, and is mended later.
+    answers(await put(owner, { mode: 'public' }), 'public', 'owner', 'saved public');
+    at.put(at.settings, '{ broken');
+    answers(await put(owner, { mode: 'private' }), 'private', 'unreadable', 'saved private over a file that can\'t be read');
+    assert(fs.readFileSync(at.settings, 'utf8') === '{ broken', 'which is left as it was');
+    at.put(at.settings, saved('public'));
+    answers(await get(owner), 'private', 'owner', 'the file mended, and it says public');
+  });
+  is(at.start(env)[1], 'private', 'owner', 'after a restart');
+}));
+
+test("a save of public that can't change the record saves nothing", () => install((at) => running(at, {}, async ({ as, get, put }) => {
+  const owner = await as(OWNER);
+  answers(await put(owner, { mode: 'private' }), 'private', 'owner', 'saved private');
+  const before = [at.settings, at.record].map((f) => fs.readFileSync(f, 'utf8'));
+  const unchanged = () => assert(show([at.settings, at.record].map((f) => fs.readFileSync(f, 'utf8'))) === show(before), 'both files are as they were');
+  if (typeof process.getuid === 'function' && process.getuid() === 0) return; // root writes anywhere
+  // The folder takes no new file, which the record needs; the settings file can still be written.
+  fs.chmodSync(at.data, 0o500);
+  try {
+    fs.writeFileSync(at.settings, before[0]); // control
+    const r = await put(owner, { mode: 'public' });
+    assert(r.status === 500 && r.json.success === false && r.json.code === 'not-saved' && r.json.mode === 'private' && r.json.source === 'owner', `500, with the mode in force; got ${said(r)}`);
+  } finally {
+    fs.chmodSync(at.data, 0o700);
+  }
+  unchanged();
+  answers(await get(owner), 'private', 'owner', 'nothing changed');
+  answers(await put(owner, { mode: 'public' }), 'public', 'owner', 'control: once the record can be written');
+})));
+
 test("a save of private that can't write the record saves nothing", () => install((at) => running(at, { [SETTING]: 'public' }, async ({ as, get, put }) => {
   const owner = await as(OWNER);
   fs.mkdirSync(at.record); // a folder where the record belongs takes no file
@@ -670,7 +712,7 @@ test("a save of private that can't write the record saves nothing", () => instal
   answers(await put(owner, { mode: 'private' }), 'private', 'owner', 'control: once the record can be written');
 })));
 
-test('a save is a failure only when the mode in force is not the one asked for', () => install((at) => running(at, {}, async ({ as, put }) => {
+test('the status says whether the choice was saved, and the mode says what is in force', () => install((at) => running(at, {}, async ({ as, put }) => {
   const owner = await as(OWNER);
   // A folder at the settings path can be neither read nor written.
   fs.mkdirSync(at.settings);
@@ -680,7 +722,7 @@ test('a save is a failure only when the mode in force is not the one asked for',
   fs.rmdirSync(at.settings);
   assert(at.recorded().closedByOwner === true, 'a save of public that failed leaves the brain closed');
   if (typeof process.getuid === 'function' && process.getuid() === 0) return; // root writes anywhere
-  for (const [text, asked, status, mode] of [[saved('public'), 'private', 500, 'public'], ['{}', 'private', 200, 'private'], ['{}', 'public', 500, 'private']]) {
+  for (const [text, asked, status, mode] of [[saved('public'), 'private', 200, 'private'], ['{}', 'private', 200, 'private'], ['{}', 'public', 500, 'private']]) {
     fs.rmSync(at.settings, { force: true });
     at.put(at.settings, text);
     fs.chmodSync(at.settings, 0o400);

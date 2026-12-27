@@ -10,14 +10,14 @@
  *   mayRead(req)        whether this caller may read the brain
  *   isMode(value)       whether a value names a mode
  *   isAlwaysOpen(method, path)   whether a request is on the list of what a private brain answers everyone
- *   saveOwnerChoice(mode)        saves the owner's choice, for PUT /api/read-access: { holds, error, unreadable }
+ *   saveOwnerChoice(mode)        saves the owner's choice, for PUT /api/read-access: { saved, error, unreadable }
  *   recordFirstStart()  bin/control-panel.js calls it once, before the app is built (Decision 7)
  *
  * The mode is found on every call, so a change holds from the next request. The first source that answers wins:
  *
  *   unreadable    the settings file is there and can't be read, or doesn't hold an object   → private
- *   owner         readAccess.mode in the settings file, saved by PUT /api/read-access
  *   owner         closedByOwner in the first-start record, which a save of `private` sets → private
+ *   owner         readAccess.mode in the settings file, saved by PUT /api/read-access
  *   environment   BRAINSTORM_READ_ACCESS, not empty
  *   conf          the same name in brainstorm.conf, not empty; a conf that is there and can't be read → private
  *   first-start   read-access.json in the data folder, which the first start writes; one that can't be read → private
@@ -29,8 +29,8 @@
  * The mark says that an upgrade left the brain public and its owner hasn't chosen since. The first-start record holds it,
  * or BRAINSTORM_READ_ACCESS_LEFT_PUBLIC does. It is true only while the mode in force is `public`.
  *
- * The owner's `private` is kept in two files, the settings and the record, so a settings file that is lost or replaced
- * doesn't open the brain. The record itself only moves from public to private.
+ * The owner's `private` is kept in two files, the settings and the record, and either one keeps the brain closed: a
+ * settings file that is lost or replaced doesn't open it. The record itself only moves from public to private.
  *
  * Nothing here starts a process.
  */
@@ -141,9 +141,9 @@ function modeInForce() {
   } catch {
     return { mode: PRIVATE, source: 'unreadable' };
   }
-  if (choice !== null) return { mode: choice, source: 'owner' };
   const record = firstStartRecord();
   if (isClosedByOwner(record)) return { mode: PRIVATE, source: 'owner' };
+  if (choice !== null) return { mode: choice, source: 'owner' };
   let configured;
   try {
     configured = configuredValue();
@@ -338,6 +338,7 @@ function closeRecord() {
   held = null;
 }
 
+/** Take the owner's `private` out of the record. Its mode stays private. */
 function reopenRecord() {
   const record = firstStartRecord();
   if (!isClosedByOwner(record)) return;
@@ -346,29 +347,34 @@ function reopenRecord() {
 }
 
 /**
- * Save the owner's choice. `private` goes into the record first, and when that can't be written nothing is saved.
- * `public` goes into the settings first, so a save cut short leaves the brain closed. A settings file that can't be read
- * is never written over.
+ * Save the owner's choice. The record is written first, and when that fails nothing is saved.
  *
- * @returns {{ holds: boolean, error: Error|null, unreadable: boolean }}  holds: the mode in force is now the one asked
- *   for. error: what could not be written or read, which can be there though the choice holds.
+ * `private` is saved once the record holds it; the settings then get it too. `public` is saved once the record no longer
+ * says closed and the settings hold it, and it is refused, with nothing changed, when the settings file can't be read.
+ *
+ * @returns {{ saved: boolean, error: Error|null, unreadable: boolean }}  error: what could not be read or written, which
+ *   can be there though `private` is saved. unreadable: it was the settings file that could not be read.
  */
 function saveOwnerChoice(mode) {
+  let saved = false;
   let unreadable = false;
-  let error = null;
-  if (mode === PRIVATE) {
-    try { closeRecord(); } catch (err) { return { holds: false, error: err, unreadable }; }
-  }
+  const checkSettings = () => {
+    try { ownerChoice(); } catch (err) { unreadable = true; throw err; }
+  };
   try {
-    unreadable = true;
-    ownerChoice();
-    unreadable = false;
+    if (mode === PRIVATE) {
+      closeRecord();
+      saved = true;
+      checkSettings(); // updateOverrides would write over a file that can't be read
+    } else {
+      checkSettings();
+      reopenRecord();
+    }
     require('../config/settings').updateOverrides({ readAccess: { mode } });
-    if (mode === PUBLIC) reopenRecord();
+    return { saved: true, error: null, unreadable };
   } catch (err) {
-    error = err;
+    return { saved, error: err, unreadable };
   }
-  return { holds: modeInForce().mode === mode, error, unreadable };
 }
 
 module.exports = { getReadAccess, isPublic, mayRead, isMode, ALWAYS_OPEN, isAlwaysOpen, saveOwnerChoice, recordFirstStart };

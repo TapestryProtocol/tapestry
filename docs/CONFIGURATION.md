@@ -75,13 +75,15 @@ This setting governs the app's pages, files and API. It does not cover the relay
 
 The first of these that is set decides:
 
-1. the owner's saved choice (`readAccess.mode` in `settings.json`)
-2. the owner's `private`, which is kept a second time in `read-access.json` in the data folder, so the instance stays private if `settings.json` is lost or replaced
+1. the owner's `private`, which is kept in `read-access.json` in the data folder as well as in `settings.json`
+2. the owner's saved choice (`readAccess.mode` in `settings.json`)
 3. `BRAINSTORM_READ_ACCESS` in the environment
 4. the same name in `/etc/brainstorm.conf`
 5. what this instance recorded in `read-access.json` at its first start
 
-With none of them it is `private`. A misspelled value means `private`, and so does a `settings.json` that can't be read. An empty value in the environment or the conf counts as not set. `src/lib/readAccess.js` finds the value again for each request.
+A brain its owner closed stays closed until the owner opens it. That holds when `settings.json` is lost or replaced, and when the environment says `public`.
+
+With none of these set it is `private`. A misspelled value means `private`, and so does a `settings.json` that can't be read. An empty value in the environment or the conf counts as not set. `src/lib/readAccess.js` finds the value again for each request.
 
 Inside a container `/etc/brainstorm.conf` is written anew at each start, so set the environment there. The conf file is for a server run outside a container.
 
@@ -98,7 +100,7 @@ Everything else is closed. That includes the Assistant's avatar under `/generate
 
 **To set it when you start the container**, put `BRAINSTORM_READ_ACCESS=public` in `.env` and run `docker compose up -d`.
 
-**To change it from inside**, the owner (or a direct-local caller) sends `PUT /api/read-access` with `{"mode": "private"}` or `{"mode": "public"}`. It takes effect on the next request, with no restart, and from then on the variable changes nothing on that instance. The answer gives the mode in force; if that is not the one asked for, the save failed. The general `/api/settings` routes refuse `readAccess`.
+**To change it from inside**, the owner (or a direct-local caller) sends `PUT /api/read-access` with `{"mode": "private"}` or `{"mode": "public"}`. It takes effect on the next request, with no restart, and from then on the variable changes nothing on that instance. The status of the answer says whether the choice was saved, and `mode` says what is in force. The general `/api/settings` routes refuse `readAccess`.
 
 **To see what is in force**, ask from inside the container:
 

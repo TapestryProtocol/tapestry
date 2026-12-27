@@ -6,8 +6,8 @@
  *   GET /api/read-access   { success, mode, source, leftPublicByUpgrade, leftPublicSince }. Owner-only in the route table,
  *                          which lets a genuinely local caller read it too.
  *   PUT /api/read-access   the owner's choice: a body of exactly { "mode": "private" } or { "mode": "public" }. Owner-only
- *                          in the route table. The only route that writes readAccess. Answers as GET does; when the mode
- *                          in force is not the one asked for afterwards, a 500 that names the mode in force.
+ *                          in the route table. The only route that writes readAccess. Answers as GET does, or with a
+ *                          500: the status says whether the choice was saved, and `mode` in the body says what is in force.
  *   GET /api/read-access/check   whether this caller may read: 204 with no body, or the closed answer's 401. Public in the
  *                          route table, since it answers about the caller only. Never a redirect.
  */
@@ -36,9 +36,9 @@ function handlePutReadAccess(req, res) {
     if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length !== 1 || !isMode(body.mode)) {
       return res.status(400).json({ success: false, code: 'bad-request', error: BAD_BODY });
     }
-    const { holds, error, unreadable } = saveOwnerChoice(body.mode);
+    const { saved, error, unreadable } = saveOwnerChoice(body.mode);
     if (error) logFailure('read access change', error);
-    if (holds) return res.json(answer());
+    if (saved) return res.json(answer());
     const why = unreadable ? { code: 'settings-unreadable', error: UNREADABLE } : { code: 'not-saved', error: NOT_SAVED };
     return res.status(500).json({ ...answer(), success: false, ...why });
   } catch (err) {

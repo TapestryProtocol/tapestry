@@ -5102,8 +5102,8 @@ paths:
       description: >-
         The owner and direct-local callers only; an admin gets 403 (src/middleware/routeAccess.js, owner-only). A brain
         is private or public. The first source that answers wins (ADR security-auth-exposure/0012 Decision 2): a settings
-        file that can't be read means private; then the owner's saved choice; then the first-start record when it says
-        that the owner closed the brain (source owner); then BRAINSTORM_READ_ACCESS in the environment, then in
+        file that can't be read means private; then the first-start record when it says that the owner closed the brain
+        (source owner); then the owner's saved choice; then BRAINSTORM_READ_ACCESS in the environment, then in
         brainstorm.conf; then what the first start recorded; otherwise private. Only the exact word public opens it, and
         an empty value counts as not set.
       responses:
@@ -5138,9 +5138,10 @@ paths:
       summary: Set who may read this brain (the owner only)
       description: >-
         The owner and direct-local callers only; an admin gets 403 (src/middleware/routeAccess.js, owner-only). Stores
-        the choice in settings.json, where it wins over every other source, and holds from the next request. A choice of
-        private is written to the first-start record too, so the brain stays private when settings.json is lost. The
-        general settings routes never write it. Answers as GET does.
+        the choice, which wins over the environment and the conf and holds from the next request. A choice of private is
+        kept in the first-start record and in settings.json, so the brain stays private when settings.json is lost or
+        replaced; a choice of public takes it out of the record. The status says whether the choice was saved; mode in
+        the body says what is in force. The general settings routes never write it.
       requestBody:
         required: true
         content:
@@ -5164,9 +5165,9 @@ paths:
           description: Signed in, but not the owner
         '500':
           description: >-
-            The mode in force after the attempt is not the one asked for, or the first-start record can't be written on
-            a choice of private. The answer holds the mode in force and its source, as GET does. The code is
-            settings-unreadable when settings.json can't be read, and not-saved otherwise
+            The choice was not saved. Private is saved once the first-start record holds it; public once the record no
+            longer says closed and settings.json holds it. The answer holds the mode in force and its source, as GET
+            does. The code is settings-unreadable when settings.json can't be read, and not-saved otherwise
           content:
             application/json:
               schema:
