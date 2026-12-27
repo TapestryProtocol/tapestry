@@ -40,8 +40,12 @@ async function markedBrain({ env = {}, conf = [] }, fn) {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'read-access-notice-'));
   const at = { settings: path.join(data, 'settings.json') };
   at.choose = (mode) => fs.writeFileSync(at.settings, show({ readAccess: { mode } }));
-  at.unchoose = () => fs.rmSync(at.settings, { force: true });
-  fs.writeFileSync(path.join(data, 'read-access.json'), show({ mode: 'public', leftPublicByUpgrade: true, decidedAt: '2027-01-02T03:04:05.000Z' }));
+  // As the upgrade left it: no choice, and the record as the first start wrote it.
+  at.unchoose = () => {
+    fs.rmSync(at.settings, { force: true });
+    fs.writeFileSync(path.join(data, 'read-access.json'), show({ mode: 'public', leftPublicByUpgrade: true, decidedAt: '2027-01-02T03:04:05.000Z' }));
+  };
+  at.unchoose();
   let app = null;
   try {
     app = await startBuiltApp({ conf: [...CONF, ...conf], env, data });

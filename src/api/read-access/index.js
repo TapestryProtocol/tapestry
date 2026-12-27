@@ -6,17 +6,19 @@
  *   GET /api/read-access   { success, mode, source, leftPublicByUpgrade, leftPublicSince }. Owner-only in the route table,
  *                          which lets a genuinely local caller read it too.
  *   PUT /api/read-access   the owner's choice: a body of exactly { "mode": "private" } or { "mode": "public" }. Owner-only
- *                          in the route table. The only route that writes readAccess. Answers as GET does.
+ *                          in the route table. The only route that writes readAccess. Answers as GET does; when the mode
+ *                          in force is not the one asked for afterwards, a 500 that names the mode in force.
  *   GET /api/read-access/check   whether this caller may read: 204 with no body, or the closed answer's 401. Public in the
  *                          route table, since it answers about the caller only. Never a redirect.
  */
 
-const { getReadAccess, isMode, mayRead } = require('../../lib/readAccess');
+const { getReadAccess, isMode, mayRead, saveOwnerChoice } = require('../../lib/readAccess');
 const { answerClosed } = require('../../middleware/readAccessGate');
-const { answerFailure } = require('../../lib/answer-failure');
+const { answerFailure, logFailure } = require('../../lib/answer-failure');
 
 const BAD_BODY = 'Send { "mode": "private" } or { "mode": "public" }.';
 const UNREADABLE = "This instance's settings file can't be read, so nothing was changed.";
+const NOT_SAVED = "The read access can't be changed.";
 
 const answer = () => ({ success: true, ...getReadAccess() });
 
@@ -34,14 +36,13 @@ function handlePutReadAccess(req, res) {
     if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length !== 1 || !isMode(body.mode)) {
       return res.status(400).json({ success: false, code: 'bad-request', error: BAD_BODY });
     }
-    // updateOverrides would replace a file it can't read with this one key, losing every other setting.
-    if (getReadAccess().source === 'unreadable') {
-      return res.status(500).json({ success: false, code: 'settings-unreadable', error: UNREADABLE });
-    }
-    require('../../config/settings').updateOverrides({ readAccess: { mode: body.mode } });
-    return res.json(answer());
+    const { holds, error, unreadable } = saveOwnerChoice(body.mode);
+    if (error) logFailure('read access change', error);
+    if (holds) return res.json(answer());
+    const why = unreadable ? { code: 'settings-unreadable', error: UNREADABLE } : { code: 'not-saved', error: NOT_SAVED };
+    return res.status(500).json({ ...answer(), success: false, ...why });
   } catch (err) {
-    return answerFailure(res, err, { label: 'read access change', body: { success: false, error: "The read access can't be changed." } });
+    return answerFailure(res, err, { label: 'read access change', body: { success: false, error: NOT_SAVED } });
   }
 }
 

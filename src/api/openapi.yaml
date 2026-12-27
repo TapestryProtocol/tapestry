@@ -5102,9 +5102,10 @@ paths:
       description: >-
         The owner and direct-local callers only; an admin gets 403 (src/middleware/routeAccess.js, owner-only). A brain
         is private or public. The first source that answers wins (ADR security-auth-exposure/0012 Decision 2): a settings
-        file that can't be read means private; then the owner's saved choice; then BRAINSTORM_READ_ACCESS in the
-        environment, then in brainstorm.conf; then what the first start recorded; otherwise private. Only the exact word
-        public opens it, and an empty value counts as not set.
+        file that can't be read means private; then the owner's saved choice; then the first-start record when it says
+        that the owner closed the brain (source owner); then BRAINSTORM_READ_ACCESS in the environment, then in
+        brainstorm.conf; then what the first start recorded; otherwise private. Only the exact word public opens it, and
+        an empty value counts as not set.
       responses:
         '200':
           description: The mode in force and where it comes from
@@ -5137,8 +5138,9 @@ paths:
       summary: Set who may read this brain (the owner only)
       description: >-
         The owner and direct-local callers only; an admin gets 403 (src/middleware/routeAccess.js, owner-only). Stores
-        the choice in settings.json, where it wins over every other source, and holds from the next request. The general
-        settings routes never write it. Answers as GET does.
+        the choice in settings.json, where it wins over every other source, and holds from the next request. A choice of
+        private is written to the first-start record too, so the brain stays private when settings.json is lost. The
+        general settings routes never write it. Answers as GET does.
       requestBody:
         required: true
         content:
@@ -5161,7 +5163,34 @@ paths:
         '403':
           description: Signed in, but not the owner
         '500':
-          description: The settings file can't be read, so nothing was changed (code settings-unreadable)
+          description: >-
+            The mode in force after the attempt is not the one asked for, or the first-start record can't be written on
+            a choice of private. The answer holds the mode in force and its source, as GET does. The code is
+            settings-unreadable when settings.json can't be read, and not-saved otherwise
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [false]
+                  code:
+                    type: string
+                    enum: [settings-unreadable, not-saved]
+                  error:
+                    type: string
+                  mode:
+                    type: string
+                    enum: [private, public]
+                  source:
+                    type: string
+                    enum: [unreadable, owner, environment, conf, first-start, default]
+                  leftPublicByUpgrade:
+                    type: boolean
+                  leftPublicSince:
+                    type: string
+                    nullable: true
   /api/read-access/check:
     get:
       tags: [Settings]

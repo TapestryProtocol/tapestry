@@ -496,6 +496,95 @@ test('saving either value ends the mark', () => install(async (at) => {
   }
 }));
 
+test('a brain its owner closed stays closed when the settings file is lost or replaced', async () => {
+  for (const before of [record('public', true), null]) {
+    await install(async (at) => {
+      at.put(path.join(at.data, 'scheduled-tasks.json'), '{}');
+      if (before) at.put(at.record, before);
+      const env = before ? {} : { [SETTING]: 'public' };
+      await running(at, env, async ({ as, get, put }) => {
+        const owner = await as(OWNER);
+        assert((await get(owner)).json.mode === 'public', 'control: the brain is open');
+        answers(await put(owner, { mode: 'private' }), 'private', 'owner', 'saved private');
+        const kept = at.recorded();
+        assert(kept.mode === 'private' && kept.leftPublicByUpgrade === false && kept.closedByOwner === true, `the record says so too; got ${show(kept)}`);
+        assert(before ? kept.decidedAt === '2027-01-02T03:04:05.000Z' : UTC.test(kept.decidedAt), `with its date; got ${show(kept)}`);
+        for (const [what, text] of [['lost', null], ['replaced by an empty one', '{}'], ['replaced by one that holds other settings', show({ aRelays: {} })]]) {
+          fs.rmSync(at.settings, { force: true });
+          if (text) at.put(at.settings, text);
+          answers(await get(owner), 'private', 'owner', `the settings file is ${what}`);
+        }
+      });
+      fs.rmSync(at.settings);
+      is(at.start()[1], 'private', 'owner', 'after a restart');
+      assert(at.recorded().closedByOwner === true, 'and the record is left as it was');
+    });
+  }
+  // Only `false` takes it back.
+  await install((at) => {
+    for (const [closedByOwner, mode] of [[true, 'private'], ['yes', 'private'], [null, 'private'], [false, 'public']]) {
+      at.put(at.record, show({ ...JSON.parse(record('public')), closedByOwner }));
+      is(at.read(), mode, mode === 'private' ? 'owner' : 'first-start', `closedByOwner ${show(closedByOwner)}`);
+    }
+  });
+});
+
+test('it stays closed when the environment says public', () => install(async (at) => {
+  const env = { [SETTING]: 'public', [LEFT]: '2027-05-06T07:08:09Z' };
+  await running(at, env, async ({ as, put }) => answers(await put(await as(OWNER), { mode: 'private' }), 'private', 'owner', 'saved private'));
+  fs.rmSync(at.settings);
+  at.put(at.conf, confLine('public'));
+  const [, now] = at.start(env);
+  is(now, 'private', 'owner', 'with public in the environment and in the conf');
+  assert(now.leftPublicByUpgrade === false, 'and without the mark');
+}));
+
+test('the owner opens it again and it is open', () => install(async (at) => {
+  await running(at, {}, async ({ app, as, put }) => {
+    const owner = await as(OWNER);
+    const visitor = async () => (await app.ask({ path: `${URL_PATH}/check` })).status;
+    answers(await put(owner, { mode: 'private' }), 'private', 'owner', 'saved private');
+    assert(await visitor() === 401, 'control: closed to a visitor');
+    answers(await put(owner, { mode: 'public' }), 'public', 'owner', 'saved public');
+    assert(await visitor() === 204, 'and open to a visitor');
+  });
+  is(at.start()[1], 'public', 'owner', 'after a restart');
+  recordedAs(at, 'private', false, 'the record no longer says that the owner closed it');
+  fs.rmSync(at.settings);
+  is(at.read({ [SETTING]: 'public' }), 'public', 'environment', 'and the environment decides again when the choice is gone');
+}));
+
+test("a save of private that can't write the record saves nothing", () => install((at) => running(at, { [SETTING]: 'public' }, async ({ as, get, put }) => {
+  const owner = await as(OWNER);
+  fs.mkdirSync(at.record); // a folder where the record belongs takes no file
+  const r = await put(owner, { mode: 'private' });
+  assert(r.status === 500 && r.json.success === false && r.json.code === 'not-saved' && r.json.mode === 'public' && r.json.source === 'environment', `500, with the mode in force; got ${said(r)}`);
+  assert(!fs.existsSync(at.settings), 'the settings file is not written');
+  answers(await get(owner), 'public', 'environment', 'nothing changed');
+  fs.rmdirSync(at.record);
+  answers(await put(owner, { mode: 'private' }), 'private', 'owner', 'control: once the record can be written');
+})));
+
+test('a save is a failure only when the mode in force is not the one asked for', () => install((at) => running(at, {}, async ({ as, put }) => {
+  const owner = await as(OWNER);
+  // A folder at the settings path can be neither read nor written.
+  fs.mkdirSync(at.settings);
+  answers(await put(owner, { mode: 'private' }), 'private', 'unreadable', 'private, with settings that can\'t be read');
+  const r = await put(owner, { mode: 'public' });
+  assert(r.status === 500 && r.json.success === false && r.json.code === 'settings-unreadable' && r.json.mode === 'private', `public, with settings that can't be read: 500; got ${said(r)}`);
+  fs.rmdirSync(at.settings);
+  assert(at.recorded().closedByOwner === true, 'a save of public that failed leaves the brain closed');
+  if (typeof process.getuid === 'function' && process.getuid() === 0) return; // root writes anywhere
+  for (const [text, asked, status, mode] of [[saved('public'), 'private', 500, 'public'], ['{}', 'private', 200, 'private'], ['{}', 'public', 500, 'private']]) {
+    fs.rmSync(at.settings, { force: true });
+    at.put(at.settings, text);
+    fs.chmodSync(at.settings, 0o400);
+    const got = await put(owner, { mode: asked });
+    assert(got.status === status && got.json.mode === mode && got.json.success === (status === 200), `${asked} over ${text}, which can't be written: ${status}, ${mode}; got ${said(got)}`);
+    assert(fs.readFileSync(at.settings, 'utf8') === text, 'the settings file is as it was');
+  }
+})));
+
 async function run() {
   console.log(`${NL}=== read access: the policy ===`);
   let pass = 0, fail = 0;

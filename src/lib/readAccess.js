@@ -10,12 +10,14 @@
  *   mayRead(req)        whether this caller may read the brain
  *   isMode(value)       whether a value names a mode
  *   isAlwaysOpen(method, path)   whether a request is on the list of what a private brain answers everyone
+ *   saveOwnerChoice(mode)        saves the owner's choice, for PUT /api/read-access: { holds, error, unreadable }
  *   recordFirstStart()  bin/control-panel.js calls it once, before the app is built (Decision 7)
  *
  * The mode is found on every call, so a change holds from the next request. The first source that answers wins:
  *
  *   unreadable    the settings file is there and can't be read, or doesn't hold an object   → private
  *   owner         readAccess.mode in the settings file, saved by PUT /api/read-access
+ *   owner         closedByOwner in the first-start record, which a save of `private` sets → private
  *   environment   BRAINSTORM_READ_ACCESS, not empty
  *   conf          the same name in brainstorm.conf, not empty; a conf that is there and can't be read → private
  *   first-start   read-access.json in the data folder, which the first start writes; one that can't be read → private
@@ -26,6 +28,9 @@
  *
  * The mark says that an upgrade left the brain public and its owner hasn't chosen since. The first-start record holds it,
  * or BRAINSTORM_READ_ACCESS_LEFT_PUBLIC does. It is true only while the mode in force is `public`.
+ *
+ * The owner's `private` is kept in two files, the settings and the record, so a settings file that is lost or replaced
+ * doesn't open the brain.
  *
  * Nothing here starts a process.
  */
@@ -103,6 +108,9 @@ function firstStartRecord() {
   }
 }
 
+/** Whether the record says that the owner closed the brain. Any value but `false` does. */
+const isClosedByOwner = (record) => !!record && record.closedByOwner !== undefined && record.closedByOwner !== false;
+
 /** The value set in the environment or the conf, as { value, source }, or null. Throws as confValue() does. */
 function configuredValue() {
   if (process.env[SETTING]) return { value: process.env[SETTING], source: 'environment' };
@@ -118,6 +126,8 @@ function modeInForce() {
     return { mode: PRIVATE, source: 'unreadable' };
   }
   if (choice !== null) return { mode: choice, source: 'owner' };
+  const record = firstStartRecord();
+  if (isClosedByOwner(record)) return { mode: PRIVATE, source: 'owner' };
   let configured;
   try {
     configured = configuredValue();
@@ -125,7 +135,6 @@ function modeInForce() {
     return { mode: PRIVATE, source: 'conf' };
   }
   if (configured) return { mode: modeOf(configured.value), source: configured.source };
-  const record = firstStartRecord();
   return record ? { mode: modeOf(record.mode), source: 'first-start' } : { mode: PRIVATE, source: 'default' };
 }
 
@@ -266,4 +275,45 @@ function recordFirstStart() {
   console.log(`Read access: ${mode} (${source}).${note}${hint}`);
 }
 
-module.exports = { getReadAccess, isPublic, mayRead, isMode, ALWAYS_OPEN, isAlwaysOpen, recordFirstStart };
+// ── The owner's choice ────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The record of a brain its owner closed: private, without the mark, with the date it had. */
+function closeRecord() {
+  const { decidedAt } = firstStartRecord() || {};
+  writeFirstStart({ mode: PRIVATE, leftPublicByUpgrade: false, decidedAt: isDate(decidedAt) ? decidedAt : new Date().toISOString(), closedByOwner: true });
+}
+
+function reopenRecord() {
+  const record = firstStartRecord();
+  if (!isClosedByOwner(record)) return;
+  const { closedByOwner, ...rest } = record;
+  writeFirstStart(rest);
+}
+
+/**
+ * Save the owner's choice. `private` goes into the record first, and when that can't be written nothing is saved.
+ * `public` goes into the settings first, so a save cut short leaves the brain closed. A settings file that can't be read
+ * is never written over.
+ *
+ * @returns {{ holds: boolean, error: Error|null, unreadable: boolean }}  holds: the mode in force is now the one asked
+ *   for. error: what could not be written or read, which can be there though the choice holds.
+ */
+function saveOwnerChoice(mode) {
+  let unreadable = false;
+  let error = null;
+  if (mode === PRIVATE) {
+    try { closeRecord(); } catch (err) { return { holds: false, error: err, unreadable }; }
+  }
+  try {
+    unreadable = true;
+    ownerChoice();
+    unreadable = false;
+    require('../config/settings').updateOverrides({ readAccess: { mode } });
+    if (mode === PUBLIC) reopenRecord();
+  } catch (err) {
+    error = err;
+  }
+  return { holds: modeInForce().mode === mode, error, unreadable };
+}
+
+module.exports = { getReadAccess, isPublic, mayRead, isMode, ALWAYS_OPEN, isAlwaysOpen, saveOwnerChoice, recordFirstStart };
