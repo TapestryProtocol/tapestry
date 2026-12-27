@@ -2,6 +2,7 @@
 const { checkSlug } = require('./slug');
 const { checkCaps } = require('./caps');
 const { keepPublicAtUpgradeList } = require('./config');
+const { validateChoices } = require('./render');
 const { Refusal } = require('./refusal');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -85,6 +86,7 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
   async function runCreate(slug, ownerPubkey, imageTag, setPhase, { purgeFirst = false } = {}) {
     try {
       const { choices } = registry.find(slug);
+      validateChoices(choices);
       if (purgeFirst) {
         setPhase('deleting the old data');
         await backend.purge(slug);
@@ -101,6 +103,7 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
   async function runRestore(slug, imageTag, setPhase) {
     try {
       const r = registry.find(slug);
+      validateChoices(r.choices);
       await startAndRecord(
         slug,
         imageTag,
@@ -129,10 +132,26 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
 
   function sayUpgradeMarks(say) {
     const live = registry.live();
-    const leftOpen = live.filter((r) => r.choices?.leftPublicByUpgrade).map((r) => r.slug);
-    const closed = live.filter((r) => r.choices?.closedByUpgrade).map((r) => r.slug);
+    const leftOpen = [];
+    const closedDone = [];
+    const stillOpenUpdate = [];
+    const stillOpenRetry = [];
+    const notRunning = [];
+    for (const r of live) {
+      if (r.choices?.leftPublicByUpgrade) {
+        leftOpen.push(r.slug);
+      } else if (r.choices?.closedByUpgrade) {
+        if (r.startedReadAccess === 'private') closedDone.push(r.slug);
+        else if (r.status === 'running') stillOpenUpdate.push(r.slug);
+        else if (r.status === 'failed') stillOpenRetry.push(r.slug);
+        else notRunning.push(r.slug);
+      }
+    }
     if (leftOpen.length) say(`left public by upgrade: ${leftOpen.join(', ')}`);
-    if (closed.length) say(`closed by upgrade: ${closed.join(', ')}`);
+    if (closedDone.length) say(`closed by upgrade: ${closedDone.join(', ')}`);
+    if (stillOpenUpdate.length) say(`marked private, still open until its next update: ${stillOpenUpdate.join(', ')}`);
+    if (stillOpenRetry.length) say(`marked private, still open until it is started again with Retry: ${stillOpenRetry.join(', ')}`);
+    if (notRunning.length) say(`marked private, not running: ${notRunning.join(', ')}`);
   }
 
   return {
@@ -143,31 +162,55 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
 
     /**
      * Settles every live record that predates the choices object, synchronously before the launcher listens or accepts
-     * commands. Records that already hold choices are untouched, and a registry write error propagates so startup stops.
+     * commands. Records that already hold choices are untouched. Invalid keepPublicAtUpgrade entries stop startup before
+     * any record is marked, and a registry write error propagates so startup stops.
      */
     adoptOldRecords() {
-      const keepList = keepPublicAtUpgradeList(getConfig(), log);
       const live = registry.live();
+      const toMark = live.filter((r) => !r.choices);
+      if (toMark.length === 0) return;
+
+      const keepList = keepPublicAtUpgradeList(getConfig(), log);
       const liveSlugs = new Set(live.map((r) => r.slug));
       for (const name of keepList) {
-        if (!liveSlugs.has(name)) log(`[launcher] keepPublicAtUpgrade: no live brain named ${name}`);
+        if (!liveSlugs.has(name)) {
+          throw new Error(`keepPublicAtUpgrade: unknown brain ${JSON.stringify(name)}; names must match the first column of cli.js list exactly`);
+        }
       }
       const keepSet = new Set(keepList);
       const day = iso(now()).slice(0, 10);
-      for (const r of live) {
-        if (r.choices) continue;
+      let closedCount = 0;
+      let keptPublicCount = 0;
+      for (const r of toMark) {
         let publishLocalOnly = 'true';
         try {
           const raw = backend.readPublishLocalOnly(r.slug);
-          if (raw !== null && raw !== undefined) publishLocalOnly = raw;
+          if (raw !== null && raw !== undefined) {
+            const cleaned = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
+            if (/[\r\n]/.test(cleaned)) {
+              log(`[launcher] ${r.slug}: publishLocalOnly in .env is not a single line; defaulting to true`);
+              publishLocalOnly = 'true';
+            } else {
+              publishLocalOnly = cleaned;
+            }
+          }
         } catch (err) {
           log(`[launcher] ${r.slug}: could not read .env (${errorText(err)}); defaulting publishLocalOnly to true`);
         }
-        const choices = keepSet.has(r.slug)
+        const keepOpen = keepSet.has(r.slug);
+        const choices = keepOpen
           ? { readAccess: 'public', leftPublicByUpgrade: day, closedByUpgrade: null, publishLocalOnly, firmware: 'v1' }
           : { readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: day, publishLocalOnly, firmware: 'v1' };
         registry.patch(r.slug, { choices });
+        if (keepOpen) {
+          keptPublicCount++;
+          log(`[launcher] marked ${JSON.stringify(r.slug)} as public (leftPublicByUpgrade ${day})`);
+        } else {
+          closedCount++;
+          log(`[launcher] marked ${JSON.stringify(r.slug)} as private (closedByUpgrade ${day})`);
+        }
       }
+      log(`[launcher] marking done: ${closedCount} private, ${keptPublicCount} kept public`);
     },
 
     list() {

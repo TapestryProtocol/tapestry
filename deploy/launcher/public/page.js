@@ -93,8 +93,11 @@
       return `${base}${dated} If its owner has since closed it in the brain's own settings, that setting wins.`;
     }
     if (b.closedByUpgrade) {
-      return b.closedByUpgradeDone
-        ? `The update of ${b.closedByUpgrade} set it to private. Its owner can change that in the brain's own settings.`
+      if (b.closedByUpgradeDone) {
+        return `The update of ${b.closedByUpgrade} set it to private. Its owner can change that in the brain's own settings.`;
+      }
+      return b.status === 'failed'
+        ? 'This brain will be set to private when it is started again with Retry.'
         : 'This brain will be set to private at its next update.';
     }
     return null;

@@ -111,17 +111,19 @@ test('list prints the build each brain runs, short, and when it moved onto it', 
 
 test('the list\'s last column says it, with the date', async () => {
   const list = () => [
-    { slug: 'a', status: 'running', ownerLabel: 'Ana', url: 'https://a.test', build: null, updatedAt: null, readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: null },
-    { slug: 'b', status: 'running', ownerLabel: 'Ana', url: 'https://b.test', build: null, updatedAt: null, readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27' },
-    { slug: 'c', status: 'running', ownerLabel: 'Ana', url: 'https://c.test', build: null, updatedAt: null, readAccess: 'public', leftPublicByUpgrade: null, closedByUpgrade: null },
-    { slug: 'd', status: 'running', ownerLabel: 'Ana', url: 'https://d.test', build: null, updatedAt: null, readAccess: 'public', leftPublicByUpgrade: '2026-12-27', closedByUpgrade: null },
-    { slug: 'e', status: 'running', ownerLabel: 'Ana', url: 'https://e.test', build: null, updatedAt: null, readAccess: null, leftPublicByUpgrade: null, closedByUpgrade: null },
+    { slug: 'a', status: 'running', ownerLabel: 'Ana', url: 'https://a.test', build: null, updatedAt: null, readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: null, closedByUpgradeDone: false },
+    { slug: 'b', status: 'running', ownerLabel: 'Ana', url: 'https://b.test', build: null, updatedAt: null, readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27', closedByUpgradeDone: true },
+    { slug: 'b2', status: 'running', ownerLabel: 'Ana', url: 'https://b2.test', build: null, updatedAt: null, readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27', closedByUpgradeDone: false },
+    { slug: 'c', status: 'running', ownerLabel: 'Ana', url: 'https://c.test', build: null, updatedAt: null, readAccess: 'public', leftPublicByUpgrade: null, closedByUpgrade: null, closedByUpgradeDone: false },
+    { slug: 'd', status: 'running', ownerLabel: 'Ana', url: 'https://d.test', build: null, updatedAt: null, readAccess: 'public', leftPublicByUpgrade: '2026-12-27', closedByUpgrade: null, closedByUpgradeDone: false },
+    { slug: 'e', status: 'running', ownerLabel: 'Ana', url: 'https://e.test', build: null, updatedAt: null, readAccess: null, leftPublicByUpgrade: null, closedByUpgrade: null, closedByUpgradeDone: false },
   ];
   await withControl(fakeBrains({ list }), async (socket) => {
     const r = await cli(socket, 'list');
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /^a\s+.*  private$/m);
     assert.match(r.out, /^b\s+.*  private, closed by the update of 2026-12-27$/m);
+    assert.match(r.out, /^b2\s+.*  private, marked 2026-12-27, not closed yet$/m);
     assert.match(r.out, /^c\s+.*  public$/m);
     assert.match(r.out, /^d\s+.*  public, left by the update of 2026-12-27$/m);
     assert.match(r.out, /^e\s+.*  -$/m);
@@ -132,18 +134,25 @@ test('the update names the brains closed and the brains left open, also when it 
   const { createBrains } = require('../lib/brains');
   const { createRegistry } = require('../lib/registry');
   const { createQueue } = require('../lib/queue');
-  const fs = require('node:fs');
 
-  function makeScenario({ failOn } = {}) {
+  function makeScenario({ failOn, records } = {}) {
     const regFile = path.join(tempDir(), 'registry.json');
     const registry = createRegistry({ file: regFile });
-    const mk = (slug, choices) => registry.add({
-      slug, ownerPubkey: 'a'.repeat(64), status: 'running', imageTag: 'dogfood',
-      createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true, choices,
-    });
-    mk('one', { readAccess: 'public', leftPublicByUpgrade: '2026-12-27', closedByUpgrade: null, publishLocalOnly: 'true', firmware: 'v1' });
-    mk('two', { readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27', publishLocalOnly: 'true', firmware: 'v1' });
-    mk('three', { readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27', publishLocalOnly: 'true', firmware: 'v1' });
+    const list = records || [
+      { slug: 'one', status: 'running', startedReadAccess: null, choices: { readAccess: 'public', leftPublicByUpgrade: '2026-12-27', closedByUpgrade: null, publishLocalOnly: 'true', firmware: 'v1' } },
+      { slug: 'two', status: 'running', startedReadAccess: null, choices: { readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27', publishLocalOnly: 'true', firmware: 'v1' } },
+      { slug: 'three', status: 'running', startedReadAccess: null, choices: { readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27', publishLocalOnly: 'true', firmware: 'v1' } },
+    ];
+    for (const item of list) {
+      registry.add({
+        slug: item.slug, ownerPubkey: 'a'.repeat(64), status: item.status, imageTag: 'dogfood',
+        createdAt: 't', destroyedAt: item.status === 'stopped' || item.status === 'destroyed' ? 't' : null,
+        reapAfter: item.status === 'stopped' ? '2099-01-01T00:00:00.000Z' : null,
+        lastError: null, everRunning: item.status !== 'creating',
+        startedReadAccess: item.startedReadAccess ?? null,
+        choices: item.choices,
+      });
+    }
     const backend = {
       restore: async ({ slug }) => { if (failOn === slug) throw new Error('boom'); },
       pullImages: async () => { if (failOn === 'pull') throw new Error('pull boom'); },
@@ -156,22 +165,74 @@ test('the update names the brains closed and the brains left open, also when it 
     };
     const brains = createBrains({
       registry, backend, queue: createQueue(),
-      getConfig: () => ({ baseDomain: 'tapestry.test', imageTag: 'dogfood', graceDays: 7, maxBrainsPerOwner: 5, maxBrainsTotal: 5, minFreeDiskGb: 1, allowlist: [] }),
+      getConfig: () => ({ baseDomain: 'tapestry.test', imageTag: 'dogfood', graceDays: 7, maxBrainsPerOwner: 10, maxBrainsTotal: 10, minFreeDiskGb: 1, allowlist: [] }),
       freeDiskGb: async () => 100,
       log: () => {},
     });
-    return { brains, registry, regFile, fs };
+    return { brains, registry };
   }
 
-  for (const [label, failOn, expectOk] of [['whole', null, true], ['early stop', 'two', false], ['pull fails', 'pull', false]]) {
-    const { brains } = makeScenario({ failOn });
-    await withControl(brains, async (socket) => {
-      const r = await cli(socket, 'roll', 'dogfood');
-      assert.equal(r.code === 0, expectOk, `${label}: ${r.out}`);
-      assert.match(r.out, /left public by upgrade: one/, label);
-      assert.match(r.out, /closed by upgrade: two, three/, label);
-    });
-  }
+  const markLinesOf = (out) => out.trim().split('\n').filter((l) => /^(left public by upgrade:|closed by upgrade:|marked private,)/.test(l));
+
+  // Case 1: pull fails — running marked brains are still open until their next update, never "closed".
+  const pullFail = makeScenario({ failOn: 'pull' });
+  await withControl(pullFail.brains, async (socket) => {
+    const r = await cli(socket, 'roll', 'dogfood');
+    assert.notEqual(r.code, 0, r.out);
+    assert.deepEqual(markLinesOf(r.out), [
+      'left public by upgrade: one',
+      'marked private, still open until its next update: two, three',
+    ], r.out);
+  });
+
+  // Case 2: stop in the middle with one brain of each kind (and a destroyed brain omitted).
+  const priv = { readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27', publishLocalOnly: 'true', firmware: 'v1' };
+  const pub = { readAccess: 'public', leftPublicByUpgrade: '2026-12-27', closedByUpgrade: null, publishLocalOnly: 'true', firmware: 'v1' };
+  const mixed = makeScenario({
+    failOn: 'fails-now',
+    records: [
+      { slug: 'kept', status: 'running', choices: pub },
+      { slug: 'done-a', status: 'running', choices: priv },
+      { slug: 'done-b', status: 'running', choices: priv },
+      { slug: 'fails-now', status: 'running', choices: priv },
+      { slug: 'not-reached', status: 'running', choices: priv },
+      { slug: 'already-failed', status: 'failed', choices: priv },
+      { slug: 'stopped-one', status: 'stopped', choices: priv },
+      { slug: 'creating-one', status: 'creating', choices: priv },
+      { slug: 'gone', status: 'destroyed', choices: priv },
+    ],
+  });
+  await withControl(mixed.brains, async (socket) => {
+    const r = await cli(socket, 'roll', 'dogfood');
+    assert.notEqual(r.code, 0, r.out);
+    assert.deepEqual(markLinesOf(r.out), [
+      'left public by upgrade: kept',
+      'closed by upgrade: done-a, done-b',
+      'marked private, still open until its next update: not-reached',
+      'marked private, still open until it is started again with Retry: fails-now, already-failed',
+      'marked private, not running: stopped-one, creating-one',
+    ], r.out);
+    assert.doesNotMatch(r.out, /\bgone\b/);
+  });
+
+  // Case 3: pre-existing failed brain stays failed and still open after a clean update.
+  const withFailed = makeScenario({
+    records: [
+      { slug: 'ok-one', status: 'running', choices: priv },
+      { slug: 'was-failed', status: 'failed', choices: priv },
+    ],
+  });
+  await withControl(withFailed.brains, async (socket) => {
+    const r = await cli(socket, 'roll', 'dogfood');
+    assert.equal(r.code, 0, r.out);
+    assert.deepEqual(markLinesOf(r.out), [
+      'closed by upgrade: ok-one',
+      'marked private, still open until it is started again with Retry: was-failed',
+    ], r.out);
+    const listOut = await cli(socket, 'list');
+    assert.match(listOut.out, /^was-failed\s+failed\s+.*  private, marked 2026-12-27, not closed yet$/m);
+    assert.match(listOut.out, /^ok-one\s+running\s+.*  private, closed by the update of 2026-12-27$/m);
+  });
 
   // No marked brains -> prints nothing about marks.
   const regFile = path.join(tempDir(), 'registry.json');
@@ -192,7 +253,7 @@ test('the update names the brains closed and the brains left open, also when it 
   await withControl(plain, async (socket) => {
     const r = await cli(socket, 'roll', 'dogfood');
     assert.equal(r.code, 0, r.out);
-    assert.doesNotMatch(r.out, /by upgrade/);
+    assert.deepEqual(markLinesOf(r.out), []);
   });
 });
 
@@ -294,17 +355,24 @@ test('a launcher.json that can\'t be read stops the launcher, and nothing is mar
     slug: 'one', ownerPubkey: 'a'.repeat(64), status: 'stopped', imageTag: 'dogfood',
     createdAt: 't', destroyedAt: 't', reapAfter: '2099-01-01T00:00:00.000Z', lastError: null, everRunning: true,
   };
-  const srv = startRealServer({ launcherJson: '{ not json', registryRecords: [old] });
-  try {
-    const st = await srv.wait();
-    assert.equal(st.exited, true, `expected launcher to exit: ${st.output}`);
-    assert.notEqual(st.code, 0);
-    const r = await cli(srv.socket, 'list');
-    assert.notEqual(r.code, 0);
-    const saved = JSON.parse(fs.readFileSync(srv.regFile, 'utf8')).brains[0];
-    assert.equal(saved.choices, undefined, 'nothing must be marked when launcher.json cannot be read');
-  } finally {
-    await srv.cleanup();
+  for (const [label, json] of [
+    ['invalid JSON', '{ not json'],
+    ['BOM prefix', '\uFEFF{}'],
+    ['wrong list type', JSON.stringify({ keepPublicAtUpgrade: 'one' })],
+    ['unknown brain name', JSON.stringify({ keepPublicAtUpgrade: ['missing'] })],
+  ]) {
+    const srv = startRealServer({ launcherJson: json, registryRecords: [old] });
+    try {
+      const st = await srv.wait();
+      assert.equal(st.exited, true, `${label}: expected launcher to exit: ${st.output}`);
+      assert.notEqual(st.code, 0, label);
+      const r = await cli(srv.socket, 'list');
+      assert.notEqual(r.code, 0, label);
+      const saved = JSON.parse(fs.readFileSync(srv.regFile, 'utf8')).brains[0];
+      assert.equal(saved.choices, undefined, `${label}: nothing must be marked`);
+    } finally {
+      await srv.cleanup();
+    }
   }
 });
 

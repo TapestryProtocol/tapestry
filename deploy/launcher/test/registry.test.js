@@ -16,6 +16,7 @@ test('starts empty when there is no file, and survives a reload', () => {
   const r = createRegistry({ file: f });
   assert.deepEqual(r.list(), []);
   r.add(record());
+  assert.equal(fs.statSync(f).mode & 0o777, 0o600, 'registry file must be readable by owner only');
   assert.equal(createRegistry({ file: f }).find('avi').status, 'creating');
 });
 

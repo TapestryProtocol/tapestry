@@ -47,6 +47,7 @@ The launcher does nothing you cannot do by hand. On any box with Docker, in an e
    TAPESTRY_FIRMWARE_ON_BOOT=true
    BRAINSTORM_PUBLISH_LOCAL_ONLY=true
    BRAINSTORM_READ_ACCESS=private
+   BRAINSTORM_READ_ACCESS_LEFT_PUBLIC=
    ```
 3. `docker compose up -d`
 4. Point a TLS proxy at the container's port 80. The template publishes no ports, so add one, or join the proxy to the
@@ -124,10 +125,13 @@ Four handovers, in order. Each person can follow theirs with no other context.
    chmod 600 /opt/launcher/config/*.json
    ```
    To keep named existing brains open when upgrading a launcher to record read access (brains-launcher ADR 0003), add
-   `"keepPublicAtUpgrade": ["<slug>"]` to `launcher.json` before the launcher is first rebuilt with that change. The
-   launcher reads that list once, when it first marks records that have no `choices` object, and ignores later edits.
-   Every other existing brain is recorded as `private`. To open a brain afterwards, its owner changes it from inside
-   the brain.
+   `"keepPublicAtUpgrade": ["<slug>"]` to `launcher.json` before the launcher is first rebuilt with that change. Names must
+   match the first column of `docker exec edge-launcher node cli.js list` exactly (no extra spaces, exact letter case).
+   List only brains that existed before the read-access gate reached the host: a brain created after that is already
+   private, and naming it would open it. An invalid list or unknown name stops the launcher before it marks any record
+   (`docker logs edge-launcher` names the problem, and the update fails). Take the names off the list once the first
+   update has run. Every other existing brain is recorded as `private`. To open a brain afterwards, its owner changes it
+   from inside the brain.
 7. Add the deploy key and the GitHub secrets. Adding secrets needs admin on `TapestryProtocol/tapestry`, so someone with admin
    does this on their own machine, and the private key never leaves it.
    ```bash
@@ -204,7 +208,7 @@ Then run the checks under Tests.
 | See what is there | The page, or `docker exec edge-launcher node cli.js list`, whose last three columns are each brain's build (its commit), when it moved onto it, and its recorded read access (including whether an upgrade closed it or left it public, with the date). The page shows the same notice on each marked brain's row, and each update prints the marked brains at the end. An owner sees the build and date under "Details and log". |
 | Add or remove a person | Edit `/opt/launcher/config/allowlist.json`, then `docker exec edge-launcher kill -HUP 1` |
 | Add an agent as an admin | The owner signs in on their brain, then opens `<slug>.tapestry.ninja/pages/manage/manage-administrators.html`. An admin cannot publish as the Assistant: only the owner's own session can. |
-| Update every brain | Push to `staging`. The publish workflow builds and publishes the images when the push changes something a brain runs or serves (the `paths` list in `publish-image.yml`: code, the UI, firmware, the images' files, `deploy/`), and stops there. Docs, tests, records and tooling don't run it, and neither does a push to `main`. Every night at 04:00 New York time, `brains-roll.timer` runs `deploy/host/roll-brains.sh staging`, which brings the checkout and the launcher up to date, then moves the brains onto the newest images one at a time. A brain whose image hasn't changed isn't restarted, so a night with nothing new restarts nothing; a brain that is restarted is down for a minute or two in its turn. For an urgent fix, run the workflow by hand on `staging` (`gh workflow run publish-image.yml --ref staging`): it builds, then rolls at once through the same script. Running it by hand on `main` tries `main`'s build until the first night after the next push to `staging`. On the box, `systemctl start brains-roll` rolls what is already published. Only ever re-run the newest workflow run: a re-run builds its original commit, so an older one puts old code on `dogfood` for the next roll. |
+| Update every brain | Push to `staging`. The publish workflow builds and publishes the images when the push changes something a brain runs or serves (the `paths` list in `publish-image.yml`: code, the UI, firmware, the images' files, `deploy/`), and stops there. Docs, tests, records and tooling don't run it, and neither does a push to `main`. Every night at 04:00 New York time, `brains-roll.timer` runs `deploy/host/roll-brains.sh staging`, which brings the checkout and the launcher up to date, then moves the brains onto the newest images one at a time. A brain whose image hasn't changed isn't restarted, so a night with nothing new restarts nothing; a brain that is restarted is down for a minute or two in its turn. Before the first upgrade that marks existing brains, compare every entry in `keepPublicAtUpgrade` in `/opt/launcher/config/launcher.json` with the first column of `docker exec edge-launcher node cli.js list`: names must match exactly, and a wrong list or unknown name stops the launcher before anything is marked (`docker logs edge-launcher` shows why, and the update fails). List only brains that existed before the read-access gate reached the host, because a brain created after that is already private and naming it would open it. Remove the names from the list after the first update has run. After that first update, read its last lines: a brain listed as still open and failed stays open until its owner presses Retry. For an urgent fix, run the workflow by hand on `staging` (`gh workflow run publish-image.yml --ref staging`): it builds, then rolls at once through the same script. Run a hand run only on a branch that holds everything the running brains were built from, because an older branch moves every brain back. Running it by hand on `main` tries `main`'s build until the first night after the next push to `staging`. On the box, `systemctl start brains-roll` rolls what is already published. Only ever re-run the newest workflow run: a re-run builds its original commit, so an older one puts old code on `dogfood` for the next roll. |
 | See when the brains next roll, and how the last roll went | `systemctl list-timers brains-roll.timer`, and `journalctl -u brains-roll --since yesterday`, where each brain's line says `restarted on <commit>` or `already on <commit>, not restarted`. |
 | Change the Caddyfile | Pull, then `docker compose -f deploy/edge/docker-compose.yml restart caddy`. A roll does not reload it. |
 | Find out why a brain failed | The page's "Details and log", or `/opt/brains/<slug>/create.log`, `docker compose -p brain-<slug> ps`, `docker logs brain-<slug>-tapestry`, `docker logs edge-launcher` |

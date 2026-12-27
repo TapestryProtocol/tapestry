@@ -68,22 +68,35 @@ test('isAllowed checks the list', () => {
 });
 
 test('a list that is missing, empty or not a list of strings keeps no brain open, and the log says which', () => {
-  const cases = [
+  const emptyCases = [
     ['missing', {}, /not set|missing/i],
     ['empty', { keepPublicAtUpgrade: [] }, /empty/i],
-    ['string', { keepPublicAtUpgrade: 'one' }, /not a list of strings/i],
-    ['number', { keepPublicAtUpgrade: 42 }, /not a list of strings/i],
-    ['object', { keepPublicAtUpgrade: { one: true } }, /not a list of strings/i],
-    ['mixed array', { keepPublicAtUpgrade: ['one', 2] }, /not a list of strings/i],
   ];
-  for (const [label, launcher, pattern] of cases) {
+  for (const [label, launcher, pattern] of emptyCases) {
     const logs = [];
     const list = keepPublicAtUpgradeList(createConfig({ configDir: dir({ launcher }) }).current(), (m) => logs.push(m));
     assert.deepEqual(list, [], label);
     assert.ok(logs.some((l) => pattern.test(l)), `${label}: expected ${pattern} in ${JSON.stringify(logs)}`);
   }
+  const badCases = [
+    ['string', { keepPublicAtUpgrade: 'one' }, /keepPublicAtUpgrade.*string/i],
+    ['number', { keepPublicAtUpgrade: 42 }, /keepPublicAtUpgrade.*number/i],
+    ['null', { keepPublicAtUpgrade: null }, /keepPublicAtUpgrade.*null/i],
+    ['object', { keepPublicAtUpgrade: { one: true } }, /keepPublicAtUpgrade.*object/i],
+    ['mixed array', { keepPublicAtUpgrade: ['one', 2] }, /keepPublicAtUpgrade.*number/i],
+    ['nested array', { keepPublicAtUpgrade: [['one']] }, /keepPublicAtUpgrade.*array/i],
+  ];
+  for (const [label, launcher, pattern] of badCases) {
+    assert.throws(
+      () => keepPublicAtUpgradeList(createConfig({ configDir: dir({ launcher }) }).current(), () => {}),
+      pattern,
+      label,
+    );
+  }
   const okLogs = [];
-  const valid = keepPublicAtUpgradeList(createConfig({ configDir: dir({ launcher: { keepPublicAtUpgrade: ['one', 'two'] } }) }).current(), (m) => okLogs.push(m));
+  const cfg = createConfig({ configDir: dir({ launcher: { keepPublicAtUpgrade: ['one', 'two'] } }) });
+  assert.equal(cfg.keepPublicAtUpgrade, undefined, 'unused config.keepPublicAtUpgrade method should be removed');
+  const valid = keepPublicAtUpgradeList(cfg.current(), (m) => okLogs.push(m));
   assert.deepEqual(valid, ['one', 'two']);
   assert.deepEqual(okLogs, []);
 });

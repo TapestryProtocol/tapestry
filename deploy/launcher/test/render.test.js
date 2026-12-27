@@ -162,5 +162,13 @@ test('a publish setting that isn\'t text on one line throws before a file is wri
 test('an invalid upgrade date throws before a file is written', () => {
   for (const bad of ['', '2026/12/27', 'yesterday', 123, '2026-12-27\nEXTRA=1']) {
     assert.throws(() => render({ choices: { ...DEFAULT_CHOICES, leftPublicByUpgrade: bad } }), /leftPublicByUpgrade/i, JSON.stringify(bad));
+    assert.throws(() => render({ choices: { ...DEFAULT_CHOICES, closedByUpgrade: bad } }), /closedByUpgrade/i, JSON.stringify(bad));
   }
+});
+
+test('a record holding both upgrade dates is refused', () => {
+  assert.throws(
+    () => render({ choices: { ...DEFAULT_CHOICES, leftPublicByUpgrade: '2026-12-27', closedByUpgrade: '2026-12-27' } }),
+    /both|leftPublicByUpgrade|closedByUpgrade/i,
+  );
 });

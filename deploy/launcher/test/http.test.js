@@ -327,6 +327,17 @@ test('before its own update a closed brain\'s row says that it will be set to pr
   assert.doesNotMatch(rowText, /The update of 2026-12-27 set it to private/);
 }));
 
+test('a failed marked brain\'s row says it becomes private when started again with Retry', async () => withServer(async ({ call }) => {
+  const js = (await call('GET', '/page.js')).text;
+  const rowText = renderBrainRowFromPage(js, {
+    slug: 'one', ownerPubkey: owner.pubkey, ownerLabel: 'Ana', status: 'failed', url: 'https://one.launcher.test',
+    readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27', closedByUpgradeDone: false,
+  }, stranger.pubkey);
+  assert.match(rowText, /This brain will be set to private when it is started again with Retry\./);
+  assert.doesNotMatch(rowText, /at its next update/);
+  assert.doesNotMatch(rowText, /The update of 2026-12-27 set it to private/);
+}));
+
 test('after its own update a closed brain\'s row says that the update set it to private', async () => withServer(async ({ call }) => {
   const js = (await call('GET', '/page.js')).text;
   const rowText = renderBrainRowFromPage(js, {

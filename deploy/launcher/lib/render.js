@@ -22,6 +22,14 @@ function validateChoices(choices) {
       throw new Error(`leftPublicByUpgrade must be YYYY-MM-DD or null, not ${JSON.stringify(choices.leftPublicByUpgrade)}`);
     }
   }
+  if (choices.closedByUpgrade !== null && choices.closedByUpgrade !== undefined) {
+    if (typeof choices.closedByUpgrade !== 'string' || !DATE_RE.test(choices.closedByUpgrade)) {
+      throw new Error(`closedByUpgrade must be YYYY-MM-DD or null, not ${JSON.stringify(choices.closedByUpgrade)}`);
+    }
+  }
+  if (choices.leftPublicByUpgrade && choices.closedByUpgrade) {
+    throw new Error('choices cannot hold both leftPublicByUpgrade and closedByUpgrade');
+  }
 }
 
 /**

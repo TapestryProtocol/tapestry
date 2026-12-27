@@ -294,14 +294,29 @@ test('#2 AC3/AC4: restore (and so every roll) keeps a brain that publishes outsi
 test('#3: restore replaces a hand edit to .env with the record\'s value and logs the variable name only', async () => {
   const { backend, brainsDir } = setup();
   await backend.create({ slug: 'avi', ownerPubkey: owner, imageTag: 'dogfood', choices: DEFAULT_CHOICES });
-  editEnv(brainsDir, (t) => t.replace(/BRAINSTORM_PUBLISH_LOCAL_ONLY=.*/, 'BRAINSTORM_PUBLISH_LOCAL_ONLY=hand-edited-value'));
+  editEnv(brainsDir, (t) => t
+    .replace(/BRAINSTORM_PUBLISH_LOCAL_ONLY=.*/, 'BRAINSTORM_PUBLISH_LOCAL_ONLY=hand-edited-value')
+    .replace(/BRAINSTORM_READ_ACCESS_LEFT_PUBLIC=.*/, 'BRAINSTORM_READ_ACCESS_LEFT_PUBLIC=hand-date-value'));
   const replaced = [];
   await backend.restore({ slug: 'avi', imageTag: 'sha-abc', choices: DEFAULT_CHOICES, onReplaced: (vars) => replaced.push(...vars) });
   assert.equal(publishSetting(brainsDir), 'true', 'the record must win over a hand edit');
-  assert.deepEqual(replaced, ['BRAINSTORM_PUBLISH_LOCAL_ONLY']);
+  assert.equal(parseEnv(fs.readFileSync(path.join(brainsDir, 'avi/.env'), 'utf8')).BRAINSTORM_READ_ACCESS_LEFT_PUBLIC, '');
+  assert.deepEqual(replaced.sort(), ['BRAINSTORM_PUBLISH_LOCAL_ONLY', 'BRAINSTORM_READ_ACCESS_LEFT_PUBLIC']);
   const log = fs.readFileSync(path.join(brainsDir, 'avi/create.log'), 'utf8');
   assert.match(log, /BRAINSTORM_PUBLISH_LOCAL_ONLY/);
+  assert.match(log, /BRAINSTORM_READ_ACCESS_LEFT_PUBLIC/);
   assert.ok(!log.includes('hand-edited-value'), 'the log must never hold the value');
+  assert.ok(!log.includes('hand-date-value'), 'the log must never hold the replaced date value');
+});
+
+test('create with invalid choices does not create the brain folder', async () => {
+  const { backend, brainsDir, commands } = setup();
+  await assert.rejects(
+    backend.create({ slug: 'bad-one', ownerPubkey: owner, imageTag: 'dogfood', choices: { ...DEFAULT_CHOICES, readAccess: 'oops' } }),
+    /readAccess/i,
+  );
+  assert.equal(fs.existsSync(path.join(brainsDir, 'bad-one')), false, 'brain folder must not be created before validating choices');
+  assert.deepEqual(commands, []);
 });
 
 test('#2 AC3: restore keeps a local-only brain local-only', async () => {
