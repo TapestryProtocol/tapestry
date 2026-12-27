@@ -122,6 +122,17 @@ test('an address longer than 2,000 characters is sent to the sign-in page withou
   }
 });
 
+test('a request to open a WebSocket is judged like any other', async () => {
+  const headers = { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': Buffer.alloc(16, 1).toString('base64') };
+  for (const p of [ECHO_API, ECHO_PAGE, '/relay', '/api/nothing-here']) {
+    for (const [who, cookie] of [['a stranger', undefined], ['a signed-in stranger', cookies.stranger]]) assertRefused(await brain.ask({ path: p, headers, cookie }), `${who}, ${p}`);
+  }
+  for (const p of [ECHO_API, ECHO_PAGE]) {
+    const r = await brain.ask({ path: p, headers, cookie: cookies.owner });
+    assert(r.status === 200 && r.json.signedInAs === OWNER.pubkey && r.json.local === false, `the owner passes on, ${p}; got ${said(r)}`);
+  }
+});
+
 test('a path that does not exist gets the closed answer', async () => {
   const pairs = [['/api/settings', '/api/nothing-here'], ['/css/common.css', '/css/nothing-here.css'], [ECHO_PAGE, '/nothing-here'], ['/.well-known/security.txt', '/.env'], ['/llms.txt', '/%'],
     ['/generated/a.png', '/generated/nothing-here.png'], ['/.well-known/nostr.json', '/.well-known/nothing-here']];
