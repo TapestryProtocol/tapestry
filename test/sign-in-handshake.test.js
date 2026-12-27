@@ -302,6 +302,19 @@ test('a sign-in page shows the server\'s sentence when a step is refused for wan
   }
 });
 
+test('a sign-in page shows the usual words for any other refusal', async () => {
+  const other = { success: false, message: 'The usual words.', code: 'another', error: 'Not for the page.' };
+  for (const [page, first] of [['sign-in-owner.html', 'Unauthorized: '], ['sign-in.html', 'Authentication failed: ']]) {
+    for (const refusal of [other, { ...other, code: undefined }]) {
+      const refusing = (step) => ({ ask: async (o) => (step(o.path) ? { json: refusal, cookie: null } : owned.ask(o)) });
+      const refused = await pressSignIn(page, refusing((p) => CHECKS.includes(p)), OWNER);
+      assert(!refused.asked && refused.before[refused.before.length - 1] === `${first}The usual words.`, `${page}, the first step; got ${show(refused.before)}`);
+      const later = await pressSignIn(page, refusing((p) => !CHECKS.includes(p)), OWNER);
+      assert(later.asked && later.after[later.after.length - 1] === 'Authentication failed: The usual words.', `${page}, the signed step; got ${show(later.after)}`);
+    }
+  }
+});
+
 test('the API description says what the handshake answers', async () => {
   const doc = require('js-yaml').load(fs.readFileSync(path.join(ROOT, 'src/api/openapi.yaml'), 'utf8'));
   const deref = (s) => (s && s.$ref ? s.$ref.slice(2).split('/').reduce((o, k) => o && o[k], doc) : s);

@@ -7,13 +7,14 @@
  * made for the test. X-Forwarded-Proto says how a request arrived, as a proxy in front would. This file is also run as a
  * child of its own, `node test/session-cookie.test.js <mode> <result.json>`, for what no answer shows: the options the
  * sessions are built from, the address the app sees, and what one session store's sessions are to an app started again
- * with another value. A child opens no connection, and listens on 127.0.0.1 only.
+ * with another value, and a server that ends TLS itself. A child listens on 127.0.0.1 and connects to its own server only.
  */
 
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const http = require('http');
+const https = require('https');
 const { spawnSync } = require('child_process');
 const { startBuiltApp, makePerson, signChallenge, ECHO_API } = require('./helpers/builtApp');
 
@@ -104,7 +105,7 @@ test('with the setting off the session cookie is what it was', async () => {
 
 test('with the setting on, a sign-in that arrived over HTTPS gets a cookie marked Secure, HttpOnly and SameSite=Lax, for this host only', async () => {
   // As proxies write it: alone, in capitals, and with a second hop's value after it.
-  for (const proto of ['https', 'HTTPS', 'https, http']) {
+  for (const proto of ['https', 'HTTPS', 'https, http', 'https , http']) {
     for (const [person, routes] of [[OWNER, { check: '/api/auth/verify', login: '/api/auth/login' }], [ADMIN, {}]]) {
       const r = await on.signIn(person, { ...routes, headers: { 'X-Forwarded-Proto': proto } });
       for (const a of [r.check, r.login]) {
@@ -184,6 +185,41 @@ test('with the setting on, each of the four sign-in routes refuses a request tha
   }
 });
 
+test('with the setting on, a caller who is already signed in is refused too when a sign-in step did not arrive over HTTPS', async () => {
+  const { cookie, event } = await on.signIn(OWNER, { headers: HTTPS });
+  for (const p of [...CHECKS, '/api/auth/login', '/api/auth/login-user']) {
+    for (const headers of [{}, { 'X-Forwarded-Proto': 'http' }]) {
+      const r = await post(on, p, { pubkey: OWNER.pubkey, event }, headers, cookie);
+      assert(r.status === 400 && show(r.json) === show(REFUSAL) && !('set-cookie' in r.headers), `${p}, ${show(headers)}: 400 ${show(REFUSAL)} and no cookie; got ${got(r)}`);
+    }
+    assert(await signedInAs(on, cookie) === OWNER.pubkey, `${p}: the caller stays signed in`);
+  }
+});
+
+test('with the setting on, a server that ends TLS itself gives a Secure cookie and refuses nothing', () => {
+  for (const value of ['on', undefined]) {
+    for (const [what, r] of Object.entries(child('endsTls', value, { BRAINSTORM_READ_ACCESS: 'private' }))) {
+      assert(r.encrypted === true, `control: ${what}: the request came over TLS; got ${show(r)}`);
+      assert(r.signIn.check === 200 && r.signIn.login === 200 && r.signIn.secure, `${show(value)}, ${what}: both steps are answered 200, each with a Secure cookie; got ${show(r.signIn)}`);
+      assert(same(r.asked, SIGNED_IN), `${show(value)}, ${what}: the sign-in holds; got ${show(r.asked)}`);
+    }
+  }
+});
+
+test('the setting does not change which caller counts as local', async () => {
+  const PEER = '127.0.0.1';
+  for (const [app, value] of [[on, 'on'], [off, 'off']]) {
+    for (const headers of [{}, HTTPS, { 'X-Forwarded-Proto': 'http' }]) {
+      const r = await app.ask({ path: ECHO_API, direct: true, headers });
+      assert(r.status === 200 && r.json.local === true, `${value}, ${show(headers)}: asked on the machine itself, local; got ${got(r)}`);
+    }
+    for (const headers of [{ 'X-Forwarded-For': PEER, ...HTTPS }, { 'X-Real-IP': PEER, ...HTTPS }]) {
+      const r = await app.ask({ path: ECHO_API, direct: true, headers });
+      assert(r.status === 401, `${value}, ${show(headers)}: passed on by a proxy, not local; got ${got(r)}`);
+    }
+  }
+});
+
 test('with the setting on, a local caller reads and writes as before', async () => {
   for (const method of ['GET', 'POST', 'PUT', 'DELETE']) {
     const r = await on.ask({ method, path: ECHO_API, direct: true });
@@ -192,7 +228,7 @@ test('with the setting on, a local caller reads and writes as before', async () 
     assert(visitor.status === 401, `control: ${method}: a forwarded request with no session is refused; got ${got(visitor)}`);
   }
   // A sign-in is another matter: it asks for a session, and gets the answer everyone gets.
-  for (const p of CHECKS) {
+  for (const p of [...CHECKS, '/api/auth/login', '/api/auth/login-user']) {
     const r = await on.ask({ method: 'POST', path: p, body: { pubkey: OWNER.pubkey }, direct: true });
     assert(r.status === 400 && show(r.json) === show(REFUSAL) && !('set-cookie' in r.headers), `${p}: ${show(REFUSAL)}; got ${got(r)}`);
   }
@@ -250,6 +286,61 @@ test('a session ended this way stays ended when the setting is turned off again'
     try { new SecureSessionStore(store).get('one', (err, session) => steps.push([err, session])); } finally { console.error = error; }
     assert(show(steps) === show(['ended one', [null, null]]), `ended, then none; got ${show(steps)}`);
     assert(logged.length === (failure ? 1 : 0) && logged.every((l) => l.includes('ECONNRESET') && !l.includes('not for the log')), `a failure is logged by its code; got ${show(logged)}`);
+  }
+});
+
+/** Read session `id` through the setting's store, over a stand-in for the real one; → what the caller is given, the ids ended, the log. */
+function readThrough(id, { err = null, stored, failure = null }) {
+  const { SecureSessionStore } = require('../src/middleware/secureSessionStore');
+  const out = { answers: [], ended: [], logged: [] };
+  const store = {
+    on() {},
+    get: (_, done) => done(err, stored),
+    destroy: (ended, done) => { out.ended.push(ended); done(failure); },
+  };
+  const { error } = console;
+  console.error = (...a) => out.logged.push(require('util').format(...a));
+  try { new SecureSessionStore(store).get(id, (...answer) => out.answers.push(answer)); } finally { console.error = error; }
+  return out;
+}
+
+test('with the setting on, a stored session counts only when its cookie\'s secure is true itself', () => {
+  const kept = { cookie: { secure: true }, pubkey: 'a' };
+  const held = readThrough('one', { stored: kept });
+  assert(held.answers.length === 1 && held.answers[0][0] === null && held.answers[0][1] === kept && held.ended.length === 0, `true: the session as stored, and nothing ended; got ${show(held)}`);
+  for (const stored of [{ cookie: { secure: 'true' } }, { cookie: { secure: 1 } }, { cookie: { secure: 'auto' } }, { cookie: { secure: false } }, { cookie: {} }, { cookie: null }, {}]) {
+    const r = readThrough('one', { stored });
+    assert(show(r) === show({ answers: [[null, null]], ended: ['one'], logged: [] }), `${show(stored)}: ended, then none; got ${show(r)}`);
+  }
+  for (const stored of [undefined, null]) {
+    const r = readThrough('one', { stored });
+    assert(r.answers.length === 1 && !r.answers[0][0] && !r.answers[0][1] && r.ended.length === 0, `no session stored: none, and nothing ended; got ${show(r)}`);
+  }
+});
+
+test('with the setting on, a session the store fails to read is a failed read, and is not ended', async () => {
+  const err = new Error('the store is away');
+  for (const stored of [undefined, { cookie: { secure: false } }]) {
+    const r = readThrough('one', { err, stored });
+    assert(r.answers.length === 1 && r.answers[0][0] === err && !r.answers[0][1], `the failure is passed up as it is; got ${show(r.answers)}`);
+    assert(r.ended.length === 0, `nothing is ended; got ${show(r.ended)}`);
+  }
+  // The app answers it as it does with the setting off, and the session is there at the next request.
+  for (const app of [on, off]) {
+    const { cookie } = await app.signIn(OWNER, { headers: HTTPS });
+    await app.failNextRead('the store is away');
+    const r = await app.ask({ path: '/api/auth/status', cookie, headers: HTTPS });
+    assert(r.status === 500, `a failed read is a failure, not a signed-out caller; got ${got(r)}`);
+    assert(await signedInAs(app, cookie) === OWNER.pubkey, 'and the caller is still signed in');
+  }
+});
+
+test('the log line for a session that could not be ended holds no session id', () => {
+  const id = 'an-id-made-for-this-test';
+  for (const more of [{ code: 'ECONNRESET' }, {}]) {
+    const r = readThrough(id, { stored: { cookie: { secure: false } }, failure: Object.assign(new Error(`no answer for sess:${id}`), more) });
+    assert(r.logged.length === 1 && r.logged[0].startsWith('Session cookie: '), `control: one line is logged; got ${show(r.logged)}`);
+    assert(!r.logged[0].includes(id), `it does not hold the id; got ${show(r.logged)}`);
   }
 });
 
@@ -358,28 +449,12 @@ function askAddress(headers) {
   });
 }
 
-/** The owner's sessions in one store, asked of an app that is started again and again with the setting as given. */
-async function restarts() {
-  const session = require('express-session');
-  const owner = makePerson();
-  fs.appendFileSync(process.env.BRAINSTORM_CONF_PATH, `export BRAINSTORM_OWNER_PUBKEY="${owner.pubkey}"${NL}`);
-  require(path.join(ROOT, 'src/utils/assistantKeys')).getOwnerAssistantKeys = async () => ({ privkey: '11'.repeat(32), pubkey: '22'.repeat(32) });
-  require(path.join(ROOT, 'src/api/strfry/routerConfig')).initRouter = async () => {};
-  const { buildApp } = require(path.join(ROOT, 'src/app.js'));
-  const sessionStore = new session.MemoryStore();
-  let server = null;
-  const start = async (value) => {
-    if (server) server.close();
-    if (value === undefined) delete process.env[SETTING]; else process.env[SETTING] = value;
-    const app = await buildApp({ sessionStore, afterRegister: (a) => a.all(ECHO_API, (req, res) => res.json({})) });
-    server = http.createServer(app);
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-    ownPort = server.address().port;
-  };
-  const send = (method, p, cookie, body, headers = { 'X-Forwarded-For': '203.0.113.9', ...HTTPS }) => new Promise((resolve, reject) => {
+/** Requests to the child's own server, and the sign-in of `owner` made of them. usual: the headers of a request that names none. */
+function askedBy(owner, { request = http.request, tls = {}, usual = { 'X-Forwarded-For': '203.0.113.9', ...HTTPS } } = {}) {
+  const send = (method, p, cookie, body, headers = usual) => new Promise((resolve, reject) => {
     const sent = body === undefined ? undefined : JSON.stringify(body);
     const all = { ...headers, ...(cookie ? { Cookie: cookie } : {}), ...(sent ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(sent) } : {}), Connection: 'close' };
-    http.request({ host: '127.0.0.1', port: ownPort, method, path: p, headers: all }, (res) => {
+    request({ ...tls, host: '127.0.0.1', port: ownPort, method, path: p, headers: all }, (res) => {
       let text = '';
       res.setEncoding('utf8');
       res.on('data', (c) => { text += c; });
@@ -398,6 +473,28 @@ async function restarts() {
     const { pubkey } = JSON.parse(status.text);
     return { status: pubkey === owner.pubkey ? 'the owner' : pubkey, check: check.status, data: data.status, cookie: status.set || check.set || data.set };
   };
+  return { send, signIn, asked };
+}
+
+/** The owner's sessions in one store, asked of an app that is started again and again with the setting as given. */
+async function restarts() {
+  const session = require('express-session');
+  const owner = makePerson();
+  fs.appendFileSync(process.env.BRAINSTORM_CONF_PATH, `export BRAINSTORM_OWNER_PUBKEY="${owner.pubkey}"${NL}`);
+  require(path.join(ROOT, 'src/utils/assistantKeys')).getOwnerAssistantKeys = async () => ({ privkey: '11'.repeat(32), pubkey: '22'.repeat(32) });
+  require(path.join(ROOT, 'src/api/strfry/routerConfig')).initRouter = async () => {};
+  const { buildApp } = require(path.join(ROOT, 'src/app.js'));
+  const sessionStore = new session.MemoryStore();
+  let server = null;
+  const start = async (value) => {
+    if (server) server.close();
+    if (value === undefined) delete process.env[SETTING]; else process.env[SETTING] = value;
+    const app = await buildApp({ sessionStore, afterRegister: (a) => a.all(ECHO_API, (req, res) => res.json({})) });
+    server = http.createServer(app);
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    ownPort = server.address().port;
+  };
+  const { send, signIn, asked } = askedBy(owner);
 
   await start(undefined);
   const old = (await signIn(null)).cookie;
@@ -414,6 +511,36 @@ async function restarts() {
   out.turnedOff = { madeOn: await asked(made), old: await asked(old) };
   await start('on');
   out.startedAgain = { new: await asked(made), loggedOut: { status: (await send('POST', '/api/auth/logout', made)).status }, after: await asked(made) };
+  return out;
+}
+
+/** The owner's sign-in at a server that ends TLS itself, with and without a proxy's header that says otherwise. */
+async function endsTls() {
+  const session = require('express-session');
+  const owner = makePerson();
+  fs.appendFileSync(process.env.BRAINSTORM_CONF_PATH, `export BRAINSTORM_OWNER_PUBKEY="${owner.pubkey}"${NL}`);
+  require(path.join(ROOT, 'src/utils/assistantKeys')).getOwnerAssistantKeys = async () => ({ privkey: '11'.repeat(32), pubkey: '22'.repeat(32) });
+  require(path.join(ROOT, 'src/api/strfry/routerConfig')).initRouter = async () => {};
+  const { buildApp } = require(path.join(ROOT, 'src/app.js'));
+  let encrypted = null;
+  const app = await buildApp({
+    useHTTPS: true,
+    sessionStore: new session.MemoryStore(),
+    afterRegister: (a) => a.all(ECHO_API, (req, res) => { encrypted = req.socket.encrypted; res.json({}); }),
+  });
+  // Real TLS by a key both ends hold, so the test needs no certificate.
+  const psk = require('crypto').randomBytes(32);
+  const kind = { ciphers: 'PSK', maxVersion: 'TLSv1.2' };
+  const server = https.createServer({ ...kind, pskCallback: () => psk }, app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  ownPort = server.address().port;
+  const tls = { ...kind, pskCallback: () => ({ psk, identity: 'the test' }), checkServerIdentity: () => undefined };
+  const out = {};
+  for (const [what, more] of [['no header', {}], ['X-Forwarded-Proto: http', { 'X-Forwarded-Proto': 'http' }]]) {
+    const { signIn, asked } = askedBy(owner, { request: https.request, tls, usual: { 'X-Forwarded-For': '203.0.113.9', ...more } });
+    const { cookie, ...how } = await signIn(null);
+    out[what] = { signIn: how, asked: await asked(cookie), encrypted };
+  }
   return out;
 }
 
@@ -434,7 +561,7 @@ async function runChild(mode, out) {
     process.nextTick(() => this.destroy(Object.assign(new Error('refused by the test'), { code: 'ECONNREFUSED' })));
     return this;
   };
-  const result = await { options, address, restarts }[mode]();
+  const result = await { options, address, restarts, endsTls }[mode]();
   fs.writeFileSync(out, JSON.stringify(result));
   process.exit(0);
 }
