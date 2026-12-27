@@ -64,5 +64,5 @@ None for the owner. For the Architect, not blocking approval:
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0135-promote-an-element-in-place.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/graph-operations-first-slice/135-promote-an-element-to-a-concept.test-plan.md`
 - Review: (filled in after Review phase)

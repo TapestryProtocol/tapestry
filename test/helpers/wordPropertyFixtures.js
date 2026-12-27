@@ -22,6 +22,7 @@
  *   opts.driverOverGraph { failReadsHolding, failPutFor, failDateFor } passes to the bridge; opts.preload, more
  *                 preloads; opts.cli
  *   opts.noAssistant  the instance's assistant key can't be read
+ *   opts.spy      true: the answer's `spy` lists every call of what signs, publishes or reads a key (operationsHarness.js)
  * → { req, cmd, data(id), refused(id, status, code), calls, puts, state(), store(), dir, file }
  *
  * Readers: jsonOf(state, key), a node's json tag, parsed; schemaDoc(state), word's JSON Schema document; outside(doc),
@@ -122,13 +123,14 @@ function settingsFile(dir, safety) {
   return file;
 }
 
-function run(where, requests, { safety = 'off', real = true, stub = {}, driverOverGraph, preload = [], cli = [], noAssistant = false, limitMs = null } = {}) {
+function run(where, requests, { safety = 'off', real = true, stub = {}, driverOverGraph, preload = [], cli = [], noAssistant = false, limitMs = null, spy = false } = {}) {
   const env = { ...S.childEnv(where.dir), TAPESTRY_SETTINGS_PATH: settingsFile(where.dir, safety) };
   if (noAssistant) delete env.TA_PUBKEY;
   const spec = {
     refreshStub: real ? 'real' : { ...stub, stateFile: where.file },
     preload: [...(real ? [BRIDGE] : []), ...preload],
     ...(driverOverGraph ? { driverOverGraph } : {}),
+    ...(spy ? { spy: true } : {}),
     // A run over thousands of nodes takes longer than the harness's own limit on a busy machine.
     ...(limitMs ? { timeoutMs: limitMs } : {}),
     scenarios: [{ graphFake: { stateFile: where.file, engine: 'cypher' }, requests, cli }],

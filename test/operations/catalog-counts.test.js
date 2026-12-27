@@ -83,6 +83,13 @@
  * DA18 guards with countedProblems: GUARDED gains describe-atoms. Its row, its name and the counts raised by one are the
  * Implementer's to write; no count is pinned here (CC4).
  * EXPECTED NOW for that story: CC7 fails, since the catalog's §1 has no row for describe-atoms; every other test passes.
+ *
+ * Story graph-operations-first-slice #135 (ADR graph-operations-first-slice/0135 Implementation notes; plan
+ * engineering-team/stories/graph-operations-first-slice/135-promote-an-element-to-a-concept.test-plan.md) adds one graph
+ * write, which PR25 guards with countedProblems: GUARDED gains promote-to-concept. Its row, its name and the counts raised
+ * by one are the Implementer's to write; no count is pinned here (CC4).
+ * EXPECTED NOW for that story: CC7 fails, since the catalog's §2 has no row for promote-to-concept; every other test
+ * passes.
  */
 
 const fs = require('fs');
@@ -132,6 +139,8 @@ const GUARDED = [
   ['RS9', 'Graph reads', ['check-reduction-states']],
   // Story node-reduction-verdict #3 (ADR node-reduction-verdict/0003 Decision 1): describe-atoms' suite, DA18.
   ['DA18', 'Graph reads', ['describe-atoms']],
+  // Story graph-operations-first-slice #135 (ADR graph-operations-first-slice/0135): its own suite, PR25.
+  ['PR25', 'Graph writes', ['promote-to-concept']],
 ];
 
 // ── changed copies of the catalog's text; each throws when its anchor is gone, so a reworded catalog fails loudly ──
