@@ -16,7 +16,8 @@ const { useWebSocketImplementation } = require('nostr-tools/pool');
 const { authMiddleware } = require('./middleware/auth');
 const { ownOrigin } = require('./middleware/ownOrigin');
 const { readAccessGate } = require('./middleware/readAccessGate');
-const { isOwnOrigin } = require('./lib/instance-access');
+const { SecureSessionStore } = require('./middleware/secureSessionStore');
+const { isOwnOrigin, secureCookieOn } = require('./lib/instance-access');
 const { isPublic } = require('./lib/readAccess');
 const { dataPath } = require('./lib/instance-paths');
 // Loaded before the API modules, which open WebSockets.
@@ -87,10 +88,37 @@ function serveHtmlFile(filename, res) {
 }
 
 /**
+ * The express-session options, made here and nowhere else: the app's session and the gate's own instance both use them
+ * (ADR security-auth-exposure/0014 Decision 6).
+ *
+ * With TAPESTRY_SECURE_COOKIE=on the cookie is Secure, and the session's own `proxy` option reads X-Forwarded-Proto for
+ * the one question of whether a request arrived over HTTPS. A stored session whose cookie is not Secure is then no
+ * session. Express's `trust proxy` stays off, so req.ip is still the address of the socket's other end, which the
+ * local-caller rule needs.
+ */
+function sessionOptionsFor({ sessionStore, useHTTPS }) {
+    const keptToHttps = secureCookieOn();
+    return {
+        // The store is the caller's: bin/control-panel.js gives a Redis-backed one, so sessions survive Docker rebuilds.
+        store: keptToHttps ? new SecureSessionStore(sessionStore) : sessionStore,
+        secret: getConfigFromFile('SESSION_SECRET', 'brainstorm-default-session-secret-please-change-in-production'),
+        resave: false,
+        saveUninitialized: false,
+        ...(keptToHttps ? { proxy: true } : {}),
+        cookie: {
+            secure: useHTTPS || keptToHttps,
+            maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+            sameSite: 'lax',
+        },
+    };
+}
+
+/**
  * Build the app.
  * @param {object} parts
  * @param {object} parts.sessionStore        an express-session store; required
- * @param {boolean} [parts.useHTTPS]         whether the session cookie is sent over HTTPS only; false unless given
+ * @param {boolean} [parts.useHTTPS]         whether this server ends TLS itself, which marks the session cookie Secure; false unless
+ *                                           given
  * @param {Function} [parts.beforeRegister]  awaited just before the API routes are registered
  * @param {Function} [parts.afterRegister]   given the app and awaited just after them, before the 404 rule and the page
  *                                           catch-all, so a route it adds is reached
@@ -105,18 +133,7 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
     // First, before anything can read a cookie: a request from another origin has no session.
     app.use(ownOrigin);
 
-    // The store is the caller's: bin/control-panel.js gives a Redis-backed one, so sessions survive Docker rebuilds.
-    const sessionOptions = {
-        store: sessionStore,
-        secret: getConfigFromFile('SESSION_SECRET', 'brainstorm-default-session-secret-please-change-in-production'),
-        resave: false,
-        saveUninitialized: false,
-        cookie: {
-            secure: useHTTPS,
-            maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
-            sameSite: 'lax',
-        },
-    };
+    const sessionOptions = sessionOptionsFor({ sessionStore, useHTTPS });
 
     // Second, above everything that can answer: on a private brain only the owner, an admin and a local caller go on
     // (ADR security-auth-exposure/0012 Decision 4).

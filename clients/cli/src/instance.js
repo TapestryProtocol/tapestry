@@ -91,14 +91,22 @@ function timeoutMs(env) {
   return Math.round(s * 1000);
 }
 
-/** The instance's session cookie, from a response's Set-Cookie headers: { cookie: 'connect.sid=…', expires } or null. */
+// The names an instance's session cookie may have, the preferred first: the host-only name, then the plain one.
+const SESSION_COOKIE_NAMES = ['__Host-connect.sid', 'connect.sid'];
+
+/**
+ * The instance's session cookie, from a response's Set-Cookie headers, under the name the instance sent:
+ * { cookie: '<name>=…', expires } or null. When both names arrive, the host-only one is kept.
+ */
 function sessionCookie(setCookies) {
-  for (const c of setCookies || []) {
-    const pair = String(c).split(';')[0].trim();
-    if (!pair.startsWith('connect.sid=')) continue;
-    const m = /;\s*expires=([^;]+)/i.exec(String(c));
-    const at = m ? Date.parse(m[1]) : NaN;
-    return { cookie: pair, expires: Number.isFinite(at) ? at : null };
+  for (const name of SESSION_COOKIE_NAMES) {
+    for (const c of setCookies || []) {
+      const pair = String(c).split(';')[0].trim();
+      if (!pair.startsWith(`${name}=`)) continue;
+      const m = /;\s*expires=([^;]+)/i.exec(String(c));
+      const at = m ? Date.parse(m[1]) : NaN;
+      return { cookie: pair, expires: Number.isFinite(at) ? at : null };
+    }
   }
   return null;
 }

@@ -8,7 +8,7 @@ const fs = require('fs');
 const { getConfigFromFile, getAdminPubkeys } = require('../utils/config');
 const CustomerManager = require('../utils/customerManager');
 const { resolveRouteAccess, matchesRoute } = require('./routeAccess');
-const { isDirectLocal, isOwnOrigin } = require('../lib/instance-access');
+const { isDirectLocal, isOwnOrigin, secureCookieOn, arrivedOverHttps } = require('../lib/instance-access');
 const { answerFailure } = require('../lib/answer-failure');
 
 // ── Signed-challenge verification (ADR security-auth-exposure/0003) ──
@@ -63,6 +63,19 @@ function finalizeAuthenticatedSession(req, pubkey) {
 // A key as the handshake takes it. Case is left to the signature check.
 const PUBKEY_FORM = /^[0-9a-fA-F]{64}$/;
 
+const HTTPS_REQUIRED = Object.freeze({ success: false, code: 'https-required', error: 'This instance keeps its session only over HTTPS.' });
+
+/**
+ * With the session cookie kept to HTTPS, a sign-in request that did not arrive over HTTPS can't be given a session. Each
+ * of the four sign-in routes tells it so before it looks at anything else, and nothing is kept or spent (ADR
+ * security-auth-exposure/0014 Decision 5). Returns whether it answered.
+ */
+function refusedWithoutHttps(req, res) {
+    if (!secureCookieOn() || arrivedOverHttps(req)) return false;
+    res.status(400).json(HTTPS_REQUIRED);
+    return true;
+}
+
 /**
  * The first step of both sign-ins: give the key a challenge to sign. The answer is the same for every key of the right
  * form, whoever it belongs to and whether or not an owner is set (ADR security-auth-exposure/0011 Decision 1), so this
@@ -73,6 +86,8 @@ const PUBKEY_FORM = /^[0-9a-fA-F]{64}$/;
  */
 function startSignIn(req, res) {
     try {
+        if (refusedWithoutHttps(req, res)) return undefined;
+
         const { pubkey } = req.body;
 
         if (!pubkey) {
@@ -107,6 +122,8 @@ function handleAuthVerify(req, res) {
  */
 async function handleAuthLogin(req, res) {
     try {
+        if (refusedWithoutHttps(req, res)) return undefined;
+
         const { event } = req.body;
 
         if (!event) {
@@ -371,6 +388,8 @@ function handleAuthVerifyUser(req, res) {
  */
 async function handleAuthLoginUser(req, res) {
     try {
+        if (refusedWithoutHttps(req, res)) return undefined;
+
         const { event } = req.body;
 
         if (!event) {

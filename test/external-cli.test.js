@@ -1249,6 +1249,25 @@ test('I15: runs started at once by one agent all succeed, and what they keep sta
   assert(later.code === 0 && count(INST.since(m), '/api/auth/verify-user') === 0, `a later run reuses a kept sign-in; ${said(later)}`);
 });
 
+test('the client keeps a session cookie under either name, and prefers the host-only one', () => {
+  const { sessionCookie } = require(path.join(CLI_DIR, 'src/instance.js'));
+  const until = 'Wed, 01 Jan 2098 00:00:00 GMT';
+  const plain = `connect.sid=s%3Aplain; Path=/; Expires=${until}; HttpOnly; SameSite=Lax`;
+  const hostOnly = `__Host-connect.sid=s%3Ahost; Path=/; Expires=${until}; HttpOnly; Secure; SameSite=Lax`;
+  const kept = (pair) => ({ cookie: pair, expires: Date.parse(until) });
+  for (const [what, sent, want] of [
+    ['the plain name', [plain], kept('connect.sid=s%3Aplain')],
+    ['the host-only name', [hostOnly], kept('__Host-connect.sid=s%3Ahost')],
+    ['both, the plain one first', [plain, hostOnly], kept('__Host-connect.sid=s%3Ahost')],
+    ['both, the host-only one first', [hostOnly, plain], kept('__Host-connect.sid=s%3Ahost')],
+    ['another cookie before it', ['theme=dark; Path=/', plain], kept('connect.sid=s%3Aplain')],
+    ['no date', ['connect.sid=s%3Aplain; Path=/'], { cookie: 'connect.sid=s%3Aplain', expires: null }],
+    ['other names alone', ['theme=dark', 'x-connect.sid=a', '__Secure-connect.sid=a', 'connect.sid2=a', '__host-connect.sid=a'], null],
+    ['none', [], null],
+    ['no list', undefined, null],
+  ]) assert(show(sessionCookie(sent)) === show(want), `${what}: ${show(want)}; got ${show(sessionCookie(sent))}`);
+});
+
 test('I16: a signer runs in the CLI\'s own process group, so it keeps the terminal for a passphrase and Ctrl-C reaches it (review round 2)', async () => {
   const signer = fakeSigner(ADMIN);
   const r = await cli(['graph', 'echo-inputs', '--text', 'same-group'], { home: newHome(), env: { TAPESTRY_INSTANCE: INST.url, TAPESTRY_SIGNER: signer.command, TAPESTRY_PUBKEY: ADMIN.npub } });

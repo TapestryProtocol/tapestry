@@ -32,8 +32,9 @@ const WORDS = {
 const OWNER = 'a'.repeat(64);
 const STRANGER = 'b'.repeat(64);
 
-/** The page at /sign-in<search>, for as long as `fn` runs. `signer`: whose key signs. `session`: who is signed in already. */
-async function page({ search = '', signer = OWNER, session = null, check = null }, fn) {
+/** The page at /sign-in<search>, for as long as `fn` runs. `signer`: whose key signs. `session`: who is signed in already.
+ * `refuses`: a request the server answers 400, with this body. */
+async function page({ search = '', signer = OWNER, session = null, check = null, refuses = {} }, fn) {
   const saved = { fetch: globalThis.fetch, window: globalThis.window, error: console.error };
   const state = { signer, session, requests: [], went: [], logged: [] };
   const answer = (status, body) => ({ status, ok: status < 400, json: async () => { if (body === undefined) throw new SyntaxError('no body'); return body; } });
@@ -42,6 +43,7 @@ async function page({ search = '', signer = OWNER, session = null, check = null 
     const request = `${options.method || 'GET'} ${url}`;
     state.requests.push(request);
     if (state.requests.length > 100) throw new Error('the page keeps asking');
+    if (refuses[request]) return answer(400, refuses[request]);
     switch (request) {
       case 'GET /api/auth/status': return answer(200, { authenticated: !!state.session, pubkey: state.session });
       case 'POST /api/auth/verify-user': return answer(200, { authorized: true, challenge: 'c' });
@@ -191,6 +193,23 @@ test('without an answer the visitor stays, and can sign in again', async () => {
     assert(show(state.went) === show(['/']), `goes on; got ${show(state.went)}`);
   });
   await page({ session: OWNER, check: (state, answer) => answer(502) }, async ({ reads }) => reads(null, WORDS.signIn));
+});
+
+test('a sign-in refused for want of HTTPS shows the server\'s sentence, and any other refusal the usual words', async () => {
+  const error = 'The sentence of the server.';
+  for (const [step, usual] of [['POST /api/auth/verify-user', 'You’re not authorized to sign in here.'], ['POST /api/auth/login-user', 'Sign-in was rejected. Please try again.']]) {
+    for (const [body, shown, hidden] of [
+      [{ success: false, code: 'https-required', error }, error, usual],
+      [{ success: false, code: 'another', error }, usual, error],
+      [{ success: false, message: 'What the server says.' }, 'What the server says.', usual],
+    ]) {
+      await page({ refuses: { [step]: body } }, async ({ env, state, pressOn }) => {
+        await pressOn(WORDS.signIn);
+        assert(byText(env.tree, shown).length > 0 && !text(env.tree).includes(hidden), `${step}, ${show(body)}: the page says ${show(shown)}; it reads ${show(text(env.tree))}`);
+        assert(state.went.length === 0 && state.session === null, 'and the visitor stays, signed out');
+      });
+    }
+  }
 });
 
 test('the app has the sign-in route outside the data layouts', () => {

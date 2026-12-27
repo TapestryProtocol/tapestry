@@ -110,12 +110,12 @@
                                 window.location.href = '/service-management-dashboard.html';
                             }, 1500);
                         } else {
-                            signInStatus.textContent = 'Authentication failed: ' + authData.message;
+                            signInStatus.textContent = 'Authentication failed: ' + (authData.code === 'https-required' ? authData.error : authData.message);
                             signInStatus.className = 'status error';
                             signInBtn.disabled = false;
                         }
                     } else {
-                        signInStatus.textContent = 'Unauthorized: ' + data.message;
+                        signInStatus.textContent = 'Unauthorized: ' + (data.code === 'https-required' ? data.error : data.message);
                         signInStatus.className = 'status error';
                         signInBtn.disabled = false;
                     }
