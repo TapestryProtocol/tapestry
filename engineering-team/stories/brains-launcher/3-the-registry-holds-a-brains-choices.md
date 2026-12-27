@@ -31,30 +31,36 @@ know the state of each.
       each writes the read access, the upgrade marks and the publish setting that the record holds, for a private brain and
       for a public one. So does the launcher when it starts a brain whose container is gone.
 - [ ] **AC-3 A forgotten choice stops the write.** When the read access is missing or isn't one of the two values, the
-      publish setting isn't text on one line, or a record holds both upgrade dates, no file is written and no container is
-      touched (including before deleting data in Start fresh or Retry).
+      publish setting isn't text on one line, a record holds both upgrade dates, or an upgrade date contradicts
+      `readAccess`, no file is written and no container is touched (including before deleting data in Start fresh or
+      Retry).
 - [ ] **AC-4 A brain from before this becomes private, and is marked.** Given a record with no choices, when the launcher
       starts, then before it takes any work the record says `private` with `closedByUpgrade` and the date. It holds the
       publish setting from the brain's `.env`, or local-only where there is none. A second start changes nothing. So every
       such brain is marked before it first starts on a new image. A launcher that can't write the registry exits.
 - [ ] **AC-5 A brain named to stay open stays public.** Given its name is in `keepPublicAtUpgrade` in `launcher.json`, then
-      the record says `public` with `leftPublicByUpgrade` and the date. No record holds both dates. With no list or an empty
-      list, no brain is kept open, and the log says which. With a value that isn't a list of strings, or a name that matches
-      no live brain (exact match with the first column of `cli.js list`), the launcher stops before marking any record,
-      naming the key and what it found or the unknown name in quotes. A `launcher.json` that can't be read stops the launcher
-      the same way, so nothing is marked and no update runs. The list is read only when at least one live record still needs
-      marking, so a later edit reopens nothing and nothing is logged when nothing needs marking.
+      the record says `public` with `leftPublicByUpgrade` and the date. No record holds both dates. When at least one
+      live record needs marking, `keepPublicAtUpgrade` must be present (use `[]` to keep none): a missing key stops the
+      launcher before marking any record. An empty list keeps no brain open and logs one line. With a value that isn't a
+      list of strings, or a name that matches no live brain (exact match with the first column of `cli.js list`), the
+      launcher stops before marking any record, naming the key and what it found or the unknown name in quotes. A listed
+      name that is live and already marked is left unchanged and logged. A `launcher.json` that can't be read or whose
+      top level isn't a JSON object stops the launcher at every start (printing the message alone, without a stack), so
+      nothing is marked and no update runs. The list is read only when at least one live record still needs marking, so a
+      later edit reopens nothing and nothing is logged when nothing needs marking.
 - [ ] **AC-6 It is said in three places.** The launcher says which brains the upgrade closed and which it left open, with the
       date: on each one's row on the launcher's page, at the end of the update's output, and in a column of `cli.js list`.
       A brain is called closed only once a start with `private` has succeeded (`closedByUpgradeDone`). The update's last
       lines name every marked live brain once under the line that is true for it: `left public by upgrade:`,
       `closed by upgrade:`, `marked private, still open until its next update:`,
-      `marked private, still open until it is started again with Retry:`, and `marked private, not running:`. Only non-empty
-      lines print. In `cli.js list`, a marked brain not yet closed reads `private, marked <date>, not closed yet`. A row for
-      a brain left open says "Open to anyone with the address". A row for a running marked brain not yet closed says "This
-      brain will be set to private at its next update."; for a `failed` one, "This brain will be set to private when it is
-      started again with Retry." After its own update has succeeded, it says "The update of <date> set it to private. Its
-      owner can change that in the brain's own settings."
+      `marked private, not confirmed closed until it is started again with Retry:` (for a `failed` brain that may still
+      be open, settled by Retry), and `marked private, not running:`. Only non-empty lines print. In `cli.js list`, a
+      marked brain not yet closed reads `private, marked <date>, not confirmed closed` when `failed`, and otherwise
+      `private, marked <date>, not closed yet`. A row for a brain left open says "Open to anyone with the address". A row
+      for a running marked brain not yet closed says "This brain will be set to private at its next update."; for a
+      `failed` one, "This brain will be set to private when it is started again with Retry."; for a `stopped` one, "This
+      brain will be set to private when it is restored." After its own update has succeeded, it says "The update of
+      <date> set it to private. Its owner can change that in the brain's own settings."
 - [ ] **AC-7 The record wins over a hand edit.** When a brain's `.env` disagrees with its record, the next write puts the
       record's value back, and the brain's log names the line and gives no value.
 - [ ] **AC-8 The password stays where it is.** It is carried across in the brain's `.env` as before, and the registry file
@@ -70,7 +76,7 @@ None in the concept graph. This is deployment configuration for the launcher in 
 
 - What the setting does inside a brain: ADR `security-auth-exposure/0012`.
 - Following a choice that the owner makes inside the brain (ADR 0003, point 7).
-- The firmware choice. ADR 0003 names a field for it, and a later story fills it in.
+- The firmware choice. `'v1'` is written now; a later story reads it.
 - Changing a brain's choices from the launcher after launch.
 - The launcher page's general warning. It stays until every door of a brain asks (ADR 0003, Implementation notes).
 

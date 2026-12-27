@@ -86,11 +86,14 @@ The launcher writes nothing, and each brain keeps its choice in its own `setting
    setting made before this change is kept. If it can't write the registry, it exits and serves nothing.
 
    **The keep-open list** is `keepPublicAtUpgrade` in the launcher's `launcher.json`, a list of brain names. It is read
-   only when at least one live record still has no `choices`, so editing it later reopens no marked record. Missing or
-   empty: no brain is kept open, and the log says which. Not a list of strings, or a name that matches no live brain
-   (exact match with the first column of `cli.js list`): the launcher stops before marking any record, with an error
-   naming the key and what it found or the unknown name in quotes. A `launcher.json` that can't be read stops the
-   launcher the same way, so nothing is marked and no update runs.
+   only when at least one live record still has no `choices`, so editing it later reopens no marked record. The key must
+   be present when marking runs (use `[]` to keep no brain open); missing or `undefined` stops the launcher before
+   marking any record, with an error saying that the key is not set and takes the list or `[]`. An empty list keeps no
+   brain open and logs one line. Not a list of strings, or a name that matches no live brain (exact match with the first
+   column of `cli.js list`): the launcher stops before marking any record, with an error naming the key and what it found
+   or the unknown name in quotes. A listed name that is live and already marked changes nothing and logs one line naming
+   it in quotes. A `launcher.json` that cannot be read or whose top level is not a JSON object stops the launcher at
+   every start (printing the message alone, without a stack trace), so nothing is marked and no update runs.
 
    **How this fits the app's own rule.** Left to itself, the app keeps an install that already holds data open (ADR
    `security-auth-exposure/0012` Decision 7). On a hosted brain the launcher's value comes before that first-start rule, so
@@ -105,15 +108,15 @@ The launcher writes nothing, and each brain keeps its choice in its own `setting
 4. **The notice.** The launcher says which brains the upgrade closed and which it left open, and names a brain as closed
    only after a start with `private` has succeeded (`closedByUpgradeDone`):
    - on the launcher's page, the row of a brain left open says "Open to anyone with the address" and the date; the row
-     of a marked brain not yet closed says it will be set to private at its next update (or, when `failed`, when it is
-     started again with Retry). Once that brain's own update has succeeded, the row says that the update set it to private
-     and that its owner can change that in the brain's own settings;
+     of a marked brain not yet closed says it will be set to private at its next update (when `failed`, when it is
+     started again with Retry; when `stopped`, when it is restored). Once that brain's own update has succeeded, the row
+     says that the update set it to private and that its owner can change that in the brain's own settings;
    - the update's output ends with separate lines naming every marked live brain once: `left public by upgrade:`,
      `closed by upgrade:`, `marked private, still open until its next update:`,
-     `marked private, still open until it is started again with Retry:`, and `marked private, not running:`. Only
-     non-empty lines print;
-   - `cli.js list` shows `private, closed by the update of <date>` only once closed, and otherwise
-     `private, marked <date>, not closed yet`.
+     `marked private, not confirmed closed until it is started again with Retry:`, and `marked private, not running:`.
+     Only non-empty lines print;
+   - `cli.js list` shows `private, closed by the update of <date>` only once closed, `private, marked <date>, not confirmed closed`
+     when `failed` and not yet confirmed, and otherwise `private, marked <date>, not closed yet`.
 
    The owner of a brain left open also sees a notice inside the brain while it is public (ADR
    `security-auth-exposure/0012` Decision 7), which is where the action that closes it is. The launcher passes
@@ -125,12 +128,12 @@ The launcher writes nothing, and each brain keeps its choice in its own `setting
 6. **When `.env` and the record disagree, the record wins.** The next write replaces the file and notes the replaced
    line's name in the brain's log.
 
-7. **The record follows the owner's choice.** An owner changes read access inside the brain, and that saved choice wins
-   there. So before it updates a brain, before it destroys one, and before it purges one that is running, the launcher
-   asks the brain for its read access, from inside the container, on the app's own port. Only an answer that comes from
-   the owner's saved choice changes the record: its mode is written, and both upgrade marks are cleared. Any other
-   answer leaves the record alone, and so does a brain that can't answer. Where the record and the answer differ, the
-   update's output names the brain.
+7. **The record follows the owner's choice (in a later change).** An owner changes read access inside the brain, and
+   that saved choice wins there. In a later change, before it updates a brain, before it destroys one, and before it
+   purges one that is running, the launcher will ask the brain for its read access, from inside the container, on the
+   app's own port. Only an answer that comes from the owner's saved choice will change the record: its mode is written,
+   and both upgrade marks are cleared. Any other answer leaves the record alone, and so does a brain that can't answer.
+   Where the record and the answer differ, the update's output names the brain.
 
 8. **Tests** (in the launcher's own suites, `deploy/launcher/test/`):
    - create: a new brain is `private`, in its record and in its `.env`;
@@ -157,9 +160,9 @@ The launcher writes nothing, and each brain keeps its choice in its own `setting
   one line in the template.
 - **A hand edit to a choice in `.env` no longer survives an update.** The owner's switches inside the brain are how a
   running brain is changed. `deploy/RUNBOOK.md` says so.
-- **The record can lag the owner's choice by up to a day.** The launcher asks at each update, at destroy and at a purge.
-  Between those, its page shows the last answer. A brain that is down when it is purged starts again from the last
-  answer the launcher had.
+- **The record will lag the owner's choice by up to a day** once the later change (point 7) lands: the launcher will
+  ask at each update, at destroy and at a purge. Between those, its page shows the last answer. A brain that is down
+  when it is purged starts again from the last answer the launcher had.
 - **An existing brain that isn't on the keep-open list becomes private** once it runs an image that reads the setting. Its
   owner can open it from inside. The list has to be in place before the launcher is first rebuilt with this change.
 - The first update after this change restarts every brain, even one whose image didn't change, because its settings did.
@@ -181,7 +184,7 @@ The launcher writes nothing, and each brain keeps its choice in its own `setting
     control socket or the page answers.
   - `runCreate` and `runRestore`, and the restore inside `roll`, pass the record's `choices` to the backend. The read of
     the publish setting before a purge goes.
-  - A new `syncChoices(slug)` does point 7, called by `roll`, `destroy` and the purge path.
+  - A later change will add `syncChoices(slug)` for point 7, called by `roll`, `destroy` and the purge path.
   - `reconcile` passes the record's `choices` and image tag to `ensureUp`.
   - A start that ends ready notes on the record, outside `choices`, the read access its files held
     (`startedReadAccess`). The row's sentence for a closed brain follows from it.

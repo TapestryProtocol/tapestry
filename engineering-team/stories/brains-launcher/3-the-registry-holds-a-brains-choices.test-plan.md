@@ -18,6 +18,7 @@
 | AC-3 | a missing or unknown read access throws before a file is written or a container touched | `deploy/launcher/test/render.test.js` | unit |
 | AC-3 | a publish setting that isn't text on one line throws before a file is written | `deploy/launcher/test/render.test.js` | unit |
 | AC-3 | a record holding both upgrade dates is refused | `deploy/launcher/test/render.test.js` | unit |
+| AC-3 | an upgrade date that contradicts readAccess is refused | `deploy/launcher/test/render.test.js` | unit |
 | AC-3 | Start fresh and Retry validate choices before deleting data | `deploy/launcher/test/brains.test.js` | integration |
 | AC-4 | an old record in each status becomes private, dated, with its publish setting | `deploy/launcher/test/brains.test.js` | integration |
 | AC-4 | a second start changes no byte of the registry file | `deploy/launcher/test/brains.test.js` | integration |
@@ -25,15 +26,17 @@
 | AC-4 | with a registry it can't write, the launcher exits and answers nothing | `deploy/launcher/test/control.test.js` | integration |
 | AC-4 | H3: the roll script takes the lock, brings the checkout and the timer up to date, then the edge, then rolls and prunes | `test/brains-launcher-repo.test.js` | integration |
 | AC-5 | an old record whose name is on the list becomes public, dated; no record has both dates | `deploy/launcher/test/brains.test.js` | integration |
-| AC-5 | a list that is missing, empty or not a list of strings keeps no brain open, and the log says which | `deploy/launcher/test/config.test.js` | unit |
+| AC-5 | an empty list keeps no brain open and logs it; a missing or invalid list or non-object launcher.json throws | `deploy/launcher/test/config.test.js` | unit |
 | AC-5 | when nothing needs marking, the keep-open list is neither read nor logged | `deploy/launcher/test/brains.test.js` | unit |
 | AC-5 | a `launcher.json` that can't be read stops the launcher, and nothing is marked | `deploy/launcher/test/control.test.js` | integration |
-| AC-5 | a name with no record is logged and changes nothing | `deploy/launcher/test/brains.test.js` | integration |
+| AC-5 | a missing, invalid or unknown keepPublicAtUpgrade stops adoption before marking any record | `deploy/launcher/test/brains.test.js` | integration |
+| AC-5 | a listed name that is live and already marked is accepted, logged, and left unchanged | `deploy/launcher/test/brains.test.js` | integration |
 | AC-5 | the list is changed after the marking, and no record changes at the next start | `deploy/launcher/test/brains.test.js` | integration |
 | AC-5 | after the marking and an update, the brain on the list starts with public and the other with private | `deploy/launcher/test/brains.test.js` | integration |
 | AC-6 | each marked brain has its sentence on its row | `deploy/launcher/test/http.test.js` | integration |
 | AC-6 | before its own update a closed brain's row says that it will be set to private at its next update | `deploy/launcher/test/http.test.js` | integration |
 | AC-6 | a failed marked brain's row says it becomes private when started again with Retry | `deploy/launcher/test/http.test.js` | integration |
+| AC-6 | a stopped marked brain's row says it becomes private when it is restored | `deploy/launcher/test/http.test.js` | integration |
 | AC-6 | after its own update a closed brain's row says that the update set it to private | `deploy/launcher/test/http.test.js` | integration |
 | AC-6 | the update names the brains closed and the brains left open, also when it stops early or its pull fails | `deploy/launcher/test/control.test.js` | integration |
 | AC-6 | the list's last column says it, with the date | `deploy/launcher/test/control.test.js` | integration |
