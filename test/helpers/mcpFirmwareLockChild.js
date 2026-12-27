@@ -95,6 +95,34 @@ async function main() {
       conceptReads[key] = await invoke('graph', 'describe-concept', { concept: key });
     }
 
+    // Read every named node a second time with the owner's firmware safety switch off (in its own fields,
+    // leaving nodeReads and conceptReads untouched for FL2/FL3), preserving all other settings fields and
+    // restoring the settings file verbatim before placing any node.
+    const { readFirmwareSafety } = require(path.join(S.ROOT, 'src/api/firmware-safety/index.js'));
+    const settingsPath = process.env.TAPESTRY_SETTINGS_PATH;
+    const origSettingsText = fs.readFileSync(settingsPath, 'utf8');
+    const origSettings = JSON.parse(origSettingsText);
+    const safetyBefore = readFirmwareSafety();
+    const namedKeys = [...new Set([...addrToKey.values()])];
+    const nodeReadsSafetyOff = {};
+    const conceptReadsSafetyOff = {};
+    let safetyDuring = null;
+    let preservedAdminPubkeys = false;
+    try {
+      fs.writeFileSync(settingsPath, JSON.stringify({ ...origSettings, firmwareSafety: { on: false } }), 'utf8');
+      safetyDuring = readFirmwareSafety();
+      const duringSettings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+      preservedAdminPubkeys = JSON.stringify(duringSettings.adminPubkeys) === JSON.stringify(origSettings.adminPubkeys);
+      for (const key of namedKeys) {
+        nodeReadsSafetyOff[key] = await invoke('graph', 'describe-node', { node: key, view: 'full' });
+        conceptReadsSafetyOff[key] = await invoke('graph', 'describe-concept', { concept: key });
+      }
+    } finally {
+      fs.writeFileSync(settingsPath, origSettingsText, 'utf8');
+    }
+    const safetyAfter = readFirmwareSafety();
+    const settingsRestored = fs.readFileSync(settingsPath, 'utf8') === origSettingsText;
+
     // Place one non-structural firmware element into the owner's concept and capture its post-place read
     // so rename-lock enforcement can be checked directly against an element whose owner section is editable.
     const namedRefKey = addrToKey.get(namedRefAddr);
@@ -124,6 +152,16 @@ async function main() {
       operations: operations.map(listEntry),
       nodeReads,
       conceptReads,
+      safetyOffCheck: {
+        beforeOn: safetyBefore.on,
+        duringOn: safetyDuring ? safetyDuring.on : null,
+        duringSource: safetyDuring ? safetyDuring.source : null,
+        afterOn: safetyAfter.on,
+        settingsRestored,
+        preservedAdminPubkeys,
+      },
+      nodeReadsSafetyOff,
+      conceptReadsSafetyOff,
       placedRefNodeRead,
     };
     process.stdout.write(`@@RESULT@@${JSON.stringify(payload)}\n`);

@@ -2,13 +2,24 @@
 /**
  * The real app of src/app.js, on a port of its own, for a suite that asks it over HTTP and signs in for real.
  *
- *   const app = await startBuiltApp({ conf, env });   conf: lines of the instance's conf file; env: more variables
+ *   const app = await startBuiltApp({ readAccess, conf, env, data });
+ *                                   readAccess: who may read, `public` or `private`; not given, the app runs as it does
+ *                                   with nothing set, which is private. conf: lines of the instance's conf file. env:
+ *                                   more variables. data: a data folder of the caller's, kept when the app stops
  *   await app.ask({ method, path, headers, body, cookie })   → { status, headers, text, json, cookie }; a body that is a
  *                                                              string is sent as it is, any other as JSON
  *   await app.signIn(person, { check, login, headers })      → { check, login, cookie }: both answers, and the last cookie
+ *   await app.viaInstaller(method, path, body)   the answer to a firmware install's own request, sent in the app's process
+ *                                   by the real bridge of src/firmware/install.js; method is `get` or `post`
+ *   app.url                         where the app listens
  *   app.log()                       everything the app has written to stdout and stderr since the last clearLog()
  *   app.clearLog()
+ *   await app.logged(pattern, ms)   → the log, once it matches the pattern, or as it stands after `ms` (5000 when not
+ *                                   given). The log comes through a pipe, so a line can arrive after the answer to the
+ *                                   request that wrote it
  *   await app.failNextSave(text)    the session store refuses its next save, with an error holding this text
+ *   await app.failNextRead(text)    the same for its next read
+ *   await app.sessionReads()        how many times the session store has been read
  *   await app.stop()
  *   makePerson()                    { sk, pubkey }, keys made for the test
  *
@@ -53,9 +64,9 @@ function signChallenge(person, challenge) {
   return JSON.parse(JSON.stringify(nostr().finalizeEvent(template, person.sk)));
 }
 
-async function startBuiltApp({ conf = [], env: more = {} } = {}) {
+async function startBuiltApp({ readAccess, conf = [], env: more = {}, data: given } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'built-app-'));
-  const data = path.join(dir, 'data');
+  const data = given || path.join(dir, 'data');
   fs.mkdirSync(path.join(data, 'generated'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'logs'));
   const confFile = path.join(dir, 'brainstorm.conf');
@@ -68,7 +79,8 @@ async function startBuiltApp({ conf = [], env: more = {} } = {}) {
     TA_PUBKEY: '22'.repeat(32), NEO4J_URI: 'bolt://127.0.0.1:1', NEO4J_PASSWORD: 'none', REDIS_HOST: '127.0.0.1', REDIS_PORT: '1',
   };
   for (const k of ['USE_HTTPS', 'TASK_QUEUE_ENABLED', 'SESSION_SECRET', 'TAPESTRY_LOCAL_TRUST', 'CONTROL_PANEL_HOST', 'DOMAIN_NAME',
-    'BRAINSTORM_OWNER_PUBKEY', 'BRAINSTORM_ADMIN_PUBKEYS']) delete env[k];
+    'BRAINSTORM_OWNER_PUBKEY', 'BRAINSTORM_ADMIN_PUBKEYS', 'BRAINSTORM_READ_ACCESS', 'BRAINSTORM_READ_ACCESS_LEFT_PUBLIC']) delete env[k];
+  if (readAccess !== undefined) env.BRAINSTORM_READ_ACCESS = readAccess;
   Object.assign(env, more);
 
   const child = fork(__filename, [], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], execArgv: [] });
@@ -126,9 +138,24 @@ async function startBuiltApp({ conf = [], env: more = {} } = {}) {
   return {
     ask,
     signIn,
+    url: `http://127.0.0.1:${port}`,
     log: () => log,
     clearLog: () => { log = ''; },
+    logged: async (pattern, ms = 5000) => {
+      const until = Date.now() + ms;
+      while (!pattern.test(log) && Date.now() < until) await new Promise((resolve) => { setTimeout(resolve, 20); });
+      return log;
+    },
     failNextSave: (text) => { const done = reply(); child.send({ failNextSave: text }); return done; },
+    failNextRead: (text) => { const done = reply(); child.send({ failNextRead: text }); return done; },
+    viaInstaller: async (method, p, body) => {
+      const done = reply();
+      child.send({ viaInstaller: { method, p, body } });
+      const { answer, error } = await done;
+      if (error) throw new Error(error);
+      return answer;
+    },
+    sessionReads: async () => { const done = reply(); child.send({}); return (await done).reads; },
     stop: async () => {
       if (child.exitCode === null && child.signalCode === null) {
         const ended = new Promise((resolve) => child.once('exit', resolve));
@@ -141,6 +168,17 @@ async function startBuiltApp({ conf = [], env: more = {} } = {}) {
 }
 
 // ── The child's side ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The real bridge an install calls the app through. The module doesn't export it, so its own text is loaded with one more export. */
+function installerBridge(app) {
+  const Module = require('module');
+  const file = path.join(ROOT, 'src/firmware/install.js');
+  const loaded = new Module(file, module);
+  loaded.filename = file;
+  loaded.paths = Module._nodeModulePaths(path.dirname(file));
+  loaded._compile(`${fs.readFileSync(file, 'utf8')}${NL}module.exports.createInternalBridge = createInternalBridge;${NL}`, file);
+  return loaded.exports.createInternalBridge(app);
+}
 
 async function serve() {
   const net = require('net');
@@ -168,7 +206,26 @@ async function serve() {
     refusal = null;
     return done(err);
   };
-  process.on('message', (m) => { refusal = m.failNextSave; process.send({ ready: true }); });
+  let readRefusal = null;
+  let reads = 0;
+  const get = store.get.bind(store);
+  store.get = (id, done) => {
+    reads += 1;
+    if (readRefusal === null) return get(id, done);
+    const err = new Error(readRefusal);
+    readRefusal = null;
+    return done(err);
+  };
+  process.on('message', (m) => {
+    if (m.viaInstaller) {
+      const { method, p, body } = m.viaInstaller;
+      installerBridge(app)[method](p, body).then((answer) => process.send({ answer }), (err) => process.send({ error: String((err && err.stack) || err) }));
+      return;
+    }
+    if (m.failNextSave !== undefined) refusal = m.failNextSave;
+    if (m.failNextRead !== undefined) readRefusal = m.failNextRead;
+    process.send({ ready: true, reads });
+  });
   // The suite that started this process has gone.
   process.on('disconnect', () => process.exit(0));
 

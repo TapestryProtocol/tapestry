@@ -32,12 +32,16 @@ On a fresh instance where nobody has used the switch yet, you can instead start 
 Recreate (`docker compose up -d`) and **verify** — read the answer, not the variable:
 
 ```bash
-curl -s localhost:7778/api/publish-policy
+docker exec tapestry curl -s localhost:7778/api/publish-policy
 # switch used  -> {"success":true,"allowExternalPublish":false,"source":"owner"}
 # variable set -> {"success":true,"allowExternalPublish":false,"source":"configuration"}
 ```
 
 With it off, the strfry router's streams and the negentropy syncs run download-only, and the legacy kind-10040 routes send to this instance's own relay only. Full reference: [CONFIGURATION.md → Publish policy](./CONFIGURATION.md#publish-policy-external-publish-guard).
+
+### Host-side tools on a private stack
+
+A fresh stack is private; `BRAINSTORM_READ_ACCESS=public` in `.env` keeps tools that call it from the host working (see [CONFIGURATION.md → Read access](./CONFIGURATION.md#read-access-private-or-public)).
 
 ### When a new dep lands
 

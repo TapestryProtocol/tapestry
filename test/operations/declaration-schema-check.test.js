@@ -115,15 +115,41 @@ test('DS1: shipped catalog loads cleanly and matches reference Ajv on every sche
   assert(Array.isArray(operations) && operations.length > 0, 'expected at least one shipped operation');
 
   const refAjv = new Ajv({ allErrors: true, strict: false });
+  const groups = new Set();
   for (const op of operations) {
+    groups.add(op.group);
     for (const [name, input] of Object.entries(op.inputs || {})) {
-      const want = refCompile(refAjv, input.schema);
-      assert(want === null, `${op.group}/${op.name} input '${name}' failed reference compile: ${want}`);
+      const got = checkMatchesRef(`${op.group}/${op.name} input '${name}'`, input.schema, refAjv, 'input');
+      assert(got === null, `${op.group}/${op.name} input '${name}' failed compile: ${got}`);
     }
     if (op.result && op.result.schema) {
-      const want = refCompile(refAjv, op.result.schema);
-      assert(want === null, `${op.group}/${op.name} result schema failed reference compile: ${want}`);
+      const got = checkMatchesRef(`${op.group}/${op.name} result`, op.result.schema, refAjv, 'result');
+      assert(got === null, `${op.group}/${op.name} result schema failed compile: ${got}`);
     }
+  }
+
+  // A declaration whose second input is broken (first valid, second broken) must still be refused with the exact reference text.
+  const secondBroken = { type: 'bogus' };
+  const secondRef = refCompile(new Ajv({ allErrors: true, strict: false }), secondBroken);
+  const secondProblems = validateDeclaration(
+    makeDecl({ inputs: { first: { schema: { type: 'string' } }, second: { schema: secondBroken } } }),
+    { group: 'graph', name: 'schema-probe' },
+  );
+  const secondPrefix = "its input 'second' has a schema that doesn't compile: ";
+  assert(secondProblems.length === 1 && secondProblems[0] === secondPrefix + secondRef,
+    `second input broken: expected ${show([secondPrefix + secondRef])}, got ${show(secondProblems)}`);
+
+  // Every shipped group must have its declaration schemas checked (skipping a group must be caught).
+  for (const group of groups) {
+    const bad = { type: 'bogus' };
+    const want = refCompile(new Ajv({ allErrors: true, strict: false }), bad);
+    const groupProblems = validateDeclaration(
+      { ...makeDecl({ inputs: { val: { schema: bad } } }), group },
+      { group, name: 'schema-probe' },
+    );
+    const prefix = "its input 'val' has a schema that doesn't compile: ";
+    assert(groupProblems.length === 1 && groupProblems[0] === prefix + want,
+      `group '${group}' broken input: expected ${show([prefix + want])}, got ${show(groupProblems)}`);
   }
 
   // Non-strict schema (unknown keyword and properties without type) must remain accepted as with strict: false.
@@ -145,7 +171,7 @@ test('DS2: broken schemas produce the exact same refusal text as reference Ajv (
         `multiple faults must report all errors (allErrors: true); got ${show(got)}`);
     }
     if (label === 'unknown type') {
-      assert(got.includes('schema is invalid:'), `expected full Ajv message (messages enabled); got ${show(got)}`);
+      assert(got.includes('must be equal to one of the allowed values'), `expected full Ajv message (messages enabled); got ${show(got)}`);
     }
   }
 });

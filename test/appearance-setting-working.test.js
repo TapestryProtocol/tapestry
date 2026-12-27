@@ -37,7 +37,7 @@ const BASE = '34bd3957b66ebe43d47365e6283dc7410dfde2f8';
 const NL = String.fromCharCode(10);
 
 // Re-aimed by appearance-setting #4: /information-for-agents (a DevPage) joins beside /developers (ADR 0004 sub-decision 4).
-const WORKING_PREFIXES = ['/tags', '/tag', '/pins', '/pin', '/assistant', '/setup', '/developers', '/information-for-agents'];
+const WORKING_PREFIXES = ['/tags', '/tag', '/pins', '/pin', '/assistant', '/setup', '/developers', '/information-for-agents', '/sign-in'];
 const WORKING_FILES = ['pages/Tags.jsx', 'pages/Tag.jsx', 'pages/Pins.jsx', 'components/PinRedirect.jsx',
   'pages/assistant/ActionPage.jsx', 'pages/assistant/AssistantTreasureMap.jsx', 'pages/assistant/DutyMenu.jsx',
   'pages/assistant/EditProfile.jsx', 'pages/assistant/IdentificationTags.jsx', 'pages/assistant/Index.jsx',

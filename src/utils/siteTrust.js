@@ -150,10 +150,14 @@ function buildSecurityTxt(opts = {}) {
  * is untouched — production's robots.txt stays byte-identical (ADR
  * llms-txt/0001, "behavior unchanged").
  *
- * @param {{allowIndexing?: boolean}} [opts]
+ * A private brain (`closed`) keeps every crawler out of everything, whatever the
+ * indexing setting says (ADR security-auth-exposure/0012).
+ *
+ * @param {{allowIndexing?: boolean, closed?: boolean}} [opts]
  * @returns {string}
  */
 function buildRobotsTxt(opts = {}) {
+  if (opts && opts.closed) return 'User-agent: *\nDisallow: /\n';
   const allowIndexing = Boolean(opts && opts.allowIndexing);
   return allowIndexing
     ? 'User-agent: *\nAllow: /\n'
