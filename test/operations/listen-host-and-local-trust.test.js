@@ -274,18 +274,28 @@ test('LT2: one loaded auth.js, one request: stamped unset, 401 after the setting
   });
 });
 
-test('LT3: auth.js holds one call of localTrustOn(), inside authMiddleware\'s step 2, and reads TAPESTRY_LOCAL_TRUST nowhere itself', () => {
+test('LT3: auth.js holds one call of localTrustOn(), inside authMiddleware\'s step 2, and reads TAPESTRY_LOCAL_TRUST nowhere itself', async () => {
   const src = read(AUTH);
-  const calls = src.match(/localTrustOn\(\)/g) || [];
-  assert(calls.length === 1, `one call of localTrustOn(); got ${calls.length}`);
+  // The rule itself is isDirectLocal(req) in instance-access.js, which asks localTrustOn(); auth.js asks that
+  // function, once.
+  const calls = src.match(/isDirectLocal\(req\)/g) || [];
+  assert(calls.length === 1, `one call of isDirectLocal(req); got ${calls.length}`);
   const start = src.indexOf('async function authMiddleware(');
   const end = src.indexOf('\nfunction handleAuthVerifyUser(');
   assert(start >= 0 && end > start, 'authMiddleware is where it was');
-  const at = src.indexOf('localTrustOn()');
+  const at = src.indexOf('isDirectLocal(req)');
   assert(at > start && at < end, 'the call is inside authMiddleware');
-  assert(src.includes('const isDirectLocal = isLoopbackPeer && !viaProxy && localTrustOn();'), 'step 2 reads: isLoopbackPeer && !viaProxy && localTrustOn()');
-  assert(!src.includes(TRUST), 'auth.js names TAPESTRY_LOCAL_TRUST nowhere');
+  const rule = read(path.join(ROOT, 'src/lib/instance-access.js'));
+  assert(rule.split('return isLoopbackPeer && !viaProxy && localTrustOn();').length === 2, 'isDirectLocal answers, once: isLoopbackPeer && !viaProxy && localTrustOn()');
+  assert(!src.includes(TRUST) && !src.includes('localTrustOn'), 'auth.js names TAPESTRY_LOCAL_TRUST nowhere, nor asks for it');
+  assert(!/x-forwarded-for|x-real-ip/i.test(src), 'auth.js names no forwarding header');
   assert(/require\(\s*['"]\.\.\/lib\/instance-access['"]\s*\)/.test(src), 'auth.js asks src/lib/instance-access.js');
+  await withEnv({ [TRUST]: undefined }, () => {
+    const { isDirectLocal } = access();
+    const peer = { ip: '127.0.0.1' };
+    const unreadable = { ...peer, get headers() { throw new Error('unreadable'); } };
+    assert(isDirectLocal({ ...peer, headers: {} }) === true && isDirectLocal(unreadable) === false && isDirectLocal(null) === false, 'a request it cannot read is not local');
+  });
 });
 
 // ── AC3: with the setting unset, or any value but `off`, every decision is today's ─────────────────────────────────────
@@ -530,17 +540,14 @@ test('LB1: problems() is [] unset, empty, `on` and `off`; any other value is one
   await withEnv({ [TRUST]: 'false' }, () => assert(problems()[0] === 'TAPESTRY_LOCAL_TRUST must be "on" or "off" (unset means on). The server did not start.', `the line of ADR Decision 4; got ${show(problems()[0])}`));
 });
 
-// The check at start, whole (ADR 0070 Decision 4): on stderr, exit 1, and the app made only after it.
+// The check at start, whole (ADR 0070 Decision 4), as it stands in start(): on stderr, exit 1, and the app made only
+// after it.
 const START_CHECK = [
-  'const accessProblems = problems();',
-  'if (accessProblems.length) {',
-  '  for (const line of accessProblems) console.error(line);',
-  '  process.exit(1);',
-  '}',
-  '',
-  '// Create Express app',
-  'const app = express();',
-  'const port = process.env.CONTROL_PANEL_PORT || 7778;',
+  '  const accessProblems = problems();',
+  '  if (accessProblems.length) {',
+  '    for (const line of accessProblems) console.error(line);',
+  '    process.exit(1);',
+  '  }',
 ].join(NL);
 
 test('LB2: bin/control-panel.js asks problems() and exits 1 after its configuration is loaded, where it reads the port, before either listen', () => {
@@ -549,8 +556,12 @@ test('LB2: bin/control-panel.js asks problems() and exits 1 after its configurat
   const at = src.indexOf(START_CHECK);
   const listens = [src.indexOf('httpsServer.listen('), src.indexOf('httpServer.listen(')];
   assert(config >= 0, "require('../lib/config') is still there");
-  assert(at >= 0, `the check reads, whole, right above the app and the port:${NL}${START_CHECK}`);
+  assert(at >= 0, `the check reads, whole:${NL}${START_CHECK}`);
   assert(at > config, 'problems() is asked after the configuration is loaded');
+  const build = src.indexOf('buildApp(');
+  assert(build > at, 'the check comes before buildApp(');
+  const port = src.indexOf(`${NL}  const port = process.env.CONTROL_PANEL_PORT || 7778;${NL}`);
+  assert(port > at && port < build, 'the port is CONTROL_PANEL_PORT, else 7778, read after the check and before buildApp(');
   assert(listens.every((l) => l > at), 'the check comes before either .listen(');
   assert((src.match(/problems\(\)/g) || []).length === 1, 'asked once');
   assert((src.match(/accessProblems/g) || []).length === 3, 'accessProblems is read nowhere else');
@@ -708,9 +719,10 @@ function readersTheAdrNames() {
   return [...out].sort();
 }
 
-// The files under src/ that name the peer's address or a forwarding header in code: the central check, the firmware
-// bridge's request (which sets them) and isLoopbackRequest, which ADR 0070 Decision 5 names. A new one fails LD2.
-const PEER_READERS = ['src/api/trustedList/index.js', 'src/firmware/install.js', 'src/middleware/auth.js'];
+// The files under src/ that name the peer's address or a forwarding header in code: isDirectLocal, which the central
+// check asks, the firmware bridge's request (which sets them) and isLoopbackRequest, which ADR 0070 Decision 5 names.
+// A new one fails LD2.
+const PEER_READERS = ['src/api/trustedList/index.js', 'src/firmware/install.js', 'src/lib/instance-access.js'];
 
 // remoteAddress, req.ip or req.ips, or a forwarding header read by name (`h['x-forwarded-for']`, `req.get('x-real-ip')`).
 const PEER_READS = /remoteAddress|\breq\.ips?\b|\[\s*['"`]x-(?:forwarded-for|real-ip)['"`]\s*\]|\.(?:get|header)\(\s*['"`]x-(?:forwarded-for|real-ip)/i;

@@ -130,6 +130,7 @@ const EXPECTED_SCHEMA = path.join(REPO_ROOT, 'src/api/status/queries/expectedNeo
 const DASHBOARD = path.join(REPO_ROOT, 'ui/src/pages/Dashboard.jsx');
 const SETUP_SCRIPT = path.join(REPO_ROOT, 'setup/neo4jConstraintsAndIndexes.sh');
 const CONTROL_PANEL = path.join(REPO_ROOT, 'bin/control-panel.js');
+const APP_BUILDER = path.join(REPO_ROOT, 'src/app.js');
 const API_INDEX = path.join(REPO_ROOT, 'src/api/index.js');
 const AUTH_MW = path.join(REPO_ROOT, 'src/middleware/auth.js');
 
@@ -849,14 +850,15 @@ test('SWR9: the setup script\'s last statement is CREATE CONSTRAINT tags_address
 
 test('SWR10: bin/control-panel.js starts the boot hook — ensureTagsConstraintOnBoot from src/pipeline/tagging-edges/graph — after await api.register(app), without awaiting it', () => {
   const src = codeOnly(safeRead(CONTROL_PANEL));
-  const reg = src.search(/await\s+api\.register\s*\(\s*app\s*\)/);
-  assert(reg >= 0, 'bin/control-panel.js must still await api.register(app)');
+  assert(/await\s+api\.register\s*\(\s*app\s*\)/.test(codeOnly(safeRead(APP_BUILDER))), 'src/app.js, which builds the app, must await api.register(app)');
+  const reg = src.search(/await\s+buildApp\s*\(/);
+  assert(reg >= 0, 'bin/control-panel.js must await buildApp(…), which registers the routes');
   assert(/require\(\s*['"](?:\.\.\/)+src\/pipeline\/tagging-edges\/graph(?:\.js)?['"]\s*\)/.test(src),
     'bin/control-panel.js must require ../src/pipeline/tagging-edges/graph');
   const calls = [...src.matchAll(/\bensureTagsConstraintOnBoot\s*\(/g)];
   assert(calls.length > 0, 'bin/control-panel.js must call ensureTagsConstraintOnBoot(…) (ADR 0002 D12-A)');
   for (const c of calls) {
-    assert(c.index > reg, 'the ensureTagsConstraintOnBoot call must come after await api.register(app)');
+    assert(c.index > reg, 'the ensureTagsConstraintOnBoot call must come after await buildApp(…)');
     const start = Math.max(src.lastIndexOf(';', c.index), src.lastIndexOf('{', c.index), src.lastIndexOf('}', c.index));
     const lead = src.slice(start + 1, c.index);
     assert(!/\bawait\b/.test(lead) && !/\breturn\b/.test(lead),

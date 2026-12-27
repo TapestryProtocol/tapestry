@@ -28,6 +28,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const AUTH = path.join(ROOT, 'src/middleware/auth.js');
+const ACCESS = path.join(ROOT, 'src/lib/instance-access.js');
 const QUERYPOST = path.join(ROOT, 'src/api/neo4j/queryPost.js');
 const INSTALL = path.join(ROOT, 'src/firmware/install.js');
 
@@ -229,7 +230,9 @@ t('S: trust proxy is NOT enabled anywhere in src/ (guards the rejected spoofable
 
 t('S: auth middleware treats a forwarding header as proof of proxying and stamps req.localTrusted', async () => {
   const src = readSafe(AUTH) || '';
-  assert(/x-forwarded-for/i.test(src), 'auth.js does not consult x-forwarded-for — the honest-local heuristic is missing.');
+  // The rule is isDirectLocal(req) in src/lib/instance-access.js, which the middleware asks.
+  assert(/x-forwarded-for/i.test(readSafe(ACCESS) || ''), 'instance-access.js does not consult x-forwarded-for — the honest-local heuristic is missing.');
+  assert(/\bisDirectLocal\(req\)/.test(src), 'auth.js does not ask isDirectLocal(req) — the honest-local heuristic is missing from the middleware.');
   assert(/req\.localTrusted\s*=/.test(src), 'auth.js does not stamp req.localTrusted on the trusted-local path.');
 });
 
