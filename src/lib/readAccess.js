@@ -30,7 +30,7 @@
  * or BRAINSTORM_READ_ACCESS_LEFT_PUBLIC does. It is true only while the mode in force is `public`.
  *
  * The owner's `private` is kept in two files, the settings and the record, so a settings file that is lost or replaced
- * doesn't open the brain.
+ * doesn't open the brain. The record itself only moves from public to private.
  *
  * Nothing here starts a process.
  */
@@ -243,18 +243,41 @@ function writeFirstStart(record) {
   }
 }
 
-/** Decide and write the record, unless there is one. Returns what the start's log line adds about it: '' for nothing. */
+/** Whether the environment or the conf holds a value that closes the brain. A conf that can't be read holds none. */
+function isClosedByConfiguration() {
+  try {
+    const configured = configuredValue();
+    return configured !== null && modeOf(configured.value) === PRIVATE;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The record this start has to write, or null. One that is there stays as it is, with one exception: when it says public
+ * and the environment or the conf closes the brain, it becomes private, so dropping that value later opens nothing.
+ */
+function recordToWrite() {
+  if (isThere(dataPath(FIRST_START_FILE))) {
+    const record = firstStartRecord();
+    const closes = modeOf(record.mode) === PUBLIC && isClosedByConfiguration();
+    return closes ? { ...record, mode: PRIVATE, leftPublicByUpgrade: false } : null;
+  }
+  const data = holdsData();
+  const isSet = ownerChoice() !== null || configuredValue() !== null;
+  const keepPublic = data && !isSet;
+  return { mode: keepPublic ? PUBLIC : PRIVATE, leftPublicByUpgrade: keepPublic, decidedAt: new Date().toISOString() };
+}
+
+/** Decide and write the record, when there is one to write. Returns what the start's log line adds: '' for nothing. */
 function decideFirstStart() {
   let record;
   try {
-    if (isThere(dataPath(FIRST_START_FILE))) return '';
-    const data = holdsData();
-    const isSet = ownerChoice() !== null || configuredValue() !== null;
-    const keepPublic = data && !isSet;
-    record = { mode: keepPublic ? PUBLIC : PRIVATE, leftPublicByUpgrade: keepPublic, decidedAt: new Date().toISOString() };
+    record = recordToWrite();
   } catch (err) {
     return ` Nothing was recorded, because this start can't tell whether the install holds data (${err.code || err.name}); the next start decides.`;
   }
+  if (record === null) return '';
   try {
     writeFirstStart(record);
     return '';
@@ -265,7 +288,7 @@ function decideFirstStart() {
 
 /**
  * At the first start with this setting, record whether the install already held data: `public` with the mark when it did
- * and nothing is set, else `private`. Later starts leave the record alone. Logs one line. Never throws.
+ * and nothing is set, else `private`. A later start can only close it. Logs one line. Never throws.
  */
 function recordFirstStart() {
   const note = decideFirstStart();

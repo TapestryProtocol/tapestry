@@ -242,7 +242,8 @@ test('a later start changes nothing, also after data has been added', async () =
     await install((at) => {
       at.put(at.record, before);
       for (const [, make] of EVIDENCE.filter(([, , env]) => !env)) make(at);
-      for (const env of [{}, { [SETTING]: 'public' }, { [SETTING]: 'private' }]) {
+      // A value that closes the brain also closes a record that says public: the next test.
+      for (const env of [{}, { [SETTING]: 'public' }, ...(before.includes('"public"') ? [] : [{ [SETTING]: 'private' }])]) {
         at.start(env);
         assert(fs.readFileSync(at.record, 'utf8') === before, `the record ${show(before)} is left alone; got ${show(fs.readFileSync(at.record, 'utf8'))}`);
       }
@@ -254,6 +255,36 @@ test('a later start changes nothing, also after data has been added', async () =
     at.put(at.settings, '{}');
     is(at.start()[1], 'private', 'first-start', 'a new install that has been used, at its second start');
   });
+});
+
+test('an install closed by its environment stays closed when that value is dropped later', async () => {
+  for (const [what, close, env] of [
+    ['the environment', () => {}, { [SETTING]: 'private' }],
+    ['the conf', (at) => at.put(at.conf, confLine('private')), {}],
+  ]) {
+    await install((at) => {
+      at.put(at.record, record('public', true));
+      is(at.start()[1], 'public', 'first-start', `control, ${what}: public before`);
+      close(at);
+      const [lines, now] = at.start(env);
+      assert(now.mode === 'private' && lines.length === 1, `${what}: closed, one line; got ${show([lines, now])}`);
+      assert(recordedAs(at, 'private', false, what).decidedAt === '2027-01-02T03:04:05.000Z', 'the record keeps its date');
+      fs.rmSync(at.conf, { force: true });
+      is(at.start()[1], 'private', 'first-start', `${what} no longer says it`);
+      at.start({ [SETTING]: 'public' });
+      is(at.read(), 'private', 'first-start', 'and a value that opens the brain leaves the record closed');
+    });
+  }
+  // A file that can't be read closes the brain only for as long as it can't be read.
+  for (const file of ['settings', 'conf']) {
+    await install((at) => {
+      at.put(at.record, record('public', true));
+      fs.mkdirSync(at[file]);
+      is(at.start()[1], 'private', file === 'conf' ? 'conf' : 'unreadable', `${file} that can't be read`);
+      fs.rmdirSync(at[file]);
+      is(at.start()[1], 'public', 'first-start', `${file} mended`);
+    });
+  }
 });
 
 test('a private brain that loses its setting stays private', async () => {
