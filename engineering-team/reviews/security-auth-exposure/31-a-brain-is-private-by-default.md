@@ -181,9 +181,35 @@ passed.
 - `llms-txt`, `information-for-agents` and the live part of `site-trust-signals`, which ask a running instance.
 - The full gate, by the reviewer.
 
+## Checked after the review, by the author's side
+
+The branch, with `staging` merged in, was built into the container image and started from the launcher's template on a
+developer's machine, one instance at a time. Requests went through the container's own web server.
+
+A fresh instance started private, and its start line said so. A visitor's API request got `401` with the code
+`sign-in-required`, and a page request was sent to `/sign-in` with the address to return to. The sign-in page and what it
+loads were served. An account that is neither the owner's nor an admin's signed in and got the same answer as a visitor.
+The owner signed in and read. The owner saved `public` and a visitor could read; the owner saved `private` and the
+visitor was refused again. A visitor's own save was refused. A caller inside the container read and wrote without a
+session. After a restart the instance was still private, by the owner's choice.
+
+A second instance ran on `staging`'s image until it held data, and the image was then replaced on the same volumes. It
+stayed public, its start line said so, and the owner's read of the setting said that the upgrade had left it public. The
+owner saved `private`. A visitor was refused from the next request on, and still after a restart.
+
+The reviewer did not see these runs. A real browser and a host's outer web server were not part of them. Neither were
+the relay path and the database pages, which that web server answers for.
+
+CI's first run on the pull request failed one test: the gate's test of a failing session store read the app's log
+before the pipe had delivered the line. Two commits mend it, `f3d360a14` and `dd0234747`, and with it three more tests
+that depended on a fast runner. They change test files only. A second reviewer who wrote none of them read both the
+diagnosis and the first commit and passed them. The second commit answers that reviewer's points and was not read
+again. The reviewer also named two older weaknesses of the same kind, in a test merged with story 30 and in
+`mcp-server`, and they are left for a change of their own.
+
 ## In the same commit
 
 - [x] The story's `**Status:**` is `Done`, and its line in the epic says so.
 - [x] The book's acceptance frame is marked as confirmed by the owner. The book stays Open.
-- [ ] A run in a container: not yet. This record gains a section when it has been done.
+- [x] A run in a container: done after the review. The section above has it.
 - [x] Firmware reinstall: not needed. No concept definition changed.
