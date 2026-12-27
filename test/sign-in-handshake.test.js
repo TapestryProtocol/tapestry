@@ -3,8 +3,8 @@
  * The sign-in handshake answers every key alike until a signature is checked (story security-auth-exposure #30, ADR
  * security-auth-exposure/0011 Decision 1).
  *
- * Stack-free. Two instances of the real app (test/helpers/builtApp.js), each in a child process: one with an owner and
- * an admin, one with no owner set. Every key is made for the test, and every sign-in is a real one.
+ * Stack-free. Three instances of the real app (test/helpers/builtApp.js), each in a child process: one with an owner and
+ * an admin, one with no owner set, and one that keeps its session cookie to HTTPS. Every key is made for the test, and every sign-in is a real one.
  */
 
 const fs = require('fs');
@@ -28,6 +28,7 @@ const ADMIN = makePerson();
 const STRANGER = makePerson();
 let owned = null;
 let unowned = null;
+let overHttps = null;
 
 const post = (app, p, body, cookie) => app.ask({ method: 'POST', path: p, body, cookie });
 const statusOf = async (app, cookie) => (await app.ask({ path: '/api/auth/status', cookie })).json;
@@ -289,6 +290,18 @@ test('a sign-in page says nothing of whose key it is before the signature, and r
   }
 });
 
+test('a sign-in page shows the server\'s sentence when a step is refused for want of HTTPS', async () => {
+  const SENTENCE = 'This instance keeps its session only over HTTPS.';
+  // Neither step over HTTPS, then the first one alone.
+  const arriving = (secure) => ({ ask: (o) => overHttps.ask({ ...o, headers: secure(o.path) ? { 'X-Forwarded-Proto': 'https' } : {} }) });
+  for (const [page, first] of [['sign-in-owner.html', 'Unauthorized: '], ['sign-in.html', 'Authentication failed: ']]) {
+    const refused = await pressSignIn(page, arriving(() => false), OWNER);
+    assert(!refused.asked && refused.before[refused.before.length - 1] === `${first}${SENTENCE}`, `${page}, the first step; got ${show(refused.before)}`);
+    const later = await pressSignIn(page, arriving((p) => CHECKS.includes(p)), OWNER);
+    assert(later.asked && later.after[later.after.length - 1] === `Authentication failed: ${SENTENCE}`, `${page}, the signed step; got ${show(later.after)}`);
+  }
+});
+
 test('the API description says what the handshake answers', async () => {
   const doc = require('js-yaml').load(fs.readFileSync(path.join(ROOT, 'src/api/openapi.yaml'), 'utf8'));
   const deref = (s) => (s && s.$ref ? s.$ref.slice(2).split('/').reduce((o, k) => o && o[k], doc) : s);
@@ -331,6 +344,7 @@ async function run() {
   try {
     // What any visitor is answered on a public brain; test/read-access-gate.test.js holds a private one's answers.
     owned = await startBuiltApp({ readAccess: 'public', conf: [`export BRAINSTORM_OWNER_PUBKEY="${OWNER.pubkey}"`, `export BRAINSTORM_ADMIN_PUBKEYS="${ADMIN.pubkey}"`] });
+    overHttps = await startBuiltApp({ readAccess: 'public', conf: [`export BRAINSTORM_OWNER_PUBKEY="${OWNER.pubkey}"`], env: { TAPESTRY_SECURE_COOKIE: 'on' } });
     unowned = await startBuiltApp({ readAccess: 'public', conf: ['export BRAINSTORM_OWNER_PUBKEY=""', 'export BRAINSTORM_ADMIN_PUBKEYS=""'] });
     for (const [name, fn] of tests) {
       try { await fn(); console.log(`  PASS  ${name}`); pass++; } catch (err) {
@@ -340,7 +354,7 @@ async function run() {
       }
     }
   } finally {
-    for (const app of [owned, unowned]) if (app) await app.stop();
+    for (const app of [owned, unowned, overHttps]) if (app) await app.stop();
   }
   console.log(`${NL}sign-in handshake: ${pass} passed, ${fail} failed`);
   return { pass, fail, failures: failed, skipped: 0 };
