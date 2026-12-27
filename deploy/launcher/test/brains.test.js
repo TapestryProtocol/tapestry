@@ -14,7 +14,7 @@ const T0 = Date.parse('2026-11-04T12:00:00Z');
 const BUILD1 = '0b87cc21e9a1f2b3c4d5e6f708192a3b4c5d6e7f';
 const BUILD2 = 'e1f2ed9bf0a1b2c3d4e5f60718293a4b5c6d7e8f';
 
-function setup({ config = {}, failing = {}, disk = 100, log = () => {}, readPublish } = {}) {
+function setup({ config = {}, failing = {}, disk = 100, log = () => {}, readPublish, readAccessAnswer = () => ({ ok: false, reason: 'no answer' }) } = {}) {
   const calls = [];
   const args = [];
   const saved = {};
@@ -48,6 +48,10 @@ function setup({ config = {}, failing = {}, disk = 100, log = () => {}, readPubl
     imageBuild: async () => images.local.build,
     readLog: () => 'the log', readPassword: () => 'the password',
     readPublishLocalOnly: (slug) => (readPublish ? readPublish(slug) : (saved[slug] ?? null)),
+    readReadAccess: async (slug) => {
+      calls.push(`readReadAccess ${slug}`);
+      return readAccessAnswer(slug);
+    },
   };
   const regFile = path.join(tempDir(), 'registry.json');
   const registry = createRegistry({ file: regFile });
@@ -161,7 +165,7 @@ test('retry on a brain that never ran deletes what is there and creates it again
   const r = await ctx.brains.create(A, 'avi');
   assert.equal(r.status, 'creating');
   await ctx.idle();
-  assert.deepEqual(ctx.calls, ['create avi', 'purge avi', 'create avi']);
+  assert.deepEqual(ctx.calls, ['create avi', 'readReadAccess avi', 'purge avi', 'create avi']);
   assert.equal(ctx.registry.find('avi').status, 'running');
   assert.equal(ctx.registry.find('avi').lastError, null);
 });
@@ -203,7 +207,7 @@ test('destroy keeps the volumes for the grace period', async () => {
   assert.equal(rec.status, 'stopped');
   assert.equal(Date.parse(rec.reapAfter), T0 + 7 * DAY);
   assert.equal(Date.parse(rec.destroyedAt), T0);
-  assert.deepEqual(ctx.calls, ['create avi', 'destroy avi']);
+  assert.deepEqual(ctx.calls, ['create avi', 'readReadAccess avi', 'destroy avi']);
 });
 
 test('only the owner can destroy', async () => {
@@ -385,7 +389,7 @@ test('roll pulls once, then updates each running brain in turn', async () => {
   const lines = [];
   const r = await ctx.brains.roll('sha-abc', (l) => lines.push(l));
   assert.equal(r.ok, true);
-  assert.deepEqual(ctx.calls, ['pullImages sha-abc', 'restore one', 'restore two']);
+  assert.deepEqual(ctx.calls, ['pullImages sha-abc', 'readReadAccess one', 'restore one', 'readReadAccess two', 'restore two']);
   assert.equal(ctx.registry.find('one').imageTag, 'sha-abc');
   assert.equal(ctx.registry.find('off').status, 'stopped');
   assert.ok(lines.length >= 2);
@@ -401,7 +405,7 @@ test('a roll stops on the first brain that does not come back, and leaves the re
   const r = await ctx.brains.roll('sha-abc');
   assert.equal(r.ok, false);
   assert.equal(r.failed, 'two');
-  assert.deepEqual(ctx.calls, ['pullImages sha-abc', 'restore one', 'restore two']);
+  assert.deepEqual(ctx.calls, ['pullImages sha-abc', 'readReadAccess one', 'restore one', 'readReadAccess two', 'restore two']);
   assert.equal(ctx.registry.find('two').status, 'failed');
   assert.match(ctx.registry.find('two').lastError, /restore went wrong/);
   assert.equal(ctx.registry.find('three').status, 'running');
@@ -420,7 +424,7 @@ test('a roll whose pull fails touches no brain', async () => {
 });
 
 test('a night with no new image restarts nothing, and the roll says so', async () => {
-  const ctx = setup();
+  const ctx = setup({ readAccessAnswer: () => ({ ok: true, mode: 'private', source: 'default' }) });
   await launched(ctx, A, 'one');
   await launched(ctx, B, 'two');
   const before = { ...ctx.containers };
@@ -435,7 +439,7 @@ test('a night with no new image restarts nothing, and the roll says so', async (
 });
 
 test('a roll restarts only the brains on an older image, and says which it left alone', async () => {
-  const ctx = setup();
+  const ctx = setup({ readAccessAnswer: () => ({ ok: true, mode: 'private', source: 'default' }) });
   await launched(ctx, A, 'one');
   await launched(ctx, B, 'two');
   ctx.publish('img-2', BUILD2);
@@ -654,7 +658,7 @@ test('#3: retry of a brain that never ran keeps its first choice from its record
   ctx.fail.create = false;
   await ctx.brains.create(A, 'avi');
   await ctx.idle();
-  assert.deepEqual(ctx.calls, ['create avi', 'purge avi', 'create avi']);
+  assert.deepEqual(ctx.calls, ['create avi', 'readReadAccess avi', 'purge avi', 'create avi']);
   assert.equal(createdWith(ctx), 'false', 'a retry must render from the record, not from .env');
 });
 
@@ -1157,4 +1161,156 @@ test('upgrade marking date uses UTC even in a timezone behind UTC', () => {
   );
   assert.equal(child.status, 0, child.stderr);
   assert.equal(child.stdout, '2026-12-28');
+});
+
+test('a running brain is asked before an update, a destroy and a purge, from inside its container', async () => {
+  const ctx = setup({ readAccessAnswer: () => ({ ok: true, mode: 'private', source: 'default' }) });
+  await launched(ctx, A, 'one');
+  ctx.calls.length = 0;
+  await ctx.brains.roll('dogfood');
+  let askIdx = ctx.calls.indexOf('readReadAccess one');
+  assert.ok(askIdx > -1 && askIdx < ctx.calls.indexOf('restore one'), ctx.calls.join(', '));
+
+  ctx.calls.length = 0;
+  await ctx.brains.destroy(A, 'one');
+  await ctx.idle();
+  askIdx = ctx.calls.indexOf('readReadAccess one');
+  assert.ok(askIdx > -1 && askIdx < ctx.calls.indexOf('destroy one'), ctx.calls.join(', '));
+
+  // Failed brain that never ran: purge in destroy asks before purge.
+  const ctx2 = setup({ failing: { create: true }, readAccessAnswer: () => ({ ok: true, mode: 'private', source: 'default' }) });
+  await launched(ctx2, A, 'two');
+  ctx2.calls.length = 0;
+  await ctx2.brains.destroy(A, 'two');
+  await ctx2.idle();
+  askIdx = ctx2.calls.indexOf('readReadAccess two');
+  assert.ok(askIdx > -1 && askIdx < ctx2.calls.indexOf('purge two'), ctx2.calls.join(', '));
+
+  // Retry of a failed brain that never ran: purge in runCreate asks before purge.
+  const ctx3 = setup({ failing: { create: true }, readAccessAnswer: () => ({ ok: true, mode: 'private', source: 'default' }) });
+  await launched(ctx3, A, 'three');
+  ctx3.calls.length = 0;
+  await ctx3.brains.create(A, 'three');
+  await ctx3.idle();
+  askIdx = ctx3.calls.indexOf('readReadAccess three');
+  assert.ok(askIdx > -1 && askIdx < ctx3.calls.indexOf('purge three'), ctx3.calls.join(', '));
+});
+
+test('the owner\'s choice, private or public, is recorded, clears both marks, and is written in the same update', async () => {
+  let answer = { ok: true, mode: 'private', source: 'owner' };
+  const logs = [];
+  const ctx = setup({ readAccessAnswer: () => answer, log: (m) => logs.push(m) });
+  ctx.registry.add({
+    slug: 'one', ownerPubkey: A, status: 'running', imageTag: 'dogfood',
+    createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true,
+    choices: { readAccess: 'public', leftPublicByUpgrade: '2026-12-27', closedByUpgrade: null, publishLocalOnly: 'true', firmware: 'v1' },
+  });
+  await ctx.brains.roll('dogfood');
+  let rec = ctx.registry.find('one');
+  assert.equal(rec.choices.readAccess, 'private');
+  assert.equal(rec.choices.leftPublicByUpgrade, null);
+  assert.equal(rec.choices.closedByUpgrade, null);
+  const restoreArg = ctx.args.find(([n, a]) => n === 'restore' && a.slug === 'one')[1];
+  assert.equal(restoreArg.choices.readAccess, 'private');
+  assert.equal(restoreArg.expectedChoices.readAccess, 'public', 'sync must not trigger a false hand-edit report');
+  assert.ok(logs.every((l) => !l.includes('"success"')), 'raw response must never be logged');
+
+  // Opening a closed brain also clears closedByUpgrade and shows open in list/detail.
+  ctx.registry.patch('one', {
+    choices: { readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27', publishLocalOnly: 'true', firmware: 'v1' },
+  });
+  answer = { ok: true, mode: 'public', source: 'owner' };
+  await ctx.brains.roll('dogfood');
+  rec = ctx.registry.find('one');
+  assert.equal(rec.choices.readAccess, 'public');
+  assert.equal(rec.choices.leftPublicByUpgrade, null);
+  assert.equal(rec.choices.closedByUpgrade, null);
+  assert.equal(ctx.brains.list().find((b) => b.slug === 'one').readAccess, 'public');
+
+  // Owner confirming public on a marked public brain also clears the mark.
+  ctx.registry.patch('one', {
+    choices: { readAccess: 'public', leftPublicByUpgrade: '2026-12-27', closedByUpgrade: null, publishLocalOnly: 'true', firmware: 'v1' },
+  });
+  await ctx.brains.roll('dogfood');
+  rec = ctx.registry.find('one');
+  assert.equal(rec.choices.readAccess, 'public');
+  assert.equal(rec.choices.leftPublicByUpgrade, null);
+});
+
+test('an answer from another source, no answer, and an answer that makes no sense leave the record alone', async () => {
+  const otherSources = ['unreadable', 'environment', 'conf', 'first-start', 'default'];
+  for (const source of otherSources) {
+    for (const recMode of ['private', 'public']) {
+      const otherMode = recMode === 'private' ? 'public' : 'private';
+      for (const ansMode of [recMode, otherMode]) {
+        const ctx = setup({ readAccessAnswer: () => ({ ok: true, mode: ansMode, source }) });
+        ctx.registry.add({
+          slug: 'one', ownerPubkey: A, status: 'running', imageTag: 'dogfood',
+          createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true,
+          choices: { readAccess: recMode, leftPublicByUpgrade: recMode === 'public' ? '2026-12-27' : null, closedByUpgrade: recMode === 'private' ? '2026-12-27' : null, publishLocalOnly: 'true', firmware: 'v1' },
+        });
+        const said = [];
+        await ctx.brains.roll('dogfood', (m) => said.push(m));
+        const rec = ctx.registry.find('one');
+        assert.equal(rec.choices.readAccess, recMode, `${source}/${recMode}/${ansMode}`);
+        if (ansMode !== recMode) {
+          assert.ok(said.some((s) => s.includes('one') && /kept|keeping/i.test(s)), `expected diff note: ${said.join(' | ')}`);
+        }
+      }
+    }
+  }
+
+  for (const bad of [
+    { ok: false, reason: 'no answer' },
+    { ok: true, mode: 'Public', source: 'owner' },
+    { ok: true, mode: 'open', source: 'owner' },
+    { ok: true, mode: '', source: 'owner' },
+    { ok: true, mode: 1, source: 'owner' },
+    { ok: true, source: 'owner' },
+    { ok: true, mode: 'public', source: 'mystery' },
+    { ok: true, mode: 'public' },
+  ]) {
+    for (const recMode of ['private', 'public']) {
+      const ctx = setup({ readAccessAnswer: () => bad });
+      ctx.registry.add({
+        slug: 'one', ownerPubkey: A, status: 'running', imageTag: 'dogfood',
+        createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true,
+        choices: { readAccess: recMode, leftPublicByUpgrade: null, closedByUpgrade: null, publishLocalOnly: 'true', firmware: 'v1' },
+      });
+      const r = await ctx.brains.roll('dogfood');
+      assert.equal(r.ok, true);
+      assert.equal(ctx.registry.find('one').choices.readAccess, recMode, `${JSON.stringify(bad)}/${recMode}`);
+    }
+  }
+});
+
+test('a brain its owner closed comes back private after a destroy and a fresh start', async () => {
+  const ctx = setup({ readAccessAnswer: () => ({ ok: true, mode: 'private', source: 'owner' }) });
+  ctx.registry.add({
+    slug: 'one', ownerPubkey: A, status: 'running', imageTag: 'dogfood',
+    createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true,
+    choices: { readAccess: 'public', leftPublicByUpgrade: '2026-12-27', closedByUpgrade: null, publishLocalOnly: 'true', firmware: 'v1' },
+  });
+  await ctx.brains.destroy(A, 'one');
+  await ctx.idle();
+  assert.equal(ctx.registry.find('one').choices.readAccess, 'private');
+  assert.equal(ctx.registry.find('one').choices.leftPublicByUpgrade, null);
+  await ctx.brains.startFresh(A, 'one');
+  await ctx.idle();
+  const createArg = ctx.args.find(([n, a]) => n === 'create' && a.slug === 'one')[1];
+  assert.equal(createArg.choices.readAccess, 'private');
+});
+
+test('a stopped brain that is started fresh isn\'t asked, and uses its record', async () => {
+  const ctx = setup({ readAccessAnswer: () => ({ ok: true, mode: 'public', source: 'owner' }) });
+  ctx.registry.add({
+    slug: 'one', ownerPubkey: A, status: 'stopped', imageTag: 'dogfood',
+    createdAt: 't', destroyedAt: 't', reapAfter: '2099-01-01T00:00:00.000Z', lastError: null, everRunning: true,
+    choices: { readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: null, publishLocalOnly: 'true', firmware: 'v1' },
+  });
+  await ctx.brains.startFresh(A, 'one');
+  await ctx.idle();
+  assert.ok(!ctx.calls.includes('readReadAccess one'), `stopped brain must not be asked: ${ctx.calls.join(', ')}`);
+  const createArg = ctx.args.find(([n, a]) => n === 'create' && a.slug === 'one')[1];
+  assert.equal(createArg.choices.readAccess, 'private');
 });

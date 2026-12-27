@@ -166,6 +166,7 @@ test('the update names the brains closed and the brains left open, also when it 
       readLog: () => '',
       readPassword: () => '',
       readPublishLocalOnly: () => null,
+      readReadAccess: async () => ({ ok: false, reason: 'no answer' }),
     };
     const brains = createBrains({
       registry, backend, queue: createQueue(),
@@ -257,7 +258,13 @@ test('the update names the brains closed and the brains left open, also when it 
   });
   const plain = createBrains({
     registry,
-    backend: { restore: async () => {}, pullImages: async () => {}, containerId: async () => 'c', imageBuild: async () => null },
+    backend: {
+      restore: async () => {},
+      pullImages: async () => {},
+      containerId: async () => 'c',
+      imageBuild: async () => null,
+      readReadAccess: async () => ({ ok: true, mode: 'private', source: 'owner' }),
+    },
     queue: createQueue(),
     getConfig: () => ({ baseDomain: 'tapestry.test', imageTag: 'dogfood', allowlist: [] }),
     freeDiskGb: async () => 100,
@@ -267,6 +274,60 @@ test('the update names the brains closed and the brains left open, also when it 
     const r = await cli(socket, 'roll', 'dogfood');
     assert.equal(r.code, 0, r.out);
     assert.deepEqual(markLinesOf(r.out), []);
+  });
+});
+
+test('no answer stops nothing, and the output names each difference and each silence', async () => {
+  const { createBrains } = require('../lib/brains');
+  const { createRegistry } = require('../lib/registry');
+  const { createQueue } = require('../lib/queue');
+
+  function make(failOn) {
+    const registry = createRegistry({ file: path.join(tempDir(), 'registry.json') });
+    for (const [slug, mode] of [['diff', 'private'], ['silent', 'public'], ['stop', 'private']]) {
+      registry.add({
+        slug, ownerPubkey: 'a'.repeat(64), status: 'running', imageTag: 'dogfood',
+        createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true,
+        choices: { readAccess: mode, leftPublicByUpgrade: null, closedByUpgrade: null, publishLocalOnly: 'true', firmware: 'v1' },
+      });
+    }
+    const backend = {
+      restore: async ({ slug }) => { if (failOn === slug) throw new Error('boom'); },
+      pullImages: async () => {},
+      containerId: async () => 'cid',
+      imageBuild: async () => '0123456789abcdef',
+      readReadAccess: async (slug) => {
+        if (slug === 'diff') return { ok: true, mode: 'public', source: 'default' };
+        if (slug === 'silent') return { ok: false, reason: 'no answer' };
+        return { ok: true, mode: 'private', source: 'owner' };
+      },
+    };
+    return {
+      registry,
+      brains: createBrains({
+        registry, backend, queue: createQueue(),
+        getConfig: () => ({ baseDomain: 'tapestry.test', imageTag: 'dogfood', allowlist: [] }),
+        freeDiskGb: async () => 100,
+        log: () => {},
+      }),
+    };
+  }
+
+  const whole = make(null);
+  await withControl(whole.brains, async (socket) => {
+    const r = await cli(socket, 'roll', 'dogfood');
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /diff.*public.*default.*private/i);
+    assert.match(r.out, /read access unanswered: silent/);
+    assert.equal(whole.registry.find('diff').choices.readAccess, 'private');
+    assert.equal(whole.registry.find('silent').choices.readAccess, 'public');
+  });
+
+  const stopped = make('stop');
+  await withControl(stopped.brains, async (socket) => {
+    const r = await cli(socket, 'roll', 'dogfood');
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /read access unanswered: silent/);
   });
 });
 

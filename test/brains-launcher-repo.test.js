@@ -671,6 +671,12 @@ test('the runbook says what the search service can\'t do on a private brain', ()
     'RUNBOOK.md must note that the optional search service cannot reach a private brain\'s relay');
 });
 
+test('the runbook says when the launcher asks', () => {
+  const runbook = fs.readFileSync(path.join(REPO, 'deploy/RUNBOOK.md'), 'utf8');
+  assert(/before an update|before a destroy|before.*purge/i.test(runbook) && /up to a day/i.test(runbook) && /last answer/i.test(runbook),
+    'RUNBOOK.md must state when the launcher reads read access, the lag, and down-when-purged behavior');
+});
+
 async function run() {
   let pass = 0, fail = 0;
   for (const t of tests) {
