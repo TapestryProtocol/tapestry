@@ -307,6 +307,17 @@ const suites = [
   // security-auth-exposure #30 (ADR 0011): a request from another origin has no session, is no local caller and may send
   // no credentials. Stack-free, as above.
   { file: 'own-origin.test.js' },
+  // security-auth-exposure #31 (ADR 0012): who may read a brain, where the setting is found, and what the first start
+  // records. Stack-free: child processes with a temp folder each, and the real app for the owner's route.
+  { file: 'read-access-policy.test.js' },
+  // What a private brain answers, to whom, and what a public one still answers. Stack-free: the real app over HTTP.
+  { file: 'read-access-gate.test.js' },
+  // The sign-in page of a private brain and the address it returns to. Stack-free: the real page and providers, rendered
+  // in Node with a stand-in server.
+  { file: 'sign-in-return.test.js' },
+  // The owner's notice on a brain that an upgrade left public. Stack-free: the real component and providers, rendered in
+  // Node, over the real app.
+  { file: 'read-access-notice.test.js' },
   // security-auth-exposure #8 — the admin-action sweep: one total route table, default-deny (ADR 0005). The structural
   // half (route-walk coverage, AC-6, resolver agreement) and the behavioural half (AC-1/2/3/4/5/7 + the two owner-only
   // parameter rules) through the real middleware and the conf seam. The named half pins class-A members and the two
@@ -314,6 +325,10 @@ const suites = [
   { file: 'admin-action-sweep.test.js' },
   { file: 'admin-action-sweep-access.test.js' },
   { file: 'admin-action-sweep-named.test.js' },
+  // security-auth-exposure #31 (ADR 0012) — the read-access sweep: every route, static folder and mount, read from the real
+  // app and asked over HTTP as five callers, on a private brain and on a public one. A door that answers a stranger on a
+  // private brain fails it by name, unless the list of what is open names it with a reason. Stack-free: one child process.
+  { file: 'read-access-sweep.test.js' },
   // graph-operations-first-slice #125: the legacy routes that write the concept graph, run code, control services, sign
   // or hold keys are the owner's alone, and an admin's write Cypher is refused (ADR graph-operations-first-slice/0125).
   // Stack-free: the real middleware in front of markers in a child process; queryPost with the driver stubbed.

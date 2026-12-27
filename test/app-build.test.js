@@ -51,6 +51,7 @@ function child(mode) {
       TAPESTRY_SETTINGS_PATH: path.join(data, 'settings.json'), BRAINSTORM_SECURE_STORAGE_ENV: path.join(dir, 'none.env'),
       TA_PUBKEY: '22'.repeat(32), NEO4J_URI: 'bolt://127.0.0.1:1', NEO4J_PASSWORD: 'none', REDIS_HOST: '127.0.0.1', REDIS_PORT: '1',
       APP_BUILD_SECRET: SECRET, APP_BUILD_PATHS: JSON.stringify(PATHS),
+      BRAINSTORM_READ_ACCESS: 'public', // what any visitor is answered; test/read-access-gate.test.js holds a private brain's answers
     };
     for (const k of ['USE_HTTPS', 'TASK_QUEUE_ENABLED', 'SESSION_SECRET', 'TAPESTRY_LOCAL_TRUST', 'CONTROL_PANEL_HOST']) delete env[k];
     const outFile = path.join(dir, 'result.json');

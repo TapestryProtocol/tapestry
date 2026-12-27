@@ -396,6 +396,14 @@ test('S5 docker-compose passes ALLOW_INDEXING through to the container', () => {
     'The compose default for ALLOW_INDEXING must be false (fail closed).');
 });
 
+test('S6 docker-compose passes BRAINSTORM_READ_ACCESS through to the container, and sets no value of its own', () => {
+  const compose = readSafe(path.join(ROOT, 'docker-compose.yml'));
+  const lines = compose.split('\n').filter((l) => /^\s*-\s*BRAINSTORM_READ_ACCESS=/.test(l)).map((l) => l.trim());
+  assert(lines.length === 1 && lines[0] === '- BRAINSTORM_READ_ACCESS=${BRAINSTORM_READ_ACCESS:-}',
+    'docker-compose.yml must forward BRAINSTORM_READ_ACCESS into the container environment, empty when it is unset, so ' +
+    `the app decides (ADR security-auth-exposure/0012); got ${JSON.stringify(lines)}`);
+});
+
 /* ─────────────── H-class: live HTTP ─────────────── */
 
 test('H1 GET /.well-known/security.txt returns 200 as text/plain', async () => {

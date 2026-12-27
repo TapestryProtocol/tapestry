@@ -299,8 +299,9 @@ async function run() {
   const failures = [];
   try {
     const conf = [`export BRAINSTORM_OWNER_PUBKEY="${OWNER.pubkey}"`];
-    named = await startBuiltApp({ conf, env: { DOMAIN_NAME: DOMAIN } });
-    unnamed = await startBuiltApp({ conf, env: { DOMAIN_NAME: 'localhost' } });
+    // What any visitor is answered on a public brain; test/read-access-gate.test.js holds a private one's answers.
+    named = await startBuiltApp({ readAccess: 'public', conf, env: { DOMAIN_NAME: DOMAIN } });
+    unnamed = await startBuiltApp({ readAccess: 'public', conf, env: { DOMAIN_NAME: 'localhost' } });
     for (const app of [named, unnamed]) cookies.set(app, (await app.signIn(OWNER)).cookie);
     for (const [name, fn] of tests) {
       try { await fn(); console.log(`  PASS  ${name}`); pass++; } catch (err) {
