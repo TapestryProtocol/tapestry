@@ -17,26 +17,33 @@ const TEMPLATE = process.env.BRAIN_TEMPLATE || path.join(__dirname, '../template
 const CONTROL_SOCKET = process.env.LAUNCHER_CONTROL_SOCKET || '/run/launcher/control.sock';
 const PORT = Number(process.env.PORT || 9000);
 
-const config = createConfig({ configDir: path.join(LAUNCHER_DIR, 'config') });
-const getConfig = () => config.current();
+let config;
+let brains;
+try {
+  config = createConfig({ configDir: path.join(LAUNCHER_DIR, 'config') });
+  const getConfig = () => config.current();
 
-const brains = createBrains({
-  registry: createRegistry({ file: path.join(LAUNCHER_DIR, 'registry.json') }),
-  backend: createComposeBackend({
-    brainsDir: BRAINS_DIR,
-    caddyContainer: process.env.CADDY_CONTAINER || 'edge-caddy',
-    template: fs.readFileSync(TEMPLATE, 'utf8'),
+  brains = createBrains({
+    registry: createRegistry({ file: path.join(LAUNCHER_DIR, 'registry.json') }),
+    backend: createComposeBackend({
+      brainsDir: BRAINS_DIR,
+      caddyContainer: process.env.CADDY_CONTAINER || 'edge-caddy',
+      template: fs.readFileSync(TEMPLATE, 'utf8'),
+      getConfig,
+    }),
+    queue: createQueue(),
     getConfig,
-  }),
-  queue: createQueue(),
-  getConfig,
-  freeDiskGb: async () => {
-    const s = await fs.promises.statfs(BRAINS_DIR);
-    return (s.bavail * s.bsize) / (1024 ** 3);
-  },
-});
+    freeDiskGb: async () => {
+      const s = await fs.promises.statfs(BRAINS_DIR);
+      return (s.bavail * s.bsize) / (1024 ** 3);
+    },
+  });
 
-brains.adoptOldRecords();
+  brains.adoptOldRecords();
+} catch (err) {
+  console.error(`[launcher] ${err && err.message ? err.message : err}`);
+  process.exit(1);
+}
 
 http.createServer(createHandler({ brains, config, publicDir: path.join(__dirname, 'public') }))
   .listen(PORT, () => console.log(`[launcher] listening on ${PORT}`));

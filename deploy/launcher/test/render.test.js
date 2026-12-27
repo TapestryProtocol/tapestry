@@ -172,3 +172,14 @@ test('a record holding both upgrade dates is refused', () => {
     /both|leftPublicByUpgrade|closedByUpgrade/i,
   );
 });
+
+test('an upgrade date that contradicts readAccess is refused', () => {
+  assert.throws(
+    () => render({ choices: { ...DEFAULT_CHOICES, readAccess: 'private', leftPublicByUpgrade: '2026-12-27', closedByUpgrade: null } }),
+    /leftPublicByUpgrade|private/i,
+  );
+  assert.throws(
+    () => render({ choices: { ...DEFAULT_CHOICES, readAccess: 'public', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27' } }),
+    /closedByUpgrade|public/i,
+  );
+});

@@ -28,6 +28,9 @@ function load(configDir) {
     if (!/^[0-9a-f]{64}$/.test(entry.pubkey)) throw new Error(`allowlist.json: a pubkey must be 64 hex characters, not "${entry.pubkey}"`);
   }
   const overrides = JSON.parse(fs.readFileSync(path.join(configDir, 'launcher.json'), 'utf8'));
+  if (overrides === null || typeof overrides !== 'object' || Array.isArray(overrides)) {
+    throw new Error(`launcher.json must be a JSON object, not ${describeType(overrides)}`);
+  }
   const merged = { ...DEFAULTS, ...overrides, allowlist };
   return { ...merged, baseUrl: merged.baseUrl ?? `https://${merged.baseDomain}` };
 }
@@ -40,8 +43,7 @@ function describeType(value) {
 
 function keepPublicAtUpgradeList(cfg, log = console.log) {
   if (!cfg || !Object.prototype.hasOwnProperty.call(cfg, 'keepPublicAtUpgrade') || cfg.keepPublicAtUpgrade === undefined) {
-    log('[launcher] keepPublicAtUpgrade is not set; no existing brain will be kept open');
-    return [];
+    throw new Error('keepPublicAtUpgrade is not set in launcher.json; set it to the list of brain names to keep open, or [] to keep none');
   }
   const raw = cfg.keepPublicAtUpgrade;
   if (!Array.isArray(raw)) {

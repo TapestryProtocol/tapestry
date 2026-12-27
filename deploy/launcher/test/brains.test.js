@@ -784,6 +784,7 @@ test('update, restore, Start fresh and both retries write what the record holds,
 test('an old record in each status becomes private, dated, with its publish setting', () => {
   const logs = [];
   const ctx = setup({
+    config: { keepPublicAtUpgrade: [] },
     log: (m) => logs.push(m),
     readPublish: (slug) => {
       if (slug === 's-true') return 'true';
@@ -821,7 +822,7 @@ test('an old record in each status becomes private, dated, with its publish sett
 });
 
 test('a second start changes no byte of the registry file', () => {
-  const ctx = setup();
+  const ctx = setup({ config: { keepPublicAtUpgrade: [] } });
   ctx.registry.add({ slug: 'one', ownerPubkey: A, status: 'running', imageTag: 'dogfood', createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true });
   ctx.brains.adoptOldRecords();
   const afterFirst = fs.readFileSync(ctx.regFile, 'utf8');
@@ -830,10 +831,11 @@ test('a second start changes no byte of the registry file', () => {
   assert.equal(fs.readFileSync(ctx.regFile, 'utf8'), afterFirst);
 });
 
-test('a name with no record is logged and changes nothing', () => {
-  // An unknown entry or wrong form in keepPublicAtUpgrade stops adoption before marking any record.
+test('a missing, invalid or unknown keepPublicAtUpgrade stops adoption before marking any record', () => {
+  // An unknown entry (including a destroyed brain) or wrong form stops adoption before marking any record.
   for (const [label, launcherJson, badEntry] of [
     ['unknown name', '{"keepPublicAtUpgrade":["ghost"]}', '"ghost"'],
+    ['destroyed brain', '{"keepPublicAtUpgrade":["gone"]}', '"gone"'],
     ['wrong case', '{"keepPublicAtUpgrade":["ONE"]}', '"ONE"'],
     ['trailing space', '{"keepPublicAtUpgrade":["one "]}', '"one "'],
     ['trailing newline', '{"keepPublicAtUpgrade":["one\\n"]}', '"one\\n"'],
@@ -841,6 +843,7 @@ test('a name with no record is logged and changes nothing', () => {
   ]) {
     const ctx = setup({ config: JSON.parse(launcherJson) });
     ctx.registry.add({ slug: 'one', ownerPubkey: A, status: 'running', imageTag: 'dogfood', createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true });
+    ctx.registry.add({ slug: 'gone', ownerPubkey: A, status: 'destroyed', imageTag: 'dogfood', createdAt: 't', destroyedAt: 't', reapAfter: null, lastError: null, everRunning: true });
     const before = fs.readFileSync(ctx.regFile, 'utf8');
     assert.throws(
       () => ctx.brains.adoptOldRecords(),
@@ -850,26 +853,30 @@ test('a name with no record is logged and changes nothing', () => {
     assert.equal(fs.readFileSync(ctx.regFile, 'utf8'), before, `${label}: no record may be marked`);
   }
 
-  // Valid, empty, misspelled and duplicate list forms:
-  for (const [label, rawJson, expectMode] of [
-    ['exact', '{"keepPublicAtUpgrade":["one"]}', 'public'],
-    ['duplicate entry', '{"keepPublicAtUpgrade":["one","one"]}', 'public'],
-    ['missing key', '{}', 'private'],
-    ['empty list', '{"keepPublicAtUpgrade":[]}', 'private'],
-    ['misspelled key', '{"keepPublic":["one"]}', 'private'],
-    ['duplicate JSON key ending empty', '{"keepPublicAtUpgrade":["one"],"keepPublicAtUpgrade":[]}', 'private'],
+  // Valid, empty and duplicate-key forms:
+  for (const [label, rawJson, expectMode, expectEmptyLog] of [
+    ['exact', '{"keepPublicAtUpgrade":["one"]}', 'public', false],
+    ['duplicate entry', '{"keepPublicAtUpgrade":["one","one"]}', 'public', false],
+    ['empty list', '{"keepPublicAtUpgrade":[]}', 'private', true],
+    ['duplicate JSON key ending empty', '{"keepPublicAtUpgrade":["one"],"keepPublicAtUpgrade":[]}', 'private', true],
   ]) {
     const logs = [];
     const ctx = setup({ config: JSON.parse(rawJson), log: (m) => logs.push(m) });
     ctx.registry.add({ slug: 'one', ownerPubkey: A, status: 'running', imageTag: 'dogfood', createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true });
     ctx.brains.adoptOldRecords();
     assert.equal(ctx.registry.find('one').choices.readAccess, expectMode, label);
+    if (expectEmptyLog) {
+      assert.ok(logs.some((l) => /keepPublicAtUpgrade.*empty/i.test(l)), `${label}: expected empty-list log in ${JSON.stringify(logs)}`);
+    }
     assert.ok(logs.some((l) => l.includes('"one"') && l.includes(expectMode)), `${label}: expected per-brain log in ${JSON.stringify(logs)}`);
     assert.ok(logs.some((l) => /marking done:/i.test(l) && /\d+ private/.test(l) && /\d+ kept public/.test(l)), `${label}: expected count log in ${JSON.stringify(logs)}`);
   }
 
-  // Wrong value types stop adoption before marking any record.
+  // Missing key, wrong-case key, plural key and wrong value types stop adoption before marking any record.
   for (const [label, cfg] of [
+    ['missing key', {}],
+    ['wrong-case key', { KeepPublicAtUpgrade: ['one'] }],
+    ['plural key', { keepPublicsAtUpgrade: ['one'] }],
     ['number in list', { keepPublicAtUpgrade: [1] }],
     ['nested list', { keepPublicAtUpgrade: [['one']] }],
     ['bare string', { keepPublicAtUpgrade: 'one' }],
@@ -884,6 +891,19 @@ test('a name with no record is logged and changes nothing', () => {
   }
 });
 
+test('a listed name that is live and already marked is accepted, logged, and left unchanged', () => {
+  const logs = [];
+  const ctx = setup({ config: { keepPublicAtUpgrade: ['already'] }, log: (m) => logs.push(m) });
+  const existing = { readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-01', publishLocalOnly: 'true', firmware: 'v1' };
+  ctx.registry.add({ slug: 'already', ownerPubkey: A, status: 'running', imageTag: 'dogfood', createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true, choices: existing });
+  ctx.registry.add({ slug: 'old-one', ownerPubkey: A, status: 'running', imageTag: 'dogfood', createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true });
+  ctx.brains.adoptOldRecords();
+  assert.deepEqual(ctx.registry.find('already').choices, existing);
+  assert.equal(ctx.registry.find('old-one').choices.readAccess, 'private');
+  assert.ok(logs.some((l) => l.includes('"already"') && /already marked|unchanged/i.test(l)), JSON.stringify(logs));
+  assert.ok(logs.some((l) => /marking done: 1 private, 0 kept public/.test(l)), JSON.stringify(logs));
+});
+
 test('when nothing needs marking, the keep-open list is neither read nor logged', () => {
   const logs = [];
   const ctx = setup({ config: { keepPublicAtUpgrade: 'not-a-list' }, log: (m) => logs.push(m) });
@@ -896,13 +916,20 @@ test('when nothing needs marking, the keep-open list is neither read nor logged'
 });
 
 test('an old record whose name is on the list becomes public, dated; no record has both dates', () => {
+  const logs = [];
   const ctx = setup({
     config: { keepPublicAtUpgrade: ['one'] },
-    readPublish: (slug) => (slug === 'one' ? 'false' : 'true'),
+    log: (m) => logs.push(m),
+    readPublish: (slug) => {
+      if (slug === 'one') return 'pub-secret-one';
+      if (slug === 'two') return 'pub-secret-two';
+      return 'true';
+    },
   });
   const mk = (slug) => ctx.registry.add({ slug, ownerPubkey: A, status: 'running', imageTag: 'dogfood', createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true });
   mk('one');
   mk('two');
+  mk('three');
   ctx.brains.adoptOldRecords();
   const day = new Date(T0).toISOString().slice(0, 10);
   const r1 = ctx.registry.find('one').choices;
@@ -910,13 +937,15 @@ test('an old record whose name is on the list becomes public, dated; no record h
   assert.equal(r1.readAccess, 'public');
   assert.equal(r1.leftPublicByUpgrade, day);
   assert.equal(r1.closedByUpgrade, null);
-  assert.equal(r1.publishLocalOnly, 'false', 'a listed brain keeps its publish setting');
+  assert.equal(r1.publishLocalOnly, 'pub-secret-one', 'a listed brain keeps its publish setting');
   assert.equal(r2.readAccess, 'private');
   assert.equal(r2.closedByUpgrade, day);
   assert.equal(r2.leftPublicByUpgrade, null);
   for (const r of [r1, r2]) assert.ok(!(r.leftPublicByUpgrade && r.closedByUpgrade));
   assert.equal(ctx.brains.list().find((b) => b.slug === 'one').leftPublicByUpgrade, day);
   assert.equal(ctx.brains.detail(A, 'one').leftPublicByUpgrade, day);
+  assert.ok(logs.some((l) => /marking done: 2 private, 1 kept public/.test(l)), JSON.stringify(logs));
+  assert.ok(logs.every((l) => !l.includes('pub-secret-one') && !l.includes('pub-secret-two')), JSON.stringify(logs));
 });
 
 test('the list is changed after the marking, and no record changes at the next start', () => {
@@ -943,10 +972,12 @@ test('after the marking and an update, the brain on the list starts with public 
   await ctx.brains.roll('dogfood');
   assert.equal(envOf(ctx.brainsDir, 'keep-me').BRAINSTORM_READ_ACCESS, 'public');
   assert.equal(envOf(ctx.brainsDir, 'close-me').BRAINSTORM_READ_ACCESS, 'private');
+  assert.equal(ctx.registry.find('keep-me').startedReadAccess, 'public');
+  assert.equal(ctx.registry.find('close-me').startedReadAccess, 'private');
   assert.equal(ctx.brains.list().find((b) => b.slug === 'close-me').closedByUpgradeDone, true);
 
   // A closed brain whose update fails keeps closedByUpgradeDone false.
-  const failingCtx = setupWithCompose({ failing: { curl: true } });
+  const failingCtx = setupWithCompose({ config: { keepPublicAtUpgrade: [] }, failing: { curl: true } });
   fs.mkdirSync(path.join(failingCtx.brainsDir, 'close-fail'), { recursive: true });
   fs.writeFileSync(path.join(failingCtx.brainsDir, 'close-fail/.env'), `SLUG=close-fail\nOWNER_PUBKEY=${A}\nNEO4J_PASSWORD=pw\nBRAINSTORM_PUBLISH_LOCAL_ONLY=true\n`);
   failingCtx.registry.add({ slug: 'close-fail', ownerPubkey: A, status: 'running', imageTag: 'dogfood', createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true });
@@ -983,15 +1014,19 @@ test('a hand edit is replaced at the next write, and the log names the line with
 test('a settings file with Windows line ends drops one trailing CR; multiline falls back to true', async () => {
   const logs = [];
   const ctx = setupWithCompose({
+    config: { keepPublicAtUpgrade: [] },
     log: (m) => logs.push(m),
     readPublishOverride: (slug) => {
       if (slug === 'crlf-false') return 'false\r';
       if (slug === 'crlf-true') return 'true\r';
-      if (slug === 'multiline') return 'true\rmore';
+      if (slug === 'trailing-space') return 'false ';
+      if (slug === 'space-cr') return 'false \r';
+      if (slug === 'double-cr') return 'false\r\r';
+      if (slug === 'bad-pub') return 'true\rsecret-line';
       return 'true';
     },
   });
-  for (const slug of ['crlf-false', 'crlf-true', 'multiline']) {
+  for (const slug of ['crlf-false', 'crlf-true', 'trailing-space', 'space-cr', 'double-cr', 'bad-pub']) {
     fs.mkdirSync(path.join(ctx.brainsDir, slug), { recursive: true });
     fs.writeFileSync(path.join(ctx.brainsDir, slug, '.env'), `SLUG=${slug}\nOWNER_PUBKEY=${A}\nNEO4J_PASSWORD=pw\n`);
     ctx.registry.add({ slug, ownerPubkey: A, status: 'failed', imageTag: 'dogfood', createdAt: 't', destroyedAt: null, reapAfter: null, lastError: 'e', everRunning: true });
@@ -999,15 +1034,19 @@ test('a settings file with Windows line ends drops one trailing CR; multiline fa
   ctx.brains.adoptOldRecords();
   assert.equal(ctx.registry.find('crlf-false').choices.publishLocalOnly, 'false');
   assert.equal(ctx.registry.find('crlf-true').choices.publishLocalOnly, 'true');
-  assert.equal(ctx.registry.find('multiline').choices.publishLocalOnly, 'true');
-  assert.ok(logs.some((l) => l.includes('multiline')), JSON.stringify(logs));
-  for (const slug of ['crlf-false', 'crlf-true', 'multiline']) {
+  assert.equal(ctx.registry.find('trailing-space').choices.publishLocalOnly, 'false ');
+  assert.equal(ctx.registry.find('space-cr').choices.publishLocalOnly, 'false ');
+  assert.equal(ctx.registry.find('double-cr').choices.publishLocalOnly, 'true');
+  assert.equal(ctx.registry.find('bad-pub').choices.publishLocalOnly, 'true');
+  assert.ok(logs.some((l) => l.includes('double-cr') && /not a single line/i.test(l)), JSON.stringify(logs));
+  assert.ok(logs.some((l) => l.includes('bad-pub') && /not a single line/i.test(l) && !l.includes('secret-line')), JSON.stringify(logs));
+  for (const slug of ['crlf-false', 'crlf-true', 'trailing-space', 'space-cr', 'double-cr', 'bad-pub']) {
     await ctx.brains.create(A, slug);
   }
   await ctx.idle();
-  assert.equal(ctx.registry.find('crlf-false').status, 'running');
-  assert.equal(ctx.registry.find('crlf-true').status, 'running');
-  assert.equal(ctx.registry.find('multiline').status, 'running');
+  for (const slug of ['crlf-false', 'crlf-true', 'trailing-space', 'space-cr', 'double-cr', 'bad-pub']) {
+    assert.equal(ctx.registry.find(slug).status, 'running', slug);
+  }
 });
 
 test('Start fresh and Retry validate choices before deleting data', async () => {
@@ -1106,7 +1145,7 @@ test('upgrade marking date uses UTC even in a timezone behind UTC', () => {
         registry,
         backend: { readPublishLocalOnly: () => 'true' },
         queue: createQueue(),
-        getConfig: () => ({ baseDomain: 'tapestry.test', allowlist: [] }),
+        getConfig: () => ({ baseDomain: 'tapestry.test', allowlist: [], keepPublicAtUpgrade: [] }),
         freeDiskGb: async () => 100,
         now: () => Date.parse('2026-12-28T01:30:00Z'),
         log: () => {},

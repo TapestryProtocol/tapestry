@@ -150,7 +150,7 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
     if (leftOpen.length) say(`left public by upgrade: ${leftOpen.join(', ')}`);
     if (closedDone.length) say(`closed by upgrade: ${closedDone.join(', ')}`);
     if (stillOpenUpdate.length) say(`marked private, still open until its next update: ${stillOpenUpdate.join(', ')}`);
-    if (stillOpenRetry.length) say(`marked private, still open until it is started again with Retry: ${stillOpenRetry.join(', ')}`);
+    if (stillOpenRetry.length) say(`marked private, not confirmed closed until it is started again with Retry: ${stillOpenRetry.join(', ')}`);
     if (notRunning.length) say(`marked private, not running: ${notRunning.join(', ')}`);
   }
 
@@ -171,13 +171,18 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
       if (toMark.length === 0) return;
 
       const keepList = keepPublicAtUpgradeList(getConfig(), log);
-      const liveSlugs = new Set(live.map((r) => r.slug));
+      const liveBySlug = new Map(live.map((r) => [r.slug, r]));
       for (const name of keepList) {
-        if (!liveSlugs.has(name)) {
+        if (!liveBySlug.has(name)) {
           throw new Error(`keepPublicAtUpgrade: unknown brain ${JSON.stringify(name)}; names must match the first column of cli.js list exactly`);
         }
       }
       const keepSet = new Set(keepList);
+      for (const name of keepSet) {
+        if (liveBySlug.get(name).choices) {
+          log(`[launcher] ${JSON.stringify(name)} in keepPublicAtUpgrade is already marked; left unchanged`);
+        }
+      }
       const day = iso(now()).slice(0, 10);
       let closedCount = 0;
       let keptPublicCount = 0;

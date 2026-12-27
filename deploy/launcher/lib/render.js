@@ -30,6 +30,12 @@ function validateChoices(choices) {
   if (choices.leftPublicByUpgrade && choices.closedByUpgrade) {
     throw new Error('choices cannot hold both leftPublicByUpgrade and closedByUpgrade');
   }
+  if (choices.readAccess === 'private' && choices.leftPublicByUpgrade) {
+    throw new Error('private readAccess cannot hold leftPublicByUpgrade');
+  }
+  if (choices.readAccess === 'public' && choices.closedByUpgrade) {
+    throw new Error('public readAccess cannot hold closedByUpgrade');
+  }
 }
 
 /**

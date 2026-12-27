@@ -17,9 +17,9 @@ const requests = {
 function readAccessColumn(b) {
   if (b.readAccess === 'private') {
     if (!b.closedByUpgrade) return 'private';
-    return b.closedByUpgradeDone
-      ? `private, closed by the update of ${b.closedByUpgrade}`
-      : `private, marked ${b.closedByUpgrade}, not closed yet`;
+    if (b.closedByUpgradeDone) return `private, closed by the update of ${b.closedByUpgrade}`;
+    if (b.status === 'failed') return `private, marked ${b.closedByUpgrade}, not confirmed closed`;
+    return `private, marked ${b.closedByUpgrade}, not closed yet`;
   }
   if (b.readAccess === 'public') {
     return b.leftPublicByUpgrade ? `public, left by the update of ${b.leftPublicByUpgrade}` : 'public';

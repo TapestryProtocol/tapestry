@@ -114,6 +114,8 @@ test('the list\'s last column says it, with the date', async () => {
     { slug: 'a', status: 'running', ownerLabel: 'Ana', url: 'https://a.test', build: null, updatedAt: null, readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: null, closedByUpgradeDone: false },
     { slug: 'b', status: 'running', ownerLabel: 'Ana', url: 'https://b.test', build: null, updatedAt: null, readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27', closedByUpgradeDone: true },
     { slug: 'b2', status: 'running', ownerLabel: 'Ana', url: 'https://b2.test', build: null, updatedAt: null, readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27', closedByUpgradeDone: false },
+    { slug: 'b3', status: 'failed', ownerLabel: 'Ana', url: 'https://b3.test', build: null, updatedAt: null, readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27', closedByUpgradeDone: false },
+    { slug: 'b4', status: 'failed', ownerLabel: 'Ana', url: 'https://b4.test', build: null, updatedAt: null, readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27', closedByUpgradeDone: true },
     { slug: 'c', status: 'running', ownerLabel: 'Ana', url: 'https://c.test', build: null, updatedAt: null, readAccess: 'public', leftPublicByUpgrade: null, closedByUpgrade: null, closedByUpgradeDone: false },
     { slug: 'd', status: 'running', ownerLabel: 'Ana', url: 'https://d.test', build: null, updatedAt: null, readAccess: 'public', leftPublicByUpgrade: '2026-12-27', closedByUpgrade: null, closedByUpgradeDone: false },
     { slug: 'e', status: 'running', ownerLabel: 'Ana', url: 'https://e.test', build: null, updatedAt: null, readAccess: null, leftPublicByUpgrade: null, closedByUpgrade: null, closedByUpgradeDone: false },
@@ -124,6 +126,8 @@ test('the list\'s last column says it, with the date', async () => {
     assert.match(r.out, /^a\s+.*  private$/m);
     assert.match(r.out, /^b\s+.*  private, closed by the update of 2026-12-27$/m);
     assert.match(r.out, /^b2\s+.*  private, marked 2026-12-27, not closed yet$/m);
+    assert.match(r.out, /^b3\s+.*  private, marked 2026-12-27, not confirmed closed$/m);
+    assert.match(r.out, /^b4\s+.*  private, closed by the update of 2026-12-27$/m);
     assert.match(r.out, /^c\s+.*  public$/m);
     assert.match(r.out, /^d\s+.*  public, left by the update of 2026-12-27$/m);
     assert.match(r.out, /^e\s+.*  -$/m);
@@ -174,20 +178,28 @@ test('the update names the brains closed and the brains left open, also when it 
 
   const markLinesOf = (out) => out.trim().split('\n').filter((l) => /^(left public by upgrade:|closed by upgrade:|marked private,)/.test(l));
 
-  // Case 1: pull fails — running marked brains are still open until their next update, never "closed".
-  const pullFail = makeScenario({ failOn: 'pull' });
+  // Case 1: pull fails — running marked brains are still open until their next update, failed ones not confirmed closed.
+  const priv = { readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27', publishLocalOnly: 'true', firmware: 'v1' };
+  const pub = { readAccess: 'public', leftPublicByUpgrade: '2026-12-27', closedByUpgrade: null, publishLocalOnly: 'true', firmware: 'v1' };
+  const pullFail = makeScenario({
+    failOn: 'pull',
+    records: [
+      { slug: 'open1', status: 'running', startedReadAccess: null, choices: pub },
+      { slug: 'one', status: 'running', startedReadAccess: null, choices: priv },
+      { slug: 'f', status: 'failed', startedReadAccess: null, choices: priv },
+    ],
+  });
   await withControl(pullFail.brains, async (socket) => {
     const r = await cli(socket, 'roll', 'dogfood');
     assert.notEqual(r.code, 0, r.out);
     assert.deepEqual(markLinesOf(r.out), [
-      'left public by upgrade: one',
-      'marked private, still open until its next update: two, three',
+      'left public by upgrade: open1',
+      'marked private, still open until its next update: one',
+      'marked private, not confirmed closed until it is started again with Retry: f',
     ], r.out);
   });
 
-  // Case 2: stop in the middle with one brain of each kind (and a destroyed brain omitted).
-  const priv = { readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27', publishLocalOnly: 'true', firmware: 'v1' };
-  const pub = { readAccess: 'public', leftPublicByUpgrade: '2026-12-27', closedByUpgrade: null, publishLocalOnly: 'true', firmware: 'v1' };
+  // Case 2: stop in the middle with one brain of each kind (a closed-then-failed brain stays closed, destroyed omitted).
   const mixed = makeScenario({
     failOn: 'fails-now',
     records: [
@@ -197,6 +209,7 @@ test('the update names the brains closed and the brains left open, also when it 
       { slug: 'fails-now', status: 'running', choices: priv },
       { slug: 'not-reached', status: 'running', choices: priv },
       { slug: 'already-failed', status: 'failed', choices: priv },
+      { slug: 'closed-then-failed', status: 'failed', startedReadAccess: 'private', choices: priv },
       { slug: 'stopped-one', status: 'stopped', choices: priv },
       { slug: 'creating-one', status: 'creating', choices: priv },
       { slug: 'gone', status: 'destroyed', choices: priv },
@@ -207,15 +220,15 @@ test('the update names the brains closed and the brains left open, also when it 
     assert.notEqual(r.code, 0, r.out);
     assert.deepEqual(markLinesOf(r.out), [
       'left public by upgrade: kept',
-      'closed by upgrade: done-a, done-b',
+      'closed by upgrade: done-a, done-b, closed-then-failed',
       'marked private, still open until its next update: not-reached',
-      'marked private, still open until it is started again with Retry: fails-now, already-failed',
+      'marked private, not confirmed closed until it is started again with Retry: fails-now, already-failed',
       'marked private, not running: stopped-one, creating-one',
     ], r.out);
     assert.doesNotMatch(r.out, /\bgone\b/);
   });
 
-  // Case 3: pre-existing failed brain stays failed and still open after a clean update.
+  // Case 3: pre-existing failed brain stays failed and not confirmed closed after a clean update.
   const withFailed = makeScenario({
     records: [
       { slug: 'ok-one', status: 'running', choices: priv },
@@ -227,10 +240,10 @@ test('the update names the brains closed and the brains left open, also when it 
     assert.equal(r.code, 0, r.out);
     assert.deepEqual(markLinesOf(r.out), [
       'closed by upgrade: ok-one',
-      'marked private, still open until it is started again with Retry: was-failed',
+      'marked private, not confirmed closed until it is started again with Retry: was-failed',
     ], r.out);
     const listOut = await cli(socket, 'list');
-    assert.match(listOut.out, /^was-failed\s+failed\s+.*  private, marked 2026-12-27, not closed yet$/m);
+    assert.match(listOut.out, /^was-failed\s+failed\s+.*  private, marked 2026-12-27, not confirmed closed$/m);
     assert.match(listOut.out, /^ok-one\s+running\s+.*  private, closed by the update of 2026-12-27$/m);
   });
 
@@ -315,7 +328,7 @@ test('in the real server, the marks are on disk before the control socket answer
     slug: 'one', ownerPubkey: 'a'.repeat(64), status: 'stopped', imageTag: 'dogfood',
     createdAt: 't', destroyedAt: 't', reapAfter: '2099-01-01T00:00:00.000Z', lastError: null, everRunning: true,
   };
-  const srv = startRealServer({ registryRecords: [old] });
+  const srv = startRealServer({ launcherJson: JSON.stringify({ keepPublicAtUpgrade: [] }), registryRecords: [old] });
   try {
     const st = await srv.wait();
     assert.equal(st.exited, false, st.output);
@@ -337,11 +350,12 @@ test('with a registry it can\'t write, the launcher exits and answers nothing', 
     slug: 'one', ownerPubkey: 'a'.repeat(64), status: 'stopped', imageTag: 'dogfood',
     createdAt: 't', destroyedAt: 't', reapAfter: '2099-01-01T00:00:00.000Z', lastError: null, everRunning: true,
   };
-  const srv = startRealServer({ registryRecords: [old], readonlyRegistry: true });
+  const srv = startRealServer({ launcherJson: JSON.stringify({ keepPublicAtUpgrade: [] }), registryRecords: [old], readonlyRegistry: true });
   try {
     const st = await srv.wait();
     assert.equal(st.exited, true, `expected launcher to exit: ${st.output}`);
     assert.notEqual(st.code, 0);
+    assert.doesNotMatch(st.output, /^\s+at /m, `expected no stack trace: ${st.output}`);
     const r = await cli(srv.socket, 'list');
     assert.notEqual(r.code, 0);
   } finally {
@@ -358,6 +372,12 @@ test('a launcher.json that can\'t be read stops the launcher, and nothing is mar
   for (const [label, json] of [
     ['invalid JSON', '{ not json'],
     ['BOM prefix', '\uFEFF{}'],
+    ['null file', 'null'],
+    ['array file', '["one"]'],
+    ['string file', '"one"'],
+    ['missing key', '{}'],
+    ['misspelled key', '{"keepPublic":["one"]}'],
+    ['wrong-case key', '{"KeepPublicAtUpgrade":["one"]}'],
     ['wrong list type', JSON.stringify({ keepPublicAtUpgrade: 'one' })],
     ['unknown brain name', JSON.stringify({ keepPublicAtUpgrade: ['missing'] })],
   ]) {
@@ -366,6 +386,7 @@ test('a launcher.json that can\'t be read stops the launcher, and nothing is mar
       const st = await srv.wait();
       assert.equal(st.exited, true, `${label}: expected launcher to exit: ${st.output}`);
       assert.notEqual(st.code, 0, label);
+      assert.doesNotMatch(st.output, /^\s+at /m, `${label}: expected no stack trace: ${st.output}`);
       const r = await cli(srv.socket, 'list');
       assert.notEqual(r.code, 0, label);
       const saved = JSON.parse(fs.readFileSync(srv.regFile, 'utf8')).brains[0];

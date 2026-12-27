@@ -96,9 +96,9 @@
       if (b.closedByUpgradeDone) {
         return `The update of ${b.closedByUpgrade} set it to private. Its owner can change that in the brain's own settings.`;
       }
-      return b.status === 'failed'
-        ? 'This brain will be set to private when it is started again with Retry.'
-        : 'This brain will be set to private at its next update.';
+      if (b.status === 'failed') return 'This brain will be set to private when it is started again with Retry.';
+      if (b.status === 'stopped') return 'This brain will be set to private when it is restored.';
+      return 'This brain will be set to private at its next update.';
     }
     return null;
   }
