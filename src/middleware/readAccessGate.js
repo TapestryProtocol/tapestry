@@ -29,13 +29,16 @@ function asksForAPage(req) {
     && /\btext\/html\b/i.test(req.headers.accept || '');
 }
 
+// A longer path and query is left out of the redirect: a header has room for only so much.
+const LONGEST_NEXT = 2000;
+
 function close(req, res) {
   if (!asksForAPage(req)) return answerClosed(res);
   // Relative, so that the address never comes from a header. The page checks `next` again (src/lib/signInReturn.js).
   const query = req.url.indexOf('?');
   const next = req.path + (query === -1 ? '' : req.url.slice(query));
   res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('Location', `/sign-in?next=${encodeURIComponent(next)}`);
+  res.setHeader('Location', next.length > LONGEST_NEXT ? '/sign-in' : `/sign-in?next=${encodeURIComponent(next)}`);
   return res.status(302).end();
 }
 

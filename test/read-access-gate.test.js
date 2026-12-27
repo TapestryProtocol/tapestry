@@ -110,6 +110,18 @@ test('a browser asking for a page is sent to the sign-in page; any other request
   }
 });
 
+test('an address longer than 2,000 characters is sent to the sign-in page without it', async () => {
+  const headers = { Accept: HTML };
+  const ofLength = (n, start) => start + 'a'.repeat(n - start.length);
+  for (const start of ['/', '/tapestry?q=']) {
+    assertSentToSignIn(await brain.ask({ path: ofLength(2000, start), headers }), ofLength(2000, start), `2,000 characters from ${start}`);
+    for (const n of [2001, 9000]) {
+      const r = await brain.ask({ path: ofLength(n, start), headers });
+      assert(r.status === 302 && r.headers.location === '/sign-in', `${n} characters from ${start}: sent to /sign-in alone; got ${r.status} ${String(r.headers.location).slice(0, 80)}`);
+    }
+  }
+});
+
 test('a path that does not exist gets the closed answer', async () => {
   const pairs = [['/api/settings', '/api/nothing-here'], ['/css/common.css', '/css/nothing-here.css'], [ECHO_PAGE, '/nothing-here'], ['/.well-known/security.txt', '/.env'], ['/llms.txt', '/%'],
     ['/generated/a.png', '/generated/nothing-here.png'], ['/.well-known/nostr.json', '/.well-known/nothing-here']];
