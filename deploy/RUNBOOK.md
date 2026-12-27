@@ -236,6 +236,7 @@ After a reboot nothing needs doing: brains restart on their own, and the launche
 - **With the launcher down, brains can stop answering.** Caddy asks it before loading a brain's certificate, so after Caddy
   restarts, a brain gets a TLS error until the launcher is back. The brains themselves keep running.
 - **There are no backups** unless the droplet's snapshots are on. There is no monitoring: the page is the dashboard.
+- **The optional search service cannot index a private brain.** It is off by default (`social` profile) and connects to `ws://tapestry:80/relay` from another container, so it cannot reach a private brain's relay until it has its own way in.
 - **A failed night sends no email.** The roll stops at the brain that did not come back, which the page shows as `failed`,
   and leaves the brains after it on their old build. `journalctl -u brains-roll` has the night's output. Fix the cause,
   then roll again by hand.
