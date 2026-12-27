@@ -12,6 +12,7 @@ Set in `docker-compose.yml` under `environment`:
 | `TAPESTRY_FIRMWARE_ON_BOOT` | No | unset (firmware is a manual step) | When exactly `true`, a fresh instance installs firmware once Neo4j is up. Safe on every start: firmware already installed means nothing happens. |
 | `NEO4J_BROWSER_URL` | No | `http://<DOMAIN_NAME>:7474` | Where the UI's Neo4j link points. Set it when the instance sits behind a proxy and publishes no Neo4j port. |
 | `BRAINSTORM_PUBLISH_LOCAL_ONLY` | No | unset (publish externally) | The **starting** publish setting: when exactly `true`, publishing starts on the local relay only. Once the owner uses the switch on Settings → Relays, the switch wins. See "Publish policy" below. |
+| `BRAINSTORM_READ_ACCESS` | No | unset (`private`) | Who may read this instance: `private` or `public`. Only the exact word `public` opens it to every visitor. Once the owner has saved a choice, that choice wins. See "Read access" below. |
 
 ### Publish policy (external-publish guard)
 
@@ -62,6 +63,39 @@ Whether the graph operations keep firmware's own concepts, memberships, set link
 3. Otherwise → **on** (`source: "default"`).
 
 Only the owner (or a direct-local caller) can change it: `PUT /api/firmware-safety` with `{"on": true|false}`; the owner, admins and the instance itself can read it with `GET /api/firmware-safety`. The general `/api/settings` routes refuse `firmwareSafety`. It stays off until the owner turns it back on. While it is off, everyone who can write may change firmware's own items, except a few its code relies on by name, which need `acceptBreaking` (the operations catalog's Conventions say which).
+
+### Read access (private or public)
+
+Who may read this instance through its web app and its API (ADR security-auth-exposure/0012). There are two values:
+
+- `private`, the default, answers the owner, an admin and a direct-local caller. Anyone else is sent to the sign-in page, or gets a 401 from the API. An account that is neither the owner's nor an admin's gets the same answer.
+- `public` answers every visitor. What a visitor may do is still decided route by route.
+
+The first of these that is set decides: the owner's saved choice (`readAccess.mode` in `settings.json`), `BRAINSTORM_READ_ACCESS` in the environment, the same name in `/etc/brainstorm.conf`, then the record this instance made at its first start. With none of them it is `private`. A misspelled value means `private`, and so does a `settings.json` that can't be read. An empty value in the environment or the conf counts as not set. `src/lib/readAccess.js` finds the value again for each request.
+
+A private instance still answers everyone on this short list:
+
+- the sign-in page, with its code, styles, fonts and icon
+- the sign-in and sign-out routes, and `GET /api/auth/status`
+- `GET /api/ready`, which health checks ask
+- `/robots.txt`, which tells every crawler to stay out
+
+Everything else is closed. That includes the Assistant's avatar under `/generated` and the names in `/.well-known/nostr.json`, so on a private instance the avatar doesn't load in other apps and those names don't resolve.
+
+**To set it when you start the container**, put `BRAINSTORM_READ_ACCESS=public` in `.env` and run `docker compose up -d`.
+
+**To change it from inside**, the owner (or a direct-local caller) sends `PUT /api/read-access` with `{"mode": "private"}` or `{"mode": "public"}`. It takes effect on the next request, with no restart, and from then on the variable changes nothing on that instance. The general `/api/settings` routes refuse `readAccess`.
+
+**To see what is in force**, ask from inside the container:
+
+```bash
+docker exec tapestry curl -s localhost:7778/api/read-access
+# nothing set, new instance -> {"success":true,"mode":"private","source":"first-start","leftPublicByUpgrade":false,"leftPublicSince":null}
+```
+
+`source` says what decided it: `owner`, `environment`, `conf`, `first-start`, `default`, or `unreadable` (a `settings.json` that can't be read).
+
+**Upgrading an instance that already holds data** leaves it public if nothing above is set, until its owner chooses. `leftPublicByUpgrade` is then `true`, and `leftPublicSince` gives the date. A new instance starts private.
 
 ### Where the server keeps its files
 
