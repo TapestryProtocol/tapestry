@@ -3,8 +3,9 @@
  * The read access of this brain, over HTTP (ADR security-auth-exposure/0012). src/lib/readAccess.js decides; these routes
  * only show it and save the owner's choice.
  *
- *   GET /api/read-access   { success, mode, source, leftPublicByUpgrade, leftPublicSince }. Owner-only in the route table,
- *                          which lets a genuinely local caller read it too.
+ *   GET /api/read-access   { success, mode, source, leftPublicByUpgrade, leftPublicSince }. For the owner and
+ *                          admins in the route table (ADR security-auth-exposure/0015), which lets a genuinely local
+ *                          caller read it too.
  *   PUT /api/read-access   the owner's choice: a body of exactly { "mode": "private" } or { "mode": "public" }. Owner-only
  *                          in the route table, so a direct-local caller can save one as the owner can. While the settings
  *                          file can't be read, `private` is still saved, since the record holds it, and `public` is

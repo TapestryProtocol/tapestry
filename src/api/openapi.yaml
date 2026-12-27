@@ -5098,10 +5098,10 @@ paths:
   /api/read-access:
     get:
       tags: [Settings]
-      summary: Who may read this brain (the owner and the instance itself)
+      summary: Who may read this brain (the owner, admins and the instance itself)
       description: >-
-        The owner and direct-local callers only; an admin gets 403 (src/middleware/routeAccess.js, owner-only). A brain
-        is private or public. The first source that answers wins (ADR security-auth-exposure/0012 Decision 2): a settings
+        The owner, admins and direct-local callers (src/middleware/routeAccess.js, an owner read). Settings → Accounts
+        shows it to the owner, who can change it there, and to an admin, who can't. A brain is private or public. The first source that answers wins (ADR security-auth-exposure/0012 Decision 2): a settings
         file that can't be read means private; then the first-start record when it says that the owner closed the brain
         (source owner); then the owner's saved choice; then a first-start record that is there and can't be read or
         names no mode, which means private (source first-start); then BRAINSTORM_READ_ACCESS in the environment, then in
@@ -5133,7 +5133,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner
+          description: Signed in, but neither the owner nor an admin
     put:
       tags: [Settings]
       summary: Set who may read this brain (the owner and the instance itself)
