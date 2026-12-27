@@ -712,6 +712,24 @@ test("a save of public that can't change the record saves nothing", () => instal
   answers(await put(owner, { mode: 'public' }), 'public', 'owner', 'control: once the record can be written');
 })));
 
+test("a save of public that can't write the settings leaves the brain closed", () => install(async (at) => {
+  if (typeof process.getuid === 'function' && process.getuid() === 0) return; // root writes anywhere
+  const env = { [SETTING]: 'public' };
+  await running(at, env, async ({ as, get, put }) => {
+    const owner = await as(OWNER);
+    answers(await put(owner, { mode: 'private' }), 'private', 'owner', 'saved private');
+    const before = at.recorded();
+    at.put(at.settings, '{}');
+    fs.chmodSync(at.settings, 0o400);
+    const r = await put(owner, { mode: 'public' });
+    assert(r.status === 500 && r.json.success === false && r.json.code === 'not-saved' && r.json.mode === 'private' && r.json.source === 'owner', `500, with the mode in force; got ${said(r)}`);
+    assert(show(at.recorded()) === show(before), `the record is as it was; got ${show(at.recorded())}`);
+    answers(await get(owner), 'private', 'owner', 'nothing changed');
+    fs.chmodSync(at.settings, 0o600);
+    answers(await put(owner, { mode: 'public' }), 'public', 'owner', 'control: once the settings can be written');
+  });
+}));
+
 test("a save of private that can't write the record saves nothing", () => install((at) => running(at, { [SETTING]: 'public' }, async ({ as, get, put }) => {
   const owner = await as(OWNER);
   fs.mkdirSync(at.record); // a folder where the record belongs takes no file

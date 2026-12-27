@@ -338,12 +338,13 @@ function closeRecord() {
   held = null;
 }
 
-/** Take the owner's `private` out of the record. Its mode stays private. */
+/** Take the owner's `private` out of the record. Its mode stays private. Returns what puts the record back as it was. */
 function reopenRecord() {
   const record = firstStartRecord();
-  if (!isClosedByOwner(record)) return;
+  if (!isClosedByOwner(record)) return () => {};
   const { closedByOwner, ...rest } = record;
   writeFirstStart(rest);
+  return () => writeFirstStart(record);
 }
 
 /**
@@ -351,6 +352,7 @@ function reopenRecord() {
  *
  * `private` is saved once the record holds it; the settings then get it too. `public` is saved once the record no longer
  * says closed and the settings hold it, and it is refused, with nothing changed, when the settings file can't be read.
+ * When the settings can't be written, the record is put back as it was.
  *
  * @returns {{ saved: boolean, error: Error|null, unreadable: boolean }}  error: what could not be read or written, which
  *   can be there though `private` is saved. unreadable: it was the settings file that could not be read.
@@ -358,6 +360,7 @@ function reopenRecord() {
 function saveOwnerChoice(mode) {
   let saved = false;
   let unreadable = false;
+  let putBack = () => {};
   const checkSettings = () => {
     try { ownerChoice(); } catch (err) { unreadable = true; throw err; }
   };
@@ -368,11 +371,12 @@ function saveOwnerChoice(mode) {
       checkSettings(); // updateOverrides would write over a file that can't be read
     } else {
       checkSettings();
-      reopenRecord();
+      putBack = reopenRecord();
     }
     require('../config/settings').updateOverrides({ readAccess: { mode } });
     return { saved: true, error: null, unreadable };
   } catch (err) {
+    try { putBack(); } catch { /* the save has failed either way, and the route answers the mode in force */ }
     return { saved, error: err, unreadable };
   }
 }
