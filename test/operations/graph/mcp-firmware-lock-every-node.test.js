@@ -77,9 +77,14 @@ function makeSavedClient({ nodeReads, conceptReads, nodeOverride = null }) {
   return { client, requestedNodeKeys, requestedConceptKeys };
 }
 
-test('FL1: every node named by the installed-firmware record has a real full read with firmware true, and all shapes are present', () => {
+const snippet = (v, max = 300) => {
+  const s = show(v);
+  return (typeof s === 'string' ? s : String(v)).slice(0, max);
+};
+
+test('FL1: every node named by the installed-firmware record has a real full read with firmware true (safety on and off), and all shapes are present', () => {
   const d = loadData();
-  const { namedAddrs, addrToKey, addrToMeta, nodeReads, conceptReads, recordAddr, namedRefAddr, namedConceptAddr } = d;
+  const { namedAddrs, addrToKey, addrToMeta, nodeReads, conceptReads, safetyOffCheck, nodeReadsSafetyOff, conceptReadsSafetyOff, recordAddr, namedRefAddr, namedConceptAddr } = d;
   const metaMap = new Map(Object.entries(addrToMeta));
   assert(namedAddrs.length > 0, 'installed-firmware record must name at least one node');
   const otherAuthor = namedAddrs.filter((a) => !metaMap.get(a).isAssistant);
@@ -88,17 +93,41 @@ test('FL1: every node named by the installed-firmware record has a real full rea
   assert(namedAddrs.includes(recordAddr), 'record list must include the record itself');
   SW.assertRecordShapesPresent(metaMap, assert);
 
+  assert(safetyOffCheck && safetyOffCheck.beforeOn === true, `expected firmware safety ON before second read; got ${snippet(safetyOffCheck)}`);
+  assert(safetyOffCheck.duringOn === false && safetyOffCheck.duringSource === 'owner',
+    `expected firmware safety OFF (source owner) during second read; got ${snippet(safetyOffCheck)}`);
+  assert(safetyOffCheck.preservedAdminPubkeys === true, `expected adminPubkeys preserved while flipping safety off; got ${snippet(safetyOffCheck)}`);
+  assert(safetyOffCheck.afterOn === true && safetyOffCheck.settingsRestored === true,
+    `expected settings restored verbatim and safety ON after second read; got ${snippet(safetyOffCheck)}`);
+
   for (const addr of namedAddrs) {
     const key = addrToKey[addr];
     assert(key, `missing tapestryKey for named node ${addr}`);
     const nr = nodeReads[key];
     assert(nr && nr.status === 200 && nr.json && nr.json.success === true && nr.json.data && nr.json.data.node,
-      `describe-node failed for ${addr}: ${show(nr).slice(0, 300)}`);
+      `describe-node failed for ${addr}: ${snippet(nr)}`);
     assert(nr.json.data.node.firmware === true,
       `describe-node must report firmware: true for named node ${addr}; got ${show(nr.json.data.node)}`);
     const cr = conceptReads[key];
     assert(cr && typeof cr.status === 'number' && cr.json && typeof cr.json === 'object',
-      `describe-concept missing for ${addr}: ${show(cr).slice(0, 300)}`);
+      `describe-concept missing for ${addr}: ${snippet(cr)}`);
+
+    const nrOff = nodeReadsSafetyOff && nodeReadsSafetyOff[key];
+    assert(nrOff && nrOff.status === 200 && nrOff.json && nrOff.json.success === true && nrOff.json.data && nrOff.json.data.node,
+      `describe-node (safety off) failed for ${addr}: ${snippet(nrOff)}`);
+    assert(nrOff.json.data.node.firmware === true,
+      `describe-node (safety off) must report firmware: true for named node ${addr}; got ${show(nrOff.json.data.node)}`);
+    const crOff = conceptReadsSafetyOff && conceptReadsSafetyOff[key];
+    assert(crOff && typeof crOff.status === 'number' && crOff.json && typeof crOff.json === 'object',
+      `describe-concept (safety off) missing for ${addr}: ${snippet(crOff)}`);
+    assert(crOff.status === cr.status,
+      `describe-concept status changed with safety off for ${addr}: on=${cr.status} off=${crOff.status}`);
+    const crData = cr.json.data && typeof cr.json.data === 'object' ? cr.json.data : {};
+    const crOffData = crOff.json.data && typeof crOff.json.data === 'object' ? crOff.json.data : {};
+    const hasFwOn = Object.prototype.hasOwnProperty.call(crData, 'firmware');
+    const hasFwOff = Object.prototype.hasOwnProperty.call(crOffData, 'firmware');
+    assert(hasFwOn === hasFwOff && crOffData.firmware === crData.firmware,
+      `describe-concept firmware changed with safety off for ${addr}: on=${snippet(crData.firmware)} off=${snippet(crOffData.firmware)}`);
   }
 });
 
