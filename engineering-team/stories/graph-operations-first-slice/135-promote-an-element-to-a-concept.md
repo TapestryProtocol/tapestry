@@ -65,4 +65,4 @@ None for the owner. For the Architect, not blocking approval:
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0135-promote-an-element-in-place.md`
 - Test plan: `engineering-team/stories/graph-operations-first-slice/135-promote-an-element-to-a-concept.test-plan.md`
-- Review: [135-promote-an-element-to-a-concept.md](../../reviews/graph-operations-first-slice/135-promote-an-element-to-a-concept.md) (round 1: CHANGES_REQUESTED)
+- Review: [135-promote-an-element-to-a-concept.md](../../reviews/graph-operations-first-slice/135-promote-an-element-to-a-concept.md)
