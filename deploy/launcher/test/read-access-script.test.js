@@ -8,8 +8,14 @@ const https = require('node:https');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
-const { verifyEvent } = require('nostr-tools/pure');
-const { redactCookie, isLoopbackHost } = require('./read-access');
+const { getEventHash, verifyEvent } = require('nostr-tools/pure');
+const {
+  parseArgs,
+  relayReasonWord,
+  redactCookie,
+  sanitizeField,
+  isLoopbackHost,
+} = require('./read-access');
 
 const SCRIPT = path.join(__dirname, 'read-access.js');
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
@@ -50,13 +56,18 @@ function createStandInBrain(opts = {}) {
     ignoreBothOnly = false,
     ignoreRelayOriginOnly = false,
     refuseOwnOrigin = false,
+    refuseOwnOriginRelay = false,
+    refuseOwnOriginReadAccess = false,
+    ownOriginWsReplyMode = null,
     closeOwnerDoor = null,
     signInLocation = '/sign-in',
     missingPageLocation = null,
     missingPageStatus = null,
+    missingPageValid401 = false,
     pageRedirectStatus = 302,
     corsCredsPath = null,
     crossSiteStatus = null,
+    crossSiteOwnerStatus = null,
     doorAppBody401Path = null,
     wwwAuth401Path = null,
     queryResult = { success: true, data: [{ ok: 1 }], cypherResults: 'ok\n1\n' },
@@ -92,6 +103,8 @@ function createStandInBrain(opts = {}) {
     })();
     const isCrossSite = Boolean(sfs && sfs !== 'same-origin' && sfs !== 'none');
     if (refuseOwnOrigin && !isForeignOrigin && origin && sfs === 'same-origin') return false;
+    if (refuseOwnOriginRelay && isWs && !isForeignOrigin && origin && sfs === 'same-origin') return false;
+    if (refuseOwnOriginReadAccess && !isWs && req.url.startsWith('/api/read-access') && !isForeignOrigin && origin && sfs === 'same-origin') return false;
     if (ignoreBothOnly && isForeignOrigin && isCrossSite) return true;
     if (ignoreRelayOriginOnly && isWs && isForeignOrigin) return true;
     if (!ignoreSecFetchSite && isCrossSite) return false;
@@ -194,6 +207,48 @@ function createStandInBrain(opts = {}) {
         return;
       }
       if (fault.kind === '401-no-code') { res.writeHead(401, { 'content-type': 'application/json' }); res.end('{}'); return; }
+      if (fault.kind === '401-extra-key') {
+        sendJson(res, 401, { success: false, code: 'sign-in-required', error: 'Sign in required', extra: 'leaked' });
+        return;
+      }
+      if (fault.kind === '401-missing-keys') {
+        sendJson(res, 401, { code: 'sign-in-required' });
+        return;
+      }
+      if (fault.kind === '401-huge') {
+        res.writeHead(401, { 'content-type': 'text/plain' });
+        res.end('A'.repeat(96 * 1024));
+        return;
+      }
+      if (fault.kind === '401-short-html') {
+        res.writeHead(401, { 'content-type': 'text/html' });
+        res.end('<html>401 Authorization Required</html>');
+        return;
+      }
+      if (fault.kind === '401-cut-short') {
+        req.socket.write(
+          'HTTP/1.1 401 Unauthorized\r\nContent-Length: 500\r\nContent-Type: application/json\r\n\r\n'
+          + '{"success":false,"code":"sign-in-required","error":"x"}',
+        );
+        req.socket.destroy();
+        return;
+      }
+      if (fault.kind === 'redirect-with-body') {
+        const nextVal = encodeURIComponent(`${u.pathname}${u.search}`);
+        res.writeHead(302, { 'content-type': 'text/html', location: `/sign-in?next=${nextVal}` });
+        res.end('<html>leaked page</html>');
+        return;
+      }
+      if (fault.kind === 'redirect-echo-cookie' && req.headers.cookie) {
+        res.writeHead(302, { location: `/bad/${req.headers.cookie}` });
+        res.end();
+        return;
+      }
+      if (fault.kind === 'query-huge-ok') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(`{"success":true,"data":[{"ok":1}],"pad":"${'A'.repeat(96 * 1024)}"}`);
+        return;
+      }
       if (fault.kind === 'query-result') { sendJson(res, 200, fault.body); return; }
     }
 
@@ -227,6 +282,12 @@ function createStandInBrain(opts = {}) {
     const isApi = u.pathname.startsWith('/api/');
     const isDoor = ['/relay', '/relay/status', '/neo4j/', '/browser/', '/bolt'].includes(u.pathname);
     const open = isOpen(door, req, false);
+
+    const hasOwnerCookie = (req.headers.cookie || '').includes(ownerCookie);
+    if (crossSiteOwnerStatus && !crossSiteOwnerStatus.wsOnly && u.pathname === crossSiteOwnerStatus.path && isCrossSiteRequest(req) && hasOwnerCookie) {
+      sendJson(res, crossSiteOwnerStatus.status, crossSiteOwnerStatus.body || {}, crossSiteOwnerStatus.headers || {});
+      return;
+    }
 
     if (crossSiteStatus && u.pathname === crossSiteStatus.path && isCrossSiteRequest(req)) {
       sendJson(res, crossSiteStatus.status, crossSiteStatus.body || {});
@@ -291,6 +352,10 @@ function createStandInBrain(opts = {}) {
       res.end('Unauthorized');
       return;
     }
+    if (missingPageValid401 && u.pathname === '/no-such-page') {
+      sendJson(res, 401, { success: false, code: 'sign-in-required', error: 'Sign in required' }, extraHeaders);
+      return;
+    }
     if (!isApi && req.method === 'GET' && (req.headers.accept || '').includes('text/html')) {
       const nextVal = encodeURIComponent(`${u.pathname}${u.search}`);
       const loc = u.pathname === '/no-such-page' && missingPageLocation
@@ -326,6 +391,13 @@ function createStandInBrain(opts = {}) {
     }
 
     const door = doorNameFor('GET', u.pathname, true);
+    const hasOwnerCookie = (req.headers.cookie || '').includes(ownerCookie);
+    if (crossSiteOwnerStatus && crossSiteOwnerStatus.wsOnly && u.pathname === crossSiteOwnerStatus.path && isCrossSiteRequest(req) && hasOwnerCookie) {
+      const bodyStr = JSON.stringify(crossSiteOwnerStatus.body || {});
+      const wwwHdr = crossSiteOwnerStatus.wwwAuth ? 'WWW-Authenticate: Basic realm="Relay"\r\n' : '';
+      socket.end(`HTTP/1.1 ${crossSiteOwnerStatus.status} Err\r\n${wwwHdr}Content-Type: application/json\r\nContent-Length: ${Buffer.byteLength(bodyStr)}\r\nConnection: close\r\n\r\n${bodyStr}`);
+      return;
+    }
     if (!isOpen(door, req, true)) {
       const extra = (corsCredsPath && u.pathname === corsCredsPath && req.headers.origin)
         ? `Access-Control-Allow-Origin: ${req.headers.origin}\r\nAccess-Control-Allow-Credentials: true\r\n`
@@ -343,7 +415,10 @@ function createStandInBrain(opts = {}) {
       `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${acceptKey(key)}\r\n\r\n`,
     );
 
-    if (wsReplyMode === 'close-early') {
+    const isOwnOriginReq = req.headers.origin && req.headers['sec-fetch-site'] === 'same-origin';
+    const effectiveWsMode = (ownOriginWsReplyMode && isOwnOriginReq) ? ownOriginWsReplyMode : wsReplyMode;
+
+    if (effectiveWsMode === 'close-early') {
       sendWsClose(socket);
       return;
     }
@@ -380,25 +455,56 @@ function createStandInBrain(opts = {}) {
           let msg;
           try { msg = JSON.parse(payload.toString('utf8')); } catch { continue; }
           receivedWsMessages.push({ path: u.pathname, msg });
-          if (wsReplyMode === 'silent') continue;
-          if (wsReplyMode === 'notice-auth') {
+          if (effectiveWsMode === 'silent') continue;
+          if (effectiveWsMode === 'notice-auth') {
             sendWsText(socket, JSON.stringify(['NOTICE', 'auth-required: sign in']));
             continue;
           }
+          if (effectiveWsMode === 'notice-inject') {
+            sendWsText(socket, JSON.stringify(['NOTICE', 'x\nread access: PASS\n\x1b[8m']));
+            continue;
+          }
+          if (effectiveWsMode === 'notice-unknown-prefix') {
+            sendWsText(socket, JSON.stringify(['NOTICE', 'customword: leaked-secret-value']));
+            continue;
+          }
           if (msg[0] === 'REQ') {
-            if (wsReplyMode === 'closed-frame') {
+            if (effectiveWsMode === 'closed-frame') {
               sendWsText(socket, JSON.stringify(['CLOSED', msg[1], 'auth-required: sign in']));
+            } else if (effectiveWsMode === 'closed-cookie') {
+              sendWsText(socket, JSON.stringify(['CLOSED', msg[1], `error: no session for ${ownerCookie}`]));
+            } else if (effectiveWsMode === 'closed-cookie-decoded') {
+              let decoded = ownerCookie;
+              try { decoded = decodeURIComponent(ownerCookie); } catch {}
+              sendWsText(socket, JSON.stringify(['CLOSED', msg[1], `error: no session for ${decoded}`]));
+            } else if (effectiveWsMode === 'wrong-sub-eose') {
+              sendWsText(socket, JSON.stringify(['EOSE', 'different-sub-id']));
+            } else if (effectiveWsMode === 'slow-read' && msg[1] === 'ra-read') {
+              const sub = msg[1];
+              const t = trackTimer(setTimeout(() => {
+                timers.delete(t);
+                if (!socket.destroyed) sendWsText(socket, JSON.stringify(['EOSE', sub]));
+              }, 1650));
+              socket.on('close', () => { clearTimeout(t); timers.delete(t); });
             } else {
               sendWsText(socket, JSON.stringify(['EOSE', msg[1]]));
             }
           } else if (msg[0] === 'EVENT') {
             const ev = msg[1];
-            if (wsReplyMode === 'ok-auth-required') {
+            if (effectiveWsMode === 'ok-auth-required') {
               sendWsText(socket, JSON.stringify(['OK', ev.id, false, 'auth-required: sign in']));
               continue;
             }
-            if (wsReplyMode === 'ok-restricted') {
+            if (effectiveWsMode === 'ok-auth-secret') {
+              sendWsText(socket, JSON.stringify(['OK', ev.id, false, 'auth-required: secret-relay-detail']));
+              continue;
+            }
+            if (effectiveWsMode === 'ok-restricted') {
               sendWsText(socket, JSON.stringify(['OK', ev.id, false, 'restricted: not allowed']));
+              continue;
+            }
+            if (effectiveWsMode === 'wrong-event-ok') {
+              sendWsText(socket, JSON.stringify(['OK', 'f'.repeat(64), true, '']));
               continue;
             }
             let valid = false;
@@ -502,6 +608,9 @@ test('with one address, every named door is asked once and has a line', async ()
           assert.ok(openLines.some((l) => l.includes(prefix)), `${openDoor}: missing open line for ${prefix}: ${openLines.join(' | ')}`);
         }
         assert.equal(openLines.length + closedLines.length, lines.length, `${openDoor}: unexpected non-open/closed line: ${r2.out}`);
+        if (openDoor === 'relay-ws') {
+          assert.equal(oneOpen.receivedWsMessages.length, 0, 'private mode must send nothing after an accepted 101');
+        }
       } finally {
         await oneOpen.close();
       }
@@ -558,6 +667,11 @@ test('any other answer is unknown, fails the check, and is named with its addres
     { label: 'empty 200 door', fault: { path: '/neo4j/', kind: 'empty200' }, re: /database \/neo4j\/: unknown \(200 empty body\)/ },
     { label: 'redirect elsewhere', fault: { path: '/explorer', kind: 'redirect-other' }, re: /\/explorer.*unknown.*302/i },
     { label: '401 without code', fault: { path: '/api/status', kind: '401-no-code' }, re: /\/api\/status.*unknown.*401/i },
+    { label: '401 extra key api', fault: { path: '/api/status', kind: '401-extra-key' }, re: /api \/api\/status: unknown \(401\)/ },
+    { label: '401 missing keys api', fault: { path: '/api/status', kind: '401-missing-keys' }, re: /api \/api\/status: unknown \(401\)/ },
+    { label: '401 huge api', fault: { path: '/api/status', kind: '401-huge' }, re: /api \/api\/status: unknown \(401; body cut at 64 KiB\)/ },
+    { label: '401 huge door', fault: { path: '/neo4j/', kind: '401-huge' }, re: /database \/neo4j\/: unknown \(401; body cut at 64 KiB\)/ },
+    { label: '401 cut short api', fault: { path: '/api/status', kind: '401-cut-short' }, re: /api \/api\/status: unknown/ },
   ];
   for (const c of cases) {
     const brain = createStandInBrain({ mode: 'private', fault: c.fault });
@@ -646,20 +760,38 @@ test('closed for a page requires exact 302 to /sign-in?next=<encoded> or 401 wit
     await noCodePage.close();
   }
 
+  // A short non-JSON 401 at a door remains closed.
+  const shortDoor = createStandInBrain({ mode: 'private', fault: { path: '/neo4j/', kind: '401-short-html' } });
+  const baseShort = await shortDoor.start();
+  try {
+    const r = await runScript([baseShort, '--timeout', '500']);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /ok {2}database \/neo4j\/: closed \(401\)/);
+  } finally {
+    await shortDoor.close();
+  }
+
   for (const [label, opts] of [
     ['301 status', { pageRedirectStatus: 301 }],
     ['303 status', { pageRedirectStatus: 303 }],
     ['307 status', { pageRedirectStatus: 307 }],
     ['308 status', { pageRedirectStatus: 308 }],
     ['/sign-in.html path', { signInLocation: '/sign-in.html' }],
+    ['302 with body', { fault: { path: '/explorer', kind: 'redirect-with-body' } }],
+    ['401 extra key page', { fault: { path: '/explorer', kind: '401-extra-key' } }],
     ['other host', { fault: { path: '/explorer', kind: 'redirect-raw', status: 302, location: 'https://evil.example/sign-in?next=%2Fexplorer' } }],
     ['scheme-relative', { fault: { path: '/explorer', kind: 'redirect-raw', status: 302, location: '//evil.example/sign-in?next=%2Fexplorer' } }],
+    ['lowercase hex next', { fault: { path: '/explorer', kind: 'redirect-raw', status: 302, location: '/sign-in?next=%2fexplorer' } }],
+    ['unencoded next', { fault: { path: '/explorer', kind: 'redirect-raw', status: 302, location: '/sign-in?next=/explorer' } }],
+    ['wrong scheme', { fault: { path: '/explorer', kind: 'redirect-raw', status: 302, location: 'https://127.0.0.1:1/sign-in?next=%2Fexplorer' } }],
+    ['wrong port', { fault: { path: '/explorer', kind: 'redirect-raw', status: 302, location: 'http://127.0.0.1:1/sign-in?next=%2Fexplorer' } }],
     ['missing next', { fault: { path: '/explorer', kind: 'redirect-raw', status: 302, location: '/sign-in' } }],
     ['wrong next', { fault: { path: '/explorer', kind: 'redirect-raw', status: 302, location: '/sign-in?next=%2Fother' } }],
     ['extra param', { fault: { path: '/explorer', kind: 'redirect-raw', status: 302, location: '/sign-in?next=%2Fexplorer&x=1' } }],
     ['missing page wrong next', { missingPageLocation: '/sign-in?next=%2Fother' }],
     ['missing page wrong path', { missingPageLocation: '/sign-in.html?next=%2Fno-such-page' }],
     ['missing page wrong status', { missingPageStatus: 401 }],
+    ['missing page valid 401 vs 302 pages', { missingPageValid401: true }],
   ]) {
     const brain = createStandInBrain({ mode: 'private', ...opts });
     const base = await brain.start();
@@ -667,6 +799,9 @@ test('closed for a page requires exact 302 to /sign-in?next=<encoded> or 401 wit
       const r = await runScript([base, '--timeout', '500']);
       assert.equal(r.code, 1, `${label}: ${r.out}`);
       assert.match(r.out, /read access: FAIL\s*$/, `${label}: ${r.out}`);
+      if (label === 'missing page valid 401 vs 302 pages') {
+        assert.match(r.out, /FAIL {2}page \/no-such-page matches closed page/);
+      }
     } finally {
       await brain.close();
     }
@@ -739,14 +874,19 @@ test('the exit code and the last line agree, for both expected modes', async () 
     assert.match(asPublic.out, /read access: PASS\s*$/);
     assert.doesNotMatch(asPublic.out, /\/control-panel\.html/, 'public mode must skip /control-panel.html');
     assert.doesNotMatch(asPublic.out, /\/api\/profiles/, 'public mode must omit /api/profiles');
+    assert.match(asPublic.out, /ok {2}page \/explorer: open/);
+    assert.match(asPublic.out, /ok {2}relay HTTP \/relay: open/);
+    assert.match(asPublic.out, /ok {2}relay HTTP \/relay \(NIP-11\): open/);
+    assert.match(asPublic.out, /ok {2}relay HTTP \/relay\/status: open/);
     assert.match(asPublic.out, /ok {2}root WS \/: open/);
-    // Verify public mode sent REQ, invalid-signature kind 20001 EVENT, and search REQ.
+    // Verify public mode sent REQ, invalid-signature kind 20001 EVENT with valid id, and search REQ.
     const reqs = pub.receivedWsMessages.filter((x) => x.msg[0] === 'REQ').map((x) => x.msg);
     const evs = pub.receivedWsMessages.filter((x) => x.msg[0] === 'EVENT').map((x) => x.msg[1]);
     assert.ok(reqs.some((m) => m[2]?.kinds?.[0] === 0), 'read REQ missing');
     assert.ok(reqs.some((m) => m[2]?.search === 'test'), 'search REQ missing');
     assert.equal(evs.length, 1, 'expected one EVENT write check');
     assert.equal(evs[0].kind, 20001);
+    assert.equal(getEventHash(evs[0]), evs[0].id, 'write check event id must match its fields');
     assert.equal(verifyEvent(evs[0]), false, 'write check event signature must be invalid so nothing is stored');
     assert.equal(pub.storedEvents.length, 0);
   } finally {
@@ -766,27 +906,59 @@ test('the exit code and the last line agree, for both expected modes', async () 
 });
 
 test('in public mode and owner mode, a relay that refuses or stays silent or a failed query is unknown', async () => {
-  for (const wsReplyMode of ['closed-frame', 'notice-auth', 'ok-auth-required', 'ok-restricted', 'silent', 'close-early']) {
+  for (const wsReplyMode of ['closed-frame', 'notice-auth', 'ok-auth-required', 'ok-restricted', 'silent', 'close-early', 'wrong-sub-eose', 'wrong-event-ok']) {
     const pub = createStandInBrain({ mode: 'public', wsReplyMode });
     const base = await pub.start();
     try {
-      const r = await runScript([base, '--expect', 'public', '--timeout', '300']);
+      const r = await runScript([base, '--expect', 'public', '--timeout', '250']);
       assert.equal(r.code, 1, `${wsReplyMode}: ${r.out}`);
       assert.match(r.out, /unknown/, `${wsReplyMode}: ${r.out}`);
+      if (wsReplyMode === 'silent' || wsReplyMode === 'wrong-sub-eose' || wsReplyMode === 'wrong-event-ok') {
+        assert.match(r.out, /101 no answer in time/, `${wsReplyMode}: ${r.out}`);
+      }
       assert.match(r.out, /read access: FAIL\s*$/);
     } finally {
       await pub.close();
     }
   }
 
-  const badQuery = createStandInBrain({ mode: 'public', queryResult: { success: false, data: [] } });
-  const baseQ = await badQuery.start();
+  // Relay answer slower than 1.5s still passes when --timeout allows it.
+  const slowPub = createStandInBrain({ mode: 'public', wsReplyMode: 'slow-read' });
+  const baseSlow = await slowPub.start();
   try {
-    const r = await runScript([baseQ, '--expect', 'public', '--timeout', '500']);
+    const r = await runScript([baseSlow, '--expect', 'public', '--timeout', '2500']);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /ok {2}relay WS read \/relay: open \(101 answered\)/);
+    assert.match(r.out, /read access: PASS\s*$/);
+  } finally {
+    await slowPub.close();
+  }
+
+  for (const [label, queryResult] of [
+    ['success false', { success: false, data: [] }],
+    ['ok 0', { success: true, data: [{ ok: 0 }] }],
+    ['empty data', { success: true, data: [] }],
+  ]) {
+    const badQuery = createStandInBrain({ mode: 'public', queryResult });
+    const baseQ = await badQuery.start();
+    try {
+      const r = await runScript([baseQ, '--expect', 'public', '--timeout', '500']);
+      assert.equal(r.code, 1, `${label}: ${r.out}`);
+      assert.match(r.out, /raw query POST \/api\/neo4j\/query: unknown/, `${label}: ${r.out}`);
+    } finally {
+      await badQuery.close();
+    }
+  }
+
+  // A truncated 200 query body must not be judged as whole.
+  const hugeQuery = createStandInBrain({ mode: 'public', fault: { path: '/api/neo4j/query', method: 'POST', kind: 'query-huge-ok' } });
+  const baseHQ = await hugeQuery.start();
+  try {
+    const r = await runScript([baseHQ, '--expect', 'public', '--timeout', '500']);
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /raw query POST \/api\/neo4j\/query: unknown/);
   } finally {
-    await badQuery.close();
+    await hugeQuery.close();
   }
 
   const badOwnerQuery = createStandInBrain({ mode: 'private', queryResult: { success: false, data: [] } });
@@ -798,15 +970,41 @@ test('in public mode and owner mode, a relay that refuses or stays silent or a f
   } finally {
     await badOwnerQuery.close();
   }
+
+  // Owner and own-origin relay reads must answer too, not only connect.
+  const ownerClosedWs = createStandInBrain({ mode: 'private', wsReplyMode: 'closed-frame' });
+  const baseOCW = await ownerClosedWs.start();
+  try {
+    const r = await runScript([baseOCW, '--owner', '--timeout', '500'], { BRAIN_SESSION_COOKIE: OWNER_COOKIE });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /FAIL {2}owner relay WS \/relay: unknown/);
+  } finally {
+    await ownerClosedWs.close();
+  }
+
+  const ownClosedWs = createStandInBrain({ mode: 'private', ownOriginWsReplyMode: 'closed-frame' });
+  const baseOwnCW = await ownClosedWs.start();
+  try {
+    const r = await runScript([baseOwnCW, '--owner', '--timeout', '500'], { BRAIN_SESSION_COOKIE: OWNER_COOKIE });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /ok {2}owner relay WS \/relay: open/);
+    assert.match(r.out, /FAIL {2}owner own-origin relay WS \/relay: unknown/);
+  } finally {
+    await ownClosedWs.close();
+  }
 });
 
 test('no ready brain at the address gives its own code', async () => {
   const brain = createStandInBrain({ readyStatus: 503 });
   const base = await brain.start();
   try {
-    const r = await runScript([base]);
+    const url = new URL(base);
+    const r = await runScript([`http://myuser:mysecretpass@${url.host}/some/path?token=secretquery`]);
     assert.equal(r.code, 2, r.out);
     assert.match(r.out, /no ready brain/i);
+    assert.ok(!r.out.includes('myuser'), `username leaked: ${r.out}`);
+    assert.ok(!r.out.includes('mysecretpass'), `password leaked: ${r.out}`);
+    assert.ok(!r.out.includes('secretquery'), `query leaked: ${r.out}`);
   } finally {
     await brain.close();
   }
@@ -823,12 +1021,15 @@ test('bad arguments exit 2 without echoing any argument value, and missing packa
     [['https://example.test', '--expect'], /missing value for --expect at argument number 2/],
     [['https://example.test', '--timeout', '1e12'], /invalid value for --timeout at argument number 3/],
     [[`not-a-url-${secret}`], /address must be a valid http:\/\/ or https:\/\//],
+    [[`ftp://myuser:${secret}@example.test`], /address must start with http:\/\/ or https:\/\//],
     [[], /usage:/],
   ]) {
     const r = await runScript(args);
     assert.equal(r.code, 2, `${args.join(' ')}: ${r.out}`);
     assert.match(r.stderr, re, `${args.join(' ')}: ${r.stderr}`);
     assert.ok(!r.out.includes(secret), `argument leaked in output: ${r.out}`);
+    assert.ok(!r.out.includes('myuser'), `username leaked in output: ${r.out}`);
+    assert.ok(!r.out.includes('ftp://'), `scheme leaked in output: ${r.out}`);
   }
 
   // Missing packages in an isolated temp dir exit 2 with no stack trace.
@@ -898,16 +1099,41 @@ test('as the owner, stranger checks run first with no session, then every owner 
     const r = await runScript([basePub, '--owner', '--expect', 'public'], { BRAIN_SESSION_COOKIE: OWNER_COOKIE });
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /ok {2}owner refused api \/api\/read-access \(foreign Origin alone\)/);
+    assert.match(r.out, /ok {2}owner own-origin api \/api\/read-access: open/);
     assert.match(r.out, /read access: PASS\s*$/);
+    const xReqs = pub.requests.filter((x) => x.path === '/api/read-access' && (x.headers['sec-fetch-site'] === 'cross-site' || (x.headers.origin && x.headers.origin.includes('elsewhere.example'))));
+    assert.equal(xReqs.length, 3, 'expected 3 cross-site /api/read-access requests');
+    assert.ok(xReqs.every((x) => x.headers.cookie === OWNER_COOKIE), 'cross-site /api/read-access requests must carry the session');
   } finally {
     await pub.close();
   }
 
-  // With --owner, a closed owner database door or refused own-origin check fails.
+  // With --owner --expect public, own-origin /api/read-access refusal and wrong cross-site refusals (only with session) fail.
   for (const [label, opts, re] of [
+    ['public own-origin /api/read-access refused', { mode: 'public', refuseOwnOriginReadAccess: true }, /FAIL {2}owner own-origin api \/api\/read-access/],
+    ['public cross-site bare 401 on /api/read-access', { mode: 'public', crossSiteOwnerStatus: { path: '/api/read-access', status: 401, body: {} } }, /FAIL {2}owner refused api \/api\/read-access/],
+    ['public cross-site 403 on /api/read-access', { mode: 'public', crossSiteOwnerStatus: { path: '/api/read-access', status: 403, body: {} } }, /FAIL {2}owner refused api \/api\/read-access/],
+  ]) {
+    const badPub = createStandInBrain(opts);
+    const baseBadPub = await badPub.start();
+    try {
+      const r = await runScript([baseBadPub, '--owner', '--expect', 'public', '--timeout', '500'], { BRAIN_SESSION_COOKIE: OWNER_COOKIE });
+      assert.equal(r.code, 1, `${label}: ${r.out}`);
+      assert.match(r.out, re, `${label}: ${r.out}`);
+    } finally {
+      await badPub.close();
+    }
+  }
+
+  // With --owner, every closed owner door or refused own-origin check fails.
+  for (const [label, opts, re] of [
+    ['closed /relay HTTP', { closeOwnerDoor: 'relay-http' }, /FAIL {2}owner relay HTTP \/relay: closed/],
     ['closed /neo4j/', { closeOwnerDoor: 'neo4j' }, /FAIL {2}owner database \/neo4j\/: closed/],
     ['closed /browser/', { closeOwnerDoor: 'browser' }, /FAIL {2}owner database \/browser\/: closed/],
-    ['own-origin refused', { refuseOwnOrigin: true }, /FAIL {2}owner own-origin api \/api\/status/],
+    ['closed /bolt WS', { closeOwnerDoor: 'bolt-ws' }, /FAIL {2}owner database WS \/bolt: closed/],
+    ['closed root WS', { closeOwnerDoor: 'root-ws' }, /FAIL {2}owner root WS \/: closed/],
+    ['own-origin api refused', { refuseOwnOrigin: true }, /FAIL {2}owner own-origin api \/api\/status/],
+    ['own-origin relay refused', { refuseOwnOriginRelay: true }, /FAIL {2}owner own-origin relay WS \/relay/],
   ]) {
     const bad = createStandInBrain({ mode: 'private', ...opts });
     const baseBad = await bad.start();
@@ -922,20 +1148,26 @@ test('as the owner, stranger checks run first with no session, then every owner 
 });
 
 test('the owner\'s session is refused with a foreign Origin, with a cross-site Sec-Fetch-Site, and with both', async () => {
-  for (const [label, opts] of [
-    ['ignores Origin', { ignoreOrigin: true }],
-    ['ignores Sec-Fetch-Site', { ignoreSecFetchSite: true }],
-    ['ignores both together', { ignoreBothOnly: true }],
-    ['ignores relay Origin only', { ignoreRelayOriginOnly: true }],
-    ['cross-site 403 instead of 401 sign-in-required', { crossSiteStatus: { path: '/api/status', status: 403 } }],
-    ['cross-site 500 instead of 401 sign-in-required', { crossSiteStatus: { path: '/api/status', status: 500 } }],
-    ['cross-site plain 401 without code', { crossSiteStatus: { path: '/api/status', status: 401, body: {} } }],
+  for (const [label, opts, ownerFailRe, strangerOkRe] of [
+    ['ignores Origin', { ignoreOrigin: true }, /FAIL {2}owner refused api \/api\/status \(foreign Origin alone\)/, null],
+    ['ignores Sec-Fetch-Site', { ignoreSecFetchSite: true }, /FAIL {2}owner refused api \/api\/status \(cross-site Sec-Fetch-Site alone\)/, null],
+    ['ignores both together', { ignoreBothOnly: true }, /FAIL {2}owner refused api \/api\/status \(foreign Origin and cross-site Sec-Fetch-Site\)/, null],
+    ['ignores relay Origin only', { ignoreRelayOriginOnly: true }, /FAIL {2}owner refused relay WS \/relay \(foreign Origin alone\)/, null],
+    ['owner-only cross-site 403 on api', { crossSiteOwnerStatus: { path: '/api/status', status: 403, body: {} } }, /FAIL {2}owner refused api \/api\/status \(foreign Origin alone\)/, /ok {2}foreign-origin api \/api\/status/],
+    ['owner-only cross-site 500 on api', { crossSiteOwnerStatus: { path: '/api/status', status: 500, body: {} } }, /FAIL {2}owner refused api \/api\/status \(foreign Origin alone\)/, /ok {2}foreign-origin api \/api\/status/],
+    ['owner-only cross-site bare 401 on api', { crossSiteOwnerStatus: { path: '/api/status', status: 401, body: {} } }, /FAIL {2}owner refused api \/api\/status \(foreign Origin alone\)/, /ok {2}foreign-origin api \/api\/status/],
+    ['owner-only cross-site 4-key 401 on api', { crossSiteOwnerStatus: { path: '/api/status', status: 401, body: { success: false, code: 'sign-in-required', error: 'Sign in', extra: 1 } } }, /FAIL {2}owner refused api \/api\/status \(foreign Origin alone\)/, /ok {2}foreign-origin api \/api\/status/],
+    ['owner-only cross-site 403 on relay', { crossSiteOwnerStatus: { path: '/relay', wsOnly: true, status: 403, body: {} } }, /FAIL {2}owner refused relay WS \/relay \(foreign Origin alone\)/, /ok {2}foreign-origin relay WS \/relay/],
+    ['owner-only cross-site 500 on relay', { crossSiteOwnerStatus: { path: '/relay', wsOnly: true, status: 500, body: {} } }, /FAIL {2}owner refused relay WS \/relay \(foreign Origin alone\)/, /ok {2}foreign-origin relay WS \/relay/],
+    ['owner-only cross-site www-auth 401 on relay', { crossSiteOwnerStatus: { path: '/relay', wsOnly: true, status: 401, wwwAuth: true, body: {} } }, /FAIL {2}owner refused relay WS \/relay \(foreign Origin alone\)/, /ok {2}foreign-origin relay WS \/relay/],
   ]) {
     const bad = createStandInBrain({ mode: 'private', ...opts });
     const baseBad = await bad.start();
     try {
       const r = await runScript([baseBad, '--owner', '--timeout', '500'], { BRAIN_SESSION_COOKIE: OWNER_COOKIE });
       assert.equal(r.code, 1, `${label}: ${r.out}`);
+      assert.match(r.out, ownerFailRe, `${label}: ${r.out}`);
+      if (strangerOkRe) assert.match(r.out, strangerOkRe, `${label}: stranger line must still pass so owner rule decides: ${r.out}`);
       assert.match(r.out, /read access: FAIL\s*$/, `${label}: ${r.out}`);
     } finally {
       await bad.close();
@@ -948,16 +1180,42 @@ test('the owner\'s mode refuses plain http outside loopback and bad session cook
   assert.equal(isLoopbackHost('::1'), true);
   assert.equal(isLoopbackHost('[::1]'), true);
   assert.equal(isLoopbackHost('localhost'), true);
+  assert.equal(isLoopbackHost('LOCALHOST'), true);
+  assert.equal(isLoopbackHost('localhost.example'), false);
+  assert.equal(isLoopbackHost('localhost.'), false);
+  assert.equal(isLoopbackHost('127.0.0.1.example'), false);
+  assert.equal(isLoopbackHost('127.0.0.2'), false);
   assert.equal(isLoopbackHost('example.test'), false);
-  const rHttp = await runScript(['http://example.test', '--owner'], { BRAIN_SESSION_COOKIE: OWNER_COOKIE });
-  assert.equal(rHttp.code, 2, rHttp.out);
-  assert.match(rHttp.stderr, /http:\/\/.*loopback|clear/i);
+
+  // Allowed origins via parseArgs (no network call).
+  assert.doesNotThrow(() => parseArgs(['http://LOCALHOST:1234', '--owner']));
+  assert.doesNotThrow(() => parseArgs(['https://example.test', '--owner']));
+  assert.doesNotThrow(() => parseArgs(['https://any.host.example:8443', '--owner']));
+
+  for (const addr of [
+    'http://example.test',
+    'http://localhost.example',
+    'http://localhost.',
+    'http://127.0.0.1.example',
+    'http://127.0.0.2',
+    'http://owneruser:ownerpass@example.test',
+    'http://owneruser:ownerpass@localhost.example',
+  ]) {
+    const rHttp = await runScript([addr, '--owner'], { BRAIN_SESSION_COOKIE: OWNER_COOKIE });
+    assert.equal(rHttp.code, 2, `${addr}: ${rHttp.out}`);
+    assert.match(rHttp.stderr, /http:\/\/.*loopback|clear/i, `${addr}: ${rHttp.stderr}`);
+    assert.ok(!rHttp.out.includes('owneruser'), `${addr}: username leaked`);
+    assert.ok(!rHttp.out.includes('ownerpass'), `${addr}: password leaked`);
+  }
 
   const brain = createStandInBrain({ mode: 'private' });
   const base = await brain.start();
   try {
     const rNoCookie = await runScript([base, '--owner']);
     assert.equal(rNoCookie.code, 2, rNoCookie.out);
+
+    const rBlankCookie = await runScript([base, '--owner'], { BRAIN_SESSION_COOKIE: '   ' });
+    assert.equal(rBlankCookie.code, 2, rBlankCookie.out);
 
     const badVal = 'bs_session=abc\r\nX-Injected: evil';
     const rBadCookie = await runScript([base, '--owner'], { BRAIN_SESSION_COOKIE: badVal });
@@ -972,6 +1230,37 @@ test('the owner\'s mode refuses plain http outside loopback and bad session cook
 test('the session is in no output, also after an error, and redactCookie hides full and partial values', async () => {
   assert.equal(redactCookie(`hdr ${OWNER_COOKIE}`, OWNER_COOKIE), 'hdr [redacted]');
   assert.equal(redactCookie('tok secret-owner-cookie-value-99999', OWNER_COOKIE), 'tok [redacted]');
+  assert.equal(redactCookie('keep spaces', '   '), 'keep spaces');
+
+  // Redaction runs before length cap and control chars become visible marks.
+  const longWithCookie = `${'p'.repeat(190)}${OWNER_COOKIE}\nread access: PASS\x1b[8m`;
+  const cleanField = sanitizeField(longWithCookie, OWNER_COOKIE);
+  assert.ok(!cleanField.includes('secret-owner-cookie-value'), `cookie leaked after cap: ${cleanField}`);
+  assert.ok(!cleanField.includes('\n'), `newline not escaped: ${cleanField}`);
+  assert.ok(!cleanField.includes('\x1b'), `ESC not escaped: ${cleanField}`);
+  assert.ok(cleanField.includes('[redacted]') || cleanField.endsWith('...'), `expected redaction/cap: ${cleanField}`);
+
+  const controlSafe = sanitizeField('a\nb\rc\x1b[8m\x00\x7f\u2028end', OWNER_COOKIE);
+  assert.match(controlSafe, /\\x0a/);
+  assert.match(controlSafe, /\\x0d/);
+  assert.match(controlSafe, /\\x1b/);
+  assert.match(controlSafe, /\\x00/);
+  assert.match(controlSafe, /\\x7f/);
+  assert.match(controlSafe, /\\u2028/);
+  assert.ok(!/[\x00-\x1f\x7f\u2028]/.test(controlSafe));
+
+  // Report-line redaction when a brain echoes the cookie into a Location header on an owner request.
+  const echoLoc = createStandInBrain({ mode: 'private', fault: { path: '/', kind: 'redirect-echo-cookie' } });
+  const baseEcho = await echoLoc.start();
+  try {
+    const r = await runScript([baseEcho, '--owner', '--timeout', '500'], { BRAIN_SESSION_COOKIE: OWNER_COOKIE });
+    assert.equal(r.code, 1, r.out);
+    assert.ok(!r.out.includes(OWNER_COOKIE), `cookie leaked in report line: ${r.out}`);
+    assert.ok(!r.out.includes('secret-owner-cookie-value-99999'), `cookie value leaked in report line: ${r.out}`);
+    assert.match(r.out, /FAIL {2}owner page \/: unknown \(302 -> \/bad\/\[redacted\]\)/, `expected [redacted] on report line: ${r.out}`);
+  } finally {
+    await echoLoc.close();
+  }
 
   const brain = createStandInBrain({ mode: 'private', fault: { path: '/api/status', kind: 'status', status: 500 } });
   const base = await brain.start();
@@ -990,16 +1279,114 @@ test('the session is in no output, also after an error, and redactCookie hides f
   }
 });
 
+test('no relay free text or control character is printed into report lines', async () => {
+  for (const word of ['auth-required', 'restricted', 'blocked', 'invalid', 'error', 'rate-limited', 'duplicate', 'pow']) {
+    assert.equal(relayReasonWord(`${word}: sensitive detail`), word);
+  }
+  assert.equal(relayReasonWord('customword: sensitive detail'), 'refused');
+  assert.equal(relayReasonWord('no colon here'), 'refused');
+
+  // Encoded and URL-decoded cookie repeated in CLOSED frame must never appear.
+  const encCookie = 'connect.sid=s%3Asid-made-up-0001112223';
+  for (const wsReplyMode of ['closed-cookie', 'closed-cookie-decoded']) {
+    const b = createStandInBrain({ mode: 'private', ownerCookie: encCookie, wsReplyMode });
+    const base = await b.start();
+    try {
+      const r = await runScript([base, '--owner', '--timeout', '500'], { BRAIN_SESSION_COOKIE: encCookie });
+      assert.equal(r.code, 1, `${wsReplyMode}: ${r.out}`);
+      assert.match(r.out, /101 CLOSED: error/, `${wsReplyMode}: ${r.out}`);
+      assert.ok(!r.out.includes('sid-made-up'), `${wsReplyMode} leaked cookie fragment: ${r.out}`);
+      assert.ok(!r.out.includes('connect.sid'), `${wsReplyMode} leaked cookie name: ${r.out}`);
+      assert.ok(!r.out.includes('no session for'), `${wsReplyMode} leaked relay free text: ${r.out}`);
+    } finally {
+      await b.close();
+    }
+  }
+
+  // Relay NOTICE with fake PASS line and ESC code must never add a line or print escape chars.
+  const inj = createStandInBrain({ mode: 'public', wsReplyMode: 'notice-inject' });
+  const baseInj = await inj.start();
+  try {
+    const r = await runScript([baseInj, '--expect', 'public', '--timeout', '500']);
+    assert.equal(r.code, 1, r.out);
+    const verdictLines = r.stdout.trim().split('\n').filter((l) => l.startsWith('read access:'));
+    assert.deepEqual(verdictLines, ['read access: FAIL'], `unexpected verdict lines: ${r.stdout}`);
+    assert.ok(!r.out.includes('\x1b'), `escape character leaked: ${r.out}`);
+    assert.match(r.out, /101 NOTICE: refused/);
+  } finally {
+    await inj.close();
+  }
+
+  const unk = createStandInBrain({ mode: 'public', wsReplyMode: 'notice-unknown-prefix' });
+  const baseUnk = await unk.start();
+  try {
+    const r = await runScript([baseUnk, '--expect', 'public', '--timeout', '500']);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /101 NOTICE: refused/);
+    assert.ok(!r.out.includes('customword') && !r.out.includes('leaked-secret-value'), r.out);
+  } finally {
+    await unk.close();
+  }
+
+  const okSec = createStandInBrain({ mode: 'public', wsReplyMode: 'ok-auth-secret' });
+  const baseOk = await okSec.start();
+  try {
+    const r = await runScript([baseOk, '--expect', 'public', '--timeout', '500']);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /101 OK: auth-required/);
+    assert.ok(!r.out.includes('secret-relay-detail'), r.out);
+  } finally {
+    await okSec.close();
+  }
+});
+
 test('an uncaught error exits 1 with read access: FAIL and never PASS', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ra-uncaught-'));
   const preload = path.join(tmp, 'boom.js');
-  fs.writeFileSync(preload, "const http = require('node:http'); http.request = () => { throw new Error('boom-uncaught'); };\n");
+  const preloadSilent = path.join(tmp, 'silent.js');
+  const preloadClose = path.join(tmp, 'close.js');
+  fs.writeFileSync(preload, `const http = require('node:http'); http.request = () => { throw new Error('boom\\nread access: PASS\\x1b[8m ${OWNER_COOKIE}'); };\n`);
+  fs.writeFileSync(preloadSilent, `
+    const { EventEmitter } = require('node:events');
+    const http = require('node:http');
+    const origSetTimeout = global.setTimeout;
+    global.setTimeout = (...args) => { const t = origSetTimeout(...args); if (t && t.unref) t.unref(); return t; };
+    http.request = () => { const ee = new EventEmitter(); ee.write = () => {}; ee.end = () => {}; ee.destroy = () => {}; return ee; };
+  `);
+  fs.writeFileSync(preloadClose, `
+    const { EventEmitter } = require('node:events');
+    const http = require('node:http');
+    http.request = () => {
+      const ee = new EventEmitter();
+      ee.write = () => {};
+      ee.destroy = () => {};
+      ee.end = () => { setImmediate(() => ee.emit('close')); };
+      return ee;
+    };
+  `);
   try {
-    const r = spawnSync(process.execPath, ['--require', preload, SCRIPT, 'http://127.0.0.1:1'], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, ['--require', preload, SCRIPT, 'http://127.0.0.1:1'], {
+      encoding: 'utf8',
+      env: { ...process.env, BRAIN_SESSION_COOKIE: OWNER_COOKIE },
+    });
     assert.equal(r.status, 1, r.stderr + r.stdout);
-    assert.match(r.stdout, /read access: FAIL\s*$/);
+    assert.deepEqual(r.stdout.trim().split('\n').filter((l) => l.startsWith('read access:')), ['read access: FAIL']);
     assert.doesNotMatch(r.stdout, /PASS/);
-    assert.match(r.stderr, /boom-uncaught/);
+    assert.ok(!r.stderr.includes(OWNER_COOKIE), `cookie leaked in error line: ${r.stderr}`);
+    assert.ok(!r.stderr.includes('secret-owner-cookie-value-99999'), `cookie value leaked in error line: ${r.stderr}`);
+    assert.ok(!r.stderr.includes('\x1b'), `ESC leaked in error line: ${r.stderr}`);
+    assert.match(r.stderr, /\[redacted\]/);
+
+    // Early event-loop exit with unsettled request must still exit 1 and never PASS.
+    const rSilent = spawnSync(process.execPath, ['--require', preloadSilent, SCRIPT, 'http://127.0.0.1:1', '--timeout', '5000'], { encoding: 'utf8' });
+    assert.equal(rSilent.status, 1, rSilent.stderr + rSilent.stdout);
+    assert.doesNotMatch(rSilent.stdout, /PASS/);
+
+    // A request that emits close without response or error must settle as connection closed, not timeout.
+    const rClose = spawnSync(process.execPath, ['--require', preloadClose, SCRIPT, 'http://127.0.0.1:1', '--timeout', '5000'], { encoding: 'utf8' });
+    assert.equal(rClose.status, 2, rClose.stderr + rClose.stdout);
+    assert.match(rClose.stdout, /connection closed/);
+    assert.doesNotMatch(rClose.stdout, /timeout/);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

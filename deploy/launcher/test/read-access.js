@@ -23,9 +23,38 @@ const { finalizeEvent, generateSecretKey, getPublicKey } = nostrPure;
 const DEFAULT_TIMEOUT_MS = 15000;
 const MAX_TIMEOUT_MS = 2147483647;
 const MAX_BODY_BYTES = 64 * 1024;
+const MAX_FIELD_LEN = 200;
 const LONGEST_NEXT = 2000;
 const FOREIGN_ORIGIN = 'https://elsewhere.example';
 const USAGE = 'usage: node deploy/launcher/test/read-access.js <url> [--expect private|public] [--owner] [--timeout ms]';
+const RELAY_REASON_WORDS = new Set([
+  'auth-required',
+  'restricted',
+  'blocked',
+  'invalid',
+  'error',
+  'rate-limited',
+  'duplicate',
+  'pow',
+]);
+
+function relayReasonWord(raw) {
+  const s = String(raw || '');
+  const colon = s.indexOf(':');
+  if (colon > 0) {
+    const word = s.slice(0, colon).trim().toLowerCase();
+    if (RELAY_REASON_WORDS.has(word)) return word;
+  }
+  return 'refused';
+}
+
+function safeDecodeURIComponent(s) {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
 
 function isLoopbackHost(hostname) {
   const bare = String(hostname || '').replace(/^\[|\]$/g, '').toLowerCase();
@@ -90,14 +119,38 @@ function parseArgs(argv) {
 }
 
 function redactCookie(text, cookie) {
-  if (!cookie) return String(text);
-  let out = String(text).split(cookie).join('[redacted]');
-  for (const part of cookie.split(';')) {
+  if (!cookie || !String(cookie).trim()) return String(text);
+  const full = String(cookie);
+  const tokens = new Set([full]);
+  const decodedFull = safeDecodeURIComponent(full);
+  if (decodedFull.length >= 6) tokens.add(decodedFull);
+  for (const part of full.split(';')) {
     const eq = part.indexOf('=');
     const val = (eq >= 0 ? part.slice(eq + 1) : part).trim();
-    if (val.length >= 6) out = out.split(val).join('[redacted]');
+    if (val.length >= 6) {
+      tokens.add(val);
+      const decodedVal = safeDecodeURIComponent(val);
+      if (decodedVal.length >= 6) tokens.add(decodedVal);
+    }
+  }
+  let out = String(text);
+  const ordered = [...tokens].sort((a, b) => b.length - a.length);
+  for (const tok of ordered) {
+    out = out.split(tok).join('[redacted]');
   }
   return out;
+}
+
+function sanitizeField(value, cookie, maxLen = MAX_FIELD_LEN) {
+  // Always redact on the full uncut string before escaping control characters or capping length.
+  const redacted = redactCookie(String(value ?? ''), cookie);
+  const visible = redacted.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g, (ch) => {
+    const code = ch.charCodeAt(0);
+    return code < 0x100
+      ? `\\x${code.toString(16).padStart(2, '0')}`
+      : `\\u${code.toString(16).padStart(4, '0')}`;
+  });
+  return visible.length > maxLen ? `${visible.slice(0, maxLen)}...` : visible;
 }
 
 function createBodyCollector() {
@@ -271,30 +324,31 @@ function wsRequest(origin, { path = '/', headers = {}, messages = [], expectRepl
       clearTimeout(timer);
       throw err;
     }
-    req.on('upgrade', (res, socket) => {
+    req.on('upgrade', (res, socket, head) => {
       activeSocket = socket;
       socket.on('error', () => {});
       if (!messages.length) {
         try { socket.end(encodeWsCloseFrame()); } catch {}
         setImmediate(() => { try { socket.destroy(); } catch {} });
-        done({ ok: true, status: 101, headers: res.headers, body: '', frames: [], truncated: false, closedEarly: false });
+        done({ ok: true, status: 101, headers: res.headers, body: '', frames: [], truncated: false, closedEarly: false, timedOut: false });
         return;
       }
+      clearTimeout(timer);
       const frames = [];
-      let buf = Buffer.alloc(0);
+      let buf = head && head.length ? Buffer.from(head) : Buffer.alloc(0);
       let gotTarget = false;
-      const finish = (closedEarly = false) => {
-        try { socket.end(encodeWsCloseFrame()); } catch {}
-        setImmediate(() => { try { socket.destroy(); } catch {} });
-        done({ ok: true, status: 101, headers: res.headers, body: frames.join('\n'), frames, truncated: false, closedEarly });
+      const finish = (closedEarly = false, timedOut = false) => {
+        if (timedOut) {
+          try { socket.destroy(); } catch {}
+        } else {
+          try { socket.end(encodeWsCloseFrame()); } catch {}
+          setImmediate(() => { try { socket.destroy(); } catch {} });
+        }
+        done({ ok: true, status: 101, headers: res.headers, body: frames.join('\n'), frames, truncated: false, closedEarly, timedOut });
       };
-      for (const msg of messages) socket.write(encodeWsTextFrame(JSON.stringify(msg)));
-      const remaining = Math.max(20, deadline - Date.now());
-      frameTimer = setTimeout(() => finish(false), Math.min(1500, remaining));
-      socket.on('data', (chunk) => {
-        buf = Buffer.concat([buf, chunk]);
+      const drainBuffer = () => {
         if (buf.length > MAX_BODY_BYTES * 2) {
-          finish(false);
+          finish(false, false);
           return;
         }
         while (buf.length >= 2) {
@@ -318,22 +372,31 @@ function wsRequest(origin, { path = '/', headers = {}, messages = [], expectRepl
             if (frames.length < 32) frames.push(text);
             if (isTargetRelayFrame(text, expectReply)) {
               gotTarget = true;
-              finish(false);
+              finish(false, false);
               return;
             }
             if (!expectReply && frames.length >= messages.length) {
               gotTarget = true;
-              finish(false);
+              finish(false, false);
               return;
             }
           } else if (opcode === 0x8) {
-            finish(!gotTarget);
+            finish(!gotTarget, false);
             return;
           }
         }
+      };
+      for (const msg of messages) socket.write(encodeWsTextFrame(JSON.stringify(msg)));
+      const remaining = Math.max(1, deadline - Date.now());
+      frameTimer = setTimeout(() => finish(false, true), remaining);
+      if (buf.length > 0) drainBuffer();
+      if (settled) return;
+      socket.on('data', (chunk) => {
+        buf = Buffer.concat([buf, chunk]);
+        drainBuffer();
       });
-      socket.on('end', () => finish(!gotTarget));
-      socket.on('close', () => finish(!gotTarget));
+      socket.on('end', () => finish(!gotTarget, false));
+      socket.on('close', () => finish(!gotTarget, false));
     });
     req.on('response', (res) => {
       const collector = createBodyCollector();
@@ -362,28 +425,40 @@ function wsRequest(origin, { path = '/', headers = {}, messages = [], expectRepl
   });
 }
 
-function isJsonSignInRequired(body) {
+function isClosedAppJson(body, truncated = false) {
+  if (truncated) return false;
+  let parsed;
   try {
-    const parsed = JSON.parse(body);
-    return parsed && parsed.code === 'sign-in-required';
+    parsed = JSON.parse(body);
   } catch {
     return false;
   }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
+  const keys = Object.keys(parsed);
+  if (keys.length !== 3) return false;
+  if (!keys.every((k) => k === 'success' || k === 'code' || k === 'error')) return false;
+  return parsed.success === false && parsed.code === 'sign-in-required' && typeof parsed.error === 'string' && parsed.error.length > 0;
 }
 
 function isOwnerRouteRefusal(res) {
-  if (!res.ok || res.status !== 401) return false;
-  if (res.headers?.['www-authenticate']) return false;
+  if (!res.ok || res.status !== 401 || res.truncated) return false;
+  if (res.headers && res.headers['www-authenticate'] !== undefined) return false;
+  if (isClosedAppJson(res.body, res.truncated)) return true;
+  let parsed;
   try {
-    const parsed = JSON.parse(res.body);
-    if (!parsed || parsed.success !== false) return false;
-    return parsed.code === 'sign-in-required' || /sign in/i.test(String(parsed.error || ''));
+    parsed = JSON.parse(res.body);
   } catch {
     return false;
   }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
+  const keys = Object.keys(parsed);
+  if (keys.length !== 2) return false;
+  if (!keys.every((k) => k === 'success' || k === 'error')) return false;
+  return parsed.success === false && typeof parsed.error === 'string' && /sign in/i.test(parsed.error);
 }
 
-function hasQueryOkResult(body) {
+function hasQueryOkResult(body, truncated = false) {
+  if (truncated) return false;
   try {
     const parsed = JSON.parse(body);
     if (!parsed || parsed.success !== true || !Array.isArray(parsed.data) || parsed.data.length === 0) return false;
@@ -401,6 +476,7 @@ function expectedSignInLocation(pathAndQuery) {
 
 function isExactSignInRedirect(res, origin, expectedPathAndQuery) {
   if (res.status !== 302) return false;
+  if (res.truncated || (res.body && res.body.length > 0)) return false;
   const loc = res.headers?.location;
   if (typeof loc !== 'string' || !loc || loc.startsWith('//')) return false;
   if (!expectedPathAndQuery) return false;
@@ -423,7 +499,7 @@ function redirectTemplate(loc) {
   return loc.replace(/(\?next=)[^&#]*/, '$1<next>');
 }
 
-function checkRelayReply(frames, closedEarly, requireAnswer, opts) {
+function checkRelayReply(frames, closedEarly, timedOut, requireAnswer, opts) {
   const parsed = [];
   for (const f of (frames || [])) {
     try {
@@ -438,23 +514,25 @@ function checkRelayReply(frames, closedEarly, requireAnswer, opts) {
       return { ok: true, detail: '101 answered' };
     }
     const closed = parsed.find((m) => m[0] === 'CLOSED' && m[1] === opts.subId);
-    if (closed) return { ok: false, detail: `101 CLOSED: ${String(closed[2] || '').slice(0, 60)}` };
+    if (closed) return { ok: false, detail: `101 CLOSED: ${relayReasonWord(closed[2])}` };
     const notice = parsed.find((m) => m[0] === 'NOTICE');
-    if (notice) return { ok: false, detail: `101 NOTICE: ${String(notice[1] || '').slice(0, 60)}` };
-    return { ok: false, detail: closedEarly ? '101 closed before EOSE/EVENT' : '101 no EOSE/EVENT' };
+    if (notice) return { ok: false, detail: `101 NOTICE: ${relayReasonWord(notice[1])}` };
+    if (timedOut) return { ok: false, detail: '101 no answer in time' };
+    return { ok: false, detail: closedEarly ? '101 closed before EOSE/EVENT' : '101 no answer in time' };
   }
   if (requireAnswer === 'relay-write') {
     const okMsg = parsed.find((m) => m[0] === 'OK' && m[1] === opts.eventId);
     if (okMsg) {
-      const reason = String(okMsg[3] || '');
-      if (/^(auth-required|restricted):/i.test(reason)) {
-        return { ok: false, detail: `101 OK refused: ${reason.slice(0, 60)}` };
+      const word = relayReasonWord(okMsg[3]);
+      if (word === 'auth-required' || word === 'restricted') {
+        return { ok: false, detail: `101 OK: ${word}` };
       }
       return { ok: true, detail: '101 OK' };
     }
     const notice = parsed.find((m) => m[0] === 'NOTICE');
-    if (notice) return { ok: false, detail: `101 NOTICE: ${String(notice[1] || '').slice(0, 60)}` };
-    return { ok: false, detail: closedEarly ? '101 closed before OK' : '101 no OK' };
+    if (notice) return { ok: false, detail: `101 NOTICE: ${relayReasonWord(notice[1])}` };
+    if (timedOut) return { ok: false, detail: '101 no answer in time' };
+    return { ok: false, detail: closedEarly ? '101 closed before OK' : '101 no answer in time' };
   }
   return { ok: true, detail: '101' };
 }
@@ -464,14 +542,14 @@ function classify(kind, res, origin, opts = {}) {
   const cut = res.truncated ? '; body cut at 64 KiB' : '';
   if (kind === 'ws' && res.status === 101) {
     if (opts.requireAnswer) {
-      const r = checkRelayReply(res.frames, res.closedEarly, opts.requireAnswer, opts);
+      const r = checkRelayReply(res.frames, res.closedEarly, res.timedOut, opts.requireAnswer, opts);
       return { state: r.ok ? 'open' : 'unknown', detail: `${r.detail}${cut}` };
     }
     return { state: 'open', detail: `101${cut}` };
   }
   if (res.status >= 200 && res.status < 300) {
     if (opts.requireQueryOk) {
-      if (hasQueryOkResult(res.body)) return { state: 'open', detail: `${res.status} ok=1${cut}` };
+      if (hasQueryOkResult(res.body, res.truncated)) return { state: 'open', detail: `${res.status} ok=1${cut}` };
       return { state: 'unknown', detail: `${res.status} without ok=1 result${cut}` };
     }
     if (res.body && res.body.length > 0) return { state: 'open', detail: `${res.status}${cut}` };
@@ -479,25 +557,31 @@ function classify(kind, res, origin, opts = {}) {
     return { state: 'unknown', detail: `${res.status} empty body` };
   }
   if (kind === 'api') {
-    if (res.status === 401 && isJsonSignInRequired(res.body)) return { state: 'closed', detail: `401 sign-in-required${cut}` };
-    return { state: 'unknown', detail: `${res.status}${cut}` };
+    if (res.status === 401 && isClosedAppJson(res.body, res.truncated)) return { state: 'closed', detail: '401 sign-in-required' };
+    const loc = res.status >= 300 && res.status < 400 && res.headers?.location ? ` -> ${res.headers.location}` : '';
+  return { state: 'unknown', detail: `${res.status}${loc}${cut}` };
   }
   if (kind === 'page') {
-    if (res.status === 401 && isJsonSignInRequired(res.body)) return { state: 'closed', detail: `401 sign-in-required${cut}` };
+    if (res.status === 401 && isClosedAppJson(res.body, res.truncated)) return { state: 'closed', detail: '401 sign-in-required' };
     if (isExactSignInRedirect(res, origin, opts.expectedPath)) {
-      return { state: 'closed', detail: `${res.status} -> ${res.headers.location}${cut}` };
+      return { state: 'closed', detail: `${res.status} -> ${res.headers.location}` };
     }
-    return { state: 'unknown', detail: `${res.status}${res.headers?.location ? ` -> ${res.headers.location}` : ''}${cut}` };
+    const nonEmpty = res.status === 302 && res.body && res.body.length > 0 && !res.truncated ? '; non-empty body' : '';
+    return { state: 'unknown', detail: `${res.status}${res.headers?.location ? ` -> ${res.headers.location}` : ''}${nonEmpty}${cut}` };
   }
   // Door (relay HTTP/WS, database paths, root WS).
   if (res.status === 401) {
-    if (res.headers?.['www-authenticate']) {
+    if (res.headers && res.headers['www-authenticate'] !== undefined) {
       return { state: 'unknown', detail: `401 with WWW-Authenticate (service asked for its own credentials)${cut}` };
     }
-    const note = isJsonSignInRequired(res.body) ? ' (note: body carried sign-in-required)' : '';
-    return { state: 'closed', detail: `401${note}${cut}` };
+    if (res.truncated) {
+      return { state: 'unknown', detail: `401${cut}` };
+    }
+    const note = isClosedAppJson(res.body, res.truncated) ? ' (note: body carried sign-in-required)' : '';
+    return { state: 'closed', detail: `401${note}` };
   }
-  return { state: 'unknown', detail: `${res.status}${cut}` };
+  const loc = res.status >= 300 && res.status < 400 && res.headers?.location ? ` -> ${res.headers.location}` : '';
+  return { state: 'unknown', detail: `${res.status}${loc}${cut}` };
 }
 
 function allowsForeignCredentials(res, foreignOrigin) {
@@ -721,12 +805,12 @@ async function main() {
   try {
     opts = parseArgs(process.argv.slice(2));
   } catch (err) {
-    console.error(err.message);
+    console.error(sanitizeField(err.message, ''));
     process.exitCode = 2;
     return;
   }
   const cookie = opts.ownerMode ? (process.env.BRAIN_SESSION_COOKIE || '') : '';
-  if (opts.ownerMode && !cookie) {
+  if (opts.ownerMode && !cookie.trim()) {
     console.error('BRAIN_SESSION_COOKIE is required for --owner mode');
     process.exitCode = 2;
     return;
@@ -745,7 +829,7 @@ async function main() {
   const ready = await httpRequest(origin, { path: '/api/ready', timeoutMs });
   if (!ready.ok || ready.status !== 200) {
     const detail = ready.ok ? String(ready.status) : ready.error;
-    console.log(redactCookie(`no ready brain answers at ${origin} (/api/ready: ${detail})`, cookie));
+    console.log(`no ready brain answers at ${sanitizeField(origin, cookie)} (/api/ready: ${sanitizeField(detail, cookie)})`);
     process.exitCode = 2;
     return;
   }
@@ -753,8 +837,10 @@ async function main() {
   let failed = false;
   const report = (label, state, ok, detail = '') => {
     if (!ok) failed = true;
-    const line = `${ok ? 'ok' : 'FAIL'}  ${label}: ${state}${detail ? ` (${detail})` : ''}`;
-    console.log(redactCookie(line, cookie));
+    const safeLabel = sanitizeField(label, cookie);
+    const safeState = sanitizeField(state, cookie);
+    const safeDetail = detail ? sanitizeField(detail, cookie) : '';
+    console.log(`${ok ? 'ok' : 'FAIL'}  ${safeLabel}: ${safeState}${safeDetail ? ` (${safeDetail})` : ''}`);
   };
 
   await runAlwaysOpenChecks({ origin, timeoutMs, report });
@@ -774,8 +860,12 @@ async function main() {
 
 module.exports = {
   parseArgs,
+  relayReasonWord,
   redactCookie,
+  sanitizeField,
   isLoopbackHost,
+  isClosedAppJson,
+  isOwnerRouteRefusal,
   isExactSignInRedirect,
   hasQueryOkResult,
   classify,
@@ -788,7 +878,7 @@ if (require.main === module) {
   process.exitCode = 1;
   main().catch((err) => {
     const cookie = process.env.BRAIN_SESSION_COOKIE || '';
-    console.error(redactCookie(`read-access error: ${err && err.message ? err.message : err}`, cookie));
+    console.error(`read-access error: ${sanitizeField(err && err.message ? err.message : err, cookie)}`);
     console.log('read access: FAIL');
     process.exitCode = 1;
   });
