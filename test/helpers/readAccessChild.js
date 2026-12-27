@@ -14,6 +14,7 @@
  *   { do: 'env', name, value }          sets a variable; value null removes it
  *   { do: 'deny', file }                looking at this path fails with EACCES from here on; file null ends it
  *   { do: 'refuse', on }                 putting a file in place fails with EACCES from here on; on false ends it
+ *   { do: 'save', mode }              saveOwnerChoice(mode): whether it was saved
  *   { do: 'tries' }                     how many times it was tried so far
  *   { do: 'wait', seconds }             moves the process's own clock on
  *   { do: 'processes' }                 how many processes were started so far, by any function of child_process
@@ -63,6 +64,7 @@ const STEPS = {
   env: ({ name, value }) => { if (value === null) delete process.env[name]; else process.env[name] = value; },
   deny: ({ file }) => { denied = file; },
   refuse: ({ on }) => { refusing = on; },
+  save: ({ mode }) => access.saveOwnerChoice(mode).saved,
   tries: () => tries,
   wait: ({ seconds }) => { waited += seconds; },
   processes: () => processes,

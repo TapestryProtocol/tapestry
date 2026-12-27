@@ -420,6 +420,17 @@ test('a record that could not be closed is closed for this process, and written 
   recordedAs(at, 'private', false, 'the record');
 }));
 
+test("a save of private takes the place of a decision that waits", () => install((at) => {
+  at.put(at.record, record('public', true));
+  const steps = [refuse(true), START, refuse(false), { do: 'save', mode: 'private' }, wait(61), READ];
+  const answers = at.ask(steps, { [SETTING]: 'private' });
+  assert(answers[3] === true, 'control: saved');
+  is(answers[5], 'private', 'owner', 'after the minute in which the decision would be written');
+  assert(at.recorded().closedByOwner === true, `the record still says that the owner closed it; got ${show(at.recorded())}`);
+  fs.rmSync(at.settings);
+  is(at.read({ [SETTING]: 'public' }), 'private', 'owner', 'and it holds without the settings file');
+}));
+
 test('a decision that waits gives way to a record that has come to be', () => install((at) => {
   at.put(path.join(at.data, 'scheduled-tasks.json'), '{}');
   const answers = at.ask([refuse(true), START, READ, refuse(false), { do: 'write', file: at.record, text: record('private') }, wait(61), READ]);
@@ -711,6 +722,23 @@ test("a save of private that can't write the record saves nothing", () => instal
   fs.rmdirSync(at.record);
   answers(await put(owner, { mode: 'private' }), 'private', 'owner', 'control: once the record can be written');
 })));
+
+test('a private that was not saved is a failure, also on a brain that is already private', async () => {
+  if (typeof process.getuid === 'function' && process.getuid() === 0) return; // root writes anywhere
+  for (const [env, mode, source] of [[{}, 'private', 'default'], [{ [SETTING]: 'public' }, 'public', 'environment']]) {
+    await install((at) => running(at, env, async ({ as, put }) => {
+      const owner = await as(OWNER);
+      fs.chmodSync(at.data, 0o500); // the record can't be made
+      try {
+        const r = await put(owner, { mode: 'private' });
+        assert(r.status === 500 && r.json.success === false && r.json.code === 'not-saved' && r.json.mode === mode && r.json.source === source, `500, with ${mode} in force; got ${said(r)}`);
+      } finally {
+        fs.chmodSync(at.data, 0o700);
+      }
+      assert(!fs.existsSync(at.record) && !fs.existsSync(at.settings), 'nothing was saved');
+    }));
+  }
+});
 
 test('the status says whether the choice was saved, and the mode says what is in force', () => install((at) => running(at, {}, async ({ as, put }) => {
   const owner = await as(OWNER);
