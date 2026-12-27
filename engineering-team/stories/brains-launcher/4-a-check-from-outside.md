@@ -26,9 +26,9 @@ don't have to take the setting's word for it.
       for each.
 - [ ] **AC-2 Three answers.** Each line says `closed`, `open` or `unknown`. `closed` is only the answer a private brain
       gives: for a page or the API, the app's exact three-key `401` (`success`, `code: "sign-in-required"`, `error`) or,
-      for a page, the exact `302` redirect to its sign-in page with an empty body; for a door, a short `401` with no
-      `WWW-Authenticate`. A `401` with `WWW-Authenticate` is `unknown`. `open` is a success with a body, or an accepted
-      WebSocket; where `open` is wanted, a relay must answer and the raw query must return `ok=1`, not only connect.
+      for a page, the exact `302` redirect to its sign-in page with an empty body; for a door, a `401` under 64 KiB with no
+      `WWW-Authenticate`. At a door, a `401` with `WWW-Authenticate` is `unknown`. `open` is a success with a body, or an
+      accepted WebSocket; where `open` is wanted, a relay must answer and the raw query must return `ok=1`, not only connect.
       Anything else is `unknown`. An `unknown` fails the check, and its line names the address and the status.
 - [ ] **AC-3 A verdict to act on.** It can be told to expect a private brain, which is the default, or a public one. The
       last line says pass or fail and the exit code agrees. With no ready brain at the address it says so and gives a code

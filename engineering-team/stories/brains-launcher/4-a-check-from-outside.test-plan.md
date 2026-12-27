@@ -18,6 +18,10 @@
 | AC-2 | a door 401 with WWW-Authenticate is unknown and a sign-in-required body at a door is noted | `deploy/launcher/test/read-access-script.test.js` | integration |
 | AC-2 | foreign-origin responses that allow credentials fail even when closed | `deploy/launcher/test/read-access-script.test.js` | integration |
 | AC-2 | no relay free text or control character is printed into report lines | `deploy/launcher/test/read-access-script.test.js` | integration |
+| AC-2 | a report line holds only the script's own words, whatever text the brain puts in its answers | `deploy/launcher/test/read-access-script.test.js` | integration |
+| AC-2 | a report line escapes control characters and hides the session in each of its fields | `deploy/launcher/test/read-access-script.test.js` | integration |
+| AC-2 | a relay answer that comes after many others or with the 101 counts, and one over the size cap is named so | `deploy/launcher/test/read-access-script.test.js` | integration |
+| AC-2 | a relay that never stops sending is left at the time limit, which does not start again after the handshake | `deploy/launcher/test/read-access-script.test.js` | integration |
 | AC-3 | the exit code and the last line agree, for both expected modes | `deploy/launcher/test/read-access-script.test.js` | integration |
 | AC-3 | in public mode and owner mode, a relay that refuses or stays silent or a failed query is unknown | `deploy/launcher/test/read-access-script.test.js` | integration |
 | AC-3 | no ready brain at the address gives its own code | `deploy/launcher/test/read-access-script.test.js` | integration |
@@ -28,6 +32,8 @@
 | AC-5 | the owner's session is refused with a foreign Origin, with a cross-site Sec-Fetch-Site, and with both | `deploy/launcher/test/read-access-script.test.js` | integration |
 | AC-5 | the owner's mode refuses plain http outside loopback and bad session cookies with exit 2 | `deploy/launcher/test/read-access-script.test.js` | integration |
 | AC-5 | the session is in no output, also after an error, and redactCookie hides full and partial values | `deploy/launcher/test/read-access-script.test.js` | integration |
+| AC-5 | a brain that echoes the session in any form and any place gets none of it printed | `deploy/launcher/test/read-access-script.test.js` | integration |
+| AC-5 | in public mode the owner's refusal is the app's exact answer and nothing near it | `deploy/launcher/test/read-access-script.test.js` | integration |
 | AC-6 | it leaves nothing stored on the brain, follows no redirect, asks no other host, and verifies TLS certificates | `deploy/launcher/test/read-access-script.test.js` | integration |
 
 ## Edge cases
