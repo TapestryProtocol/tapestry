@@ -72,3 +72,4 @@ node test/operations/graph/promote-to-concept.test.js
 - **PR14**, "a name a concept can't have": the scene changed the node's `name` and left its `tapestryValue`, which is where a node's name is read first, so the node's name was still a good one. It now changes both.
 - **PR22** listed three locks. There is a fourth, last: create-concept's own code locks the Properties Set it has just made, a node no other call can see. The test now expects those four, in that order.
 - **PR26** is new: an address that only starts with the old one, such as the same address with a nonce, is another node's and is left alone.
+- **Two existing suites count what the catalog holds**, and the full gate showed they needed the new operation: `protected-concepts` PC18 expects 31 writes, not 30; `firmware-edits` classes the two new change kinds, `element-promoted` and `address-followed`, as changes to the node they name.

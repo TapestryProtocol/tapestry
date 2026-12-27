@@ -82,14 +82,14 @@ async function makeNode(tx, { uuid, kind, labels, name, tags = [], pubkey, creat
  */
 async function becomeHeader(tx, key, { uuid, tags, drop = [] }) {
   const { rows } = await tx.run(
-    `MATCH (n:ListItem:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange
+    `MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange
      REMOVE n:ListItem
      SET n:ListHeader, n:ConceptHeader
      SET n.kind = 39998, n.uuid = $uuid
      RETURN count(n) AS n`,
     { key, uuid },
   );
-  if (!rows.length || Number(rows[0].n) !== 1) throw new Error(`the element ${key} was not found as one ListItem to make a concept header`);
+  if (!rows.length || Number(rows[0].n) !== 1) throw new Error(`the element ${key} was not found as one node to make a concept header`);
   if (drop.length) {
     await tx.run(
       `MATCH (:TapestryNode {tapestryKey: $key})-[:HAS_TAG]->(t:NostrEventTag)
