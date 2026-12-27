@@ -69,9 +69,11 @@ async function page({ search = '', signer = OWNER, session = null, check = null 
       assert(found.length === 1, `one button "${words}"; the page reads ${show(text(env.tree))}`);
       return found[0];
     };
+    /** `words`: what the page says between its title and its button; null for nothing. */
     const reads = (words, buttonWords) => {
       assert(byText(env.tree, WORDS.title).some((n) => n.type === 'h1'), `the title is "${WORDS.title}"; the page reads ${show(text(env.tree))}`);
-      assert(byText(env.tree, words).some((n) => n.type === 'p'), `the page says "${words}"; it reads ${show(text(env.tree))}`);
+      if (words === null) assert(![WORDS.ask, WORDS.refused].some((w) => text(env.tree).includes(w)), `the page says neither sentence; it reads ${show(text(env.tree))}`);
+      else assert(byText(env.tree, words).some((n) => n.type === 'p'), `the page says "${words}"; it reads ${show(text(env.tree))}`);
       assert(buttons(env.tree).length === 1 && !button(buttonWords).props.disabled, `its one button is "${buttonWords}", ready to press`);
     };
     await fn({ env, state, reads, pressOn: (words) => press(env, button(words)) });
@@ -107,8 +109,8 @@ test('an address on another site, or one that is not a path, leads to the first 
 
 test('the page says what to do, and asks for nothing that needs a sign-in', () => page({ search: '?next=/tapestry' }, async ({ state, reads }) => {
   reads(WORDS.ask, WORDS.signIn);
-  assert(show(state.requests.slice().sort()) === show(['GET /api/assistant/pubkey', 'GET /api/auth/status', 'GET /api/owner/pubkey', 'GET /api/relays', 'GET /api/status']),
-    `before a sign-in the providers ask for these five, and the page for nothing; got ${show(state.requests)}`);
+  assert(show(state.requests.slice().sort()) === show(['GET /api/assistant/pubkey', 'GET /api/auth/status', 'GET /api/owner/pubkey', 'GET /api/read-access/check', 'GET /api/relays', 'GET /api/status']),
+    `before a sign-in the page asks once whether it may read, and the providers for the other five; got ${show(state.requests)}`);
   assert(state.went.length === 0, 'and it stays');
 }));
 
@@ -125,9 +127,42 @@ test('after signing in, the visitor reaches the page asked for', async () => {
   }
 });
 
+test("the answer from before a sign-in says nothing about the account that signed in", async () => {
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  const check = async (state, answer) => { if (state.session === null) return answer(401); await held; return answer(204); };
+  await page({ search: '?next=/tapestry', check }, async ({ env, state, reads, pressOn }) => {
+    reads(WORDS.ask, WORDS.signIn);
+    await pressOn(WORDS.signIn);
+    assert(text(env.tree) === '', `while the server is asked about the owner, the page is blank; it reads ${show(text(env.tree))}`);
+    release();
+    await env.settle();
+    assert(show(state.went) === show(['/tapestry']), `then the owner goes on; got ${show(state.went)}`);
+  });
+});
+
 test('someone already signed in who may read is sent on at once', () => page({ search: '?next=/tapestry', session: OWNER }, async ({ state }) => {
   assert(show(state.went) === show(['/tapestry']), `sent on without a press; got ${show(state.went)}`);
 }));
+
+test('a visitor who may read without a sign-in is sent on, and never reads that the brain is private', async () => {
+  for (const session of [null, STRANGER]) {
+    for (const [search, to] of [['?next=%2Ftapestry%3Fq%3Da', '/tapestry?q=a'], ['', '/'], ['?next=//elsewhere.example', '/']]) {
+      let release;
+      const held = new Promise((resolve) => { release = resolve; });
+      const check = async (state, answer) => { await held; return answer(204); };
+      await page({ search, session, check }, async ({ env, state }) => {
+        const blank = (when) => assert(text(env.tree) === '' && buttons(env.tree).length === 0, `${when}, the page is blank; it reads ${show(text(env.tree))}`);
+        assert(state.requests.filter((r) => r.endsWith('/check')).length === 1, `asked once; got ${show(state.requests)}`);
+        blank('before the answer');
+        release();
+        await env.settle();
+        blank('after it');
+        assert(show(state.went) === show([to]), `${show(search)}: sent on to ${to}; got ${show(state.went)}`);
+      });
+    }
+  }
+});
 
 test("a signed-in stranger reads that this account can't open the brain, and can use another", () => page({ search: '?next=/tapestry', session: STRANGER, signer: STRANGER }, async ({ state, reads, pressOn }) => {
   reads(WORDS.refused, WORDS.another);
@@ -149,13 +184,13 @@ test('without an answer the visitor stays, and can sign in again', async () => {
   let failing = true;
   const check = (state, answer) => { if (failing) throw new TypeError('no network'); return answer(204); };
   await page({ session: OWNER, check }, async ({ state, reads, pressOn }) => {
-    reads(WORDS.ask, WORDS.signIn);
+    reads(null, WORDS.signIn);
     assert(state.went.length === 0, 'stays');
     failing = false;
     await pressOn(WORDS.signIn);
     assert(show(state.went) === show(['/']), `goes on; got ${show(state.went)}`);
   });
-  await page({ session: OWNER, check: (state, answer) => answer(502) }, async ({ reads }) => reads(WORDS.ask, WORDS.signIn));
+  await page({ session: OWNER, check: (state, answer) => answer(502) }, async ({ reads }) => reads(null, WORDS.signIn));
 });
 
 test('the app has the sign-in route outside the data layouts', () => {

@@ -3,9 +3,11 @@ import { safeNext } from '@tapestry/signInReturn';
 import { useAuth } from '../context/AuthContext';
 
 /** The page a visitor of a private brain signs in on (ADR security-auth-exposure/0012), and then goes back from.
- * It wears LoginErrorModal's classes, so it follows the Appearance setting with them. */
+ * It asks whether this browser may read before it shows anything. One that may, signed in or not, goes straight on, so
+ * the page says that a brain is private only when it is. It wears LoginErrorModal's classes, so it follows the Appearance
+ * setting with them. */
 
-// Whether the server lets this session read: 204 or 401. Anything else is no answer.
+// Whether the server lets this browser read: 204 or 401. Anything else is no answer.
 async function askMayRead() {
   try {
     const { status } = await fetch('/api/read-access/check', { cache: 'no-store' });
@@ -17,19 +19,20 @@ async function askMayRead() {
 
 export default function SignIn() {
   const { user, loading, login, logout } = useAuth();
-  const [refusedUser, setRefusedUser] = useState(null);
+  const [answer, setAnswer] = useState(null);
   const [busy, setBusy] = useState(false);
-  const refused = !!user && refusedUser === user;
+  // The server's answer about whoever is signed in now, or nobody. An older one doesn't count.
+  const answered = !loading && answer !== null && answer.user === user && answer.may !== true;
 
-  // Asks once for each sign-in: AuthContext gives a new `user` each time it reads one.
+  // Asks once when the page loads, and again after each sign-in or sign-out.
   useEffect(() => {
-    if (loading || !user) return undefined;
+    if (loading) return undefined;
     let current = true;
     askMayRead().then((may) => {
       if (!current) return;
-      if (may === false) setRefusedUser(user);
+      setAnswer({ user, may });
       if (may) {
-        // A full page load, so that every provider asks again as the person signed in.
+        // A full page load, so that every provider asks again as this visitor.
         const next = new URLSearchParams(window.location.search).get('next');
         window.location.replace(safeNext(next, window.location.origin));
       }
@@ -43,19 +46,21 @@ export default function SignIn() {
     setBusy(false);
   }
 
+  const place = { display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' };
+  if (!answered) return <main className="bsp-page" style={place} />;
   return (
-    <main className="bsp-page" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }}>
+    <main className="bsp-page" style={place}>
       <div className="bs-login-error-modal">
         <h1 className="bs-login-error-title">Sign in</h1>
-        {refused ? (
+        {user && answer.may === false ? (
           <>
             <p className="bs-login-error-message" role="status">This account can&apos;t open this brain.</p>
             <button className="bs-login-error-btn" disabled={busy} onClick={() => run(logout)}>Use another account</button>
           </>
         ) : (
           <>
-            <p className="bs-login-error-message">This brain is private. Sign in as its owner or an admin.</p>
-            <button className="bs-login-error-btn" disabled={busy || loading} onClick={() => run(login)}>Sign in</button>
+            {answer.may === false && <p className="bs-login-error-message">This brain is private. Sign in as its owner or an admin.</p>}
+            <button className="bs-login-error-btn" disabled={busy} onClick={() => run(login)}>Sign in</button>
           </>
         )}
       </div>
