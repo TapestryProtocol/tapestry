@@ -21,7 +21,7 @@ const URL_PATH = '/api/read-access';
 const GET = `GET ${URL_PATH}`;
 const PUT = `PUT ${URL_PATH}`;
 
-// Word for word: approved with the story, but for the last three, which it proposes.
+// Approved with the story, word for word.
 const COPY = {
   label: 'Who can read this brain',
   private: 'Only me and my admins',
@@ -222,15 +222,19 @@ test('it stands on the Accounts tab above Open sign-up: two labelled choices und
   assert(all(control(), (n) => n.type === 'input').length === 2, 'and no other field');
 })));
 
-test('the starting line shows exactly when the source is not the owner, and an unreadable file is said', () => brain({ mode: 'private' }, async (at) => {
-  for (const mode of ['private', 'public']) {
-    for (const source of ['environment', 'conf', 'first-start', 'default', 'owner', ...(mode === 'private' ? ['unreadable'] : [])]) {
-      await page(at, OWNER, async ({ shows, has }) => {
-        shows(mode, {}, source);
-        assert(has(COPY.starting) === (source !== 'owner'), `${source}: the starting line ${source !== 'owner' ? 'shows' : 'does not show'}`);
-        assert(has(COPY.unreadable) === (source === 'unreadable'), `${source}: the unreadable line`);
-        assert(!has(COPY.ownerOnly), `${source}: the owner is not told that they can't`);
-      }, { onGet: reply(200, { success: true, mode, source, leftPublicByUpgrade: false, leftPublicSince: null }) });
+test('the starting line shows to the owner alone, while the source is neither the owner nor unreadable', () => brain({ mode: 'private' }, async (at) => {
+  for (const [who, person] of [['the owner', OWNER], ['an admin', ADMIN]]) {
+    for (const mode of ['private', 'public']) {
+      for (const source of ['environment', 'conf', 'first-start', 'default', 'owner', ...(mode === 'private' ? ['unreadable'] : [])]) {
+        await page(at, person, async ({ shows, has }) => {
+          const what = `${who}, ${mode}, ${source}`;
+          const starting = person === OWNER && source !== 'owner' && source !== 'unreadable';
+          shows(mode, { enabled: person === OWNER }, what);
+          assert(has(COPY.starting) === starting, `${what}: the starting line ${starting ? 'shows' : 'does not show'}`);
+          assert(has(COPY.unreadable) === (source === 'unreadable'), `${what}: the unreadable line`);
+          assert(has(COPY.ownerOnly) === (person === ADMIN), `${what}: only an admin is told that they can't`);
+        }, { onGet: reply(200, { success: true, mode, source, leftPublicByUpgrade: false, leftPublicSince: null }) });
+      }
     }
   }
 }));
@@ -469,6 +473,22 @@ test("a notice's question that is answered after a save says nothing", async () 
     await env.settle();
     assert(text(env.tree) === '', `nothing is said; got ${show(text(env.tree))}`);
   } finally { globalThis.fetch = kept; }
+});
+
+// ── The papers ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test('the record gives every word of the copy, and nothing says that some of it waits for approval', () => {
+  const record = 'engineering-team/decisions/security-auth-exposure/0015-the-owner-opens-and-closes-a-brain-in-settings.md';
+  const story = 'engineering-team/stories/security-auth-exposure/34-the-owner-opens-and-closes-a-brain-in-settings';
+  const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const [, words] = read(record).match(/\n4\. \*\*The words\*\*, all approved with this story:\n([^]*?)\n5\. /) || [];
+  assert(words, 'Decision 4 says that all the words are approved');
+  for (const w of Object.values(COPY)) assert(words.includes(w.trim()), `Decision 4 gives ${show(w)}`);
+  // The record's own status line says Proposed, which is about the record.
+  for (const f of [record, `${story}.md`, `${story}.test-plan.md`, 'ui/src/pages/settings/ReadAccessSwitch.jsx', 'tests/brainstorm/read-access-switch.spec.js']) {
+    const text = read(f).replace(/^\*\*Status:\*\*.*$/m, '');
+    assert(!/\bproposed\b|\b(?:not|un)(?: yet)? ?approved\b/i.test(text), `${f} calls no word of the copy unapproved`);
+  }
 });
 
 // ── The docs ──────────────────────────────────────────────────────────────────────────────────────────────────────────

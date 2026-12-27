@@ -25,9 +25,10 @@ As an admin, I want to see whether the brain is open, so that I know who can rea
 
 - [x] **AC-1 The place and the words.** Settings → Accounts shows, above "Open sign-up", the label and the two choices of
       ADR 0015 Decision 4, word for word.
-- [x] **AC-2 The state.** The choice shown is the one in force on the server. While its source isn't the owner, the starting
-      line shows. While the settings file can't be read, the page says so. When the setting can't be read at all, neither
-      choice is shown as the one in force, and none can be made.
+- [x] **AC-2 The state.** The choice shown is the one in force on the server. While its source is neither the owner nor an
+      unreadable settings file, the owner sees the starting line. An admin never does. While the settings file can't be
+      read, the page says so. When the setting can't be read at all, neither choice is shown as the one in force, and none
+      can be made.
 - [x] **AC-3 It asks once.** Given the owner picks the other choice, then the page asks with that choice's own words and
       answers. Nothing is sent until the owner agrees. The other answer and Escape leave everything as it was.
 - [x] **AC-4 An admin sees it.** An admin sees the same state, disabled, and the line that only the owner can change it.
@@ -52,7 +53,7 @@ None. No concept, event kind or firmware changes.
 
 ## Open questions
 
-- Three lines of the copy are proposed and not yet approved (ADR 0015 Decision 4).
+None.
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/security-auth-exposure/0015-the-owner-opens-and-closes-a-brain-in-settings.md`

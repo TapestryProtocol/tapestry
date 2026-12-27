@@ -167,13 +167,14 @@ test.describe('Who can read this brain (security-auth-exposure #34)', () => {
   });
 
   test('W4: an admin sees the state, disabled, and is told that only the owner can change it', async ({ page }) => {
-    const state = await mock(page, { who: ADMIN_SESSION, access: { mode: 'public', source: 'owner' } });
+    const state = await mock(page, { who: ADMIN_SESSION, access: { mode: 'public', source: 'environment' } });
     await openAccounts(page);
     await expect(choice(page, PUBLIC)).toBeChecked();
     await expect(choice(page, PUBLIC)).toBeDisabled();
     await expect(choice(page, PRIVATE)).toBeDisabled();
     // Open sign-up says the same words, so the control's own are the first.
     await expect(page.getByText(OWNER_ONLY, { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(STARTING, { exact: true }), 'it speaks to the owner').toHaveCount(0);
     await choice(page, PRIVATE).click({ force: true, timeout: 1000 }).catch(() => {});
     await expect(question(page, CONFIRM_PRIVATE)).toHaveCount(0);
     expect(state.puts).toEqual([]);
@@ -194,6 +195,7 @@ test.describe('Who can read this brain (security-auth-exposure #34)', () => {
     await openAccounts(page);
     await expect(choice(page, PRIVATE)).toBeChecked();
     await expect(page.getByText(UNREADABLE, { exact: true })).toBeVisible();
+    await expect(page.getByText(STARTING, { exact: true })).toHaveCount(0);
   });
 
   test('W7: closing the brain ends the notice of an upgrade without a page load', async ({ page }) => {

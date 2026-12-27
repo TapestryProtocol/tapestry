@@ -12,9 +12,10 @@ Every Node test below is in `test/read-access-switch.test.js` unless the table n
 | Criterion | Test name | Level |
 |---|---|---|
 | AC-1 | the copy, word for word | unit |
+| AC-1 | the record gives every word of the copy, and nothing says that some of it waits for approval | unit |
 | AC-1 | it stands on the Accounts tab above Open sign-up: two labelled choices under one name | integration |
 | AC-1, AC-2 | W1 | browser |
-| AC-2 | the starting line shows exactly when the source is not the owner, and an unreadable file is said | integration |
+| AC-2 | the starting line shows to the owner alone, while the source is neither the owner nor unreadable | integration |
 | AC-2 | a setting that can't be read is said, and nothing can be chosen | integration |
 | AC-2 | W6 | browser |
 | AC-3 | it asks once before each change, and only the answer that agrees sends the save | integration |

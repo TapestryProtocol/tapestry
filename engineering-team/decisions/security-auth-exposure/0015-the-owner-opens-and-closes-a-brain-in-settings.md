@@ -28,27 +28,25 @@ No concepts, event kinds or firmware are touched.
    answer that changes nothing has the focus when the question opens, and Escape gives that answer. When the question
    closes, the focus goes back to the choice in force.
 
-4. **The words**, approved with this story:
+4. **The words**, all approved with this story:
 
    | Where | Words |
    |---|---|
    | Label | Who can read this brain |
    | `private` | Only me and my admins |
    | `public` | Anyone with the address |
-   | While the source isn't the owner | This is how this brain started. Change it here and your choice wins. |
+   | To the owner, while the source is neither the owner nor `unreadable` | This is how this brain started. Change it here and your choice wins. |
    | Before opening | Open this brain to anyone with its address? Anyone who has the address can read everything in it. |
    | Its answers | Open it / Keep it private |
    | Before closing | Make this brain private? Only you and your admins can read it after this. |
    | Its answers | Make it private / Keep it open |
    | To an admin | Only the owner can change this. |
-
-   Three more lines are proposed here and not yet approved:
-
-   | Where | Words |
-   |---|---|
    | While the source is `unreadable` | This brain's settings can't be read, so it is staying private. |
    | Before the reason a save failed | Couldn't change it: |
    | Before the reason a read failed | Couldn't read this brain's setting: |
+
+   The starting line speaks to the person who can change the setting, so an admin doesn't see it. While the settings file
+   can't be read the server refuses to open the brain, so the line would be untrue and doesn't show.
 
 5. **`GET /api/read-access` answers the owner and admins.** Its class in the route table goes from owner-only to the class
    that `GET /api/firmware-safety` has. Settings shows this control to an admin, disabled, and has to know what to show.
@@ -76,8 +74,7 @@ No concepts, event kinds or firmware are touched.
 - An admin sees whether the brain is open, and can't change it.
 - A page that is open in another tab shows the old state until it is loaded again. The gate goes by the new one from the
   next request.
-- While the settings file can't be read, both the unreadable line and the starting line show, since the source isn't the
-  owner. The server then refuses to open the brain and says why.
+- While the settings file can't be read, the owner can still ask to open the brain. The server refuses and says why.
 - **Firmware reinstall required?** No.
 
 ## Out of scope

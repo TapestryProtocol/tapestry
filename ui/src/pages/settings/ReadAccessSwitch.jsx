@@ -12,8 +12,7 @@ import { onReadAccessSaved, sayReadAccessSaved } from '../../utils/readAccessSav
  * anyone else); an admin sees it, disabled.
  */
 
-// Approved with story security-auth-exposure #34, but for the last three, which are proposed there. The tests read these
-// word for word.
+// Approved with story security-auth-exposure #34; the tests read these word for word.
 export const READ_ACCESS_COPY = {
   label: 'Who can read this brain',
   private: 'Only me and my admins',
@@ -126,6 +125,9 @@ export default function ReadAccessSwitch() {
     setBusy(false);
   }
 
+  // The starting line speaks to the owner. With an unreadable settings file it wouldn't be true: the brain can't be opened.
+  const starts = isOwner && access && access.source !== 'owner' && access.source !== 'unreadable';
+
   return (
     <div className="settings-group" style={{ padding: '1rem' }}>
       <div role="radiogroup" aria-labelledby={`${id}-label`}>
@@ -146,7 +148,7 @@ export default function ReadAccessSwitch() {
         ))}
       </div>
       {access?.source === 'unreadable' && <p className="settings-hint" style={{ margin: '0.5rem 0 0' }}>{COPY.unreadable}</p>}
-      {access && access.source !== 'owner' && <p className="settings-hint" style={{ margin: '0.5rem 0 0' }}>{COPY.starting}</p>}
+      {starts && <p className="settings-hint" style={{ margin: '0.5rem 0 0' }}>{COPY.starting}</p>}
       {!isOwner && <p className="settings-hint" style={{ margin: '0.5rem 0 0' }}>{COPY.ownerOnly}</p>}
       {loadError && <p className="settings-hint" role="status" style={{ margin: '0.5rem 0 0' }}>{COPY.loadFailedPrefix}{loadError}</p>}
       {pending !== null && (
