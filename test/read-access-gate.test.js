@@ -11,6 +11,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const Module = require('module');
+const { spawnSync } = require('child_process');
 const { startBuiltApp, makePerson, ECHO_API, ECHO_PAGE } = require('./helpers/builtApp');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -359,6 +360,53 @@ test("the firmware install's own requests and a scheduled job pass", async () =>
   const action = await brain.ask({ method: 'PUT', path: '/api/publish-policy', direct: true, body: {} });
   assert(action.status === 400, `an action reaches its handler, which refuses this body; got ${said(action)}`);
   assert(await brain.sessionReads() === before, 'and no session is read for any of them');
+});
+
+/**
+ * The address the class-thread pull asks, and what a brain answers it: { asked: [url], answers: [{ status, json }] }. A
+ * process of its own, since the module reads its settings when it loads. Its two request helpers aren't exported, so its
+ * text is loaded with one more export. `live` sends the requests; otherwise they are only written down.
+ */
+function classThreadRequests(env, { live = false } = {}) {
+  const file = path.join(ROOT, 'src/api/concept/pullClassThread.js');
+  const program = `
+    const fs = require('fs'); const Module = require('module'); const file = ${show(file)};
+    const m = new Module(file); m.filename = file; m.paths = Module._nodeModulePaths(${show(path.dirname(file))});
+    m._compile(fs.readFileSync(file, 'utf8') + ${show(`${NL}module.exports.ask = { apiGet, apiPost };${NL}`)}, file);
+    const out = { asked: [], answers: [] }; const real = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      out.asked.push(String(url));
+      if (!${live}) return { json: async () => ({}) };
+      const r = await real(url, init); const json = await r.json(); out.answers.push({ status: r.status, json });
+      return { json: async () => json };
+    };
+    (async () => {
+      await m.exports.ask.apiGet('/api/relay/external', { strict: '1' });
+      await m.exports.ask.apiPost('/api/strfry/publish', {});
+      process.stdout.write(${show(NL)} + JSON.stringify(out), () => process.exit(0));
+    })();`;
+  const all = { ...process.env, ...env };
+  for (const k of ['TAPESTRY_API_BASE', 'CONTROL_PANEL_PORT']) if (env[k] === undefined) delete all[k];
+  const r = spawnSync(process.execPath, ['-e', program], { cwd: ROOT, env: all, encoding: 'utf8', timeout: 60000 });
+  assert(r.status === 0, `the pull's process ended (exit ${r.status}): ${r.stderr.slice(-600)}`);
+  return JSON.parse(r.stdout.slice(r.stdout.lastIndexOf(NL) + 1));
+}
+
+test('pulling a class thread asks the app on its own port, and a base that is set still wins', async () => {
+  const paths = ['/api/relay/external?strict=1', '/api/strfry/publish'];
+  for (const [env, base] of [
+    [{}, 'http://127.0.0.1:7778'],
+    [{ CONTROL_PANEL_PORT: '17001' }, 'http://127.0.0.1:17001'],
+    [{ CONTROL_PANEL_PORT: '17001', TAPESTRY_API_BASE: '' }, 'http://127.0.0.1:17001'],
+    [{ CONTROL_PANEL_PORT: '17001', TAPESTRY_API_BASE: 'http://elsewhere.example:81' }, 'http://elsewhere.example:81'],
+  ]) {
+    const { asked } = classThreadRequests(env);
+    assert(show(asked) === show(paths.map((p) => base + p)), `with ${show(env)}, it asks ${base}; got ${show(asked)}`);
+  }
+  // A private brain lets both requests through to their handlers, which refuse them for what they lack.
+  const { answers } = classThreadRequests({ CONTROL_PANEL_PORT: new URL(brain.url).port }, { live: true });
+  assert(answers.length === 2 && answers.every((a) => a.status === 400), `a private brain's own handlers answer; got ${show(answers)}`);
+  assert(/filter is required/.test(answers[0].json.error) && /Missing event/.test(answers[1].json.error), `each in its own words; got ${show(answers)}`);
 });
 
 test('with local trust off, a loopback caller is judged by its sign-in', () => withApp({ readAccess: 'private', env: { TAPESTRY_LOCAL_TRUST: 'off' } }, async (app) => {
