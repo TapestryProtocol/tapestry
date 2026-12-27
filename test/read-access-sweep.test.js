@@ -8,6 +8,12 @@
  * owner and a local caller, on a private brain and on a public one. It reports what each request answered; this file
  * judges. No list of doors is kept by hand, so a door added later is swept too.
  *
+ * What it can't see. Nothing answers before the gate, and every request comes to the app as an ordinary one. The sweep reads
+ * routes, folders and mounts, so it doesn't see an `upgrade` handler put on the server in bin/control-panel.js, or an answer
+ * given inside a middleware that every request passes. Two tests hold what can be read cheaply: which layers stand above the
+ * gate, and that the server only hands requests to the app. A handler added in either place is outside this sweep and needs
+ * a test of its own.
+ *
  * If this suite names a door you added: it answered a stranger on a private brain. Register it below the gate, in or after
  * buildApp's `app.use(readAccessGate(...))`. A door that everyone must reach needs an entry in ALWAYS_OPEN
  * (src/lib/readAccess.js) and the same entry in test/fixtures/read-access/always-open.json, each with the reason. The
@@ -157,6 +163,17 @@ test('every door is read from the app, the made-up ones included', () => {
 test('nothing but the origin rule stands above the gate', () => {
   // A middleware at the root that answers some requests has no path to ask, so its place is held here. The first two are Express's own.
   assert(show(swept.aboveGate) === show(['query', 'expressInit', 'ownOrigin']), `the layers above the gate; got ${show(swept.aboveGate)}`);
+});
+
+test('the server hands each request to the app, and has no upgrade handler', () => {
+  const code = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, '');
+  const start = code('bin/control-panel.js');
+  const servers = start.match(/createServer\([^\n]*/g) || [];
+  assert(show(servers) === show(['createServer(credentials, app);', 'createServer(app);']), `each server is given the app and nothing else; got ${show(servers)}`);
+  for (const [file, text] of [['bin/control-panel.js', start], ['src/app.js', code('src/app.js')]]) {
+    const found = text.match(/^.*(?:['"`](?:upgrade|request|connect)['"`]|WebSocket\.?Server|shouldUpgradeCallback).*$/gmi) || [];
+    assert(found.length === 0, `${file} adds no handler that takes a request before the app does; got ${show(found.map((l) => l.trim()))}`);
+  }
 });
 
 test('every door the app has, asked as each of five callers, in both modes', () => {
