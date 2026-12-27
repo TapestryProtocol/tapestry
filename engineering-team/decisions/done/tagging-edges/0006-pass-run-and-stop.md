@@ -8,6 +8,9 @@ character; residual R9; the Implementer's as-built readings ratified)
 for this pass), with dated notes in ADRs `0003`, `0004` and `0005` (§ Amendments).
 **Amended (2026-11-07):** by `tagging-edges/0007` — D8's confirm step (now one controller step, refused when it cannot
 be recorded), D11's `confirm` action, D12's status members; the dated notes below name each.
+**Amended (2026-12-26):** by `security-auth-exposure/0011` Decisions 2 and 3 (proposed): a direct local call from another
+origin is refused by the central check, with its 401, before the handler's own cross-site 403. An owner's or admin's
+request from another origin has no session, so it gets the same 401. The handler's check stays.
 
 ## Context
 

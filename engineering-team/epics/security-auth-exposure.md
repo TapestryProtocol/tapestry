@@ -45,7 +45,7 @@ The write surface signs events **as the instance's Tapestry Assistant** and can 
 
 29. `stories/security-auth-exposure/29-the-app-is-built-apart-from-its-start.md`: the app can be built without being started, and one function says who a direct-local caller is. No change in behaviour. Book: `audits/private-by-default/`. **Done** (reviewed 2026-12-26 over two rounds, and the paper in a third pass).
 
-30. `stories/security-auth-exposure/30-sign-in-and-other-origins.md`: sign-in, and requests from other origins (ADR 0011). Book: `audits/private-by-default/`. **Draft.**
+30. `stories/security-auth-exposure/30-sign-in-and-other-origins.md`: sign-in, and requests from other origins (ADR 0011). Book: `audits/private-by-default/`. **Done** (reviewed 2026-12-26 over two rounds and a third pass).
 
 *(Further stories drawn at Planning as the work proceeds.)*
 

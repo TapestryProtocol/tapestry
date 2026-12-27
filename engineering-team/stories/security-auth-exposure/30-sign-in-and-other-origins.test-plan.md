@@ -5,7 +5,8 @@
 **Book:** `engineering-team/audits/private-by-default/book.md`
 **Date:** 2026-12-26
 **State:** done. `test/sign-in-handshake.test.js`, 13 tests, and `test/own-origin.test.js`, 19 tests, both registered in
-`test/registry.js`. Both send requests through the app that `src/app.js` builds, with keys made for the test.
+`test/registry.js`. Both send requests through the app that `src/app.js` builds, with keys made for the test. Two tests
+in `own-origin` call the rule's functions directly.
 
 ## Coverage map
 
@@ -61,7 +62,7 @@ Each was edited to hold the new one, and each still catches the mistake its old 
 | The owner check moved back before the signature; a role or a detail added to the first answer | SH |
 | The challenge kept after a refusal; a refused key left on the session | SH |
 | A role named in the general sign-in's answer to a bad signature | SH |
-| A setting read in the first step | SH |
+| The settings reader asked in the first step | SH |
 | A page names a match before the signature, or reads details from the check | SH |
 | The origin rule mounted below the session, or applied to writes only | OO |
 | `same-site` treated as the brain's own; `Origin` trusted over `Sec-Fetch-Site` | OO |
@@ -78,6 +79,7 @@ Each was edited to hold the new one, and each still catches the mistake its old 
   holds that.
 - What a browser stores and sends. The tests send the headers a browser would; no browser runs in the gate.
 - The 400 that the body parser gives a body it can't read, which comes before the handshake's own answers.
+- A setting read in the first step some other way than through the settings reader.
 
 ## How to run
 
