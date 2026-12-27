@@ -1,6 +1,6 @@
 # ADR 0135: `graph promote-to-concept` rewrites the element's own node as a concept header
 
-**Status:** Proposed
+**Status:** Accepted (by the owner, 2026-12-27, "Approve ADR 0135", the added refusal `named-by-address` included)
 **Date:** 2026-12-27
 **Story:** `engineering-team/stories/graph-operations-first-slice/135-promote-an-element-to-a-concept.md`
 
