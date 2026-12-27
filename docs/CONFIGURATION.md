@@ -71,6 +71,8 @@ Who may read this instance through its web app and its API (ADR security-auth-ex
 - `private`, the default, answers the owner, an admin and a direct-local caller. Anyone else is sent to the sign-in page, or gets a 401 from the API. An account that is neither the owner's nor an admin's gets the same answer.
 - `public` answers every visitor. What a visitor may do is still decided route by route.
 
+This setting governs the app's pages, files and API. The relay path and the database pages are served by the web server in front of the app, and a deployment covers them only when that server asks `GET /api/read-access/check` before it passes a request on. [`deploy/RUNBOOK.md`](../deploy/RUNBOOK.md) says where a hosted brain stands.
+
 The first of these that is set decides: the owner's saved choice (`readAccess.mode` in `settings.json`), `BRAINSTORM_READ_ACCESS` in the environment, the same name in `/etc/brainstorm.conf`, then the record this instance made at its first start. With none of them it is `private`. A misspelled value means `private`, and so does a `settings.json` that can't be read. An empty value in the environment or the conf counts as not set. `src/lib/readAccess.js` finds the value again for each request.
 
 A private instance still answers everyone on this short list:
