@@ -703,6 +703,27 @@ test('B2: the conf template reads it', () => {
   assert(t.includes('export BRAINSTORM_NEO4J_BROWSER_URL="${NEO4J_BROWSER_URL}"'), 'template must use ${NEO4J_BROWSER_URL}');
 });
 
+test('the brain template gives the main container longer to stop than the waits inside it add up to', () => {
+  const template = fs.readFileSync(path.join(REPO, 'deploy/templates/brain.compose.yml'), 'utf8');
+  const conf = fs.readFileSync(path.join(REPO, 'docker/supervisord.conf'), 'utf8');
+  const services = template.slice(template.indexOf('\nservices:'));
+  const tapestry = services.match(/^ {2}tapestry:\n([\s\S]*?)(?=^ {2}[\w-]+:|^volumes:)/m);
+  assert(tapestry, 'tapestry service not found');
+  const graceMatch = tapestry[1].match(/^ {4}stop_grace_period:\s*(\d+)s\s*$/m);
+  assert(graceMatch, 'tapestry service needs stop_grace_period in seconds');
+  const redis = services.match(/^ {2}redis:\n([\s\S]*?)(?=^ {2}[\w-]+:|^volumes:)/m);
+  assert(redis && !/stop_grace_period/.test(redis[1]), 'redis keeps Docker default stop wait');
+  const grace = Number(graceMatch[1]);
+  const sections = [...conf.matchAll(/^\[program:([^\]]+)\]\n([\s\S]*?)(?=^\[|(?![\s\S]))/gm)];
+  assert(sections.length > 0, 'no [program:...] sections found in docker/supervisord.conf');
+  let total = 0;
+  for (const [, , body] of sections) {
+    const m = body.match(/^stopwaitsecs\s*=\s*(\d+)\s*$/m);
+    total += m ? Number(m[1]) : 10;
+  }
+  assert(grace >= total + 15, `stop_grace_period (${grace}s) must be at least 15s more than supervisor sum (${total}s)`);
+});
+
 async function run() {
   let pass = 0, fail = 0;
   for (const t of tests) {

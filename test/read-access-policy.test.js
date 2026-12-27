@@ -608,8 +608,11 @@ test('the owner saves each value, and it wins over the environment after a resta
 
 test("an admin, a stranger and the general settings routes can't change it", () => install((at) => running(at, { [SETTING]: 'public' }, async ({ app, as, get, put }) => {
   const [owner, admin, stranger] = [await as(OWNER), await as(ADMIN), await as(STRANGER)];
-  for (const [who, cookie, status] of [['an admin', admin, 403], ['a signed-in stranger', stranger, 403], ['a visitor', undefined, 401]]) {
-    for (const r of [await get(cookie), await put(cookie, { mode: 'private' })]) assert(r.status === status, `${who}: ${status}; got ${said(r)}`);
+  for (const [who, cookie, status, reads] of [['an admin', admin, 403, 200], ['a signed-in stranger', stranger, 403, 403], ['a visitor', undefined, 401, 401]]) {
+    const [read, save] = [await get(cookie), await put(cookie, { mode: 'private' })];
+    // An admin sees the setting, since Settings shows it to them (ADR security-auth-exposure/0015).
+    assert(read.status === reads, `${who} reads: ${reads}; got ${said(read)}`);
+    assert(save.status === status, `${who} saves: ${status}; got ${said(save)}`);
   }
   for (const cookie of [owner, admin]) {
     const patch = await app.ask({ method: 'PUT', path: '/api/settings', cookie, body: { readAccess: { mode: 'private' } } });

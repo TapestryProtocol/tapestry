@@ -321,6 +321,9 @@ const suites = [
   // security-auth-exposure #33 (ADR 0014): the setting that keeps the session cookie to HTTPS. Stack-free: the real app in
   // child processes, with an in-memory session store.
   { file: 'session-cookie.test.js' },
+  // security-auth-exposure #34 (ADR 0015): the owner opens and closes a brain on Settings → Accounts, an admin sees it, and
+  // who may ask the route. Stack-free: the real component, notice and providers, rendered in Node, over the real app.
+  { file: 'read-access-switch.test.js' },
   // security-auth-exposure #8 — the admin-action sweep: one total route table, default-deny (ADR 0005). The structural
   // half (route-walk coverage, AC-6, resolver agreement) and the behavioural half (AC-1/2/3/4/5/7 + the two owner-only
   // parameter rules) through the real middleware and the conf seam. The named half pins class-A members and the two
