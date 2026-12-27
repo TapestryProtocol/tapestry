@@ -127,7 +127,7 @@ wait_for() { # SLUG WORD SECONDS: prints how long it took
 field() { printf '%s' "$1" | head -n 1 | sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p"; }
 
 step "the page answers through Caddy, and /ask does not"
-curl_edge "$DOMAIN" / | grep -q 'can be read by anyone with its URL' && ok "page" || bad "page"
+curl_edge "$DOMAIN" / | grep -q 'can be read only by you and the admins you add' && ok "page" || bad "page"
 [ "$(curl_edge "$DOMAIN" "/ask?domain=$SLUG.$DOMAIN" -o /dev/null -w '%{http_code}')" = 404 ] && ok "/ask is 404 from outside" || bad "/ask answered from outside"
 # www is checked on the droplet only: under local_certs, Caddy leaves it to the on-demand * site, which refuses it.
 ws_status() { # HOST PATH: the status of a websocket upgrade through Caddy

@@ -3,9 +3,9 @@
 How to run the launcher at `tapestry.ninja`, and how to run one brain yourself without it. A brain is a Tapestry instance
 owned by one nostr key. One droplet holds several, one compose stack each.
 
-**What is in a brain can be read by anyone with its URL.** `POST /api/neo4j/query` takes any plain read with no sign-in,
-and the relay at `/relay` is open to read and to write. Put nothing private in one yet. Brains are isolated from each other, not from
-the internet, and not from whoever has root on the droplet.
+**A new brain can be read only by its owner and the admins they add.** The people who run the host can still read it. The
+owner can open it to everyone from inside the brain, and a brain marked public is open to anyone with its address. Brains are
+isolated from each other, not from whoever has root on the droplet.
 
 ## What was checked in the tree
 

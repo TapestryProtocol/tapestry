@@ -73,8 +73,11 @@ test('the page is open to anyone, and nothing outside public/ can be read', asyn
   assert.equal((await call('GET', '/../lib/http.js')).status, 404);
 }));
 
-test('the page says plainly that a brain can be read by anyone with its URL', async () => withServer(async ({ call }) => {
-  assert.match((await call('GET', '/')).text, /can be read by anyone with its URL/);
+test('the page has the new sentence and not the old one', async () => withServer(async ({ call }) => {
+  const html = (await call('GET', '/')).text;
+  assert.ok(html.includes('<p class="warning">A new brain can be read only by you and the admins you add. The people who run this server can still read it. You can open it to everyone from inside the brain.</p>'), 'new warning missing');
+  assert.ok(!html.includes('Put nothing private in it yet'), 'old warning still present');
+  assert.ok(!html.includes('can be read by anyone with its URL'), 'old warning still present');
 }));
 
 test('no signature, or a bad one, gets 401', async () => withServer(async ({ call, brains }) => {
