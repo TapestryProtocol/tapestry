@@ -3,6 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-07-19
 **Story:** `engineering-team/stories/security-auth-exposure/1-close-unauthenticated-write-surface.md`
+**Amended by:** ADR 0011 (2026-12-26, proposed), Decision 3: a request from another origin never counts as a direct-local caller.
 
 ## Context
 
