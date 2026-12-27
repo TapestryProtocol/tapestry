@@ -156,7 +156,7 @@ const HEADERS_KINDS = ['headers-concept', 'headers-line', 'headers-count', 'head
  * #2; ADR node-reduction-verdict/0002 Decision 9).
  *
  * A target may ask for `wide`, the wider panel, and for `json`, the tabs "Overview" and "Tapestry JSON" under the title. Only
- * a concept's "Graphical View" asks for either. The tab stays from one node to the next while the panel stands open.
+ * the "Graphical View" of a concept and of a graph ask for them. The tab stays from one node to the next while the panel stands open.
  */
 export default function PreviewPanel({ onReadStatus }) {
   const { preview, closePreview, layoutMode } = usePanels();

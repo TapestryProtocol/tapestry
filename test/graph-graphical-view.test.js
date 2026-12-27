@@ -393,17 +393,18 @@ async function lastOpened(p, node) {
   return p.opened[p.opened.length - 1];
 }
 
-test('GGV-U8 (AC-9): selecting a concept lights its lines and opens the same preview as in "Concept headers only"; pressing it again closes it', async () => {
+test('GGV-U8 (AC-9): selecting a concept lights its lines and opens the same preview as in "Concept headers only", in the wide panel and with its Tapestry JSON; pressing it again closes it', async () => {
   const want = new Map();
   const names = ['dog', 'word', 'concept header', 'grok bot'];
   await with_({ picture: 'headers' }, async (p) => {
     for (const n of names) want.set(n, await lastOpened(p, all(p.env.tree, (x) => x.type === 'button' && has(x, 'explorer-picture-node-btn') && flat(text(x)) === n)[0]));
   });
   assert(want.get('dog').kind === 'headers-concept' && want.get('dog').lines.length > 0, 'what "Concept headers only" opens');
+  assert(names.every((n) => !want.get(n).wide && !want.get(n).json), '"Concept headers only" keeps the panel it had');
   await with_({}, async (p) => {
     drawn(p, 92);
     const card = (n) => cardOf(p, n);
-    for (const n of names) assert(show(await lastOpened(p, card(n))) === show(want.get(n)), `${n} opens the same preview; got ${show(p.opened[p.opened.length - 1]).slice(0, 200)}`);
+    for (const n of names) assert(show(await lastOpened(p, card(n))) === show({ ...want.get(n), wide: true, json: true }), `${n} opens the same preview, in the wide panel and with its Tapestry JSON; got ${show(p.opened[p.opened.length - 1]).slice(0, 200)}`);
     await press(p.env, card('dog'));
     await p.settle();
     const k = FX.headerKey('dog');
@@ -414,7 +415,7 @@ test('GGV-U8 (AC-9): selecting a concept lights its lines and opens the same pre
   });
 });
 
-test('GGV-U9 (AC-9, AC-2): selecting a line, or the small loop of a line to itself, lights it and opens the same preview as in "Concept headers only"', async () => {
+test('GGV-U9 (AC-9, AC-2): selecting a line, or the small loop of a line to itself, lights it and opens the same preview as in "Concept headers only", in the wide panel', async () => {
   const want = [];
   const loops = [];
   await with_({ picture: 'headers', tapestry: 'bot team' }, async (p) => {
@@ -435,7 +436,7 @@ test('GGV-U9 (AC-9, AC-2): selecting a line, or the small loop of a line to itse
       seen.push(await lastOpened(p, all(g, (n) => n.type === 'path' && has(n, 'explorer-whole-hit'))[0]));
       assert(litIn(p).length === 1 && pathsOf(litIn(p)[0])[0] === run, 'the line alone is lit');
     }
-    assert(show(seen.map(show).sort()) === show([...want, ...loops].map(show).sort()), `the same twelve previews; got ${show(seen.map((t) => t && t.kind))}`);
+    assert(show(seen.map(show).sort()) === show([...want, ...loops].map((t) => show({ ...t, wide: true })).sort()), `the same twelve previews, wide, and none asks for JSON; got ${show(seen.map((t) => t && t.kind))}`);
   });
 });
 

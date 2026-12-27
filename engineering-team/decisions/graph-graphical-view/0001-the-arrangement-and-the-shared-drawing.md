@@ -151,6 +151,10 @@ alone, so none of these moves a concept or runs the search again.
 What the previews take moves out of `HeadersPicture.jsx` into three pure functions in `explorerHeadersPicture.js`
 (`conceptPreview`, `linePreview`, `ownPreview`), which both pictures call. "Concept headers only" keeps its behavior.
 
+*Added 2026-12-26, on the owner's yes:* this view opens those previews in the wide panel, and a concept's with the tab
+"Tapestry JSON", as a concept's own "Graphical View" has since that day (ledger row
+`2026-12-26-graphical-view-panel-shows-json`). It only sets the two flags `PreviewPanel.jsx` already takes.
+
 ### Decision 6: colors
 
 The view has its own, as custom properties in `explorer-graphical.css`. These are the mockup's, checked for color blindness:

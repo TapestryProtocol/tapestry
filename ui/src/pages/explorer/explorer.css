@@ -1914,7 +1914,7 @@
   width: var(--panel-w);
 }
 /* The Graphical View's preview is wider where the picture keeps its 640 px beside it (ledger row
-   2026-12-26-graphical-view-panel-shows-json). That page never has the list panel, so docking is as it was. What it adds
+   2026-12-26-graphical-view-panel-shows-json). A page with that view never has the list panel, so docking is as it was. What it adds
    comes first from the empty margin at the right of --container-app, so on a wide screen the picture loses nothing. */
 @media (min-width: 1280px) {
   .explorer .explorer-preview-panel.explorer-preview-wide {

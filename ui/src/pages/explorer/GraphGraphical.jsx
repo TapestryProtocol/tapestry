@@ -18,7 +18,7 @@ import './explorer-graphical.css';
 /**
  * A graph's picture "Graphical View" (story graph-graphical-view #1; ADR graph-graphical-view/0001 Decision 5): its concept
  * headers, with vertical integrations running down and horizontal ones left to right. It reads what "Concept headers only"
- * reads, folds what that picture folds, and opens the same previews. src/lib/explorerIntegrationGraph.js decides what
+ * reads, folds what that picture folds, and opens the same previews in the wide panel. src/lib/explorerIntegrationGraph.js decides what
  * stands where, and WholePicture draws it and holds a reader's drags and what is selected. Nothing is written.
  *
  * The arrangement is worked out once, when the answer comes, and takes about half a second for 92 concepts. Hiding a kind
@@ -74,11 +74,14 @@ export default function GraphGraphical({ scope, graphKey, graphName, tablePath, 
     };
   }, [made]);
 
-  const previewOf = useCallback((n) => conceptPreview(n.key, made.concepts, made.folds, made.nameOf, WORDS, fill), [made]);
-  const previewOfLine = useCallback((e) => {
-    if (e.from === e.to) return ownPreview(made.folds.own.find((o) => o.type === e.type && o.concept === e.from), made.nameOf, WORDS, fill);
-    return linePreview(data.lines.find((l) => wayOf(l) === wayOf(e)), made.nameOf, WORDS, fill);
-  }, [made, data]);
+  // The wide panel, with a concept's Tapestry JSON, as a concept's own "Graphical View" asks for. A line has no JSON.
+  const previewOf = useCallback((n) => ({ ...conceptPreview(n.key, made.concepts, made.folds, made.nameOf, WORDS, fill), wide: true, json: true }), [made]);
+  const previewOfLine = useCallback((e) => ({
+    ...(e.from === e.to
+      ? ownPreview(made.folds.own.find((o) => o.type === e.type && o.concept === e.from), made.nameOf, WORDS, fill)
+      : linePreview(data.lines.find((l) => wayOf(l) === wayOf(e)), made.nameOf, WORDS, fill)),
+    wide: true,
+  }), [made, data]);
 
   if (graphFail && !onGraphFailure) return <GraphFailurePanel failure={graphFail} onTryAgain={read.retry} />;
 

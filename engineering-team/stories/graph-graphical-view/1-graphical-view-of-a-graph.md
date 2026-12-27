@@ -119,3 +119,4 @@ Implementation, 2026-12-25. Judgment calls the ADR leaves open; none changes a d
 - **A group with a line to a framing concept stands under the side of the frame it touches,** left or right. The ADR says "right under it".
 - **When the best attempt is chosen, a vertical line counts as against its direction too,** and not only a "provides values for" line that runs leftward. The ADR names the count and not which lines are in it.
 - **The control that draws the busy concepts' lines reads "Draw the lines the counts stand for".** The ADR gives no wording. It waits for the product team in the ledger row `2026-12-25-a-graphs-graphical-view-awaits-design`.
+- **AC-9's preview stands in a wider panel, and a concept's has a second tab, "Tapestry JSON"** (2026-12-26, after the review, on the owner's yes). What the preview says is still what "Concept headers only" says. A concept's own "Graphical View" got the same panel that day, and the two should match.
