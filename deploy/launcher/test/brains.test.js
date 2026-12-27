@@ -831,7 +831,7 @@ test('a second start changes no byte of the registry file', () => {
 });
 
 test('a name with no record is logged and changes nothing', () => {
-  // B2: an unknown entry or wrong form in keepPublicAtUpgrade stops adoption before marking any record.
+  // An unknown entry or wrong form in keepPublicAtUpgrade stops adoption before marking any record.
   for (const [label, launcherJson, badEntry] of [
     ['unknown name', '{"keepPublicAtUpgrade":["ghost"]}', '"ghost"'],
     ['wrong case', '{"keepPublicAtUpgrade":["ONE"]}', '"ONE"'],
@@ -850,7 +850,7 @@ test('a name with no record is logged and changes nothing', () => {
     assert.equal(fs.readFileSync(ctx.regFile, 'utf8'), before, `${label}: no record may be marked`);
   }
 
-  // All valid/empty/misspelled/duplicate S1 forms:
+  // Valid, empty, misspelled and duplicate list forms:
   for (const [label, rawJson, expectMode] of [
     ['exact', '{"keepPublicAtUpgrade":["one"]}', 'public'],
     ['duplicate entry', '{"keepPublicAtUpgrade":["one","one"]}', 'public'],
