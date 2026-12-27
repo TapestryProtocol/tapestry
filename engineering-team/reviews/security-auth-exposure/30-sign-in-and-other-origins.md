@@ -123,6 +123,15 @@ run alone at `35c9701d4`, all passed: `sign-in-handshake` 13, `own-origin` 19, `
 - The full gate, by the reviewer.
 - The time an answer takes.
 
+## Checked after the review, by the author's side
+
+The branch, with `staging` merged in, was built into the container image and started from the launcher's template on a
+developer's machine. Requests went through the container's own web server. The first step of both sign-ins answered the
+owner's key and another key alike. A sign-in shaped as a browser's, from the instance's own origin, completed. A request
+with that good session from another origin was judged as signed out, and a write only the owner may make got 401 from
+there, which is the outside check ADR 0011 Decision 5 asks for. A caller that sends neither header kept its session.
+The reviewer did not see this run. A real browser and a host's outer web server were not part of it.
+
 ## In the same commit
 
 - [x] The story's `**Status:**` is `Done`, and its line in the epic says so.
