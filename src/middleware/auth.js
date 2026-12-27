@@ -8,7 +8,7 @@ const fs = require('fs');
 const { getConfigFromFile, getAdminPubkeys } = require('../utils/config');
 const CustomerManager = require('../utils/customerManager');
 const { resolveRouteAccess, matchesRoute } = require('./routeAccess');
-const { isDirectLocal } = require('../lib/instance-access');
+const { isDirectLocal, isOwnOrigin } = require('../lib/instance-access');
 const { answerFailure } = require('../lib/answer-failure');
 
 // ── Signed-challenge verification (ADR security-auth-exposure/0003) ──
@@ -60,91 +60,35 @@ function finalizeAuthenticatedSession(req, pubkey) {
     });
 }
 
+// A key as the handshake takes it. Case is left to the signature check.
+const PUBKEY_FORM = /^[0-9a-fA-F]{64}$/;
+
 /**
- * Verify if a pubkey belongs to the system owner
+ * The first step of both sign-ins: give the key a challenge to sign. The answer is the same for every key of the right
+ * form, whoever it belongs to and whether or not an owner is set (ADR security-auth-exposure/0011 Decision 1), so this
+ * never reads who the owner is. It keeps a PENDING claim and never a session identity, which only a verified login sets.
+ *
+ * A request from another origin has no session (Decision 2), so its claim is not kept: the answer starts no session and
+ * sets no cookie.
  */
-function handleAuthVerify(req, res) {
+function startSignIn(req, res) {
     try {
         const { pubkey } = req.body;
-        
+
         if (!pubkey) {
             return res.status(400).json({ error: 'Missing pubkey parameter' });
         }
-        
-        console.log(`Received authentication request from pubkey: ${pubkey}`);
-        
-        // Debug: Inspect the config file directly
-        const confFile = '/etc/brainstorm.conf';
-        let configContents = 'File not found';
-        let configExists = false;
-        
-        try {
-            if (fs.existsSync(confFile)) {
-                configExists = true;
-                configContents = fs.readFileSync(confFile, 'utf8');
-                console.log('Config file exists. First 100 chars:', configContents.substring(0, 100) + '...');
-            } else {
-                console.error(`Config file does not exist at path: ${confFile}`);
-            }
-        } catch (configError) {
-            console.error('Error accessing config file:', configError);
-        }
-        
-        // Get owner pubkey from config
-        const ownerPubkey = getConfigFromFile('BRAINSTORM_OWNER_PUBKEY');
-        
-        console.log(`Owner pubkey from config: '${ownerPubkey}'`);
-        
-        // Create detailed debug info
-        const debugInfo = {
-            configExists,
-            configPath: confFile,
-            providedKey: pubkey,
-            expectedKey: ownerPubkey || 'NOT_FOUND'
-        };
-        
-        console.log('Auth debug info:', JSON.stringify(debugInfo, null, 2));
-        
-        if (!ownerPubkey) {
-            console.error('BRAINSTORM_OWNER_PUBKEY not set in configuration');
-            return res.json({ 
+        if (typeof pubkey !== 'string') throw new TypeError('the pubkey is not a string');
+        if (!PUBKEY_FORM.test(pubkey)) {
+            return res.json({
                 authorized: false,
-                message: 'The BRAINSTORM_OWNER_PUBKEY is not set in the server configuration',
-                details: {
-                    providedKey: pubkey,
-                    expectedKey: 'NOT_CONFIGURED',
-                    configExists,
-                    configPath: confFile
-                }
+                message: 'Invalid pubkey format. Must be 64-character hex string.'
             });
         }
-        
-        // Check if the pubkey matches the owner pubkey
-        const authorized = pubkey === ownerPubkey;
-        console.log(`Authorization result: ${authorized} (${pubkey} === ${ownerPubkey})`);
-        
-        if (authorized) {
-            // Generate a random challenge for the client to sign. Stash a PENDING claim —
-            // never establish session identity (session.pubkey) before a verified login.
-            const challenge = crypto.randomBytes(32).toString('hex');
-            req.session.pendingAuth = { pubkey, challenge };
 
-            return res.json({ authorized, challenge });
-        } else {
-            // Return detailed info about why auth failed
-            const responseData = { 
-                authorized: false, 
-                message: `Only the owner can access the control panel`, 
-                details: {
-                    providedKey: pubkey,
-                    expectedKey: ownerPubkey,
-                    keyComparison: `${pubkey.substring(0, 8)}... !== ${ownerPubkey.substring(0, 8)}...`
-                }
-            };
-            
-            console.log('Sending unauthorized response:', JSON.stringify(responseData, null, 2));
-            return res.json(responseData);
-        }
+        const challenge = crypto.randomBytes(32).toString('hex');
+        if (isOwnOrigin(req)) req.session.pendingAuth = { pubkey, challenge };
+        return res.json({ authorized: true, challenge });
     } catch (error) {
         // A request body of any type gets the same fixed sentence, and no stack (ADR security-auth-exposure/0008).
         return answerFailure(res, error, { label: 'sign-in check', body: { error: 'The sign-in check failed.' } });
@@ -152,7 +96,14 @@ function handleAuthVerify(req, res) {
 }
 
 /**
- * Process login request with signed challenge
+ * Start the owner's sign-in. Whether the key is the owner's is said by handleAuthLogin, after the signature.
+ */
+function handleAuthVerify(req, res) {
+    return startSignIn(req, res);
+}
+
+/**
+ * Finish the owner's sign-in: the signature first, then whether the key is the owner's.
  */
 async function handleAuthLogin(req, res) {
     try {
@@ -185,6 +136,15 @@ async function handleAuthLogin(req, res) {
             });
         }
 
+        // The caller holds this key, so the answer may now depend on whose it is. With no owner set, no key passes.
+        const ownerPubkey = getConfigFromFile('BRAINSTORM_OWNER_PUBKEY');
+        if (!ownerPubkey || pending.pubkey !== ownerPubkey) {
+            return res.status(403).json({
+                success: false,
+                message: 'Only the owner can sign in here.'
+            });
+        }
+
         // Verified. Regenerate the session (fixation defense), then set identity.
         await finalizeAuthenticatedSession(req, pending.pubkey);
 
@@ -193,11 +153,7 @@ async function handleAuthLogin(req, res) {
             message: 'Authentication successful'
         });
     } catch (error) {
-        console.error('Error during login:', error);
-        return res.status(500).json({
-            success: false,
-            message: error.message
-        });
+        return answerFailure(res, error, { label: 'sign-in of the owner', body: { success: false, message: 'The sign-in failed.' } });
     }
 }
 
@@ -403,50 +359,10 @@ async function authMiddleware(req, res, next) {
 }
 
 /**
- * Verify any valid Nostr user (not just owner)
- * This endpoint allows any user with a valid pubkey to authenticate
+ * Start the sign-in of any nostr user.
  */
 function handleAuthVerifyUser(req, res) {
-    try {
-        const { pubkey } = req.body;
-        
-        if (!pubkey) {
-            return res.status(400).json({ error: 'Missing pubkey parameter' });
-        }
-        
-        console.log(`Received user authentication request from pubkey: ${pubkey}`);
-        
-        // Basic validation - check if pubkey looks like a valid hex string
-        if (!/^[0-9a-fA-F]{64}$/.test(pubkey)) {
-            return res.json({
-                authorized: false,
-                message: 'Invalid pubkey format. Must be 64-character hex string.'
-            });
-        }
-        
-        // For general user authentication, we accept any valid pubkey.
-        // Generate a random challenge for the client to sign, and stash a PENDING claim —
-        // identity (session.pubkey) is never established before a verified login.
-        const challenge = crypto.randomBytes(32).toString('hex');
-        req.session.pendingAuth = { pubkey, challenge };
-        
-        // Check if this user is the owner or admin for role information
-        const ownerPubkey = getConfigFromFile('BRAINSTORM_OWNER_PUBKEY');
-        const isOwnerUser = pubkey === ownerPubkey;
-        const adminPubkeys = getAdminPubkeys();
-        const isAdminUser = adminPubkeys.includes(pubkey);
-        
-        return res.json({ 
-            authorized: true, 
-            challenge,
-            isOwner: isOwnerUser || isAdminUser,
-            message: isOwnerUser ? 'Owner authentication successful' : isAdminUser ? 'Admin authentication successful' : 'User authentication successful'
-        });
-        
-    } catch (error) {
-        console.error('Error in handleAuthVerifyUser:', error);
-        return res.status(500).json({ error: 'Internal server error during authentication' });
-    }
+    return startSignIn(req, res);
 }
 
 /**
@@ -486,8 +402,6 @@ async function handleAuthLoginUser(req, res) {
         // Verified. Regenerate the session (fixation defense), then set identity.
         await finalizeAuthenticatedSession(req, pubkey);
 
-        console.log(`User authentication successful for pubkey: ${pubkey} (owner: ${isOwnerUser})`);
-
         return res.json({
             success: true,
             message: 'Authentication successful',
@@ -497,8 +411,7 @@ async function handleAuthLoginUser(req, res) {
         });
 
     } catch (error) {
-        console.error('Error in handleAuthLoginUser:', error);
-        return res.status(500).json({ success: false, message: 'Internal server error during login' });
+        return answerFailure(res, error, { label: 'sign-in', body: { success: false, message: 'Internal server error during login' } });
     }
 }
 

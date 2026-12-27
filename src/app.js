@@ -14,6 +14,8 @@ const cors = require('cors');
 const WebSocket = require('ws');
 const { useWebSocketImplementation } = require('nostr-tools/pool');
 const { authMiddleware } = require('./middleware/auth');
+const { ownOrigin } = require('./middleware/ownOrigin');
+const { isOwnOrigin } = require('./lib/instance-access');
 const { dataPath } = require('./lib/instance-paths');
 // Loaded before the API modules, which open WebSockets.
 require('websocket-polyfill');
@@ -98,12 +100,19 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
     const app = express();
 
     // Middleware
-    // Configure CORS to allow cross-origin requests
-    app.use(cors({
-        origin: true, // Allow all origins
-        credentials: true, // Allow credentials
-        methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-        allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+    // First, before anything can read a cookie: a request from another origin has no session.
+    app.use(ownOrigin);
+
+    // CORS: any origin may read what a visitor may, and only the instance's own may send credentials (ADR
+    // security-auth-exposure/0011 Decision 4).
+    app.use(cors((req, done) => {
+        const own = isOwnOrigin(req);
+        done(null, {
+            origin: own ? true : '*',
+            credentials: own,
+            methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+            allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+        });
     }));
 
     app.use(express.json({ limit: '100mb' }));
@@ -219,6 +228,7 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
         cookie: {
             secure: useHTTPS,
             maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+            sameSite: 'lax',
         },
     }));
 

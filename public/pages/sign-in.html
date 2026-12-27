@@ -70,8 +70,7 @@
                     console.log('Auth verify response:', JSON.stringify(data, null, 2));
                     
                     if (data.authorized) {
-                        const userType = data.isOwner ? 'Owner' : 'User';
-                        signInStatus.textContent = `Authentication successful! ${userType} authenticated (${pubkey.substring(0, 8)}...). Creating signed event...`;
+                        signInStatus.textContent = `Please approve the sign-in in your Nostr extension (public key ${pubkey.substring(0, 8)}...).`;
                         
                         // If authorized, create a signed event for authentication
                         const event = {

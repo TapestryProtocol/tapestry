@@ -3,6 +3,7 @@
 **Status:** Proposed
 **Date:** 2026-09-11
 **Story:** `engineering-team/stories/security-auth-exposure/3-login-signature-verification.md`
+**Superseded in part by:** ADR 0011 (2026-12-26, proposed): in item 3 of the Decision, the owner check in `verify` and the role hints in `verify-user`. The owner check comes after the signature. The rest stands.
 **Extends:** the `security-auth-exposure` family (ADR 0001 honest-local bypass, ADR 0002 default-deny). Does **not** supersede either, and **does not touch** `PUBLIC_MUTATIONS`, the `localTrusted` bypass, or the `/api/auth/*` middleware exemption — those stay exactly as ADR 0001/0002 left them.
 
 ## Context

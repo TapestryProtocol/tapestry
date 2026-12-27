@@ -132,7 +132,6 @@
     "src/api/taskExplorer/getTaskExplorerData.js": 1,
     "src/api/trustedList/index.js": 3,
     "src/firmware/install.js": 1,
-    "src/middleware/auth.js": 1,
     "src/operations/http.js": 1
   }
 }

@@ -110,19 +110,20 @@ test('EC3: getAdminPubkeys() is [] for BRAINSTORM_ADMIN_PUBKEYS="", the keys for
   assert(show(fromSettings) === show([K3]), `the settings' list wins when it has one; got ${show(fromSettings)}`);
 });
 
-test('EC4: with BRAINSTORM_OWNER_PUBKEY="", the roster lists no owner and no admin, no key is the owner\'s, and sign-in says the owner key is not set', () => {
+test('EC4: with BRAINSTORM_OWNER_PUBKEY="", the roster lists no owner and no admin, no key is the owner\'s, and a sign-in starts as it does with an owner set', () => {
   const { result } = inChild(`
     const keys = ctx.require('src/utils/assistantKeys');
     const roster = await keys.listInstanceAssistants({ includeAdmins: true });
     const owners = ['', '""', ${show(OWNER)}].map((k) => keys.isInstanceOwner(k));
     const res = ctx.response();
     ctx.require('src/middleware/auth.js').handleAuthVerify({ body: { pubkey: ${show(K1)} }, session: {} }, res);
-    return { roster: roster.map((r) => [r.role, r.accountPubkey]), owners, signIn: res.body };
+    return { roster: roster.map((r) => [r.role, r.accountPubkey]), owners, owner: ctx.require('src/utils/config').getConfigFromFile('BRAINSTORM_OWNER_PUBKEY') || null, signIn: res.body };
   `, { conf: ['export BRAINSTORM_OWNER_PUBKEY=""', 'export BRAINSTORM_ADMIN_PUBKEYS=""'] });
   const listed = result.roster.filter(([role]) => role === 'owner' || role === 'admin');
   assert(listed.length === 0, `no owner and no admin is listed, where each was listed with the key "" (AC9); got ${show(listed)}`);
   assert(result.owners.every((x) => x === false), `no key is the owner's; got ${show(result.owners)}`);
-  assert(result.signIn && result.signIn.authorized === false && /not set/.test(result.signIn.message || ''), `sign-in says the owner key is not set; got ${show(result.signIn)}`);
+  assert(result.owner === null, `the owner key the sign-in reads is not set; got ${show(result.owner)}`);
+  assert(result.signIn && show(Object.keys(result.signIn)) === show(['authorized', 'challenge']) && result.signIn.authorized === true, `starting a sign-in answers as it does with an owner set (ADR security-auth-exposure/0011 Decision 1); got ${show(result.signIn)}`);
 });
 
 test('EC5: getPublishPolicy() with BRAINSTORM_PUBLISH_LOCAL_ONLY="" in the conf: not local-only, source default; with "true", local-only, source configuration', () => {

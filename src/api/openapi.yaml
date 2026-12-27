@@ -82,46 +82,73 @@ paths:
   /api/auth/verify:
     post:
       tags: [Auth]
-      summary: Request a NIP-07 challenge
-      description: Returns a challenge string for the client to sign with NIP-07.
+      summary: Ask for a challenge, to sign in as the owner
+      description: >-
+        The first step of the owner's sign-in. Answers a challenge for the key to sign, and keeps it in the session
+        until the second step, `POST /api/auth/login`, spends it. Every key of 64 hex characters gets the same
+        answer, whoever it belongs to. The session is not signed in until the signed challenge is checked.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                signature:
-                  type: string
-                data:
-                  type: string
+              $ref: '#/components/schemas/AuthVerifyRequest'
       responses:
         '200':
-          description: Challenge or verification result
+          description: The challenge; or, for a key that is not 64 hex characters, `authorized` false and a `message`
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthVerifyResponse'
+        '400':
+          description: No `pubkey` in the request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthVerifyError'
+        '500':
+          description: The check failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthVerifyError'
 
   /api/auth/login:
     post:
       tags: [Auth]
-      summary: Submit signed challenge to log in
+      summary: Sign in as the owner with the signed challenge
+      description: >-
+        The second step of the owner's sign-in. The signature is checked first, then whether the key is the owner's.
+        The challenge is spent whatever the answer is.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                pubkey:
-                  type: string
-                  description: Hex-encoded public key
-                signature:
-                  type: string
+              $ref: '#/components/schemas/AuthLoginRequest'
       responses:
         '200':
-          description: Session created
+          description: Signed in (`success` true); or the signed challenge did not hold (`success` false)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          description: No `event` in the request (`error`), or no challenge waiting in this session (`success` false and a `message`)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/AuthVerifyError'
+                  - $ref: '#/components/schemas/AuthLoginRefusal'
+        '403':
+          description: The signature holds, and the key is not the owner's. The session is not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '500':
+          description: The sign-in failed
           content:
             application/json:
               schema:
@@ -130,44 +157,77 @@ paths:
   /api/auth/verify-user:
     post:
       tags: [Auth]
-      summary: Request a NIP-07 challenge (user variant)
+      summary: Ask for a challenge, to sign in with any key
+      description: >-
+        The first step of anyone's sign-in. Answers a challenge for the key to sign, and keeps it in the session
+        until the second step, `POST /api/auth/login-user`, spends it. Every key of 64 hex characters gets the same
+        answer, whoever it belongs to. The session is not signed in until the signed challenge is checked.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                signature:
-                  type: string
-                data:
-                  type: string
+              $ref: '#/components/schemas/AuthVerifyRequest'
       responses:
         '200':
-          description: Challenge or verification result
+          description: The challenge; or, for a key that is not 64 hex characters, `authorized` false and a `message`
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthVerifyResponse'
+        '400':
+          description: No `pubkey` in the request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthVerifyError'
+        '500':
+          description: The check failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthVerifyError'
 
   /api/auth/login-user:
     post:
       tags: [Auth]
-      summary: Submit signed challenge to log in (user variant)
+      summary: Sign in with the signed challenge
+      description: >-
+        The second step of anyone's sign-in. Once the signature is checked, the answer says whether the key is the
+        owner's or an admin's. The challenge is spent whatever the answer is.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                pubkey:
-                  type: string
-                signature:
-                  type: string
+              $ref: '#/components/schemas/AuthLoginRequest'
       responses:
         '200':
-          description: Session created
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  isOwner:
+                    type: boolean
+                    description: The key is the owner's or an admin's
+                  isCustomer:
+                    type: boolean
+                  pubkey:
+                    type: string
+        '400':
+          description: No `event` in the request, no challenge waiting in this session, or a signed challenge that did not hold
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '500':
+          description: The sign-in failed
           content:
             application/json:
               schema:
@@ -7120,6 +7180,50 @@ paths:
 
 components:
   schemas:
+    AuthVerifyRequest:
+      type: object
+      required: [pubkey]
+      properties:
+        pubkey:
+          type: string
+          description: The public key that will sign, as 64 hex characters
+    AuthVerifyResponse:
+      type: object
+      properties:
+        authorized:
+          type: boolean
+          description: True for every key of 64 hex characters
+        challenge:
+          type: string
+          description: 64 hex characters, for the `challenge` tag of the event to sign. Not there when `authorized` is false
+        message:
+          type: string
+          description: Why there is no challenge. Only there when `authorized` is false
+    AuthVerifyError:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error:
+          type: string
+    AuthLoginRefusal:
+      type: object
+      required: [success, message]
+      additionalProperties: false
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+    AuthLoginRequest:
+      type: object
+      required: [event]
+      properties:
+        event:
+          type: object
+          description: >-
+            The signed nostr event, of kind 22242 or 27235, with a tag `["challenge", <the challenge>]` and a
+            `created_at` within ten minutes of now
     SuccessResponse:
       type: object
       properties:
