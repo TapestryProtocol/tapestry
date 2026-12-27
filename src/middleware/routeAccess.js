@@ -377,9 +377,9 @@ const ROUTE_ACCESS = Object.freeze({
   // it; only the owner's sign-in or the instance itself flips it, never an admin.
   'GET /api/firmware-safety': OWNER_READ,
   'PUT /api/firmware-safety': OWNER_ONLY_ACTION,
-  // Who may read this brain (ADR security-auth-exposure/0012): these two answer the owner and local callers, never an
-  // admin. An admin still sees the saved choice in GET /api/settings, with the other settings, and can't change it there.
-  'GET /api/read-access': OWNER_ONLY_READ,
+  // Who may read this brain (ADR security-auth-exposure/0012): the owner, admins and local callers see it, since Settings
+  // shows it to both (ADR security-auth-exposure/0015). Only the owner and local callers save a choice, never an admin.
+  'GET /api/read-access': OWNER_READ,
   'PUT /api/read-access': OWNER_ONLY_ACTION,
   // Answers about the caller only: whether it may read.
   'GET /api/read-access/check': PUBLIC_READ,

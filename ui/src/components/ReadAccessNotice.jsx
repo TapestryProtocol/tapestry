@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { onReadAccessSaved, sayReadAccessSaved } from '../utils/readAccessSaved';
 import './ReadAccessNotice.css';
 
 /**
@@ -7,7 +8,8 @@ import './ReadAccessNotice.css';
  * about it. Mounted once, in main.jsx, so it stands on every page. It asks the server only for the owner, shows only
  * while the server says that the mark stands, and can't be dismissed: saving either choice ends the mark. After a save it
  * goes by the mode in force. When the save's answer doesn't come, or names no mode, it asks for the mode once, since the
- * save may have gone through.
+ * save may have gone through. A save in Settings (pages/settings/ReadAccessSwitch.jsx) ends the notice at once, and the
+ * control there hears of a save made here (ADR security-auth-exposure/0015).
  */
 
 const ROUTE = '/api/read-access';
@@ -39,7 +41,9 @@ export default function ReadAccessNotice() {
     ask()
       .then((answer) => { if (current) setSays(answer.leftPublicByUpgrade === true ? 'open' : null); })
       .catch(() => { /* no answer, so nothing to say; the next page load asks again */ });
-    return () => { current = false; };
+    // Either choice ends the mark, so an answer that is still on its way is out of date.
+    const stop = onReadAccessSaved(() => { current = false; setSays(null); });
+    return () => { current = false; stop(); };
   }, [isOwner]);
 
   async function makePrivate() {
@@ -49,7 +53,9 @@ export default function ReadAccessNotice() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: 'private' }),
     });
-    setSays((answered ?? await modeFrom()) === 'private' ? 'saved' : 'failed');
+    const saved = (answered ?? await modeFrom()) === 'private';
+    if (saved) sayReadAccessSaved(); // this notice hears it too, so its own words come after
+    setSays(saved ? 'saved' : 'failed');
     setSaving(false);
   }
 
