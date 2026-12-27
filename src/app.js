@@ -92,8 +92,9 @@ function serveHtmlFile(filename, res) {
  * (ADR security-auth-exposure/0014 Decision 6).
  *
  * With TAPESTRY_SECURE_COOKIE=on the cookie is Secure, and the session's own `proxy` option reads X-Forwarded-Proto for
- * the one question of whether a request arrived over HTTPS. A stored session whose cookie is not Secure is then no session. Express's `trust proxy` stays off, so req.ip is still the
- * address of the socket's other end, which the local-caller rule needs.
+ * the one question of whether a request arrived over HTTPS. A stored session whose cookie is not Secure is then no
+ * session. Express's `trust proxy` stays off, so req.ip is still the address of the socket's other end, which the
+ * local-caller rule needs.
  */
 function sessionOptionsFor({ sessionStore, useHTTPS }) {
     const keptToHttps = secureCookieOn();

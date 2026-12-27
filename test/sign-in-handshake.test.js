@@ -4,7 +4,8 @@
  * security-auth-exposure/0011 Decision 1).
  *
  * Stack-free. Three instances of the real app (test/helpers/builtApp.js), each in a child process: one with an owner and
- * an admin, one with no owner set, and one that keeps its session cookie to HTTPS. Every key is made for the test, and every sign-in is a real one.
+ * an admin, one with no owner set, and one that keeps its session cookie to HTTPS. Every key is made for the test, and
+ * every sign-in is a real one.
  */
 
 const fs = require('fs');
