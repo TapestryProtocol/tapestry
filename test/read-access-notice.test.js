@@ -60,8 +60,11 @@ async function markedBrain({ env = {}, conf = [] }, fn) {
   }
 }
 
-/** One page load by `who`, for as long as `fn` runs. `onPut` stands between the notice's save and the app. */
-async function page(at, who, fn, { onPut = (send) => send() } = {}) {
+/**
+ * One page load by `who`, for as long as `fn` runs. `onPut` stands between the notice's save and the app, and `onGet`
+ * between the app and each question the notice asks after a save.
+ */
+async function page(at, who, fn, { onPut = (send) => send(), onGet = (send) => send() } = {}) {
   const saved = { fetch: globalThis.fetch, error: console.error };
   const state = { asked: [], bodies: [], logged: [] };
   globalThis.fetch = async (url, { method = 'GET', headers, body } = {}) => {
@@ -72,7 +75,7 @@ async function page(at, who, fn, { onPut = (send) => send() } = {}) {
     };
     if (p.startsWith('/api/read-access')) {
       state.asked.push(`${method} ${p}`);
-      if (method === 'GET') return send();
+      if (method === 'GET') return state.bodies.length ? onGet(send) : send();
       state.bodies.push(body);
       return onPut(send);
     }
@@ -195,6 +198,49 @@ test('saving either value ends it; a failed save says that the brain is still op
   const put = await at.app.ask({ method: 'PUT', path: '/api/read-access', body: { mode: 'public' }, cookie: at.cookies.get(OWNER) });
   assert(put.status === 200, `saved public; got ${put.status}`);
   await page(at, OWNER, async ({ reads }) => reads('', null, 'the next page load, saved public'));
+}));
+
+const LOST = [
+  ['no answer', async () => { throw new TypeError('no network'); }],
+  ['an answer that is not JSON', async () => ({ ok: false, status: 502, json: async () => JSON.parse('<html>') })],
+  ['an answer that names no mode', async () => ({ ok: false, status: 502, json: async () => ({ error: 'bad gateway' }) })],
+];
+
+test('a save that went through is said to be private, also when its answer is lost', () => markedBrain({}, async (at) => {
+  for (const [what, lose] of LOST) {
+    await page(at, OWNER, async ({ state, still, reads, save }) => {
+      await save();
+      await still();
+      assert((await at.answer()).mode === 'private', `${what}: control: the save went through`);
+      reads(SAVED, null, what);
+      assert(show(state.asked) === show([GET, PUT, GET]), `${what}: asked once after the save; got ${show(state.asked)}`);
+    }, { onPut: async (send) => { await send(); return lose(); } });
+    at.unchoose();
+  }
+}));
+
+test('when the answer is lost and the brain is open, or nobody can say, the save is said to have failed', () => markedBrain({}, async (at) => {
+  for (const [what, lose] of LOST) {
+    for (const [then, onGet] of [['the brain is open', (send) => send()], ['the question is lost too', lose]]) {
+      await page(at, OWNER, async ({ state, still, reads, save }) => {
+        await save();
+        await still();
+        reads(FAILED, 'ready', `${what}, and ${then}`);
+        assert(show(state.asked) === show([GET, PUT, GET]), `${what}, and ${then}: asked once after the save; got ${show(state.asked)}`);
+      }, { onPut: lose, onGet });
+    }
+  }
+}));
+
+test('an answer that names the mode is gone by, whatever its status, and nothing more is asked', () => markedBrain({}, async (at) => {
+  for (const [mode, words, button] of [['private', SAVED, null], ['public', FAILED, 'ready']]) {
+    await page(at, OWNER, async ({ state, still, reads, save }) => {
+      await save();
+      await still();
+      reads(words, button, `a 500 that says ${mode}`);
+      assert(show(state.asked) === show([GET, PUT]), `nothing is asked after it; got ${show(state.asked)}`);
+    }, { onPut: async () => ({ ok: false, status: 500, json: async () => ({ success: false, code: 'not-saved', mode }) }) });
+  }
 }));
 
 test('it is mounted once', () => {

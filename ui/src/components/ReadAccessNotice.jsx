@@ -5,7 +5,9 @@ import './ReadAccessNotice.css';
 /**
  * The owner's notice on a brain that an upgrade left public (ADR security-auth-exposure/0012), with the one thing to do
  * about it. Mounted once, in main.jsx, so it stands on every page. It asks the server only for the owner, shows only
- * while the server says that the mark stands, and can't be dismissed: saving either choice ends the mark.
+ * while the server says that the mark stands, and can't be dismissed: saving either choice ends the mark. After a save it
+ * goes by the mode in force. When the save's answer doesn't come, or names no mode, it asks for the mode once, since the
+ * save may have gone through.
  */
 
 const ROUTE = '/api/read-access';
@@ -18,6 +20,11 @@ const WORDS = {
 /** The server's answer about who may read. A refusal holds neither a mode nor a mark; no answer throws. */
 async function ask(options) {
   return (await fetch(ROUTE, { cache: 'no-store', ...options })).json();
+}
+
+/** The mode an answer names, or undefined when there is no answer or it names none. */
+async function modeFrom(options) {
+  try { return (await ask(options)).mode; } catch { return undefined; }
 }
 
 export default function ReadAccessNotice() {
@@ -37,16 +44,12 @@ export default function ReadAccessNotice() {
 
   async function makePrivate() {
     setSaving(true);
-    try {
-      const { mode } = await ask({
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'private' }),
-      });
-      setSays(mode === 'private' ? 'saved' : 'failed');
-    } catch {
-      setSays('failed');
-    }
+    const answered = await modeFrom({
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'private' }),
+    });
+    setSays((answered ?? await modeFrom()) === 'private' ? 'saved' : 'failed');
     setSaving(false);
   }
 
