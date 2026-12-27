@@ -26,4 +26,6 @@
 
 **Progress (2026-12-25):** for the whole graph, "Node Status" is built, and the Overview shows every check's result (stories `graph-health-overview` #2 and #3; the book is closed). Still owed: "Node Reduction", the stats, and all four sub-tabs for one tapestry. `engineering-team/audits/graph-health-overview/prd-seed.md` is where their design can start.
 
+**Progress (2026-12-27):** for the whole graph, "Node Reduction" is built (story `graph-node-reduction` #1; the book is closed). Still owed: the stats, and all four sub-tabs for one tapestry. `engineering-team/audits/graph-node-reduction/prd-seed.md` is where their design can start, with the seed it names.
+
 **Pointer:** `ui/src/pages/explorer/HealthAuditPage.jsx`; `src/lib/explorerAddress.js` (`HEALTH_AUDIT_PARTS`); `src/lib/explorerWords.js` (HA1 to HA10); `test/tapestry-explorer-picture.test.js` (PP1a, PP1b); `test/tapestry-explorer-tapestry.test.js` (TAP-UI-5).
