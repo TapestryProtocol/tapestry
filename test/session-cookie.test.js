@@ -157,6 +157,33 @@ test('with the setting on, a sign-in that did not arrive over HTTPS is told so, 
   }
 });
 
+test('with the setting on, each of the four sign-in routes refuses a request that did not arrive over HTTPS', async () => {
+  const doc = require('js-yaml').load(fs.readFileSync(path.join(ROOT, 'src/api/openapi.yaml'), 'utf8'));
+  const Ajv = require('ajv');
+  const ajv = new Ajv({ strict: false, validateSchema: false });
+  ajv.addSchema(doc, 'api');
+  for (const [check, login] of [['/api/auth/verify', '/api/auth/login'], ['/api/auth/verify-user', '/api/auth/login-user']]) {
+    const begun = await post(on, check, { pubkey: OWNER.pubkey }, HTTPS);
+    const event = signChallenge(OWNER, begun.json.challenge);
+    for (const p of [check, login]) {
+      const described = ajv.compile({ $ref: `api#/paths/${p.split('/').join('~1')}/post/responses/400/content/application~1json/schema` });
+      for (const headers of [{}, { 'X-Forwarded-Proto': 'http' }]) {
+        for (const body of [{ pubkey: OWNER.pubkey, event }, { event: 'not an event' }, {}]) {
+          const r = await post(on, p, body, headers, begun.cookie);
+          assert(r.status === 400 && show(r.json) === show(REFUSAL) && !('set-cookie' in r.headers), `${p}, ${show(headers)}: 400 ${show(REFUSAL)} and no cookie; got ${got(r)}`);
+        }
+      }
+      const other = await post(on, p, {}, HTTPS, begun.cookie);
+      assert(other.status === 400 && described(other.json) && described(REFUSAL), `${p}: both 400s are as described; got ${got(other)}, ${ajv.errorsText(described.errors)}`);
+    }
+    // The refusals spent nothing: the same signed challenge signs the owner in over HTTPS.
+    const end = await post(on, login, { event }, HTTPS, begun.cookie);
+    assert(end.status === 200 && end.json.success === true && await signedInAs(on, end.cookie) === OWNER.pubkey, `${login}: over HTTPS it still signs in; got ${got(end)}`);
+    const out = await post(on, '/api/auth/logout', {}, {}, end.cookie);
+    assert(out.status === 200 && await signedInAs(on, end.cookie) === null, `signing out is not refused; got ${got(out)}`);
+  }
+});
+
 test('with the setting on, a local caller reads and writes as before', async () => {
   for (const method of ['GET', 'POST', 'PUT', 'DELETE']) {
     const r = await on.ask({ method, path: ECHO_API, direct: true });
