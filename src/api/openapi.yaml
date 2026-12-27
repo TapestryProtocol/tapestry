@@ -7202,12 +7202,14 @@ components:
     AuthVerifyError:
       type: object
       required: [error]
+      additionalProperties: false
       properties:
         error:
           type: string
     AuthLoginRefusal:
       type: object
       required: [success, message]
+      additionalProperties: false
       properties:
         success:
           type: boolean
