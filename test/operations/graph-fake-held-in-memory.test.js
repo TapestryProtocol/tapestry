@@ -546,7 +546,7 @@ const GF = require(${JSON.stringify(path.join(ROOT, 'test/helpers/graphFake.js')
 const orig = GF.fakeGraph;
 GF.fakeGraph = (stateFile, opts) => {
   const f = orig(stateFile, opts);
-  return { ...f, async read(q, p) { const rows = await f.read(q, p); setTimeout(() => process.exit(0), 10); return rows; } };
+  return { ...f, async read(q, p) { const rows = await f.read(q, p); process.exit(0); return rows; } };
 };
 `);
     const r = await runHarnessChild({
@@ -558,6 +558,7 @@ GF.fakeGraph = (stateFile, opts) => {
       }],
     });
     assert(r.code === 0, `exit harness exited ${r.code}: ${r.stderr}`);
+    assert(r.out === null, `direct process.exit must skip finish and write no result file; got ${show(r.out)}`);
     const st = GF.readState(file);
     assert(st.log.some((e) => e.call === 'read'), `process.exit must flush held read lines; log=${show(st.log)}`);
   }
@@ -613,6 +614,198 @@ const GF = require(${JSON.stringify(path.join(ROOT, 'test/helpers/graphFake.js')
     const st = GF.readState(file);
     assert(st.nodes.some((n) => n.props.tapestryKey === 'k-alive'),
       `SIGKILL must keep every committed write on disk; nodes=${show(st.nodes.map((n) => n.props.tapestryKey))}`);
+  }
+});
+
+test('HM9: same-length outside edit is seen without held lines and throws while lines are held', async () => {
+  for (const [label, mod] of [['graphFake', GF], ['cypherGraphFake', CG]]) {
+    const { file } = makeDir(`hm9-same-len-${label}`, mod);
+    const fake = mod.fakeGraph(file, { holdInMemory: true });
+    await fake.writeTransaction(async (tx) => { await tx.run(CREATE_KEY('a'), { k: 'ka' }); });
+
+    // 1. Same-length edit with no held lines -> next read sees the new value.
+    const sizeBefore1 = fs.statSync(file).size;
+    const ext1 = mod.readState(file);
+    ext1.nodes.find((n) => n.props.tapestryKey === 'k0').props.name = 'edit';
+    mod.writeState(file, ext1);
+    const sizeAfter1 = fs.statSync(file).size;
+    assert(sizeAfter1 === sizeBefore1, `${label}: first edit changed file size (${sizeBefore1} -> ${sizeAfter1})`);
+    const st1 = fs.statSync(file);
+    const later1 = new Date(st1.mtimeMs + 5000);
+    fs.utimesSync(file, later1, later1);
+
+    const seen = await fake.read(READ_NAME, { k: 'k0' });
+    assert(seen.length === 1 && seen[0].name === 'edit',
+      `${label}: must re-read same-length outside edit when no lines are held; got ${show(seen)}`);
+
+    // 2. Same-length edit while a read line is held -> next read throws.
+    const sizeBefore2 = fs.statSync(file).size;
+    const ext2 = mod.readState(file);
+    ext2.nodes.find((n) => n.props.tapestryKey === 'k0').props.name = 'next';
+    mod.writeState(file, ext2);
+    const sizeAfter2 = fs.statSync(file).size;
+    assert(sizeAfter2 === sizeBefore2, `${label}: second edit changed file size (${sizeBefore2} -> ${sizeAfter2})`);
+    const st2 = fs.statSync(file);
+    const later2 = new Date(Math.max(st2.mtimeMs, later1.getTime()) + 5000);
+    fs.utimesSync(file, later2, later2);
+
+    let threw = null;
+    try { await fake.read(READ_NAME, { k: 'k0' }); } catch (e) { threw = e; }
+    assert(threw && /outside/.test(threw.message) && /held/.test(threw.message),
+      `${label}: expected outside-change error on same-length edit while lines held; got ${show(threw && threw.message)}`);
+  }
+});
+
+test('HM10: flush throws on outside edit and leaves the file unchanged byte for byte', async () => {
+  for (const [label, mod] of [['graphFake', GF], ['cypherGraphFake', CG]]) {
+    const { file } = makeDir(`hm10-flush-${label}`, mod);
+    const fake = mod.fakeGraph(file, { holdInMemory: true });
+    await fake.read(READ_NAME, { k: 'k0' });
+
+    const ext = mod.readState(file);
+    ext.nodes.find((n) => n.props.tapestryKey === 'k0').props.name = 'outside-flush';
+    mod.writeState(file, ext);
+    const st = fs.statSync(file);
+    const later = new Date(st.mtimeMs + 5000);
+    fs.utimesSync(file, later, later);
+    const rawBefore = fs.readFileSync(file);
+
+    let threw = null;
+    try { fake.flush(); } catch (e) { threw = e; }
+    assert(threw && /outside/.test(threw.message) && /held/.test(threw.message),
+      `${label}: expected outside-change error from flush(); got ${show(threw && threw.message)}`);
+    const rawAfter = fs.readFileSync(file);
+    assert(rawAfter.equals(rawBefore), `${label}: flush() overwrote the outside edit on disk`);
+  }
+});
+
+test('HM11: a read that throws is not logged in either mode', async () => {
+  for (const [label, mod] of [['graphFake', GF], ['cypherGraphFake', CG]]) {
+    const { stMem } = await bothModes(`hm11-${label}`, mod, baseState(), async (fake) => {
+      const r1 = await fake.read(READ_NAME, { k: 'k0' });
+      let errMsg = null;
+      try {
+        await fake.read(CREATE_KEY('bad'), { k: 'k-bad' });
+      } catch (e) {
+        errMsg = e && e.message ? e.message : String(e);
+      }
+      assert(errMsg !== null, `${label}: write statement sent to read() must throw`);
+      const r2 = await fake.read(READ_NAME, { k: 'k0' });
+      return { r1, errMsg, r2 };
+    });
+    const readEntries = stMem.log.filter((e) => e.call === 'read');
+    assert(readEntries.length === 2,
+      `${label}: expected exactly 2 read log entries; got ${readEntries.length} (${show(stMem.log)})`);
+  }
+});
+
+function writeFakeInspectorPreload(dir, fakeRelPath, recordFile) {
+  const preload = path.join(dir, 'inspect-fake.js');
+  fs.writeFileSync(preload, `'use strict';
+const fs = require('fs');
+const mod = require(${JSON.stringify(path.join(ROOT, fakeRelPath))});
+const orig = mod.fakeGraph;
+mod.fakeGraph = (...args) => {
+  const f = orig(...args);
+  fs.writeFileSync(${JSON.stringify(recordFile)}, JSON.stringify({
+    hasProp: Object.prototype.hasOwnProperty.call(f, 'holdsInMemory'),
+    holdsInMemory: f.holdsInMemory === undefined ? null : f.holdsInMemory,
+  }));
+  return f;
+};
+`);
+  return preload;
+}
+
+test('HM12: harness flushes held read lines before writing the result file', async () => {
+  for (const [label, mod, engine] of [['graphFake', GF, undefined], ['cypherGraphFake', CG, 'cypher']]) {
+    const { dir, file } = makeDir(`hm12-pre-out-${label}`, mod);
+    const snapFile = path.join(dir, 'state-before-out.json');
+    const preload = path.join(dir, 'snap-before-out.js');
+    fs.writeFileSync(preload, `'use strict';
+const fs = require('fs');
+const path = require('path');
+const outPath = path.resolve(process.argv[3]);
+const origWrite = fs.writeFileSync;
+fs.writeFileSync = function (p, ...rest) {
+  if (typeof p === 'string' && path.resolve(p) === outPath) {
+    fs.copyFileSync(${JSON.stringify(file)}, ${JSON.stringify(snapFile)});
+  }
+  return origWrite.call(this, p, ...rest);
+};
+`);
+    const graphFake = engine ? { stateFile: file, engine } : { stateFile: file };
+    const r = await runHarnessChild({
+      preload: [preload],
+      firmwareList: false,
+      scenarios: [{
+        graphFake,
+        cli: [{ id: 'c1', argv: ['graph', 'describe-node', '--node', 'k0'] }],
+      }],
+    });
+    assert(r.code === 0 && r.out && !r.out.error, `${label}: harness failed: ${show(r.out)} ${r.stderr}`);
+    assert(fs.existsSync(snapFile), `${label}: snapshot before result write was not taken`);
+    const snap = mod.readState(snapFile);
+    assert(snap.log.some((e) => e.call === 'read'),
+      `${label}: held read lines must be in state file before result file is written; log=${show(snap.log)}`);
+  }
+});
+
+test('HM13: plain harness run passes holdInMemory to the stand-in', async () => {
+  for (const [label, mod, fakeRel, engine] of [
+    ['graphFake', GF, 'test/helpers/graphFake.js', undefined],
+    ['cypherGraphFake', CG, 'test/helpers/cypherGraphFake.js', 'cypher'],
+  ]) {
+    const { dir, file } = makeDir(`hm13-plain-${label}`, mod);
+    const recordFile = path.join(dir, 'fake-info.json');
+    const preload = writeFakeInspectorPreload(dir, fakeRel, recordFile);
+    const graphFake = engine ? { stateFile: file, engine } : { stateFile: file };
+    const r = await runHarnessChild({
+      preload: [preload],
+      firmwareList: false,
+      scenarios: [{
+        graphFake,
+        cli: [{ id: 'c1', argv: ['graph', 'describe-node', '--node', 'k0'] }],
+      }],
+    });
+    assert(r.code === 0 && r.out && !r.out.error, `${label}: plain harness failed: ${show(r.out)} ${r.stderr}`);
+    assert(fs.existsSync(recordFile), `${label}: fake inspector did not record`);
+    const rec = JSON.parse(fs.readFileSync(recordFile, 'utf8'));
+    assert(rec.holdsInMemory === true, `${label}: expected holdsInMemory === true; got ${show(rec)}`);
+  }
+});
+
+test('HM14: harness keeps disk mode for progressFile, refreshStub real, and driverOverGraph', async () => {
+  for (const [label, mod, fakeRel, engine] of [
+    ['graphFake', GF, 'test/helpers/graphFake.js', undefined],
+    ['cypherGraphFake', CG, 'test/helpers/cypherGraphFake.js', 'cypher'],
+  ]) {
+    const cases = [
+      ['progressFile', (dir) => ({ progressFile: path.join(dir, 'progress.log') })],
+      ['refreshStub-real', () => ({ refreshStub: 'real' })],
+      ['driverOverGraph', () => ({ driverOverGraph: {} })],
+    ];
+    for (const [caseName, extraSpec] of cases) {
+      const { dir, file } = makeDir(`hm14-${label}-${caseName}`, mod);
+      const recordFile = path.join(dir, 'fake-info.json');
+      const preload = writeFakeInspectorPreload(dir, fakeRel, recordFile);
+      const graphFake = engine ? { stateFile: file, engine } : { stateFile: file };
+      const r = await runHarnessChild({
+        preload: [preload],
+        firmwareList: false,
+        ...extraSpec(dir),
+        scenarios: [{
+          graphFake,
+          cli: [{ id: 'c1', argv: ['graph', 'describe-node', '--node', 'k0'] }],
+        }],
+      });
+      assert(r.code === 0 && r.out && !r.out.error,
+        `${label} ${caseName}: harness failed: ${show(r.out)} ${r.stderr}`);
+      assert(fs.existsSync(recordFile), `${label} ${caseName}: fake inspector did not record`);
+      const rec = JSON.parse(fs.readFileSync(recordFile, 'utf8'));
+      assert(rec.hasProp === false && rec.holdsInMemory === null,
+        `${label} ${caseName}: expected no holdsInMemory; got ${show(rec)}`);
+    }
   }
 });
 
