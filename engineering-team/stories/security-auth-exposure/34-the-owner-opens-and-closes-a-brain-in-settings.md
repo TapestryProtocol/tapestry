@@ -1,6 +1,6 @@
 # Story 34: The owner opens and closes a brain in Settings
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-27
 **Type:** Feature
 **Epic:** `security-auth-exposure`
@@ -60,3 +60,4 @@ None.
 ## Linked artifacts
 - ADR: `engineering-team/decisions/security-auth-exposure/0015-the-owner-opens-and-closes-a-brain-in-settings.md`
 - Test plan: `engineering-team/stories/security-auth-exposure/34-the-owner-opens-and-closes-a-brain-in-settings.test-plan.md`
+- Review: `engineering-team/reviews/security-auth-exposure/34-the-owner-opens-and-closes-a-brain-in-settings.md`

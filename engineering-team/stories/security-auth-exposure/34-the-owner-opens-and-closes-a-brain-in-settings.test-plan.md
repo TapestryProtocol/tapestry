@@ -70,4 +70,4 @@ npm test
 
 ## Verification
 
-The browser tests have passed in Chromium against the built UI. The checks of the look in W2 and W4 came after that run.
+The browser tests have passed in Chromium against the built UI, with the checks of the look in W2 and W4.
