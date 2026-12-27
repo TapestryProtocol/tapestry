@@ -37,6 +37,23 @@ www.{$BASE_DOMAIN:tapestry.ninja} {
 		header Connection *Upgrade*
 		header Upgrade websocket
 	}
-	reverse_proxy @bolt brain-{labels.2}-tapestry:7687
+	route @bolt {
+		reverse_proxy brain-{labels.2}-tapestry:80 {
+			method GET
+			rewrite /api/read-access/check
+			header_up -Connection
+			header_up -Upgrade
+			header_up X-Forwarded-Method {method}
+			header_up X-Forwarded-Uri {uri}
+			@open status 204
+			handle_response @open {
+				vars read_access open
+			}
+			handle_response {
+				respond 401
+			}
+		}
+		reverse_proxy brain-{labels.2}-tapestry:7687
+	}
 	reverse_proxy brain-{labels.2}-tapestry:80
 }

@@ -16,6 +16,7 @@ const { spawn, spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const NGINX_CONF = path.join(ROOT, 'docker/nginx.conf');
+const CADDYFILE = path.join(ROOT, 'deploy/edge/Caddyfile');
 const ROUTE_ACCESS = path.join(ROOT, 'src/middleware/routeAccess.js');
 
 const tests = [];
@@ -919,6 +920,221 @@ test('path variants and the internal check path cannot bypass a closed door', as
     assert.equal(boltDbStub.hits.length, 0);
   });
 });
+
+function detectCaddy() {
+  const probe = spawnSync('caddy', ['version'], { encoding: 'utf8' });
+  if (probe.error || probe.status !== 0) return { ok: false, reason: 'caddy is not installed on PATH' };
+  return { ok: true, reason: null, version: (probe.stdout || '').trim() };
+}
+
+function buildTestCaddyfile({ listenPort, webPort, dbPort, siteDomain = '*.tapestry.test' }) {
+  const raw = fs.readFileSync(CADDYFILE, 'utf8');
+  const brainStart = raw.indexOf('*.{$BASE_DOMAIN');
+  assert.ok(brainStart > -1, 'missing *.{$BASE_DOMAIN site block in deploy/edge/Caddyfile');
+  let block = raw.slice(brainStart);
+  block = block.replace(/^\*\.[^\n]*\{/, `http://${siteDomain}:${listenPort} {`);
+  block = block.replace(/\ttls\s*\{\s*on_demand\s*\}\n/, '');
+  block = block.replaceAll('brain-{labels.2}-tapestry:80', `127.0.0.1:${webPort}`);
+  block = block.replaceAll('brain-{labels.2}-tapestry:7687', `127.0.0.1:${dbPort}`);
+  return `{\n\tadmin off\n\tauto_https off\n\tservers {\n\t\tprotocols h1\n\t}\n}\n\n${block}\n`;
+}
+
+async function withRealCaddy(fn) {
+  const probe = detectCaddy();
+  if (!probe.ok) return { skipped: probe.reason };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'caddy-doors-'));
+  const listenPort = await freePort();
+  const dbStub = createBackendStub();
+  const dbPort = await dbStub.start();
+  const webHits = [];
+  let webHandler = (req, res) => {
+    if (req.url === '/api/read-access/check') { res.writeHead(204); res.end(); return; }
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    res.end(`web:${req.method}:${req.url}`);
+  };
+  const webServer = http.createServer((req, res) => {
+    webHits.push({ method: req.method, url: req.url, headers: { ...req.headers } });
+    webHandler(req, res);
+  });
+  await new Promise((r) => webServer.listen(0, '127.0.0.1', r));
+  const webPort = webServer.address().port;
+
+  const confPath = path.join(dir, 'Caddyfile');
+  fs.writeFileSync(confPath, buildTestCaddyfile({ listenPort, webPort, dbPort }));
+  let stderr = '';
+  const child = spawn('caddy', ['run', '--config', confPath, '--adapter', 'caddyfile'], {
+    env: {
+      ...process.env,
+      HOME: dir,
+      XDG_DATA_HOME: path.join(dir, 'data'),
+      XDG_CONFIG_HOME: path.join(dir, 'config'),
+    },
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  child.stderr.on('data', (d) => { stderr += d; });
+  try {
+    let up = false;
+    for (let i = 0; i < 60; i++) {
+      const conn = await httpReq(listenPort, { reqPath: '/ping', headers: { Host: 'one.tapestry.test' }, timeoutMs: 200 });
+      if (!conn.error) { up = true; break; }
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    assert.ok(up, `caddy did not start on loopback:\n${stderr}`);
+    await fn({
+      listenPort,
+      webHits,
+      dbStub,
+      setWebHandler(h) { webHandler = h; },
+      async stopWeb() { webServer.closeAllConnections(); await new Promise((r) => webServer.close(r)); },
+      version: probe.version,
+    });
+    return { skipped: null };
+  } finally {
+    try { process.kill(child.pid, 'SIGTERM'); } catch {}
+    if (child.exitCode === null && child.signalCode === null) {
+      await new Promise((r) => {
+        const t = setTimeout(() => { try { process.kill(child.pid, 'SIGKILL'); } catch {} r(); }, 1500);
+        child.once('exit', () => { clearTimeout(t); r(); });
+      });
+    }
+    webServer.closeAllConnections();
+    await new Promise((r) => webServer.close(r)).catch(() => {});
+    await dbStub.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/* ── Edge Caddyfile checks ── */
+
+test('the file names no brain and reads no read-access setting', () => {
+  const cf = fs.readFileSync(CADDYFILE, 'utf8');
+  assert.doesNotMatch(cf, /BRAINSTORM_READ_ACCESS/);
+  const brain = cf.slice(cf.indexOf('*.{$BASE_DOMAIN'));
+  assert.ok(brain.length > 0, 'missing brain site block');
+  const routeMatch = brain.match(/route\s+@bolt\s*\{([\s\S]*?)\n\t\}/);
+  assert.ok(routeMatch, 'missing route @bolt block');
+  const routeBody = routeMatch[1];
+  const checkIdx = routeBody.indexOf('/api/read-access/check');
+  const dbIdx = routeBody.indexOf('brain-{labels.2}-tapestry:7687');
+  assert.ok(checkIdx > -1, 'route @bolt must ask /api/read-access/check');
+  assert.ok(dbIdx > -1, 'route @bolt must proxy to brain-{labels.2}-tapestry:7687');
+  assert.ok(checkIdx < dbIdx, 'check must come before port 7687');
+  assert.match(routeBody, /reverse_proxy\s+brain-\{labels\.2\}-tapestry:80\s*\{/, 'check must ask port 80');
+  assert.doesNotMatch(routeBody, /:7778/, 'edge must never ask the app port directly');
+  assert.match(routeBody, /@open\s+status\s+204\b/, 'only 204 may open the door');
+  assert.match(routeBody, /respond\s+401\b/, 'non-204 answers must return 401');
+  assert.equal((cf.match(/7687/g) || []).length, 1, 'there must be no other path to port 7687');
+  assert.doesNotMatch(stripComments(cf), /\bbrain-(?!\{labels\.2\})[a-z0-9-]+-tapestry\b/, 'Caddyfile must name no brain');
+  assert.doesNotMatch(cf, /trusted_proxies/, 'Caddyfile must not trust incoming forwarding headers from unknown proxies');
+});
+
+test('204 lets the WebSocket through; any other answer gives 401, and the stand-in database records no request', async () => {
+  return withRealCaddy(async ({ listenPort, dbStub, setWebHandler }) => {
+    setWebHandler((req, res) => { res.writeHead(204); res.end(); });
+    dbStub.hits.length = 0;
+    const open = await wsReq(listenPort, { reqPath: '/', headers: { Host: 'one.tapestry.test' } });
+    assert.equal(open.status, 101, `204 expected 101, got ${JSON.stringify(open)}`);
+    assert.ok(open.echo.includes('echo:hello'), `bytes must flow both ways: ${JSON.stringify(open)}`);
+    assert.equal(dbStub.hits.length, 1);
+    assert.equal(dbStub.hits[0].headers.upgrade.toLowerCase(), 'websocket');
+
+    const refusedCases = [
+      ['200', (req, res) => { res.writeHead(200); res.end('ok'); }],
+      ['301', (req, res) => { res.writeHead(301, { location: '/sign-in' }); res.end(); }],
+      ['401', (req, res) => { res.writeHead(401, { 'content-type': 'application/json' }); res.end('{"success":false,"code":"sign-in-required"}'); }],
+      ['403', (req, res) => { res.writeHead(403); res.end('forbidden'); }],
+      ['404', (req, res) => { res.writeHead(404); res.end('missing'); }],
+      ['500', (req, res) => { res.writeHead(500); res.end('boom'); }],
+    ];
+    for (const [label, handler] of refusedCases) {
+      setWebHandler(handler);
+      dbStub.hits.length = 0;
+      const r = await wsReq(listenPort, { reqPath: '/', headers: { Host: 'one.tapestry.test' } });
+      assert.equal(r.status, 401, `check=${label}: expected 401, got ${JSON.stringify(r)}`);
+      assert.equal(dbStub.hits.length, 0, `check=${label}: DB must see 0 requests`);
+    }
+  });
+});
+
+test('no answer from the brain keeps it shut', async () => {
+  return withRealCaddy(async ({ listenPort, dbStub, setWebHandler, stopWeb }) => {
+    setWebHandler((req) => { req.socket.destroy(); });
+    dbStub.hits.length = 0;
+    const dropped = await wsReq(listenPort, { reqPath: '/', headers: { Host: 'one.tapestry.test' } });
+    assert.ok(dropped.status === 401 || dropped.status === 502, `drop expected 401/502, got ${JSON.stringify(dropped)}`);
+    assert.equal(dbStub.hits.length, 0);
+
+    await stopWeb();
+    const down = await wsReq(listenPort, { reqPath: '/', headers: { Host: 'one.tapestry.test' } });
+    assert.ok(down.status === 401 || down.status === 502, `down expected 401/502, got ${JSON.stringify(down)}`);
+    assert.equal(dbStub.hits.length, 0);
+  });
+});
+
+test('the edge question carries the caller\'s own headers, unchanged', async () => {
+  return withRealCaddy(async ({ listenPort, webHits, setWebHandler }) => {
+    setWebHandler((req, res) => { res.writeHead(204); res.end(); });
+    webHits.length = 0;
+    const r = await wsReq(listenPort, {
+      reqPath: '/',
+      headers: {
+        Host: 'one.tapestry.test',
+        Cookie: 'bs_session=edge-cookie',
+        Origin: 'https://one.tapestry.test',
+        'Sec-Fetch-Site': 'same-origin',
+        'Sec-Fetch-Mode': 'websocket',
+        'Sec-Fetch-Dest': 'empty',
+      },
+    });
+    assert.equal(r.status, 101);
+    assert.equal(webHits.length, 1);
+    const hit = webHits[0];
+    assert.equal(hit.method, 'GET');
+    assert.equal(hit.url, '/api/read-access/check');
+    assert.ok(hit.headers['x-forwarded-for'], 'missing X-Forwarded-For');
+    assert.equal(hit.headers.host, 'one.tapestry.test');
+    assert.equal(hit.headers.cookie, 'bs_session=edge-cookie');
+    assert.equal(hit.headers.origin, 'https://one.tapestry.test');
+    assert.equal(hit.headers['sec-fetch-site'], 'same-origin');
+    assert.equal(hit.headers['sec-fetch-mode'], 'websocket');
+    assert.equal(hit.headers['sec-fetch-dest'], 'empty');
+  });
+});
+
+test('any other request goes to the web server, and the edge asks nothing', async () => {
+  return withRealCaddy(async ({ listenPort, webHits, dbStub }) => {
+    webHits.length = 0;
+    dbStub.hits.length = 0;
+    const r = await httpReq(listenPort, { reqPath: '/', headers: { Host: 'one.tapestry.test' } });
+    assert.equal(r.status, 200);
+    assert.equal(r.body, 'web:GET:/');
+    assert.equal(webHits.length, 1);
+    assert.equal(webHits[0].url, '/');
+    assert.equal(dbStub.hits.length, 0);
+  });
+});
+
+test('two brains behind one edge are each asked their own question', async () => {
+  return withRealCaddy(async ({ listenPort, webHits, dbStub, setWebHandler }) => {
+    setWebHandler((req, res) => {
+      if (req.url === '/api/read-access/check' && req.headers.host === 'one.tapestry.test') {
+        res.writeHead(204); res.end(); return;
+      }
+      res.writeHead(401); res.end('Unauthorized');
+    });
+    webHits.length = 0;
+    dbStub.hits.length = 0;
+    const one = await wsReq(listenPort, { reqPath: '/', headers: { Host: 'one.tapestry.test' } });
+    const two = await wsReq(listenPort, { reqPath: '/', headers: { Host: 'two.tapestry.test' } });
+    assert.equal(one.status, 101);
+    assert.equal(two.status, 401);
+    assert.equal(webHits.length, 2);
+    assert.equal(webHits[0].headers.host, 'one.tapestry.test');
+    assert.equal(webHits[1].headers.host, 'two.tapestry.test');
+    assert.equal(dbStub.hits.length, 1);
+  });
+});
+
 
 async function run() {
   let pass = 0;

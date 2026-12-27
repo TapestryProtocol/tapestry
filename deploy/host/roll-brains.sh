@@ -35,6 +35,17 @@ main() {
     sleep 2
   done
   docker exec edge-launcher node cli.js roll dogfood
+  # Restart Caddy only if the checkout's Caddyfile differs from the mounted copy in the running container.
+  local live_caddyfile repo_caddyfile
+  live_caddyfile="$(docker exec edge-caddy cat /etc/caddy/Caddyfile)"
+  repo_caddyfile="$(cat deploy/edge/Caddyfile)"
+  if [ "$live_caddyfile" != "$repo_caddyfile" ]; then
+    if ! docker exec -i edge-caddy caddy validate --config - --adapter caddyfile < deploy/edge/Caddyfile; then
+      echo "ERROR: deploy/edge/Caddyfile failed validation; leaving running edge unchanged" >&2
+      return 1
+    fi
+    docker compose -f deploy/edge/docker-compose.yml restart caddy
+  fi
   # Each roll leaves the old image behind, and a full disk stops every brain.
   docker image prune -f
 }

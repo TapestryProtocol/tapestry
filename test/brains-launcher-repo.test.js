@@ -558,24 +558,39 @@ test('H2: the timer\'s service runs the roll script on staging, once, after Dock
 });
 
 /** Runs roll-brains.sh against stubs of every command it reaches. `fail` makes the first call starting with it exit 1. */
-function runRollScript(args, { fail } = {}) {
+function runRollScript(args, { fail, liveCaddyfile = 'old', repoCaddyfile = 'old' } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'roll-brains-'));
   const bin = path.join(dir, 'bin');
   const repo = path.join(dir, 'tapestry');
   fs.mkdirSync(bin);
-  fs.mkdirSync(repo);
+  fs.mkdirSync(path.join(repo, 'deploy/edge'), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'deploy/edge/Caddyfile'), repoCaddyfile);
   const calls = path.join(dir, 'calls');
-  for (const name of ['git', 'docker', 'systemctl', 'install', 'flock', 'sleep']) {
+  for (const name of ['git', 'docker', 'systemctl', 'install', 'flock', 'sleep', 'cat']) {
     fs.writeFileSync(path.join(bin, name), `#!/bin/bash
 line="${name} $*"
 echo "$line" >> "${calls}"
 if [ -n "\${STUB_FAIL:-}" ] && [ "\${line#"$STUB_FAIL"}" != "$line" ]; then exit 1; fi
+if [ "${name}" = "docker" ] && [ "$1" = "exec" ] && [ "$2" = "edge-caddy" ] && [ "$3" = "cat" ]; then
+  printf '%s' "\${STUB_LIVE_CADDYFILE:-}"
+fi
+if [ "${name}" = "cat" ]; then
+  printf '%s' "\${STUB_REPO_CADDYFILE:-}"
+fi
 exit 0
 `, { mode: 0o755 });
   }
   const out = spawnSync('bash', [ROLL_SCRIPT, ...args], {
     encoding: 'utf8',
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TAPESTRY_DIR: repo, BRAINS_ROLL_LOCK: path.join(dir, 'lock'), STUB_FAIL: fail || '' },
+    env: {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      TAPESTRY_DIR: repo,
+      BRAINS_ROLL_LOCK: path.join(dir, 'lock'),
+      STUB_FAIL: fail || '',
+      STUB_LIVE_CADDYFILE: liveCaddyfile,
+      STUB_REPO_CADDYFILE: repoCaddyfile,
+    },
   });
   const log = fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n').filter(Boolean) : [];
   fs.rmSync(dir, { recursive: true, force: true });
@@ -593,6 +608,8 @@ const ROLL_STEPS = [
   /^docker compose -f deploy\/edge\/docker-compose\.yml up -d --build$/,
   /^docker exec edge-launcher node cli\.js list$/,
   /^docker exec edge-launcher node cli\.js roll dogfood$/,
+  /^docker exec edge-caddy cat \/etc\/caddy\/Caddyfile$/,
+  /^cat deploy\/edge\/Caddyfile$/,
   /^docker image prune -f$/,
 ];
 
@@ -612,6 +629,42 @@ test('H4: the roll script stops at the first failure, and a roll that stops leav
   assert(roll.status !== 0, 'a roll that stopped on a brain must fail the run, so the journal and a hand run show it');
   assert(roll.calls.includes('docker exec edge-launcher node cli.js roll dogfood'), `the run should have reached the roll: ${roll.calls}`);
   assert(!roll.calls.includes('docker image prune -f'), 'no prune after a failed roll');
+  assert(!roll.calls.some((c) => c.includes('restart caddy')), 'no edge restart after a failed roll');
+});
+
+test('a changed and valid file restarts the edge after an update that succeeded', () => {
+  const r = runRollScript(['staging'], { liveCaddyfile: 'old', repoCaddyfile: 'new' });
+  assert(r.status === 0, `exit ${r.status}: ${r.stderr}`);
+  const rollIdx = r.calls.indexOf('docker exec edge-launcher node cli.js roll dogfood');
+  const validateIdx = r.calls.indexOf('docker exec -i edge-caddy caddy validate --config - --adapter caddyfile');
+  const restartIdx = r.calls.indexOf('docker compose -f deploy/edge/docker-compose.yml restart caddy');
+  const pruneIdx = r.calls.indexOf('docker image prune -f');
+  assert(rollIdx > -1 && validateIdx > rollIdx && restartIdx > validateIdx && pruneIdx > restartIdx,
+    `expected roll -> validate -> restart -> prune, got:\n${r.calls.join('\n')}`);
+});
+
+test('an unchanged file, a file that is not valid, and an update that failed cause no restart', () => {
+  const same = runRollScript(['staging'], { liveCaddyfile: 'same', repoCaddyfile: 'same' });
+  assert(same.status === 0);
+  assert(!same.calls.some((c) => c.includes('restart caddy')), 'unchanged file must not restart caddy');
+  assert(!same.calls.some((c) => c.includes('caddy validate')), 'unchanged file need not validate');
+
+  const invalid = runRollScript(['staging'], {
+    liveCaddyfile: 'old',
+    repoCaddyfile: 'bad',
+    fail: 'docker exec -i edge-caddy caddy validate',
+  });
+  assert(invalid.status !== 0, 'invalid Caddyfile must fail the run');
+  assert(!invalid.calls.some((c) => c.includes('restart caddy')), 'invalid file must not restart caddy');
+  assert(!invalid.calls.includes('docker image prune -f'), 'invalid file must stop before prune');
+
+  const failedRoll = runRollScript(['staging'], {
+    liveCaddyfile: 'old',
+    repoCaddyfile: 'new',
+    fail: 'docker exec edge-launcher node cli.js roll',
+  });
+  assert(failedRoll.status !== 0);
+  assert(!failedRoll.calls.some((c) => c.includes('restart caddy')), 'failed roll must not restart caddy');
 });
 
 test('H5: the roll script refuses to run without a branch, and touches nothing', () => {
@@ -656,9 +709,12 @@ test('E3: Neo4j Browser reaches Bolt through Caddy, a websocket at the root of a
   assert(matcher, 'the brain site needs a @bolt matcher');
   assert(/path \/\s*\n/.test(matcher[1]), '@bolt must match the root only, so /relay stays with the brain');
   assert(/header Upgrade websocket/i.test(matcher[1]), '@bolt must match websocket upgrades only');
-  const bolt = brain.indexOf('reverse_proxy @bolt brain-{labels.2}-tapestry:7687');
-  assert(bolt > -1, 'Bolt must go to the brain\'s own port 7687');
-  assert(brain.indexOf('reverse_proxy brain-{labels.2}-tapestry:80') > bolt, 'everything else still goes to port 80');
+  const route = brain.match(/route @bolt \{([\s\S]*?)\n\t\}/);
+  assert(route, 'Bolt must be wrapped in route @bolt');
+  const check = route[1].indexOf('reverse_proxy brain-{labels.2}-tapestry:80');
+  const bolt = route[1].indexOf('reverse_proxy brain-{labels.2}-tapestry:7687');
+  assert(check > -1 && bolt > check, 'route @bolt must check port 80 before proxying to port 7687');
+  assert(brain.lastIndexOf('reverse_proxy brain-{labels.2}-tapestry:80') > brain.indexOf('route @bolt'), 'everything else still goes to port 80');
 });
 
 test('E4: the page gives the address Neo4j Browser connects with', () => {
