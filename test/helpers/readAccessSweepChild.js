@@ -8,13 +8,15 @@
  * the system picks, and asks each door as each caller. It judges nothing: it writes down what it found and what each
  * request answered, and the suite judges.
  *
- * The scenario: { out, people: { owner, admin, stranger }, samples }. `out` is where the result goes, `people` holds each
- * person's secret key in hex, made by the suite, and `samples` the open requests to ask besides the doors' own.
+ * The scenario: { out, people: { owner, admin, stranger }, open }. `out` is where the result goes, `people` holds each
+ * person's secret key in hex, made by the suite, and `open` the entries of the open list as [{ method, pattern, samples }].
+ * The samples are asked besides the doors' own requests.
  *
  * The result: {
  *   error        why the child gave up, or null
  *   aboveGate    the names of the app's layers that stand above the gate; null when there is no gate
- *   doors        [{ kind: 'route' | 'folder' | 'mount', name, madeUp }]; a route also has `real`, whether it kept its own
+ *   doors        [{ kind: 'route' | 'folder' | 'mount', name, madeUp, meets }]; `madeUp` is false, 'plain' or 'under an
+ *                open entry', and `meets` holds the indices of the open entries whose paths the door can answer. A route also has `real`, whether it kept its own
  *                handler, and a folder { root, file, sha }: a real file in it and that file's hash, or null for both
  *   unread       what the walk met and couldn't turn into a request, by name
  *   asks         [{ door, method, path, accept, what }]: the requests of one pass. `door` is an index into doors, or null
@@ -30,8 +32,9 @@
  * stay real. A few routes keep their own handler (REAL). So a request never does what the route does, and a guard that
  * lets a caller through is seen.
  *
- * Four doors are the child's own, which nothing else knows: a route under /api/, a page route, a folder and a mounted
- * router. They are added where a new route would be, by afterRegister. A last pass moves them above the gate.
+ * Some doors are the child's own, which nothing else knows. They are added where a new route would be, by afterRegister.
+ * Four are plain: a route under /api/, a page route, a folder and a mounted router. A last pass moves them above the gate.
+ * Three stand under the open entry of the web app's code: a route, a folder and a mount.
  */
 
 const fs = require('fs');
@@ -138,12 +141,19 @@ function addMadeUpDoors(app) {
   const answer = (req, res) => res.json({ madeUp: true });
   const router = express.Router();
   router.get('/inside', answer);
-  const before = app._router.stack.length;
-  app.get(`/api${MADE_UP}`, answer);
-  app.get(`${MADE_UP}-page`, answer);
-  app.use(`${MADE_UP}-folder`, express.static(root));
-  app.use(`${MADE_UP}-mount`, router);
-  return app._router.stack.slice(before);
+  const added = (add) => { const before = app._router.stack.length; add(); return app._router.stack.slice(before); };
+  const plain = added(() => {
+    app.get(`/api${MADE_UP}`, answer);
+    app.get(`${MADE_UP}-page`, answer);
+    app.use(`${MADE_UP}-folder`, express.static(root));
+    app.use(`${MADE_UP}-mount`, router);
+  });
+  const underOpen = added(() => {
+    app.get(`/assets${MADE_UP}`, answer);
+    app.use('/assets', express.static(root));
+    app.use(`/assets${MADE_UP}-mount`, answer);
+  });
+  return { plain, underOpen };
 }
 
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -159,6 +169,20 @@ function mountPath(layer) {
   return p.startsWith('/') && layer.regexp.test(p) ? p : null;
 }
 
+/** What is left of a path below `prefix`, as Express hands it to a layer mounted there; null when it isn't below it. */
+function below(prefix, p) {
+  if (prefix === '') return p;
+  if (!p.toLowerCase().startsWith(prefix.toLowerCase())) return null;
+  const rest = p.slice(prefix.length);
+  return rest === '' ? '/' : rest.startsWith('/') ? rest : null;
+}
+
+/** Whether a layer below `prefix` would take a request for this path. */
+function takes(layer, prefix, p) {
+  const rest = below(prefix, p);
+  return rest !== null && layer.regexp.test(rest);
+}
+
 /** Every file in a folder and then below it, as paths from it, without the dotfiles that express.static doesn't serve. */
 function* filesBelow(root, at = '') {
   let entries = [];
@@ -168,7 +192,7 @@ function* filesBelow(root, at = '') {
   for (const e of entries) if (e.isDirectory()) yield* filesBelow(root, path.posix.join(at, e.name));
 }
 
-function readDoors(app, madeUpLayers) {
+function readDoors(app, madeUpDoors) {
   const { doors, unread, asks } = result;
   const roots = []; // [mount path, root] of each folder met, in the order a request meets them
 
@@ -176,6 +200,13 @@ function readDoors(app, madeUpLayers) {
     for (const accept of method === 'GET' ? [ANY, HTML] : [ANY]) asks.push({ door, method, path: p, accept, what });
   };
   const addDoor = (door) => doors.push(door) - 1;
+  /** The open entries that hold one of a door's own `paths`, or a sample that `answers(path)` says the door would take. */
+  const meets = (method, paths, answers = () => false) => SCENARIO.open.flatMap((entry, i) => {
+    const asked = method === 'HEAD' ? 'GET' : method;
+    if (asked !== null && asked !== entry.method) return [];
+    const holds = (p) => (entry.pattern ? new RegExp(entry.pattern).test(p) : entry.samples.includes(p));
+    return paths.some(holds) || entry.samples.some(answers) ? [i] : [];
+  });
 
   const addRoute = (layer, prefix, madeUp) => {
     const { route } = layer;
@@ -186,7 +217,7 @@ function readDoors(app, madeUpLayers) {
       const methods = route.methods._all ? EVERY_METHOD.filter((m) => m !== 'HEAD') : Object.keys(route.methods).map((m) => m.toUpperCase());
       for (const method of methods) {
         const name = `${method} ${prefix}${registered}`;
-        const door = addDoor({ kind: 'route', name, madeUp, real: REAL.has(name) });
+        const door = addDoor({ kind: 'route', name, madeUp, real: REAL.has(name), meets: meets(method, [prefix + filled], (p) => takes(layer, prefix, p)) });
         addAsk(door, method, prefix + filled, 'as registered');
         if (method === 'GET') addAsk(door, 'HEAD', prefix + filled, 'as HEAD');
         if (method === 'GET' && /^\/api\//.test(prefix + filled) && door % 10 === 0) addAsk(door, method, (prefix + filled).toUpperCase(), 'in capitals');
@@ -198,18 +229,19 @@ function readDoors(app, madeUpLayers) {
   };
 
   const addFolder = (at, root, madeUp) => {
+    const urlOf = (file) => `${at}/${file.split('/').map(encodeURIComponent).join('/')}`;
     const hidden = (file) => roots.some(([p, r]) => p === at && fs.existsSync(path.join(r, file)));
     let file = null;
     for (const f of filesBelow(root)) if (!hidden(f)) { file = f; break; }
     roots.push([at, root]);
-    const door = addDoor({ kind: 'folder', name: `${at || '/'} (${path.relative(ROOT, root).startsWith('..') ? path.basename(root) : path.relative(ROOT, root)})`, madeUp, root, file, sha: file && sha256(fs.readFileSync(path.join(root, file))) });
-    if (file !== null) addAsk(door, 'GET', `${at}/${file.split('/').map(encodeURIComponent).join('/')}`, 'a real file');
+    const door = addDoor({ kind: 'folder', name: `${at || '/'} (${path.relative(ROOT, root).startsWith('..') ? path.basename(root) : path.relative(ROOT, root)})`, madeUp, root, file, sha: file && sha256(fs.readFileSync(path.join(root, file))), meets: meets('GET', [...filesBelow(root)].map(urlOf)) });
+    if (file !== null) addAsk(door, 'GET', urlOf(file), 'a real file');
     addAsk(door, 'GET', `${at}/sweep-no-such-file.css`, 'a made-up file');
   };
 
   const walk = (stack, prefix, inMadeUp) => {
     for (const layer of stack) {
-      const madeUp = inMadeUp || madeUpLayers.includes(layer);
+      const madeUp = inMadeUp || (madeUpDoors.plain.includes(layer) && 'plain') || (madeUpDoors.underOpen.includes(layer) && 'under an open entry');
       if (layer.route) { addRoute(layer, prefix, madeUp); continue; }
       const at = mountPath(layer);
       if (at === null) { unread.push(`the mount ${layer.regexp}`); continue; }
@@ -218,7 +250,7 @@ function readDoors(app, madeUpLayers) {
       const nested = Array.isArray(layer.handle.stack);
       // A function at the root is a middleware every request passes. `aboveGate` names those a stranger's request meets.
       if (at !== '') {
-        const door = addDoor({ kind: 'mount', name: `${here} (${nested ? 'a router' : layer.name})`, madeUp });
+        const door = addDoor({ kind: 'mount', name: `${here} (${nested ? 'a router' : layer.name})`, madeUp, meets: meets(null, [here, `${here}/sweep-below`], (p) => takes(layer, prefix, p)) });
         addAsk(door, 'GET', here, 'the mount');
         addAsk(door, 'GET', `${here}/sweep-below`, 'below the mount');
       }
@@ -230,9 +262,11 @@ function readDoors(app, madeUpLayers) {
   // The task queue's pages, which are not mounted here because the queue is off.
   for (const p of ['/admin/queues', '/admin/queues/api/queues']) addAsk(null, 'GET', p, 'the task queue');
   for (const method of EVERY_METHOD) for (const p of ['/sweep-no-such-page', '/api/sweep-no-such-route']) addAsk(null, method, p, 'missing');
-  for (const { method, path: p } of SCENARIO.samples) {
-    addAsk(null, method, p, 'open');
-    if (method === 'GET') addAsk(null, 'HEAD', p, 'open');
+  for (const { method, samples } of SCENARIO.open) {
+    for (const p of samples) {
+      addAsk(null, method, p, 'open');
+      if (method === 'GET') addAsk(null, 'HEAD', p, 'open');
+    }
   }
 }
 
@@ -295,7 +329,7 @@ async function pass({ mode, caller, cookie, forwarded, above = false }) {
 (async () => {
   const session = require('express-session');
   const { buildApp } = require(path.join(ROOT, 'src/app.js'));
-  let madeUp = [];
+  let madeUp = null;
   const app = await buildApp({ sessionStore: new session.MemoryStore(), afterRegister: (a) => { madeUp = addMadeUpDoors(a); } });
 
   const { stack } = app._router;
@@ -320,8 +354,8 @@ async function pass({ mode, caller, cookie, forwarded, above = false }) {
   }
   for (const who of outsiders) await pass({ mode: 'private', ...who, forwarded: false });
 
-  // The made-up doors again, above everything the app has. Express's own two layers stay first.
-  stack.splice(0, stack.length, ...stack.slice(0, 2), ...madeUp, ...stack.slice(2).filter((l) => !madeUp.includes(l)));
+  // The plain made-up doors again, above everything the app has. Express's own two layers stay first.
+  stack.splice(0, stack.length, ...stack.slice(0, 2), ...madeUp.plain, ...stack.slice(2).filter((l) => !madeUp.plain.includes(l)));
   for (const who of outsiders) await pass({ mode: 'private', ...who, forwarded: true, above: true });
   finish(null);
 })().catch(finish);

@@ -10,7 +10,9 @@
  *
  * If this suite names a door you added: it answered a stranger on a private brain. Register it below the gate, in or after
  * buildApp's `app.use(readAccessGate(...))`. A door that everyone must reach needs an entry in ALWAYS_OPEN
- * (src/lib/readAccess.js) and the same entry in test/fixtures/read-access/always-open.json, each with the reason.
+ * (src/lib/readAccess.js) and the same entry in test/fixtures/read-access/always-open.json, each with the reason. The
+ * fixture's entry also names the doors it is for. A door that answers under an entry and isn't one of them fails too: give
+ * it another path.
  */
 
 const fs = require('fs');
@@ -34,7 +36,7 @@ const show = (v) => JSON.stringify(v);
 
 const STRANGERS = ['a stranger', 'a signed-in stranger'];
 const INSIDERS = ['an admin', 'the owner', 'a local caller'];
-const OPEN = JSON.parse(fs.readFileSync(FIXTURE, 'utf8')).entries;
+const { entries: OPEN, catchAll: CATCH_ALL } = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
 const samplesOf = (entry) => entry.samples || [entry.path];
 
 let swept = null; // what the child found
@@ -59,7 +61,7 @@ function sweep() {
     fs.writeFileSync(at('scenario.json'), JSON.stringify({
       out: at('result.json'),
       people: Object.fromEntries(Object.entries(people).map(([who, { sk }]) => [who, Buffer.from(sk).toString('hex')])),
-      samples: OPEN.flatMap((entry) => samplesOf(entry).map((p) => ({ method: entry.method, path: p }))),
+      open: OPEN.map((entry) => ({ method: entry.method, pattern: entry.pattern || null, samples: samplesOf(entry) })),
     }));
     const env = {
       ...process.env,
@@ -130,8 +132,14 @@ function leaks(answers) {
   return swept.asks.map((ask, i) => ({ ask, answer: answers[i] })).filter(({ ask, answer }) => !isOpen(ask) && whole(answer) !== whole(closedAnswer(ask)));
 }
 const named = (found) => listed(found.map(({ ask, answer }) => `${nameOf(ask)} answered ${said(answer)}`));
-const madeUpDoors = () => swept.doors.filter((d) => d.madeUp);
+const madeUpDoors = (how = 'plain') => swept.doors.filter((d) => d.madeUp === how);
+const UNDER_OPEN = 'under an open entry';
 const doorsIn = (found) => new Set(found.map(({ ask }) => doorOf(ask)).filter(Boolean));
+
+const calls = (door) => `${door.kind} ${door.name}`;
+/** What is wrong with these doors under the open list: each that can answer an open entry's paths and isn't one it is for. */
+const intruders = (doors) => doors.flatMap((door) => door.meets.filter((i) => calls(door) !== CATCH_ALL && !OPEN[i].doors.includes(calls(door)))
+  .map((i) => `${calls(door)} answers under ${OPEN[i].method} ${OPEN[i].path || OPEN[i].pattern}, which is for ${OPEN[i].doors.join(' and ')}`));
 
 // ── The doors ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -169,7 +177,7 @@ test('every door the app has, asked as each of five callers, in both modes', () 
     const door = doorOf(ask);
     if (!door) return;
     if (door.kind === 'folder' && ask.what === 'a real file') {
-      if (isOpen(ask)) blind.push(`${nameOf(ask)} is on the open list, so it can't show that the folder is closed`);
+      if (isOpen(ask) && door.madeUp !== UNDER_OPEN) blind.push(`${nameOf(ask)} is on the open list, so it can't show that the folder is closed`);
       if (answers[i].status !== 200 || answers[i].sha !== door.sha) blind.push(`${nameOf(ask)} is not the file: ${said(answers[i])}`);
     }
     if (door.kind === 'route' && !door.real && answers[i].reached !== door.name && ![301, 403].includes(answers[i].status)) blind.push(`${nameOf(ask)} did not reach its route: ${said(answers[i])}`);
@@ -220,6 +228,28 @@ test('the open list equals its fixture, and each entry has a reason', () => {
     for (const e of list) assert(typeof e.why === 'string' && e.why.trim().length >= WHY_LENGTH, `${where}: ${e.method} ${e.path || e.pattern} says why it is open; got ${show(e.why)}`);
   }
   assert(ALWAYS_OPEN.every((e) => !e.pattern || e.pattern.flags === ''), 'a pattern has no flags, so its source is all of it');
+});
+
+test('each open entry is met by the doors it is for, and by no other', () => {
+  const found = intruders(swept.doors.filter((d) => !d.madeUp));
+  assert(found.length === 0, `these doors are open to everyone and the list doesn't say so, ${listed(found)}`);
+  const known = new Set(swept.doors.map(calls));
+  const gone = OPEN.flatMap((e) => e.doors.filter((d) => !known.has(d)).map((d) => `${d}, for ${e.path || e.pattern}`));
+  assert(OPEN.every((e) => e.doors.length > 0) && gone.length === 0, `each entry names a door of the app; not ${listed(gone)}`);
+  // Seen from the doors as well, or a sweep that finds nothing under any entry would pass. A folder has no file under one until it is built.
+  const unmet = OPEN.flatMap((e, i) => swept.doors.filter((d) => e.doors.includes(calls(d)) && d.kind === 'route' && !d.meets.includes(i)).map((d) => `${calls(d)}, for ${e.path || e.pattern}`));
+  assert(unmet.length === 0, `each route an entry names is found under it; not ${listed(unmet)}`);
+});
+
+test('a door added under an open entry fails the sweep by name', () => {
+  const doors = madeUpDoors(UNDER_OPEN);
+  assert(show(doors.map((d) => d.kind).sort()) === show(['folder', 'mount', 'route']), `a route, a folder and a mount are added under one; got ${show(doors)}`);
+  const text = listed(intruders(swept.doors));
+  for (const d of doors) assert(text.includes(`${calls(d)} answers under GET ^\\/assets`), `the ${calls(d)} is named; got ${text}`);
+  // Why it has to fail here: the gate lets everyone through to it.
+  const [route] = doors.filter((d) => d.kind === 'route');
+  const i = swept.asks.findIndex((ask) => doorOf(ask) === route);
+  for (const caller of STRANGERS) assert(answersOf(caller, 'private')[i].reached === route.name, `control: ${caller} reaches it on a private brain`);
 });
 
 test('each always-open entry answers', () => {
@@ -279,7 +309,7 @@ async function run() {
   swept = sweep();
   const count = (kind) => swept.doors.filter((d) => d.kind === kind && !d.madeUp).length;
   const requests = swept.passes.reduce((n, p) => n + p.answers.length, 0);
-  console.log(`  ${count('route')} routes, ${count('folder')} static folders and ${count('mount')} mounts, and ${madeUpDoors().length} made-up doors; ${requests} requests in ${(swept.ms / 1000).toFixed(1)} s`);
+  console.log(`  ${count('route')} routes, ${count('folder')} static folders and ${count('mount')} mounts, and ${swept.doors.filter((d) => d.madeUp).length} made-up doors; ${requests} requests in ${(swept.ms / 1000).toFixed(1)} s`);
   for (const d of swept.doors) if (d.kind === 'folder' && d.file === null) console.log(`  no real file to ask for in ${path.relative(ROOT, d.root)}/: it isn't built here`);
   let pass = 0, fail = 0;
   const failures = [];

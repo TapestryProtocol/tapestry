@@ -1,9 +1,13 @@
 {
-  "note": "What a private brain leaves open to everyone (ADR security-auth-exposure/0012 Decision 5), as approved. test/read-access-sweep.test.js holds ALWAYS_OPEN of src/lib/readAccess.js to this copy, word for word, so an entry is added in both files and with its reason. A pattern is the source of its regular expression, and its samples are the paths the sweep asks.",
+  "note": "What a private brain leaves open to everyone (ADR security-auth-exposure/0012 Decision 5), as approved. test/read-access-sweep.test.js holds ALWAYS_OPEN of src/lib/readAccess.js to this copy, word for word, so an entry is added in both files and with its reason. A pattern is the source of its regular expression, and its samples are the paths the sweep asks. An entry's doors are the ones it is for, by the names the sweep gives them: no other door of the app may meet its paths. The catch-all is the one door that meets every path; it answers with the web app's page.",
+  "catchAll": "route GET *",
   "entries": [
     {
       "method": "GET",
       "path": "/sign-in",
+      "doors": [
+        "route GET *"
+      ],
       "why": "the page where the owner signs in"
     },
     {
@@ -13,11 +17,17 @@
         "/assets/index-Ab_1.js",
         "/assets/index-Ab_1.css"
       ],
+      "doors": [
+        "folder / (dist)"
+      ],
       "why": "the web app's own code and styles, the same in every install"
     },
     {
       "method": "GET",
       "path": "/brainstorm.svg",
+      "doors": [
+        "folder / (dist)"
+      ],
       "why": "the sign-in page's icon"
     },
     {
@@ -29,46 +39,73 @@
         "/fonts/ibm-plex-mono-500-latin.woff2",
         "/fonts/ibm-plex-mono-600-latin.woff2"
       ],
+      "doors": [
+        "folder / (dist)"
+      ],
       "why": "the web app's own fonts, the same in every install"
     },
     {
       "method": "GET",
       "path": "/api/auth/status",
+      "doors": [
+        "route GET /api/auth/status"
+      ],
       "why": "tells the page whether this browser is signed in, and answers about the caller only"
     },
     {
       "method": "POST",
       "path": "/api/auth/verify",
+      "doors": [
+        "route POST /api/auth/verify"
+      ],
       "why": "the first step of the owner's sign-in"
     },
     {
       "method": "POST",
       "path": "/api/auth/verify-user",
+      "doors": [
+        "route POST /api/auth/verify-user"
+      ],
       "why": "the first step of a person's sign-in"
     },
     {
       "method": "POST",
       "path": "/api/auth/login",
+      "doors": [
+        "route POST /api/auth/login"
+      ],
       "why": "the signed step of the owner's sign-in"
     },
     {
       "method": "POST",
       "path": "/api/auth/login-user",
+      "doors": [
+        "route POST /api/auth/login-user"
+      ],
       "why": "the signed step of a person's sign-in"
     },
     {
       "method": "POST",
       "path": "/api/auth/logout",
+      "doors": [
+        "route POST /api/auth/logout"
+      ],
       "why": "ends the caller's own session"
     },
     {
       "method": "GET",
       "path": "/api/ready",
+      "doors": [
+        "route GET /api/ready"
+      ],
       "why": "says only whether the instance is ready, for whoever waits on its start"
     },
     {
       "method": "GET",
       "path": "/robots.txt",
+      "doors": [
+        "route GET /robots.txt"
+      ],
       "why": "tells crawlers to stay out"
     }
   ]
