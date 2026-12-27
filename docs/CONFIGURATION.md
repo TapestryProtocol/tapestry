@@ -86,7 +86,7 @@ A brain its owner closed stays closed until the owner opens it. That holds when 
 
 With none of these set it is `private`. A misspelled value means `private`, and so does a `settings.json` that can't be read. An empty value in the environment or the conf counts as not set. `src/lib/readAccess.js` finds the value again for each request.
 
-Inside a container `/etc/brainstorm.conf` is written anew at each start, so set the environment there. The conf file is for a server run outside a container.
+Inside a container `/etc/brainstorm.conf` is written anew at each start, so set the environment there. The conf file is for a server run outside a container. There the setting is a plain `NAME=value` line, with or without `export` before it. When several such lines name it, the last one counts. A value that isn't one plain word opens nothing. Anything else that bash can do in that file isn't followed.
 
 The record only moves from public to private. If the environment or the conf file says `private` when the app starts, a record that said public becomes private, and the instance stays private after that value is removed.
 
@@ -101,7 +101,7 @@ Everything else is closed. That includes the Assistant's avatar under `/generate
 
 **To set it when you start the container**, put `BRAINSTORM_READ_ACCESS=public` in `.env` and run `docker compose up -d`.
 
-**To change it from inside**, the owner (or a direct-local caller) sends `PUT /api/read-access` with `{"mode": "private"}` or `{"mode": "public"}`. It takes effect on the next request, with no restart, and from then on the variable changes nothing on that instance. The status of the answer says whether the choice was saved, and `mode` says what is in force. The general `/api/settings` routes refuse `readAccess`.
+**To change it from inside**, the owner (or a direct-local caller) sends `PUT /api/read-access` with `{"mode": "private"}` or `{"mode": "public"}`. It takes effect on the next request, with no restart, and from then on the variable changes nothing on that instance. The status of the answer says whether the choice was saved, and `mode` says what is in force. While `settings.json` can't be read, `private` can still be saved and `public` is refused. The general `/api/settings` routes refuse `readAccess`.
 
 **To see what is in force**, ask from inside the container:
 

@@ -79,10 +79,14 @@ function ownerChoice() {
 
 // A line that sets the name, `export` before it or not, and what follows the `=`. A comment line doesn't match.
 const CONF_LINE = new RegExp(`^[ \\t]*(?:export[ \\t]+)?${SETTING}=([^]*)$`);
-// What follows, as bash takes it: pieces with or without quotes, joined into one word, then the end of the command.
+// What follows as one plain word: pieces with or without quotes, joined, then nothing, a `;` or a comment.
 const CONF_WORD = /^((?:"[^"]*"|'[^']*'|[^\s"';#]|(?<=[^\s;])#)*)[ \t]*(?:;[ \t]*)?(?:(?<=[\s;])#[^]*)?$/;
 
-/** The last line that sets the name wins. A value that can't be read as one plain word is given as it stands: no mode. */
+/**
+ * A plain NAME=value line counts, `export` before it or not; of several, the last one. A value that isn't one plain word
+ * is given as it stands, which names no mode and so opens nothing. Anything else that bash can do in the file isn't
+ * followed.
+ */
 function confWord(text) {
   const last = text.split('\n').map((line) => CONF_LINE.exec(line)).filter(Boolean).pop();
   if (!last) return null;

@@ -6,7 +6,9 @@
  *   GET /api/read-access   { success, mode, source, leftPublicByUpgrade, leftPublicSince }. Owner-only in the route table,
  *                          which lets a genuinely local caller read it too.
  *   PUT /api/read-access   the owner's choice: a body of exactly { "mode": "private" } or { "mode": "public" }. Owner-only
- *                          in the route table. The only route that writes readAccess. Answers as GET does, or with a
+ *                          in the route table, so a direct-local caller can save one as the owner can. While the settings
+ *                          file can't be read, `private` is still saved, since the record holds it, and `public` is
+ *                          refused. The only route that writes readAccess. Answers as GET does, or with a
  *                          500: the status says whether the choice was saved, and `mode` in the body says what is in force.
  *   GET /api/read-access/check   whether this caller may read: 204 with no body, or the closed answer's 401. Public in the
  *                          route table, since it answers about the caller only. Never a redirect.

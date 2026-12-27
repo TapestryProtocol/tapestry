@@ -5136,12 +5136,13 @@ paths:
           description: Signed in, but not the owner
     put:
       tags: [Settings]
-      summary: Set who may read this brain (the owner only)
+      summary: Set who may read this brain (the owner and the instance itself)
       description: >-
-        The owner and direct-local callers only; an admin gets 403 (src/middleware/routeAccess.js, owner-only). Stores
-        the choice, which wins over the environment and the conf and holds from the next request. A choice of private is
+        The owner and direct-local callers only; an admin gets 403 (src/middleware/routeAccess.js, owner-only). A
+        direct-local caller can save a choice as the owner can. Stores the choice, which wins over the environment and the conf and holds from the next request. A choice of private is
         kept in the first-start record and in settings.json, so the brain stays private when settings.json is lost or
-        replaced; a choice of public takes it out of the record. The status says whether the choice was saved; mode in
+        replaced; a choice of public takes it out of the record. While settings.json can't be read, private is
+        still saved, since the record holds it, and public is refused. The status says whether the choice was saved; mode in
         the body says what is in force. The general settings routes never write it.
       requestBody:
         required: true
