@@ -82,3 +82,11 @@ node test/operations/graph/promote-to-concept.test.js
 - **PR28** is new: an address right after a line break, a tab or another escape is seen in another node's JSON, in the node's own, and in JSON kept in the LMDB.
 - **PR29** is new: the node's own `tapestryOwnSections` follows its address, or the call is refused.
 - **PR22** now expects the nodes that name the address to be locked too, in key order, after the headers.
+
+## Amendment 3: tests for the second round's findings (2026-12-27)
+
+**Status:** Proposed; for the owner's approval at the Implementation gate. No test expects less than it did.
+
+- **PR30** is new: an element that fits *word*, but for the `graphContext` it waits for, and would not fit after, is refused `invalid-fields`, and a dry run the same.
+- **PR28** gains an address with a letter or `_` right before it, as in Japanese text, and one with a digit before it, which is another address.
+- **PR29** gains `tapestryOwnSections` that don't parse, refused with that reason.

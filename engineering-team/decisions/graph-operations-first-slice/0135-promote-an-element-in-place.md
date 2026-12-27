@@ -126,3 +126,10 @@ Decision 5's list of text the call can't safely change gains one case: a node of
 - **Decision 7 gains the nodes Decision 5 changes.** They are found, locked in tapestryKey order after the headers, and read again until no new one turns up. An edit another call saves meanwhile is kept. An edit and a promotion that each wait for the other are a deadlock, which Neo4j ends and the write path tries again.
 - **Decision 5 covers the promoted node's own `tapestryOwnSections`,** as it does any other node's.
 - **A correction:** Option A does not leave "no reader to change". Three older counts take only elements labelled `NostrEvent` or `ListItem`, so a promoted node leaves its concept's count there, as any concept header with no event does today. The graph operations and the Explorer count it. OPEN.md row `2026-12-27-old-counts-miss-header-elements` holds the fix, which is not part of this story.
+
+## Amendment 3 (2026-12-27, proposed at the Implementation gate, after the review's second round)
+
+- **Decision 6, "fits before":** an element with no event has no `graphContext`, so against *word* it is only waiting for that. If all the rest fits, it counts as fitting before, and a promotion that would break it is refused `invalid-fields`.
+- **Decision 5, what counts as naming the address:** a letter or `_` right before the address no longer hides it. A digit there still makes it another address, and so does a letter, a digit, `_`, `~` or `-` and more right after it.
+- **What Decision 7's locks can't cover:** a node that starts naming the old address after the last scan keeps it. Neo4j has no lock for that. The tapestryKey still works.
+- **Corrections:** the scan runs once when no node names the address and at least twice when one does, not "once per call"; each takes about a quarter of a second or less over 100,000 nodes. And more than three older readers leave a promoted node out of their count; the OPEN.md row says how to find them.

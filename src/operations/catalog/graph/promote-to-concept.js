@@ -263,7 +263,9 @@ module.exports = {
     for (const c of conceptKeys) {
       const before = await Sch.fits(read, c, base, { record: facts.record });
       const now = await Sch.fits(read, c, json, { record: facts.record });
-      if (now.fits === false && before.fits === true) {
+      // Judged against word, an element with no event waits for graphContext (null): all the rest of it fits.
+      const fitted = before.fits === true || (before.fits === null && before.waiting);
+      if (now.fits === false && fitted) {
         throw refusal(INVALID_FIELDS.code, `As a concept header, ${label} would no longer fit the JSON schema of ${X.conceptLabel(byKey.get(c) || { key: c })}: ${Sch.listProblems(now.problems)}. Nothing changed.`, { ...about, problems: now.problems });
       }
       concepts.push({ concept: c, key: (byKey.get(c) || {}).oKey || null, fits: now.fits, problems: now.problems, problem: now.problem, waiting: now.waiting });
@@ -285,9 +287,8 @@ module.exports = {
     }
     const wasWhole = await wholeOf(read, key);
     const beside = moves ? W.change(wasWhole.properties.tapestryOwnSections, { was, now: address, json: true }) : null;
-    if (beside && beside.why) stuck = true;
-    else if (beside) keptRows.push({ key, props: { tapestryOwnSections: beside.now } });
-    const inTheWay = [...(stuck ? [{ facts, why: 'its own text names the address inside a longer text' }] : []), ...others.stuck];
+    if (beside && beside.now) keptRows.push({ key, props: { tapestryOwnSections: beside.now } });
+    const inTheWay = [...(stuck ? [{ facts, why: 'its own text names the address inside a longer text' }] : beside && beside.why ? [{ facts, why: beside.why }] : []), ...others.stuck];
     if (inTheWay.length) {
       throw refusal(NAMED_BY_ADDRESS.code, say.namedBy(label, was, inTheWay), { ...about, nodes: inTheWay.map((x) => ({ tapestryKey: x.facts.key, name: x.facts.name, author: x.facts.author })) });
     }

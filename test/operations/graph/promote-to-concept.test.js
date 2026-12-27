@@ -45,6 +45,7 @@
  *   PR27 [AC2, D7] what another call saves to a node that names the address, while the promotion runs, is kept
  *   PR28 [AC2, D5] an address right after a line break, a tab or another escape is seen
  *   PR29 [AC2, D5] the node's own tapestryOwnSections follows its address, or is refused
+ *   PR30 [AC2, D6] a node that fits word but for the graphContext it waits for, and would not after, is refused
  *
  * EXPECTED before the story is built: PR0 passes, and every other test fails saying the operation doesn't exist.
  */
@@ -732,6 +733,8 @@ op('PR28 [AC2, Decision 5]: an address right after a line break, a tab or anothe
       assert(names(t, was) && follow(t, was, 'x').stuck, `PR28: ${t} names it`);
     }
   }
+  for (const t of [`参照${was}`, `_see ${was}`, `_${was}.`, `kin${was}`]) assert(names(t, was) && follow(JSON.stringify({ a: t }), was, 'x').stuck, `PR28: ${t} names it`);
+  assert(!names(`1${was}`, was), 'PR28: a digit before it makes it another address');
   const { lop, k } = await scene();
   const old = k.lopAddress;
   const prose = `Its kin:\n${old}\nand others`;
@@ -758,6 +761,22 @@ op("PR29 [AC2, Decision 5]: the node's own tapestryOwnSections follows its addre
   assert(r.data('go').outcome === 'promoted' && byKey(r.state(), lop).props.tapestryOwnSections === JSON.stringify({ pet: { kin: NEW_ADDRESS } }), `PR29: it names the new address; got ${byKey(r.state(), lop).props.tapestryOwnSections}`);
   const x = W.run(await from('own-prose', put(`see ${k.lopAddress}`)), [promote('go', lop, GIVEN)], { real: false }).req('go');
   assert(x.status === 409 && x.body.code === 'named-by-address', `PR29: inside a longer text it is refused; got ${x.status} ${show(x.body).slice(0, 300)}`);
+  const broken = { edit: (s) => { byKey(s, lop).props.tapestryOwnSections = `{"kin": "${k.lopAddress}"`; } };
+  const y = W.run(await from('own-broken', broken), [promote('go', lop, GIVEN)], { real: false }).req('go');
+  assert(y.status === 409 && y.body.code === 'named-by-address' && /doesn't parse/.test(y.body.error), `PR29: sections that don't parse are refused with that reason; got ${y.status} ${show(y.body).slice(0, 300)}`);
+});
+
+op('PR30 [AC2, Decision 6]: a node that fits word before, but for the graphContext it waits for, and would not after is refused', async () => {
+  const { lop } = await scene();
+  const w = await from('word', { edit: (s, keys) => editJson(s, keys.wordSchema, (j) => { j.jsonSchema.properties.word.properties.wordTypes.maxItems = 3; }) });
+  const before = W.stateOf(w);
+  assert(W.jsonOf(before, lop).word.wordTypes.length === 3 && !('graphContext' in W.jsonOf(before, lop)), 'PR30: the path under test runs: it has three wordTypes, which fit, and no graphContext');
+  const r = W.run(w, [promote('try', lop, { ...GIVEN, dryRun: true }), promote('go', lop, GIVEN)], { real: false });
+  for (const id of ['try', 'go']) {
+    const x = r.req(id);
+    assert(x.status === 409 && x.body.code === 'invalid-fields' && /wordTypes/.test(x.body.error), `PR30 ${id}: refused, naming wordTypes; got ${x.status} ${show(x.body).slice(0, 300)}`);
+  }
+  assert(text(r.state()) === text(before), 'PR30: nothing changed');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

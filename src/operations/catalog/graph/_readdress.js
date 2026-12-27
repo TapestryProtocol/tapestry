@@ -31,10 +31,10 @@ const isText = (v) => typeof v === 'string';
 const escaped = (s) => s.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 
 /**
- * What may stand right before an address: no letter or number, unless it ends an escape. In JSON text a line break is
- * the two characters \n, and its n is no part of a word.
+ * What may stand right before an address: anything but a digit, which would make it another address. The last digit of
+ * a JSON escape such as \u000b is no part of the text it stands in.
  */
-const BEFORE = '(?:(?<![\\p{L}\\p{N}])|(?<=\\\\(?:[bfnrt]|u[0-9a-fA-F]{4})))';
+const BEFORE = '(?:(?<!\\p{N})|(?<=\\\\u[0-9a-fA-F]{4}))';
 
 /** Whether the text names the address: what comes right after it isn't more of a longer address, such as a nonce. */
 function names(text, address) {

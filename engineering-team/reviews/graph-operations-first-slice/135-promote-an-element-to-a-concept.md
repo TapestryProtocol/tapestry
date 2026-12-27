@@ -87,7 +87,7 @@ With each fix taken out in turn, PR27, PR28 and PR29 fail. PR27 with no locks at
 
 ### Blocking
 1. **`src/operations/catalog/graph/promote-to-concept.js:266`** — `before.fits === true` turns off the `invalid-fields` refusal for *word*. An element with no event has no `graphContext`, so its check against *word* answers `fits: null, waiting: true`, which means that everything else fits. *word* is also where a promotion changes the most.
-   - Reproduced on Neo4j 5.26.10: with *word*'s schema allowing two `wordTypes` at most, Holland Lop had two and fitted. The call answered `would-promote`, with *word* `fits: false`. Before `060737aba` it was refused.
+   - Reproduced on Neo4j 5.26.10: with *word*'s schema allowing three `wordTypes` at most, Holland Lop had three and fitted. The call answered `would-promote`, with *word* `fits: false`. (Corrected in round 3's fix: the Reviewer's first run allowed two, which Holland Lop never fitted, so it did not show the fault. The second reviewer's case did, and so does this one, run on `5ec4a9b2b`.)
    - It breaks AC2 and Decision 6. It needs a *word* schema tighter than firmware's, and the answer does say the node doesn't fit, but nothing turns a concept back.
    - Asked change: refuse when it fails now and before it either fitted or was only waiting for `graphContext`. Add a test on *word*; PR14's case uses another concept.
 
