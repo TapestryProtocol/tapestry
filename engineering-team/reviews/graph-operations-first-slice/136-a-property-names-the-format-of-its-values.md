@@ -3,11 +3,11 @@
 **Reviewer:** Claude (acting as Reviewer)
 **Date:** 2026-12-28
 **Diff:** `git diff origin/staging...HEAD` (commit a2b8e5c5a)
-**Round:** 1
+**Round:** 1 (round 2 is at the end)
 
 ## Quality gates
 
-**Gate: pending.** The full `npm test` run `20261228T222927Z-3530-d6a9 [review136]`, on a2b8e5c5, was still RUNNING when this was written (4 of 871 suites finished). Its final `gate:status` line goes here. The verdict below doesn't wait for it: the blocking findings stand whatever it says.
+**Gate: not finished.** The full `npm test` run `20261228T222927Z-3530-d6a9 [review136]`, on a2b8e5c5, was at 4 of 871 suites when this was written. It was stopped, unfinished, when the code changed for round 2. The blocking findings didn't depend on it.
 
 Run by the reviewer meanwhile, in a separate copy of a2b8e5c5a:
 
@@ -72,6 +72,57 @@ Run by the reviewer meanwhile, in a separate copy of a2b8e5c5a:
 
 ### Harness friction
 1. None.
+
+## Verdict
+**CHANGES_REQUESTED**
+
+---
+
+# Round 2
+
+**Date:** 2026-12-28
+**Diff:** `git diff origin/staging...HEAD` (commit f9ca81c91, which merges origin/staging and fixes round 1's findings)
+
+## Quality gates
+
+**Gate: pending.** The full `npm test` run `20261228T224840Z-28816-8537 [review136b]`, on f9ca81c9, was RUNNING at 15 of 871 suites when this was written. Its final `gate:status` line goes here. The verdict doesn't wait for it: both blocking findings stand whatever it says, and a pass by `enumerate-format` in that run wouldn't settle blocking 2.
+
+Run by the reviewer:
+
+- [ ] `enumerate-format`: **EF7 failed in 3 of 5 runs** on the same commit; the other 2 runs were 17 passed, 0 failed (blocking 2).
+- [x] `tapestry-explorer-edit-word`: 34 passed. `tapestry-explorer-new-element`: 18 passed.
+- [ ] `npm run test:playwright`: not run. No browser and no real Neo4j was used.
+
+## Round 1's findings
+- [x] **1, taking the format out through `update-property`: fixed.** Both of round 1's cases are EF15's, and are refused `enumerated-field`. A property that can hold a reference still lets the format go. EF15 fails without the fix.
+- [x] **2, a stranger's element naming a saved value: fixed.** `choicesQuery` asks from the owner's point of view with a format, and from everyone's without one, as before. The edit form's names use the same query. EP21 and NE17 fail without the fix.
+- [x] **3, a cut read of the holders: fixed.** `holdersOf` reads on in tapestryKey order until the last, and the end check gives no limit. EF16 fails without the fix. It uses a stand-in read, so the case at full size was not run.
+- [x] **`_removal.js`, the other caller, finds what it found before** (by reading). It still passes its limit and reports a cut. The new `e.tapestryKey > $after` starts from an empty string, so it drops only a node with no text key, which this caller dropped already.
+- [x] EP22 and NE17, for the chooser that picks several, each fail when its part of the change is taken out.
+
+## The merge
+- [x] The six conflicts: both sides' changes are kept.
+- [x] Rule 10's reads, `rules/check-brain`'s list of concepts, `describe-concept`, `list-node-fields` and `_removal.js` take staging's new top of a property tree. `formats.js` doesn't (blocking 1).
+- [x] Retired properties: a field with a format, changed here and then retired by its weft's next version, was still judged, and `enumerate` with `tapestryKey` and `unenumerate` both still worked. Run. Forms don't offer it.
+- [x] Retired concepts and the new `not-in-schema` refusal: `create-element`, `add-to-concept` and the property writes declare both sides' refusals. By reading.
+
+## Findings
+
+### Blocking
+
+1. **`src/operations/formats.js:46`: the end check never finds who holds a value in a concept that came from a file, so AC4's last point fails there.**
+   Staging now lets a file's concept have no primary property. Its fields hang from its JSON schema node, and "every read and write of a tree starts there" (ADR fibercode-v2/0007 Decision 1, `_tops.js`). `FORMATTED` still looks only for a primary property. For such a concept it finds the property but not its concept, so there are no holders to look for, and nothing is refused.
+   - Run, on firmware v2 with the dogs weft of `firmware-v2.test.js`: a field `coat` added to *dog*, a file's concept, and one added to *cat*, made here. Both took the format `coatKind.slug`. A wrong slug was refused `value-not-allowed` on *dog*, so the format is in use there.
+   - Renaming Wavy while Rover, a dog, held `wavy` answered **200**. Renaming Curly while Tom, a cat, held `curly` was refused `value-in-use`.
+   - **Asked change:** find the property's concept as `_removal.js:520-523` does, with `topOf` and `isTop`. Add a test with a file's concept. Tried in a copy, with `isTop` alone: both renames were then refused, naming the holder.
+
+2. **`test/operations/graph/enumerate-format.test.js:320`: EF7 fails at random.**
+   Linking Flop's set breaks three properties, not two: `breed`, `kin` and `tag` all have a format, and Flop has neither a slug nor a code. The check names the first by tapestryKey, which is random in each run. The test accepts `breed` and `tag` only, so it fails whenever `kin` comes first: about one run in three, and 3 of 5 here. The operation is right; the test isn't. The comment above it and the test plan's correction to EF7 say "both" and "either" too.
+   - **Asked change:** accept `kin` as well, and correct the comment and the test plan.
+
+### Non-blocking
+
+1. **`ui/src/pages/explorer/Chooser.jsx`, `ListChooser`'s `nameOfValue`:** it reads `known[v]` from a plain object. A readable value such as `constructor` finds what every object has instead of a name. Before this story every value began with `tapestry:`, so it couldn't happen. `EditWordFields.jsx` already uses `Object.hasOwn`. By reading.
 
 ## Verdict
 **CHANGES_REQUESTED**
