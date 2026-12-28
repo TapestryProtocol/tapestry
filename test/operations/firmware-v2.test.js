@@ -20,6 +20,9 @@
  *   FV63 the locks go by the warp: a warp node and the installed-firmware record's address are locked, a weft's node and one
  *        made here are not; and a warp another process wrote is loaded by the next call that asks for the current list
  *   FV64 an element made here becomes a concept in place, keeps its key and leaves the graph tight; a warp node doesn't
+ *   FV61 the Health Audit passes a file's concept, which has no primary property, and still fails one made here that lost its own
+ *   FV62 of a file's concept it still fails a field with no node, a node the JSON Schema has no field for, another type, a
+ *        JSON Schema that is missing or can't be used, and a second JSON Schema made here
  *   FV10 the screens' reader of broken ends keeps what it can show and drops the rest
  *   FV11 a weft on another warp, a weft naming a number nobody defines, and two wefts of one name are refused
  *   FV12 every name the rules use is bound to the number rules.dl gives it
@@ -268,6 +271,65 @@ test('FV63 the route locks go by the warp, also with no installed-firmware recor
     same: 1,
     newer: ['firmware-node', 'firmware-node', null, 'firmware-node'],
   }), show(out));
+});
+
+test('FV61 the Health Audit passes a concept from a file, and still fails one made here that lost its primary property', () => {
+  const audit = at('audit', 'GET', 'graph/check-json-schemas?pov=everyone&limit=200');
+  const one = v2(null, [seedWarp('seed'), at('lamp', 'POST', 'graph/create-concept', { name: 'lamp' }), audit]);
+  const { conceptHeader: made, nodes } = F.data(one, 'lamp').concept;
+  // The seed fills no store here, so the rows that read one say so: FV62 judges what it holds.
+  const tree = (s) => [s.propertyTree.cause || s.propertyTree.outcome, s.propertyTree.primaryProperties.length, s.propertyTreeMatch.blockedBy].join(' ');
+  const { concepts } = F.data(one, 'audit');
+  const files = concepts.filter((c) => c.tapestryKey !== made);
+  const wrong = files.filter((c) => c.schemas.length !== 1 || tree(c.schemas[0]) !== 'passes 0 tapestryJson');
+  assert(files.length > 20 && !wrong.length, `every file's concept passes with no primary property; got ${show(wrong.map((c) => [c.name, c.schemas.map(tree)]))}`);
+  const lamp = concepts.find((c) => c.tapestryKey === made).schemas[0];
+  assert(lamp.propertyTree.outcome === 'passes' && lamp.propertyTree.primaryProperties.length === 1, show(lamp));
+
+  // The same answers from check-concept; then lamp without its primary property's link.
+  const state = one.state();
+  const eid = (key) => byKey(state, key).eid;
+  state.rels = state.rels.filter((x) => !(x.type === 'IS_THE_PRIMARY_PROPERTY_FOR' && x.to === eid(made)));
+  const two = v2(state, [at('file', 'GET', `graph/check-concept?pov=everyone&concept=${encodeURIComponent(files[0].tapestryKey)}`), at('made', 'GET', `graph/check-concept?pov=everyone&concept=${encodeURIComponent(made)}`)]);
+  const file = F.data(two, 'file');
+  assert(file.coreNodes.outcome === 'passes' && file.coreNodes.expected === 3 && file.propertyTree.schemas[0].propertyTree.outcome === 'passes', show(file));
+  const broken = F.data(two, 'made');
+  assert(broken.coreNodes.missing.includes('primaryProperty') && !('expected' in broken.coreNodes) && broken.propertyTree.schemas[0].propertyTree.cause === 'none', show([nodes, broken]));
+});
+
+test("FV62 the real faults of a file's concept still fail", () => {
+  const { judgeSchemas } = require('../../src/operations/catalog/graph/_conceptHealth');
+  const { forestOf } = require('../../src/operations/catalog/graph/_reduction');
+  const said = { name: { type: 'string' }, slug: { type: 'string' }, description: { type: 'string' } };
+  const schema = (fields) => ({ jsonSchema: { type: 'object', properties: { dog: { type: 'object', properties: { ...said, ...fields } } } } });
+  const field = (key, type, given = true) => ({ property: { key, type, ...(given ? { schema: { type } } : {}) } });
+  /** dog's JSON Schema `json`, and the property nodes under it: name → [its stored JSON, whether a file brought it, whether
+   *  the file has retired it]. */
+  const judge = (json, props = {}, nodes = [{ tapestryKey: 's', name: 's' }]) => {
+    const rows = Object.keys(props).map((k) => ({ concept: 'h', id: `id-${k}`, tapestryKey: k, property: true, primary: false, up: 'id-s', upKey: 's' }));
+    const store = { s: json, other: schema({}), ...Object.fromEntries(Object.entries(props).map(([k, [j]]) => [k, j])) };
+    const storedOf = (k) => (store[k] ? { json: store[k], missing: false } : { json: null, missing: true });
+    const files = { schemas: new Map([['s', 'id-s']]), rows, fromFile: new Set(Object.keys(props).filter((k) => props[k][1])), retired: new Set(Object.keys(props).filter((k) => props[k][2])) };
+    return judgeSchemas({ concept: { tapestryKey: 'h', name: 'dog', key: 'dog' }, nodes, forest: forestOf(rows, storedOf), storedOf, files });
+  };
+  const match = (...a) => { const [{ propertyTreeMatch: m, fields }] = judge(...a); return show([m.cause || m.outcome, m.differences.map((d) => [d.path, d.only]), fields]); };
+  const is = (what, got, want) => assert(got === show(want), `${what}: ${got}`);
+  is('no field but the three', match(schema({})), ['passes', [], { named: 0, held: 0 }]);
+  is('a field and its node', match(schema({ breed: { type: 'string' } }), { breed: [field('breed', 'string'), true] }), ['passes', [], { named: 1, held: 1 }]);
+  is("a file's field with no schema", match(schema({}), { breed: [field('breed', 'string', false), true] }), ['passes', [], { named: 0, held: 0 }]);
+  is('a field with no node', match(schema({ breed: { type: 'string' } })), ['differs', [['dog.breed', 'schema']], { named: 1, held: 0 }]);
+  is("a file's node with a schema and no field", match(schema({}), { breed: [field('breed', 'string'), true] }), ['differs', [['dog.breed', 'tree']], { named: 0, held: 0 }]);
+  is('a field its file has retired', match(schema({}), { breed: [field('breed', 'string'), true, true] }), ['passes', [], { named: 0, held: 0 }]);
+  is('a node made here with no field', match(schema({}), { breed: [field('breed', 'string', false), false] }), ['differs', [['dog.breed', 'tree']], { named: 0, held: 0 }]);
+  is('another type', match(schema({ breed: { type: 'string' } }), { breed: [field('breed', 'number'), true] }), ['differs', [['dog.breed', null]], { named: 1, held: 1 }]);
+  is("a node that can't say its field", match(schema({}), { breed: [{}, true] }), ['unreadable', [], { named: 0, held: 0 }]);
+  is('no section for the concept', match({ jsonSchema: { type: 'object', properties: {} } }), ['no-section', [], null]);
+  const [gone] = judge(null);
+  assert(gone.tapestryJson.cause === 'missing' && gone.propertyTreeMatch.blockedBy === 'tapestryJson', show(gone));
+  const [unusable] = judge({ jsonSchema: { type: 'nonsense' } });
+  assert(unusable.usable.cause === 'no-compile' && unusable.propertyTreeMatch.blockedBy === 'usable', show(unusable));
+  const [, second] = judge(schema({}), {}, [{ tapestryKey: 's', name: 's' }, { tapestryKey: 'other', name: 'other' }]);
+  assert(second.propertyTree.cause === 'none', `a second JSON Schema, made here, has no property tree: ${show(second)}`);
 });
 
 test('FV10 the reader of broken ends keeps what it can show and drops the rest', async () => {

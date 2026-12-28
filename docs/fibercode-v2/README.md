@@ -171,6 +171,7 @@ node test/fiber/explorer-wefts.ui.e2e.js
 - A tapestry's description, and its own node, aren't in its `.weft`. Where the file is loaded it is listed among the wefts, and isn't an element of the concept tapestry.
 - The trust pipeline's shell scripts and APOC files (follows, mutes, reports, score cards) still give the people and cards they make random UUIDs. They don't run on this stand-up, and must not run on any v2 graph until they give numbered keys (`person#1`, `card#1`) as the app's own writes do.
 - The Findings page's words stand in `src/lib/explorerWords.js` as `FINDINGS`; the design words file has no row for them yet.
+- The Health Audit asks a file's concept for its header, superset and JSON schema alone, and takes the JSON schema as the top of its property tree.
 - A loaded weft can't be unloaded.
 - The warp's and the wefts' concepts have a header, a superset and a JSON schema, and not the five other core nodes the app gives a concept. Concepts made in the app have all eight. A field whose file gives it no schema is listed, and limits nothing.
 - The addresses, labels and JSON bodies of firmware's nodes are made by `src/firmware/v2/target.js`; the files hold none.
