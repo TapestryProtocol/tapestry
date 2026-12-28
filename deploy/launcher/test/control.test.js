@@ -331,6 +331,42 @@ test('no answer stops nothing, and the output names each difference and each sil
   });
 });
 
+test('an update that records an owner\'s choice names the brain and the choice in its output', async () => {
+  const { createBrains } = require('../lib/brains');
+  const { createRegistry } = require('../lib/registry');
+  const { createQueue } = require('../lib/queue');
+  const registry = createRegistry({ file: path.join(tempDir(), 'registry.json') });
+  const answers = { opened: 'public', closed: 'private', same: 'private' };
+  for (const [slug, mode] of [['opened', 'private'], ['closed', 'public'], ['same', 'private']]) {
+    registry.add({
+      slug, ownerPubkey: 'a'.repeat(64), status: 'running', imageTag: 'dogfood',
+      createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true,
+      choices: { readAccess: mode, leftPublicByUpgrade: null, closedByUpgrade: null, publishLocalOnly: 'true', firmware: 'v1' },
+    });
+  }
+  const brains = createBrains({
+    registry,
+    backend: {
+      restore: async () => {},
+      pullImages: async () => {},
+      containerId: async () => 'cid',
+      imageBuild: async () => '0123456789abcdef',
+      readReadAccess: async (slug) => ({ ok: true, mode: answers[slug], source: 'owner' }),
+    },
+    queue: createQueue(),
+    getConfig: () => ({ baseDomain: 'tapestry.test', imageTag: 'dogfood', allowlist: [] }),
+    freeDiskGb: async () => 100,
+    log: () => {},
+  });
+  await withControl(brains, async (socket) => {
+    const r = await cli(socket, 'roll', 'dogfood');
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /opened: recorded the owner's choice, public \(the record said private\)/);
+    assert.match(r.out, /closed: recorded the owner's choice, private \(the record said public\)/);
+    assert.doesNotMatch(r.out, /same: recorded/);
+  });
+});
+
 function startRealServer({ launcherJson = '{}', registryRecords = [], readonlyRegistry = false } = {}) {
   const fs = require('node:fs');
   const launcherDir = tempDir('launcher-srv-');

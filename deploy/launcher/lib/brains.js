@@ -105,6 +105,7 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
         const nextChoices = { ...r.choices, readAccess: ans.mode, leftPublicByUpgrade: null, closedByUpgrade: null };
         registry.patch(slug, { choices: nextChoices, writtenChoices: r.writtenChoices ?? r.choices });
         log(`[launcher] ${slug}: recorded owner's read access as ${ans.mode}`);
+        say(`${slug}: recorded the owner's choice, ${ans.mode} (the record said ${r.choices.readAccess})`);
       }
     } else if (ans.mode !== r.choices.readAccess) {
       say(`${slug}: brain reports ${ans.mode} (${ans.source}), keeping record (${r.choices.readAccess})`);
