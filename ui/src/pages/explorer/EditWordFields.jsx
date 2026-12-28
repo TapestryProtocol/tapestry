@@ -1,11 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
-import { editInputs, editRows, editSlug, loadBearingEdit, problemLine, problemTargets } from '@tapestry/explorerChange';
+import { editInputs, editRows, editSlug, loadBearingEdit, problemLine, problemTargets, valueInUse } from '@tapestry/explorerChange';
 import { lockSentence } from '@tapestry/explorerSafety';
 import { valueOf } from '@tapestry/explorerWord';
 import ChangeFailure, { ProblemLines, Runs, boldWords } from './ChangeFailure';
 import ChangeForm from './ChangeForm';
-import Chooser from './Chooser';
+import Chooser, { choicesQuery, hasFormat } from './Chooser';
 import { Button } from './ds/Button';
 import FailurePanel from './FailurePanel';
 import { FieldControl } from './FieldInput';
@@ -14,7 +14,7 @@ import { useSourceNames } from './NewElementForm';
 import { usePanels } from './PanelsContext';
 import Skeleton from './Skeleton';
 import { Value } from './WordFields';
-import { FAILED, IN, READING, readAnswer, useReadOne } from './readAll';
+import { FAILED, IN, READING, readAll, readAnswer, useReadOne } from './readAll';
 import { useToast } from './ToastContext';
 import useChange from './useChange';
 import { useTrailLinks } from './useTrail';
@@ -49,6 +49,7 @@ import { useTrailLinks } from './useTrail';
 const DESCRIBE = '/api/tapestry/graph/describe-concept';
 const UPDATE = '/api/tapestry/graph/update-node';
 const LOOKUP = '/api/tapestry/graph/lookup-nodes';
+const LIST = '/api/tapestry/graph/list-elements';
 const LINK = 'tapestry:';
 
 const pick = (d) => (d && typeof d === 'object' ? d : null);
@@ -87,6 +88,27 @@ function useLinkNames(keys) {
   return names;
 }
 
+/**
+ * The names of the elements that the choosers' saved values stand for, where a property's values have a format: each such
+ * row's list read once with valuesFor, as its chooser reads it (ADR graph-operations-first-slice/0136 Decision 9) →
+ * { <field>: name, or null when no element gives the value now }. A field not there yet is still being read.
+ */
+function useValueNames(rows, opening) {
+  const [names, setNames] = useState({});
+  useEffect(() => {
+    let live = true;
+    for (const row of rows) {
+      const value = opening[row.field];
+      if (row.input !== 'chooser' || !hasFormat(row) || typeof value !== 'string' || !value) continue;
+      let found = null;
+      readAll(LIST, choicesQuery(row), 'elements', () => live, (page) => { found = found || page.find((e) => e.value === value) || null; })
+        .then(() => { if (live) setNames((n) => ({ ...n, [row.field]: (found && found.name) || null })); });
+    }
+    return () => { live = false; };
+  }, [rows, opening]);
+  return names;
+}
+
 export default function EditWordFields({ nodeKey, seen, name: pageName, answer, form, concepts, onReadStatus, onCancel, onSaved }) {
   const sectionKey = answer.concept.key;
   const conceptName = answer.concept.name || WORDS.X84;
@@ -106,6 +128,7 @@ export default function EditWordFields({ nodeKey, seen, name: pageName, answer, 
   const initial = useMemo(() => Object.fromEntries(rows.filter((r) => r.input && r.field !== 'name').map((r) => [r.field, openingValue(r, opening[r.field])])), [rows, opening]);
   const linkKeys = useMemo(() => [...new Set(Object.values(opening).filter(isLink).map((v) => v.slice(LINK.length)))], [opening]);
   const names = useLinkNames(linkKeys);
+  const valueNames = useValueNames(rows, opening);
   const sources = useSourceNames(rows.filter((r) => r.input === 'chooser').map((r) => r.enumerates.concept));
   const sourceName = (r) => (r && r.enumerates && sources[r.enumerates.concept]) || WORDS.X84;
   const renamable = !!(form && form.renamable);
@@ -216,7 +239,7 @@ export default function EditWordFields({ nodeKey, seen, name: pageName, answer, 
     if (label !== undefined) setChosen((c) => ({ ...c, [field]: label }));
   };
 
-  // The panel: CH49 for a name in use, CH51 for another author's node, CH43 with its kind's sentence for the rest.
+  // The panel: CH49 for a name in use, CH455 for one that other words' fields still use, CH51 for another author's node, CH43 with its kind's sentence for the rest.
   let failure = null;
   if (lb) {
     failure = (
@@ -242,6 +265,10 @@ export default function EditWordFields({ nodeKey, seen, name: pageName, answer, 
       const held = (concepts || []).find((c) => c && c.tapestryKey === key);
       title = fill(WORDS.CH49[0], { name: openingName });
       sentence = boldWords(fill(WORDS.CH49[1], { concept: (held && held.name) || conceptName, 'new name': name.trim().replace(/\s+/g, ' ') }));
+    } else if (a.kind === 'refused' && a.code === 'value-in-use' && sentBody.name !== undefined) {
+      const said = valueInUse(a, openingName, WORDS);
+      title = said.title;
+      sentence = said.sentence;
     } else if (a.kind === 'refused' && a.code === 'not-own-node') {
       sentence = boldWords(fill(WORDS.CH51, { name: openingName, 'public key': short(answer.node && answer.node.author) }));
     } else if (a.lock) {
@@ -322,7 +349,7 @@ export default function EditWordFields({ nodeKey, seen, name: pageName, answer, 
       const target = names.byKey.get(key.toLowerCase());
       if (names.state === READING) label = fill(WORDS.X145, { '8 characters': key.slice(0, 8) });
       else label = (target && target.exists !== false && (target.name || target.workedOutName)) || short(key);
-    } else label = v;
+    } else label = valueNames[row.field] || v;
     const lines = ((targets && targets.fields[row.field]) || []).map(lineOf);
     const has = lines.length > 0;
     return (

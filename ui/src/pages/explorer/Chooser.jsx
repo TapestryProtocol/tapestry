@@ -13,7 +13,9 @@ import Skeleton from './Skeleton';
  * box (CH30), one row for each element of the concept, its name and its tapestryKey cut to 8 in mono, and the caption
  * CH31. Choosing closes it, and so does Esc; either way focus returns to the button. One floating thing is open at a time
  * (src/lib/explorerFloating.js). The value a choice gives is tapestry:<tapestryKey>, the form the operation's guard reads;
- * the reader never sees it.
+ * the reader never sees it. For a property whose values have a format (enumerates.format, such as breed.slug), the list
+ * is read with valuesFor, a choice gives the value the brain answers for the element, and one with none isn't offered
+ * (ADR graph-operations-first-slice/0136 Decision 9).
  */
 
 const LIST = '/api/tapestry/graph/list-elements';
@@ -152,12 +154,20 @@ export function ChooserCard({ state, rows, current = null, rowKey = (r) => r.tap
   );
 }
 
-function Choices({ conceptKey, conceptName, current, onChoose, onClose, onReadStatus }) {
-  const read = useReadAll(LIST, { concept: conceptKey, pov: 'everyone', limit: '200' }, 'elements', onReadStatus);
+/** Whether a chooser's field takes its values in a format, and the read that lists its elements, with each one's value then. */
+export const hasFormat = (entry) => !!(entry && entry.enumerates && entry.enumerates.format && entry.property);
+export const choicesQuery = (entry) => ({ concept: entry.enumerates.concept, pov: 'everyone', limit: '200', ...(hasFormat(entry) ? { valuesFor: entry.property } : {}) });
+
+function Choices({ entry, conceptName, value, onChoose, onClose, onReadStatus }) {
+  const read = useReadAll(LIST, choicesQuery(entry), 'elements', onReadStatus);
+  const format = hasFormat(entry);
+  const rows = useMemo(() => (format ? (read.rows || []).filter((r) => typeof r.value === 'string') : read.rows), [format, read.rows]);
+  const held = format ? (rows || []).find((r) => r.value === value) : null;
+  const current = held ? held.tapestryKey : typeof value === 'string' && value.startsWith('tapestry:') ? value.slice('tapestry:'.length) : null;
   return (
     <ChooserCard
       state={read.state}
-      rows={read.rows}
+      rows={rows}
       current={current}
       caption={boldWords(fill(WORDS.CH31, { concept: conceptName }))}
       failedTitle={fill(WORDS.X43, { name: conceptName })}
@@ -168,7 +178,6 @@ function Choices({ conceptKey, conceptName, current, onChoose, onClose, onReadSt
 }
 
 export default function Chooser({ entry, conceptName, value, valueName, onChange, disabled, buttonProps, onReadStatus }) {
-  const current = typeof value === 'string' && value.startsWith('tapestry:') ? value.slice('tapestry:'.length) : null;
   return (
     <ChooserFrame
       label={valueName || `Choose ${article(conceptName)} ${conceptName}`}
@@ -176,12 +185,12 @@ export default function Chooser({ entry, conceptName, value, valueName, onChange
       buttonProps={buttonProps}
       card={(close) => (
         <Choices
-          conceptKey={entry.enumerates.concept}
+          entry={entry}
           conceptName={conceptName}
-          current={current}
+          value={value}
           onClose={close}
           onReadStatus={onReadStatus}
-          onChoose={(r) => { onChange(`tapestry:${r.tapestryKey}`, nameOf(r)); close(); }}
+          onChoose={(r) => { onChange(hasFormat(entry) ? r.value : `tapestry:${r.tapestryKey}`, nameOf(r)); close(); }}
         />
       )}
     />

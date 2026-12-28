@@ -18,6 +18,7 @@
 
 const { refusal } = require('../../refusal');
 const { CHANGE_ENTRY, ENTRY } = require('../../changes');
+const { REFUSALS: FORMATS } = require('../../formats');
 const N = require('./_nodes');
 const S = require('./_sets');
 const P = require('./_properties');
@@ -93,7 +94,7 @@ module.exports = {
       },
     },
   },
-  refusals: [P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, HAS_ATOMS, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.BAD_SCHEMA, P.NO_FREE_ADDRESS],
+  refusals: [P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, HAS_ATOMS, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.BAD_SCHEMA, P.NO_FREE_ADDRESS, ...FORMATS],
   guards: [{ rule: 'element-fits-schema', items: () => [] }],
   repeatKey: ['property'],
 

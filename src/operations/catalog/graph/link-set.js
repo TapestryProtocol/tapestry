@@ -27,6 +27,7 @@
 
 const { CHANGE_ENTRY } = require('../../changes');
 const { refusal } = require('../../refusal');
+const { REFUSALS: FORMATS } = require('../../formats');
 const N = require('./_nodes');
 const S = require('./_sets');
 const EL = require('./_elements');
@@ -180,7 +181,7 @@ module.exports = {
       },
     },
   },
-  refusals: [S.UNKNOWN_SET_OR_PARENT, S.NOT_A_SET, S.NOT_A_PARENT, S.PROPERTIES_SET, S.UNREACHED_PARENT, EL.NO_SETS, FIRMWARE_PRUNES],
+  refusals: [S.UNKNOWN_SET_OR_PARENT, S.NOT_A_SET, S.NOT_A_PARENT, S.PROPERTIES_SET, S.UNREACHED_PARENT, EL.NO_SETS, FIRMWARE_PRUNES, ...FORMATS],
   guards: [],
   repeatKey: ['set', 'parent'],
 

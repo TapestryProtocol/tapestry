@@ -255,6 +255,7 @@ function formFields(properties, schema, sectionKey) {
       description: typeof fieldSchema.description === 'string' && fieldSchema.description ? fieldSchema.description : (typeof prop.description === 'string' && prop.description ? prop.description : null),
       examples: Array.isArray(fieldSchema.examples) && fieldSchema.examples.length ? fieldSchema.examples : null,
       enumerates: input === 'chooser' ? prop.enumerates : null,
+      ...(input === 'chooser' && typeof prop.property === 'string' ? { property: prop.property } : {}),
     });
   }
   return [...out.filter((e) => e.required), ...out.filter((e) => !e.required)];
@@ -349,6 +350,10 @@ function answerOf(status, body, networkError) {
   // refuses-references names the keywords that refuse, not-enumerable what the property holds (ADR 0016 Decision 5).
   if (b && Array.isArray(b.keywords)) refused.keywords = b.keywords.filter((k) => typeof k === 'string');
   if (b && typeof b.holds === 'string') refused.holds = b.holds;
+  // value-in-use says how many words hold the value a change would take away, and names the first of them (ADR
+  // graph-operations-first-slice/0136 Amendment 1, item 4).
+  if (b && Number.isInteger(b.holders)) refused.holders = b.holders;
+  if (b && Array.isArray(b.nodes)) refused.nodes = b.nodes.filter((n) => isObject(n) && typeof n.tapestryKey === 'string').map((n) => ({ tapestryKey: n.tapestryKey, name: typeof n.name === 'string' ? n.name : null }));
   // A take-out's refusals keep whose claim it is (author) and the concept and set that reach the word too (other, via),
   // each as { tapestryKey, name } (ADR 0019 Decision 4).
   if (b && typeof b.author === 'string') refused.author = b.author;
@@ -1761,8 +1766,23 @@ function editRows({ properties, schema, sectionKey, section, readOnly } = {}) {
       description,
       examples: Array.isArray(fieldSchema.examples) && fieldSchema.examples.length ? fieldSchema.examples : null,
       enumerates: input === 'chooser' ? prop.enumerates : null,
+      ...(input === 'chooser' && typeof prop.property === 'string' ? { property: prop.property } : {}),
     };
   });
+}
+
+/**
+ * CH455 for a rename refused value-in-use (ADR graph-operations-first-slice/0136 Amendment 1, item 4) → { title, sentence },
+ * the sentence before its bold is drawn: at most three names, then how many more.
+ */
+function valueInUse(refused, name, words) {
+  const named = (refused.nodes || []).slice(0, 3).map((n) => n.name || shortKey(n.tapestryKey));
+  const n = Number.isInteger(refused.holders) ? refused.holders : named.length;
+  const more = n - named.length;
+  const parts = more > 0 ? [...named, `${more} more`] : named;
+  const names = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts.join('');
+  const [title, many, one] = words.CH455;
+  return { title: title.split('{name}').join(name), sentence: (n === 1 ? one : many).split('{n}').join(String(n)).split('{names}').join(names) };
 }
 
 /**
@@ -2216,7 +2236,7 @@ module.exports = {
   RESERVED_KEYS, placeShown, countsAmong, lineStates, addChoices, placeSetChoices, addLine, addToast, takeOutFields, takeOutToast, takeOutRefusal, addRefusal,
   conceptControls, renameDiff, renameLabel, keyLine, renameBox, renameToast, renameRefusalPlace,
   conceptDeleteOutcome, conceptDeleteRows, conceptBlockedRows,
-  shortKey, sectionEdit, editRows, editSlug, editFieldsOf, editInputs,
+  shortKey, sectionEdit, valueInUse, editRows, editSlug, editFieldsOf, editInputs,
   moveControls, moveOutcome, moveSentence, MOVE_FIXED,
   loadBearingBlock, loadBearingEdit, firmwareEdits, restoreShown, restoreInputs, restoreCard, restoreOutcome, moveBacks, moveBackLine,
 };

@@ -31,6 +31,11 @@
  * snapshots are read outside the transaction, before it opens and once it has committed, and a new broken end is logged:
  * nothing the check does can fail the write. off, the default on v1, checks nothing.
  *
+ * The format check (story graph-operations-first-slice #136, ADR graph-operations-first-slice/0136 Decision 6; formats.js)
+ * judges a graph write's changes, a batch's steps' together, before the check wire's last look and before a dry run rolls
+ * back: a write may not break a field that properties take their values from. attempt hands writeStep a list, `made`, new
+ * on each attempt, to which each step adds its changes.
+ *
  * The owner's protected concepts (story graph-operations-first-slice #100, ADR graph-operations-first-slice/0100
  * Decision 4) hold every write here by a caller other than the owner and a local one: writeStep reads the protected
  * state through the transaction before the guards, takes the write's `ruling` off its inputs (a batch's step that cites
@@ -57,6 +62,7 @@ const { recordChange } = require('./changes');
 const { refusal } = require('./refusal');
 const PC = require('./protected');
 const CW = require('./checkwire');
+const FMT = require('./formats');
 
 const CHANGE_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 // What Neo4j gives a statement when a node it needs was deleted by another transaction meanwhile (ADR 0026 Decision 6;
@@ -109,9 +115,23 @@ async function attempt(op, inputs, context, mode) {
     const at = new Date().toISOString();
     const read = (cypher, params) => tx.read(cypher, params);
     const watch = mode === 'enforce' ? await CW.begin(read, { as: mode }) : null;
-    const data = await writeStep(tx, op, inputs, context, at);
+    // Every change made in this attempt, a batch's steps' included (ADR graph-operations-first-slice/0136 Decision 6).
+    const made = [];
+    const data = await writeStep(tx, op, inputs, { ...context, made }, at);
+    await keepFormats(tx, op, made);
     await CW.finish(watch, read, `${op.group} ${op.name}`);
     return data;
+  });
+}
+
+/** The check that keeps the formats of properties' values dependable, over the changes a graph write made (formats.js). */
+async function keepFormats(tx, op, changes) {
+  if (op.group !== 'graph' || !changes.length) return;
+  await FMT.check({
+    read: (cypher, params) => tx.read(cypher, params),
+    lock: (key) => require('./catalog/graph/_sets').lockNode(tx, key),
+    outside: (cypher, params) => graph.read(cypher, params),
+    changes,
   });
 }
 
@@ -144,6 +164,7 @@ async function writeStep(tx, op, inputs, context, at, batch = null) {
   for (const c of changes) {
     if (!c || !CHANGE_NAME.test(String(c.change))) throw new Error(`it answered a change with no kebab-case \`change\`: ${JSON.stringify(c)}`);
   }
+  if (context && Array.isArray(context.made)) context.made.push(...changes);
   let passedBy = null;
   if (guarded && changes.length) {
     const changed = PC.changedKeys(changes);
@@ -153,6 +174,7 @@ async function writeStep(tx, op, inputs, context, at, batch = null) {
   const data = out && out.data && typeof out.data === 'object' ? { ...out.data } : {};
   if (out && out.dryRun === true) {
     if (batch) throw new Error(`${operation} answered a dry run inside a batch, which can't roll back one step alone`);
+    await keepFormats(tx, op, changes);
     throw new RolledBack({ ...data, change: null });
   }
   data.change = changes.length ? await recordChange(tx, { at, caller: context.caller, operation, changes, batch, ruling: passedBy }) : null;

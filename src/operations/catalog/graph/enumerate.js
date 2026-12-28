@@ -30,6 +30,7 @@ const S = require('./_sets');
 const P = require('./_properties');
 const { HAS_ATOMS } = require('./_atoms');
 const E = require('./_enumerations');
+const { REFUSALS: FORMATS } = require('../../formats');
 
 /** The link, made once (Decision 1): between two keyed nodes, a superset and a property, as add-relationship's MERGE. */
 const LINK = (ENUM) => `MATCH (a:TapestryNode {tapestryKey: $from}) WHERE a:Superset
@@ -52,16 +53,18 @@ module.exports = {
   inputs: {
     property: N.keyInput("The tapestryKey of the property: one of a concept's fields, not its primary property, of type string or a list of strings"),
     source: N.keyInput("The tapestryKey of the source concept's header: the concept whose elements the property's values name"),
+    format: { schema: { type: 'string', minLength: 1, maxLength: 500 }, description: "How a value names an element: the path of a text field of the source, starting with the source's key, such as rabbitBreed.slug, or tapestryKey for tapestry:<tapestryKey>. Left out, the property keeps the format it has, which is tapestryKey unless one was set" },
   },
   result: {
     description: "Whether the link was made or was there; the property; the source; the elements a value may name; the report on the property's concept's elements; what catching up changed first; what the write filled in (`filledIn`); the property writes' report; whether a letter or the cache no longer match; and the change entry this call recorded (null when it changed nothing)",
     schema: {
       type: 'object',
-      required: ['outcome', 'property', 'source', 'allowed', 'values', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'cacheNotRebuilt', 'change'],
+      required: ['outcome', 'property', 'source', 'format', 'allowed', 'values', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'cacheNotRebuilt', 'change'],
       properties: {
-        outcome: { type: 'string', enum: ['enumerated', 'already-enumerated'], description: "enumerated, or already-enumerated when an ENUMERATES already ran from the source's superset to the property" },
+        outcome: { type: 'string', enum: ['enumerated', 'format-changed', 'already-enumerated'], description: "enumerated; format-changed when an ENUMERATES already ran from the source's superset to the property and its format changed; or already-enumerated when neither changed" },
         property: P.PROPERTY,
         source: E.SOURCE,
+        format: E.FORMAT,
         allowed: E.ALLOWED,
         values: E.VALUES,
         caughtUp: P.CAUGHT_UP,
@@ -74,11 +77,11 @@ module.exports = {
       },
     },
   },
-  refusals: [P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, HAS_ATOMS, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.BAD_SCHEMA, P.NO_FREE_ADDRESS, P.UNKNOWN_CONCEPT, E.NOT_ENUMERABLE, E.REFUSES_REFERENCES, E.ENUMERATED_ELSEWHERE, E.RESERVED_SOURCE, E.NO_SUPERSET],
+  refusals: [P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, HAS_ATOMS, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.BAD_SCHEMA, P.NO_FREE_ADDRESS, P.UNKNOWN_CONCEPT, E.NOT_ENUMERABLE, E.REFUSES_REFERENCES, E.ENUMERATED_ELSEWHERE, E.RESERVED_SOURCE, E.NO_SUPERSET, E.UNKNOWN_FORMAT, E.FORMAT_NOT_DEPENDABLE, E.REFUSES_VALUES, ...FORMATS],
   // As the property writes declare it, so that no-schema and invalid-fields stay listed: commit runs the rule over
   // what it writes (ADR 0018 Decision 10; ADR 0019 Implementation notes).
   guards: [{ rule: 'element-fits-schema', items: () => [] }],
-  repeatKey: ['property', 'source'],
+  repeatKey: ['property', 'source', 'format'],
 
   // After the commit: the Tapestry LMDB brought in line for each node the write changed (ADR word-property-nodes/0001
   // Decision 5; _refresh.js).
@@ -108,7 +111,11 @@ module.exports = {
       const holds = P.viewType(rec.piece);
       throw refusal(E.NOT_ENUMERABLE.code, E.say.notEnumerable(key, place, st.header, rec.piece), { input: 'property', ...(typeof holds === 'string' ? { holds } : {}) });
     }
-    if (!E.acceptsReference(rec.piece)) {
+    // The format its values will have (ADR graph-operations-first-slice/0136 Decision 2): the one given, else its own.
+    const had = E.formatOf(rec.piece);
+    const format = inputs.format === undefined ? had : inputs.format === E.BY_KEY ? null : inputs.format;
+    const reformat = format !== had;
+    if (!format && !E.acceptsReference(rec.piece)) {
       const keywords = E.keywordsOf(rec.piece);
       throw refusal(E.REFUSES_REFERENCES.code, E.say.refusesReferences(key, place, st.header, rec.piece), { input: 'property', ...(keywords ? { keywords } : {}) });
     }
@@ -126,9 +133,24 @@ module.exports = {
       throw refusal(E.ENUMERATED_ELSEWHERE.code, E.say.enumeratedElsewhere(key, place, elsewhere, headers), { input: 'property', node: E.linkNode(elsewhere[0], headers) });
     }
 
-    // 10. The property writes' steps 7 to 12 with the schema as it is, as add-property's already-exists takes them: any
-    // catch-up is written and recorded, and commit gives the property's answer.
-    const done = await P.commit(tx, read, st, { target: st.section1, frame: st.doc0 });
+    // A format is judged when it is new to the property or to the source (ADR 0136 Decision 3), under the lock its later
+    // changes take.
+    const pov = await R.resolvePov(read, 'owner');
+    if (format && (reformat || !repeat)) {
+      await S.lockNode(tx, source.concept);
+      const [header] = await K.headersByKey(read, [source.concept]);
+      const problem = await E.formatProblem(read, { format, piece: rec.piece, source: header, superset: source.superset, pov });
+      if (problem) throw refusal(problem.code, E.say.badFormat(key, place, st.header, format, problem), { input: problem.code === E.REFUSES_VALUES.code ? 'property' : 'format', ...(problem.nodes ? { nodes: problem.nodes } : {}) });
+    }
+
+    // 10. The property writes' steps 7 to 12 with the schema as it is but for the format, as add-property's already-exists
+    // takes them: any catch-up is written and recorded, and commit gives the property's answer.
+    let target = st.section1;
+    if (reformat) {
+      target = P.copy(st.section1);
+      E.withFormat(P.defAt(target, P.pathOf(st.t1, rec)), format);
+    }
+    const done = await P.commit(tx, read, st, { target, frame: st.doc0 });
 
     // 11. The link, unless it was there (Decision 1).
     const { ENUM } = K.rel();
@@ -141,14 +163,14 @@ module.exports = {
 
     // 12. The elements a value may name, and the report on the concept's elements, from the owner's point of view,
     // judged with the link as it now stands (Decision 9).
-    const pov = await R.resolvePov(read, 'owner');
-    const allowed = await E.allowedOf(read, source.superset, pov);
+    const allowed = await E.allowedOf(read, source.superset, pov, format);
     const values = await E.valuesReport(read, concept, await E.enumeratedFieldsOf(read, concept), pov, place);
     return {
       data: {
-        outcome: repeat ? 'already-enumerated' : 'enumerated',
+        outcome: !repeat ? 'enumerated' : reformat ? 'format-changed' : 'already-enumerated',
         property: done.now(rec.ref),
         source: { concept: source.concept, name: source.name, superset: source.superset },
+        format,
         allowed,
         values,
         caughtUp: done.caughtUp,

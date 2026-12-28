@@ -83,9 +83,9 @@ const PROPERTY = {
     enumerates: {
       type: 'object',
       nullable: true,
-      required: ['superset', 'concept'],
+      required: ['superset', 'concept', 'format'],
       description: "Where its values come from (graph enumerate): the superset or set linked to it, and that superset's concept (null for a set); null when it is not enumerated",
-      properties: { superset: { type: 'string' }, concept: { type: 'string', nullable: true } },
+      properties: { superset: { type: 'string' }, concept: { type: 'string', nullable: true }, format: require('./_enumerations').FORMAT },
     },
     // ADR tapestry-explorer-change/0016 Decision 3.
     holdsReference: { type: 'string', nullable: true, description: "Whether it can hold a reference, tapestry:<tapestryKey>: one, a list of them, or null, as graph enumerate's not-enumerable test reads its type" },
@@ -389,7 +389,7 @@ async function propertiesPart(read, key, label, oKey, schema, marked, report, D,
   const enums = new Map();
   for (const e of await EN.enumeratedFieldsOf(read, key)) {
     if (!enums.has(e.property)) enums.set(e.property, new Map());
-    enums.get(e.property).set(e.superset, e.source);
+    enums.get(e.property).set(e.superset, e);
   }
   const properties = recs.slice(0, D.MAX_PROPERTIES).map((rec) => {
     const old = isObject(rec.json) && isObject(rec.json.property) ? rec.json.property : {};
@@ -407,7 +407,7 @@ async function propertiesPart(read, key, label, oKey, schema, marked, report, D,
       description,
       marked: marks.get(rec.key) || null,
       // A property has one source (graph enumerate refuses a second); were there more, the first by key is given.
-      enumerates: linked ? [...linked.entries()].sort(([a], [b]) => byKey(a, b)).map(([superset, source]) => ({ superset, concept: source || null }))[0] : null,
+      enumerates: linked ? [...linked.entries()].sort(([a], [b]) => byKey(a, b)).map(([superset, e]) => ({ superset, concept: e.source || null, format: e.format }))[0] : null,
       holdsReference: isObject(rec.piece) ? EN.holdsReference(rec.piece) : null,
     };
   });

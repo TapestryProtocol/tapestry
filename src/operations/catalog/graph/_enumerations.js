@@ -43,6 +43,20 @@
  *   ENUMERATED_FIELD with say.enumeratedField, graph update-property's refusal of a change that would leave a linked
  *   property unable to hold a reference (ADR tapestry-explorer-change/0016 Decision 2)
  *
+ * The format of a property's values (story graph-operations-first-slice #136, ADR graph-operations-first-slice/0136):
+ * x-tapestry.valuesFrom in the property's own schema, a path into the source's JSON that starts with the source's key,
+ * such as rabbitBreed.slug. A value is then the text a counted element holds there, with no fallback to a slug or a name.
+ * With none, a value is tapestry:<tapestryKey>, as before.
+ *   formatOf(piece), withFormat(piece, format)   the setting read, and written or (null) taken out, in place
+ *   textAt(view, format)                the text an element's JSON holds at a format, or null
+ *   schemaProblemOf(doc, source, format)  why the source's schema doesn't promise the field (Decision 3, points 1 to 3), or null
+ *   valueProblemOf(elements, format)    the counted elements with no value, or with one another has (point 4), or null
+ *   pieceProblemOf(piece, elements, format)  why the property can't hold the values (point 5), or null
+ *   formatProblem(read, { ... })        all of them, in order: { code, message, nodes } or null
+ *   viewsOf(read, keys)                 those nodes, each with the JSON the writes read
+ *   holdersOf(read, concept, fields, names, without)  the concept's elements that hold a value `names` picks out
+ *   lockSources(tx, read, items)        the lock on the header of each source an item's readable values name (Decision 5)
+ *
  * Firmware's form of the link (story graph-operations-first-slice #123, ADR graph-operations-first-slice/0122 and its
  * Amendment 1): an ENUMERATES from a source concept's superset into a concept's JSON schema node, carrying sourcePath
  * and destinationPath, as firmware install writes its own. Rule 10 reads it beside graph enumerate's form. The field is
@@ -93,6 +107,14 @@ const ENUMERATED_ELSEWHERE = D('enumerated-elsewhere', 409, 'A property already 
 const RESERVED_SOURCE = D('reserved-source', 409, 'A source keyed word or graphContext, whose class threads reach nearly every node');
 const NO_SUPERSET = D('no-superset', 409, 'A source with no superset, or more than one, so no one class thread holds the elements a value may name');
 const ENUMERATED_FIELD = D('enumerated-field', 409, 'A change that would leave a property with a source unable to hold a reference: one an ENUMERATES runs into, whose new type, list item type or other keywords `graph enumerate` would refuse at link time (not-enumerable or refuses-references). graph unenumerate takes the link out first');
+
+// The refusals of a format (ADR graph-operations-first-slice/0136 Decision 3).
+const UNKNOWN_FORMAT = D('unknown-format', 409, "A format that is neither tapestryKey nor the path of a text field of the source: its JSON Schema has no such path, the path doesn't start with the source's key, or what is there doesn't have type string");
+const FORMAT_NOT_DEPENDABLE = D('format-not-dependable', 409, "A format whose field doesn't name each element of the source once: a step of the path isn't required, the field isn't listed in x-tapestry.unique beside it, or, among the elements that count from the owner's point of view, some have no text there or share it, which nodes names, at most 50");
+const REFUSES_VALUES = D('refuses-values', 409, "A property whose own schema refuses a value the source gives in that format; nodes names the elements whose values it refuses, at most 50. graph update-property changes it");
+
+/** The format that is no format: values are tapestry:<tapestryKey>. */
+const BY_KEY = 'tapestryKey';
 
 // ── a value, and a piece that can hold one (Decisions 4 and 6) ──
 /** The tapestryKey a value names, or null when it isn't a reference: a name, a slug, an address, a bare or an uppercase key. */
@@ -168,6 +190,105 @@ function keywordsOf(piece) {
 }
 const listed = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
+// ── the format of a property's values (ADR graph-operations-first-slice/0136 Decisions 1 and 3) ──
+/** The format a property's schema names, or null for tapestry:<tapestryKey>. */
+function formatOf(piece) {
+  const said = isObject(piece) && isObject(piece['x-tapestry']) ? piece['x-tapestry'].valuesFrom : null;
+  return typeof said === 'string' && said.length > 0 && said !== BY_KEY ? said : null;
+}
+
+/** The piece with `format` as its setting, or, for null, with the setting taken out, and an x-tapestry left empty with it. */
+function withFormat(piece, format) {
+  const own = isObject(piece['x-tapestry']) ? piece['x-tapestry'] : {};
+  const { valuesFrom, ...rest } = own;
+  if (format) piece['x-tapestry'] = { ...rest, valuesFrom: format };
+  else if (valuesFrom !== undefined) {
+    if (Object.keys(rest).length) piece['x-tapestry'] = rest;
+    else delete piece['x-tapestry'];
+  }
+  return piece;
+}
+
+/** The text an element's JSON holds at a format, or null when there is none: no other field stands in for it. */
+function textAt(view, format) {
+  const [first, ...rest] = format.split('.');
+  const v = valueAt(view, first, rest);
+  return typeof v === 'string' && v.length > 0 ? v : null;
+}
+
+const nodesNamed = (elements) => elements.slice(0, MAX_LISTED).map((e) => ({ tapestryKey: e.key, name: e.name, author: null }));
+
+/** Decision 3's points 1 to 3: why the source's JSON Schema `doc` doesn't promise a text of its own at `format`, or null. */
+function schemaProblemOf(doc, source, format) {
+  const steps = format.split('.');
+  const no = (code, message) => ({ code, message });
+  const from = conceptOf(source);
+  if (!isObject(doc)) return no(UNKNOWN_FORMAT.code, `${from}, has no JSON Schema that can be read, so nothing says what ${format} holds`);
+  if (steps.length < 2 || steps[0] !== source.oKey) return no(UNKNOWN_FORMAT.code, `A format is a path that starts with the source's key, here ${source.oKey}, such as ${source.oKey}.slug, and ${show(format)} doesn't. For values given as tapestry:<tapestryKey>, the format is ${BY_KEY}`);
+  let at = doc;
+  const parents = [];
+  for (const k of steps) {
+    if (!isObject(at) || !isObject(at.properties) || !has(at.properties, k)) return no(UNKNOWN_FORMAT.code, `The JSON Schema of ${from}, has no ${format}. graph describe-concept lists its fields`);
+    parents.push(at);
+    at = at.properties[k];
+  }
+  if (!isObject(at) || at.type !== 'string') return no(UNKNOWN_FORMAT.code, `${format} in ${from}, has type ${show(isObject(at) ? at.type : undefined)}, and a format's field is text (type string)`);
+  for (let i = 0; i < steps.length; i += 1) {
+    if (!Array.isArray(parents[i].required) || !parents[i].required.includes(steps[i])) {
+      return no(FORMAT_NOT_DEPENDABLE.code, `${steps.slice(0, i + 1).join('.')} isn't required in ${from}, so an element may have no ${format}. ${i ? 'graph update-property with required: true changes that' : 'graph set-schema changes that'}`);
+    }
+  }
+  const last = steps[steps.length - 1];
+  const own = parents[parents.length - 1]['x-tapestry'];
+  if (!isObject(own) || !Array.isArray(own.unique) || !own.unique.includes(last)) {
+    return no(FORMAT_NOT_DEPENDABLE.code, `x-tapestry.unique of ${steps.slice(0, -1).join('.')} in ${from}, doesn't list ${last}, so two elements may share a ${format}. graph set-schema adds it`);
+  }
+  return null;
+}
+
+/** Decision 3's point 4: the counted elements with no text at `format`, else those that share one, or null. */
+function valueProblemOf(elements, format) {
+  const counted = elements.filter((e) => e.counts);
+  const without = counted.filter((e) => textAt(e.view, format) === null);
+  if (without.length) return { code: FORMAT_NOT_DEPENDABLE.code, nodes: nodesNamed(without), message: `${someOf(without)} no text at ${format}. graph update-node gives ${without.length === 1 ? 'it' : 'each'} one` };
+  const byText = new Map();
+  for (const e of counted) { const v = textAt(e.view, format); byText.set(v, [...(byText.get(v) || []), e]); }
+  const shared = [...byText.entries()].filter(([, es]) => es.length > 1);
+  if (!shared.length) return null;
+  return { code: FORMAT_NOT_DEPENDABLE.code, nodes: nodesNamed(shared.flatMap(([, es]) => es)), message: `${shared.slice(0, 5).map(([v, es]) => `${namesOf(es)} share the ${format} ${show(v)}`).join('; ')}${shared.length > 5 ? `; and ${shared.length - 5} more values are shared` : ''}. graph update-node gives each its own` };
+}
+const namesOf = (es) => `${listed(es.slice(0, 5).map((e) => (e.name ? `"${e.name}"` : e.key)))}${es.length > 5 ? ` and ${es.length - 5} more` : ''}`;
+const someOf = (es) => `${namesOf(es)} ${es.length === 1 ? 'has' : 'have'}`;
+
+/** Decision 3's point 5: why a property with schema `piece` can't hold the values the counted elements give, or null. */
+function pieceProblemOf(piece, elements, format) {
+  const kind = holdsReference(piece);
+  if (!kind) return { code: NOT_ENUMERABLE.code, message: `It holds ${show(isObject(piece) ? piece.type : undefined)}, which is neither text nor a list of text` };
+  const v = X.validatorOf(kind === 'list' ? piece.items : piece);
+  if (v.problem) return { code: REFUSES_VALUES.code, message: `Its schema doesn't compile on its own (${v.problem}), so no value can be tried against it` };
+  const refused = elements.filter((e) => e.counts).map((e) => ({ e, text: textAt(e.view, format) })).filter((x) => x.text !== null)
+    .map((x) => ({ ...x, r: v.check(x.text) })).filter((x) => !x.r.fits);
+  if (!refused.length) return null;
+  const { own } = refusingKeywords(refused[0].r.errors);
+  return {
+    code: REFUSES_VALUES.code,
+    nodes: nodesNamed(refused.map((x) => x.e)),
+    message: `Its ${kind === 'list' ? "items' " : ''}${own.length ? listed(own) : 'schema'} refuses ${listed(refused.slice(0, 5).map((x) => show(x.text)))}${refused.length > 5 ? ` and ${count(refused.length - 5)} more` : ''}, which ${refused.length === 1 ? 'an element' : 'elements'} of the source ${refused.length === 1 ? 'gives' : 'give'}. graph update-property changes it`,
+  };
+}
+
+/**
+ * Decision 3, whole: why `format` can't be the format of a property with schema `piece` whose values come from `source`,
+ * its header { key, oKey, names }, through `superset` → { code, message, nodes? }, or null when it can.
+ */
+async function formatProblem(read, { format, piece, source, superset, pov }) {
+  const { schema } = await X.schemaOf(read, source.key);
+  const bySchema = schemaProblemOf(schema, source, format);
+  if (bySchema) return bySchema;
+  const elements = await sourceElementsOf(read, superset, pov);
+  return valueProblemOf(elements, format) || pieceProblemOf(piece, elements, format);
+}
+
 // ── the reads ──
 const SUPERSETS = (INIT) => `MATCH (h:TapestryNode {tapestryKey: $key})-[:${INIT}]->(s:Superset)
   RETURN DISTINCT s.tapestryKey AS key`;
@@ -181,6 +302,7 @@ const LINKS_INTO = (ENUM, INIT) => `MATCH (p:TapestryNode {tapestryKey: $key})<-
  * property by IS_A_PROPERTY_OF, and each link of the chains above it, a property and one of its parents, from which
  * enumeratedFieldsOf puts the chains back together. A parent that isn't a property node, such as a JSON schema node,
  * ends no chain, and an ENUMERATES that ends at a JSON schema node, as firmware install writes its own, is no property's.
+ * The property's json tag comes too, for the format its schema names (ADR graph-operations-first-slice/0136 Decision 4).
  */
 const FIELDS = (T) => `MATCH (h:TapestryNode {tapestryKey: $concept})<-[:${T.PRIMARY}]-(pp:Property)
   MATCH (sup:Superset)-[:${T.ENUM}]->(p:Property)-[:${T.MEMBER}*1..${P.MAX_DEPTH + 1}]->(pp)
@@ -188,8 +310,9 @@ const FIELDS = (T) => `MATCH (h:TapestryNode {tapestryKey: $concept})<-[:${T.PRI
   WHERE a <> pp
   OPTIONAL MATCH (sup)<-[:${T.INIT}]-(src)
   WHERE src:ConceptHeader OR src:ListHeader
+  OPTIONAL MATCH (p)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
   RETURN DISTINCT p.tapestryKey AS property, sup.tapestryKey AS superset, src.tapestryKey AS source, pp.tapestryKey AS root,
-         a.tapestryKey AS node, a.name AS name, up.tapestryKey AS up`;
+         a.tapestryKey AS node, a.name AS name, up.tapestryKey AS up, t.value AS json`;
 /**
  * Rule 10's second read (Decision 7): for each pair { key, superset }, whether the key names a node (not a change entry
  * or a tag), whether the superset's class thread reaches it, down through any sets below the superset to an element,
@@ -307,8 +430,9 @@ function linkNode(link, headers) {
 
 /**
  * Rule 10's first read (Decision 7): the enumerated properties of the concept keyed `concept` → [{ property, path,
- * superset, source }], one for each chain: the property's key, the keys from the concept's section down to it, the
- * superset its ENUMERATES starts at, and that superset's concept header (null for none). A chain runs through property
+ * superset, source, format }], one for each chain: the property's key, the keys from the concept's section down to it, the
+ * superset its ENUMERATES starts at, that superset's concept header (null for none), and the format of its values (null
+ * for tapestry:<tapestryKey>). A chain runs through property
  * nodes only, from the property to the concept's primary property; a property with more than one chain is judged at
  * each, and one linked from two supersets at each (Decision 7). A concept with none answers [] after this one read.
  * Over a function _schemas.js's sharing made, the fields come from its store: read the first time the concept is asked
@@ -326,6 +450,12 @@ async function enumeratedFieldsOf(read, concept) {
   return store.fields.get(concept);
 }
 
+/** The schema a property node's json tag holds, or null. */
+function pieceOfTag(raw) {
+  const { json } = F.readJson(raw);
+  return isObject(json) && isObject(json.property) && isObject(json.property.schema) ? json.property.schema : null;
+}
+
 /** enumeratedFieldsOf's read, made each time it is called. */
 async function fieldsRead(read, concept) {
   const T = K.rel();
@@ -333,9 +463,10 @@ async function fieldsRead(read, concept) {
   for (const r of await read(FIELDS(T), { concept })) {
     if (![r.property, r.superset, r.root, r.node, r.up].every((x) => typeof x === 'string')) continue;
     const id = `${r.property} ${r.superset} ${r.root}`;
-    if (!groups.has(id)) groups.set(id, { property: r.property, superset: r.superset, root: r.root, sources: new Set(), ups: new Map(), names: new Map() });
+    if (!groups.has(id)) groups.set(id, { property: r.property, superset: r.superset, root: r.root, format: null, sources: new Set(), ups: new Map(), names: new Map() });
     const g = groups.get(id);
     if (typeof r.source === 'string') g.sources.add(r.source);
+    if (g.format === null) g.format = formatOf(pieceOfTag(r.json));
     if (!g.ups.has(r.node)) g.ups.set(r.node, new Set());
     g.ups.get(r.node).add(r.up);
     g.names.set(r.node, typeof r.name === 'string' ? r.name : '');
@@ -348,7 +479,7 @@ async function fieldsRead(read, concept) {
     const walk = (node, below, seen) => {
       for (const up of [...(g.ups.get(node) || [])].sort()) {
         const path = [g.names.get(node), ...below];
-        if (up === g.root) out.push({ property: g.property, path, superset: g.superset, source });
+        if (up === g.root) out.push({ property: g.property, path, superset: g.superset, source, format: g.format });
         else if (g.ups.has(up) && !seen.has(up) && path.length < P.MAX_DEPTH) walk(up, path, new Set([...seen, up]));
       }
     };
@@ -452,6 +583,66 @@ async function sourceElementsRead(read, superset, pov) {
   return [...byKey.values()];
 }
 
+/** The nodes keyed `keys` → [{ key, name, view }], `view` as sourceElementsOf gives it. */
+async function viewsOf(read, keys) {
+  if (!keys.length) return [];
+  const rows = await read(
+    `MATCH (e:TapestryNode)
+     WHERE e.tapestryKey IN $keys
+     OPTIONAL MATCH (e)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
+     WITH e, head(collect(t.value)) AS json
+     RETURN e.tapestryKey AS key, coalesce(e.tapestryValue, e.name) AS name, json, e.tapestryOwnSections AS own`,
+    { keys },
+  );
+  return rows.map((r) => ({ key: r.key, name: typeof r.name === 'string' && r.name ? r.name : null, view: viewOf(r) }));
+}
+
+/** The most rows holdersOf reads. */
+const HOLDERS = 10000;
+/**
+ * The elements of the concept with header { key, oKey }, everyone's but those keyed `without`, that hold at one of
+ * `fields` a value `wanted(field, value)` picks out → { rows: the reads.js columns of each, more: whether the read was
+ * cut }. `texts` are the values looked for: an element whose JSON is in the graph and holds none of them isn't read, unless
+ * a text would be written another way in JSON.
+ */
+async function holdersOf(read, header, fields, { wanted, texts, without = [], limit = HOLDERS }) {
+  const T = K.rel();
+  // A tag may write a character past ASCII, a quote or a backslash as an escape, so such a text isn't looked for as it is.
+  const plain = texts.every((t) => /^[\x20-\x7e]*$/.test(t) && !/["\\/]/.test(t));
+  const rows = await read(
+    `MATCH (h:TapestryNode {tapestryKey: $concept})-[:${T.INIT}]->(:Superset)-[:${T.PROP}*0..]->()-[:${T.TERM}]->(e:TapestryNode)
+       WITH DISTINCT e
+       OPTIONAL MATCH (e)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
+       WITH e, head(collect(t.value)) AS json
+       WHERE NOT e.tapestryKey IN $keys AND ($refs IS NULL OR json STARTS WITH 'lmdb:' OR size([r IN $refs WHERE coalesce(json, '') CONTAINS r OR coalesce(e.tapestryOwnSections, '') CONTAINS r]) > 0)
+       RETURN ${R.nodeColumns('e')}, json, e.tapestryOwnSections AS own
+       LIMIT ${limit + 1}`,
+    { concept: header.key, keys: without, refs: plain ? texts : null },
+  );
+  const held = (view, f) => { const v = valueAt(view, header.oKey, f.path); return Array.isArray(v) ? v : [v]; };
+  return {
+    rows: rows.slice(0, limit).filter((r) => { const view = viewOf(r); return fields.some((f) => held(view, f).some((x) => wanted(f, x))); }),
+    more: rows.length > limit,
+  };
+}
+
+/**
+ * The lock a write takes before rule 10 reads a source's readable values (ADR graph-operations-first-slice/0136 Decision
+ * 5): on the header of each source whose format a field of `items`, { concept, json }, holds a value in, in key order. The
+ * check at the end of a write takes the same one (src/operations/formats.js), so a rename and a new holder can't pass
+ * each other. No such field, no lock.
+ */
+async function lockSources(tx, read, items) {
+  const sources = new Set();
+  for (const { concept, json } of items) {
+    const fields = (await enumeratedFieldsOf(read, concept)).filter((f) => f.format && f.source);
+    if (!fields.length) continue;
+    const [h] = await K.headersByKey(read, [concept]);
+    for (const f of fields) if (h && h.oKey && ![undefined, null].includes(valueAt(json, h.oKey, f.path))) sources.add(f.source);
+  }
+  for (const key of [...sources].sort()) await S.lockNode(tx, key);
+}
+
 /** An element's JSON as the writes read it (F.elementsOf's way), from its row, or null when it can't be read. */
 function viewOf(row) {
   const beside = F.ownSectionsOf(row.own);
@@ -494,6 +685,9 @@ function valuesGiven(elements, sourcePath) {
   }
   return out;
 }
+
+/** The values an element that counts gives, in order, of a Map(value → whether one does). */
+const countedOf = (given) => [...given.entries()].filter(([, c]) => c).map(([v]) => v).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
 /** The value at a path under the concept's key in an element's JSON, or undefined; only own keys are read. */
 function valueAt(json, oKey, path) {
@@ -541,7 +735,7 @@ async function check(read, items, { fields, schemaFields = null, pov, headers: k
       const values = Array.isArray(v) ? v.filter((x) => x !== null) : [v];
       if (!values.length) continue;
       held.push({ item, field, oKey: h.oKey, values });
-      for (const x of values) {
+      if (!field.format) for (const x of values) {
         const key = refOf(x);
         if (key) pairs.set(`${key}|${field.superset}`, { key, superset: field.superset });
       }
@@ -558,6 +752,19 @@ async function check(read, items, { fields, schemaFields = null, pov, headers: k
     }
   }
   const judged = await judgeValues(read, [...pairs.values()], pov);
+  // The sources whose elements' own values are read: firmware's form's, and a property's with a format (ADR 0136 Decision 4).
+  const elements = new Map();
+  for (const superset of [...new Set([...linked.map((l) => l.link.superset), ...held.filter((h) => h.field.format).map((h) => h.field.superset)])].sort()) elements.set(superset, await sourceElementsOf(read, superset, pov));
+  const texts = new Map();
+  const textsOf = ({ superset, format }) => {
+    const id = `${superset}\u0000${format}`;
+    if (!texts.has(id)) {
+      const by = new Map();
+      for (const e of elements.get(superset)) { const v = textAt(e.view, format); if (v !== null) by.set(v, by.get(v) === true || e.counts); }
+      texts.set(id, by);
+    }
+    return texts.get(id);
+  };
   const out = [];
   for (const { item, field, oKey, values } of held) {
     const src = field.source ? headers.get(field.source) || null : null;
@@ -565,7 +772,15 @@ async function check(read, items, { fields, schemaFields = null, pov, headers: k
     const bad = [];
     const reasons = [];
     const codes = [];
+    const allowed = field.format ? textsOf(field) : null;
     for (const x of values) {
+      if (allowed) {
+        if (allowed.get(x) === true) continue;
+        bad.push(x);
+        codes.push(allowed.has(x) ? 'not-counted' : 'not-a-source-value');
+        reasons.push(allowed.has(x) ? say.givenUncounted(x, name || field.superset) : say.notGiven(x, name || field.superset));
+        continue;
+      }
       const key = refOf(x);
       const j = key ? judged.get(`${key}|${field.superset}`) : null;
       const [code, why] = !key ? ['not-a-reference', say.notAReference(x)]
@@ -584,12 +799,12 @@ async function check(read, items, { fields, schemaFields = null, pov, headers: k
       values: bad,
       ...(withCodes === true ? { reasons: codes } : {}),
       source: { concept: field.source, name, superset: field.superset },
-      message: say.notAllowed({ place, reasons, src, superset: field.superset }),
+      message: allowed
+        ? say.notInFormat({ place, reasons, src, superset: field.superset, format: field.format, counted: countedOf(allowed) })
+        : say.notAllowed({ place, reasons, src, superset: field.superset }),
     });
   }
   if (!linked.length) return out;
-  const elements = new Map();
-  for (const superset of [...new Set(linked.map((l) => l.link.superset))].sort()) elements.set(superset, await sourceElementsOf(read, superset, pov));
   const given = new Map();
   const givenBy = (link) => {
     const id = `${link.superset}\u0000${link.sourcePath || ''}`;
@@ -611,7 +826,7 @@ async function check(read, items, { fields, schemaFields = null, pov, headers: k
       reasons.push(uncounted ? say.givenUncounted(x, name || link.superset) : say.notGiven(x, name || link.superset));
     }
     if (!bad.length) continue;
-    const counted = [...allowed.entries()].filter(([, c]) => c).map(([v]) => v).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const counted = countedOf(allowed);
     out.push({
       item,
       concept: item.concept,
@@ -628,17 +843,27 @@ async function check(read, items, { fields, schemaFields = null, pov, headers: k
 
 /**
  * The elements a value may name (Decision 9): those the superset's class thread reaches that count from the point of
- * view, as graph list-elements lists a concept's by default → { count, elements: [{ node, name, address }], more }: the
- * first 50 by tapestryKey, and counted to 10,001.
+ * view, as graph list-elements lists a concept's by default → { count, elements: [{ node, name, address, value }], more }:
+ * the first 50 by tapestryKey, and counted to 10,001. `value` is what a field that names the element holds: its text at
+ * `format`, null when it has none, or, with no format, tapestry:<tapestryKey>.
  */
-async function allowedOf(read, superset, pov) {
+async function allowedOf(read, superset, pov, format = null) {
   const T = K.rel();
   const rows = await read(ALLOWED_READ(T, R.trust('e')), { superset, ...R.trustParams(pov) });
   const elements = rows.slice(0, MAX_LISTED).map((r) => {
     const n = R.nodeOf(r, pov.own);
-    return { node: n.tapestryKey, name: n.name, address: n.address };
+    return { node: n.tapestryKey, name: n.name, address: n.address, value: null };
   });
+  const values = await elementValues(read, elements.map((e) => e.node), format);
+  for (const e of elements) e.value = values.get(e.node);
   return { count: rows.length, elements, more: rows.length > MAX_LISTED };
+}
+
+/** What a property whose values have `format` holds to name each of `keys` → Map(key → the value, or null for none). */
+async function elementValues(read, keys, format) {
+  if (!format) return new Map(keys.map((k) => [k, `tapestry:${k}`]));
+  const by = new Map((await viewsOf(read, keys)).map((e) => [e.key, textAt(e.view, format)]));
+  return new Map(keys.map((k) => [k, by.get(k) || null]));
 }
 
 /**
@@ -772,6 +997,18 @@ const say = {
     const lists = src ? `graph list-elements with concept ${src.key} lists the elements ${src.names.singular || 'it'} holds` : `graph list-elements with set ${superset} lists the elements it holds`;
     return `${place} holds ${values} its link doesn't allow: ${reasons.join('; ')}. Its link makes its values those given by the elements of ${of}: ${at}, from the owner's point of view. ${now} ${lists}, and graph create-element or graph add-to-concept there adds one that gives a value. Nothing changed.`;
   },
+  /** A format enumerate can't set (ADR graph-operations-first-slice/0136 Decision 3). */
+  badFormat(key, place, h, format, problem) {
+    return `The values of the property ${key}, ${place} in ${P.conceptLabel(h)}, can't be given as ${format}. ${problem.message}. Nothing changed.`;
+  },
+  notInFormat({ place, reasons, src, superset, format, counted }) {
+    const values = reasons.length === 1 ? 'a value' : `${reasons.length} values`;
+    const of = src ? conceptOf(src) : `the concept whose superset is ${superset}`;
+    const now = counted.length
+      ? `The values allowed now: ${counted.slice(0, MAX_LISTED).map(show).join(', ')}${counted.length > MAX_LISTED ? `, and ${count(counted.length - MAX_LISTED)} more` : ''}.`
+      : 'No element there gives a value that counts yet, so none is allowed.';
+    return `${place} holds ${values} its link doesn't allow: ${reasons.join('; ')}. Its values are the ${format} of the elements of ${of}, from the owner's point of view. ${now} graph create-element there adds one. Nothing changed.`;
+  },
   notAllowed({ place, reasons, src, superset }) {
     const values = reasons.length === 1 ? 'a value' : `${reasons.length} values`;
     const of = src ? conceptOf(src) : `the concept whose superset is ${superset}`;
@@ -785,7 +1022,7 @@ const NAMED = Object.freeze({
   type: 'object',
   required: ['node', 'name', 'address'],
   properties: {
-    node: { type: 'string', description: "The element's tapestryKey: tapestry:<this> is the value that names it" },
+    node: { type: 'string', description: "The element's tapestryKey" },
     name: { type: 'string', nullable: true, description: 'Its name: its tapestryValue, else its name' },
     address: { type: 'string', nullable: true, description: 'Its nostr address, or null' },
   },
@@ -800,13 +1037,19 @@ const SOURCE = Object.freeze({
     superset: { type: 'string', description: 'The tapestryKey of its superset, where the link starts' },
   },
 });
+const ALLOWED_ELEMENT = Object.freeze({
+  ...NAMED,
+  required: [...NAMED.required, 'value'],
+  properties: { ...NAMED.properties, value: { type: 'string', nullable: true, description: "Exactly what the property holds to name it: tapestry:<tapestryKey>, or its text at the property's format; null when it has none there" } },
+});
+const FORMAT = Object.freeze({ type: 'string', nullable: true, description: "The format of the property's values: the path of the source's field that gives them, such as rabbitBreed.slug, or null when they are tapestry:<tapestryKey>" });
 const ALLOWED = Object.freeze({
   type: 'object',
   required: ['count', 'elements', 'more'],
   description: `The elements a value may name, as they are now: those the source's class thread reaches that count from the owner's point of view, as graph list-elements lists the source by default. The values follow the source, so an element added to it later is allowed then too`,
   properties: {
     count: { type: 'integer', minimum: 0, description: `How many, counted to ${count(COUNTED)}: ${count(COUNTED)} means more than ${count(LIMIT)}` },
-    elements: { type: 'array', items: NAMED, description: `The first ${MAX_LISTED} by tapestryKey; graph list-elements on the source gives the rest` },
+    elements: { type: 'array', items: ALLOWED_ELEMENT, description: `The first ${MAX_LISTED} by tapestryKey; graph list-elements on the source gives the rest` },
     more: { type: 'boolean', description: `Whether there are more than the ${MAX_LISTED} named` },
   },
 });
@@ -864,7 +1107,9 @@ const SEARCHED = "The instance's own relationship events among the elements of i
 const NOT_SEARCHED = 'Nothing: no link was taken out, so no letter was looked for';
 
 module.exports = {
-  REF, SAMPLE, MAX_LISTED, LIMIT, COUNTED,
+  REF, SAMPLE, MAX_LISTED, LIMIT, COUNTED, BY_KEY,
+  UNKNOWN_FORMAT, FORMAT_NOT_DEPENDABLE, REFUSES_VALUES, FORMAT,
+  formatOf, withFormat, pieceOfTag, textAt, schemaProblemOf, valueProblemOf, pieceProblemOf, formatProblem, elementValues, viewsOf, holdersOf, lockSources, nodesNamed, namesOf,
   NOT_ENUMERABLE, REFUSES_REFERENCES, ENUMERATED_ELSEWHERE, RESERVED_SOURCE, NO_SUPERSET, ENUMERATED_FIELD,
   SOURCE, ALLOWED, VALUES, LETTERS_ENUM, SEARCHED, NOT_SEARCHED,
   refOf, holdsReference, acceptsReference, keywordsOf, sourceRefusal, sourceOf, linksInto, linkNode, enumeratedFieldsOf, judgeValues, check, allowedOf, valuesReport,

@@ -17,6 +17,7 @@
 
 const { refusal } = require('../../refusal');
 const { CHANGE_ENTRY } = require('../../changes');
+const { REFUSALS: FORMATS } = require('../../formats');
 const N = require('./_nodes');
 const S = require('./_sets');
 const P = require('./_properties');
@@ -67,7 +68,7 @@ module.exports = {
       },
     },
   },
-  refusals: [P.NOTHING_TO_CHANGE, P.BAD_TYPE, P.BAD_DESCRIPTION, P.BAD_SCHEMA, P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, HAS_ATOMS, P.HAS_PROPERTIES, E.ENUMERATED_FIELD, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.NO_FREE_ADDRESS],
+  refusals: [P.NOTHING_TO_CHANGE, P.BAD_TYPE, P.BAD_DESCRIPTION, P.BAD_SCHEMA, P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, HAS_ATOMS, P.HAS_PROPERTIES, E.ENUMERATED_FIELD, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.NO_FREE_ADDRESS, ...FORMATS],
   guards: [{ rule: 'element-fits-schema', items: () => [] }],
   repeatKey: ['property', 'type', 'required', 'description', 'schema'],
 
@@ -120,8 +121,9 @@ module.exports = {
       if (P.isObject(def.properties) && !Object.keys(def.properties).length) delete def.properties;
       if (Array.isArray(def.required) && !def.required.length) delete def.required;
     }
-    // A property with a source must stay able to hold a reference (ADR tapestry-explorer-change/0016 Decision 2).
-    if (!P.same(was, def)) {
+    // A property with a source must stay able to hold a reference (ADR tapestry-explorer-change/0016 Decision 2). For one
+    // whose values have a format, the check at the end of the write decides (ADR graph-operations-first-slice/0136 Decision 6).
+    if (!P.same(was, def) && !E.formatOf(def)) {
       const links = await E.linksInto(read, key);
       if (links.length) {
         const wasOk = !!E.holdsReference(was) && E.acceptsReference(was);

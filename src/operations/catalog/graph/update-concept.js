@@ -46,6 +46,7 @@ const P = require('./_properties');
 const X = require('./_elements');
 const F = require('./_fields');
 const R = require('../../reads');
+const { REFUSALS: FORMATS } = require('../../formats');
 const { types } = require('./_walk');
 
 const SLUG_PATTERN = '^[a-z0-9]+(-[a-z0-9]+)*$';
@@ -240,7 +241,7 @@ module.exports = {
       },
     },
   },
-  refusals: [K.NOTHING_TO_CHANGE, K.BAD_NAME, K.BAD_DESCRIPTION, K.UNKNOWN_CONCEPT, K.NOT_OWN_CONCEPT, K.FIRMWARE_CONCEPT, FS.LOAD_BEARING, K.FIRMWARE_SLUG, K.NAME_KEYED, K.RENAME_KEY_IN_USE, K.NOT_INSTALLED],
+  refusals: [K.NOTHING_TO_CHANGE, K.BAD_NAME, K.BAD_DESCRIPTION, K.UNKNOWN_CONCEPT, K.NOT_OWN_CONCEPT, K.FIRMWARE_CONCEPT, FS.LOAD_BEARING, K.FIRMWARE_SLUG, K.NAME_KEYED, K.RENAME_KEY_IN_USE, K.NOT_INSTALLED, ...FORMATS],
   guards: [],
   repeatKey: ['concept', 'name', 'plural', 'slug', 'description'],
 

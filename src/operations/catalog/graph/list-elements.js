@@ -72,6 +72,7 @@ const ELEMENT = {
   properties: {
     ...R.NODE.properties,
     kind: { type: 'string', enum: ['atom', 'tapestry-value'], description: 'Only for an element that is no word: atom for an Atom, tapestry-value for a value an Atom points to, whose tapestryKey is the value' },
+    value: { type: 'string', nullable: true, description: 'With valuesFor: exactly what that property holds to name the element, its text at the property\'s format, or tapestry:<tapestryKey> when it has none; null when the element has no text there' },
     sets: {
       type: 'array',
       description: 'With sets: each set of the listed walk that holds it directly, once; the listed superset or set first, then by name',
@@ -93,6 +94,17 @@ const CONCEPT_OR_SET = Object.freeze({ code: 'concept-or-set', status: 400, when
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A concept or set that names no node of the graph (a change entry is not one); the refusal names which' });
 const NOT_A_CONCEPT = Object.freeze({ code: 'not-a-concept', status: 409, when: "A concept that isn't a concept header (a node labelled ConceptHeader, or ListHeader for one the nostr import brought in); for a set or a superset, the refusal says to pass it as set" });
 const NOT_A_SET = Object.freeze({ code: 'not-a-set', status: 409, when: 'A set that is neither a set nor a superset with an address (the trust pipeline\'s card sets have none); for a concept header, the refusal says to pass it as concept, and names its superset' });
+const NOT_ITS_SOURCE = Object.freeze({ code: 'not-its-source', status: 409, when: "A valuesFor that names no property taking its values from the concept listed: no ENUMERATES runs into it from that concept's superset, or a set was listed" });
+
+/** The format of the property keyed `property`, whose values come from the concept keyed `concept`; else not-its-source. */
+async function formatFor(read, E, property, concept) {
+  const links = concept ? await E.linksInto(read, property) : [];
+  if (!links.some((l) => l.concept === concept)) {
+    throw refusal(NOT_ITS_SOURCE.code, concept ? `${property}, which valuesFor names, is no property that takes its values from the concept ${concept}: graph describe-concept gives each property's source, and graph enumerate sets one.` : 'valuesFor needs concept, the source of the property it names, not set.', { input: 'valuesFor' });
+  }
+  const [p] = await read("MATCH (p:TapestryNode {tapestryKey: $property})-[:HAS_TAG]->(t:NostrEventTag {type: 'json'}) RETURN t.value AS json LIMIT 1", { property });
+  return p ? E.formatOf(E.pieceOfTag(p.json)) : null;
+}
 
 module.exports = {
   group: 'graph',
@@ -112,6 +124,7 @@ module.exports = {
     set: { schema: { type: 'string', pattern: KEY_PATTERN }, description: "A set's or a superset's tapestryKey: list its elements, and those of the sets below it" },
     direct: { schema: { type: 'boolean', default: false }, description: 'Only the elements directly under the superset or the set, not those in the sets below it' },
     sets: { schema: { type: 'boolean', default: false }, description: 'Add each element\'s sets: the sets of the listed walk that hold it directly, each saying what always stops a take-out from it (removeRefused) or a move out of it (moveRefused); a concept\'s listing also says what stops every add (addRefused)' },
+    valuesFor: { schema: { type: 'string', pattern: KEY_PATTERN }, description: "A property's tapestryKey, one that takes its values from the concept (graph enumerate): add each element's value, exactly what the property holds to name it" },
     pov: R.POV_INPUT,
     limit: R.LIMIT_INPUT,
     cursor: R.CURSOR_INPUT,
@@ -134,7 +147,7 @@ module.exports = {
       },
     },
   },
-  refusals: [CONCEPT_OR_SET, UNKNOWN_NODE, NOT_A_CONCEPT, NOT_A_SET, R.UNKNOWN_POV, R.INVALID_CURSOR],
+  refusals: [CONCEPT_OR_SET, UNKNOWN_NODE, NOT_A_CONCEPT, NOT_A_SET, R.UNKNOWN_POV, R.INVALID_CURSOR, NOT_ITS_SOURCE],
 
   async run(inputs) {
     const concept = inputs.concept || null;
@@ -194,6 +207,12 @@ module.exports = {
     const elements = page.items.map((r) => R.nodeOf(r, pov.own));
     const kinds = await kindsOf(read, elements.map((e) => e.tapestryKey));
     for (const e of elements) if (kinds.has(e.tapestryKey)) e.kind = kinds.get(e.tapestryKey);
+    // What the property holds to name each (ADR graph-operations-first-slice/0136 Decision 8).
+    if (inputs.valuesFor) {
+      const E = require('./_enumerations');
+      const values = await E.elementValues(read, elements.map((e) => e.tapestryKey), await formatFor(read, E, inputs.valuesFor, concept));
+      for (const e of elements) e.value = values.get(e.tapestryKey);
+    }
     let addRefused;
     if (withSets && (elements.length || concept)) {
       const held = elements.length ? setsByElement(await read(setsOf(T, !!concept), { key, keys: elements.map((e) => e.tapestryKey) })) : new Map();

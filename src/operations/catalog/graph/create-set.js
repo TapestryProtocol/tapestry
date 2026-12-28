@@ -20,6 +20,7 @@ const dtag = require('../../../lib/dtag');
 const CN = require('../../../lib/conceptNames');
 const { refusal } = require('../../refusal');
 const { CHANGE_ENTRY } = require('../../changes');
+const { REFUSALS: FORMATS } = require('../../formats');
 const K = require('./_concepts');
 const F = require('./_fields');
 const S = require('./_sets');
@@ -169,7 +170,7 @@ module.exports = {
       },
     },
   },
-  refusals: [BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, UNKNOWN_PARENT, S.NOT_A_PARENT, S.PROPERTIES_SET, S.UNREACHED_PARENT, X.NO_SETS, NO_FREE_ADDRESS],
+  refusals: [BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, UNKNOWN_PARENT, S.NOT_A_PARENT, S.PROPERTIES_SET, S.UNREACHED_PARENT, X.NO_SETS, NO_FREE_ADDRESS, ...FORMATS],
   // The rule's refusals are listed through the guard, but its items are empty: the JSON it judges is built from the
   // graph, inside the write, so apply runs the rule on it (ADR 0027 Decision 1, as ADR 0020 Decision 12 does).
   guards: [{ rule: 'element-fits-schema', items: () => [] }],

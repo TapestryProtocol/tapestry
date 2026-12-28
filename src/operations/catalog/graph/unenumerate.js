@@ -92,7 +92,13 @@ module.exports = {
 
     // The links into it, read after the lock; then enumerate's step 10, the commit with the schema as it is.
     const links = await E.linksInto(read, key);
-    const done = await P.commit(tx, read, st, { target: st.section1, frame: st.doc0 });
+    // The format its values had goes with the link (ADR graph-operations-first-slice/0136 Decision 2).
+    let target = st.section1;
+    if (links.length && E.formatOf(rec.piece)) {
+      target = P.copy(st.section1);
+      E.withFormat(P.defAt(target, P.pathOf(st.t1, rec)), null);
+    }
+    const done = await P.commit(tx, read, st, { target, frame: st.doc0 });
 
     // Every link taken out, each start's counted (Decision 5).
     const { ENUM } = K.rel();
