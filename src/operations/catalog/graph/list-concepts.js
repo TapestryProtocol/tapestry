@@ -178,7 +178,7 @@ const CONCEPT = {
     counts: COUNTS,
     placement: PLACEMENT,
     takes: { type: 'boolean', description: "With takes: whether graph add-to-concept and graph create-element take elements into it as the concept; false for a concept keyed word or graphContext (reserved-key), one with no superset (no-superset), one whose elements another operation makes (made-elsewhere), or one its weft retired (retired-concept)" },
-    retired: { type: 'string', description: 'Only on a concept a newer version of its weft retired: the weft and version, such as dogs 2. What is in it stays, and it takes nothing new' },
+    retired: { type: 'string', description: 'Only on a concept a newer version of its weft retired: the weft and version, such as dogs 2, or the weft alone when an update skipped versions. What is in it stays, and it takes nothing new' },
     authorAs: { type: 'string', enum: ['assistant', 'owner', 'another', 'none'], description: "With identity: whose it is: the instance's assistant's, its owner's own key's, another author's, or no author's on record" },
     firmware: { type: 'boolean', description: 'With identity: whether it comes with the firmware' },
     nameKeyed: { type: 'boolean', description: 'With identity: whether the server finds it by its singular name, so its singular name may not change' },

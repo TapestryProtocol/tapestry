@@ -6,7 +6,7 @@
  *   write(tx, target, { sums, at })   every node with its tags, then every link; throws when a count is off. sums is a Map
  *                                     from a weft's name, or null for the warp, to its file's sha256
  *   retire(tx, { marks, links, sums })  what the loaded wefts no longer hold: marks, a Map from the key of each node a loaded weft
- *                                     marks retired to that weft and its version ("dogs 2"), is what `retired` comes to
+ *                                     marks retired to that weft and its version ("dogs 2"), or the weft alone when the version isn't known, is what `retired` comes to
  *                                     hold on the nodes there, unless an older version retired one, and on no other; links, [{ from, type, to }] by key, are taken out
  *                                     where a file with one of sums wrote them; throws when a count is off
  *   refresh(tx, changes)              what a newer version says of nodes here already (_renew.js's changes), written

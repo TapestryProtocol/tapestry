@@ -87,7 +87,7 @@ const PROPERTY = {
       description: "Where its values come from (graph enumerate): the superset or set linked to it, and that superset's concept (null for a set); null when it is not enumerated",
       properties: { superset: { type: 'string' }, concept: { type: 'string', nullable: true } },
     },
-    retired: { type: 'string', nullable: true, description: 'The weft and version that retired it, such as dogs 2: it stays for what holds a value in it, and no form offers it for a new thing. Null for one in use' },
+    retired: { type: 'string', nullable: true, description: 'The weft and version that retired it, such as dogs 2, or the weft alone when an update skipped versions: it stays for what holds a value in it, and no form offers it for a new thing. Null for one in use' },
     // ADR tapestry-explorer-change/0016 Decision 3.
     holdsReference: { type: 'string', nullable: true, description: "Whether it can hold a reference, tapestry:<tapestryKey>: one, a list of them, or null, as graph enumerate's not-enumerable test reads its type" },
   },
@@ -120,7 +120,7 @@ module.exports = {
         author: { type: 'string', nullable: true, description: "Its header's author, a hex pubkey; null when it records none" },
         own: { type: 'boolean', description: "Whether it is the instance's own: its header's author is the instance's assistant or its owner, or it records none" },
         firmware: { type: 'boolean', description: 'Whether it is a firmware concept, which a firmware reinstall rebuilds from its definition' },
-        retired: { type: 'string', description: 'Only on a concept a newer version of its weft retired: the weft and version, such as dogs 2. What is in it stays, and it takes nothing new' },
+        retired: { type: 'string', description: 'Only on a concept a newer version of its weft retired: the weft and version, such as dogs 2, or the weft alone when an update skipped versions. What is in it stays, and it takes nothing new' },
         pov: R.POV,
         schema: {
           type: 'object',

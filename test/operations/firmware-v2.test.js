@@ -604,6 +604,24 @@ test('FV42 a newer version retires in place, and leaves what a person made, rena
   assert(F.data(mine, 'wire').tight === true, show(F.data(mine, 'wire').brokenEnds));
 });
 
+test('FV42b a retired node names its version only when it is known, and an older file is called older', () => {
+  const chihuahua = (state) => byKey(state, 'dogs#100010').props.retired;
+  const three = RETIRED.replace('weft dogs 2', 'weft dogs 3');
+  const next = DOGS2.replace('weft dogs 2', 'weft dogs 3') + 'r 100010\n';
+  const a = v2(kennel().state, [load('three', three), load('older', RETIRED), load('changed', three.replace('"Rex"', '"Rexie"'))]);
+  F.data(a, 'three');
+  assert(chihuahua(a.state()) === 'dogs', `from 1 to 3, either may have retired it: ${chihuahua(a.state())}`);
+  const older = F.refused(a, 'older', 409, 'already-loaded').error;
+  assert(older === 'dogs 3 is loaded, and this file is dogs 2, an older version. A graph never goes back to one. Nothing was loaded.', older);
+  assert(/is another dogs 3\. A changed weft/.test(F.refused(a, 'changed', 409, 'already-loaded').error), 'the same version, changed');
+  const b = v2(kennel().state, [load('two', DOGS2), load('three', next)]);
+  F.data(b, 'two'); F.data(b, 'three');
+  assert(chihuahua(b.state()) === 'dogs 3', `2 had it still: ${chihuahua(b.state())}`);
+  const c = v2(kennel().state, [load('two', RETIRED), load('three', three)]);
+  F.data(c, 'two'); F.data(c, 'three');
+  assert(chihuahua(c.state()) === 'dogs 2', `a mark there stays: ${chihuahua(c.state())}`);
+});
+
 // A weft whose own dog is like the retired chihuahua.
 const pups = () => `fibercode 1\nweft pups 1\nwarp ${WARP.sha256}\non dogs 1\nn 1100000 {"name":"Pip"}\nn 1100001 {"alias":"IS_LIKE","name":"is like"}\nt 99009 99004 1100001\nt 100001 99004 1100000\nt 1100000 1100001 100010\n`;
 

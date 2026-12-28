@@ -80,6 +80,20 @@ async function orRefuse(work, r, says) {
   }
 }
 
+/**
+ * What a node says retired it: the weft and the version ("dogs 2"), or the weft alone. An r line doesn't say in which
+ * version it came, so the version is known only when the one before it is: `older`, the version loaded until now, or the
+ * first, which had nothing to retire (ADR fibercode-v2/0005, Amendment 1).
+ */
+function retiredBy(file, n, older) {
+  const { retiredOf } = require('../../../firmware/v2/fibercode');
+  const { name } = file.weft;
+  const before = older && retiredOf(older).nodes.has(n);
+  const by = before ? older.weft.version : file.weft.version;
+  const kept = older && !before ? older.weft.version : 1; // the last version known to have it still
+  return by <= kept + 1 ? `${name} ${by}` : name;
+}
+
 /** Why a node of the weft can't be a node of the app's, or null. */
 function oddNode(contents) {
   const { CONTENTS, nameOf } = require('../../../firmware/v2/target');
@@ -114,7 +128,8 @@ async function readWeft(text, warp, loaded, made) {
       : `${name} is a tapestry made in this graph, exported last as version ${mine.version}, and its nodes are here in local. Loading ${name} ${version} would make a second copy of them.`);
   }
   if (was) {
-    if (version <= was.version) {
+    if (version < was.version) throw no(ALREADY_LOADED, `${name} ${was.version} is loaded, and this file is ${name} ${version}, an older version. A graph never goes back to one.`);
+    if (version === was.version) {
       const same = was.sha256 === fibercode.sha256(text);
       throw no(ALREADY_LOADED, `${name} ${was.version} is loaded already${same ? '' : `, and this file is another ${name} ${version}. A changed weft takes a higher version`}.`);
     }
@@ -298,9 +313,9 @@ async function planLoad(read, body) {
   // A retired node the weave takes back, because this weft names it or its mark is off, may be here still: it was kept.
   const files = new Map([[name, file]]);
   for (const w of loaded.values()) if (w.name !== name) files.set(w.name, await fibercode.read(w.text));
-  const retiredIn = (f) => [...fibercode.retiredOf(f).nodes].map((n) => [`${f.weft.name}#${n}`, `${f.weft.name} ${f.weft.version}`]);
-  const marks = new Map([...files.values()].flatMap(retiredIn));
   const older = was ? await fibercode.read(was.text) : null;
+  const retiredIn = (f) => [...fibercode.retiredOf(f).nodes].map((n) => [`${f.weft.name}#${n}`, retiredBy(f, n, f === file ? older : null)]);
+  const marks = new Map([...files.values()].flatMap(retiredIn));
   const byKeys = (list, its) => new Map([...list].map(([k, by]) => [k, by.map((n) => keyIn(files, its, n))]));
   const inPlaceOf = byKeys(replaced, file);
   const exists = new Set([...woven.nodes.map((n) => n.key), ...marks.keys()]);
