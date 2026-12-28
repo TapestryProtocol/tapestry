@@ -57,6 +57,37 @@ function stripComments(text) {
   return text.split('\n').map((l) => l.replace(/#.*$/, '')).join('\n');
 }
 
+// Directives that can send a request somewhere, or answer it, without the question being asked. None is used.
+const REFUSED_WORDS = ['if', 'rewrite', 'grpc_pass', 'fastcgi_pass', 'uwsgi_pass', 'scgi_pass', 'memcached_pass', 'try_files'];
+const countWord = (text, word) => (text.match(new RegExp(`\\b${word}\\b`, 'gi')) || []).length;
+
+/** True when the location's one proxy_pass goes to the app's port and it holds none of the refused words. */
+function isAppLocation(loc) {
+  return countWord(loc.body, 'proxy_pass') === 1
+    && /\bproxy_pass\s+http:\/\/127\.0\.0\.1:7778(?:\/[^\s;]*)?\s*;/.test(loc.body)
+    && REFUSED_WORDS.every((w) => countWord(loc.body, w) === 0);
+}
+
+const CASE_LIMIT_MS = 20000;
+
+/** Settles as `promise` does, or fails by name after `ms`, calling `onLimit` first to stop what was waited for. */
+async function withLimit(promise, what, onLimit, ms = CASE_LIMIT_MS) {
+  let timer = null;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          onLimit();
+          reject(new Error(`${what} timed out after ${ms}ms`));
+        }, ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function detectNginx() {
   const probe = spawnSync('nginx', ['-V'], { encoding: 'utf8' });
   if (probe.error) return { ok: false, reason: 'nginx is not installed on PATH', version: null };
@@ -262,7 +293,7 @@ function createBackendStub() {
   };
 }
 
-async function withRealNginx(fn, { caseTimeoutMs = 20000, connectTimeout = null, readTimeout = null } = {}) {
+async function withRealNginx(fn, { caseTimeoutMs = CASE_LIMIT_MS, connectTimeout = null, readTimeout = null } = {}) {
   const probe = detectNginx();
   if (!probe.ok) return { skipped: probe.reason };
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nginx-doors-'));
@@ -458,11 +489,21 @@ test('the file reads no read-access setting, and every path that goes past the a
   assert.doesNotMatch(stripped, /\bproxy_intercept_errors\b/i, 'proxy_intercept_errors is not allowed');
   assert.equal((stripped.match(/\bserver\s*\{/g) || []).length, 1, 'expected exactly one server block');
 
+  for (const word of REFUSED_WORDS) {
+    assert.equal(countWord(stripped, word), 0, `${word} is not allowed anywhere in the file`);
+  }
+
   const locations = parseLocations(stripped);
+  for (const loc of locations) {
+    assert.ok(countWord(loc.body, 'proxy_pass') <= 1, `location ${loc.target} may hold at most one proxy_pass`);
+    if (loc.target !== '@read_access_denied') {
+      assert.equal(countWord(loc.body, 'return'), 0, `location ${loc.target}: return is allowed only in @read_access_denied`);
+    }
+  }
   const locationWords = (stripped.match(/\blocation\b/g) || []).length;
   assert.equal(locationWords, locations.length, `found ${locationWords} location words but parsed ${locations.length} blocks`);
 
-  const nonApp = locations.filter((l) => /proxy_pass\s+/.test(l.body) && !/proxy_pass\s+http:\/\/127\.0\.0\.1:7778\b/.test(l.body));
+  const nonApp = locations.filter((l) => countWord(l.body, 'proxy_pass') > 0 && !isAppLocation(l));
   assert.ok(nonApp.length >= 4, `expected at least 4 non-app proxy locations, found ${nonApp.length}`);
   for (const loc of nonApp) {
     assert.match(loc.body, /\bauth_request\s+\/_read_access_check\s*;/, `${loc.target} must call auth_request /_read_access_check`);
@@ -478,6 +519,7 @@ test('the file reads no read-access setting, and every path that goes past the a
   const denied = locations.find((l) => l.target === '@read_access_denied');
   assert.ok(denied, 'missing location @read_access_denied');
   assert.match(denied.body, /\breturn\s+401\s*;/, '@read_access_denied must return 401');
+  assert.equal(countWord(stripped, 'return'), 1, 'return is allowed once, in @read_access_denied');
 });
 
 test('every location that passes a request to the app adds the forwarding header', () => {
@@ -501,22 +543,26 @@ test('the app in the same tree has the check route', () => {
 test('the backend stand-in closes cleanly after an upgraded connection', async () => {
   const stub = createBackendStub();
   const port = await stub.start();
-  const client = await new Promise((resolve) => {
-    const key = crypto.randomBytes(16).toString('base64');
-    const req = http.request({
-      hostname: '127.0.0.1',
-      port,
-      path: '/relay',
-      headers: { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': key },
-    });
-    req.on('upgrade', (_res, socket) => {
-      socket.on('error', () => {});
-      socket.write('hello');
-      socket.once('data', () => resolve(socket));
-    });
-    req.end();
-  });
+  let req = null;
+  let client = null;
   try {
+    await withLimit(new Promise((resolve, reject) => {
+      const key = crypto.randomBytes(16).toString('base64');
+      req = http.request({
+        hostname: '127.0.0.1',
+        port,
+        path: '/relay',
+        headers: { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': key },
+      });
+      req.on('error', reject);
+      req.on('upgrade', (_res, socket) => {
+        client = socket;
+        socket.on('error', () => {});
+        socket.write('hello');
+        socket.once('data', resolve);
+      });
+      req.end();
+    }), 'the upgrade', () => req.destroy());
     const started = Date.now();
     await Promise.race([
       stub.close(),
@@ -524,7 +570,8 @@ test('the backend stand-in closes cleanly after an upgraded connection', async (
     ]);
     assert.ok(Date.now() - started < 1000, 'close() must finish promptly after upgrade');
   } finally {
-    client.destroy();
+    if (client) client.destroy();
+    stub.close(); // Not awaited: a stand-in that can't close must not hold the run.
   }
 });
 
@@ -600,8 +647,9 @@ test('pulling a class thread works on a private brain', async () => {
   `;
 
   try {
-    const out = await new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, ['-e', childSrc], {
+    let child = null;
+    const out = await withLimit(new Promise((resolve, reject) => {
+      child = spawn(process.execPath, ['-e', childSrc], {
         cwd: ROOT,
         env: { ...process.env, TAPESTRY_API_BASE: apiBase },
       });
@@ -610,7 +658,7 @@ test('pulling a class thread works on a private brain', async () => {
       child.stdout.on('data', (d) => { stdout += d; });
       child.stderr.on('data', (d) => { stderr += d; });
       child.on('close', (code) => (code === 0 ? resolve(stdout) : reject(new Error(`exit ${code}: ${stderr}`))));
-    });
+    }), 'the child process', () => child.kill('SIGKILL'));
     const line = out.split('\n').find((l) => l.startsWith('@@PULL@@'));
     assert.ok(line, `missing result line: ${out}`);
     const parsed = JSON.parse(line.slice('@@PULL@@'.length));
