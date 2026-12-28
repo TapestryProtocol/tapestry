@@ -673,8 +673,9 @@ test('the runbook says what the search service can\'t do on a private brain', ()
 
 test('the runbook says when the launcher asks', () => {
   const runbook = fs.readFileSync(path.join(REPO, 'deploy/RUNBOOK.md'), 'utf8');
-  assert(/before an update|before a destroy|before.*purge/i.test(runbook) && /up to a day/i.test(runbook) && /last answer/i.test(runbook),
-    'RUNBOOK.md must state when the launcher reads read access, the lag, and down-when-purged behavior');
+  assert(/before an update|before a destroy|before.*purge/i.test(runbook) && /up to a day/i.test(runbook) && /last answer/i.test(runbook)
+    && /starts over with empty data[^.]*starts private/i.test(runbook),
+    'RUNBOOK.md must state when the launcher reads read access, the lag, what a brain that can\'t be asked keeps, and that a brain that starts over starts private');
 });
 
 async function run() {

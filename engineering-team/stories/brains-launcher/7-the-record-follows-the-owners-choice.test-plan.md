@@ -14,9 +14,17 @@
 | AC-2 | the owner's choice, private or public, is recorded, clears both marks, and is written in the same update | `deploy/launcher/test/brains.test.js` | integration |
 | AC-3 | an answer from another source, no answer, and an answer that makes no sense leave the record alone | `deploy/launcher/test/brains.test.js` | integration |
 | AC-3 | each kind of answer reads as valid or as no answer, and none throws | `deploy/launcher/test/compose.test.js` | unit |
+| AC-3 | one brain's answer never changes another brain's record | `deploy/launcher/test/brains.test.js` | integration |
 | AC-4 | no answer stops nothing, and the output names each difference and each silence | `deploy/launcher/test/control.test.js` | integration |
+| AC-4 | an update that records an owner's choice names the brain and the choice in its output | `deploy/launcher/test/control.test.js` | integration |
 | AC-5 | a brain its owner closed comes back private after a destroy and a fresh start | `deploy/launcher/test/brains.test.js` | integration |
-| AC-5 | a stopped brain that is started fresh isn't asked, and uses its record | `deploy/launcher/test/brains.test.js` | integration |
+| AC-5 | a stopped brain that is started fresh isn't asked, and starts private | `deploy/launcher/test/brains.test.js` | integration |
+| AC-5 | a brain its owner opened and then closed starts fresh private, though it was down when it was destroyed | `deploy/launcher/test/brains.test.js` | integration |
+| AC-5 | a brain its owner opened and then closed starts fresh private, though its last answer came from another source | `deploy/launcher/test/brains.test.js` | integration |
+| AC-5 | a retry of a brain that never got ready starts it private, though its record says public and it is down | `deploy/launcher/test/brains.test.js` | integration |
+| AC-5 | a brain its owner left open to the end still starts fresh private | `deploy/launcher/test/brains.test.js` | integration |
+| AC-5 | update, restore and a retry that keeps the data write what the record holds, and a brain that starts over writes private | `deploy/launcher/test/brains.test.js` | integration |
+| AC-5 | a retry builds from the choices as they are after the question | `deploy/launcher/test/brains.test.js` | integration |
 | AC-6 | the runbook says when the launcher asks | `test/brains-launcher-repo.test.js` | unit |
 
 ## Edge cases

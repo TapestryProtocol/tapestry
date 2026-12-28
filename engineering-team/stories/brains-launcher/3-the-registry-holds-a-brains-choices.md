@@ -30,6 +30,7 @@ know the state of each.
 - [ ] **AC-2 Every path keeps the choices.** Update, restore, Start fresh, and a retry of a brain that has or hasn't run:
       each writes the read access, the upgrade marks and the publish setting that the record holds, for a private brain and
       for a public one. So does the launcher when it starts a brain whose container is gone.
+      Story 7 changes this for a path that deletes the data first: that brain's record is set to private before the write.
 - [ ] **AC-3 A forgotten choice stops the write.** When the read access is missing or isn't one of the two values, the
       publish setting isn't text on one line, a record holds both upgrade dates, or an upgrade date contradicts
       `readAccess`, no file is written and no container is touched (including before deleting data in Start fresh or

@@ -10,8 +10,9 @@
 ## Background
 
 A brain is one hosted Tapestry instance. Its owner changes read access from inside it, and that saved choice wins there.
-Start fresh deletes the brain's data, the saved choice with it, and makes the brain again from the launcher's record. So
-the record has to learn what the owner chose (ADR 0003, point 7).
+An update or a restore writes the brain's files again from the launcher's record, so the record has to learn what the
+owner chose (ADR 0003, point 7). Start fresh deletes the brain's data, the saved choice with it, and so does a Retry of a
+brain that never ran. A brain that starts over with empty data starts private; its owner opens it again from inside.
 
 ## User-facing description
 
@@ -28,11 +29,14 @@ to close it again.
 - [ ] **AC-3 Nothing else changes the record.** An answer from any other source leaves it alone, and so does a brain that
       can't answer or gives an answer that makes no sense. Neither case ever turns a brain public or private.
 - [ ] **AC-4 It never blocks.** No answer stops an update, a destroy or a fresh start. The update's output names each brain
-      whose answer differs from its record, and each that couldn't answer.
-- [ ] **AC-5 Start fresh keeps the choice.** A brain closed by its owner, then destroyed and started fresh, comes back
-      private.
+      whose answer differs from its record, says so when it records the owner's choice, and names each that couldn't answer.
+- [ ] **AC-5 A brain that starts over starts private.** Whenever the launcher deletes a brain's data and then creates it
+      again (Start fresh, and a Retry of a brain that never ran), it first sets the record to private and clears both
+      upgrade marks. That holds whatever the record said and whatever the brain last answered. The brain's other choices
+      stay. Its owner opens it again from inside.
 - [ ] **AC-6 The runbook says how current the record is.** It says when the launcher asks, that its page shows the last
-      answer in between, and what a brain that was down comes back as.
+      answer in between, that a brain that can't be asked keeps its record, and that a brain that starts over starts
+      private.
 
 ## Concepts touched
 
