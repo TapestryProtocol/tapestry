@@ -136,7 +136,7 @@ Run by the reviewer:
 
 ## Quality gates
 
-**Gate: pending.** The full `npm test` run `20261228T231923Z-13688-939f [review136c]`, on 1e77384e, was RUNNING at 2 of 871 suites when this was last read. Its final `gate:status` line goes here. The PASS below depends on it: `brains-launcher-service` may fail one test in this container, which runs as root, and any other failure has to be looked at first.
+**Gate: pending.** The full `npm test` run `20261228T231923Z-13688-939f [review136c]`, on 1e77384e, was RUNNING at 2 of 871 suites when this was last read. Its final `gate:status` line goes here. The verdict below depends on it: `brains-launcher-service` may fail one test in this container, which runs as root, and any other failure has to be looked at first.
 
 Run by the reviewer:
 
@@ -171,4 +171,4 @@ None.
 None new. Those of rounds 1 and 2 that were left stand as written.
 
 ## Verdict
-**PASS, once the gate above has finished clean.** Until its line is recorded here, the story isn't Done.
+**No verdict yet.** The reviewer found nothing that blocks. The verdict is written here once the gate above has finished clean; until then the story isn't Done.
