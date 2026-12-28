@@ -23,14 +23,15 @@ what I can put in it.
 
 ## Acceptance criteria
 
-- [ ] **AC-1 The page.** It says that a new brain can be read only by its owner and the admins they add, and that the owner
-      can open it from inside. The old warning is gone.
+- [ ] **AC-1 The page.** It says that a new brain can be read only by its owner and the admins they add, that the people who
+      run the server can still read it, and that the owner can open it from inside. The old warning is gone.
 - [ ] **AC-2 The runbook.** Its opening says the same, and that a brain set to public is open to anyone with its address.
       What it says about brains being isolated from each other, and about whoever has root on the host, stays.
 - [ ] **AC-3 The steps still work.** Where the runbook has someone open the database's browser page, or try a brain from
       outside, it says to sign in first, or to expect a refusal.
 - [ ] **AC-4 No page disagrees.** No other current document or page in the repo still says that anyone can read a new
-      hosted brain. Finished stories, records and audits stay as written.
+      hosted brain. `docs/CONFIGURATION.md` says that the relay path and the database paths ask too on a brain the launcher
+      makes, and what to assume on any other install. Finished stories, records and audits stay as written.
 
 ## Concepts touched
 

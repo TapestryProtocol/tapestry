@@ -734,7 +734,7 @@ test('no current document or page has the old sentence', () => {
     try { text = fs.readFileSync(full, 'utf8'); } catch { continue; }
     if (/can be read by anyone|put nothing private/i.test(text)) hits.push(rel);
   }
-  assert.deepEqual(hits, [], `old warning still present in: ${hits.join(', ')}`);
+  assert(hits.length === 0, `old warning still present in: ${hits.join(', ')}`);
 });
 
 async function run() {

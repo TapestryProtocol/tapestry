@@ -13,6 +13,7 @@
 | AC-2 | the runbook's opening has the new sentences, and keeps what it says about isolation and root | `test/brains-launcher-repo.test.js` | unit |
 | AC-3 | the runbook's steps for the database page and for a try from outside say to sign in, or to expect a refusal | `test/brains-launcher-repo.test.js` | unit |
 | AC-4 | no current document or page has the old sentence | `test/brains-launcher-repo.test.js` | unit |
+| AC-4 | the docs say where it is, who sees it and who can change it | `test/read-access-switch.test.js` | unit |
 
 ## Edge cases
 
@@ -25,7 +26,8 @@
 ## How to run
 
 ```
-node test/brains-launcher-repo.test.js
+node -e "require('./test/brains-launcher-repo.test.js').run().then((r) => process.exit(r.fail ? 1 : 0))"
+node -e "require('./test/read-access-switch.test.js').run().then((r) => process.exit(r.fail ? 1 : 0))"
 npm --prefix deploy/launcher test
 ```
 
