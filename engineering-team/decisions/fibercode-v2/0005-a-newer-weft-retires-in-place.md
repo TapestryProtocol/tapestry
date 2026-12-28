@@ -31,3 +31,9 @@ The owner chose: the update is a newer version of the same weft; old data and li
 ## Out of scope
 
 Moving values from a retired field to the one that replaces it, hiding retired nodes from lists and other choosers, updating a hosted weft from the Set up page and making a weft's newer version.
+
+## Amendment 1 (2026-12-28): the version only where it is known
+
+An `r` line doesn't say in which version it came. An update from version 1 straight to 4 marked what version 2 had retired as "4". So a node now names the version only when the one before it is known to have had the node still: the version loaded until then, or version 1, which had nothing to retire. Otherwise `retired` holds the weft's name alone, and the pages read "dogs retired this concept". A mark already in a graph is left as it is, the wrong ones too, since nothing there says which they are.
+
+An older version of a loaded weft was refused as "another" file of its version, also when it was the very file loaded before. It is now refused as an older version. The code stays `already-loaded`.
