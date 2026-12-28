@@ -70,6 +70,6 @@ For the Architect: a concept can draw up to 400 elements, so an element can stan
 **Owed to the product team.** The design guide says the preview panel holds no tabs and no second filled control. The two tabs already have a row for that (`2026-12-26-graphical-view-panel-shows-json`). This story adds a third tab, and the confirmation's filled button beside "Open".
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/concept-graphical-view/0002-an-elements-atoms-stand-left-of-the-sets.md` (Accepted)
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
