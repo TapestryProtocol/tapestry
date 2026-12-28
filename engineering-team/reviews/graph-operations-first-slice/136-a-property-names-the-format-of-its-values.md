@@ -3,7 +3,7 @@
 **Reviewer:** Claude (acting as Reviewer)
 **Date:** 2026-12-28
 **Diff:** `git diff origin/staging...HEAD` (commit a2b8e5c5a)
-**Round:** 1 (round 2 is at the end)
+**Round:** 1 (rounds 2 and 3 follow)
 
 ## Quality gates
 
@@ -85,7 +85,7 @@ Run by the reviewer meanwhile, in a separate copy of a2b8e5c5a:
 
 ## Quality gates
 
-**Gate: pending.** The full `npm test` run `20261228T224840Z-28816-8537 [review136b]`, on f9ca81c9, was RUNNING at 15 of 871 suites when this was written. Its final `gate:status` line goes here. The verdict doesn't wait for it: both blocking findings stand whatever it says, and a pass by `enumerate-format` in that run wouldn't settle blocking 2.
+**Gate: not finished.** The full `npm test` run `20261228T224840Z-28816-8537 [review136b]`, on f9ca81c9, was at 15 of 871 suites when this was written. It was stopped, unfinished, when the code changed for round 3. The verdict didn't wait for it: both blocking findings stand whatever it says, and a pass by `enumerate-format` in that run wouldn't settle blocking 2.
 
 Run by the reviewer:
 
@@ -126,3 +126,49 @@ Run by the reviewer:
 
 ## Verdict
 **CHANGES_REQUESTED**
+
+---
+
+# Round 3
+
+**Date:** 2026-12-28
+**Diff:** `git diff origin/staging...HEAD` (commit 1e77384e4, which fixes round 2's findings)
+
+## Quality gates
+
+**Gate: pending.** The full `npm test` run `20261228T231923Z-13688-939f [review136c]`, on 1e77384e, was RUNNING at 2 of 871 suites when this was last read. Its final `gate:status` line goes here. The PASS below depends on it: `brains-launcher-service` may fail one test in this container, which runs as root, and any other failure has to be looked at first.
+
+Run by the reviewer:
+
+- [x] FV65: passed. With `formats.js` as it was in round 2, it fails.
+- [x] EF7: passed in 6 runs of 6. It failed in 3 of 5 in round 2.
+- [x] `tapestry-explorer-edit-word`: 34 passed, 0 failed. `tapestry-explorer-new-element`: 18 passed, 0 failed.
+- [x] The changed read of the end check, on a real Neo4j 5.26 holding a firmware v2 graph with the dogs weft: it finds each property's concept, and a rename of a held value is refused `value-in-use`. Its time at staging's size was not measured again.
+- [ ] `npm run test:playwright`: not run. No browser was used.
+
+## Round 2's findings
+- [x] **1, holders in a concept that came from a file: fixed.** `FORMATTED` now takes the top of the tree as `_tops.js` defines it. A concept made here without its primary property still has no top, as everywhere else.
+- [x] **2, EF7 failing at random: fixed.** The test accepts `breed`, `kin` and `tag`, which are the three with a format, and its comment and the test plan say so.
+- [x] **The note on `ListChooser`: fixed.** It reads a name only when the object has one of its own. By reading.
+
+## Other shapes staging allows
+Run on firmware v2 with the dogs weft, in probes outside the repository:
+
+- [x] **A file's concept holds the values:** a field added here, a list inside a section added here, and a field of the file's own. A wrong value is refused, a rename is refused naming the holder, and one batch renames and corrects.
+- [x] **A file's concept is the source,** with `unique` said by its text file or set here with `set-schema`. Taking `unique` out is refused `format-in-use`.
+- [x] **Reads:** `describe-concept` gives the format, and `list-elements` with `valuesFor` gives each value, for a file's concept on either side.
+- [x] **Deleting or renaming the source's element as a concept** is refused while a thing in a file's concept holds its value.
+- [x] **A newer version of the weft** keeps the format, and the file exports unchanged. With the source concept retired, or the holders' concept retired, a rename of a held value is still refused, and `unenumerate` still works.
+- [x] **A file's field with no schema** can't take a format: `not-in-schema`.
+- [x] `lockSources`, `holdersOf`, `formatProblem`, `enumerate` and `unenumerate` find fields through `enumeratedFieldsOf` or the property writes' own `load`, both of which start at `_tops.js`'s top. No other read in this story's code looks for a primary property. By reading.
+
+## Findings
+
+### Blocking
+None.
+
+### Non-blocking
+None new. Those of rounds 1 and 2 that were left stand as written.
+
+## Verdict
+**PASS, once the gate above has finished clean.** Until its line is recorded here, the story isn't Done.
