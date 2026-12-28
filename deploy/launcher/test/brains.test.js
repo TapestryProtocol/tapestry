@@ -668,7 +668,7 @@ const { createComposeBackend } = require('../backends/compose');
 const { parseEnv } = require('../lib/render');
 const BRAIN_TEMPLATE = fs.readFileSync(path.join(__dirname, '../../templates/brain.compose.yml'), 'utf8');
 
-function setupWithCompose({ config = {}, failing = {}, log = () => {}, readPublishOverride, readAccessBody = () => { throw new Error('the brain is down'); } } = {}) {
+function setupWithCompose({ config = {}, failing = {}, log = () => {}, readPublishOverride, readAccessBody = () => { throw new Error('the brain is down'); }, freeDiskGb = async () => 100 } = {}) {
   const brainsDir = tempDir();
   const regFile = path.join(tempDir(), 'registry.json');
   const registry = createRegistry({ file: regFile });
@@ -678,6 +678,7 @@ function setupWithCompose({ config = {}, failing = {}, log = () => {}, readPubli
     const line = [file, ...argv].join(' ');
     calls.push(line);
     if (line.includes('/api/read-access')) return { stdout: JSON.stringify(readAccessBody()), stderr: '' };
+    if (failing.purge && line.endsWith(' down -v')) throw new Error('stopped after the volumes went');
     if (failing.curl && line.includes('/api/ready')) throw new Error('not ready');
     if (line.startsWith('docker inspect')) return { stdout: 'cid-1\n', stderr: '' };
     if (line.startsWith('docker image inspect')) return { stdout: `${BUILD1}\n`, stderr: '' };
@@ -700,7 +701,7 @@ function setupWithCompose({ config = {}, failing = {}, log = () => {}, readPubli
       baseDomain: 'tapestry.test', imageTag: 'dogfood', graceDays: 7, maxBrainsPerOwner: 10, maxBrainsTotal: 10, minFreeDiskGb: 1,
       allowlist: [{ pubkey: A, label: 'Ana' }, { pubkey: B, label: 'Bo' }], ...config,
     }),
-    freeDiskGb: async () => 100,
+    freeDiskGb,
     now: () => now,
     log,
   });
@@ -1434,4 +1435,60 @@ test('a retry builds from the choices as they are after the question', async () 
   assert.deepEqual(ctx.calls, ['readReadAccess one', 'purge one', 'create one']);
   assert.deepEqual(createdChoices(ctx), { ...CHOICES, readAccess: 'private', publishLocalOnly: 'false' });
   assert.equal(ctx.registry.find('one').startedReadAccess, 'private');
+});
+
+test('a sweep that deletes the data and then fails leaves a private record, and a restore that still gets in starts private', async () => {
+  // The restore passes its check on the grace period, then waits for the disk check while the sweep runs.
+  let diskAnswer = Promise.resolve(100);
+  const failing = { purge: true };
+  const ctx = setupWithCompose({ failing, freeDiskGb: () => diskAnswer });
+  await launched(ctx, A, 'one');
+  ctx.registry.patch('one', { choices: { ...CHOICES, readAccess: 'public', leftPublicByUpgrade: '2026-12-27' } });
+  await ctx.brains.roll('dogfood');
+  assert.equal(envOf(ctx.brainsDir, 'one').BRAINSTORM_READ_ACCESS, 'public');
+  await ctx.brains.destroy(A, 'one');
+  await ctx.idle();
+
+  let release;
+  diskAnswer = new Promise((resolve) => { release = resolve; });
+  const restoring = ctx.brains.restore(A, 'one');
+  ctx.advance(8 * DAY);
+  assert.deepEqual(await ctx.brains.reap(), []);
+  await ctx.idle();
+  assert.ok(ctx.calls.some((line) => line.endsWith(' down -v')), 'the sweep reached the deletion');
+  assert.equal(ctx.registry.find('one').status, 'stopped');
+  assert.equal(ctx.registry.find('one').choices.readAccess, 'private', 'record after the sweep');
+
+  release(100);
+  await restoring;
+  await ctx.idle();
+  assertStartedPrivate(ctx, 'one');
+  const afterTheSweep = ctx.brains.detail(A, 'one').logTail.split('stopped after the volumes went')[1];
+  assert.ok(afterTheSweep);
+  assert.doesNotMatch(afterTheSweep, /replaced BRAINSTORM_READ_ACCESS/, 'the change is not a hand edit');
+});
+
+test('a destroy with no grace period leaves a private record', async () => {
+  const ctx = setup({ readAccessAnswer: () => ({ ok: true, mode: 'public', source: 'owner' }) });
+  ctx.registry.add({
+    slug: 'one', ownerPubkey: A, status: 'failed', imageTag: 'dogfood',
+    createdAt: 't', destroyedAt: null, reapAfter: null, lastError: 'e', everRunning: false,
+    choices: { ...CHOICES, readAccess: 'public', leftPublicByUpgrade: '2026-12-27' },
+  });
+  await ctx.brains.destroy(A, 'one');
+  await ctx.idle();
+  assert.deepEqual(ctx.calls, ['readReadAccess one', 'purge one']);
+  const rec = ctx.registry.list().find((r) => r.slug === 'one');
+  assert.equal(rec.status, 'destroyed');
+  assert.deepEqual(rec.choices, { ...CHOICES, readAccess: 'private' });
+});
+
+test('the launcher deletes a brain\'s data in one function only, which sets the record to private first', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../lib/brains.js'), 'utf8');
+  const start = source.indexOf('async function purgeAsPrivate(');
+  assert.ok(start > -1, 'purgeAsPrivate is missing');
+  const body = source.slice(start, source.indexOf('\n  }\n', start));
+  assert.equal(source.match(/backend\s*\??\.\s*purge\b/g).length, 1, 'every deletion goes through purgeAsPrivate');
+  const recorded = body.indexOf("readAccess: 'private'");
+  assert.ok(recorded > -1 && recorded < body.indexOf('backend.purge('), 'the record is set before the deletion');
 });

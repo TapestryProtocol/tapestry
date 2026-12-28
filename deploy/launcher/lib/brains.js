@@ -114,26 +114,30 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
   }
 
   /**
-   * A brain that starts over with empty data starts private; its owner opens it again from inside. The record's read
-   * access and upgrade marks belonged to the data that goes. Its other choices stay.
+   * The only way the launcher deletes a brain's data. A brain that starts over with empty data starts private, and its
+   * owner opens it again from inside, so the record is private, with no upgrade mark, before anything is deleted. A
+   * deletion that stops halfway then leaves no record that would open an empty brain. The other choices stay.
    */
-  function recordStartsOver(slug) {
-    const { choices } = registry.find(slug);
-    registry.patch(slug, {
-      choices: { ...choices, readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: null },
-    });
+  async function purgeAsPrivate(slug) {
+    const r = registry.find(slug);
+    if (r?.choices) {
+      registry.patch(slug, {
+        choices: { ...r.choices, readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: null },
+        writtenChoices: r.writtenChoices ?? r.choices,
+      });
+    }
+    await backend.purge(slug);
   }
 
-  /** The only path to `backend.create`, so the only place where a create can follow a purge. */
+  /** The only path to `backend.create`. The question comes before the purge, which has the last word on read access. */
   async function runCreate(slug, ownerPubkey, imageTag, setPhase, { purgeFirst = false, askBeforePurge = false } = {}) {
     try {
       const { choices: initialChoices } = registry.find(slug);
       validateChoices(initialChoices);
       if (purgeFirst) {
         if (askBeforePurge) await syncReadAccess(slug);
-        recordStartsOver(slug);
         setPhase('deleting the old data');
-        await backend.purge(slug);
+        await purgeAsPrivate(slug);
       }
       const { choices } = registry.find(slug);
       validateChoices(choices);
@@ -371,7 +375,7 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
         try {
           await syncReadAccess(slug);
           if (noGrace) {
-            await backend.purge(slug);
+            await purgeAsPrivate(slug);
             registry.transition(slug, 'destroyed', { destroyedAt: iso(now()) });
           } else {
             await backend.destroy(slug);
@@ -419,7 +423,7 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
       const reaped = [];
       const due = registry.live().filter((r) => r.status === 'stopped' && Date.parse(r.reapAfter) <= now());
       await Promise.all(due.map((r) => schedule(r.slug, 'deleting', async () => {
-        await backend.purge(r.slug);
+        await purgeAsPrivate(r.slug);
         registry.transition(r.slug, 'destroyed');
         reaped.push(r.slug);
       })));
