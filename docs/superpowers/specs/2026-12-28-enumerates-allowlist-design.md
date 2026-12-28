@@ -1,7 +1,7 @@
 # Allowed values that follow ENUMERATES: design
 
 **Date:** 2026-12-28
-**Status:** Draft, waiting for David's approval
+**Status:** Approved by David on 2026-12-28 ("Approve & write story")
 **From:** a design conversation with David, 2026-12-26 to 2026-12-28
 
 ## Intent
@@ -190,7 +190,7 @@ Repairing missing word types on both sites is separate. It only adds real concep
 - **Enforcing `x-tapestry.unique` everywhere.** It's enforced only where a property relies on it.
 - **Filtering for another person's point of view.** The lists are the owner's view, as rule 10 is today.
 
-## Calls I made, for David to check
+## Calls I made, approved with the design
 
 1. The lists live in the stored Tapestry JSON, not in each node's own JSON (approach 2).
 2. Renaming a readable value that is in use is refused, rather than carried through to the elements that hold it.
