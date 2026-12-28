@@ -18,7 +18,8 @@ shapes, the two almost-white grounds and the layout. The guides' rules for pictu
   spelled ("Core nodes").
 
 **2026-12-28 (story `concept-graphical-view` #2).** Three more strings owe an id: "Atomization", "Show atomization" and "Hide
-atomization" (`atomization`, `showAtoms` and `hideAtoms` in `GRAPHICAL_WORDS`). The owner approved them with the story.
+atomization" (`atomization`, `showAtoms` and `hideAtoms` in `GRAPHICAL_WORDS`). The owner approved them with the story. The words file's row for
+CH360, "Create its Atoms…", names the places it stands in, and should add this tab (review round 1, finding 4).
 
 **Pointer:** `engineering-team/decisions/concept-graphical-view/0001-a-concept-drawn-whole.md`;
 `engineering-team/decisions/concept-graphical-view/0002-an-elements-atoms-stand-left-of-the-sets.md` (Decision 5).

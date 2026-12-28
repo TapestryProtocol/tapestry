@@ -19,7 +19,7 @@ wants it to replace "Pictures" later.
 
 1. `stories/concept-graphical-view/1-graphical-view-tab.md`: the tab "Graphical View" on a concept's page. *(Done)*
 2. `stories/concept-graphical-view/2-an-elements-atomization.md`: show, hide and create the Atoms of the element selected
-   there. *(Approved 2026-12-28)*
+   there. *(Done)*
 
 ## Key facts / guardrails
 

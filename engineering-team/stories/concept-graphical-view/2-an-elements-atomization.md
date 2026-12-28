@@ -1,6 +1,6 @@
 # Story 2: An element's atomization on a concept's Graphical View
 
-**Status:** Approved
+**Status:** Done
 **Approved:** David, 2026-12-28: "Approve the story"
 **Created:** 2026-12-28
 **Type:** Feature
@@ -27,19 +27,19 @@ As the owner or an admin looking at a concept drawn whole, I want to show and hi
 
 ## Acceptance criteria
 
-- [ ] **AC1. The tab.** Given a concept's Graphical View, when an element is selected, then its panel has a third tab, "Atomization" *(new words, the owner's)*, after "Tapestry JSON". It holds one button, "Show atomization" *(new words)*. Nothing is drawn until that is pressed. The panel of any other node, of a line, and of an element that is no word has no such tab. The other two tabs do not change.
+- [x] **AC1. The tab.** Given a concept's Graphical View, when an element is selected, then its panel has a third tab, "Atomization" *(new words, the owner's)*, after "Tapestry JSON". It holds one button, "Show atomization" *(new words)*. Nothing is drawn until that is pressed. The panel of any other node, of a line, and of an element that is no word has no such tab. The other two tabs do not change.
 
-- [ ] **AC2. Shown.** When "Show atomization" is pressed, the element's Atoms are drawn in the concept's own picture: the same Atoms, values, empty places, notes and lines to the property tree as on the element's own Graphical View seen from this concept. Proposed ones are dashed. The rest of the concept stays drawn where it was, no two nodes overlap, and the Atoms come into view. The key under the picture names the new shapes. The button now reads "Hide atomization" *(new words)*.
+- [x] **AC2. Shown.** When "Show atomization" is pressed, the element's Atoms are drawn in the concept's own picture: the same Atoms, values, empty places, notes and lines to the property tree as on the element's own Graphical View seen from this concept. Proposed ones are dashed. The rest of the concept stays drawn where it was, no two nodes overlap, and the Atoms come into view. The key under the picture names the new shapes. The button now reads "Hide atomization" *(new words)*.
 
-- [ ] **AC3. What it says.** While shown, the tab says what the lines over the element's own picture say, word for word, such as "It has no Atoms yet. The dashed ones are proposed." An element that can't be reduced gets its line and the link to "Node reduction". While it reads the tab says so, and a failed read says so there, with "Try again", and leaves the concept drawn.
+- [x] **AC3. What it says.** While shown, the tab says what the lines over the element's own picture say, word for word, such as "It has no Atoms yet. The dashed ones are proposed." An element that can't be reduced gets its line and the link to "Node reduction". While it reads the tab says so, and a failed read says so there, with "Try again", and leaves the concept drawn.
 
-- [ ] **AC4. Hidden, and one at a time.** "Hide atomization" takes the Atoms out and leaves the concept as it was before. They stay while the reader selects other nodes, an Atom among them, or closes the panel. Showing another element's hides the first's. Another visit to the page starts with none shown.
+- [x] **AC4. Hidden, and one at a time.** "Hide atomization" takes the Atoms out and leaves the concept as it was before. They stay while the reader selects other nodes, an Atom among them, or closes the panel. Showing another element's hides the first's. Another visit to the page starts with none shown.
 
-- [ ] **AC5. Selecting an Atom.** Pressing an Atom or a value lights its lines and opens the panel as on the element's own picture, with its field and its whole value. Selecting the element again brings back the tab, with "Hide atomization".
+- [x] **AC5. Selecting an Atom.** Pressing an Atom or a value lights its lines and opens the panel as on the element's own picture, with its field and its whole value. Selecting the element again brings back the tab, with "Hide atomization".
 
-- [ ] **AC6. Creating them.** While shown, and only then, the tab offers "Create its Atoms…" to the owner or an admin, for an element that can be reduced and has no Atoms. The confirmation, the toast and the refusals are those of the element's own Graphical View. For a word of several concepts that includes "This makes the Atoms for all of its concepts, not only **{concept}**." Once made, the dashed Atoms turn solid in place, the button is gone, and the lines are read again. An element that has Atoms, or can't be reduced, gets no button.
+- [x] **AC6. Creating them.** While shown, and only then, the tab offers "Create its Atoms…" to the owner or an admin, for an element that can be reduced and has no Atoms. The confirmation, the toast and the refusals are those of the element's own Graphical View. For a word of several concepts that includes "This makes the Atoms for all of its concepts, not only **{concept}**." Once made, the dashed Atoms turn solid in place, the button is gone, and the lines are read again. An element that has Atoms, or can't be reduced, gets no button.
 
-- [ ] **AC7. Nothing else changes.** With nothing shown, the view looks and acts as before. Opening it, showing, hiding and cancelling change nothing in the graph. A word's own Graphical View, "Node reduction" and a graph's Graphical View stay as they are.
+- [x] **AC7. Nothing else changes.** With nothing shown, the view looks and acts as before. Opening it, showing, hiding and cancelling change nothing in the graph. A word's own Graphical View, "Node reduction" and a graph's Graphical View stay as they are.
 
 ## Concepts touched
 
@@ -82,7 +82,7 @@ Implementation, 2026-12-28. Judgment calls the ADR leaves open.
 
 Implementation, 2026-12-28.
 
-- **The story's tests:** the 40 approved ones pass, unchanged, and so do three added here (`concept-atomization-lib` 15, `concept-atomization` 28).
+- **The story's tests:** the 40 approved ones pass, unchanged, and so do three added here (`concept-atomization-lib` 15, `concept-atomization` 28). Two more came after the review (`concept-atomization` 30).
 - **What reads the changed files:** 98 suites, 1,797 tests, no failure. AC7's seven suites are among them, with no edit.
 - **What scans whole folders:** 92 suites, 4 failures in three of them: `failure-answers-walk`, `mcp-server-http-commit-confirmation` and `one-default-assistant-profile`. The same four fail on `dfbc64828`, before this change, so they come from this machine.
 - **Not run:** the whole gate, since this Mac's stack is a live instance (ledger row `2026-12-08-review-gate-on-live-instance`), and three server suites that read nothing changed here (`api-routes-firmware-locks-install-and-writes`, `external-cli`, `mcp-server`). CI runs them all on the pull request.
@@ -93,4 +93,4 @@ Implementation, 2026-12-28.
 ## Linked artifacts
 - ADR: `engineering-team/decisions/concept-graphical-view/0002-an-elements-atoms-stand-left-of-the-sets.md` (Accepted)
 - Test plan: `engineering-team/stories/concept-graphical-view/2-an-elements-atomization.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/concept-graphical-view/2-an-elements-atomization.md` (PASS)
