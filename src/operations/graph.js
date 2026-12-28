@@ -6,13 +6,15 @@
  * with test/helpers/graphFake.js).
  *
  *   writeTransaction(work)  runs work(tx) in one explicit Neo4j write transaction (beginTransaction / commit / rollback),
- *                           opening a fresh session per attempt. A retriable failure before COMMIT is entered, or a
- *                           retriable failure reported by the database itself at COMMIT (for example a deadlock), is
- *                           tried again with exponential backoff (so work must do nothing outside tx), for up to 30
- *                           seconds counted from the first failure. Once COMMIT is
- *                           entered, a lost connection or non-database error is never retried automatically and throws
- *                           CommitOutcomeUnknown (code `outcome-unknown`) — including when a connection drops just
- *                           before the database writes. A commit whose answer carries no new bookmark throws the same.
+ *                           opening a fresh session per attempt. A retriable failure before COMMIT is entered is tried
+ *                           again with exponential backoff (so work must do nothing outside tx), for up to 30 seconds
+ *                           counted from the first failure. Once COMMIT is entered, only an error whose code is in
+ *                           COMMIT_ROLLED_BACK_CODES counts as "not saved" (retried within the same limit when
+ *                           retriable, rethrown otherwise). Every other error at COMMIT — with a Neo. code or without
+ *                           one — is never retried automatically and throws CommitOutcomeUnknown (code
+ *                           `outcome-unknown`) with the error as its cause, including when a connection drops or the
+ *                           database shuts down around the commit. A commit whose answer carries no new bookmark throws
+ *                           the same.
  *                             tx.run(cypher, params)   → { rows, counters }  (counters: summary.counters.updates())
  *                             tx.read(cypher, params)  → rows
  *   read(cypher, params)    a read outside any write transaction → rows
@@ -90,8 +92,30 @@ const DEFAULT_RETRY = Object.freeze({
   jitterFactor: 0.2,
 });
 
-function isDatabaseFailure(err) {
-  return !!(err && typeof err.code === 'string' && err.code.startsWith('Neo.'));
+/**
+ * Neo4j status codes that prove the database rolled the transaction back when returned on COMMIT.
+ * Once `commit()` is entered, only an error whose `code` is on this list counts as "not saved";
+ * every other error at COMMIT — with or without a `Neo.` code, including
+ * `Neo.TransientError.General.DatabaseUnavailable` — throws `CommitOutcomeUnknown` immediately
+ * with no second try.
+ *
+ * Sources showing rollback on COMMIT:
+ * - `Neo.TransientError.Transaction.DeadlockDetected`: Neo4j 5 Status Codes Reference
+ *   (errors/all-errors) states the database aborted the transaction; Neo4j 5 Operations Manual
+ *   (database-internals/concurrent-data-access, Deadlocks) states the transaction is rolled back
+ *   and terminated.
+ * - `Neo.ClientError.Schema.ConstraintValidationFailed`: Neo4j 5 Status Codes Reference
+ *   (errors, ClientError -> Rollback; errors/all-errors), Neo4j 5 Operations Manual
+ *   (concurrent-data-access), and Neo4j 5 Cypher Manual (constraints) state constraints are
+ *   enforced on commit and a violation fails and rolls the transaction back.
+ */
+const COMMIT_ROLLED_BACK_CODES = Object.freeze([
+  'Neo.TransientError.Transaction.DeadlockDetected',
+  'Neo.ClientError.Schema.ConstraintValidationFailed',
+]);
+
+function isCommitRolledBack(err) {
+  return !!(err && typeof err.code === 'string' && COMMIT_ROLLED_BACK_CODES.includes(err.code));
 }
 
 function jitteredDelayMs(baseMs, jitterFactor) {
@@ -160,7 +184,7 @@ const graph = {
           try {
             await ntx.commit();
           } catch (err) {
-            if (isDatabaseFailure(err)) {
+            if (isCommitRolledBack(err)) {
               if (mayRetry(err)) {
                 shouldRetry = true;
               } else {
@@ -193,10 +217,11 @@ const graph = {
   OUTCOME_UNKNOWN_CODE,
   OUTCOME_UNKNOWN_MESSAGE,
   DEFAULT_RETRY,
+  COMMIT_ROLLED_BACK_CODES,
   CommitOutcomeUnknown,
   commitOutcomeUnknown,
   isCommitOutcomeUnknown,
-  isDatabaseFailure,
+  isCommitRolledBack,
   confirmCommit,
 };
 
