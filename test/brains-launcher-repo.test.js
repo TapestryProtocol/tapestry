@@ -346,6 +346,16 @@ test('A6: without firmware on boot, nothing looks for the marker, so other insta
   assert(res.statusCode === 200, JSON.stringify(res));
 });
 
+test('A7: on firmware v2 a blank instance is ready once Neo4j answers, since its owner installs the firmware', async () => {
+  const { createReadyHandler } = require('../src/api/firmware/ready');
+  const res = fakeRes();
+  await createReadyHandler(async () => ({ installedCount: 0, totalCount: 3 }), { onV2: () => true, onBoot: true })({}, res);
+  assert(res.statusCode === 200 && res.body.ready === true, JSON.stringify(res));
+  const down = fakeRes();
+  await createReadyHandler(async () => { throw new Error('down'); }, { onV2: () => true })({}, down);
+  assert(down.statusCode === 503 && down.body.unmet === 'neo4j', JSON.stringify(down));
+});
+
 test('A4: the route is registered and open to anyone', () => {
   const { resolveRouteAccess, ROUTE_ACCESS } = require('../src/middleware/routeAccess');
   assert(resolveRouteAccess('GET', '/api/ready') === 'public', 'must resolve to public');
@@ -429,10 +439,10 @@ test('W1b: only a push that changes what a brain runs or serves builds the image
 // brand/ holds the Tapestry logo's source files, which nothing in the app reads.
 const NOT_RUNTIME = new Set(['.claude', '.env.example', '.gitignore', '.github', 'AGENTS.md', 'BIBLE.md', 'CLAUDE.md',
   'CODEBASE_ANALYSIS.md', 'LICENSE', 'MAINTAINERS.md', 'OPEN.md', 'OPERATIONS.md', 'README.md', 'ROADMAP.md', 'SECURITY.md', 'VERIFY_TAG_CORE.md',
-  'brand', 'clients', 'concept-sharing-plan.md', 'debug-analyzer-detailed.js', 'design-philosophies', 'docker-compose.dev.yml',
-  'docker-compose.override-example.yml', 'docker-compose.yml', 'docs', 'engineering-team', 'ledger', 'playwright.config.js',
+  'brand', 'clients', 'concept-sharing-plan.md', 'debug-analyzer-detailed.js', 'design-philosophies', 'docker-compose.dev.yml', 'docker-compose.fiber.yml',
+  'docker-compose.override-example.yml', 'docker-compose.setup.yml', 'docker-compose.yml', 'docs', 'engineering-team', 'ledger', 'playwright.config.js',
   'product-team', 'protocols', 'scripts', 'shell.nix', 'systemd', 'test', 'test-analyzer.js', 'test-data',
-  'test-syncwot-structured-logging.sh', 'test-task-end-standardization.sh', 'tests', 'tsconfig.json']);
+  'test-syncwot-structured-logging.sh', 'test-task-end-standardization.sh', 'tests', 'tmp-setup-files', 'tsconfig.json']);
 
 test('W1c: every top-level path either builds the images or is listed as one the brains do not run', () => {
   const patterns = pushPaths(publishWorkflow());

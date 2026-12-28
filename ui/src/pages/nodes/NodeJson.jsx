@@ -172,7 +172,7 @@ export default function NodeJson() {
     }
     let cancelled = false;
     setLmdbLoading(true);
-    fetch(`/api/tapestry-key/${tapestryKey}`)
+    fetch(`/api/tapestry-key/${encodeURIComponent(tapestryKey)}`)
       .then(r => r.json())
       .then(d => { if (!cancelled) setLmdbData(d.success ? d.data : null); })
       .catch(() => { if (!cancelled) setLmdbData(null); })
@@ -186,7 +186,7 @@ export default function NodeJson() {
     setDeriving(true);
     setDeriveResult(null);
     try {
-      const resp = await fetch(`/api/tapestry-key/derive/${tapestryKey}`, { method: 'POST' });
+      const resp = await fetch(`/api/tapestry-key/derive/${encodeURIComponent(tapestryKey)}`, { method: 'POST' });
       const d = await resp.json();
       if (d.success) {
         setDeriveResult({ success: true });
@@ -240,7 +240,7 @@ export default function NodeJson() {
       if (isLmdbRef(raw)) {
         const key = raw.replace('lmdb:', '');
         try {
-          const resp = await fetch(`/api/tapestry-key/${key}`);
+          const resp = await fetch(`/api/tapestry-key/${encodeURIComponent(key)}`);
           const d = await resp.json();
           raw = d.success ? d.data?.data : null;
         } catch {

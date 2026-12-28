@@ -53,6 +53,11 @@ test('SE-LIB-1: explorerSearch.js is zero-require CJS and parseKeyInput accepts 
   assert(mod.parseKeyInput(`  tapestry:${uuid} `) === uuid.toLowerCase(), 'tapestry:<uuid> -> lower');
   assert(mod.parseKeyInput(`TAPESTRY: ${uuid}`) === null, 'space after colon rejected');
   assert(mod.parseKeyInput('physics') === null, 'plain word returns null');
+  for (const text of ['2026', '99004', 'nostr#200000']) assert(mod.parseKeyInput(text) === null, `${text} is text to search for on firmware v1`);
+  const v2 = (text) => mod.parseKeyInput(text, { v2: true });
+  for (const key of ['99004', 'nostr#200000', 'local#700001']) assert(v2(key) === key && v2(`tapestry:${key}`) === key, `${key} is a key on v2`);
+  for (const text of ['2026', '100004', 'nostr#', 'nostr#0']) assert(v2(text) === null, `${text} is text on v2 too`);
+  assert(v2(uuid) === uuid.toLowerCase(), 'an older key still reads on v2');
   assert(mod.MIN_CHARS === 2 && mod.PANEL_LIMIT === 8 && mod.PAGE_SIZE === 25, 'constants match design');
 });
 
@@ -74,6 +79,8 @@ test('SE-LIB-3: resultHref produces no route; resultKindParts builds K3, K4, K5,
   const k2 = '00000000-0000-4000-8000-000000000002';
   assert(mod.resultHref({ kind: 'concept', tapestryKey: k1 }) === `/explorer/concept/${k1}`, 'concept href has no route');
   assert(mod.resultHref({ kind: 'word', tapestryKey: k2, concepts: [{ tapestryKey: k1, name: 'dog' }] }) === `/explorer/node/${k2}`, 'word href is short path with no route');
+  assert(mod.resultHref({ kind: 'concept', tapestryKey: 'local#700000' }) === '/explorer/concept/local%23700000', 'a weft node\'s # is written %23');
+  assert(mod.resultHref({ kind: 'word', tapestryKey: 'local#700001' }) === '/explorer/node/local%23700001', 'and in a word\'s address');
 
   const k3 = mod.resultKindParts({ kind: 'concept', hasSuperset: true }, WORDS);
   assert(k3.map((p) => p.text).join('') === WORDS.K3.kind, 'K3');

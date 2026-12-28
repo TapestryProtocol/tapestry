@@ -8,6 +8,7 @@ import { WORDS, fill } from '@tapestry/explorerWords';
 import { useGraph } from './GraphContext';
 import { useSearchFocus } from './SearchFocusContext';
 import SearchPanel from './SearchPanel';
+import { useOnV2 } from './useSetup';
 
 /**
  * Context-row search box (B15): visible label X10, no placeholder attribute, floating panel with up to 8 results,
@@ -20,6 +21,7 @@ export default function SearchBox({ onReadStatus }) {
   const boxRef = useRef(null);
   const reqRef = useRef(0);
 
+  const v2 = useOnV2();
   const [value, setValue] = useState('');
   const [open, setOpen] = useState(false);
   const [results, setResults] = useState([]);
@@ -30,7 +32,7 @@ export default function SearchBox({ onReadStatus }) {
   const [retryTick, setRetryTick] = useState(0);
 
   const trimmed = value.trim();
-  const keyMatch = useMemo(() => parseKeyInput(value), [value]);
+  const keyMatch = useMemo(() => parseKeyInput(value, { v2 }), [value, v2]);
 
   const clearAndClose = useCallback(() => {
     reqRef.current += 1;

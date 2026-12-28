@@ -88,7 +88,7 @@ function cacheReducer(cache, action) {
 const keyOf = (s) => s.concept || s.node || null;
 
 const REL_TYPE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
-const UUID_TEXT = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/;
+const UUID_TEXT = /^(?:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}|(?:[a-z][a-z0-9-]{0,62}#)?[1-9][0-9]{0,15}(?![0-9A-Za-z-]))$/;
 
 // The page's own step joins the trail only when its key reads back as one step of its own kind: a key part holding two
 // keys joined by "." would read as two, with links and a read of a name, and a node's key such as concepts or c-{key}

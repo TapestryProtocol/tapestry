@@ -9,6 +9,7 @@ import { hasAdminAccess } from '../../utils/auth';
 import { queryRelay } from '../../api/relay';
 import { cypher } from '../../api/cypher';
 import ImportFromFile from './ImportFromFile';
+import WeftFiles, { ExportOutcome, LoadWeft, useWeftExport, useWefts } from './WeftFiles';
 import {
   TAPESTRY_KIND, HELD_TAPESTRIES_CYPHER,
   heldTapestries, recordFilters, mergeTapestryRows,
@@ -30,6 +31,8 @@ export default function TapestriesIndex() {
   const navigate = useNavigate();
   const concept = useTapestryConcept();
   const { user } = useAuth();
+  const { wefts, refresh: refreshWefts } = useWefts(user?.pubkey); // the .weft files of an instance on firmware v2
+  const exporting = useWeftExport(wefts, refreshWefts);
   const isOwner = hasAdminAccess(user); // creating a tapestry is owner-only (tapestries #3)
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -90,6 +93,14 @@ export default function TapestriesIndex() {
   const otherCount = rows.filter((r) => !r.ownConcept).length;
   const profiles = useProfiles(authors);
 
+  // On firmware v2, each tapestry made here as a .weft file, for the owner (ADR fibercode-v2/0004).
+  const madeHere = new Map(((wefts && wefts.tapestries) || []).map((t) => [t.uuid, t]));
+  const fileColumn = exporting.button && madeHere.size ? [{
+    key: 'file',
+    label: 'File',
+    render: (val, row) => (madeHere.has(row.uuid) ? exporting.button(madeHere.get(row.uuid).weft, 'Export .weft', madeHere.get(row.uuid).key) : null),
+  }] : [];
+
   const columns = [
     { key: 'title', label: 'Title' },
     {
@@ -113,6 +124,7 @@ export default function TapestriesIndex() {
       label: 'Tapestry concept',
       render: (val, row) => <span title={row.concept || undefined}>{val}</span>,
     },
+    ...fileColumn,
   ];
 
   return (
@@ -122,6 +134,7 @@ export default function TapestriesIndex() {
         <h1>🧵 View Tapestries</h1>
         {isOwner && (
           <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <LoadWeft wefts={wefts} onLoaded={refreshWefts} />
             {user?.classification === 'owner' && <ImportFromFile />}
             <button className="btn btn-primary" onClick={() => navigate('/tapestry/tapestries/new')}>
               + Create New Tapestry
@@ -152,6 +165,7 @@ export default function TapestriesIndex() {
               The graph couldn't be read, so tapestries under another author's tapestry concept aren't listed.
             </p>
           )}
+          <ExportOutcome outcome={exporting.outcome} />
           <DataTable
             columns={columns}
             data={tableRows}
@@ -160,6 +174,7 @@ export default function TapestriesIndex() {
           />
         </>
       )}
+      <WeftFiles wefts={wefts} exporting={exporting} tapestriesAbove />
     </div>
   );
 }
