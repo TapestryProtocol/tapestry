@@ -668,7 +668,7 @@ const { createComposeBackend } = require('../backends/compose');
 const { parseEnv } = require('../lib/render');
 const BRAIN_TEMPLATE = fs.readFileSync(path.join(__dirname, '../../templates/brain.compose.yml'), 'utf8');
 
-function setupWithCompose({ config = {}, failing = {}, log = () => {}, readPublishOverride } = {}) {
+function setupWithCompose({ config = {}, failing = {}, log = () => {}, readPublishOverride, readAccessBody = () => { throw new Error('the brain is down'); } } = {}) {
   const brainsDir = tempDir();
   const regFile = path.join(tempDir(), 'registry.json');
   const registry = createRegistry({ file: regFile });
@@ -677,6 +677,7 @@ function setupWithCompose({ config = {}, failing = {}, log = () => {}, readPubli
     if (!options || !options.timeout) throw new Error('missing timeout');
     const line = [file, ...argv].join(' ');
     calls.push(line);
+    if (line.includes('/api/read-access')) return { stdout: JSON.stringify(readAccessBody()), stderr: '' };
     if (failing.curl && line.includes('/api/ready')) throw new Error('not ready');
     if (line.startsWith('docker inspect')) return { stdout: 'cid-1\n', stderr: '' };
     if (line.startsWith('docker image inspect')) return { stdout: `${BUILD1}\n`, stderr: '' };
@@ -727,7 +728,7 @@ test('a launch records private and writes it to .env', async () => {
   assert.equal(env.BRAINSTORM_PUBLISH_LOCAL_ONLY, 'true');
 });
 
-test('update, restore, Start fresh and both retries write what the record holds, for each value', async () => {
+test('update, restore and a retry that keeps the data write what the record holds, and a brain that starts over writes private', async () => {
   const variants = [
     ['private', { readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27', publishLocalOnly: 'true', firmware: 'v1' }],
     ['public with date', { readAccess: 'public', leftPublicByUpgrade: '2026-12-27', closedByUpgrade: null, publishLocalOnly: 'true', firmware: 'v1' }],
@@ -738,11 +739,15 @@ test('update, restore, Start fresh and both retries write what the record holds,
     for (const p of paths) {
       const ctx = setupWithCompose();
       const slug = 'one';
+      const startsOver = p === 'retry-never-ran' || p === 'start-fresh';
+      const want = startsOver
+        ? { ...choices, readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: null }
+        : choices;
       const checkEnv = () => {
         const env = envOf(ctx.brainsDir, slug);
-        assert.equal(env.BRAINSTORM_READ_ACCESS, choices.readAccess, `${label} / ${p}`);
-        assert.equal(env.BRAINSTORM_READ_ACCESS_LEFT_PUBLIC, choices.leftPublicByUpgrade ?? '', `${label} / ${p}`);
-        assert.equal(env.BRAINSTORM_PUBLISH_LOCAL_ONLY, choices.publishLocalOnly, `${label} / ${p}`);
+        assert.equal(env.BRAINSTORM_READ_ACCESS, want.readAccess, `${label} / ${p}`);
+        assert.equal(env.BRAINSTORM_READ_ACCESS_LEFT_PUBLIC, want.leftPublicByUpgrade ?? '', `${label} / ${p}`);
+        assert.equal(env.BRAINSTORM_PUBLISH_LOCAL_ONLY, want.publishLocalOnly, `${label} / ${p}`);
       };
       if (p === 'create') {
         await ctx.brains.create(A, slug, { publishOutside: choices.publishLocalOnly === 'false' });
@@ -780,7 +785,7 @@ test('update, restore, Start fresh and both retries write what the record holds,
         }
       }
       checkEnv();
-      assert.equal(ctx.registry.find(slug).choices.closedByUpgrade, choices.closedByUpgrade, `${label} / ${p} closedByUpgrade`);
+      assert.deepEqual(ctx.registry.find(slug).choices, want, `${label} / ${p} record`);
     }
   }
 });
@@ -1301,16 +1306,82 @@ test('a brain its owner closed comes back private after a destroy and a fresh st
   assert.equal(createArg.choices.readAccess, 'private');
 });
 
-test('a stopped brain that is started fresh isn\'t asked, and uses its record', async () => {
+test('a stopped brain that is started fresh isn\'t asked, and starts private', async () => {
   const ctx = setup({ readAccessAnswer: () => ({ ok: true, mode: 'public', source: 'owner' }) });
   ctx.registry.add({
     slug: 'one', ownerPubkey: A, status: 'stopped', imageTag: 'dogfood',
     createdAt: 't', destroyedAt: 't', reapAfter: '2099-01-01T00:00:00.000Z', lastError: null, everRunning: true,
-    choices: { readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: null, publishLocalOnly: 'true', firmware: 'v1' },
+    choices: { readAccess: 'public', leftPublicByUpgrade: null, closedByUpgrade: null, publishLocalOnly: 'true', firmware: 'v1' },
   });
   await ctx.brains.startFresh(A, 'one');
   await ctx.idle();
   assert.ok(!ctx.calls.includes('readReadAccess one'), `stopped brain must not be asked: ${ctx.calls.join(', ')}`);
   const createArg = ctx.args.find(([n, a]) => n === 'create' && a.slug === 'one')[1];
   assert.equal(createArg.choices.readAccess, 'private');
+});
+
+// A brain that starts over with empty data starts private, whatever its record said.
+
+const CHOICES = { leftPublicByUpgrade: null, closedByUpgrade: null, publishLocalOnly: 'true', firmware: 'v1' };
+
+function assertStartedPrivate(ctx, slug) {
+  const rec = ctx.registry.find(slug);
+  assert.equal(rec.status, 'running');
+  assert.equal(rec.choices.readAccess, 'private', 'record');
+  assert.equal(rec.choices.leftPublicByUpgrade, null, 'left-public mark');
+  assert.equal(rec.choices.closedByUpgrade, null, 'closed mark');
+  assert.equal(rec.startedReadAccess, 'private', 'what it was started with');
+  const env = envOf(ctx.brainsDir, slug);
+  assert.equal(env.BRAINSTORM_READ_ACCESS, 'private', '.env');
+  assert.equal(env.BRAINSTORM_READ_ACCESS_LEFT_PUBLIC, '', '.env left-public mark');
+}
+
+/** Launches a brain, lets its owner open it, and has an update record that. `brain.answer` is what it says from then on. */
+async function openedAndRecorded() {
+  const brain = { answer: () => ({ success: true, mode: 'public', source: 'owner' }) };
+  const ctx = setupWithCompose({ readAccessBody: () => brain.answer() });
+  await launched(ctx, A, 'one');
+  await ctx.brains.roll('dogfood');
+  assert.equal(ctx.registry.find('one').choices.readAccess, 'public');
+  assert.equal(envOf(ctx.brainsDir, 'one').BRAINSTORM_READ_ACCESS, 'public');
+  return { ctx, brain };
+}
+
+async function destroyedAndStartedFresh(ctx) {
+  await ctx.brains.destroy(A, 'one');
+  await ctx.idle();
+  await ctx.brains.startFresh(A, 'one');
+  await ctx.idle();
+}
+
+test('a brain its owner opened and then closed starts fresh private, though it was down when it was destroyed', async () => {
+  const { ctx, brain } = await openedAndRecorded();
+  brain.answer = () => { throw new Error('the brain is down'); };
+  await destroyedAndStartedFresh(ctx);
+  assertStartedPrivate(ctx, 'one');
+});
+
+test('a brain its owner opened and then closed starts fresh private, though its last answer came from another source', async () => {
+  const { ctx, brain } = await openedAndRecorded();
+  brain.answer = () => ({ success: true, mode: 'private', source: 'unreadable' });
+  await destroyedAndStartedFresh(ctx);
+  assertStartedPrivate(ctx, 'one');
+});
+
+test('a retry of a brain that never got ready starts it private, though its record says public and it is down', async () => {
+  const ctx = setupWithCompose();
+  ctx.registry.add({
+    slug: 'one', ownerPubkey: A, status: 'failed', imageTag: 'dogfood',
+    createdAt: 't', destroyedAt: null, reapAfter: null, lastError: 'not ready', everRunning: false,
+    choices: { ...CHOICES, readAccess: 'public', leftPublicByUpgrade: '2026-12-27' },
+  });
+  await ctx.brains.create(A, 'one');
+  await ctx.idle();
+  assertStartedPrivate(ctx, 'one');
+});
+
+test('a brain its owner left open to the end still starts fresh private', async () => {
+  const { ctx } = await openedAndRecorded();
+  await destroyedAndStartedFresh(ctx);
+  assertStartedPrivate(ctx, 'one');
 });

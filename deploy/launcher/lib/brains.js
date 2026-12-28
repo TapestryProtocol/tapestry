@@ -112,12 +112,25 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
     return 'answered';
   }
 
+  /**
+   * A brain that starts over with empty data starts private; its owner opens it again from inside. The record's read
+   * access and upgrade marks belonged to the data that goes. Its other choices stay.
+   */
+  function recordStartsOver(slug) {
+    const { choices } = registry.find(slug);
+    registry.patch(slug, {
+      choices: { ...choices, readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: null },
+    });
+  }
+
+  /** The only path to `backend.create`, so the only place where a create can follow a purge. */
   async function runCreate(slug, ownerPubkey, imageTag, setPhase, { purgeFirst = false, askBeforePurge = false } = {}) {
     try {
       const { choices: initialChoices } = registry.find(slug);
       validateChoices(initialChoices);
       if (purgeFirst) {
         if (askBeforePurge) await syncReadAccess(slug);
+        recordStartsOver(slug);
         setPhase('deleting the old data');
         await backend.purge(slug);
       }
