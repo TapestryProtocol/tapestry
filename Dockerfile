@@ -25,13 +25,15 @@ COPY patches/strfry-router/ /tmp/strfry-router-patches/
 # and patches/strfry-router/ still apply cleanly (each apply-patches.sh fails
 # the build loudly if a sed pattern stops matching).
 ARG STRFRY_REF=1.1.0
+# How many files to compile at once: one per core when it isn't given. Each takes up to about 2 GB of memory.
+ARG BUILD_JOBS=
 RUN git clone --branch "$STRFRY_REF" --depth 1 https://github.com/hoytech/strfry.git /usr/local/src/strfry \
     && cd /usr/local/src/strfry \
     && git submodule update --init \
     && bash /tmp/strfry-redis-patches/apply-patches.sh /usr/local/src/strfry \
     && bash /tmp/strfry-router-patches/apply-patches.sh /usr/local/src/strfry \
     && make setup-golpe \
-    && make -j$(nproc) \
+    && make -j"${BUILD_JOBS:-$(nproc)}" \
     && cp strfry /usr/local/bin/strfry
 
 # Install Neo4j 5.26.10

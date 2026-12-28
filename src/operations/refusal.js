@@ -35,6 +35,9 @@
  * arriving (ADR firmware-from-file/0002 Amendment 2). And, for graph promote-to-concept's named-by-address, the `nodes`
  * whose text names the old address, each { tapestryKey, name, author }, copied as `node` is (ADR
  * graph-operations-first-slice/0135 Decision 5).
+ * And, for broken-end, the `brokenEnds` the write would make: a list, each { rule, says, tapestryKey, name, inGraph }:
+ * what the rule asks in words, the node's key and name, each a string or null, and whether the node is in the graph once
+ * the write is refused (ADR check-wire/0001, ADR fibercode-v2/0001).
  */
 
 const EXTRA_FIELDS = Object.freeze(['rule', 'input', 'holds', 'author', 'loadBearing']);
@@ -117,6 +120,7 @@ class Refusal extends Error {
     if (extra && Array.isArray(extra.concepts)) this.extra.concepts = extra.concepts;
     if (extra && Array.isArray(extra.problems)) this.extra.problems = extra.problems;
     if (extra && Array.isArray(extra.keywords)) this.extra.keywords = extra.keywords.filter((k) => typeof k === 'string');
+    if (extra && Array.isArray(extra.brokenEnds)) this.extra.brokenEnds = extra.brokenEnds.map((b) => ({ rule: b.rule, says: typeof b.says === 'string' ? b.says : null, tapestryKey: typeof b.tapestryKey === 'string' ? b.tapestryKey : null, name: typeof b.name === 'string' ? b.name : null, inGraph: b.inGraph === true }));
     if (extra && Array.isArray(extra.missing)) this.extra.missing = extra.missing.filter((m) => typeof m === 'string');
     if (extra && Array.isArray(extra.fields)) this.extra.fields = extra.fields.filter((f) => typeof f === 'string');
     const step = extra ? stepOf(extra.step) : null;

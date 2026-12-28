@@ -1,0 +1,37 @@
+fibercode 1
+weft json 1
+warp 620b30036b4bf970f56da0ba984ac0cae0117d2b2a2c11ea1ad7559fdf21c437
+on meaning 1
+n 800000 {"layer":"F1b","name":"json data type","plural":"json data types"}
+n 800001 {"layer":"F1b","name":"superset of json data types","sym":"S·json data type"}
+n 800002 {"layer":"F1b","name":"intension of json data type","sym":"I·json data type"}
+n 800003 {"layer":"F1b","name":"numeric types"}
+n 800004 {"layer":"F1b","name":"array"}
+n 800005 {"layer":"F1b","name":"boolean"}
+n 800006 {"layer":"F1b","name":"integer"}
+n 800007 {"layer":"F1b","name":"null"}
+n 800008 {"layer":"F1b","name":"number"}
+n 800009 {"layer":"F1b","name":"object"}
+n 800010 {"layer":"F1b","name":"regex"}
+n 800011 {"layer":"F1b","name":"string"}
+n 800012 {"layer":"F1b","name":"type"}
+t 99008 99004 800000
+t 99010 99004 800001
+t 99011 99004 800002
+t 99017 99004 800003
+t 99020 99007 800001
+t 99023 99004 800012
+t 99029 99004 800002
+t 800000 99005 800001
+t 800001 99004 800004
+t 800001 99004 800005
+t 800001 99004 800007
+t 800001 99004 800009
+t 800001 99004 800010
+t 800001 99004 800011
+t 800001 99007 800003
+t 800001 99032 800012
+t 800002 99006 800000
+t 800003 99004 800006
+t 800003 99004 800008
+t 800012 100003 99024

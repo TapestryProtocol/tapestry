@@ -11,7 +11,7 @@
 |---|---|---|---|
 | AC-1 | a launch records private and writes it to `.env` | `deploy/launcher/test/brains.test.js` | integration |
 | AC-1 | the form has no box for it, and a request that names a read access is ignored | `deploy/launcher/test/http.test.js` | integration |
-| AC-2 | update, restore, Start fresh and both retries write what the record holds, for each value | `deploy/launcher/test/brains.test.js` | integration |
+| AC-2 | update, restore and a retry that keeps the data write what the record holds, and a brain that starts over writes private | `deploy/launcher/test/brains.test.js` | integration |
 | AC-2 | a brain whose container is missing is started from files written from its record | `deploy/launcher/test/compose.test.js` | integration |
 | AC-2 | choices survive a reload, a status change and a patch of another field | `deploy/launcher/test/registry.test.js` | unit |
 | AC-2 | every variable the launcher writes for a brain is named in the template | `deploy/launcher/test/render.test.js` | unit |

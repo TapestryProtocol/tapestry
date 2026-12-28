@@ -3,9 +3,9 @@
 How to run the launcher at `tapestry.ninja`, and how to run one brain yourself without it. A brain is a Tapestry instance
 owned by one nostr key. One droplet holds several, one compose stack each.
 
-**What is in a brain can be read by anyone with its URL.** `POST /api/neo4j/query` takes any plain read with no sign-in,
-and the relay at `/relay` is open to read and to write. Put nothing private in one yet. Brains are isolated from each other, not from
-the internet, and not from whoever has root on the droplet.
+**A new brain the launcher makes can be read only by its owner and the admins they add.** The people who run the host can
+still read it. The owner can open it to everyone from inside the brain, and a brain marked public is open to anyone with its
+address. Brains are isolated from each other, not from whoever has root on the droplet.
 
 ## What was checked in the tree
 
@@ -22,7 +22,7 @@ These are the answers to the questions the design left open, read from the code 
 | Does the entrypoint size memory from the host? | Yes, from `/proc/meminfo`, unless `BRAINSTORM_NEO4J_*` is set. | The template sets all three. The entrypoint now also honours a container memory limit. |
 | Do new brains start blank? | Router presets are all off, but first boot ran an old config with live streams until the app replaced it. | First boot now starts the router idle. |
 | Does signing in bring anything in? | It did. The home page is the search page, and it downloaded a person's whole set of scores (kind 30382, 160,359 events on one instance) when the brain had none. The settings page did too. Those scores fill the search index, which brains do not run. | Both pages now check for a search index first. The button on the settings page still fetches them on request. |
-| Do new brains publish outside? | By default the UI publishes to public relays too. | The launcher sets `BRAINSTORM_PUBLISH_LOCAL_ONLY=true` unless the launch ticks "Publish to outside relays". The launcher's registry holds the brain's starting value (brains-launcher ADR 0003). A hand edit to `.env` is replaced from the record at the next update. Once an owner changes a running brain from inside it (Settings → Relays, `settings.json` on the data volume), that setting wins. |
+| Do new brains publish outside? | By default the UI publishes to public relays too. | The launcher sets `BRAINSTORM_PUBLISH_LOCAL_ONLY=true` unless the launch ticks "Publish to outside relays". The launcher's registry holds the brain's starting value (brains-launcher ADR 0003). A hand edit to `.env` is replaced from the record at the next update. Once an owner changes a running brain from inside it (Settings → Relays, `settings.json` on the data volume), that setting wins. For read access, the launcher asks a running brain before an update, before a destroy, and before a purge of a brain that never ran, so its page can lag the owner's choice by up to a day. A brain that can't be asked keeps the last answer recorded. A brain that starts over with empty data (Start fresh, or Retry on a brain that never ran) starts private; its owner opens it again from inside. The launcher sets the record to private before it deletes any brain's data, so a page can say private for a stopped brain whose deletion failed. |
 | Do added admins survive a roll? | Yes. They are in `settings.json` on the data volume, and `ADMIN_PUBKEYS` is only the fallback. | None. |
 
 ## Run one brain yourself
@@ -229,8 +229,7 @@ After a reboot nothing needs doing: brains restart on their own, and the launche
 
 - **One brain can fill the disk for all of them.** The floor is only checked before a create. The sync buttons in a brain's
   settings can pull a great deal in (the `userProfiles` preset is millions of profiles), so leave them off for now. A
-  brain's relay also takes events from anyone, with no write policy, as every Tapestry relay does today, so a stranger
-  could do the same.
+  private brain's relay turns a stranger away.
 - **Destroy loses what a brain's owner did not keep.** The volumes stay for 7 days. After that they are gone, and Neo4j
   holds things that are not nostr events, so relays cannot rebuild it. A brain's Goals page can export its own content.
 - **With the launcher down, brains can stop answering.** Caddy asks it before loading a brain's certificate, so after Caddy

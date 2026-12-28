@@ -171,7 +171,7 @@ module.exports = {
       );
     }
     const fileAddressOf = new Map(doc.nodes.map((n, i) => [n.address, parsed.nodes[i].address]));
-    const minted = F.mintKeys(doc);
+    const minted = await mintKeys(doc, inputs.dryRun === true);
 
     // 7. What is here already: root validation, ownership, firmware lock, claims, clashes, left-out link ownership,
     //    and the plan of what would change. Each node held here keeps its key.
@@ -240,6 +240,26 @@ module.exports = {
     return F.answerOf(final, p, { dryRun: false, keyOf, tapestries, takenOverConcepts, handedOver, notListed, change, landed, cacheOutOfDate: notRebuilt.length, cacheRebuilt: rebuilt, cacheNotRebuilt: notRebuilt });
   },
 };
+
+/**
+ * A key for each node of the file. On firmware v2 they are the next numbers of `local`, taken in a transaction of their
+ * own, since links are given them before the import writes: what an import then doesn't use is never given again. A dry
+ * run takes none, and shows those it would get.
+ */
+async function mintKeys(doc, dryRun) {
+  const F = require('./_file');
+  if (!require('../../../lib/installedFirmware').isV2()) return F.mintKeys(doc);
+  const L = require('../lifecycle/_local');
+  const graph = require('../../graph');
+  const n = doc.nodes.length;
+  let keys;
+  if (dryRun) {
+    const now = await L.counter((q, params) => graph.read(q, params));
+    const next = now ? now.next : require('../../../lib/tapestry-key-cypher').LOCAL_FIRST;
+    keys = doc.nodes.map((_, i) => `${L.LOCAL}#${next + i}`);
+  } else keys = n ? await graph.writeTransaction((tx) => L.reserve(tx, n)) : [];
+  return new Map(doc.nodes.map((x, i) => [x.address, keys[i]]));
+}
 
 // ── the body ──
 async function readBody(body) {

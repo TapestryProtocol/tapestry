@@ -237,7 +237,7 @@ module.exports = {
     if (held) throw refusal(KEY_IN_USE.code, held.message, { ...about, holder: K.holderOf(held) });
     const standing = K.repeatOf(own, given.name, ta);
     if (standing) throw refusal(KEY_IN_USE.code, `${standing.names.singular || standing.name} (${standing.uuid}), one of this instance's concepts, already stands where the name ${given.name} would put this one. Nothing changed. Give the element another name first (graph update-node).`, { ...about, holder: K.holderOf({ concept: standing }) });
-    const supersets = await K.supersetsOf(read, K.FIRMWARE_SLUGS);
+    const supersets = await K.supersetsOf(read, K.firmwareSlugs());
     const d = await K.freeD(read, given.name, ta);
     if (!d) throw refusal(K.NO_FREE_ADDRESS.code, `Every address the name ${given.name} gives is held, with each versioning nonce to ~${K.MAX_NONCE}. Nothing changed. Give the element another name first (graph update-node).`, about);
 

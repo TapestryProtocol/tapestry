@@ -346,6 +346,16 @@ test('A6: without firmware on boot, nothing looks for the marker, so other insta
   assert(res.statusCode === 200, JSON.stringify(res));
 });
 
+test('A7: on firmware v2 a blank instance is ready once Neo4j answers, since its owner installs the firmware', async () => {
+  const { createReadyHandler } = require('../src/api/firmware/ready');
+  const res = fakeRes();
+  await createReadyHandler(async () => ({ installedCount: 0, totalCount: 3 }), { onV2: () => true, onBoot: true })({}, res);
+  assert(res.statusCode === 200 && res.body.ready === true, JSON.stringify(res));
+  const down = fakeRes();
+  await createReadyHandler(async () => { throw new Error('down'); }, { onV2: () => true })({}, down);
+  assert(down.statusCode === 503 && down.body.unmet === 'neo4j', JSON.stringify(down));
+});
+
 test('A4: the route is registered and open to anyone', () => {
   const { resolveRouteAccess, ROUTE_ACCESS } = require('../src/middleware/routeAccess');
   assert(resolveRouteAccess('GET', '/api/ready') === 'public', 'must resolve to public');
@@ -429,10 +439,10 @@ test('W1b: only a push that changes what a brain runs or serves builds the image
 // brand/ holds the Tapestry logo's source files, which nothing in the app reads.
 const NOT_RUNTIME = new Set(['.claude', '.env.example', '.gitignore', '.github', 'AGENTS.md', 'BIBLE.md', 'CLAUDE.md',
   'CODEBASE_ANALYSIS.md', 'LICENSE', 'MAINTAINERS.md', 'OPEN.md', 'OPERATIONS.md', 'README.md', 'ROADMAP.md', 'SECURITY.md', 'VERIFY_TAG_CORE.md',
-  'brand', 'clients', 'concept-sharing-plan.md', 'debug-analyzer-detailed.js', 'design-philosophies', 'docker-compose.dev.yml',
-  'docker-compose.override-example.yml', 'docker-compose.yml', 'docs', 'engineering-team', 'ledger', 'playwright.config.js',
+  'brand', 'clients', 'concept-sharing-plan.md', 'debug-analyzer-detailed.js', 'design-philosophies', 'docker-compose.dev.yml', 'docker-compose.fiber.yml',
+  'docker-compose.override-example.yml', 'docker-compose.setup.yml', 'docker-compose.yml', 'docs', 'engineering-team', 'ledger', 'playwright.config.js',
   'product-team', 'protocols', 'scripts', 'shell.nix', 'systemd', 'test', 'test-analyzer.js', 'test-data',
-  'test-syncwot-structured-logging.sh', 'test-task-end-standardization.sh', 'tests', 'tsconfig.json']);
+  'test-syncwot-structured-logging.sh', 'test-task-end-standardization.sh', 'tests', 'tmp-setup-files', 'tsconfig.json']);
 
 test('W1c: every top-level path either builds the images or is listed as one the brains do not run', () => {
   const patterns = pushPaths(publishWorkflow());
@@ -669,6 +679,62 @@ test('the runbook says what the search service can\'t do on a private brain', ()
   const runbook = fs.readFileSync(path.join(REPO, 'deploy/RUNBOOK.md'), 'utf8');
   assert(/search service/i.test(runbook) && /private brain/i.test(runbook) && /relay/i.test(runbook),
     'RUNBOOK.md must note that the optional search service cannot reach a private brain\'s relay');
+});
+
+test('the runbook says when the launcher asks', () => {
+  const runbook = fs.readFileSync(path.join(REPO, 'deploy/RUNBOOK.md'), 'utf8');
+  assert(/before an update|before a destroy|before.*purge/i.test(runbook) && /up to a day/i.test(runbook) && /last answer/i.test(runbook)
+    && /starts over with empty data[^.]*starts private/i.test(runbook),
+    'RUNBOOK.md must state when the launcher reads read access, the lag, what a brain that can\'t be asked keeps, and that a brain that starts over starts private');
+});
+
+test('the runbook\'s opening has the new sentences, and keeps what it says about isolation and root', () => {
+  const opening = fs.readFileSync(path.join(REPO, 'deploy/RUNBOOK.md'), 'utf8').split('\n## ')[0].replace(/\s+/g, ' ');
+  assert(/can be read only by its owner and the admins they add/i.test(opening), 'missing new private-by-default sentence');
+  assert(/The people who run the host can still read it\./.test(opening), 'missing who else can read it');
+  assert(/open it to everyone from inside the brain/i.test(opening), 'missing how to open a brain');
+  assert(/marked public is open to anyone with its address/i.test(opening), 'missing public-brain sentence');
+  assert(/Brains are isolated from each other/i.test(opening), 'must keep isolation sentence');
+  assert(/whoever has root on the droplet/i.test(opening), 'must keep root sentence');
+  assert(!/can be read by anyone with its URL/i.test(opening), 'must remove old warning');
+  assert(!/Put nothing private/i.test(opening), 'must remove old warning');
+});
+
+test('the runbook\'s steps for the database page and for a try from outside say to sign in, or to expect a refusal', () => {
+  const runbook = fs.readFileSync(path.join(REPO, 'deploy/RUNBOOK.md'), 'utf8');
+  const handover = runbook.slice(runbook.indexOf('### Handover 4:'), runbook.indexOf('## Day to day'));
+  assert(/open `[a-z0-9-]+\.tapestry\.ninja`, sign in,/.test(handover), 'Handover 4 must have the operator sign in on the brain');
+  const reachRow = runbook.split('\n').find((l) => l.startsWith('| Reach Neo4j |')) || '';
+  assert(/connects only from a browser signed in to that brain/.test(reachRow), 'Reach Neo4j row must say the browser has to be signed in to the brain');
+  assert(/a client with no session is refused/.test(reachRow), 'Reach Neo4j row must say to expect a refusal without a session');
+  const outsideRow = runbook.split('\n').find((l) => l.startsWith("| Whether a brain's doors are closed from outside |")) || '';
+  assert(/checks strangers first and then the owner/.test(outsideRow), 'the check from outside must say who it tries');
+});
+
+test('no current document or page has the old sentence', () => {
+  // Leaves out historical stories, decision records, audits and reviews, plus the two test files asserting absence.
+  const excludedPrefixes = [
+    'engineering-team/stories/',
+    'engineering-team/decisions/',
+    'engineering-team/audits/',
+    'engineering-team/reviews/',
+  ];
+  const excludedFiles = new Set([
+    'test/brains-launcher-repo.test.js',
+    'deploy/launcher/test/http.test.js',
+  ]);
+  const files = spawnSync('git', ['ls-files'], { cwd: REPO, encoding: 'utf8' })
+    .stdout.trim().split('\n').filter(Boolean);
+  const hits = [];
+  for (const rel of files) {
+    if (excludedFiles.has(rel)) continue;
+    if (excludedPrefixes.some((p) => rel.startsWith(p))) continue;
+    const full = path.join(REPO, rel);
+    let text;
+    try { text = fs.readFileSync(full, 'utf8'); } catch { continue; }
+    if (/can be read by anyone|put nothing private/i.test(text)) hits.push(rel);
+  }
+  assert(hits.length === 0, `old warning still present in: ${hits.join(', ')}`);
 });
 
 async function run() {

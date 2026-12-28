@@ -1,0 +1,19 @@
+fibercode 1
+weft neo4j 1
+warp 620b30036b4bf970f56da0ba984ac0cae0117d2b2a2c11ea1ad7559fdf21c437
+n 1000000 {"layer":"F1k","name":"neo4j property","plural":"neo4j properties"}
+n 1000001 {"layer":"F1k","name":"superset of neo4j properties","sym":"S·neo4j property"}
+n 1000002 {"layer":"F1k","name":"intension of neo4j property","sym":"I·neo4j property"}
+n 1000003 {"layer":"F1k","name":"neo4j only properties"}
+n 1000004 {"layer":"F1k","name":"neo4j properties that are also fields"}
+t 99008 99004 1000000
+t 99010 99004 1000001
+t 99011 99004 1000002
+t 99017 99004 1000003
+t 99017 99004 1000004
+t 99020 99007 1000001
+t 99029 99004 1000002
+t 1000000 99005 1000001
+t 1000001 99007 1000003
+t 1000001 99007 1000004
+t 1000002 99006 1000000
