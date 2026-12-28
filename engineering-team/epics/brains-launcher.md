@@ -16,3 +16,4 @@ boot, and an idle first-boot router config.
 4. `engineering-team/stories/brains-launcher/4-a-check-from-outside.md`
 5. `engineering-team/stories/brains-launcher/5-the-web-server-asks-before-its-own-doors.md`
 6. `engineering-team/stories/brains-launcher/6-the-edge-asks-before-the-root-address.md`
+7. `engineering-team/stories/brains-launcher/7-the-record-follows-the-owners-choice.md`

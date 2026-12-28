@@ -17,8 +17,9 @@ This story records what each brain is to be. The value takes effect when the bra
 
 ## User-facing description
 
-As a member of the team, I want my brain's choices to last through every update, restore and fresh start, so that a brain
-I left private never comes back public, nor the other way round.
+As a member of the team, I want my brain's choices to last through every update and restore, so that a brain I left private
+never comes back public, nor the other way round. When it starts over with empty data, its publish setting lasts and its
+read access goes back to private (story 7).
 
 As the launcher's operator, I want to see which brains the upgrade closed and which it left open, so that I
 know the state of each.
@@ -30,6 +31,7 @@ know the state of each.
 - [ ] **AC-2 Every path keeps the choices.** Update, restore, Start fresh, and a retry of a brain that has or hasn't run:
       each writes the read access, the upgrade marks and the publish setting that the record holds, for a private brain and
       for a public one. So does the launcher when it starts a brain whose container is gone.
+      Story 7 changes this for a path that deletes the data first: that brain's record is set to private before the write.
 - [ ] **AC-3 A forgotten choice stops the write.** When the read access is missing or isn't one of the two values, the
       publish setting isn't text on one line, a record holds both upgrade dates, or an upgrade date contradicts
       `readAccess`, no file is written and no container is touched (including before deleting data in Start fresh or

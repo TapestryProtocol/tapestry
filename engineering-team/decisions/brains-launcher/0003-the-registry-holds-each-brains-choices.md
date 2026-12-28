@@ -134,6 +134,10 @@ The launcher writes nothing, and each brain keeps its choice in its own `setting
    app's own port. Only an answer that comes from the owner's saved choice will change the record: its mode is written,
    and both upgrade marks are cleared. Any other answer leaves the record alone, and so does a brain that can't answer.
    Where the record and the answer differ, the update's output names the brain.
+   *Added with story 7, and it takes the place of what this record says elsewhere about read access after a purge:* a
+   brain that starts over with empty data (Start fresh, or a Retry that deletes the data first) starts private, whatever
+   its record said, because the launcher sets the record to private before it deletes any brain's data; its owner opens it
+   again from inside.
 
 8. **Tests** (in the launcher's own suites, `deploy/launcher/test/`):
    - create: a new brain is `private`, in its record and in its `.env`;
