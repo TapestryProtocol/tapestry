@@ -1,7 +1,7 @@
 # Test Plan: Story 136: a property names the format of its values
 
 **Story:** `engineering-team/stories/graph-operations-first-slice/136-a-property-names-the-format-of-its-values.md`
-**ADR:** `engineering-team/decisions/graph-operations-first-slice/0136-a-property-names-the-format-of-its-values.md`, with its Amendment 1 (proposed with this plan)
+**ADR:** `engineering-team/decisions/graph-operations-first-slice/0136-a-property-names-the-format-of-its-values.md`, with its Amendment 1 (both approved by the owner, 2026-12-28)
 **Date:** 2026-12-28
 
 ## Coverage map

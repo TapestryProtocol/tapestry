@@ -1,6 +1,6 @@
 # ADR 0136: a property's own schema names the format of its enumerated values, rule 10 reads it, and one check at the end of a graph write keeps the format dependable
 
-**Status:** Accepted (the owner, 2026-12-28, with the two story amendments). **Amendment 1 is proposed**, and replaces both story amendments, fact 8 and Decision 7
+**Status:** Accepted (the owner, 2026-12-28, with the two story amendments). **Amendment 1 accepted** (the owner, 2026-12-28); it replaces both story amendments, fact 8 and Decision 7
 **Date:** 2026-12-28
 **Story:** `engineering-team/stories/graph-operations-first-slice/136-a-property-names-the-format-of-its-values.md`
 **Design:** `docs/superpowers/specs/2026-12-28-enumerates-allowlist-design.md`, stage 1 (approved by the owner, 2026-12-28)
@@ -115,7 +115,7 @@ We chose **Option A**.
 
 The story's, as amended. Firmware's older links keep their own reading, fallback included.
 
-## Amendment 1 (proposed at Test Design, 2026-12-28)
+## Amendment 1 (accepted by the owner, 2026-12-28, at Test Design)
 
 Writing the tests showed that two facts in this ADR are wrong, and left two details to settle.
 
