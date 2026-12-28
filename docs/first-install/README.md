@@ -14,7 +14,7 @@ One button for all of it, or running it by itself on a first start, isn't built.
 
 ## Where the files come from
 
-Three environment variables, read by the server. No answer, error or log line holds an address, since one may be unlisted: a failed download names the file and the host's answer.
+Three environment variables, read by the server, and a fourth for text files that aren't beside their weft. No answer, error or log line holds an address, since one may be unlisted: a failed download names the file and the host's answer.
 
 ```
 TAPESTRY_SETUP_WARP=https://host/firmware-slim.warp
@@ -27,7 +27,8 @@ TAPESTRY_SETUP_PACKS=dogs=https://host/dogs.weft
 - A foundation of several files that leaves out one of the six wefts the app carries is installed all the same, and the server's log names what is missing: a graph may do without some.
 - meaning, nostr and app from before json, wot and neo4j were split off them also say version 1. They are refused, by the numbers that moved. So are json, wot and neo4j in a graph that holds such a draft: start over there.
 - A weft on the host is replaced by a higher version of it. One the app carries that was changed and kept its version is refused, by its sha256. The warp can't be replaced: the app is built for one warp, by its sha256 in `src/firmware/v2/fibercode.js`, and refuses another.
-- A weft that is loaded isn't loaded again, also when its hosted file is newer. To take new files, start over from an empty graph, or load the new version on the Wefts tab.
+- A weft whose header names a text file (its descriptions and schemas) needs that file beside it: `https://host/dogs.text` for `https://host/dogs.weft`. Its hash is checked before anything is loaded. For one that is elsewhere, or behind an address of its own, set `TAPESTRY_SETUP_TEXTS=stem=https://host/…`, written like the other lists.
+- A weft that is loaded isn't loaded again, also when its hosted file is newer. To take new files, start over from an empty graph, or load the new version on the Wefts tab, which updates the graph in place and keeps what you made.
 
 ## Trying it
 

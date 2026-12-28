@@ -167,6 +167,73 @@ function Choices({ conceptKey, conceptName, current, onChoose, onClose, onReadSt
   );
 }
 
+/**
+ * The chooser of a field that holds a list of a concept's elements (ADR fibercode-v2/0008): the elements chosen, in the
+ * order they are held, each with "Move up" but the first and "Remove", over the chooser's button, which adds one at the
+ * end. The order is the author's and an element may be chosen twice, as a sentence may hold a word twice; what the JSON
+ * Schema refuses of either comes back under the input. `value` is a list of tapestry:<tapestryKey>, `names` each one's
+ * name by its value. After a move or a removal focus goes to the button, since the control pressed may be gone.
+ */
+export function ListChooser({ entry, conceptName, value, names, onChange, disabled, buttonProps, onReadStatus }) {
+  const list = Array.isArray(value) ? value : [];
+  const known = names && typeof names === 'object' ? names : {};
+  const button = useRef(null);
+  const nameOfValue = (v) => known[v] || (v.startsWith('tapestry:') ? `${v.slice('tapestry:'.length, 'tapestry:'.length + 8)}…` : v);
+  const { ref: outerRef, ...rest } = buttonProps || {};
+  const setRef = (node) => {
+    button.current = node;
+    if (typeof outerRef === 'function') outerRef(node);
+    else if (outerRef) outerRef.current = node;
+  };
+  const change = (next) => {
+    onChange(next, known);
+    if (button.current) button.current.focus();
+  };
+  return (
+    <>
+      {list.length ? (
+        <ol className="explorer-chosen body-small">
+          {list.map((v, i) => {
+            const words = { name: nameOfValue(v), field: entry.label };
+            return (
+              <li key={`${i}-${v}`}>
+                <span className="explorer-chosen-name">{words.name}</span>
+                {i > 0 ? (
+                  <button type="button" className="explorer-text-control body-small" disabled={disabled} aria-label={fill(WORDS.CH501[1], words)} onClick={() => change([...list.slice(0, i - 1), v, list[i - 1], ...list.slice(i + 1)])}>
+                    {WORDS.CH501[0]}
+                  </button>
+                ) : null}
+                <button type="button" className="explorer-text-control body-small" disabled={disabled} aria-label={fill(WORDS.CH502[1], words)} onClick={() => change(list.filter((x, at) => at !== i))}>
+                  {WORDS.CH502[0]}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      ) : null}
+      <ChooserFrame
+        label={list.length ? fill(WORDS.CH500, { concept: conceptName }) : `Choose ${article(conceptName)} ${conceptName}`}
+        disabled={disabled}
+        buttonProps={{ ...rest, ref: setRef }}
+        card={(close) => (
+          <Choices
+            conceptKey={entry.enumerates.concept}
+            conceptName={conceptName}
+            current={null}
+            onClose={close}
+            onReadStatus={onReadStatus}
+            onChoose={(r) => {
+              const v = `tapestry:${r.tapestryKey}`;
+              onChange([...list, v], { ...known, [v]: nameOf(r) });
+              close();
+            }}
+          />
+        )}
+      />
+    </>
+  );
+}
+
 export default function Chooser({ entry, conceptName, value, valueName, onChange, disabled, buttonProps, onReadStatus }) {
   const current = typeof value === 'string' && value.startsWith('tapestry:') ? value.slice('tapestry:'.length) : null;
   return (

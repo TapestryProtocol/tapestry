@@ -1,11 +1,11 @@
 # Fibercode, vendored: don't edit it here
 
-Copies from `github.com/vcavallo/fibercode`, at the same paths: the wefts from commit `d3c5751fbd56259c24f073caf4899a55309421ee` (pull request 5, merged), the rest from `6484fcbe283746b58817f5fc4c78f018c8fcacdc`. Change them in fibercode, then copy them here again and record the new commit and sums here and in `../fibercode.js`. `test/operations/checkwire.test.js` fails when a sum differs.
+Copies from `github.com/vcavallo/fibercode`, at the same paths: the wefts, the reader and the weaver as of commit `88a40781cddc44aec8fa836b006e56be0a25f37b` (pull requests 4 and 5, merged), the rest from `6484fcbe283746b58817f5fc4c78f018c8fcacdc`, unchanged since. Change them in fibercode, then copy them here again and record the new commit and sums here and in `../fibercode.js`. `test/operations/checkwire.test.js` fails when a sum differs.
 
 | File | What it is | sha256 |
 |---|---|---|
-| `js/fibercode.mjs` | The strict reader | `1f427eae26e53558d34a95c410a3c10eeaf1c5d49f2aff4768f056a396ee4383` |
-| `js/weave.mjs` | The weaver: warp, strata, versions and number blocks | `e7780cb1e573e945aace616ce21267879f1d93ed9a678c80138482bfab924004` |
+| `js/fibercode.mjs` | The strict reader, retired marks and text files among what it reads | `4d920dd0f3e7fa2408a1c3bf2ff807f11e37adfcb7cda713c494d9709be82c99` |
+| `js/weave.mjs` | The weaver: warp, strata, versions, number blocks and what is retired | `05a0ed555d711347d140b6013dac42a64e027e810ebff8da44687ba32955cbff` |
 | `js/checkwire.mjs` | The check wire's evaluator | `2b565579d3fa6b825569ba4440819548b57ce5f3f10121f7ef36e0226e7e0930` |
 | `checkwire/rules.dl` | The rules R1 to R11 | `5c1b4ef097347c716db9f50d3e485a8c57244d15ef007b9c4e276298df7a351c` |
 | `warps/firmware-slim.warp` | The firmware | `620b30036b4bf970f56da0ba984ac0cae0117d2b2a2c11ea1ad7559fdf21c437` |

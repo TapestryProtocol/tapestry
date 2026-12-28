@@ -33,6 +33,7 @@
  */
 
 const { refusal } = require('../../refusal');
+const { topOf, isTop } = require('./_tops');
 
 /** The most elements one call handles (Decision 11): one transaction holds every copy. */
 const MAX_ELEMENTS = 10000;
@@ -181,7 +182,7 @@ async function conceptOf(read, key) {
      OPTIONAL MATCH (h)-[:HAS_TAG]->(ht:NostrEventTag {type: 'json'})
      OPTIONAL MATCH (h)<-[:${T.SCHEMA}]-(js:JSONSchema)
      OPTIONAL MATCH (js)-[:HAS_TAG]->(jt:NostrEventTag {type: 'json'})
-     RETURN h.uuid AS uuid, h.name AS name, ht.value AS headerJson, jt.value AS schemaJson`,
+     RETURN h.uuid AS uuid, h.name AS name, h.retired AS retired, ht.value AS headerJson, jt.value AS schemaJson`,
     { key },
   );
   if (!rows.length) return null;
@@ -196,7 +197,8 @@ async function conceptOf(read, key) {
   const fields = section && isObject(section.properties) ? { ...section.properties } : {};
   const X = require('./_schemas');
   const own = X.ownKeys(top, X.isWordHeader(rows[0].uuid));
-  return { key, uuid: rows[0].uuid || null, name: rows[0].name || null, oKey, fields, wrapped: !!oKey && own.length === 1 && own[0] === oKey };
+  const retired = typeof rows[0].retired === 'string' ? rows[0].retired : null; // the weft and version that retired it
+  return { key, uuid: rows[0].uuid || null, name: rows[0].name || null, ...(retired ? { retired } : {}), oKey, fields, wrapped: !!oKey && own.length === 1 && own[0] === oKey };
 }
 
 /**
@@ -210,7 +212,7 @@ async function propertyNodeOf(read, concept, field) {
   if (!concept.wrapped && !concept.oKey) return null;
   const T = types();
   const toSection = concept.wrapped
-    ? `MATCH (h)<-[:${T.PRIMARY}]-(section:Property)`
+    ? `MATCH ${topOf(T, 'h', 'section')} WHERE ${isTop(T, 'h', 'section')}`
     : `MATCH (h)<-[:${T.PRIMARY}]-(:Property)<-[:${T.MEMBER}]-(section:Property {name: $oKey})`;
   const rows = await read(
     `MATCH (h:TapestryNode {tapestryKey: $key})
@@ -247,8 +249,9 @@ async function marksOf(read, { concept = null } = {}) {
   const rows = await read(
     `MATCH (s:TapestryNode {uuid: $set})-[:${T.TERM}]->(p:Property)
      WHERE s:Set
-     MATCH (p)-[:${T.MEMBER}]->(parent:Property)-[:${T.MEMBER}*0..1]->(pp:Property)-[:${T.PRIMARY}]->(h)
-     WHERE (h:ConceptHeader OR h:ListHeader) AND ($concept IS NULL OR h.tapestryKey = $concept)
+     MATCH (p)-[:${T.MEMBER}]->(parent:Property|JSONSchema)-[:${T.MEMBER}*0..1]->(pp)
+     MATCH ${topOf(T)}
+     WHERE ${isTop(T)} AND (h:ConceptHeader OR h:ListHeader) AND ($concept IS NULL OR h.tapestryKey = $concept)
      RETURN DISTINCT p.tapestryKey AS node, p.name AS field, parent.tapestryKey AS parentKey, parent.name AS parentName, pp.tapestryKey AS ppKey, h.tapestryKey AS concept`,
     { set, concept: typeof concept === 'string' && concept ? concept : null },
   );

@@ -57,6 +57,16 @@ docker exec tapestry-fiber tapestry lifecycle export-local
 docker exec tapestry-fiber tapestry lifecycle export-tapestry --tapestry 'local#700017'
 ```
 
+A newer version of a loaded weft updates it in place: load it the same way, and look at its preview first. What you made, renamed or deleted stays as you left it, and a name or description you didn't touch takes the new version's (ADR 0006). A node the version retires stays too, marked, with everything that uses it (ADR 0005). Where its text file says one field takes a retired field's place, the values you gave the old one move to the new one, once; the preview lists each of them first (ADR 0011).
+
+A weft can name a text file, which holds its descriptions and schemas. Load the two together: choose both files on the Wefts tab, or
+
+```
+cat dogs.weft dogs.text | docker exec -i tapestry-fiber tapestry lifecycle load-weft --dryRun
+```
+
+Each description goes onto its node. Each field's schema, and what each concept requires, become the concept's fields and its JSON schema: a new thing must fit it, and what was there before stays and is listed where it doesn't (ADR 0007). A thing's own values go under `fields`, such as `{"fields":{"age":4,"breed":{"node":500009}}}`, and are stored on it, a `node` as its `tapestry:` link (ADR 0009). The descriptions of links are kept with the weft, and nothing reads them yet. An export gives the text file back as it was loaded.
+
 A file holds at most 5,000 nodes and 16 MiB. Links to a node of `local` are in `local`'s file, not in the other weft's.
 
 A tapestry's file offered back to the graph that made it is refused as already present, since its nodes are here in `local`. A version of it changed elsewhere is refused too: it would make a second copy.
@@ -65,7 +75,9 @@ Two tapestries that hold the same concept each have it in their file. Loaded tog
 
 What `local.weft` and a tapestry's file can't hold:
 
-- A field other than a name, plural, slug or a link type's alias, so no description, JSON schema or other JSON. Fibercode has no place for them.
+- A concept's description and JSON schema, a field's, and other JSON such as a tapestry's list. The fields and the description of each thing are in the text file that comes with it: keep the two together, and load them together (ADR 0010).
+- A value a text file can't say: a number that isn't whole, or a link to a node a graph with the file might not have. The export names each one.
+- What you said of another weft's things. It stays in this graph.
 - Links to a weft that shares its block with another beneath it. Dogs numbers its nodes in meaning's block, so no file can sit on both. The export leaves those links out and says how many, and leaves out a node whose only concept is in such a weft.
 - Once a version is exported, a node or link of it deleted here makes the next export refuse, since a weft's versions only grow.
 
@@ -160,9 +172,9 @@ node test/fiber/explorer-wefts.ui.e2e.js
 - The trust pipeline's shell scripts and APOC files (follows, mutes, reports, score cards) still give the people and cards they make random UUIDs. They don't run on this stand-up, and must not run on any v2 graph until they give numbered keys (`person#1`, `card#1`) as the app's own writes do.
 - The Findings page's words stand in `src/lib/explorerWords.js` as `FINDINGS`; the design words file has no row for them yet.
 - A loaded weft can't be unloaded.
-- The warp's and the wefts' concepts have a header, a superset and a JSON schema, and not the five other core nodes the app gives a concept. Their Properties tab is empty. Concepts made in the app have all eight. The app refuses to add a property to one, since it has no primary property.
+- The warp's and the wefts' concepts have a header, a superset and a JSON schema, and not the five other core nodes the app gives a concept. Concepts made in the app have all eight. A field whose file gives it no schema is listed, and limits nothing.
 - The addresses, labels and JSON bodies of firmware's nodes are made by `src/firmware/v2/target.js`; the files hold none.
-- `ENUMERATES` links in the files say which concept, not which field, so they don't limit a field's values.
+- A list whose values come from a concept is filled in the Explorer's forms by choosing elements one after another; they keep the order they were chosen in, and can be moved up or removed.
 - `graph adopt` draws `SOURCED_FROM` links, a type v2 doesn't declare. Declare it as a relationship type first.
 - `FOLLOWS`, `MUTES` and `REPORTS` links aren't judged, though the weft declares them: there can be millions.
 

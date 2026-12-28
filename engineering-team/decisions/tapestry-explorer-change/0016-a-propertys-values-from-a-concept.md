@@ -257,7 +257,7 @@ Story 16 lets a list of text take a source. `inputOf` gives such a field story 4
 - the new-element form draws no input for it, as for any list;
 - story 20's `editRows` shows it read-only, as it shows any list value.
 
-A text property with a source keeps its chooser in both. A chooser that picks several is a later design.
+A text property with a source keeps its chooser in both. A chooser that picks several is a later design. *(Since designed: ADR fibercode-v2/0008 gives such a list a chooser of several in every element form, so the two points above no longer hold for a list of text.)*
 
 ### Decision 12: looks and reach (criterion 6)
 

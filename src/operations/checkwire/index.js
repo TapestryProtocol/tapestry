@@ -6,8 +6,8 @@
  *
  *   begin(read, { as })            the state before the write: a watch, or null when CHECK_WIRE is off or a name the rules
  *                                  use has no node (logged: the write then goes unchecked). `as` stands in for the setting
- *   foresee(watch, { nodes, triples })  what those would leave, added to the watched graph: nodes [{ key, name }], triples
- *                                  [[a, b, c]] by key → { nodes, triples, brokenEnds: the new ones, existing: how many more }
+ *   foresee(watch, { nodes, triples, without })  what those would leave, added to the watched graph: nodes [{ key, name }],
+ *                                  triples [[a, b, c]] by key, and without, those taken out of it → { nodes, triples, brokenEnds: the new ones, existing: how many more }
  *   finish(watch, read, operation) judges the state after it. In enforce, throws the refusal broken-end when a finding is
  *                                  there that wasn't before; in report, logs it. → { added, existing } or null
  *   mode()                         'off' | 'report' | 'enforce': CHECK_WIRE in the environment, else in brainstorm.conf,
@@ -275,11 +275,12 @@ async function finish(watch, read, operation) {
 }
 
 /** What nodes and triples not written yet would leave (lifecycle load-weft's preview). It reads nothing. */
-async function foresee({ before }, { nodes, triples }) {
+async function foresee({ before }, { nodes, triples, without = [] }) {
+  const out = new Set(without.map((t) => JSON.stringify(t)));
   const after = snapOf({
     consts: before.consts,
     nodes: [...new Set([...before.nodes, ...nodes.map((n) => n.key)])].sort(),
-    triples: [...new Set([...before.triples, ...triples.map((t) => JSON.stringify(t))])].sort(),
+    triples: [...new Set([...before.triples.filter((t) => !out.has(t)), ...triples.map((t) => JSON.stringify(t))])].sort(),
     names: new Map([...before.names, ...nodes.map((n) => [n.key, n.name])]),
   });
   const found = await judge(after);
