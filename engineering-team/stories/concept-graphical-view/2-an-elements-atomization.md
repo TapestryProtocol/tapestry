@@ -71,5 +71,5 @@ For the Architect: a concept can draw up to 400 elements, so an element can stan
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/concept-graphical-view/0002-an-elements-atoms-stand-left-of-the-sets.md` (Accepted)
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/concept-graphical-view/2-an-elements-atomization.test-plan.md`
 - Review: (filled in after Review phase)

@@ -17,7 +17,7 @@ The arrangements were tried in a throwaway prototype on the shapes of five stagi
 
 ### Where the Atoms stand
 
-- **A: under the property tree, moved left until clear of the sets.** The rows match the properties', as on the word's own view. On *dog* nothing is in the way, so they stand exactly where Rover's own view has them. On a large concept their lines to the properties run up through ground that is always empty. Cost: a far element has a long line to its Atoms.
+- **A: under the property tree, moved left until clear of the sets.** The rows match the properties', as on the word's own view. On *dog* nothing is in the way, so they stand in the columns and with the spacing of Rover's own view, about 100 px higher, since Rover itself is not moved down. (Corrected in Test Design, 2026-12-28: this said "exactly where Rover's own view has them".) On a large concept their lines to the properties run up through ground that is always empty. Cost: a far element has a long line to its Atoms.
 - **B: under everything.** No move to the left. Tried: the lines to the properties then cross sets and names on *nostr kind* and *word*, and the Atoms are up to 7,000 px from their properties.
 - **C: beside the element.** A short line to the element, but there is no room without moving its neighbours, and up to 13 lines cross the sets to reach the properties.
 
@@ -94,7 +94,7 @@ Three new strings, in `GRAPHICAL_WORDS`: "Atomization", "Show atomization", "Hid
 - **Tests (Phase 3):**
   - `test/word-atoms-lib.test.js`, `test/word-atoms.test.js`, `test/tapestry-explorer-node-reduction.test.js` and the suites of a graph's view pass with no edit. That is AC7's evidence.
   - The layout's claims are tested on made-up concepts as large as the five above, with no staging data in the repository.
-  - `test/helpers/jsxRender.js` has no `react-dom`. The suite gives a stand-in for `createPortal` through the helper's `given`.
+  - `test/helpers/jsxRender.js` has no `react-dom`, and the gate doesn't install `ui/`'s packages. The helper gets a default stand-in for `createPortal`, as it has for `react-virtuoso`, since every suite that mounts the Explorer's routes loads this view. (Corrected in Test Design, 2026-12-28: this said the new suite would give its own.)
 
 ## Out of scope
 
