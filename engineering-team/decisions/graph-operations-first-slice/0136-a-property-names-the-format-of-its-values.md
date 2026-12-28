@@ -1,6 +1,6 @@
 # ADR 0136: a property's own schema names the format of its enumerated values, rule 10 reads it, and one check at the end of a graph write keeps the format dependable
 
-**Status:** Proposed
+**Status:** Accepted (the owner, 2026-12-28, with the two story amendments)
 **Date:** 2026-12-28
 **Story:** `engineering-team/stories/graph-operations-first-slice/136-a-property-names-the-format-of-its-values.md`
 **Design:** `docs/superpowers/specs/2026-12-28-enumerates-allowlist-design.md`, stage 1 (approved by the owner, 2026-12-28)
@@ -86,7 +86,7 @@ We chose **Option A**.
 
 9. **The Explorer.** The chooser asks `list-elements` with `valuesFor`, saves the `value` it gets, and doesn't offer an element with none. So the format is worked out in one place, on the server. The edit form finds a saved value's name the same way. A rename refused with `value-in-use` says how many words still hold the old value, and names the first few.
 
-## Story amendments (for the owner's approval with this ADR)
+## Story amendments (approved by the owner with this ADR, 2026-12-28)
 
 1. **Out of scope, "Deleting a breed that rabbits still name. That is allowed today and reported afterwards, and stays so."** This was wrong (fact 8). It becomes: "Taking a breed out of *rabbit breed* without deleting it, while rabbits still name it. That is allowed today and reported afterwards, and stays so."
 2. **AC4 gains a bullet:** "delete an element whose value is held, as `graph delete-node` already refuses when the value is a tapestryKey."

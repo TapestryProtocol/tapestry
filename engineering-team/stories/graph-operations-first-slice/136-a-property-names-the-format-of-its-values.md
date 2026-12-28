@@ -29,6 +29,7 @@ As the owner, or an admin agent working for them, I want a property to say that 
 - [ ] **AC4: It stays dependable while it is in use.** While a property uses a field as its format, a graph operation is refused, naming that property, when it would:
   - remove the field from the source, or make it optional, no longer unique, or no longer text;
   - leave an element that counts without a value there, or give two such elements the same one;
+  - delete an element whose value is held, as `graph delete-node` already refuses when the value is a tapestryKey;
   - change a value that elements of the property's concept hold, naming those elements. Renaming Holland Lop is refused while Clover holds `holland-lop`, whether it is renamed as an element or as the concept it now is.
 - [ ] **AC5: The Explorer picks values in that format.** When someone adds or edits a rabbit in the Explorer and picks Holland Lop as its breed, the form saves `holland-lop`, and shows a saved `holland-lop` as Holland Lop. For a property with no format, such as a dog's `breed`, it still saves the tapestryKey.
 
@@ -46,7 +47,7 @@ As the owner, or an admin agent working for them, I want a property to say that 
 - **Dog's older link, and Rover's breed:** stage 3.
 - **`word.wordTypes`:** stage 4. `word` stays refused as a source.
 - **Rewriting existing values** when a property's format changes. The answer reports the elements that no longer fit, as `graph enumerate` does today.
-- **Deleting a breed that rabbits still name.** That is allowed today and reported afterwards, and stays so.
+- **Taking a breed out of *rabbit breed* without deleting it, while rabbits still name it.** That is allowed today and reported afterwards, and stays so.
 - **Changes made outside the graph operations,** such as an import, the older routes or new trust scores. They are not refused; what no longer fits is reported.
 - **Setting the format on staging and david.** That is the first real use once this is deployed, with the owner's yes for each site.
 
@@ -59,6 +60,6 @@ None for the owner. For the Architect, not blocking approval:
 - Two people writing at the same moment: what keeps a rename and a new rabbit from passing each other.
 
 ## Linked artifacts
-- ADR: `engineering-team/decisions/graph-operations-first-slice/0136-a-property-names-the-format-of-its-values.md` (it proposes two amendments to this story)
+- ADR: `engineering-team/decisions/graph-operations-first-slice/0136-a-property-names-the-format-of-its-values.md` (its two amendments to this story, approved by the owner on 2026-12-28, are written in above)
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
