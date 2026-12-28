@@ -85,7 +85,7 @@ node test/operations/graph/promote-to-concept.test.js
 
 ## Amendment 3: tests for the second round's findings (2026-12-27)
 
-**Status:** Proposed; for the owner's approval at the Implementation gate. No test expects less than it did.
+**Status:** Approved (the owner, 2026-12-28: "Approve & review again"). No test expects less than it did.
 
 - **PR30** is new: an element that fits *word*, but for the `graphContext` it waits for, and would not fit after, is refused `invalid-fields`, and a dry run the same.
 - **PR28** gains an address with a letter or `_` right before it, as in Japanese text, and one with a digit before it, which is another address.

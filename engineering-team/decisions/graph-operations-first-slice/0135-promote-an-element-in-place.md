@@ -127,7 +127,7 @@ Decision 5's list of text the call can't safely change gains one case: a node of
 - **Decision 5 covers the promoted node's own `tapestryOwnSections`,** as it does any other node's.
 - **A correction:** Option A does not leave "no reader to change". Three older counts take only elements labelled `NostrEvent` or `ListItem`, so a promoted node leaves its concept's count there, as any concept header with no event does today. The graph operations and the Explorer count it. OPEN.md row `2026-12-27-old-counts-miss-header-elements` holds the fix, which is not part of this story.
 
-## Amendment 3 (2026-12-27, proposed at the Implementation gate, after the review's second round)
+## Amendment 3 (2026-12-27, after the review's second round; approved by the owner 2026-12-28, "Approve & review again")
 
 - **Decision 6, "fits before":** an element with no event has no `graphContext`, so against *word* it is only waiting for that. If all the rest fits, it counts as fitting before, and a promotion that would break it is refused `invalid-fields`.
 - **Decision 5, what counts as naming the address:** a letter or `_` right before the address no longer hides it. A digit there still makes it another address, and so does a letter, a digit, `_`, `~` or `-` and more right after it.
