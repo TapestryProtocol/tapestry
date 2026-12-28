@@ -1492,3 +1492,16 @@ test('the launcher deletes a brain\'s data in one function only, which sets the 
   const recorded = body.indexOf("readAccess: 'private'");
   assert.ok(recorded > -1 && recorded < body.indexOf('backend.purge('), 'the record is set before the deletion');
 });
+
+test('a retry of a brain that answers public still starts it private, because the question comes before the rule', async () => {
+  const ctx = setupWithCompose({ readAccessBody: () => ({ success: true, mode: 'public', source: 'owner' }) });
+  ctx.registry.add({
+    slug: 'one', ownerPubkey: A, status: 'failed', imageTag: 'dogfood',
+    createdAt: 't', destroyedAt: null, reapAfter: null, lastError: 'not ready', everRunning: false,
+    choices: { ...CHOICES, readAccess: 'private' },
+  });
+  await ctx.brains.create(A, 'one');
+  await ctx.idle();
+  assert.ok(ctx.calls.some((line) => line.includes('/api/read-access')), 'the brain was asked');
+  assertStartedPrivate(ctx, 'one');
+});
