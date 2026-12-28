@@ -106,7 +106,8 @@ test('the template passes the entrypoint its variables', () => {
   for (const v of [
     'OWNER_PUBKEY', 'ADMIN_PUBKEYS', 'NEO4J_PASSWORD', 'DOMAIN_NAME', 'NEO4J_BROWSER_URL',
     'BRAINSTORM_NEO4J_HEAP_MB', 'BRAINSTORM_NEO4J_CACHE_MB', 'BRAINSTORM_NEO4J_TX_MAX_MB',
-    'TAPESTRY_FIRMWARE_ON_BOOT', 'BRAINSTORM_PUBLISH_LOCAL_ONLY',
+    'TAPESTRY_FIRMWARE', 'TAPESTRY_FIRMWARE_ON_BOOT', 'BRAINSTORM_PUBLISH_LOCAL_ONLY',
+    'TAPESTRY_SETUP_WARP', 'TAPESTRY_SETUP_WEFTS', 'TAPESTRY_SETUP_PACKS', 'TAPESTRY_SETUP_TEXTS',
     'BRAINSTORM_READ_ACCESS', 'BRAINSTORM_READ_ACCESS_LEFT_PUBLIC',
   ]) {
     assert.match(tapestry, new RegExp(`- ${v}=\\$\\{${v}\\}`), v);
@@ -187,4 +188,47 @@ test('an upgrade date that contradicts readAccess is refused', () => {
     () => render({ choices: { ...DEFAULT_CHOICES, readAccess: 'public', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27' } }),
     /closedByUpgrade|public/i,
   );
+});
+
+// brains-launcher #10: a new brain on firmware v2.
+
+const SETUP = {
+  setupWarp: 'https://files.example/firmware-slim.warp',
+  setupWefts: 'meaning=https://files.example/meaning.weft,json=https://files.example/json.weft',
+  setupPacks: 'dogs=https://files.example/dogs.weft',
+  setupTexts: 'guide=https://files.example/guide.md',
+};
+const FIRMWARE_LINES = /^TAPESTRY_(FIRMWARE|SETUP_).*\n/gm;
+
+test('#10: a v2 record writes the firmware, no install at start, and the config\'s four addresses', () => {
+  const { envText } = render({ config: { ...config, ...SETUP }, choices: { ...DEFAULT_CHOICES, firmware: 'v2' } });
+  assert.deepEqual(envText.match(FIRMWARE_LINES).map((l) => l.trim()), [
+    'TAPESTRY_FIRMWARE=v2',
+    'TAPESTRY_FIRMWARE_ON_BOOT=false',
+    `TAPESTRY_SETUP_WARP=${SETUP.setupWarp}`,
+    `TAPESTRY_SETUP_WEFTS=${SETUP.setupWefts}`,
+    `TAPESTRY_SETUP_PACKS=${SETUP.setupPacks}`,
+    `TAPESTRY_SETUP_TEXTS=${SETUP.setupTexts}`,
+  ]);
+});
+
+test('#10: a v1 record, or one with no firmware, writes v1, the install at start, and four empty addresses', () => {
+  const { firmware, ...unmarked } = DEFAULT_CHOICES;
+  for (const choices of [DEFAULT_CHOICES, unmarked]) {
+    const { envText } = render({ config: { ...config, newBrainFirmware: 'v2', ...SETUP }, choices });
+    assert.deepEqual(envText.match(FIRMWARE_LINES).map((l) => l.trim()), [
+      'TAPESTRY_FIRMWARE=v1',
+      'TAPESTRY_FIRMWARE_ON_BOOT=true',
+      'TAPESTRY_SETUP_WARP=',
+      'TAPESTRY_SETUP_WEFTS=',
+      'TAPESTRY_SETUP_PACKS=',
+      'TAPESTRY_SETUP_TEXTS=',
+    ]);
+  }
+});
+
+test('#10: any firmware but v1 and v2 throws before a file is written', () => {
+  for (const bad of [null, '', 'V2', 'v3', 2, true, 'v2\nEXTRA=1']) {
+    assert.throws(() => render({ choices: { ...DEFAULT_CHOICES, firmware: bad } }), /firmware must be/, JSON.stringify(bad));
+  }
 });
