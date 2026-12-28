@@ -15,7 +15,7 @@
  *                 code is Dutch's
  *   rabbit        breed (text), kin (a list of text) and tag (text), each enumerated from rabbit breed with no format;
  *                 loose, short, picky and count, not enumerated. No rabbit but Pip, whose breed is Tan's tapestryKey
- *   pet           Mopsy, and Dutch Twin, whose code would be Dutch's
+ *   pet           Mopsy; Dutch Twin, whose code would be Dutch's; and Flop, in its set pet corner
  *
  *   EF0  the scene, and what today's operations do with no format: each write AC4 refuses is allowed
  *   EF1  [AC1] a format is set, with or after the link, and stands in the property, the tree and the JSON Schema
@@ -98,18 +98,22 @@ const scene = once(async () => {
     post('bs', 'set-schema', { concept: k.breed.conceptHeader, schema: breedDoc }),
     post('rs', 'set-schema', { concept: k.rabbit.conceptHeader, schema: rabbitDoc }),
     el('Holland Lop', 'HL', 1), el('Dutch', 'DU', 2), el('Tan', 'TA', 3), el('Rex', 'RX', 4), el('Angora', 'AN', 5), el('Shadow', 'SH', 6),
+    post('corner', 'create-set', { name: 'pet corner', parent: k.pet.superset }),
     post('Mopsy', 'create-element', { concept: k.pet.conceptHeader, name: 'Mopsy' }),
     post('Dutch Twin', 'create-element', { concept: k.pet.conceptHeader, name: 'Dutch Twin' }),
   ], quick);
   for (const id of ['bs', 'rs']) b.data(id);
   for (const name of ['Holland Lop', 'Dutch', 'Tan', 'Rex', 'Angora', 'Shadow', 'Mopsy', 'Dutch Twin']) k[name] = b.data(name).element.tapestryKey;
+  k.corner = b.data('corner').set.tapestryKey;
   k.f = W.childrenOf(b.state(), k.rabbit.primaryProperty);
   k.bf = W.childrenOf(b.state(), k.breed.primaryProperty);
   const c = W.run(where, [
+    post('Flop', 'create-element', { concept: k.pet.conceptHeader, set: k.corner, name: 'Flop' }),
     post('promote', 'promote-to-concept', { node: k['Holland Lop'] }),
     ...['breed', 'kin', 'tag'].map((f) => post(f, 'enumerate', { property: k.f[f], source: k.breed.conceptHeader })),
     post('Pip', 'create-element', { concept: k.rabbit.conceptHeader, name: 'Pip', fields: { breed: ref(k.Tan) } }),
   ], quick);
+  k.Flop = c.data('Flop').element.tapestryKey;
   for (const id of ['promote', 'breed', 'kin', 'tag']) c.data(id);
   k.Pip = c.data('Pip').element.tapestryKey;
   // What no operation makes: two elements by an author the owner's web of trust doesn't score, one with Dutch's code.
@@ -166,6 +170,7 @@ const valueBreaks = (k) => {
     ['repeated', 'update-node', { node: k.Rex, fields: { code: 'DU' } }, 'value-taken', ['Dutch', 'Rex']],
     ['repeated-tolerated', 'update-node', { node: k.Rex, fields: { code: 'DU' }, tolerate: true }, 'value-taken', ['Dutch', 'Rex']],
     ['added-repeated', 'add-to-concept', add(k['Dutch Twin'], { code: 'DU' }), 'value-taken', ['Dutch', 'Dutch Twin']],
+    ['set-linked', 'link-set', { set: k.corner, parent: k.breed.superset }, 'value-missing', ['Flop']],
     ['made-repeated', 'create-element', { concept: k.breed.conceptHeader, name: 'Another', fields: { code: 'DU', origin: 'x', weight: 9 } }, 'value-taken', null],
   ];
 };

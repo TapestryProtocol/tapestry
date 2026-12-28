@@ -26,6 +26,7 @@ EF0 is a guard. It checks the scene, and that every write AC4 refuses is allowed
 - [x] `tolerate` doesn't let a missing or repeated value through.
 - [x] A repeat that was there before the write doesn't stop unrelated writes, and can be mended.
 - [x] What else the property's `x-tapestry` holds is kept.
+- [x] A set linked in, whose elements have no value.
 - [x] An element renamed as an element, and one renamed as a concept.
 - [x] A rename and a new rabbit at the same moment, each way round.
 - [x] With no format, the Explorer's requests are the ones it sends today.
@@ -42,7 +43,7 @@ Others may pin the exact shape of answers that gain a field (`format`, `value`),
 
 - Node's own runner; no Neo4j, relay, network or running stack. The graph is the one a firmware install makes, changed by the real operations.
 - EF11 runs the real derive step into a temporary LMDB.
-- **Not covered here:** the time the new checks take. ADR 0136 asks for that on a real Neo4j at staging's size, before review. `link-set`, `unlink-set`, `move-element` and `remove-from-concept` go through the same check; EF14 holds `link-set`'s declaration, and no test runs the check through these four.
+- **Not covered here:** the time the new checks take. ADR 0136 asks for that on a real Neo4j at staging's size, before review. `unlink-set`, `move-element` and `remove-from-concept` go through the same check, and no test runs it through these three; `link-set` is in EF7.
 
 ## How to run
 
