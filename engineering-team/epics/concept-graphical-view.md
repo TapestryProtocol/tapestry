@@ -18,11 +18,14 @@ wants it to replace "Pictures" later.
 ## Stories
 
 1. `stories/concept-graphical-view/1-graphical-view-tab.md`: the tab "Graphical View" on a concept's page. *(Done)*
+2. `stories/concept-graphical-view/2-an-elements-atomization.md`: show, hide and create the Atoms of the element selected
+   there. *(Approved 2026-12-28)*
 
 ## Key facts / guardrails
 
 - **"Pictures" does not change** in this epic. Replacing it is a later decision of the owner's.
-- **The Explorer only reads (D3).** The tab uses reads that already exist and writes nothing.
+- **The Explorer only reads (D3).** Story 1's tab uses reads that already exist and writes nothing. Story 2 adds the one
+  change it can make: creating the Atoms of an element.
 - **The owner's words fix the layout and the node styles** (the story's Background quotes them). Where they differ from
   the design guide's rules for pictures (every node a name card, no color by kind, no diagonal line), his words win for
   this tab alone.
