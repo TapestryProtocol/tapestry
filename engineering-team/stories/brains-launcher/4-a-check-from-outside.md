@@ -1,6 +1,6 @@
 # Story 4: A check from outside says whether a brain is private
 
-**Status:** Draft
+**Status:** Done
 **Created:** 2026-12-26
 **Type:** Feature
 **Epic:** `brains-launcher`
@@ -61,4 +61,4 @@ None.
 ## Linked artifacts
 - ADR: `engineering-team/decisions/security-auth-exposure/0012-a-brain-is-private-and-every-door-asks-one-policy.md`
 - Test plan: `engineering-team/stories/brains-launcher/4-a-check-from-outside.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/brains-launcher/4-a-check-from-outside.md`
