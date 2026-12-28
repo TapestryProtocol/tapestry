@@ -7,6 +7,7 @@ const { Refusal } = require('./refusal');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const UNKNOWN_OWNER = 'someone no longer on the list';
+const READ_ACCESS_SOURCES = new Set(['unreadable', 'owner', 'environment', 'conf', 'first-start', 'default']);
 
 /**
  * The launcher's rules: who may do what, in what order, and what state a brain is in. It knows brains through
@@ -83,14 +84,63 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
 
   const buildName = (build) => (build ? build.slice(0, 9) : 'an unlabelled build');
 
-  async function runCreate(slug, ownerPubkey, imageTag, setPhase, { purgeFirst = false } = {}) {
+  async function syncReadAccess(slug, say = () => {}) {
+    let ans = null;
     try {
+      ans = await backend.readReadAccess(slug);
+    } catch {
+      ans = null;
+    }
+    const valid = ans && ans.ok === true
+      && (ans.mode === 'private' || ans.mode === 'public')
+      && READ_ACCESS_SOURCES.has(ans.source);
+    if (!valid) return 'unanswered';
+    const r = registry.find(slug);
+    if (!r || !r.choices) return 'answered';
+    if (ans.source === 'owner') {
+      const changed = r.choices.readAccess !== ans.mode
+        || r.choices.leftPublicByUpgrade !== null
+        || r.choices.closedByUpgrade !== null;
+      if (changed) {
+        const nextChoices = { ...r.choices, readAccess: ans.mode, leftPublicByUpgrade: null, closedByUpgrade: null };
+        registry.patch(slug, { choices: nextChoices, writtenChoices: r.writtenChoices ?? r.choices });
+        log(`[launcher] ${slug}: recorded owner's read access as ${ans.mode}`);
+        say(`${slug}: recorded the owner's choice, ${ans.mode} (the record said ${r.choices.readAccess})`);
+      }
+    } else if (ans.mode !== r.choices.readAccess) {
+      say(`${slug}: brain reports ${ans.mode} (${ans.source}), keeping record (${r.choices.readAccess})`);
+    }
+    return 'answered';
+  }
+
+  /**
+   * The only way the launcher deletes a brain's data. A brain that starts over with empty data starts private, and its
+   * owner opens it again from inside, so the record is private, with no upgrade mark, before anything is deleted. A
+   * deletion that stops halfway then leaves no record that would open an empty brain. The other choices stay.
+   */
+  async function purgeAsPrivate(slug) {
+    const r = registry.find(slug);
+    if (r?.choices) {
+      registry.patch(slug, {
+        choices: { ...r.choices, readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: null },
+        writtenChoices: r.writtenChoices ?? r.choices,
+      });
+    }
+    await backend.purge(slug);
+  }
+
+  /** The only path to `backend.create`. The question comes before the purge, which has the last word on read access. */
+  async function runCreate(slug, ownerPubkey, imageTag, setPhase, { purgeFirst = false, askBeforePurge = false } = {}) {
+    try {
+      const { choices: initialChoices } = registry.find(slug);
+      validateChoices(initialChoices);
+      if (purgeFirst) {
+        if (askBeforePurge) await syncReadAccess(slug);
+        setPhase('deleting the old data');
+        await purgeAsPrivate(slug);
+      }
       const { choices } = registry.find(slug);
       validateChoices(choices);
-      if (purgeFirst) {
-        setPhase('deleting the old data');
-        await backend.purge(slug);
-      }
       setPhase('starting');
       await startAndRecord(slug, imageTag, choices.readAccess, () => backend.create({ slug, ownerPubkey, imageTag, choices, onPhase: setPhase }));
       registry.transition(slug, 'running', { everRunning: true, lastError: null });
@@ -292,7 +342,7 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
             await runRestore(slug, imageTag, setPhase);
             registry.transition(slug, 'running', { lastError: null });
           } else {
-            await runCreate(slug, owner, imageTag, setPhase, { purgeFirst: true });
+            await runCreate(slug, owner, imageTag, setPhase, { purgeFirst: true, askBeforePurge: true });
           }
         });
       } else {
@@ -323,8 +373,9 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
       const noGrace = r.status === 'failed' && !r.everRunning;
       schedule(slug, 'destroying', async () => {
         try {
+          await syncReadAccess(slug);
           if (noGrace) {
-            await backend.purge(slug);
+            await purgeAsPrivate(slug);
             registry.transition(slug, 'destroyed', { destroyedAt: iso(now()) });
           } else {
             await backend.destroy(slug);
@@ -372,7 +423,7 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
       const reaped = [];
       const due = registry.live().filter((r) => r.status === 'stopped' && Date.parse(r.reapAfter) <= now());
       await Promise.all(due.map((r) => schedule(r.slug, 'deleting', async () => {
-        await backend.purge(r.slug);
+        await purgeAsPrivate(r.slug);
         registry.transition(r.slug, 'destroyed');
         reaped.push(r.slug);
       })));
@@ -398,6 +449,7 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
       }
       const rolled = [];
       const unchanged = [];
+      const unanswered = [];
       for (const { slug } of registry.live().filter((r) => r.status === 'running')) {
         const outcome = await queue.enqueue(slug, async () => {
           const r = registry.find(slug);
@@ -405,15 +457,17 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
           work.set(slug, 'updating');
           try {
             say(`updating ${slug}`);
+            if ((await syncReadAccess(slug, say)) === 'unanswered') unanswered.push(slug);
+            const cur = registry.find(slug);
             const changed = await startAndRecord(
               slug,
               imageTag,
-              r.choices.readAccess,
+              cur.choices.readAccess,
               () => backend.restore({
                 slug,
                 imageTag,
-                choices: r.choices,
-                expectedChoices: r.writtenChoices ?? r.choices,
+                choices: cur.choices,
+                expectedChoices: cur.writtenChoices ?? cur.choices,
                 onPhase: (p) => work.set(slug, p),
                 onReplaced: (vars) => say(`${slug}: replaced ${vars.join(', ')} in .env from the record`),
               }),
@@ -430,6 +484,7 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
           }
         });
         if (outcome === 'failed') {
+          if (unanswered.length) say(`read access unanswered: ${unanswered.join(', ')}`);
           sayUpgradeMarks(say);
           return { ok: false, failed: slug, rolled, unchanged, build };
         }
@@ -437,6 +492,7 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
         if (outcome === 'unchanged') unchanged.push(slug);
       }
       say(`done: ${rolled.length} restarted, ${unchanged.length} not restarted`);
+      if (unanswered.length) say(`read access unanswered: ${unanswered.join(', ')}`);
       sayUpgradeMarks(say);
       return { ok: true, rolled, unchanged, build };
     },

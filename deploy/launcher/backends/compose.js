@@ -21,6 +21,9 @@
  *   readLog(slug), readPassword(slug)                  what the owner may see
  *   readPublishLocalOnly(slug)                         the brain's BRAINSTORM_PUBLISH_LOCAL_ONLY as its .env holds it,
  *                                                      or null; read once when adopting records that predate choices
+ *   readReadAccess(slug)                               asks the running brain for its read access from inside the
+ *                                                      container; returns { ok: true, mode, source } or
+ *                                                      { ok: false, reason }, and never throws
  */
 const { execFile } = require('node:child_process');
 const fs = require('node:fs');
@@ -30,6 +33,7 @@ const { renderBrain, parseEnv } = require('../lib/render');
 
 const LOG_TAIL_LINES = 40;
 const REVISION_LABEL = 'org.opencontainers.image.revision';
+const READ_ACCESS_SOURCES = new Set(['unreadable', 'owner', 'environment', 'conf', 'first-start', 'default']);
 const QUICK = { timeout: 60 * 1000 };
 const SLOW = { maxBuffer: 8 * 1024 * 1024, timeout: 20 * 60 * 1000 };
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
@@ -227,6 +231,23 @@ function createComposeBackend({ brainsDir, caddyContainer, template, getConfig, 
 
     readPublishLocalOnly(slug) {
       return readEnv(slug).BRAINSTORM_PUBLISH_LOCAL_ONLY ?? null;
+    },
+
+    async readReadAccess(slug) {
+      try {
+        const { stdout } = await run(
+          'docker',
+          ['exec', `${project(slug)}-tapestry`, 'curl', '-sf', '--max-time', '10', 'http://127.0.0.1:7778/api/read-access'],
+          QUICK,
+        );
+        const body = JSON.parse(stdout);
+        if (!body || typeof body !== 'object' || body.success !== true) return { ok: false, reason: 'invalid answer' };
+        if (body.mode !== 'private' && body.mode !== 'public') return { ok: false, reason: 'invalid mode' };
+        if (!READ_ACCESS_SOURCES.has(body.source)) return { ok: false, reason: 'invalid source' };
+        return { ok: true, mode: body.mode, source: body.source };
+      } catch (err) {
+        return { ok: false, reason: err && err.name === 'SyntaxError' ? 'not JSON' : 'no answer' };
+      }
     },
   };
 }
