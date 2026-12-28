@@ -96,5 +96,41 @@ With each fix taken out in turn, PR27, PR28 and PR29 fail. PR27 with no locks at
 2. **`promote-to-concept.js:290`** — sections that don't parse are refused with the wrong reason; `beside.why` holds the right one.
 3. **ADR 0135** — three statements to put right. A node that starts naming the address after the last scan keeps the old one, which Neo4j has no lock for. The scan runs at least twice when any node names the address; at 0.13 to 0.25 seconds each over 103,860 nodes that is no cost to worry about. And more than three older readers skip a promoted node; `ui/src/pages/concepts/ConceptList.jsx:26` and `src/api/normalize/index.js:2102` do too.
 
-## Verdict
+## Verdict of round 2
 **CHANGES_REQUESTED**
+
+---
+
+# Round 3 (2026-12-28)
+
+**Diff:** `b30702dd0`, with `staging` merged at `772fc5d6` (reviewed at 986d4a695). The same second reviewer read it first.
+
+## Quality gates
+- [x] `npm test`: `20261227T184920Z-1228-4fe7 [story-135-round-3] started 2026-12-27T18:49:20.306Z on 772fc5d6 — PASS, exit 0, 15426 passed, 0 failed, 670 skipped, 864/864 suites`. Only the two lines that record the owner's approvals have changed since.
+- [x] Neo4j 5.26.10, on the fixed code: the *word* case of round 2 is refused `invalid-fields`; the line-break, tab and space cases are refused; four promotions against 58 edits to two nodes that named the address each answered `promoted`, with each node's last edit kept.
+
+## Round 2's findings
+- [x] **Blocking 1, *word*'s check: fixed.** The second reviewer ran each combination of fitting before and after, in a dry run and for real; each gave the outcome Decision 6 asks for.
+- [x] Non-blocking 1, 2 and 3: fixed.
+
+With each fix taken out in turn, only its own test fails, for the right reason: PR30, PR28 and PR29.
+
+## Every criterion
+- [x] AC1 to AC5 each have passing tests (the test plan's table), and Amendments 1 to 3 of the ADR and of the test plan are approved by the owner.
+
+## Findings
+
+### Blocking
+None.
+
+### Non-blocking
+1. **`promote-to-concept.js:290`** — when only the node's `tapestryOwnSections` is in the way, the reason says "its JSON". The refusal itself is right.
+2. **ADR 0135, Amendment 3** — "at least twice when one does" isn't so for a call refused at its first scan, which scans once.
+3. Round 1's non-blocking 4 and 6 stand as noted; 1 and 2 are in the ledger.
+
+### Not checked
+- How long the scan takes when many nodes keep their JSON in the LMDB.
+- The overall Graphical View in a browser. PR3 covers the read behind it, and the concept's own Graphical View was opened in round 1.
+
+## Verdict
+**PASS**
