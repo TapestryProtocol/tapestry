@@ -25,6 +25,10 @@
 | AC-5 | a brain its owner left open to the end still starts fresh private | `deploy/launcher/test/brains.test.js` | integration |
 | AC-5 | update, restore and a retry that keeps the data write what the record holds, and a brain that starts over writes private | `deploy/launcher/test/brains.test.js` | integration |
 | AC-5 | a retry builds from the choices as they are after the question | `deploy/launcher/test/brains.test.js` | integration |
+| AC-5 | a retry of a brain that answers public still starts it private, because the question comes before the rule | `deploy/launcher/test/brains.test.js` | integration |
+| AC-5 | a sweep that deletes the data and then fails leaves a private record, and a restore that still gets in starts private | `deploy/launcher/test/brains.test.js` | integration |
+| AC-5 | a destroy with no grace period leaves a private record | `deploy/launcher/test/brains.test.js` | integration |
+| AC-5 | the launcher deletes a brain's data in one function only, which sets the record to private first | `deploy/launcher/test/brains.test.js` | unit |
 | AC-6 | the runbook says when the launcher asks | `test/brains-launcher-repo.test.js` | unit |
 
 ## Edge cases

@@ -30,10 +30,11 @@ to close it again.
       can't answer or gives an answer that makes no sense. Neither case ever turns a brain public or private.
 - [ ] **AC-4 It never blocks.** No answer stops an update, a destroy or a fresh start. The update's output names each brain
       whose answer differs from its record, says so when it records the owner's choice, and names each that couldn't answer.
-- [ ] **AC-5 A brain that starts over starts private.** Whenever the launcher deletes a brain's data and then creates it
-      again (Start fresh, and a Retry of a brain that never ran), it first sets the record to private and clears both
-      upgrade marks. That holds whatever the record said and whatever the brain last answered. The brain's other choices
-      stay. Its owner opens it again from inside.
+- [ ] **AC-5 A brain that starts over starts private.** Before the launcher deletes a brain's data, for whatever
+      reason, it sets the record to private and clears both upgrade marks. So a brain created after that starts private,
+      and so does one that is restored after a deletion that stopped halfway. That holds
+      whatever the record said and whatever the brain last answered. The brain's other choices stay. Its owner opens it
+      again from inside.
 - [ ] **AC-6 The runbook says how current the record is.** It says when the launcher asks, that its page shows the last
       answer in between, that a brain that can't be asked keeps its record, and that a brain that starts over starts
       private.
@@ -46,6 +47,7 @@ None.
 
 - Changing the owner's saved choice from the launcher. The launcher only reads it.
 - Following the owner's publish switch in the same way.
+- Data removed outside the launcher is outside this story: the launcher does not look for it.
 
 ## Open questions
 

@@ -17,8 +17,9 @@ This story records what each brain is to be. The value takes effect when the bra
 
 ## User-facing description
 
-As a member of the team, I want my brain's choices to last through every update, restore and fresh start, so that a brain
-I left private never comes back public, nor the other way round.
+As a member of the team, I want my brain's choices to last through every update and restore, so that a brain I left private
+never comes back public, nor the other way round. When it starts over with empty data, its publish setting lasts and its
+read access goes back to private (story 7).
 
 As the launcher's operator, I want to see which brains the upgrade closed and which it left open, so that I
 know the state of each.
