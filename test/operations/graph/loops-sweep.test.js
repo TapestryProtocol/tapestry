@@ -274,6 +274,7 @@ const CALLS = () => {
     ...ATOMS_OF.map((n) => get(`sw47-${n}`, 'describe-atoms', { node: k[n], pov: 'everyone' })),
     get('sw48-status', 'list-node-status', { pov: 'everyone' }),
     get('sw48-validation', 'check-validation', { nodes: SW42_NAMES.map((n) => k[n]), pov: 'everyone' }),
+    get('sw50', 'check-reduction-states', { nodes: SW42_NAMES.map((n) => k[n]), pov: 'everyone' }),
     { id: 'sw27', method: 'GET', url: '/api/tapestry/rules/list-rules', caller: 'owner' },
     post('sw10', 'create-element', { concept: k.cat, name: 'Kit', set: k['Ring B'] }),
     post('sw11', 'add-to-concept', { node: k.Nemo, concept: k.cat, set: k['Ring A'] }),
@@ -288,6 +289,8 @@ const CALLS = () => {
     link('sw17', 'Side', 'Tri B'),
     post('sw18', 'unlink-set', { set: k['Tri A'], parent: k['Tri C'] }),
     post('sw10b', 'create-element', { concept: k.cat, name: 'Kat', fields: { friend: 'Coral' } }),
+    // Story graph-operations-first-slice #134: a rename walks the concept's class thread for its elements.
+    post('sw49', 'update-concept', { concept: k.cat, name: 'feline' }),
   ];
 };
 
@@ -640,6 +643,11 @@ test('SW48 [AC12, AC13; story graph-health-overview #2, ADR graph-health-overvie
   assert(same(ok('sw48-validation').entries.map((e) => e.node), SW42_NAMES.map(keyOf)), 'check-validation: one entry for each word asked, in the order asked');
 });
 
+test('SW50 [AC12, AC13; story graph-node-reduction #1, ADR graph-node-reduction/0001 Decision 1]: graph check-reduction-states answers inside its time over the six loops: one entry for each word asked, in the order asked, each with a state', () => {
+  const { entries } = ok('sw50');
+  assert(same(entries.map((e) => e.node), SW42_NAMES.map(keyOf)) && entries.every((e) => e.state !== null), show(entries.map((e) => [nameOf(e.node), e.state])));
+});
+
 test('SW5 [AC12]: graph describe-concept: cat counts seven elements and the seven sets directly under its superset; bird and fish answer the same three', () => {
   const cat = ok('sw5-cat');
   assert(cat.elements.kept === 7 && same(namesOf(cat.elements.first || []), sorted(SEVEN)), `cat: 7 elements, the seven once each; got ${show(cat.elements)}`);
@@ -709,6 +717,14 @@ test('SW26 [AC12]: create-set under Ring B, a set on a loop: created, and cat\'s
   const d = ok('sw26');
   assert(d.outcome === 'created' && same(d.set.parents, [keyOf('Ring B')]), `Litter is made under Ring B; got ${show(d)}`);
   assert(same((d.threads || []).map((t) => nameOf(t.concept)), ['cat']), `cat's thread reaches it, once; got ${show(d.threads)}`);
+});
+
+test('SW49 [AC12; story 134]: update-concept of cat to feline: its elements in sets on the loops follow, each written once', () => {
+  const d = ok('sw49');
+  const { nodes } = d.change.changes.find((c) => c.change === 'elements-renamed') || { nodes: [] };
+  assert(d.outcome === 'updated' && d.elementsRenamed === nodes.length && new Set(nodes).size === nodes.length, `each once; got ${show([d.outcome, d.elementsRenamed, nodes])}`);
+  const kit = ok('sw10').element.tapestryKey;
+  assert(nodes.includes(kit), `Kit, made in Ring B, a set on a loop, is among them; got ${show(nodes)}`);
 });
 
 test('SW12 [AC12]: move-element of Tom from Ring A to Ring B: moved; Tom\'s concepts are cat and dog before and after', () => {
@@ -1064,9 +1080,9 @@ test('SW23 [AC12]: the derive step: Ring A lists itself among its indirect child
 const READERS = Object.freeze({
   'src/operations/catalog/graph/_atomPlaces.js': { ops: ['graph describe-atoms'], paths: 1 },
   'src/operations/catalog/export/_scope.js': { ops: ['export nostr'], paths: 3 },
-  'src/operations/catalog/export/file.js': { ops: [], paths: 1, why: 'export file\'s tapestry check walks down the tapestry concept\'s class thread a bounded number of levels (CLASS_LEVELS) and stops at the first match (LIMIT 1), so a loop can\'t keep it walking; its own suites run it' },
+  'src/operations/catalog/export/file.js': { ops: [], paths: 0, why: 'export file delegates its tapestry check to export/_scope.js (bounded CLASS_LEVELS, LIMIT 1); its local parentsOf reads one-hop incoming edges; its own suites run it' },
   'src/operations/catalog/graph/concept-integration.js': { ops: ['graph concept-integration'], paths: 2 },
-  'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept', 'graph list-sets', 'graph list-concept-relationships', 'graph list-validation-nodes', 'graph describe-relationship', 'graph find-relationship-record', 'graph list-nodes', 'graph check-nodes', 'graph list-node-status', 'graph check-validation'], paths: 2 },
+  'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept', 'graph list-sets', 'graph list-concept-relationships', 'graph list-validation-nodes', 'graph describe-relationship', 'graph find-relationship-record', 'graph list-nodes', 'graph check-nodes', 'graph list-node-status', 'graph check-validation', 'graph check-reduction-states'], paths: 2 },
   'src/operations/catalog/graph/_concepts.js': { ops: ['graph unlink-set', 'graph link-set'], paths: 2, why: 'owedWordLink walks up from a JSON schema node to the JSON schema concept\'s superset, in graph unlink-set of a superset and in graph link-set under word\'s superset; SW30 runs both over loops. The other path is text a concept graph keeps in its JSON, which no operation runs' },
   'src/operations/catalog/graph/_elements.js': { ops: ['graph create-element', 'graph add-to-concept', 'graph move-element', 'graph lookup-name'], paths: 2 },
   'src/operations/catalog/graph/_enumerations.js': { ops: ['graph create-element', 'graph describe-concept'], paths: 3 },
@@ -1075,12 +1091,12 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/_memberships.js': { ops: ['graph add-to-concept', 'graph remove-from-concept', 'graph move-element'], paths: 3 },
   // Story tapestry-explorer-validation #1 (ADR tapestry-explorer-validation/0001 Decision 5): the class-thread pattern
   // down from the headers, written once; list-words walks it down, list-nodes with words=false tests it in an EXISTS.
-  'src/operations/catalog/graph/_nodeRows.js': { ops: ['graph list-words', 'graph list-nodes', 'graph list-node-status', 'graph check-validation'], paths: 1 },
+  'src/operations/catalog/graph/_nodeRows.js': { ops: ['graph list-words', 'graph list-nodes', 'graph list-node-status', 'graph check-validation', 'graph check-reduction-states'], paths: 1 },
   'src/operations/catalog/graph/list-node-status.js': { ops: ['graph list-node-status'], paths: 1 },
   'src/operations/catalog/graph/_removal.js': { ops: ['graph delete-set', 'graph delete-concept', 'graph remove-from-concept'], paths: 3 },
   'src/operations/catalog/graph/_sets.js': { ops: ['graph link-set', 'graph unlink-set'], paths: 0 },
-  'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept', 'graph check-elements', 'graph list-node-relationships', 'graph find-relationship-record', 'graph list-node-links', 'graph describe-non-word', 'graph lookup-nodes', 'graph lookup-name', 'graph list-nodes', 'graph check-nodes', 'graph check-validation'], paths: 4 },
-  'src/operations/catalog/graph/_word.js': { ops: ['graph list-validation-nodes', 'graph check-node', 'graph list-node-concepts', 'graph list-node-fields', 'graph describe-relationship', 'graph list-node-links', 'graph check-validation'], paths: 1 },
+  'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept', 'graph check-elements', 'graph list-node-relationships', 'graph find-relationship-record', 'graph list-node-links', 'graph describe-non-word', 'graph lookup-nodes', 'graph lookup-name', 'graph list-nodes', 'graph check-nodes', 'graph check-validation', 'graph check-reduction-states'], paths: 4 },
+  'src/operations/catalog/graph/_word.js': { ops: ['graph list-validation-nodes', 'graph check-node', 'graph list-node-concepts', 'graph list-node-fields', 'graph describe-relationship', 'graph list-node-links', 'graph check-validation', 'graph check-reduction-states'], paths: 1 },
   'src/operations/catalog/graph/create-set.js': { ops: ['graph create-set'], paths: 0 },
   'src/operations/catalog/graph/delete-set.js': { ops: ['graph delete-set'], paths: 0 },
   'src/operations/catalog/graph/describe-concept.js': { ops: ['graph describe-concept'], paths: 0 },
@@ -1095,6 +1111,7 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/picture.js': { ops: ['graph picture'], paths: 1 },
   'src/operations/catalog/graph/search.js': { ops: ['graph search'], paths: 1 },
   'src/operations/catalog/graph/unlink-set.js': { ops: ['graph unlink-set'], paths: 0 },
+  'src/operations/catalog/graph/update-concept.js': { ops: ['graph update-concept'], paths: 1 },
   'src/operations/catalog/lifecycle/_migrations.js': { ops: ['lifecycle migrate'], paths: 5, why: 'lifecycle migrate word-over-concepts walks down from word\'s superset, up from it and down from the JSON schema concept\'s superset, each node taken once (DISTINCT); SW30 runs its plan and apply over loops in word\'s thread and above a JSON schema node' },
   'src/operations/catalog/lifecycle/_seed.js': { ops: [], paths: 1, why: 'lifecycle seed-firmware walks firmware\'s own class threads, five levels at most, and is outside what this epic may change; its own suites run it' },
   'src/operations/protected.js': { ops: ['graph create-element', 'graph move-element', 'graph link-set'], paths: 4, why: 'the guard on the write path reads the owner\'s protected concepts\' class threads before and after an admin\'s write, so the sweep runs it in a run of its own, as an admin (SW28)' },

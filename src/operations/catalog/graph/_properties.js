@@ -603,7 +603,7 @@ const nameOfNode = (n) => (typeof n.name === 'string' ? n.name : null);
 function recOf(key, got, field) {
   const json = jsonOfTags(got.tags);
   const prop = json && isObject(json.property) ? json.property : null;
-  const facts = N.factsOf(key, got.node);
+  const facts = N.factsOf(key, got.node, got.tags.length);
   return {
     ref: key,
     key,
@@ -743,7 +743,7 @@ async function load(read, concept, { inst, setSchema = false, missing = null } =
   const coreOf = (key) => {
     const g = typeof key === 'string' ? core.get(key) : null;
     if (!g) return null;
-    const f = N.factsOf(key, g.node);
+    const f = N.factsOf(key, g.node, g.tags.length);
     return { key, name: nameOfNode(g.node), uuid: g.node.uuid || null, author: typeof g.node.pubkey === 'string' ? g.node.pubkey : null, tags: g.tags, json: jsonOfTags(g.tags), hasLetter: f.hasLetter === true };
   };
   const schemaNode = coreOf(schemaKeys[0]);

@@ -1,6 +1,7 @@
 # Epic: Brains launcher
 
-**Status:** Done
+**Status:** Active *(reopened 2026-12-26 under the book `audits/private-by-default/book.md`; Done before that since the
+`brains-launcher` book close, with stories 1 and 2 under `done/brains-launcher/`)*
 **Book:** `engineering-team/audits/brains-launcher/book.md`
 
 One droplet, one compose stack per brain, and a small launcher that creates them. Everything new lives in `deploy/`.
@@ -11,3 +12,7 @@ boot, and an idle first-boot router config.
 
 1. `engineering-team/stories/done/brains-launcher/1-launch-a-brain.md`
 2. `engineering-team/stories/done/brains-launcher/2-keep-the-publish-setting.md`
+3. `engineering-team/stories/brains-launcher/3-the-registry-holds-a-brains-choices.md`
+4. `engineering-team/stories/brains-launcher/4-a-check-from-outside.md`
+5. `engineering-team/stories/brains-launcher/5-the-web-server-asks-before-its-own-doors.md`
+6. `engineering-team/stories/brains-launcher/6-the-edge-asks-before-the-root-address.md`

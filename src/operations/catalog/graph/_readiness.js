@@ -2,14 +2,25 @@
 /**
  * Whether a word can be reduced, and what its Atoms say, over a given `read` (stories node-reduction-verdict #1 and #2;
  * ADR node-reduction-verdict/0001 Decisions 1 to 5, ADR node-reduction-verdict/0002 Decisions 3 and 4). graph
- * check-reduction-readiness answers it, and graph create-atoms runs it in its own transaction, so both go by one set of
- * rules.
+ * check-reduction-readiness answers it, graph create-atoms runs it in its own transaction, and graph check-reduction-states
+ * runs it for up to 100 words, so all go by one set of rules.
  *
- *   readinessOf(read, key) → the read's answer without `node` and `pov`, and `plan`: { ownData, treesOf, storedOf, concepts }, what
+ *   readinessOf(read, key, facts) → the read's answer without `node` and `pov`, and `plan`: { ownData, treesOf, storedOf, concepts }, what
  *     _atoms.js's planOf and readAtoms take, and what _atomPlaces.js arranges (ADR node-reduction-verdict/0003 Decision 3):
  *     `trees`, each of those concepts as { tapestryKey, name, key, primaries } with its primary properties' ids; `under`,
  *     forestOf's nodesUnder; `taken`, the keys no value may be; and `said`, readAtoms' answer, null with no Atoms. It
  *     refuses unknown-node.
+ *   factsOf(read)          where the rules get what they read, for one word: the default. `facts` is what stands in for it
+ *     when many words are read together, _readinessFacts.js's (ADR graph-node-reduction/0001 Decision 1):
+ *       storedOf(key)          the store's entry for a node, read once
+ *       wordOf(key)            the node, its concepts and their JSON Schema nodes, as _word.js's wordOf
+ *       placement()            _conceptParts.js's placementGraph, read once
+ *       hasJsonTag(key)        whether the node has a json tag
+ *       forest(concepts)       _reduction.js's forestOf over those concepts' property trees
+ *       ownChecks(key, check)  what check() gives for a JSON Schema node
+ *       placeOf(key, word)     the part of a concept the node is, as _word.js's placeOf
+ *       takenKeys(key, own)    the keys no value of its own data may be
+ *       atomsOf(key)           its Atoms, as _atoms.js's atomsOf
  *
  * Like the other _*.js modules, it opens nothing when it loads.
  */
@@ -40,32 +51,62 @@ async function takenKeys(read, key, values) {
   return out;
 }
 
-async function readinessOf(read, key) {
-  const word = await wordOf(read, key, { keys: true, schemas: true });
-  const concepts = new Map(word.concepts.map((c) => [c.tapestryKey, c]));
-  let placement = null;
-  const placed = async () => { if (!placement) placement = await placementGraph(read); return placement; };
-  const order = concepts.size ? conceptOrder([...concepts.keys()], await placed()) : [];
-  const at = new Map(order.map((k, i) => [k, i]));
+/** Whether the node has a json tag. */
+async function hasJsonTag(read, key) {
+  const rows = await read(
+    `MATCH (n:TapestryNode {tapestryKey: $key})-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
+     RETURN t.tapestryKey AS k LIMIT 1`,
+    { key },
+  );
+  return rows.length > 0;
+}
 
+function factsOf(read) {
   const held = new Map();
   const storedOf = (k) => { if (!held.has(k)) held.set(k, storedJsonOf(k)); return held.get(k); };
+  let placed = null;
+  const placement = async () => { if (!placed) placed = await placementGraph(read); return placed; };
+  return {
+    storedOf,
+    placement,
+    wordOf: (key) => wordOf(read, key, { keys: true, schemas: true }),
+    hasJsonTag: (key) => hasJsonTag(read, key),
+    forest: async (concepts) => {
+      const rows = [];
+      for (const c of concepts) for (const r of await treeRows(read, c)) rows.push(r);
+      return forestOf(rows, storedOf);
+    },
+    ownChecks: (key, check) => check(),
+    placeOf: (key, word) => placeOf(read, key, { node: word.node, concepts: word.concepts, graph: placement }),
+    takenKeys: (key, own) => takenKeys(read, key, textsOf(own)),
+    atomsOf: (key) => A.atomsOf(read, key),
+  };
+}
+
+/** The row "It fits its own JSON Schemas" of the JSON Schema node keyed `key`, whose Tapestry JSON is `stored`. */
+async function ownChecksOf(facts, key, stored) {
+  const own = await facts.wordOf(key);
+  const concepts = new Map(own.concepts.map((c) => [c.tapestryKey, c]));
+  const checks = own.schemaNodes.map((o) => storedCheckOf(o, concepts.get(o.concept), stored, facts.storedOf(o.tapestryKey))).sort(schemaOrder);
+  const failing = counted(checks, 'fails');
+  const unchecked = counted(checks, 'unchecked');
+  const [outcome, cause] = !checks.length ? ['unchecked', 'no-schemas'] : failing ? ['fails', 'checks'] : unchecked ? ['unchecked', 'checks'] : ['passes', null];
+  return { outcome, cause, failing, unchecked, total: checks.length, checks };
+}
+
+async function readinessOf(read, key, facts = factsOf(read)) {
+  const { storedOf } = facts;
+  const word = await facts.wordOf(key);
+  const concepts = new Map(word.concepts.map((c) => [c.tapestryKey, c]));
+  const order = concepts.size ? conceptOrder([...concepts.keys()], await facts.placement()) : [];
+  const at = new Map(order.map((k, i) => [k, i]));
+
   const mine = storedOf(key);
   const json = mine.json ? 'held' : mine.missing ? 'missing' : 'unreadable';
   // A relationship record with no JSON document, as check-node.js works it out (Amendment 1, point 1).
-  let noDocument = false;
-  if (mine.missing && isRelationshipRecord(word.concepts)) {
-    const tagRows = await read(
-      `MATCH (n:TapestryNode {tapestryKey: $key})-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
-       RETURN t.tapestryKey AS k LIMIT 1`,
-      { key },
-    );
-    noDocument = tagRows.length === 0;
-  }
+  const noDocument = !!mine.missing && isRelationshipRecord(word.concepts) && !(await facts.hasJsonTag(key));
 
-  const treeNodes = [];
-  for (const c of concepts.keys()) for (const r of await treeRows(read, c)) treeNodes.push(r);
-  const forest = forestOf(treeNodes, storedOf);
+  const forest = await facts.forest([...concepts.keys()]);
 
   const schemas = [];
   const nodes = word.schemaNodes.slice().sort((a, b) => at.get(a.concept) - at.get(b.concept) || nameOrder(a, b));
@@ -84,17 +125,9 @@ async function readinessOf(read, key) {
       usable = v.problem ? { outcome: 'fails', cause: 'no-compile', problem: v.problem } : { outcome: 'passes', cause: null, problem: null };
     }
 
-    let ownSchemas;
-    if (!stored.json) ownSchemas = { outcome: 'unchecked', cause: 'blocked', failing: 0, unchecked: 0, total: 0, checks: [] };
-    else {
-      const own = await wordOf(read, s.tapestryKey, { keys: true, schemas: true });
-      const ownConcepts = new Map(own.concepts.map((c) => [c.tapestryKey, c]));
-      const checks = own.schemaNodes.map((o) => storedCheckOf(o, ownConcepts.get(o.concept), stored, storedOf(o.tapestryKey))).sort(schemaOrder);
-      const failing = counted(checks, 'fails');
-      const unchecked = counted(checks, 'unchecked');
-      const [outcome, cause] = !checks.length ? ['unchecked', 'no-schemas'] : failing ? ['fails', 'checks'] : unchecked ? ['unchecked', 'checks'] : ['passes', null];
-      ownSchemas = { outcome, cause, failing, unchecked, total: checks.length, checks };
-    }
+    const ownSchemas = stored.json
+      ? await facts.ownChecks(s.tapestryKey, () => ownChecksOf(facts, s.tapestryKey, stored))
+      : { outcome: 'unchecked', cause: 'blocked', failing: 0, unchecked: 0, total: 0, checks: [] };
 
     const blockedBy = tapestryJson.outcome === 'fails' ? 'tapestryJson' : usable.outcome === 'fails' ? 'usable' : !mine.json ? 'word' : null;
     let nodeFits;
@@ -135,7 +168,7 @@ async function readinessOf(read, key) {
 
   const wordRow = { outcome: first[0], cause: first[1], failing, unchecked, total };
 
-  const place = await placeOf(read, key, { node: word.node, concepts: word.concepts, graph: placed });
+  const place = await facts.placeOf(key, word);
   const whole = !!place && place.as !== 'element';
   // A part no concept holds: placeOf says element or nothing of it, and its labels say what it is (ADR
   // node-reduction-verdict/0001 Amendment 2, point 1).
@@ -151,13 +184,13 @@ async function readinessOf(read, key) {
     .filter((primaries) => primaries.length)
     .map(forest.fieldsUnder);
   const ownData = mine.json ? ownDataOf(mine.json) : null;
-  const taken = ownData ? await takenKeys(read, key, textsOf(ownData)) : new Set();
+  const taken = ownData ? await facts.takenKeys(key, ownData) : new Set();
   const own = dataRows(mine.json, treesOf, taken);
   const counts = [wordRow, structure, ...Object.values(own),
     ...schemas.flatMap((e) => [e.tapestryJson, e.usable, e.ownSchemas, e.nodeFits, e.propertyTree, e.propertyTreeMatch])];
 
   // Its Atoms, and whether they say the word's own data still (ADR node-reduction-verdict/0002 Decisions 3 and 4).
-  const found = await A.atomsOf(read, key);
+  const found = await facts.atomsOf(key);
   const atoms = { count: found.length, match: null, fits: null };
   const said = found.length ? await A.readAtoms(read, found, storedOf, ownData, order) : null;
   if (found.length && !mine.json) {

@@ -22,12 +22,16 @@ services:
       - BRAINSTORM_NEO4J_TX_MAX_MB=${BRAINSTORM_NEO4J_TX_MAX_MB}
       - TAPESTRY_FIRMWARE_ON_BOOT=${TAPESTRY_FIRMWARE_ON_BOOT}
       - BRAINSTORM_PUBLISH_LOCAL_ONLY=${BRAINSTORM_PUBLISH_LOCAL_ONLY}
+      - BRAINSTORM_READ_ACCESS=${BRAINSTORM_READ_ACCESS}
+      - BRAINSTORM_READ_ACCESS_LEFT_PUBLIC=${BRAINSTORM_READ_ACCESS_LEFT_PUBLIC}
+      - TAPESTRY_API_BASE=http://127.0.0.1:7778
     volumes:
       - neo4j:/var/lib/neo4j/data
       - strfry:/var/lib/strfry
       - data:/var/lib/brainstorm
       - logs:/var/log/brainstorm
     mem_limit: 2g
+    stop_grace_period: 210s
     restart: unless-stopped
 
   redis:

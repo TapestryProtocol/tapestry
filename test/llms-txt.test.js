@@ -49,7 +49,7 @@ const { liveLinkCheck } = require('./helpers/liveLinkChecks');
 
 const ROOT = path.resolve(__dirname, '..');
 const SITE_TRUST = path.join(ROOT, 'src/utils/siteTrust.js');
-const CONTROL_PANEL = path.join(ROOT, 'bin/control-panel.js');
+const CONTROL_PANEL = path.join(ROOT, 'src/app.js');
 
 const BASE = process.env.BRAINSTORM_BASE_URL || 'http://localhost:7778';
 
@@ -227,9 +227,9 @@ test('U7 buildRobotsTxt exempts /llms.txt on non-production hosts, ahead of the 
 
 test('S1 control-panel registers the /llms.txt route', () => {
   const src = readSafe(CONTROL_PANEL);
-  assert(src, 'bin/control-panel.js must be readable.');
+  assert(src, 'src/app.js must be readable.');
   assert(/['"`]\/llms\.txt['"`]/.test(src),
-    'bin/control-panel.js must register GET /llms.txt.');
+    'src/app.js must register GET /llms.txt.');
 });
 
 test('S2 the /llms.txt route is registered BEFORE the honest-404 deny-rule middleware', () => {
@@ -241,7 +241,7 @@ test('S2 the /llms.txt route is registered BEFORE the honest-404 deny-rule middl
   // live site still serves nothing, if this one regresses.
   const routeIdx = src.search(/app\.get\(\s*(?:LLMS_TXT_PATH|['"`]\/llms\.txt['"`])/);
   const denyIdx = src.lastIndexOf('isBlockedProbePath');
-  assert(routeIdx !== -1, 'bin/control-panel.js must register a GET handler for /llms.txt.');
+  assert(routeIdx !== -1, 'src/app.js must register a GET handler for /llms.txt.');
   assert(denyIdx !== -1, 'the honest-404 deny rule (isBlockedProbePath) must still exist.');
   assert(routeIdx < denyIdx,
     'the /llms.txt route must be registered BEFORE the deny-rule middleware, or ' +

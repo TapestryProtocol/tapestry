@@ -23,6 +23,8 @@
  *   RS9   the edits can't be read: 500 edits-unreadable in a fixed sentence; nothing runs
  *   RS10  local trust off: 409 local-trust-off before the edits are read
  *   RS11  requiring the route alone loads neither src/operations/index.js nor _edits.js
+ *   RS12  edits, keepFirmwareEdits: true, seed-firmware's commit can't be confirmed: 500 outcome-unknown, never that
+ *         firmware wasn't installed
  *   RE1   a fresh instance installs; then a firmware node renamed by graph update-node stops the next reinstall, which
  *         lists it and writes nothing
  *   RE2   the same rename named only by seed-firmware's entry, or by a change to a section kept beside: no stop
@@ -61,6 +63,9 @@ const EDITS = {
 };
 const HAS_EDITS = { answer: EDITS };
 const NO_EDITS = { answer: { count: 0, nodes: 0, relationships: 0, first: [], more: 0 } };
+const UNKNOWN = { status: 500, body: { success: false, code: 'outcome-unknown', error: 'The write commit could not be confirmed, so the change may or may not be saved. Look in graph history before you try again.' }, after: 0 };
+/** Words that would say the write didn't happen. */
+const SAYS_NOT_WRITTEN = /nothing changed|wasn't written|wasn't installed|not written|not installed|didn't finish/i;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 function child(input) {
@@ -147,6 +152,15 @@ test('RS7 [AC-7; Decision 2.4]: with edits, keepFirmwareEdits: true and seed-fir
   const b = r.json || {};
   assert(r.status === 500 && b.success === false && b.code === 'list-not-written', `500 list-not-written; ${got(r)}`);
   assert(r.installCalls === 0 && r.calls.length === 1, `seed-firmware was called and the install wasn't; got ${r.calls.length} and ${r.installCalls}`);
+});
+
+test('RS12: with edits, keepFirmwareEdits: true and a seed-firmware commit that can\'t be confirmed: 500 outcome-unknown with the edits, and never that firmware wasn\'t installed', () => {
+  const r = one({ body: { keepFirmwareEdits: true }, edits: HAS_EDITS, install: INSTALL_OK, seed: UNKNOWN });
+  const b = r.json || {};
+  assert(r.status === 500 && b.success === false && b.code === 'outcome-unknown' && same(b.edits, EDITS), `500 outcome-unknown with the edits; ${got(r)}`);
+  assert(r.installCalls === 0 && r.calls.length === 1, `seed-firmware was called once and the install wasn't; got ${r.calls.length} and ${r.installCalls}`);
+  assert(/may or may not be saved/.test(b.error) && /graph history/.test(b.error) && /seed-firmware/.test(b.error), `it says the change may or may not be saved, where to look and what to run; got ${show(b.error)}`);
+  assert(!SAYS_NOT_WRITTEN.test(b.error), `it never says firmware wasn't installed; got ${show(b.error)}`);
 });
 
 test('RS8 [Decision 2.2]: undoFirmwareEdits or keepFirmwareEdits that isn\'t a boolean, or both true, answers 400 bad-request, and nothing runs', () => {

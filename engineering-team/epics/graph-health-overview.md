@@ -1,7 +1,7 @@
 # Epic: graph-health-overview
 
 **Created:** 2026-12-24
-**Status:** Active
+**Status:** Done *(stories 1 to 3 Done, merged and checked on both instances; the book closed on 2026-12-25 and the folders moved under `done/`)*
 **Book:** `engineering-team/audits/graph-health-overview/book.md` (acceptance frame)
 **Source:** the owner's conversation of 2026-12-24; ledger row `2026-12-22-health-audit-tab-holds-placeholder`. It follows the epic `graph-health-audit`, whose book is closed.
 **Guides:** the Explorer's design guide, words file and style guide.

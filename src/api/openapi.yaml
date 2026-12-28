@@ -82,46 +82,86 @@ paths:
   /api/auth/verify:
     post:
       tags: [Auth]
-      summary: Request a NIP-07 challenge
-      description: Returns a challenge string for the client to sign with NIP-07.
+      summary: Ask for a challenge, to sign in as the owner
+      description: >-
+        The first step of the owner's sign-in. Answers a challenge for the key to sign, and keeps it in the session
+        until the second step, `POST /api/auth/login`, spends it. Every key of 64 hex characters gets the same
+        answer, whoever it belongs to. The session is not signed in until the signed challenge is checked.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                signature:
-                  type: string
-                data:
-                  type: string
+              $ref: '#/components/schemas/AuthVerifyRequest'
       responses:
         '200':
-          description: Challenge or verification result
+          description: The challenge; or, for a key that is not 64 hex characters, `authorized` false and a `message`
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthVerifyResponse'
+        '400':
+          description: >-
+            No `pubkey` in the request (`error` alone); or, with TAPESTRY_SECURE_COOKIE=on, a request that did not arrive
+            over HTTPS (code https-required), whatever its key. No challenge is issued and no cookie is set
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error:
+                    type: string
+                oneOf:
+                  - $ref: '#/components/schemas/AuthVerifyError'
+                  - $ref: '#/components/schemas/AuthHttpsRequired'
+        '500':
+          description: The check failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthVerifyError'
 
   /api/auth/login:
     post:
       tags: [Auth]
-      summary: Submit signed challenge to log in
+      summary: Sign in as the owner with the signed challenge
+      description: >-
+        The second step of the owner's sign-in. The signature is checked first, then whether the key is the owner's.
+        The challenge is spent whatever the answer is.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                pubkey:
-                  type: string
-                  description: Hex-encoded public key
-                signature:
-                  type: string
+              $ref: '#/components/schemas/AuthLoginRequest'
       responses:
         '200':
-          description: Session created
+          description: Signed in (`success` true); or the signed challenge did not hold (`success` false)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          description: >-
+            No `event` in the request (`error`), or no challenge waiting in this session (`success` false and a `message`);
+            or, with TAPESTRY_SECURE_COOKIE=on, a request that did not arrive over HTTPS (code https-required). That one
+            leaves the challenge as it is
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/AuthVerifyError'
+                  - $ref: '#/components/schemas/AuthLoginRefusal'
+                  - $ref: '#/components/schemas/AuthHttpsRequired'
+        '403':
+          description: The signature holds, and the key is not the owner's. The session is not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '500':
+          description: The sign-in failed
           content:
             application/json:
               schema:
@@ -130,44 +170,91 @@ paths:
   /api/auth/verify-user:
     post:
       tags: [Auth]
-      summary: Request a NIP-07 challenge (user variant)
+      summary: Ask for a challenge, to sign in with any key
+      description: >-
+        The first step of anyone's sign-in. Answers a challenge for the key to sign, and keeps it in the session
+        until the second step, `POST /api/auth/login-user`, spends it. Every key of 64 hex characters gets the same
+        answer, whoever it belongs to. The session is not signed in until the signed challenge is checked.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                signature:
-                  type: string
-                data:
-                  type: string
+              $ref: '#/components/schemas/AuthVerifyRequest'
       responses:
         '200':
-          description: Challenge or verification result
+          description: The challenge; or, for a key that is not 64 hex characters, `authorized` false and a `message`
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthVerifyResponse'
+        '400':
+          description: >-
+            No `pubkey` in the request (`error` alone); or, with TAPESTRY_SECURE_COOKIE=on, a request that did not arrive
+            over HTTPS (code https-required), whatever its key. No challenge is issued and no cookie is set
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error:
+                    type: string
+                oneOf:
+                  - $ref: '#/components/schemas/AuthVerifyError'
+                  - $ref: '#/components/schemas/AuthHttpsRequired'
+        '500':
+          description: The check failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthVerifyError'
 
   /api/auth/login-user:
     post:
       tags: [Auth]
-      summary: Submit signed challenge to log in (user variant)
+      summary: Sign in with the signed challenge
+      description: >-
+        The second step of anyone's sign-in. Once the signature is checked, the answer says whether the key is the
+        owner's or an admin's. The challenge is spent whatever the answer is.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                pubkey:
-                  type: string
-                signature:
-                  type: string
+              $ref: '#/components/schemas/AuthLoginRequest'
       responses:
         '200':
-          description: Session created
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  isOwner:
+                    type: boolean
+                    description: The key is the owner's or an admin's
+                  isCustomer:
+                    type: boolean
+                  pubkey:
+                    type: string
+        '400':
+          description: >-
+            No `event` in the request, no challenge waiting in this session, or a signed challenge that did not hold; or,
+            with TAPESTRY_SECURE_COOKIE=on, a request that did not arrive over HTTPS (code https-required). That one leaves
+            the challenge as it is
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/AuthLoginRefusal'
+                  - $ref: '#/components/schemas/AuthHttpsRequired'
+        '500':
+          description: The sign-in failed
           content:
             application/json:
               schema:
@@ -1143,6 +1230,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-concept, firmware-node, firmware-membership, firmware-link, firmware-record, or firmware-unlisted)
         '200':
           description: Skeleton result
           content:
@@ -1187,6 +1276,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-concept, firmware-node, firmware-record, or firmware-unlisted)
         '200':
           description: JSON regenerated
           content:
@@ -1367,6 +1458,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-concept, firmware-node, firmware-membership, firmware-record, or firmware-unlisted)
         '200':
           description: Property created
           content:
@@ -1405,6 +1498,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-concept, firmware-node, firmware-membership, firmware-link, firmware-record, or firmware-unlisted)
         '200':
           description: Property tree generated
           content:
@@ -1445,6 +1540,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-node, firmware-membership, firmware-record, or firmware-unlisted) or element already present
         '200':
           description: Node wired as element
           content:
@@ -1457,6 +1554,7 @@ paths:
       tags: [Normalize]
       summary: Create IS_A_SUPERSET_OF between concepts
       description: >-
+        Open for now, to be closed: use `graph link-set`. Links the child concept's superset under the parent's.
         The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
         403 for any other signed-in person.
       requestBody:
@@ -1465,21 +1563,28 @@ paths:
           application/json:
             schema:
               type: object
-              required: [fromConcept, toConcept]
+              required: [parent, child]
               properties:
-                fromConcept:
+                parent:
                   type: string
-                toConcept:
+                  description: Name of the parent concept
+                child:
                   type: string
-                relType:
-                  type: string
+                  description: Name of the concept to link under it
       responses:
+        '400':
+          description: >-
+            `parent` or `child` is missing. With `code` `invalid-event`, a superset has no address; nothing was signed,
+            published or written
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-link, firmware-node, firmware-record, or firmware-unlisted)
         '200':
-          description: Concepts linked
+          description: >-
+            Concepts linked. success is false, with an error, when a concept isn't found or has no superset, or the link is there already
           content:
             application/json:
               schema:
@@ -1487,14 +1592,32 @@ paths:
                 properties:
                   success:
                     type: boolean
-                  relUuid:
+                  message:
                     type: string
+                  error:
+                    type: string
+                  parent:
+                    type: object
+                    properties:
+                      concept:
+                        type: string
+                      supersetUuid:
+                        type: string
+                  child:
+                    type: object
+                    properties:
+                      concept:
+                        type: string
+                      supersetUuid:
+                        type: string
 
   /api/normalize/enumerate:
     post:
       tags: [Normalize]
       summary: Create ENUMERATES relationship
       description: >-
+        Open for now, to be closed: use `graph enumerate`. Links the enumerating concept's superset to the property, and
+        makes the property first when `createProperty` is true and none has the name.
         The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
         403 for any other signed-in person.
       requestBody:
@@ -1503,23 +1626,39 @@ paths:
           application/json:
             schema:
               type: object
-              required: [concept, propertyName, values]
+              required: [enumeratingConcept, property, targetConcept]
               properties:
-                concept:
+                enumeratingConcept:
                   type: string
-                propertyName:
+                  description: Name of the concept whose elements are the allowed values
+                property:
                   type: string
-                values:
-                  type: array
-                  items:
-                    type: string
+                  description: Name of the property
+                targetConcept:
+                  type: string
+                  description: Name of the concept a new property goes in
+                propertyType:
+                  type: string
+                  default: string
+                  description: Type of a new property
+                createProperty:
+                  type: boolean
+                  description: Make the property when none has the name
       responses:
+        '400':
+          description: >-
+            `enumeratingConcept`, `property` or `targetConcept` is missing. With `code` `invalid-event`, a node has no
+            address or a value isn't text; nothing was signed, published or written
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-node, firmware-concept, firmware-record, or firmware-unlisted)
         '200':
-          description: Enumeration created
+          description: >-
+            Enumeration created. success is false, with an error, when a concept or the property isn't found, a new
+            property's address is taken, or the link is there already
           content:
             application/json:
               schema:
@@ -1527,41 +1666,47 @@ paths:
                 properties:
                   success:
                     type: boolean
-                  enumUuid:
+                  message:
                     type: string
+                  error:
+                    type: string
+                  enumerating:
+                    type: object
+                    properties:
+                      concept:
+                        type: string
+                      supersetUuid:
+                        type: string
+                  property:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                      uuid:
+                        type: string
+                  schemaWired:
+                    type: boolean
+                    description: Always false
 
   /api/normalize/set-slug:
     post:
       tags: [Normalize]
-      summary: Set or update a node's slug
+      summary: Closed. Use graph update-concept instead
       description: >-
+        Closed (410): this route is retired and writes nothing. Use `graph update-concept` instead.
         The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
         403 for any other signed-in person.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [concept, slug]
-              properties:
-                concept:
-                  type: string
-                slug:
-                  type: string
       responses:
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not the owner
-        '409':
-          description: Refused by the firmware lock (firmware-node, firmware-record, or firmware-unlisted) or ambiguous concept name (ambiguous-ref)
-        '200':
-          description: Slug set
+        '410':
+          description: Route is closed. Use graph update-concept instead. Nothing changes.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/normalize/create-set:
     post:
@@ -1589,6 +1734,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-node, firmware-link, firmware-record, or firmware-unlisted)
         '200':
           description: Set created
           content:
@@ -1627,6 +1774,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock or member rules (firmware-node, firmware-record, firmware-unlisted, tag-node, or made-elsewhere)
         '200':
           description: Element added to set
           content:
@@ -1647,17 +1796,38 @@ paths:
           application/json:
             schema:
               type: object
-              required: [fromUuid, newName]
+              required: [name]
               properties:
-                fromUuid:
+                name:
                   type: string
-                newName:
-                  type: string
+                  description: Name of the node to fork
+                editTags:
+                  type: object
+                  additionalProperties:
+                    type: string
+                  description: Tag name to its new value; a tag the node doesn't have is added
+                addTags:
+                  type: object
+                  additionalProperties:
+                    type: string
+                  description: Tag name to value, each added as a tag of its own
+                removeTags:
+                  type: array
+                  items:
+                    type: string
+                  description: Names of the tags to leave out
       responses:
+        '400':
+          description: >-
+            `name` is missing. With `code` `invalid-event`, the fork would have no d tag or a tag value that isn't text,
+            or one of the node's relationship records has a type or an end that can't be used; nothing was signed,
+            published or written
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-node, firmware-concept, firmware-record, firmware-link, or firmware-unlisted)
         '200':
           description: Node forked
           content:
@@ -1667,14 +1837,29 @@ paths:
                 properties:
                   success:
                     type: boolean
-                  newUuid:
+                  message:
                     type: string
+                  original:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                      uuid:
+                        type: string
+                  fork:
+                    type: object
+                    properties:
+                      uuid:
+                        type: string
+                  swappedRelationships:
+                    type: integer
 
   /api/normalize/set-json-tag:
     post:
       tags: [Normalize]
       summary: Set or update any node's json tag
       description: >-
+        Open for now, to be closed: use `graph update-node`.
         The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
         403 for any other signed-in person.
       requestBody:
@@ -1683,13 +1868,22 @@ paths:
           application/json:
             schema:
               type: object
-              required: [uuid, json]
+              required: [uuid]
               properties:
                 uuid:
                   type: string
                 json:
-                  type: object
+                  description: The new JSON, an object or its text. Required unless `remove` is true
+                  oneOf:
+                    - type: object
+                    - type: string
+                remove:
+                  type: boolean
+                  description: Take the json tag out
       responses:
+        '400':
+          description: >-
+            `uuid` is missing, or both `json` and `remove` are
         '401':
           description: Not signed in
         '403':
@@ -1779,6 +1973,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-link, firmware-membership, firmware-node, firmware-record, or firmware-unlisted)
         '200':
           description: Edges pruned
           content:
@@ -1815,6 +2011,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-concept, firmware-node, firmware-link, firmware-record, or firmware-unlisted)
         '200':
           description: Enumerations applied
           content:
@@ -1851,6 +2049,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-membership, firmware-node, firmware-record, or firmware-unlisted)
         '200':
           description: Elements wired
           content:
@@ -1883,10 +2083,16 @@ paths:
                 concept:
                   type: string
       responses:
+        '400':
+          description: >-
+            With `code` `invalid-event`, a node to migrate has no d tag or a tag value that isn't text; nothing was
+            signed, published or written, for any node
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-node, firmware-record, or firmware-unlisted)
         '200':
           description: Z-tags migrated
           content:
@@ -1968,6 +2174,12 @@ paths:
           $ref: '#/components/responses/NotSignedIn'
         '403':
           $ref: '#/components/responses/NotOwner'
+        '409':
+          description: Refused by the firmware lock (firmware-concept, firmware-node, firmware-record, or firmware-unlisted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -2984,6 +3196,12 @@ paths:
           $ref: '#/components/responses/NotOwner'
         '404':
           $ref: '#/components/responses/NodesNotFound'
+        '409':
+          description: Refused by the firmware lock (firmware-membership, firmware-link, firmware-node, firmware-record, or firmware-unlisted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -3043,6 +3261,12 @@ paths:
           $ref: '#/components/responses/NotOwner'
         '404':
           $ref: '#/components/responses/NodesNotFound'
+        '409':
+          description: Refused by the firmware lock (firmware-membership, firmware-link, firmware-node, firmware-record, or firmware-unlisted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -3076,102 +3300,30 @@ paths:
   /api/normalize/add-subset:
     post:
       tags: [Normalize]
-      summary: Create an event-less Set under a Superset or Set
+      summary: Closed. Use graph create-set instead
       description: >-
-        Creates a Set in Neo4j with no nostr event behind it: nothing is signed and nothing is stored in strfry. It gets
-        the address create-set would give the same name and parent, and is registered as an element of the `set`
-        concept. Idempotent by name under the parent, lettered sets included: `created` or `already-existed`. A
-        `created` answer carries a durability `note`: only a Neo4j backup preserves the set. 404 when the parent is
-        missing, 400 when the parent is neither a Superset nor a Set, 409 when the address is already held by another
-        node. The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js, and the handler's
+        Closed (410): this route is retired and writes nothing. Use `graph create-set` instead.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js, and the handler's
         own check); 401 when not signed in, 403 for any other signed-in person.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [parentUuid, name]
-              properties:
-                parentUuid:
-                  type: string
-                  description: The uuid of the parent Superset or Set
-                name:
-                  type: string
-                description:
-                  type: string
       responses:
-        '200':
-          description: The set was created, or already existed under this parent
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  operation:
-                    type: string
-                    enum: [add]
-                  result:
-                    type: string
-                    enum: [created, already-existed]
-                  set:
-                    type: object
-                    properties:
-                      uuid:
-                        type: string
-                      name:
-                        type: string
-                      description:
-                        type: string
-                      labels:
-                        type: array
-                        items:
-                          type: string
-                      hasEvent:
-                        type: boolean
-                        description: Whether a letter backs it (already-existed only)
-                  parent:
-                    $ref: '#/components/schemas/NodeRef'
-                  registeredUnder:
-                    type: string
-                    description: The `set` concept's Superset uuid
-                  note:
-                    type: string
-                    description: The durability note (created only)
-        '400':
-          description: A missing parentUuid or name, a non-string description, or a parent that is neither a Superset nor a Set
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':
           $ref: '#/components/responses/NotOwner'
-        '404':
-          description: The parent node is not in Neo4j (`missing` names it)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MissingNodes'
-        '409':
-          description: The address is already held by a node that is not this set
+        '410':
+          description: Route is closed. Use graph create-set instead. Nothing changes.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '500':
-          $ref: '#/components/responses/ServerError'
 
   /api/normalize/node-primitives:
     get:
       tags: [Normalize]
       summary: Probe — the node primitives are deployed
       description: >-
-        A read-only, credential-free deployment probe: it answers a fixed body naming the node primitives
-        (`add-subset`), as evidence this build carries them. Registration evidence, not health; it reads nothing.
+        A read-only, credential-free deployment probe: it answers a fixed body for the node-primitives surface.
+        `POST /api/normalize/add-subset` is closed (410), so `operations` is empty. Registration evidence, not health; it reads nothing.
         Public: anyone may call it, signed in or not (src/middleware/routeAccess.js).
       responses:
         '200':
@@ -3190,7 +3342,7 @@ paths:
                     type: array
                     items:
                       type: string
-                    example: [add-subset]
+                    example: []
 
   # ──────────────────────────────────────────────
   # Audit
@@ -3547,12 +3699,15 @@ paths:
         '500':
           description: >-
             Whether the graph holds firmware edits couldn't be read (code edits-unreadable), so nothing ran; or the
-            installed-firmware list wasn't written (code list-not-written).
+            installed-firmware list wasn't written (code list-not-written); or lifecycle seed-firmware's commit
+            couldn't be confirmed, so what it wrote may or may not be saved (code outcome-unknown).
         '200':
           description: >-
             Installation log. With keepFirmwareEdits and firmware edits in the graph: { success, skipped:
             'firmware-edits', note, edits, list }, from lifecycle seed-firmware run alone. A dry run over firmware
-            edits runs as before and adds `edits`, the edits a real run would undo.
+            edits runs as before and adds `edits`, the edits a real run would undo. An install can end with steps that
+            failed or whose commit couldn't be confirmed: the answer is then still 200, lists them, and holds
+            `incomplete`; running the install again is safe. Failures in pass 3 are only logged.
           content:
             application/json:
               schema:
@@ -3564,6 +3719,18 @@ paths:
                     type: array
                     items:
                       type: string
+                  incomplete:
+                    type: object
+                    description: >-
+                      Only when the answer lists steps that failed or couldn't be confirmed: how many of each it lists,
+                      over both passes and the community references. A failure that is only logged isn't counted.
+                      The entries are in the `errors` and `unconfirmed` of `pass1`, `pass2` and `communityReferences`; a
+                      concept that was refused has its error in `pass1.results`.
+                    properties:
+                      failed:
+                        type: integer
+                      unconfirmed:
+                        type: integer
 
   /api/firmware/manifest:
     get:
@@ -3733,6 +3900,39 @@ paths:
             direct-local caller
         '409':
           description: Write query refused while firmware safety is on (`firmware-node`) unless run through `POST /api/firmware/install`
+
+  /api/neo4j/wipe:
+    post:
+      tags: [Neo4j]
+      summary: Wipe all Neo4j nodes and relationships
+      description: >-
+        Deletes every node and relationship from Neo4j in one transaction, including the installed-firmware record.
+        Takes no query and no options; request bodies are ignored. Allowed only for the owner's session or a
+        direct-local caller, never an admin (src/middleware/routeAccess.js), and only while firmware safety is off.
+        Invalidates the cached installed-firmware list afterward whether the wipe succeeds, fails, or ends unconfirmed.
+      responses:
+        '200':
+          description: Wipe succeeded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  deleted:
+                    type: integer
+        '401':
+          description: Not signed in
+        '403':
+          description: Signed in, but not the owner
+        '409':
+          description: Refused while firmware safety is on (`firmware-node`). Nothing changed.
+        '500':
+          description: >-
+            Database refusal (fixed sentence saying nothing changed; database details stay in the log), or
+            `outcome-unknown` when the commit could not be confirmed (the graph may or may not have been wiped; check
+            the database counts, and wiping again is safe).
 
   /api/neo4j/event-check:
     get:
@@ -4943,6 +5143,124 @@ paths:
           description: The settings file can't be read, so nothing was changed (code settings-unreadable)
 
   # ──────────────────────────────────────────────
+  # Read access
+  # ──────────────────────────────────────────────
+  /api/read-access:
+    get:
+      tags: [Settings]
+      summary: Who may read this brain (the owner, admins and the instance itself)
+      description: >-
+        The owner, admins and direct-local callers (src/middleware/routeAccess.js, an owner read). Settings → Accounts
+        shows it to the owner, who can change it there, and to an admin, who can't. A brain is private or public. The
+        first source that answers wins (ADR security-auth-exposure/0012 Decision 2): a settings file that can't be read
+        means private; then the first-start record when it says that the owner closed the brain (source owner); then the
+        owner's saved choice; then a first-start record that is there and can't be read or names no mode, which means
+        private (source first-start); then BRAINSTORM_READ_ACCESS in the environment, then in brainstorm.conf; then what
+        the first start recorded; otherwise private. Only the exact word public opens it, and an empty value counts as
+        not set.
+      responses:
+        '200':
+          description: The mode in force and where it comes from
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  mode:
+                    type: string
+                    enum: [private, public]
+                  source:
+                    type: string
+                    enum: [unreadable, owner, environment, conf, first-start, default]
+                  leftPublicByUpgrade:
+                    type: boolean
+                    description: An upgrade left this brain public and its owner has not chosen since
+                  leftPublicSince:
+                    type: string
+                    nullable: true
+                    description: The date of that, when it is known
+        '401':
+          description: Not signed in or, on a private brain, signed in as neither the owner nor an admin
+        '403':
+          description: On a public brain, signed in as neither the owner nor an admin
+    put:
+      tags: [Settings]
+      summary: Set who may read this brain (the owner and the instance itself)
+      description: >-
+        The owner and direct-local callers only; an admin gets 403 (src/middleware/routeAccess.js, owner-only). A
+        direct-local caller can save a choice as the owner can. Stores the choice, which wins over the environment and
+        the conf and holds from the next request. A choice of private is kept in the first-start record and in
+        settings.json, so the brain stays private when settings.json is lost or replaced; a choice of public takes it
+        out of the record. While settings.json can't be read, private is still saved, since the record holds it, and
+        public is refused. The status says whether the choice was saved; mode in the body says what is in force. The
+        general settings routes never write it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              additionalProperties: false
+              properties:
+                mode:
+                  type: string
+                  enum: [private, public]
+      responses:
+        '200':
+          description: Saved; the read access as GET now answers it
+        '400':
+          description: The body is not exactly { mode private or public } (code bad-request)
+        '401':
+          description: Not signed in or, on a private brain, signed in as neither the owner nor an admin
+        '403':
+          description: Signed in as an admin or, on a public brain, as anyone else who is not the owner
+        '500':
+          description: >-
+            The choice was not saved. Private is saved once the first-start record holds it; public once the record no
+            longer says closed and settings.json holds it. The answer holds the mode in force and its source, as GET
+            does. The code is settings-unreadable when settings.json can't be read, and not-saved otherwise
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [false]
+                  code:
+                    type: string
+                    enum: [settings-unreadable, not-saved]
+                  error:
+                    type: string
+                  mode:
+                    type: string
+                    enum: [private, public]
+                  source:
+                    type: string
+                    enum: [unreadable, owner, environment, conf, first-start, default]
+                  leftPublicByUpgrade:
+                    type: boolean
+                  leftPublicSince:
+                    type: string
+                    nullable: true
+  /api/read-access/check:
+    get:
+      tags: [Settings]
+      summary: Whether this caller may read this brain
+      description: >-
+        For the sign-in page and for a web server in front of the instance. On a public brain everyone may read. On a
+        private one the owner, an admin and direct-local callers may (ADR security-auth-exposure/0012 Decision 3). It
+        never redirects, gives no reason, and is never cached.
+      responses:
+        '204':
+          description: The caller may read
+        '401':
+          description: The caller may not read (code sign-in-required)
+
+  # ──────────────────────────────────────────────
   # Firmware safety
   # ──────────────────────────────────────────────
   /api/firmware-safety:
@@ -5728,35 +6046,29 @@ paths:
                     type: object
     post:
       tags: [Tapestry Key]
-      summary: Write tapestryJSON to LMDB
+      summary: Closed. Only the derive step writes to the cache
       description: >-
-        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
-        403 for any other signed-in person.
+        Closed (410): direct writes to the Tapestry LMDB cache are retired and write nothing. Use `graph update-node`
+        to change a node's JSON, and `POST /api/tapestry-key/derive/:key` or `POST /api/tapestry-key/derive-all/:label`
+        to rebuild the cache. The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js);
+        401 when not signed in, 403 for any other signed-in person.
       parameters:
         - name: key
           in: path
           required: true
           schema:
             type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
       responses:
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not the owner
-        '409':
-          description: Refused by the firmware lock (firmware-node, firmware-record, or firmware-unlisted)
-        '200':
-          description: Value written
+        '410':
+          description: Route is closed. Use graph update-node and the derive routes instead. Nothing changes.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: '#/components/schemas/ErrorResponse'
 
   # ──────────────────────────────────────────────
   # Customers
@@ -7036,6 +7348,63 @@ paths:
 
 components:
   schemas:
+    AuthVerifyRequest:
+      type: object
+      required: [pubkey]
+      properties:
+        pubkey:
+          type: string
+          description: The public key that will sign, as 64 hex characters
+    AuthVerifyResponse:
+      type: object
+      properties:
+        authorized:
+          type: boolean
+          description: True for every key of 64 hex characters
+        challenge:
+          type: string
+          description: 64 hex characters, for the `challenge` tag of the event to sign. Not there when `authorized` is false
+        message:
+          type: string
+          description: Why there is no challenge. Only there when `authorized` is false
+    AuthVerifyError:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error:
+          type: string
+    AuthHttpsRequired:
+      type: object
+      required: [success, code, error]
+      additionalProperties: false
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        code:
+          type: string
+          enum: [https-required]
+        error:
+          type: string
+    AuthLoginRefusal:
+      type: object
+      required: [success, message]
+      additionalProperties: false
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+    AuthLoginRequest:
+      type: object
+      required: [event]
+      properties:
+        event:
+          type: object
+          description: >-
+            The signed nostr event, of kind 22242 or 27235, with a tag `["challenge", <the challenge>]` and a
+            `created_at` within ten minutes of now
     SuccessResponse:
       type: object
       properties:

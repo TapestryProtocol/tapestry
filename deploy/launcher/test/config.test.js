@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createConfig } = require('../lib/config');
+const { createConfig, keepPublicAtUpgradeList } = require('../lib/config');
 const { tempDir } = require('./helpers');
 
 const A = 'a'.repeat(64);
@@ -65,4 +65,54 @@ test('isAllowed checks the list', () => {
   const config = createConfig({ configDir: dir() });
   assert.equal(config.isAllowed(A), true);
   assert.equal(config.isAllowed('b'.repeat(64)), false);
+});
+
+test('an empty list keeps no brain open and logs it; a missing or invalid list or non-object launcher.json throws', () => {
+  const logs = [];
+  const list = keepPublicAtUpgradeList(createConfig({ configDir: dir({ launcher: { keepPublicAtUpgrade: [] } }) }).current(), (m) => logs.push(m));
+  assert.deepEqual(list, []);
+  assert.ok(logs.some((l) => /empty/i.test(l)), `empty: expected /empty/i in ${JSON.stringify(logs)}`);
+
+  const badCases = [
+    ['missing', {}, /keepPublicAtUpgrade.*not set.*\[\]/i],
+    ['string', { keepPublicAtUpgrade: 'one' }, /keepPublicAtUpgrade.*string/i],
+    ['number', { keepPublicAtUpgrade: 42 }, /keepPublicAtUpgrade.*number/i],
+    ['null', { keepPublicAtUpgrade: null }, /keepPublicAtUpgrade.*null/i],
+    ['object', { keepPublicAtUpgrade: { one: true } }, /keepPublicAtUpgrade.*object/i],
+    ['mixed array', { keepPublicAtUpgrade: ['one', 2] }, /keepPublicAtUpgrade.*number/i],
+    ['nested array', { keepPublicAtUpgrade: [['one']] }, /keepPublicAtUpgrade.*array/i],
+  ];
+  for (const [label, launcher, pattern] of badCases) {
+    assert.throws(
+      () => keepPublicAtUpgradeList(createConfig({ configDir: dir({ launcher }) }).current(), () => {}),
+      pattern,
+      label,
+    );
+  }
+
+  for (const [label, raw] of [
+    ['null', 'null'],
+    ['empty array', '[]'],
+    ['array', '["one"]'],
+    ['string', '"one"'],
+    ['number', '42'],
+    ['boolean', 'true'],
+  ]) {
+    const d = dir();
+    fs.writeFileSync(path.join(d, 'launcher.json'), raw);
+    assert.throws(() => createConfig({ configDir: d }), /launcher\.json.*object/i, label);
+  }
+
+  const goodDir = dir();
+  const cfgReload = createConfig({ configDir: goodDir, log: () => {} });
+  fs.writeFileSync(path.join(goodDir, 'launcher.json'), '[]');
+  cfgReload.reload();
+  assert.equal(cfgReload.current().baseDomain, 'tapestry.ninja');
+
+  const okLogs = [];
+  const cfg = createConfig({ configDir: dir({ launcher: { keepPublicAtUpgrade: ['one', 'two'] } }) });
+  assert.equal(cfg.keepPublicAtUpgrade, undefined, 'unused config.keepPublicAtUpgrade method should be removed');
+  const valid = keepPublicAtUpgradeList(cfg.current(), (m) => okLogs.push(m));
+  assert.deepEqual(valid, ['one', 'two']);
+  assert.deepEqual(okLogs, []);
 });

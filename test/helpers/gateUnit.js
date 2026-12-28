@@ -11,7 +11,8 @@
  *     from a timer, into the stray-error listener;
  *   - the load is guarded, and a load that changed process.env is this unit's FAIL, and the suite isn't run (rule 4);
  *   - one macrotask later a change from a timer the load left is a stray of this unit (rule 5);
- *   - the counts are normalised, and one macrotask after the run a key left changed is one more failed check,
+ *   - the counts are normalised, and for a suite run in shares checked against the share it was given (ADR
+ *     test-gate-speed/0001 Amendment 6), and one macrotask after the run a key left changed is one more failed check,
  *     named (rule 6; as the last suite in its process, rule 7's check is this one);
  *   - escaped rejections and exceptions are this unit's strays;
  *   - after its run the unit stays up until nothing keeps it alive, or 2 seconds, so a failure its run left for later
@@ -126,7 +127,7 @@ async function runUnit() {
     } else {
       phase = 'running';
       try {
-        r = G.normalize(await (unit.runOptions ? mod.run(unit.runOptions) : mod.run()));
+        r = G.normalize(await (unit.runOptions ? mod.run(unit.runOptions) : mod.run()), unit.runOptions && unit.runOptions.share);
       } catch (err) {
         r = { pass: 0, fail: 1, skipped: 0, error: G.errorText(err) };
       }

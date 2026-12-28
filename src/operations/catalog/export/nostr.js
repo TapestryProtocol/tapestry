@@ -386,7 +386,18 @@ async function exportScope({ D, ctx, read, form, key, scope, after, relays, sign
       }
       // A ruling that opened a node recorded here is named in the entry (ADR 0124 Decision 3).
       const opened = held.ruling && records.some((x) => (held.verdicts.get(x.key) || {}).opened === true);
-      change = await require('./_record').record({ caller: ctx.caller, letters: records, ruling: opened ? held.ruling.key : null });
+      try {
+        change = await require('./_record').record({ caller: ctx.caller, letters: records, ruling: opened ? held.ruling.key : null });
+      } catch (err) {
+        const graph = require('../../graph');
+        if (graph.isCommitOutcomeUnknown(err)) {
+          throw graph.commitOutcomeUnknown(
+            'Letters may already have been sent to relays, and the graph record commit could not be confirmed, so the record may or may not be saved. Look in graph history before you try again.',
+            { cause: err },
+          );
+        }
+        throw err;
+      }
     }
 
     // Where the next call goes on: before the first node whose sends the time cut short, else after the last one

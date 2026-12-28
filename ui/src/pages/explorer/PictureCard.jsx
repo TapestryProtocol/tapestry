@@ -14,6 +14,8 @@ import { Status } from './Reading';
  *
  * `choices` (ADR tapestry-explorer-concept-headers-only/0001 Decision 5): a graph's two pictures (X248) as a row of text
  * links under the title, each { label, to, current }; the one in view is plain text marked aria-current="page".
+ *
+ * `titleRef` (ADR node-reduction-verdict/0004, Settled here, 3) makes the title able to take the focus from code.
  */
 export default function PictureCard({
   title,
@@ -34,6 +36,7 @@ export default function PictureCard({
   filterId = 'explorer-picture-filter',
   children = null,
   foot = null,
+  titleRef = null,
 }) {
   const isReading = state === 'reading';
   const isFailed = state === 'failed';
@@ -43,7 +46,7 @@ export default function PictureCard({
   return (
     <Card className="explorer-picture-card">
       <div className="explorer-picture-head">
-        <h2 className="h4">{title}</h2>
+        <h2 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className="h4">{title}</h2>
         {choices && (
           <div className="explorer-picture-choice-row">
             {choices.map((c) => (c.current ? (

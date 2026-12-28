@@ -31,6 +31,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .brain { padding: 1rem 0; border-top: 1px solid var(--line); }
 .brain-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; }
 .brain-name { font-weight: 600; }
+.notice { margin: .4rem 0 0; font-size: .9rem; color: var(--muted); }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
 .detail { margin-top: .75rem; padding: .75rem; background: var(--panel); border-radius: 6px; font-size: .9rem; }
 .detail dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem .75rem; margin: 0; }

@@ -147,8 +147,8 @@ test('W6 (AC-1): scarf phone-home suppressed and install scripts NOT globally di
 test('W7 (AC-3): bounded by a hard timeout and superseded-run concurrency cancel', () => {
   const src = workflow();
   const f = flat(src);
-  assert(/timeout-minutes:\s*40\b/.test(f),
-    'the job must set timeout-minutes: 40 (a hang guard, not a budget) — ADR 0001 Decision table, Amendments 1 and 2 / AC-3.');
+  assert(/timeout-minutes:\s*60\b/.test(f),
+    'the job must set timeout-minutes: 60 (a hang guard, not a budget) — ADR 0001 Decision table, Amendments 1, 2 and 5 / AC-3.');
   assert(/concurrency:/.test(f),
     'the workflow must declare a concurrency: group so runs don\'t pile up (AC-3).');
   assert(/cancel-in-progress:\s*true/.test(f),
@@ -213,8 +213,8 @@ test('W10 (test-gate-speed #1 AC4; ADR test-gate-speed/0001 Amendments 3 and 5):
     `each part must run npm test with GATE_PART: \${{ matrix.part }}/${n}, the matrix's count, so the parts cover every suite exactly once (Amendments 3 and 5); found ${denom ? denom[0] : 'no GATE_PART'}.`);
   assert(!/GATE_TIMINGS/.test(src),
     'the workflow must not set GATE_TIMINGS: every part reads the checked-in test/gate-timings.json, so all parts compute the same split (Amendment 5).');
-  assert(/run:\s*npm ci\b/.test(part) && /run:\s*npm test\b/.test(part) && /timeout-minutes:\s*40\b/.test(part) && /fetch-depth:\s*0/.test(part),
-    'each part must keep the gate\'s own steps (full-history checkout, npm ci, then npm test) and the 40-minute hang guard (ADR test-hermeticity-ci/0001).');
+  assert(/run:\s*npm ci\b/.test(part) && /run:\s*npm test\b/.test(part) && /timeout-minutes:\s*60\b/.test(part) && /fetch-depth:\s*0/.test(part),
+    'each part must keep the gate\'s own steps (full-history checkout, npm ci, then npm test) and the 60-minute hang guard (ADR test-hermeticity-ci/0001).');
   const check = flat(jobs['stack-free']);
   assert(/needs:\s*\[?\s*stack-free-part\s*\]?/.test(check),
     'stack-free must need stack-free-part, so it carries the parts\' verdict (Amendment 3).');

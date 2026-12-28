@@ -40,6 +40,8 @@ export async function installFirmware({ pass1 = true, pass2 = true, dryRun = fal
     const err = new Error(data.error || 'Firmware install failed');
     if (data.code) err.code = data.code;
     if (data.edits) err.edits = data.edits;
+    // An install that ran before the installed-firmware list failed: the page names its failed steps too.
+    if (data.install) err.install = data.install;
     throw err;
   }
   return data;

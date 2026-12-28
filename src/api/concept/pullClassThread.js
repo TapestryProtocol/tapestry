@@ -80,7 +80,9 @@ const { answerFailure } = require('../../lib/answer-failure');
 // letter from the same relay.
 const COMMUNITY_RELAY = 'wss://dcosl.brainstorm.world';
 
-const API_BASE = process.env.TAPESTRY_API_BASE || 'http://localhost:80';
+// Where this route asks the app's own API: the app's own port on this machine, so its requests are a local caller's on a
+// private brain too (ADR security-auth-exposure/0012). TAPESTRY_API_BASE names another address.
+const API_BASE = process.env.TAPESTRY_API_BASE || `http://127.0.0.1:${process.env.CONTROL_PANEL_PORT || 7778}`;
 
 async function apiGet(endpoint, params = {}) {
   const qs = new URLSearchParams(params).toString();

@@ -235,6 +235,49 @@ test('IW7 [AC6, ADR 0011]: the owner\'s graph writes on the concept answer as be
   assert(le && listed(le), `pov=everyone counts it; got ${show(le).slice(0, 400)}`);
 });
 
+test('IW8: import nostr treats a filled placeholder at an own address as a live own node (never overwrites) and never drops a filled non-bare node sharing an event id, while bare placeholders still fill and merge', async () => {
+  F.needDecl();
+  const state = F.emptyGraph();
+  const dog = F.ownConcept(state);
+  // 1. Filled placeholder at an own address: NostrEvent + ListItem + name, created_at null.
+  const filledOwn = letter(ta, { kind: 39999, at: 1700130000, tags: [['d', 'filled-own'], ['name', 'Filled Own'], ['z', dog.addr.header]] });
+  const filledOwnNode = F.today(state, filledOwn);
+  delete filledOwnNode.props.created_at;
+  delete filledOwnNode.props.id;
+  // 2. Bare placeholder at an own address: NostrEvent + TapestryNode, no created_at, no content.
+  const bareOwn = letter(ta, { kind: 39999, at: 1700130100, tags: [['d', 'bare-own'], ['name', 'Bare Own'], ['z', dog.addr.header]] });
+  const pushPh = (props) => {
+    const n = { eid: state.nextEid++, labels: ['NostrEvent', 'TapestryNode'], props: { tapestryKey: require('crypto').randomUUID(), ...props } };
+    state.nodes.push(n);
+    return n;
+  };
+  pushPh({ uuid: F.addressOf(bareOwn), kind: 39999, pubkey: ta.pubkey });
+  // 3. Another author's letter with TWO extra nodes keyed by its event id: one bare placeholder (must merge/drop) and one filled node with content labels (must NOT be dropped as bare).
+  const peerLetter = letter(al, { kind: 39999, at: 1700130200, tags: [['d', 'peer-item'], ['name', 'Peer Item']] });
+  pushPh({ uuid: F.addressOf(peerLetter), kind: 39999, pubkey: al.pubkey });
+  const bareById = pushPh({ uuid: peerLetter.id, id: peerLetter.id });
+  const filledById = pushPh({ uuid: peerLetter.id, pubkey: al.pubkey, name: 'Filled Side Node' });
+  filledById.labels.push('ListItem');
+
+  const r = F.runImport({
+    state: JSON.parse(JSON.stringify(state)),
+    relays: { [F.PEER_RELAY]: F.relay([filledOwn, bareOwn, peerLetter]) },
+    label: 'import-nostr-filled-ph',
+    requests: [at('imp', { addresses: [F.addressOf(filledOwn), F.addressOf(bareOwn), F.addressOf(peerLetter)] })],
+  });
+  const d = F.data(r, 'imp');
+  assert(F.forRef(d, F.addressOf(filledOwn))[0].outcome === 'own', `filled placeholder at own address must report own; got ${show(F.forRef(d, F.addressOf(filledOwn)))}`);
+  assert(F.forRef(d, F.addressOf(bareOwn))[0].outcome === 'recorded', `bare placeholder at own address must be recorded; got ${show(F.forRef(d, F.addressOf(bareOwn)))}`);
+  assert(F.forRef(d, F.addressOf(peerLetter))[0].outcome === 'recorded', `peer letter must be recorded; got ${show(F.forRef(d, F.addressOf(peerLetter)))}`);
+  const after = r.state();
+  const keptFilledOwn = one(after, F.addressOf(filledOwn), 'filled own');
+  assert(keptFilledOwn.props.id === undefined, 'filled placeholder at own address was not overwritten');
+  const filledBareOwn = one(after, F.addressOf(bareOwn), 'bare own');
+  assert(filledBareOwn.props.id === bareOwn.id, 'bare placeholder at own address was filled');
+  assert(!after.nodes.some((n) => n.props.tapestryKey === bareById.props.tapestryKey), 'bare id-placeholder was merged and dropped');
+  assert(after.nodes.some((n) => n.props.tapestryKey === filledById.props.tapestryKey), 'filled non-bare node at event id was not dropped as a placeholder');
+});
+
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
 
 module.exports = { run };

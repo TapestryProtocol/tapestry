@@ -745,7 +745,30 @@ function conceptLines(key, concepts, folds) {
   return rows;
 }
 
+/** What the preview panel opens for a concept, for a line between two (one that `folds.drawn` or a count holds) and for a
+ *  line from a concept to itself (one of `folds.own`). "Concept headers only" and "Graphical View" both call these, so
+ *  that they say the same (ADR graph-graphical-view/0001 Decision 5). */
+function conceptPreview(key, concepts, folds, nameOf, W, fill) {
+  const lines = conceptLines(key, concepts, folds).map((r) => ({
+    label: W.X265[r.label],
+    count: r.n === undefined ? null : fill(W.X267, { n: countText(r.n) }),
+    concepts: (r.keys || []).map((k) => ({ key: k, name: nameOf(k) })),
+  }));
+  return { kind: 'headers-concept', key, name: nameOf(key), lines };
+}
+function linePreview(line, nameOf, W, fill) {
+  const w = lineWords(line, nameOf, W, fill);
+  return { kind: 'headers-line', name: w.head, sentence: w.sentence, rows: routeRows(line, nameOf, W, fill) };
+}
+function ownPreview(own, nameOf, W, fill) {
+  const { label } = ownWords(own, nameOf, W, fill);
+  const rows = routeRows(own.line, nameOf, W, fill);
+  if (own.type === 'HAS_INSTANCE') return { kind: 'headers-self-instance', conceptKey: own.concept, name: label, rows };
+  const items = rows.map((r) => ({ key: r.to.tapestryKey, name: r.to.name || W.X84, template: r.template, values: r.values }));
+  return { kind: 'own-properties', conceptKey: own.concept, name: label, items };
+}
+
 module.exports = {
   foldHubs, layoutHeadersPicture, placeTargets, lightOf, fitScale, tabOrder,
-  countWords, ownWords, lineWords, routeRows, conceptLines,
+  countWords, ownWords, lineWords, routeRows, conceptLines, conceptPreview, linePreview, ownPreview,
 };

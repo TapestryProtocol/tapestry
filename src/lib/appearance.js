@@ -31,7 +31,7 @@ const READING_PATH_PREFIXES = ['/about', '/about-brainstorm-search', '/how-searc
 // The working pages (story appearance-setting/3, ADR 0003 sub-decision 5): the same 'profile' hint. /assistant is matched
 // only after the design shell, so /assistants is never taken for it. /information-for-agents is a developer page
 // (ADR 0004 sub-decision 4).
-const WORKING_PATH_PREFIXES = ['/tags', '/tag', '/pins', '/pin', '/assistant', '/setup', '/developers', '/information-for-agents'];
+const WORKING_PATH_PREFIXES = ['/tags', '/tag', '/pins', '/pin', '/assistant', '/setup', '/developers', '/information-for-agents', '/sign-in'];
 // The search home (story appearance-setting/4): an exact path, since every path starts with it.
 const SEARCH_HOME_PATH = '/';
 

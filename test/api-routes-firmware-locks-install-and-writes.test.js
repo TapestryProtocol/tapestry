@@ -898,7 +898,7 @@ test('IW1: per-call install mark isolates concurrent outside requests with reque
     fs.writeFileSync(spOn, JSON.stringify({ firmwareSafety: { on: true } }));
     const cliOn = spawnSync(process.execPath, [path.join(ROOT, 'src/firmware/install.js')], {
       cwd: ROOT,
-      env: { ...process.env, TAPESTRY_SETTINGS_PATH: spOn, TAPESTRY_API_BASE: 'http://127.0.0.1:1' },
+      env: { ...process.env, TAPESTRY_SETTINGS_PATH: spOn, TAPESTRY_API_BASE: 'http://127.0.0.1:1', NEO4J_URI: 'bolt://127.0.0.1:1' },
       encoding: 'utf8',
       timeout: 15000,
     });
@@ -913,7 +913,7 @@ test('IW1: per-call install mark isolates concurrent outside requests with reque
     fs.writeFileSync(spOff, JSON.stringify({ firmwareSafety: { on: false } }));
     const cliOff = spawnSync(process.execPath, [path.join(ROOT, 'src/firmware/install.js'), '--pass1'], {
       cwd: ROOT,
-      env: { ...process.env, TAPESTRY_SETTINGS_PATH: spOff, TAPESTRY_API_BASE: 'http://127.0.0.1:1' },
+      env: { ...process.env, TAPESTRY_SETTINGS_PATH: spOff, TAPESTRY_API_BASE: 'http://127.0.0.1:1', NEO4J_URI: 'bolt://127.0.0.1:1' },
       encoding: 'utf8',
       timeout: 15000,
     });

@@ -74,7 +74,7 @@ async function importEventDirect(event, uuid) {
   const namesTag = event.tags.find(t => t[0] === 'names');
   const name = nameTag?.[1] || namesTag?.[1] || '';
 
-  // An event-less node at this address (an add-subset set, or one event-less-nodes took NostrEvent off) takes the
+  // An event-less node at this address (a set made with no event, or one event-less-nodes took NostrEvent off) takes the
   // event: it gets NostrEvent back, so the MERGE below lands on it (ADR graph-operations-foundation/0003 Decision 9).
   await writeCypher(`
     MATCH (x:TapestryNode {uuid: $uuid}) WHERE NOT x:NostrEvent

@@ -5,7 +5,9 @@
  * JSON state file of test/helpers/graphFake.js's shape, every statement run by test/helpers/cypherEngine.js, reads and
  * writes, as Neo4j would, with Tapestry's uniqueness rules. A statement outside the engine's subset (graph search's
  * CALL, SHOW FULLTEXT INDEXES) goes to graphFake.js's own exec, so the other operations a suite calls still run.
- * test/helpers/operationsHarness.js installs it for a scenario's graphFake: { stateFile, engine: 'cypher' }, and
+ * test/helpers/operationsHarness.js installs it for a scenario's graphFake: { stateFile, engine: 'cypher' } (with
+ * { holdInMemory: true } when the run qualifies, holding the graph and read log lines in memory between disk writes,
+ * flushing via flush(), and re-reading on outside edits when no lines are held or throwing when lines are held), and
  * test/helpers/externalCliServer.js for spec.graphFakeEngine 'cypher'.
  *
  *   writeTransaction(work)  runs work(tx) over a copy of the graph, as one Neo4j transaction:
@@ -59,6 +61,7 @@
 const fs = require('fs');
 const crypto = require('crypto');
 const engine = require('./cypherEngine');
+const { cloneValue, makeHeldState } = require('./heldGraphState');
 
 /** A row's value as the real driver's rows hold it once toJS has run (the state's driver.integers; see above). */
 function driverShaped(v, inMap = false) {
@@ -132,10 +135,12 @@ function doMeanwhile(st, one, eids) {
 }
 const kindOf = (cypher) => { try { return engine.writesOf(cypher) ? 'write' : 'read'; } catch { return /\b(CREATE|MERGE|SET|DELETE|REMOVE)\b/i.test(String(cypher)) ? 'write' : 'read'; } };
 
-function fakeGraph(stateFile) {
-  return {
+
+function fakeGraph(stateFile, { holdInMemory = false } = {}) {
+  const held = holdInMemory ? makeHeldState(stateFile) : null;
+  const api = {
     async writeTransaction(work) {
-      const committed = readState(stateFile);
+      const committed = holdInMemory ? held.snapshotWithHeld() : readState(stateFile);
       const f = committed.failures || {};
       if (f.unreachable && !(f.unreachable.after > 0)) throw unreachableError();
       if (f.slow && f.slow.ms > 0) await new Promise((resolve) => setTimeout(resolve, f.slow.ms));
@@ -210,16 +215,32 @@ function fakeGraph(stateFile) {
         if (f.unreachable) f.unreachable.after -= 1;
         keepFailures(s);
         s.log = [...(committed.log || []), { call: 'begin' }, ...log, { call: 'commit' }];
-        writeState(stateFile, s);
+        if (holdInMemory) held.writeAndCache(s); else writeState(stateFile, s);
         return result;
       } catch (err) {
         keepFailures(committed);
         committed.log = [...(committed.log || []), { call: 'begin' }, ...log, { call: 'rollback', error: String((err && err.message) || err).slice(0, 300), code: (err && err.code) || null }];
-        writeState(stateFile, committed);
+        if (holdInMemory) held.writeAndCache(committed); else writeState(stateFile, committed);
         throw err;
       }
     },
     async read(cypher, params) {
+      if (holdInMemory) {
+        const s = held.syncFromDisk();
+        const f = s.failures || {};
+        if (f.unreachable && !(f.unreachable.after > 0)) throw unreachableError();
+        if (f.failReads && f.failReads.times > 0) {
+          const next = held.snapshotWithHeld();
+          next.failures.failReads.times -= 1;
+          held.writeAndCache(next);
+          throw unreachableError();
+        }
+        const safeState = (Array.isArray(s.nodes) && Array.isArray(s.rels) && Number.isInteger(s.nextEid)) ? s : { ...s };
+        const rawRows = exec(safeState, cypher, params || {}, { write: false }).rows;
+        const rows = shapedRows(s, cloneValue(rawRows));
+        held.holdLine({ call: 'read', kind: kindOf(cypher), query: oneLine(cypher).slice(0, 200) });
+        return rows;
+      }
       const s = readState(stateFile);
       const f = s.failures || {};
       if (f.unreachable && !(f.unreachable.after > 0)) throw unreachableError();
@@ -235,6 +256,12 @@ function fakeGraph(stateFile) {
       return rows;
     },
   };
+  if (holdInMemory) {
+    api.holdsInMemory = true;
+    api.flush = () => held.flush();
+    api.currentState = () => held.syncFromDisk();
+  }
+  return api;
 }
 
 /** The transactions in a state's log, from entry `from`: [{ statements, outcome, error, code, meanwhile }]. */

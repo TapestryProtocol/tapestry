@@ -39,7 +39,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const SITE_TRUST = path.join(ROOT, 'src/utils/siteTrust.js');
-const CONTROL_PANEL = path.join(ROOT, 'bin/control-panel.js');
+const CONTROL_PANEL = path.join(ROOT, 'src/app.js');
 const SECURITY_MD = path.join(ROOT, 'SECURITY.md');
 
 const BASE = process.env.BRAINSTORM_BASE_URL || 'http://localhost:7778';
@@ -339,12 +339,12 @@ test('U13 isBlockedProbePath NEVER blocks an ACME HTTP-01 challenge', () => {
 
 test('S1 control-panel registers both document routes', () => {
   const src = readSafe(CONTROL_PANEL);
-  assert(src, 'bin/control-panel.js must be readable.');
+  assert(src, 'src/app.js must be readable.');
   assert(/['"`]\/\.well-known\/security\.txt['"`]/.test(src),
-    'bin/control-panel.js must register GET /.well-known/security.txt. Note express.static ' +
+    'src/app.js must register GET /.well-known/security.txt. Note express.static ' +
     'ignores dotfile paths by default, so a file in public/ would not be served.');
   assert(/['"`]\/robots\.txt['"`]/.test(src),
-    'bin/control-panel.js must register GET /robots.txt.');
+    'src/app.js must register GET /robots.txt.');
 });
 
 test('S2 the deny rule sits AFTER static middleware and BEFORE the SPA catch-all', () => {
@@ -355,7 +355,7 @@ test('S2 the deny rule sits AFTER static middleware and BEFORE the SPA catch-all
   const denyIdx = src.lastIndexOf('isBlockedProbePath');
   const catchAllIdx = src.search(/app\.get\(\s*['"`]\*['"`]/);
   const lastStaticIdx = src.lastIndexOf('express.static');
-  assert(denyIdx !== -1, 'bin/control-panel.js must call isBlockedProbePath.');
+  assert(denyIdx !== -1, 'src/app.js must call isBlockedProbePath.');
   assert(catchAllIdx !== -1, 'The SPA catch-all must still exist.');
   assert(denyIdx < catchAllIdx,
     'The deny rule must be registered BEFORE the SPA catch-all, or the catch-all swallows ' +
@@ -394,6 +394,14 @@ test('S5 docker-compose passes ALLOW_INDEXING through to the container', () => {
     'place it matters, with no local symptom.');
   assert(/ALLOW_INDEXING:-false/.test(compose),
     'The compose default for ALLOW_INDEXING must be false (fail closed).');
+});
+
+test('S6 docker-compose passes BRAINSTORM_READ_ACCESS through to the container, and sets no value of its own', () => {
+  const compose = readSafe(path.join(ROOT, 'docker-compose.yml'));
+  const lines = compose.split('\n').filter((l) => /^\s*-\s*BRAINSTORM_READ_ACCESS=/.test(l)).map((l) => l.trim());
+  assert(lines.length === 1 && lines[0] === '- BRAINSTORM_READ_ACCESS=${BRAINSTORM_READ_ACCESS:-}',
+    'docker-compose.yml must forward BRAINSTORM_READ_ACCESS into the container environment, empty when it is unset, so ' +
+    `the app decides (ADR security-auth-exposure/0012); got ${JSON.stringify(lines)}`);
 });
 
 /* ─────────────── H-class: live HTTP ─────────────── */

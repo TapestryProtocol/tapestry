@@ -6,7 +6,8 @@
  *   - DListOverview.jsx: full import shows how many items were refused by a firmware lock and how many failed another
  *     way, each item once, with every reason, from the import step and the wiring step.
  *   - DatabaseSettings.jsx: "Wipe Neo4j" shows the firmware-safety-off notice before press, names the place of the
- *     switch, and displays the refusal reason returned by the server.
+ *     switch, and displays the refusal reason returned by the server. When no answer it can read comes back it says the
+ *     wipe may or may not have happened, and reads the counts again.
  */
 
 const { jsxEnv, text, all, buttons, press } = require('./helpers/jsxRender');
@@ -180,34 +181,37 @@ test('DListOverview full import shows another kind of failure as not imported, n
   for (const reason of ['Event not found in strfry', 'Could not add the element.', 'The connection closed.']) assert(rendered.includes(reason), `"${reason}" is shown; got: ${rendered}`);
 });
 
-test('DatabaseSettings shows firmware-safety-off notice before Wipe Neo4j press and displays refusal reason', async () => {
+async function runDatabaseSettingsWipe({ role = 'owner', wipeResponses, statsSequence }) {
   const savedFetch = globalThis.fetch;
+  let statsCalls = 0;
+  let wipeCalls = 0;
+  const requestedUrls = [];
   globalThis.fetch = async (url, opts) => {
     const u = String(url);
+    requestedUrls.push({ url: u, method: (opts && opts.method) || 'GET', body: opts && opts.body });
     if (u.includes('/api/strfry/scan/count')) {
       return { ok: true, json: async () => ({ count: 10 }) };
     }
+    if (u.includes('/api/neo4j/wipe')) {
+      const idx = Math.min(wipeCalls, wipeResponses.length - 1);
+      wipeCalls++;
+      const answer = wipeResponses[idx];
+      if (answer instanceof Error) throw answer;
+      const [status, body] = answer;
+      return { ok: status < 400, status, json: async () => { if (body instanceof Error) throw body; return body; } };
+    }
     if (u.includes('/api/neo4j/query')) {
-      const body = opts && opts.body ? JSON.parse(opts.body) : {};
-      if (/DETACH DELETE/i.test(body.cypher || '')) {
-        return {
-          ok: false,
-          status: 409,
-          json: async () => ({
-            success: false,
-            code: 'firmware-node',
-            error: 'Write queries on /api/neo4j/query require firmware safety turned off. Nothing changed.',
-          }),
-        };
-      }
-      return { ok: true, json: async () => ({ success: true, data: [{ nodes: 5, rels: 8 }] }) };
+      const idx = Math.min(statsCalls, statsSequence.length - 1);
+      statsCalls++;
+      const row = statsSequence[idx];
+      return { ok: true, json: async () => ({ success: true, data: [row] }) };
     }
     return { ok: true, json: async () => ({ success: true }) };
   };
   try {
     const env = jsxEnv({
       stubs: () => ({
-        'context/AuthContext': { useAuth: () => ({ user: { classification: 'owner' } }) },
+        'context/AuthContext': { useAuth: () => ({ user: { classification: role } }) },
       }),
     });
     const mod = env.load('ui/src/pages/settings/DatabaseSettings.jsx');
@@ -215,25 +219,109 @@ test('DatabaseSettings shows firmware-safety-off notice before Wipe Neo4j press 
     await env.mount(env.h(DatabaseSettings, {}));
 
     const before = text(env.tree);
-    assert(/Requires firmware safety to be turned off/i.test(before),
-      `Wipe Neo4j must warn about firmware safety before pressing; got: ${before}`);
-    assert(before.includes("Firmware safety in the Explorer's account menu"), `the notice names the place of the switch; got: ${before}`);
-    assert(!/Settings\s*→\s*Firmware/i.test(before), `the notice names no other place; got: ${before}`);
-
     const wipeBtn = buttons(env.tree).find((b) => /Wipe Neo4j/i.test(text(b)));
-    assert(wipeBtn, 'Wipe Neo4j button must render for owner');
+    assert(wipeBtn, `Wipe Neo4j button must render for ${role}`);
     await press(env, wipeBtn);
 
     const confirmBtn = buttons(env.tree).find((b) => /Yes, wipe it/i.test(text(b)));
     assert(confirmBtn, 'Confirmation button must appear after first click');
     await press(env, confirmBtn);
 
-    const after = text(env.tree);
-    assert(after.includes('Write queries on /api/neo4j/query require firmware safety turned off.'),
-      `refusal reason must display after Wipe Neo4j refusal; got: ${after}`);
+    return { before, after: text(env.tree), statsCalls, wipeCalls, requestedUrls };
   } finally {
     globalThis.fetch = savedFetch;
   }
+}
+
+test('DatabaseSettings shows firmware-safety-off notice before Wipe Neo4j press, calls POST /api/neo4j/wipe with no query, and displays 409 refusal reason', async () => {
+  const { before, after, statsCalls, wipeCalls, requestedUrls } = await runDatabaseSettingsWipe({
+    role: 'owner',
+    statsSequence: [{ nodes: 5, rels: 8 }],
+    wipeResponses: [[409, {
+      success: false,
+      code: 'firmware-node',
+      error: 'Wiping the Neo4j graph requires firmware safety to be turned off first. Nothing changed.',
+    }]],
+  });
+  assert(/Requires firmware safety to be turned off/i.test(before),
+    `Wipe Neo4j must warn about firmware safety before pressing; got: ${before}`);
+  assert(before.includes("Firmware safety in the Explorer's account menu"), `the notice names the place of the switch; got: ${before}`);
+  assert(!/Settings\s*→\s*Firmware/i.test(before), `the notice names no other place; got: ${before}`);
+  assert(wipeCalls === 1, `expected 1 POST /api/neo4j/wipe call; got ${wipeCalls}`);
+  const wipeReq = requestedUrls.find((r) => r.url.includes('/api/neo4j/wipe'));
+  assert(wipeReq && wipeReq.method === 'POST' && !wipeReq.body,
+    `wipe must POST with no body; got ${JSON.stringify(wipeReq)}`);
+  assert(statsCalls === 1, `409 refusal should not re-read counts; got ${statsCalls}`);
+  assert(after.includes('Wiping the Neo4j graph requires firmware safety to be turned off first.'),
+    `refusal reason must display after Wipe Neo4j refusal; got: ${after}`);
+});
+
+test('DatabaseSettings shows the server 403 reason when an admin presses Wipe Neo4j', async () => {
+  const { after, statsCalls } = await runDatabaseSettingsWipe({
+    role: 'admin',
+    statsSequence: [{ nodes: 5, rels: 8 }],
+    wipeResponses: [[403, { success: false, error: 'Only the owner can do this.' }]],
+  });
+  assert(after.includes('Only the owner can do this.'), `admin must see 403 reason; got: ${after}`);
+  assert(statsCalls === 1, `403 should not re-read counts; got ${statsCalls}`);
+});
+
+test('DatabaseSettings shows fixed 500 refusal message without refreshing counts on database refusal', async () => {
+  const { after, statsCalls } = await runDatabaseSettingsWipe({
+    role: 'owner',
+    statsSequence: [{ nodes: 5, rels: 8 }],
+    wipeResponses: [[500, { success: false, error: 'Could not wipe the Neo4j graph. Nothing changed.' }]],
+  });
+  assert(after.includes('Could not wipe the Neo4j graph. Nothing changed.'), `500 refusal must display; got: ${after}`);
+  assert(statsCalls === 1, `500 refusal should not re-read counts; got ${statsCalls}`);
+});
+
+test('DatabaseSettings shows outcome-unknown message and re-reads database counts', async () => {
+  const { before, after, statsCalls } = await runDatabaseSettingsWipe({
+    role: 'owner',
+    statsSequence: [{ nodes: 5, rels: 8 }, { nodes: 0, rels: 0 }],
+    wipeResponses: [[500, {
+      success: false,
+      code: 'outcome-unknown',
+      error: 'The wipe commit could not be confirmed, so the Neo4j graph may or may not have been wiped. Check the database counts; wiping again is safe.',
+    }]],
+  });
+  assert(before.includes('5') && before.includes('8'), `before must show initial counts; got: ${before}`);
+  assert(after.includes('may or may not have been wiped'), `outcome-unknown message must display; got: ${after}`);
+  assert(statsCalls === 2, `outcome-unknown must re-read counts; got ${statsCalls}`);
+  assert(after.includes('0'), `after must show refreshed count 0; got: ${after}`);
+});
+
+test('DatabaseSettings says a wipe may or may not have happened, and re-reads the counts, when no answer it can read comes back', async () => {
+  const notJson = () => new SyntaxError('Unexpected token < in JSON at position 0');
+  for (const [what, answer] of [
+    ['a proxy\'s 504 page', [504, notJson()]],
+    ['a 200 that is not JSON', [200, notJson()]],
+    ['a dropped connection', new TypeError('Failed to fetch')],
+    ['an empty JSON answer', [502, null]],
+    ['a proxy\'s own JSON', [504, { error: 'Gateway timeout' }]],
+  ]) {
+    const { after, statsCalls, wipeCalls } = await runDatabaseSettingsWipe({
+      role: 'owner',
+      statsSequence: [{ nodes: 5, rels: 8 }, { nodes: 0, rels: 0 }],
+      wipeResponses: [answer],
+    });
+    assert(wipeCalls === 1, `[${what}] the page doesn't wipe again by itself; got ${wipeCalls}`);
+    assert(/may or may not have been wiped/.test(after) && /may still be running/.test(after) && /wiping again is safe/i.test(after),
+      `[${what}] the page says what it knows and what to do; got: ${after}`);
+    assert(!/Unexpected token|Failed to fetch|Gateway timeout|Failed to wipe|nothing changed/i.test(after), `[${what}] and nothing else; got: ${after}`);
+    assert(statsCalls === 2, `[${what}] the counts are read again; got ${statsCalls}`);
+  }
+});
+
+test('DatabaseSettings shows deleted count and refreshes counts on successful wipe', async () => {
+  const { after, statsCalls } = await runDatabaseSettingsWipe({
+    role: 'owner',
+    statsSequence: [{ nodes: 5, rels: 8 }, { nodes: 0, rels: 0 }],
+    wipeResponses: [[200, { success: true, deleted: 5 }]],
+  });
+  assert(after.includes('5 nodes removed'), `success must show deleted count; got: ${after}`);
+  assert(statsCalls === 2, `success must refresh counts; got ${statsCalls}`);
 });
 
 async function run() {

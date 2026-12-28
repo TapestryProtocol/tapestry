@@ -22,6 +22,10 @@
 # install and runs lifecycle seed-firmware alone, which keeps them, and answers success with "skipped":"firmware-edits".
 # The marker is written as for any success, so GET /api/ready answers, and one line says the edits were kept. With no
 # edits the route installs as it did.
+#
+# An install can finish with steps that failed or whose commit can't be confirmed: its answer starts {"success":true and
+# holds "incomplete" with the counts. It ran to its end, so the marker is written and the start goes on as for any
+# success, and one line gives the counts and says to run the install again.
 
 API="http://127.0.0.1:${CONTROL_PANEL_PORT:-7778}"
 MARKER="${FIRMWARE_ON_BOOT_MARKER:-/var/lib/brainstorm/firmware-on-boot.installed}"
@@ -84,6 +88,10 @@ for ((try = 1; try <= TRIES; try++)); do
           printf '%s' "$VERSION" > "$MARKER"
           case "$RESULT" in
             *'"skipped":"firmware-edits"'*) echo "[firmware-on-boot] kept the owner's firmware edits: ran lifecycle seed-firmware alone, not the older install" ;;
+            *'"incomplete":{"failed":'*)
+              COUNTS="$(printf '%s' "$RESULT" | sed -n 's/.*"incomplete":{"failed":\([0-9]*\),"unconfirmed":\([0-9]*\)}.*/\1 failed, \2 not confirmed/p')"
+              echo "[firmware-on-boot] the install finished with steps that failed or can't be confirmed (${COUNTS:-counts not read}); the app's log names them. Run the install again from Settings, Firmware: that is safe"
+              ;;
           esac
           ;;
         *) echo "[firmware-on-boot] the install did not finish, trying again" ;;

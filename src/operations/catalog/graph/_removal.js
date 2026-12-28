@@ -207,11 +207,23 @@ async function countsOf(read, keys) {
   return out;
 }
 
-/** The nodes keyed `keys`, whole → Map(key → node). */
+/** The nodes keyed `keys`, whole → Map(key → node), with `out.tagCounts` holding each node's tag count. */
 async function nodesWhole(read, keys) {
-  if (!keys.length) return new Map();
-  const rows = await read('MATCH (n:TapestryNode) WHERE n.tapestryKey IN $keys AND NOT n:GraphChange RETURN n.tapestryKey AS key, n AS n', { keys });
-  return new Map(rows.filter((r) => text(r.key) && isObject(r.n)).map((r) => [r.key, r.n]));
+  const out = new Map();
+  const tagCounts = new Map();
+  out.tagCounts = tagCounts;
+  if (!keys.length) return out;
+  const rows = await read(
+    'MATCH (n:TapestryNode) WHERE n.tapestryKey IN $keys AND NOT n:GraphChange RETURN n.tapestryKey AS key, n AS n, COUNT { MATCH (n)-[:HAS_TAG]->(:NostrEventTag) } AS tagCount',
+    { keys },
+  );
+  for (const r of rows) {
+    if (text(r.key) && isObject(r.n)) {
+      out.set(r.key, r.n);
+      tagCounts.set(r.key, asCount(r.tagCount));
+    }
+  }
+  return out;
 }
 
 /** Every relationship of the nodes keyed `keys`, one way, each row under its node. */
@@ -762,7 +774,7 @@ function factsFor(parts, whole) {
   return new Map(parts.map(({ key }) => {
     const n = whole.get(key);
     if (!n) throw new Error(`${key} went missing while it was read. Nothing was deleted; try again`);
-    return [key, N.factsOf(key, n)];
+    return [key, N.factsOf(key, n, whole.tagCounts ? whole.tagCounts.get(key) : undefined)];
   }));
 }
 

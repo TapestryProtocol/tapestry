@@ -8,7 +8,8 @@
  * It compares three sets, each as "METHOD /path":
  *   registered — what the server registers under /api/: the admin-action sweep's router walk (test/helpers/routeWalk.js)
  *                in a CHILD PROCESS (register(app) has side effects the gate must not see), plus any /api/ route the
- *                entrypoint bin/control-panel.js registers itself, found by a scan of its source (none today);
+ *                app's builder src/app.js or the entrypoint bin/control-panel.js registers itself, found by a scan of
+ *                their source (none today);
  *   documented — the method entries under `paths:` in the document the server serves at /docs: src/api/openapi.yaml,
  *                read with js-yaml (the reader the server uses, so a path key in quotes counts like any other), plus
  *                the entries the operations module generates from each operation's declaration
@@ -21,7 +22,7 @@
  * registered wherever GET is (Express answers HEAD for every GET route).
  *
  *   W1 — the child walk returns the whole router without touching a router file.                          [AC1]
- *   E1 — the entrypoint scan: bin/control-panel.js registers no /api/ route today; an added one is found.   [AC1]
+ *   E1 — the entrypoint scan: src/app.js and bin/control-panel.js register no /api/ route; an added one is found. [AC1]
  *   M1 — matching: :param, {param} and * are one segment; the method counts; trailing slash; HEAD as GET.  [AC1]
  *   M2 — quoted path keys (single and double) are read like plain ones, in a fragment and in the real
  *        document (today '/api/settings/{keyPath}', which documents DELETE /api/settings/*).              [AC1]
@@ -52,7 +53,7 @@ const ROOT = path.resolve(__dirname, '..');
 const OPENAPI = path.join(ROOT, 'src/api/openapi.yaml');
 const OPERATIONS_DOCS = path.join(ROOT, 'src/operations/openapi.js');
 const GAPS = path.join(ROOT, 'test/fixtures/openapi-known-gaps.json');
-const ENTRYPOINT = path.join(ROOT, 'bin/control-panel.js');
+const ENTRYPOINTS = ['src/app.js', 'bin/control-panel.js'].map((f) => path.join(ROOT, f));
 const WALKER = path.join(ROOT, 'test/helpers/routeWalk.js');
 const NL = String.fromCharCode(10);
 
@@ -109,7 +110,7 @@ function documentedPairs(text) {
 
 /**
  * The document the server serves at /docs for this YAML text: the YAML plus the entries the operations module
- * generates from each declaration (bin/control-panel.js serves withOperationDocs(yaml.load(…)); ADR
+ * generates from each declaration (src/app.js serves withOperationDocs(yaml.load(…)); ADR
  * graph-operations-foundation/0001 Decision 6). Throws the right failing reason while the module is missing.
  */
 function servedDocument(text) {
@@ -185,7 +186,7 @@ function registeredPairs() {
   const { child, data } = walk();
   assert(child.status === 0 && data && !data.registerError,
     `the router walk failed (exit ${child.status}): ${(data && data.registerError) || (child.stderr || '').slice(0, 300)}`);
-  return [...data.routes.map((r) => [r.method, r.path]), ...scanEntrypoint(fs.readFileSync(ENTRYPOINT, 'utf8'))];
+  return [...data.routes.map((r) => [r.method, r.path]), ...ENTRYPOINTS.flatMap((f) => scanEntrypoint(fs.readFileSync(f, 'utf8')))];
 }
 
 /** The gap list's lines, or throw the right failing reason. */
@@ -218,12 +219,12 @@ test('W1: the child walk returns the whole router without touching a router file
 });
 
 test('E1: the entrypoint registers no /api/ route itself today, and one added to it would be counted', () => {
-  const real = scanEntrypoint(fs.readFileSync(ENTRYPOINT, 'utf8'));
-  assert(real.length === 0, `bin/control-panel.js registers /api/ routes itself: ${JSON.stringify(real)} — they count as registered; document them or list them`);
+  const real = ENTRYPOINTS.flatMap((f) => scanEntrypoint(fs.readFileSync(f, 'utf8')));
+  assert(real.length === 0, `src/app.js or bin/control-panel.js registers /api/ routes itself: ${JSON.stringify(real)} — they count as registered; document them or list them`);
   const injected = `app.use(authMiddleware);${NL}app.get('/api/__entry_demo__', (req, res) => res.json({}));${NL}app.post("/api/__entry_demo_post__/:id", h);`;
   const found = scanEntrypoint(injected).map(([m, p]) => `${m} ${p}`);
   assert(found.includes('GET /api/__entry_demo__') && found.includes('POST /api/__entry_demo_post__/:id'),
-    `the entrypoint scan must find routes added to bin/control-panel.js; found ${JSON.stringify(found)}`);
+    `the entrypoint scan must find routes added to src/app.js or bin/control-panel.js; found ${JSON.stringify(found)}`);
 });
 
 test('M1: :param, {param} and * read as one segment; the method counts; a trailing slash and a documented HEAD don\'t', () => {

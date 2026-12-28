@@ -521,6 +521,53 @@ test('DS31: a superset that only a Set label names, wired to its header, is not-
   assert(nodeOf(G.readState(file), key), 'and it stays');
 });
 
+test('DS32: an undated set of the owner\'s own with a name, or with tags, is live and can be deleted when nothing else stops it', async () => {
+  needDecl();
+  let namedKey = null;
+  let taggedKey = null;
+  const { file } = await G.fresh('delete-set-undated-live', {
+    mutate: (s, q, b) => {
+      const gardenSup = b.byKey(q.made.garden.nodes.superset);
+      const setSup = b.byKey(q.k.supersets.set);
+      const named = b.add(['NostrEvent', 'ListItem', 'Set', 'TapestryNode'], {
+        uuid: `39999:${OWNER}:undated-named-bed`,
+        kind: 39999,
+        pubkey: OWNER,
+        name: 'undated named bed',
+        tapestryKey: b.key(),
+      });
+      b.link(gardenSup, 'IS_A_SUPERSET_OF', named);
+      b.link(setSup, 'HAS_ELEMENT', named);
+      namedKey = named.props.tapestryKey;
+
+      const tagged = b.add(['NostrEvent', 'ListItem', 'Set', 'TapestryNode'], {
+        uuid: `39999:${OWNER}:undated-tagged-bed`,
+        kind: 39999,
+        pubkey: OWNER,
+        tapestryKey: b.key(),
+      });
+      b.tag(tagged, ['d', 'undated-tagged-bed'], 0);
+      b.tag(tagged, ['z', `39998:${TA}:set`], 1);
+      b.link(gardenSup, 'IS_A_SUPERSET_OF', tagged);
+      b.link(setSup, 'HAS_ELEMENT', tagged);
+      taggedKey = tagged.props.tapestryKey;
+    },
+  });
+  const a = G.runOn(file, [
+    del('dry-named', { set: namedKey, dryRun: true }),
+    del('real-named', { set: namedKey }),
+    del('dry-tagged', { set: taggedKey, dryRun: true }),
+    del('real-tagged', { set: taggedKey }),
+  ]);
+  for (const [dryId, realId, key] of [['dry-named', 'real-named', namedKey], ['dry-tagged', 'real-tagged', taggedKey]]) {
+    const dDry = a.req(dryId);
+    assert(dDry.status === 200 && dDry.body.data.outcome === 'would-delete', `${dryId}: would-delete; got ${dDry.status} ${show(dDry.body).slice(0, 400)}`);
+    const dReal = a.req(realId);
+    assert(dReal.status === 200 && dReal.body.data.outcome === 'deleted', `${realId}: deleted; got ${dReal.status} ${show(dReal.body).slice(0, 400)}`);
+    assert(!nodeOf(G.readState(file), key), `${realId}: set is gone`);
+  }
+});
+
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
 
 module.exports = { run };

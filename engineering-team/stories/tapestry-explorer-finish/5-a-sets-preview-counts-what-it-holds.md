@@ -1,6 +1,6 @@
 # Story 5: A set's preview counts what the set holds
 
-**Status:** Done, except the look at staging (last criterion). Story and tests approved by the owner 2026-12-24 ("Yes, both", to a message that asked for this and for opening the pull request, not merging it). The code was written ahead of that approval.
+**Status:** Done. Merged into staging in PR 640 on 2026-12-24. Story and tests approved by the owner 2026-12-24 ("Yes, both", to a message that asked for this and for opening the pull request, not merging it). The code was written ahead of that approval.
 **Created:** 2026-12-23
 **Updated:** 2026-12-24, on staging `979547a81`, where the bug still stands
 **Type:** Bug
@@ -16,11 +16,11 @@ The owner's trial of `tapestry-explorer-change` #4 met it on a test instance on 
 As an instance's owner or admin, I want a set's preview to say how many elements and sets it holds, so that I don't take a full set for an empty one.
 
 ## Acceptance criteria
-- [ ] **From the Sets table.** Given a set with elements and sets directly in it, when its preview opens from the table, then "Elements directly in it" is the number in the set's row, and "Sets inside it" is how many of the concept's sets sit directly inside it.
-- [ ] **From the Set tree picture.** The same two numbers, for a concept with any number of sets.
-- [ ] **An empty set reads 0 and 0.**
-- [ ] **Nothing else changes.** The panel's words, their order, and every other kind of preview stay as they are, the Graphical View's set previews included.
-- [ ] **Seen on staging.** After the merge, on a concept with nested sets, the preview agrees with the table's row and with the set's own page.
+- [x] **From the Sets table.** Given a set with elements and sets directly in it, when its preview opens from the table, then "Elements directly in it" is the number in the set's row, and "Sets inside it" is how many of the concept's sets sit directly inside it.
+- [x] **From the Set tree picture.** The same two numbers, for a concept with any number of sets.
+- [x] **An empty set reads 0 and 0.**
+- [x] **Nothing else changes.** The panel's words, their order, and every other kind of preview stay as they are, the Graphical View's set previews included.
+- [x] **Seen on staging.** After the merge, on a concept with nested sets, the preview agrees with the table's row and with the set's own page. The owner looked at the Sets tab of the nostr relay concept there on 2026-12-24: "it appears to be working as intended".
 
 ## Concepts touched
 None. The story reads `graph list-sets` as it is and writes nothing.

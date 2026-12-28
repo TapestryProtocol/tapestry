@@ -18,11 +18,11 @@
  *   PP1a the fourth tab, "Health Audit" (X172), opens /explorer/health-audit on its sub-tab "Overview": the tab current,
  *        K1's head, and a card whose row "Tabs of Health Audit" (L4) holds "Overview", "Node Status", "JSON Schemas and
  *        Property Trees" and "Node Reduction" (HA2); each sub-tab opens its own address with "Health Audit" still
- *        current, and shows its name; "Node Reduction", not built, shows HA1 with HA9; "Node Status"
- *        (graph-health-overview #2) sends one GET of graph list-node-status, and so does "Overview" (story #3);
+ *        current, and shows its name and no placeholder; "Node Status" (graph-health-overview #2) and "Node Reduction"
+ *        (graph-node-reduction #1) each send one GET of graph list-node-status, and so does "Overview" (story #3);
  *        "Overview" (graph-health-overview #1) and "JSON Schemas and Property Trees" (graph-health-audit #1) each send
  *        one GET of graph check-json-schemas; the Overview shows its checks and the stats HA7, no longer HA3 to HA6
- *   PP1c with a tapestry in view, the three built sub-tabs keep their placeholders and read nothing; for the whole graph, a 401 or a 403
+ *   PP1c with a tapestry in view, the four sub-tabs keep their placeholders and read nothing; for the whole graph, a 401 or a 403
  *        of each one's read goes to the page's gate
  *   PP1b the Health Audit's addresses, healthAuditPath and pageOf, for each sub-tab, with and without ?graph=
  *   PP2  reading-size view: focusable scroll region named "Picture of the whole graph" (L8), pairs and lone headers in
@@ -229,7 +229,7 @@ const R401 = { __status: 401, body: { success: false, error: 'Sign in first.', c
 const R403 = { __status: 403, body: { success: false, error: 'Only the owner and the admins.', code: 'not-allowed' } };
 
 function kindOf(op) {
-  return { picture: 'picture', 'list-concepts': 'concepts', 'list-nodes': 'nodes', 'list-labels': 'labels', 'check-json-schemas': 'schemas', 'list-node-status': 'status', 'check-validation': 'validation', 'describe-tapestry': 'tapestry', 'list-graphs': 'graphs' }[op] || null;
+  return { picture: 'picture', 'list-concepts': 'concepts', 'list-nodes': 'nodes', 'list-labels': 'labels', 'check-json-schemas': 'schemas', 'list-node-status': 'status', 'check-validation': 'validation', 'check-reduction-states': 'reduction', 'describe-tapestry': 'tapestry', 'list-graphs': 'graphs' }[op] || null;
 }
 function defaultAnswer(call) {
   if (call.kind === 'picture') return ok(fixturePicture());
@@ -683,7 +683,7 @@ test('PP1: "Tabs of Whole graph" (L4) renders "Concepts", "Nodes", "Picture", "H
   });
 });
 
-test('PP1a: the "Health Audit" tab (X172) opens /explorer/health-audit on "Overview" (HA2) with the tab current and K1\'s head; "Node Status", "JSON Schemas and Property Trees" and "Node Reduction" open their own addresses with "Health Audit" still current, each card showing its name, and HA1 on "Node Reduction" alone; the other three are built: "Overview" (graph-health-overview #1) and "JSON Schemas and Property Trees" (graph-health-audit #1) each send one GET of graph check-json-schemas, and "Node Status" (graph-health-overview #2) one of graph list-node-status, which the Overview sends too (graph-health-overview #3); Back steps through them to /explorer/picture', async () => {
+test('PP1a: the "Health Audit" tab (X172) opens /explorer/health-audit on "Overview" (HA2) with the tab current and K1\'s head; "Node Status", "JSON Schemas and Property Trees" and "Node Reduction" open their own addresses with "Health Audit" still current, each card showing its name, and HA1 on none; all four are built: "Overview" (graph-health-overview #1) and "JSON Schemas and Property Trees" (graph-health-audit #1) each send one GET of graph check-json-schemas, and "Node Status" (graph-health-overview #2) and "Node Reduction" (graph-node-reduction #1) one of graph list-node-status, which the Overview sends too (graph-health-overview #3); Back steps through them to /explorer/picture', async () => {
   const w = W();
   const subName = fill(w.L4, { name: w.X172[3] });
   const subTabs = (tree) => visibleAll(tree, isNav).find((x) => x.props['aria-label'] === subName) || null;
@@ -706,7 +706,7 @@ test('PP1a: the "Health Audit" tab (X172) opens /explorer/health-audit on "Overv
       assert(show(tabState(graphTabs(tree))) === show(graphWant('page')), `at ${at}, Health Audit is the current graph tab; got ${show(tabState(graphTabs(tree)))}`);
       const sub = subTabs(tree);
       assert(sub && show(tabState(sub)) === show(subWant(at)), `at ${at}, the row "${subName}" holds HA2 with ${w.HA2[i]} current; got ${show(sub && tabState(sub))}`);
-      assert(hasText(tree, w.HA2[i]) && hasText(tree, w.HA1) === (i === 3), `at ${at}, the card shows "${w.HA2[i]}", and HA1 "${w.HA1}" on the one not built alone`);
+      assert(hasText(tree, w.HA2[i]) && !hasText(tree, w.HA1), `at ${at}, the card shows "${w.HA2[i]}", and not HA1 "${w.HA1}"`);
       assert(hasText(tree, w.K1kind) && show(h1s(tree)) === show([w.K1title]), `at ${at}, K1 kind line and h1 "${w.K1title}" show`);
       const plan = [w.HA3, ...w.HA4, w.HA5, w.HA6, ...w.HA7];
       const stays = i === 0 ? w.HA7 : [];
@@ -714,11 +714,12 @@ test('PP1a: the "Health Audit" tab (X172) opens /explorer/health-audit on "Overv
       assert(hasText(tree, 'This graph has no JSON Schemas.') === (i === 0), `the result stands on the Overview alone; at ${at}`);
       assert(!hasText(tree, w.HA8), `HA8, the placeholder's line, shows on no sub-tab of the whole graph; at ${at} it does`);
       assert(hasText(tree, 'Every node here is in some concept.') === (i < 2), `Node Status's result stands there and on the Overview alone; at ${at}`);
-      assert(hasText(tree, w.HA9) === (i === 3), `HA9 shows on Node Reduction alone; at ${at} it ${hasText(tree, w.HA9) ? 'shows' : 'does not show'}`);
+      assert(!hasText(tree, w.HA9), `HA9, the placeholder's line, shows on no sub-tab of the whole graph; at ${at} it does`);
+      assert(hasText(tree, 'This graph has no words.') === (i !== 2), `Node Reduction's result stands there, as Node Status says of its words; at ${at}`);
       assert(!hasText(tree, w.HA10), `HA10, the placeholder's line, shows on no sub-tab of the whole graph; at ${at} it does`);
     }
     const read = p.f.calls.slice(callsBefore).map((c) => `${c.method} ${c.op}`);
-    assert(show(read) === show(['GET check-json-schemas', 'GET list-node-status', 'GET list-node-status', 'GET check-json-schemas']), `the Overview sends both reads, and each other built sub-tab its own, once; got ${show(read)}`);
+    assert(show(read) === show(['GET check-json-schemas', 'GET list-node-status', 'GET list-node-status', 'GET check-json-schemas', 'GET list-node-status']), `the Overview sends both reads, and each other sub-tab its own, once; got ${show(read)}`);
 
     for (const back of [JSON_SCHEMAS, NODE_STATUS, HEALTH_AUDIT, PICTURE]) {
       p.router.back();
@@ -728,7 +729,7 @@ test('PP1a: the "Health Audit" tab (X172) opens /explorer/health-audit on "Overv
   });
 });
 
-test('PP1c: with a tapestry in view, "Overview" keeps its placeholder, HA1 and HA3 to HA7 with HA5 inside the fourth check\'s bullet, "JSON Schemas and Property Trees" keeps HA1 and HA10, and "Node Status" HA1 and HA8; none reads anything for it (out of scope of graph-health-overview #1 and #2 and graph-health-audit #1); for the whole graph, a 401 or a 403 of each one\'s read goes to the page\'s gate', async () => {
+test('PP1c: with a tapestry in view, "Overview" keeps its placeholder, HA1 and HA3 to HA7 with HA5 inside the fourth check\'s bullet, "JSON Schemas and Property Trees" keeps HA1 and HA10, "Node Status" HA1 and HA8, and "Node Reduction" HA1 and HA9; none reads anything for it (out of scope of graph-health-overview #1 and #2, graph-health-audit #1 and graph-node-reduction #1); for the whole graph, a 401 or a 403 of each one\'s read goes to the page\'s gate', async () => {
   const w = W();
   const graph = '0a1b2c3d-0000-4000-8000-00000000abcd';
   await withPicture({ at: `${JSON_SCHEMAS}?graph=${graph}`, graph: true }, 'PP1c', async (p) => {
@@ -740,6 +741,10 @@ test('PP1c: with a tapestry in view, "Overview" keeps its placeholder, HA1 and H
     assert(hasText(p.env.tree, w.HA1) && hasText(p.env.tree, w.HA8), 'the placeholder stands on Node Status');
     assert(!p.f.calls.some((c) => ['list-node-status', 'check-validation'].includes(c.op)), 'and nothing is read for it');
   });
+  await withPicture({ at: `${NODE_REDUCTION}?graph=${graph}`, graph: true }, 'PP1c', async (p) => {
+    assert(hasText(p.env.tree, w.HA1) && hasText(p.env.tree, w.HA9), 'the placeholder stands on Node Reduction');
+    assert(!p.f.calls.some((c) => ['list-node-status', 'check-reduction-states'].includes(c.op)), 'and nothing is read for it');
+  });
   await withPicture({ at: `${HEALTH_AUDIT}?graph=${graph}`, graph: true }, 'PP1c', async (p) => {
     const plan = [w.HA1, w.HA3, ...w.HA4, w.HA5, w.HA6, ...w.HA7];
     const missing = plan.filter((x) => !hasText(p.env.tree, x));
@@ -748,7 +753,7 @@ test('PP1c: with a tapestry in view, "Overview" keeps its placeholder, HA1 and H
     assert(fourth && fourth.includes(w.HA5), `the bullet HA5 stands inside the fourth check's bullet; got ${show(fourth)}`);
     assert(!p.f.calls.some((c) => ['check-json-schemas', 'list-node-status'].includes(c.op)), 'and nothing is read for it');
   });
-  for (const [at, refused] of [HEALTH_AUDIT, JSON_SCHEMAS, NODE_STATUS].flatMap((x) => [[x, R401], [x, R403]])) {
+  for (const [at, refused] of [HEALTH_AUDIT, JSON_SCHEMAS, NODE_STATUS, NODE_REDUCTION].flatMap((x) => [[x, R401], [x, R403]])) {
     await withPicture({ at, answers: { schemas: refused, status: refused } }, 'PP1c', async (p) => {
       // The Overview sends two reads, and each may say so.
       assert(p.status.length > 0 && p.status.length <= (at === HEALTH_AUDIT ? 2 : 1) && p.status.every((x) => x === refused.__status), `${refused.__status} goes to the gate; got ${show(p.status)}`);

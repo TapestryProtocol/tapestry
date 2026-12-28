@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-11-04
 **Story:** `engineering-team/stories/brains-launcher/1-launch-a-brain.md`
+**Amended by:** ADR `brains-launcher/0003` (2026-12-26, proposed): the consequence that a brain's contents are public to
+anyone with its URL will hold only for a brain set to `public`.
 
 ## Context
 

@@ -3,6 +3,8 @@
 **Status:** Proposed
 **Date:** 2026-12-09
 **Story:** `engineering-team/stories/graph-operations-first-slice/70-listen-host-and-local-trust.md`
+**Amended by:** story `security-auth-exposure` #29 (2026-12-26). The rule is unchanged; where it is written changed. Decision 3's test of a direct-local caller is one function, `isDirectLocal(req)`, in `src/lib/instance-access.js`, and step 2 of `authMiddleware` asks it (Context 4, Decision 3). That module now answers three things, and it exports that function beside those in Decision 1's table. The app is built in `src/app.js`, so `bin/control-panel.js` can be loaded without starting the server (Decision 1), and the CORS answer of Context 5 is given in `src/app.js`.
+**Amended by:** ADR security-auth-exposure/0014 (2026-12-27, proposed). In Decision 1's table, `problems()` also checks `TAPESTRY_SECURE_COOKIE`, and `bootLines()` gives a third line, which says whether that setting is on.
 **Builds on:** ADR security-auth-exposure/0001 (the loopback rule: a loopback peer with no forwarding header is trusted, and `trust proxy` stays off), ADR security-auth-exposure/0002 (the rule broadened to every `/api/` path, for the scheduled jobs and the install's bridge), ADR security-auth-exposure/0005 (Decision 2: the central check's order, with the rule as its step 2), ADR security-auth-exposure/0006 (a bad value is refused by naming the setting, never the value), ADR graph-operations-foundation/0006 (the external CLI and its sign-in)
 
 Nothing in those four security decisions is superseded. With neither setting given, the rule they describe runs as they describe it.
@@ -114,6 +116,7 @@ With the rule off, each of these behaves as it does today for a request that cam
 |---|---|---|---|
 | `callerOf` in `src/operations/http.js` | is the role `local`: every operation, owner-only ones too, and its change entries name no key | the caller is the owner, an admin, signed-in or a visitor; a change entry names the key that wrote it | Wanted. The CLI's admin calls every operation open to admins. Owner-only operations need the owner's key |
 | `src/api/neo4j/queryPost.js` | may write Cypher, and reads with no public limits | a write needs the owner or an admin signed in; a read with no session is a public read | Not needed |
+| `src/api/neo4j/wipe.js` | may wipe the Neo4j graph while firmware safety is off | only the owner signed in (never an admin) | Not needed |
 | `src/api/normalize/index.js` (16 checks), `nodes.js`, `relationships.js` | may call the normalize writes | owner or admin signed in | Not needed; `lifecycle seed-firmware` and the graph operations write through the operations' own path |
 | `src/api/brain/index.js` (8 checks) | may call the brain routes | owner or admin signed in | Not needed |
 | `src/api/strfry/wipe.js`, `routerConfig.js`, `negentropyAccess.js`, `commands/publishEvent.js` | may wipe, save the router's config, run syncs, publish as the assistant | owner or admin signed in | Not needed; a run from a checkout has no strfry |

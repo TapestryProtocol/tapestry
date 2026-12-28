@@ -57,11 +57,11 @@ A concept with more than one JSON Schema now fails on its own Health Audit tab t
 - **Not verified:** the read inside an instance, where the ADR expects about 0.3 s more for each page of 50 on the first visit after a restart; `npm run test:playwright`, which was not run.
 - **Known faults:** the shared filter box can lose letters typed with almost no gap (row `2026-12-24-explorer-filter-box-drops-letters`; older than this book).
 - **Debt from the ADR:** over 256 JSON Schemas, some compile again on each visit.
-- **Epic close-out:** the epic is marked Done in this close, which lint L2 requires, before its branch has merged. Its folders stay outside `done/` until then. Row `2026-12-24-json-schemas-audit-close-awaits-staging` tracks both.
+- **Epic close-out:** the epic is marked Done in this close, which lint L2 requires, before its branch has merged. Its folders stay outside `done/` until then. Row `2026-12-24-json-schemas-audit-close-awaits-staging` tracks both. *(Merged 2026-12-24; the folders moved on 2026-12-25.)*
 
 ## 6. Carry-forward register
 
-- [ ] Overview, Node Status and Node Reduction for the whole graph, and all four sub-tabs for one tapestry (story, Out of scope; row `2026-12-22-health-audit-tab-holds-placeholder`)
+- [x] Overview and Node Status for the whole graph (done by the book `graph-health-overview`, closed 2026-12-25. Node Reduction and one tapestry's sub-tabs are carried on in that book's audit § 6)
 - [ ] Decide what the JSON Schemas of *dog*, *graph*, *nostr event tagging*, *tagging with specific tag* and *validation tool* should say, and mend them (story, Out of scope)
 - [ ] Repairs from the tab, such as a button that fills in a property tree (story, Out of scope)
 - [ ] New concepts that start with a property tree (story, Out of scope)

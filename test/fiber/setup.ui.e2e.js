@@ -23,6 +23,14 @@ const inside = (p) => JSON.parse(cp.execFileSync('docker', ['exec', 'tapestry-se
 (async () => {
   fs.mkdirSync(SHOTS, { recursive: true });
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/run/current-system/sw/bin/chromium', args: ['--no-sandbox'] });
+  // A new instance is private: a visitor who hasn't signed in is sent to the sign-in page, and the state isn't read out.
+  const visitor = await browser.newContext();
+  const front = await visitor.newPage();
+  await front.goto(`${BASE}/explorer`);
+  check('a visitor who is not signed in gets the sign-in page', new URL(front.url()).pathname === '/sign-in', front.url());
+  const closed = await visitor.request.get(`${BASE}/api/tapestry/lifecycle/setup-status`);
+  check('and no answer about the setup', closed.status() === 401, closed.status());
+  await visitor.close();
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
   const secret = Uint8Array.from(Buffer.from(env.SETUP_TEST_SECRET, 'hex'));
   const { challenge } = await (await context.request.post(`${BASE}/api/auth/verify-user`, { data: { pubkey: getPublicKey(secret) } })).json();

@@ -91,6 +91,11 @@ export default function SetWhere({
       return;
     }
     if (o.kind === 'refused' && (o.code === 'firmware-link' || o.code === 'peer-link')) onRefusedLink(parent, o.code);
+    // The change may be saved: the tab is read again under the panel. A set that may now sit in no set keeps its row.
+    if (o.kind === 'unknown') {
+      if (kind === 'unlink' && holders.length === 1) onLeft(parent);
+      onChanged();
+    }
     const shown = await failureOf(o, [{ tapestryKey: concept.key, name: conceptName }]);
     setPanel({ ...shown, code: o.kind === 'refused' ? o.code : null, lock: a.lock || null, parent, parentName });
     setFocusTo('place');

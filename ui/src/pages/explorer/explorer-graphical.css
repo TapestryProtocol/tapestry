@@ -17,6 +17,11 @@
   --whole-atom-proposed: #e0f4f6;
   --whole-value-ground: #fff5d6;
   --whole-value-edge: #8c6d1a;
+  --whole-subsumes: #0f9d74;
+  --whole-instance: #d27f0c;
+  --whole-supplies: #7c4dff;
+  --whole-card-ground: #eef2ff;
+  --whole-card-counted: #ffffff;
 }
 :root[data-appearance="dark"] .explorer .explorer-whole {
   --whole-header: #6f8cff;
@@ -30,6 +35,10 @@
   --whole-atom: #35b3c1;
   --whole-atom-proposed: #12363b;
   --whole-value-edge: #cda94a;
+  --whole-instance: #d28e05;
+  --whole-supplies: #9887ef;
+  --whole-card-ground: #1b2647;
+  --whole-card-counted: #0a0e18;
 }
 
 .explorer .explorer-whole-bar {
@@ -58,6 +67,16 @@
   margin: 0;
   padding: 0 var(--space-4) var(--space-3);
 }
+/* "Create its Atoms…", its card and its refusal, in line with the text above it. */
+.explorer .explorer-whole-create {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0 var(--space-4) var(--space-3);
+}
+.explorer .explorer-whole-create:empty {
+  display: none;
+}
 
 .explorer .explorer-whole-box {
   position: relative;
@@ -68,6 +87,7 @@
   border-top: var(--line-1) solid var(--border-hairline);
   border-bottom: var(--line-1) solid var(--border-hairline);
   cursor: grab;
+  touch-action: pan-x pan-y; /* two fingers zoom the drawing, not the page */
 }
 .explorer .explorer-whole-box:active {
   cursor: grabbing;
@@ -105,6 +125,10 @@
 .explorer .explorer-whole [data-type="IS_ATOMIZED_INTO"],
 .explorer .explorer-whole [data-type="IS_AN_ATOM_OF"] { --line: var(--whole-atom); }
 .explorer .explorer-whole [data-type="HAS_TAPESTRY_VALUE"] { --line: var(--whole-value-edge); }
+/* A graph's three kinds of line: each its own color, checked for color blindness, and its own dashes. */
+.explorer .explorer-whole [data-type="SUBSUMES"] { --line: var(--whole-subsumes); }
+.explorer .explorer-whole [data-type="HAS_INSTANCE"] { --line: var(--whole-instance); }
+.explorer .explorer-whole [data-type="PROVIDES_VALUES_FOR"] { --line: var(--whole-supplies); }
 .explorer .explorer-whole-stroke {
   fill: none;
   stroke: var(--line);
@@ -123,6 +147,14 @@
 .explorer .explorer-whole .is-proposed[data-type="IS_AN_ATOM_OF"] .explorer-whole-stroke {
   stroke-dasharray: 1.5 3.5;
   stroke-linecap: round;
+}
+.explorer .explorer-whole [data-type="HAS_INSTANCE"] .explorer-whole-stroke {
+  stroke-width: 2.6px;
+  stroke-dasharray: 1.5 5;
+  stroke-linecap: round;
+}
+.explorer .explorer-whole [data-type="PROVIDES_VALUES_FOR"] .explorer-whole-stroke {
+  stroke-dasharray: 7 5;
 }
 .explorer .explorer-whole-head {
   fill: var(--line);
@@ -343,6 +375,88 @@
 .explorer .explorer-whole-more:hover {
   color: var(--text-link);
   text-decoration: underline;
+}
+
+/* A concept in a graph's picture: a card with its name inside. One with counts stands out, since the counts stand for
+   most of its lines. */
+.explorer .explorer-whole-node[data-kind="card"] {
+  box-sizing: border-box;
+  justify-content: center;
+  padding: 0 8px;
+  border: 1.6px solid var(--whole-header);
+  border-radius: 9px;
+  background: var(--whole-card-ground);
+  color: var(--text-body);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
+  touch-action: none;
+}
+.explorer .explorer-whole-card-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.explorer .explorer-whole-node[data-kind="card"]:hover .explorer-whole-card-name {
+  text-decoration: underline;
+}
+.explorer .explorer-whole-node[data-kind="card"][aria-pressed="true"],
+.explorer .explorer-whole-node[data-kind="card"][data-counted="true"] {
+  background: var(--whole-header);
+  color: var(--whole-card-counted);
+}
+.explorer .explorer-whole-node[data-kind="card"][data-counted="true"] {
+  border-radius: 12px;
+  font-size: 18px;
+  line-height: 22px;
+}
+.explorer .explorer-whole-node[data-kind="card"][aria-pressed="true"],
+.explorer .explorer-whole-node[data-kind="card"]:focus-visible {
+  outline: var(--line-3) solid var(--text-link);
+  outline-offset: 3px;
+}
+.explorer .explorer-whole-node[data-kind="card"].is-dim {
+  opacity: 0.35;
+}
+.explorer .explorer-whole-card-count {
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: var(--font-weight-body);
+}
+.explorer .explorer-whole-caption {
+  position: absolute;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 24px;
+  line-height: 32px;
+  pointer-events: none;
+}
+.explorer .explorer-whole-caption.is-small {
+  font-size: 18px;
+  line-height: 24px;
+}
+/* The kinds of line, each a button that hides or shows it: its sample stays in its color, and a hidden kind is struck out. */
+.explorer .explorer-whole-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+}
+.explorer .explorer-whole-kinds .explorer-choice {
+  gap: var(--space-2);
+}
+.explorer .explorer-whole-kinds [data-type][aria-pressed="false"] {
+  text-decoration: line-through;
+}
+.explorer .explorer-whole-kinds [data-type][aria-pressed="false"] svg {
+  opacity: 0.4;
 }
 
 /* The key: a sample of each shape and of each line drawn. */

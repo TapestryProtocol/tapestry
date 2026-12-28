@@ -8,7 +8,8 @@
  *
  *   - The units are the registry's entries, in order. An entry with `expand: '<folder>'` is followed by one
  *     unit per *.test.js under test/<folder>/ (test/helpers/discoverSuites.js), and its own module is called
- *     as run({ discovered: 'separately' }), so it leaves those files to the engine (Decision 3).
+ *     as run({ discovered: 'separately' }), so it leaves those files to the engine (Decision 3). An entry with
+ *     `shares: <n>` is n units, each its file in a process of its own running every n-th test (Amendment 6).
  *   - Each unit runs in a fresh child process (test/helpers/gateUnit.js), up to GATE_JOBS at once; by default
  *     one per CPU, os.availableParallelism() (Decisions 1 and 2). Each unit weighs its measured time in
  *     test/gate-timings.json, or the file's median if the file doesn't name it (GATE_TIMINGS=<path> names another
@@ -36,7 +37,7 @@
  *     its units sees its IPC channel close and ends itself.
  *   - Every total is summed from the one results array.
  *
- * suites: [{ file, skipNote?, expand? }], file resolved against test/; skipNote is the reason printed when the
+ * suites: [{ file, skipNote?, expand?, shares? }], file resolved against test/; skipNote is the reason printed when the
  * whole suite skipped. An entry with no file is that entry's FAIL, since a function can't be handed to another
  * process (Decision 9).
  */
@@ -47,6 +48,7 @@ const path = require('path');
 const cp = require('child_process');
 const R = require('./gateRecord');
 const { discoverSuites } = require('./discoverSuites');
+const { shareProblem } = require('./suiteShares');
 const T = require('./gateTimings');
 
 const TEST_DIR = path.resolve(__dirname, '..');
@@ -69,12 +71,15 @@ function brief(v) {
 /** A result count is a non-negative integer. */
 function isCount(n) { return Number.isInteger(n) && n >= 0; }
 
-function normalize(res) {
+/** A suite's result as counts. `share` is the share of its tests it was given, if any, which its result must answer for. */
+function normalize(res, share) {
   const skippedMissing = !res || res.skipped === undefined || res.skipped === null;
   if (!res || !isCount(res.pass) || !isCount(res.fail) || !(skippedMissing || isCount(res.skipped))) {
     return { pass: 0, fail: 1, skipped: 0, error: `returned no result counts (got ${brief(res)})` };
   }
-  return { pass: res.pass, fail: res.fail, skipped: skippedMissing ? 0 : res.skipped, failures: res.failures };
+  const r = { pass: res.pass, fail: res.fail, skipped: skippedMissing ? 0 : res.skipped, failures: res.failures };
+  const problem = share ? shareProblem(res, share) : null;
+  return problem ? { ...r, fail: r.fail + 1, error: problem } : r;
 }
 
 // The old runner's rule: a suite gates the run unless its fail count is exactly 0.
@@ -155,10 +160,14 @@ function fileUnitName(abs) {
  * The run's units, in order (Decision 3): each entry, and after an entry with expand, one unit per *.test.js in its
  * folder, named <folder>/<path under it> (Amendment 1). An expand folder that holds no suite is a FAIL of its own,
  * so a mistyped folder can't silently run nothing.
+ *
+ * An entry with shares: n is n units in its place, <name>/share-<i>-of-<n>, each told which share of the file's tests to
+ * run (Amendment 6; test/helpers/suiteShares.js). Every one of them carries shareOf, the name the whole file would have.
  */
 function unitsOf(suites) {
   const units = [];
   const expanded = [];
+  const shared = [];
   for (const entry of suites) {
     if (!entry || typeof entry.file !== 'string' || entry.file === '') {
       const name = (entry && typeof entry.name === 'string' && entry.name) || 'an entry with no file';
@@ -167,6 +176,18 @@ function unitsOf(suites) {
     }
     const abs = path.resolve(TEST_DIR, entry.file);
     const unit = { name: fileUnitName(abs), file: abs, recordFile: entry.file, skipNote: entry.skipNote };
+    if (entry.shares !== undefined) {
+      const count = entry.shares;
+      if (!Number.isInteger(count) || count < 2 || entry.expand !== undefined) {
+        units.push({ name: unit.name, recordFile: entry.file, problem: `shares: ${brief(count)} — shares is a whole number of 2 or more, on an entry with no expand` });
+        continue;
+      }
+      for (let index = 1; index <= count; index++) {
+        units.push({ ...unit, name: `${unit.name}/share-${index}-of-${count}`, shareOf: unit.name, runOptions: { share: { index, count } } });
+      }
+      shared.push({ name: unit.name, count });
+      continue;
+    }
     units.push(unit);
     if (entry.expand === undefined || entry.expand === null) continue;
     unit.runOptions = { discovered: 'separately' };
@@ -182,7 +203,7 @@ function unitsOf(suites) {
     expanded.push({ folder, count: files.length });
   }
   units.forEach((u, i) => { u.index = i; });
-  return { units, expanded };
+  return { units, expanded, shared };
 }
 
 function availableCpus() { return typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length; }
@@ -233,20 +254,27 @@ function partsOf(units, count, timings) {
   return parts.map((p) => p.units.sort((a, b) => a.index - b.index));
 }
 
-/** "464 suites (353 registered, with operations' 111 files run as suites of their own)" (Decision 8). */
-function unitsText(units, registered, expanded) {
+/**
+ * "464 suites (353 registered, with operations' 111 files run as suites of their own)" (Decision 8), and with shares,
+ * "… run as suites of their own and mcp-server-http run in 4 shares)" (Amendment 6).
+ */
+function unitsText(units, registered, expanded, shared) {
   const n = `${units.length} suite${units.length === 1 ? '' : 's'}`;
-  if (!expanded.length) return n;
-  const parts = expanded.map((x) => `${x.folder}${x.folder.endsWith('s') ? "'" : "'s"} ${x.count} file${x.count === 1 ? '' : 's'}`);
-  return `${n} (${registered} registered, with ${parts.join(' and ')} run as suites of their own)`;
+  if (!expanded.length && !shared.length) return n;
+  const folders = expanded.map((x) => `${x.folder}${x.folder.endsWith('s') ? "'" : "'s"} ${x.count} file${x.count === 1 ? '' : 's'}`);
+  const how = [
+    ...(folders.length ? [`${folders.join(' and ')} run as suites of their own`] : []),
+    ...shared.map((x) => `${x.name} run in ${x.count} shares`),
+  ];
+  return `${n} (${registered} registered, with ${how.join(' and ')})`;
 }
 
 async function runGate({ suites, recordDir, label } = {}) {
-  if (!Array.isArray(suites)) throw new TypeError('runGate: suites must be an array of { file, skipNote?, expand? } entries');
+  if (!Array.isArray(suites)) throw new TypeError('runGate: suites must be an array of { file, skipNote?, expand?, shares? } entries');
 
   // The engine's own exits (the signal path, the final verdict, an engine failure) use the real exit.
   const realExit = process.exit.bind(process);
-  const { units, expanded } = unitsOf(suites);
+  const { units, expanded, shared } = unitsOf(suites);
   const cpus = availableCpus();
   const model = cpuModel();
   const setting = jobsSetting(process.env.GATE_JOBS, cpus);
@@ -285,7 +313,7 @@ async function runGate({ suites, recordDir, label } = {}) {
   const writeBlock = (text) => { if (text) write(text.endsWith('\n') ? text : `${text}\n`); };
 
   const where = `${setting.jobs ? `${setting.jobs} at a time on ` : 'on '}${cpus} CPU${cpus === 1 ? '' : 's'}${model ? ` (${model})` : ''}`;
-  const which = part ? `part ${part.index} of ${part.count}: ${mine.length} of ${unitsText(units, suites.length, expanded)}` : unitsText(units, suites.length, expanded);
+  const which = part ? `part ${part.index} of ${part.count}: ${mine.length} of ${unitsText(units, suites.length, expanded, shared)}` : unitsText(units, suites.length, expanded, shared);
   let times = '';
   if (timings) {
     const missing = units.filter((u) => !Object.prototype.hasOwnProperty.call(timings.ms, u.name)).length;

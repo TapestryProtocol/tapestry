@@ -1,6 +1,6 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { fitView, groundOf, labelOf, linePoints, openingView, seenWidth, sizeOf } from '@tapestry/explorerConceptGraph';
+import { fitView, groundOf, labelOf, linePoints as conceptLinePoints, openingView, seenWidth, sizeOf } from '@tapestry/explorerConceptGraph';
 
 /**
  * The drawing of a concept's tab "Graphical View" (story concept-graphical-view #1; ADR concept-graphical-view/0001
@@ -17,6 +17,13 @@ import { fitView, groundOf, labelOf, linePoints, openingView, seenWidth, sizeOf 
  * A word's tab "Graphical View" draws with it too (ADR node-reduction-verdict/0003 Decision 4). A node or a line of a
  * proposed Atom is dashed, `words.note(node)`, when there is one, gives the line under a name, and an empty place can't be
  * pressed.
+ *
+ * So does a graph's picture "Graphical View" (ADR graph-graphical-view/0001 Decision 4). Its nodes are of the kind `card`:
+ * a box of the node's own w and h with its name inside, and `words.note(node)` under the name. `linePoints` says how a line
+ * runs in place of the one-concept rule, `words.line(edge)` what pointing at it says in place of its type, and
+ * `layout.captions`, { text, x, y, w, small }, are words on the ground.
+ *
+ * Two fingers zoom about the point between them, in all three.
  *
  *   view   { zoom, x, y }: x and y are the point of the layout at the box's top left corner
  *   onControls  takes { zoom(by), fit() }, what the page's controls call, and null when the drawing goes
@@ -46,14 +53,39 @@ function headOf(points) {
   return pathOf([[x2, y2], [bx - uy * half, by + ux * half], [bx + uy * half, by - ux * half]]).concat(' Z');
 }
 
-const Line = memo(function Line({ id, type, d, head, crossing, proposed, lit, dim, onSelect }) {
+const Line = memo(function Line({ id, type, title, d, head, crossing, proposed, lit, dim, onSelect }) {
   const cls = ['explorer-whole-line', crossing && 'is-crossing', proposed && 'is-proposed', lit && 'is-lit', dim && 'is-dim'].filter(Boolean).join(' ');
   return (
     <g className={cls} data-type={type}>
       <path className="explorer-whole-stroke" d={d} />
       <path className="explorer-whole-head" d={head} />
-      <path className="explorer-whole-hit" d={d} onClick={() => onSelect(id)}><title>{type}</title></path>
+      <path className="explorer-whole-hit" d={d} onClick={() => onSelect(id)}><title>{title}</title></path>
     </g>
+  );
+});
+
+/** A concept as a card: its name inside a box of its own size, and its count, if it has one, under the name. */
+const NodeCard = memo(function NodeCard({ node, x, y, label, note, name, pressed, near, dim, drag, onSelect }) {
+  const cls = ['explorer-whole-node', near && 'is-near', dim && 'is-dim'].filter(Boolean).join(' ');
+  return (
+    <button
+      type="button"
+      className={cls}
+      data-kind="card"
+      data-counted={note ? 'true' : undefined}
+      style={{ left: `${x - node.w / 2}px`, top: `${y - node.h / 2}px`, width: `${node.w}px`, height: `${node.h}px` }}
+      title={label}
+      aria-label={name}
+      aria-pressed={pressed}
+      onClick={() => onSelect(node.key)}
+      onPointerDown={(e) => drag.down(e, node.key)}
+      onPointerMove={drag.move}
+      onPointerUp={drag.up}
+      onPointerCancel={drag.cancel}
+    >
+      <span className="explorer-whole-card-name">{breaking(label)}</span>
+      {note ? <span className="explorer-whole-card-count">{' '}{note}</span> : null}
+    </button>
   );
 });
 
@@ -88,7 +120,7 @@ const Node = memo(function Node({ node, x, y, label, note, name, pressed, near, 
   );
 });
 
-export default function ConceptGraphCanvas({ regionLabel, graph, layout, places, words, selected, lit, onControls, onSelectNode, onSelectLine, onMove }) {
+export default function ConceptGraphCanvas({ regionLabel, graph, layout, places, words, selected, lit, linePoints = conceptLinePoints, onControls, onSelectNode, onSelectLine, onMove }) {
   const boxRef = useRef(null);
   const [box, setBox] = useState(null);
   const [mine, setMine] = useState(null); // the view once the reader has moved it; until then the view is the opening one
@@ -139,12 +171,12 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
     else if (x < 90) el.scrollLeft -= 90 - x;
   }, [box]);
 
-  const zoomTo = useCallback((next, px, py) => {
-    const v = at.current;
-    if (!v) return;
+  // Zooms about the point (px, py) of the box, from the view `v`: what stood there stays there, or comes to (toX, toY).
+  const zoomFrom = useCallback((v, next, px, py, toX = px, toY = py) => {
     const z = Math.min(MAX_ZOOM, Math.max(Math.min(MIN_ZOOM, v.zoom), next));
-    setMine({ zoom: z, x: v.x + px / v.zoom - px / z, y: v.y + py / v.zoom - py / z });
+    setMine({ zoom: z, x: v.x + px / v.zoom - toX / z, y: v.y + py / v.zoom - toY / z });
   }, []);
+  const zoomTo = useCallback((next, px, py) => { if (at.current) zoomFrom(at.current, next, px, py); }, [zoomFrom]);
 
   // What the page's controls call.
   useEffect(() => {
@@ -168,6 +200,39 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
   }, [zoomTo]);
+
+  // Two fingers zoom about the point between them, and one still scrolls. A finger's pointer events end when the browser
+  // takes over a scroll, so this hears the touches, by hand as the wheel is. Each move is measured from where the fingers
+  // began, so that a move the page had no time to draw is not lost.
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return undefined;
+    let began = null; // { apart, x, y, view }
+    const read = ({ touches: [a, b] }) => {
+      const r = el.getBoundingClientRect();
+      return { apart: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)), x: (a.clientX + b.clientX) / 2 - r.left, y: (a.clientY + b.clientY) / 2 - r.top };
+    };
+    const onTouches = (e) => {
+      began = e.touches.length === 2 && at.current ? { ...read(e), view: at.current } : null;
+      if (began) grip.current = null; // the first finger may have taken hold of a node
+    };
+    const onTouchMove = (e) => {
+      if (!began || e.touches.length !== 2) return;
+      if (e.cancelable) e.preventDefault();
+      const now = read(e);
+      zoomFrom(began.view, began.view.zoom * now.apart / began.apart, began.x, began.y, now.x, now.y);
+    };
+    el.addEventListener('touchstart', onTouches, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouches);
+    el.addEventListener('touchcancel', onTouches);
+    return () => {
+      el.removeEventListener('touchstart', onTouches);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouches);
+      el.removeEventListener('touchcancel', onTouches);
+    };
+  }, [zoomFrom]);
 
   const onScroll = () => {
     const el = boxRef.current;
@@ -261,9 +326,12 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
             <svg aria-hidden="true" className="explorer-whole-lines" width="1" height="1">
               {[...lines.filter((e) => !lit.has(e.id)), ...lines.filter((e) => lit.has(e.id))].map((e) => {
                 const pts = linePoints(e, layout, places);
-                return <Line key={e.id} id={e.id} type={e.type} d={pathOf(pts)} head={headOf(pts)} crossing={e.crossing} proposed={e.proposed} lit={lit.has(e.id)} dim={anyLit && !lit.has(e.id)} onSelect={selectLine} />;
+                return <Line key={e.id} id={e.id} type={e.type} title={words.line ? words.line(e) : e.type} d={pathOf(pts)} head={headOf(pts)} crossing={e.crossing} proposed={e.proposed} lit={lit.has(e.id)} dim={anyLit && !lit.has(e.id)} onSelect={selectLine} />;
               })}
             </svg>
+            {(layout.captions || []).map((c) => (
+              <p key={c.text} className={c.small ? 'explorer-whole-caption is-small' : 'explorer-whole-caption'} style={{ left: `${c.x}px`, top: `${c.y}px`, width: `${c.w}px` }}>{c.text}</p>
+            ))}
             {frameLabels.map((f) => (
               <span key={f.id} aria-hidden="true" className={f.middle ? 'explorer-whole-type is-middle' : 'explorer-whole-type'} style={{ left: `${f.left}px`, top: `${f.top}px` }}>{f.type}</span>
             ))}
@@ -273,6 +341,10 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
                 const m = words.more(n);
                 const { w, h } = sizeOf('more');
                 return <Link key={n.key} to={m.to} draggable={false} className="explorer-whole-more caption" aria-label={m.name} style={{ left: `${p.x - w / 2}px`, top: `${p.y - h / 2}px`, width: `${w}px`, height: `${h}px` }}>{m.text}</Link>;
+              }
+              if (n.kind === 'card') {
+                const isNear = near.has(n.key);
+                return <NodeCard key={n.key} node={n} x={p.x} y={p.y} label={words.label(n)} note={words.note(n)} name={words.name(n)} pressed={selected === n.key} near={isNear} dim={anyLit && !isNear} drag={drag} onSelect={select} />;
               }
               return <Node key={n.key} node={n} x={p.x} y={p.y} label={words.label(n)} note={words.note ? words.note(n) : null} name={words.name(n)} pressed={selected === n.key} near={near.has(n.key)} drag={drag} onSelect={select} />;
             })}

@@ -7,6 +7,8 @@
  *
  * Writes each registry suite's median time across the logs, leaving out FAIL lines and lines from an engine a suite
  * ran inside itself. A suite none of the logs ran isn't written; the engine weighs it at the file's median.
+ * A suite run in shares (Amendment 6) has a time for each share. Logs from before it had them give the whole file's time,
+ * which the engine divides among its shares.
  * --out <file> writes somewhere else.
  */
 
@@ -30,8 +32,10 @@ function main(argv) {
     process.stderr.write('usage: npm run gate:timings -- [--out <file>] <log> [<log> ...]  (logs from gh run view <id> --log)\n');
     return 2;
   }
-  const names = unitsOf(require('./registry').suites).units.map((u) => u.name);
-  const ms = T.timingsFromLogs(logs.map((f) => fs.readFileSync(f, 'utf8')), names);
+  const { units } = unitsOf(require('./registry').suites);
+  const names = units.map((u) => u.name);
+  const wholes = units.filter((u) => u.shareOf).map((u) => u.shareOf);
+  const ms = T.timingsFromLogs(logs.map((f) => fs.readFileSync(f, 'utf8')), [...names, ...wholes]);
   if (!Object.keys(ms).length) {
     process.stderr.write(`no suite times found in ${logs.join(', ')}; nothing written\n`);
     return 1;

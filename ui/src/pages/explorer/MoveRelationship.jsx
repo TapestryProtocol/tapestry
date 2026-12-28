@@ -25,7 +25,7 @@ import { useReadOne, IN, FAILED } from './readAll';
 const DESCRIBE = '/api/tapestry/graph/describe-relationship';
 const pickProperties = (answer) => (answer && typeof answer === 'object' ? (answer.properties || {}) : null);
 
-export default function MoveRelationship({ row, wordKey, wordName, known, colSpan, batch, removing = false, onDone, onCancel, onReadStatus }) {
+export default function MoveRelationship({ row, wordKey, wordName, known, colSpan, batch, removing = false, onDone, onUnknown, onCancel, onReadStatus }) {
   const [other, setOther] = useState(null);
   const [failure, setFailure] = useState(null);
   const sent = useRef(null);
@@ -50,6 +50,7 @@ export default function MoveRelationship({ row, wordKey, wordName, known, colSpa
     const o = relationshipOutcome(answer);
     if (o.kind === 'gate') { onReadStatus(o.status); return; }
     if (o.kind === 'moved') { onDone(o, these); return; }
+    if (o.kind === 'unknown') onUnknown();
     if (lostEnd(o, these.otherEnd)) { setFailure({ answer: o, lost: these.newName }); return; }
     setFailure(await failureOf(o, these.known));
   };

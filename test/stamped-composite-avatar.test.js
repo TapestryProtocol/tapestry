@@ -45,7 +45,7 @@ const crypto = require('crypto');
 const REPO = path.resolve(__dirname, '..');
 const AVATAR_SRC = path.join(REPO, 'src/api/assistant/avatar.js');
 const API_INDEX = path.join(REPO, 'src/api/index.js');
-const CONTROL_PANEL = path.join(REPO, 'bin/control-panel.js');
+const CONTROL_PANEL = path.join(REPO, 'src/app.js');
 const HOST_BASE = process.env.BRAINSTORM_BASE_URL || 'http://localhost:7778';
 
 const tests = [];
@@ -252,9 +252,9 @@ test('S4: nothing in the storage path deletes a previously stored composite (ADR
 
 test('S5: the generated directory is served, and only that directory', () => {
   const src = safeRead(CONTROL_PANEL);
-  assert(src, 'bin/control-panel.js missing — regression.');
+  assert(src, 'src/app.js missing — regression.');
   assert(/\/generated/.test(src) && /express\.static/.test(src),
-    'bin/control-panel.js must serve the generated composites — this is the first directory in the repo ' +
+    'src/app.js must serve the generated composites — this is the first directory in the repo ' +
     'that is both persisted and web-served (ADR 0003 §Consequences). Without the mount, every published ' +
     'composite URL 404s.');
   // The data folder comes from instance-paths.js (ADR graph-operations-first-slice/0068 Decision 3); in the container

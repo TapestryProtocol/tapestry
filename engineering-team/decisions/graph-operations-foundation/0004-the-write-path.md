@@ -315,3 +315,43 @@ Decision 1 had the loader refuse a `graph` write that declares `run`. The loader
 The write path's suite (W1) checks both. Story 1's and story 6's suites are unchanged.
 
 *Exception (owner's ruling, 2026-12-09):* `graph adopt` declares `run` and no `apply`, because it writes one transaction per item, each through the write path. W1 names it, and it alone. See ADR dlist-watchlist/0004 Amendment 2.
+
+## Amendment 3 (2026-12-24, Proposed) — confirming the commit before answering saved
+
+**Status:** Proposed. Merging the pull request that holds this amendment does not accept it; the maintainers accept a decision record in a change of its own.
+
+A write through `writeTransaction` in `src/operations/graph.js` answers as saved only when the database confirms the commit. The proof lives in `confirmCommit(session, beforeBookmarks)` inside `src/operations/graph.js`, which checks that `session.lastBookmarks()` carries a non-empty string bookmark (and, when bookmarks existed on the session before the transaction, a bookmark set that differs from the earlier one). Because it is one standalone function, the confirmation rule can be replaced without changing callers.
+
+`writeTransaction` manages explicit transactions (`beginTransaction` / `commit` / `rollback`) with a fresh session per attempt. That lets it treat a failure before `commit()`, one the database answers at `commit()` and a lost answer to `commit()` each in its own way:
+
+- Before `commit()` is entered, a retriable error (`neo4j.Neo4jError.isRetriable(err)`) rolls back best-effort and retries with exponential backoff for up to `DEFAULT_RETRY.maxRetryTimeMs` (30 s), counted from the first failure, as the driver counts it. However long the first attempt took, a retriable failure that ends it is tried again. Non-retriable errors rethrow immediately.
+- During `commit()`, a database-answered error (`isDatabaseFailure(err)`, i.e. `err.code` starts with `Neo.`) retries when retriable, within the same limit, and rethrows otherwise.
+- During `commit()`, any non-database error (such as a lost connection or timeout) is never retried automatically: `writeTransaction` throws `CommitOutcomeUnknown` (`outcome-unknown`). After `commit()` resolves, a failed `confirmCommit(session, before)` also throws `CommitOutcomeUnknown` without retrying.
+
+**Trade-off:** A connection dropped after `commit()` is entered but just before the database finishes saving cannot be told apart from one dropped just after saving, so it answers `outcome-unknown` rather than retrying automatically. Both `confirmCommit` and the commit-boundary retry loop live in `src/operations/graph.js` and can be replaced independently of callers and operations.
+
+**Calling again.** The sentence sends the caller to `graph history` first, because only the graph says whether the change is there. After that, the same call can be made again:
+
+- An operation with a `repeatKey` changes nothing and records nothing when its change is already there.
+- `import nostr` answers `unchanged` for an event already recorded, and `import file` changes nothing for a file already read in.
+- `graph adopt` skips an item already adopted (`already-adopted`), and `lifecycle seed-firmware` leaves what is already installed as it is.
+- `export nostr` is the exception: its letters go out before their record is written, so the same call may send letters again.
+
+When a commit cannot be confirmed, `writeTransaction` throws `CommitOutcomeUnknown` with code `outcome-unknown` and the plain sentence: "The write commit could not be confirmed, so the change may or may not be saved. Look in graph history before you try again." `outcome-unknown` is reserved outside `BUILT_IN_REFUSALS` in `src/operations/declaration.js` (beside `failed`), maps to HTTP 500 in `src/operations/index.js`, and never counts as a declared refusal in `clients/mcp/src/mapping.js`. No `afterCommit` hook runs when it is thrown.
+
+Callers handle `outcome-unknown` without claiming that the write was saved or that nothing changed:
+
+- `src/operations/write.js` propagates it without running `afterCommit` or retrying.
+- `src/operations/catalog/import/file.js` propagates it before rebuilding cached JSON or reading back what landed.
+- `src/operations/catalog/import/nostr.js` stops the import at that event and propagates it. The events recorded before it stay recorded.
+- `src/operations/catalog/graph/adopt.js` stops at the item whose commit could not be confirmed and propagates it with a message that names the item and counts the items answered before it. An item it answers as `failed` changed nothing. The automatic adopt (`src/pipeline/auto-adopt/index.js`) records `outcome-unknown` as its problem and adds no line for the item.
+- `src/operations/catalog/export/nostr.js` propagates it with a message stating that letters may already have been sent to relays while the graph record commit could not be confirmed.
+- `src/operations/catalog/lifecycle/seed-firmware.js` clears the in-memory installed-firmware reader cache and propagates it while releasing the operation lock, without running cache refresh, reader reload, or rules check.
+- `src/operations/catalog/lifecycle/_seed.js` (`rulesCheck`) performs reads only and records the error in `problem`.
+- `src/api/firmware/installRoute.js` answers `outcome-unknown` (HTTP 500) when `seed-firmware` does, in words that say the write may or may not be saved.
+- `src/operations/catalog/lifecycle/_migrations.js` (`installed-firmware-list`) ends its run with `seed-firmware`'s code and sentence, and keeps the run's backup.
+- `src/firmware/install.js` runs its twelve graph writes through `writeTransaction`. When a commit cannot be confirmed, it records the step with code `outcome-unknown` in `pass1.unconfirmed` or `communityReferences.unconfirmed` (omitted when empty), reports it neither as done nor as refused, does not say nothing changed or point to graph history, states that running the install again is safe, and continues the remaining steps. A write that fails is recorded under `errors` with its step and a fixed sentence; the reason goes to the log. When the label on a community superset fails or can't be confirmed, the link to that superset is left out and is listed under `errors` as a step of its own, since `IS_A_SUPERSET_OF` runs between two `:Superset` nodes; the next install sets the label and writes the link.
+- An install whose answer lists a step that failed or can't be confirmed also answers `incomplete: { failed, unconfirmed }`. It counts what the answer lists, in both passes and the community references, and is left out when there is nothing to count. A failure that is only logged isn't counted: those of pass 3 (derive, enumerations, implicit elements), of `create-element` when the route refuses, and of a community reference's fetch, import and prune. Pass 1c makes the manifest's existing nodes elements. It skips, with a line in the log, a node that is an element already and an entry naming a concept the manifest doesn't define when the graph holds no header for it. Whatever `add-node-as-element` refuses after that is a failed step and is counted, by the route and by `node src/firmware/install.js`. For an answer with `incomplete`, `ui/src/pages/settings/FirmwareExplorer.jsx` says the install is not complete and names the steps. `tools/firmware-on-boot.sh` logs the counts and says to run the install again; it writes its marker and goes on as after any install that ran to its end. `scripts/scratch-stack.sh`, `scripts/brain-drill.sh` and `node src/firmware/install.js` exit 1.
+- `src/api/neo4j/wipe.js` (`POST /api/neo4j/wipe`) deletes the whole Neo4j graph in one `writeTransaction` call. When a commit cannot be confirmed, it answers HTTP 500 with code `outcome-unknown` in words saying the graph may or may not have been wiped, pointing to the counts, and stating that wiping again is safe, and invalidates the cached installed-firmware list. `ui/src/pages/settings/DatabaseSettings.jsx` displays that message and reads the counts again, and does the same in its own words when no answer it can read comes back. `docker/nginx.conf` gives the route the firmware install's 600 s wait.
+- The CLI prints the server sentence and exits with code 3. The Explorer renders an "Outcome unknown" panel with the server sentence and no "Try again". Under it the word's concepts and relationships, a set's place, the Properties tab and the sets workspace are read again, and a delete is followed by one more dry run. The MCP server passes that sentence on under `outcome-unknown` and records `unknown` with no `changeId`.
+

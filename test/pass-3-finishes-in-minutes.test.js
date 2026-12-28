@@ -73,7 +73,7 @@ function addressed({ migrated }) {
     node('set-one', ['ListItem', 'NostrEvent', 'Set']),
     node('set-two', ['ListItem', 'NostrEvent', 'Set']),
     node('list-header', ['ListHeader', 'NostrEvent'], { uuid: `39998:${TA}:list-header` }),
-    // An event-less set (add-subset's): a uuid and no id. Since event-less-nodes it has no NostrEvent; before, it had.
+    // An event-less set: a uuid and no id. Since event-less-nodes it has no NostrEvent; before, it had.
     { labels: migrated ? ['ListItem', 'Set', 'TapestryNode'] : ['ListItem', 'NostrEvent', 'Set'],
       props: { uuid: `39999:${TA}:event-less-set`, tapestryKey: 'k-event-less-set', name: 'event-less set' } },
   ];

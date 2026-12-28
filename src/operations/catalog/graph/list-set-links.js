@@ -210,7 +210,7 @@ module.exports = {
     const sets = [];
     for (const key of keys) {
       const n = whole.get(key);
-      const facts = n ? N.factsOf(key, n) : null;
+      const facts = n ? N.factsOf(key, n, whole.tagCounts ? whole.tagCounts.get(key) : undefined) : null;
       const kind = facts ? S.kindOf({ uuid: facts.uuid, labels: facts.labels }) : 'other';
       const core = !!(await wiredAsCore(read, key));
       const target = facts ? await targetRefusal(read, key, facts, concepts.addresses.get(key) || []) : null;

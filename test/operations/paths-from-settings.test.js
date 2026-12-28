@@ -146,7 +146,7 @@ const LOADS = {
  * is not a literal, such as generateForApi's pubkey).
  */
 const TAILS = {
-  'bin/control-panel.js': ['generated'],
+  'src/app.js': ['generated'],
   'src/api/_shared/pov.js': ['user-prefs'],
   'src/api/algos/config/commands/graperank.js': ['customers'],
   'src/api/algos/config/commands/index.js': ['customers'],

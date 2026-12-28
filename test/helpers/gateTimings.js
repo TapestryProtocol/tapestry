@@ -4,7 +4,8 @@
  *
  * test/gate-timings.json is { note, ms: { "<unit name>": <ms> } }: each suite's time from earlier CI runs, taken as
  * the median over a few green runs' logs by test/gate-timings.js. The engine weighs each unit by its time there, and a
- * unit the file doesn't name by the median of the file's times, so a new suite still runs and lands in a part.
+ * unit the file doesn't name by the median of the file's times, so a new suite still runs and lands in a part. A share of
+ * a suite (Amendment 6) that the file doesn't name weighs its part of what the file says the whole suite takes.
  * GATE_TIMINGS=<path> names another file; a missing or malformed one ends the run before its first suite.
  */
 
@@ -41,10 +42,31 @@ function timingsSetting(raw) {
   return loadTimings(raw === undefined || raw === '' ? DEFAULT_FILE : path.resolve(raw));
 }
 
-/** A unit's weight: its measured time, or the file's median for a unit the file doesn't name. */
+const timeOf = (timings, name) => (Object.prototype.hasOwnProperty.call(timings.ms, name) ? timings.ms[name] : null);
+
+/**
+ * What the times file says the whole of a suite run in shares takes (Amendment 6): the sum of a full set of its shares,
+ * from when it had another number of them, or its own row, from before it had any. Null when the file has neither.
+ */
+function wholeOf(timings, name) {
+  const first = Object.keys(timings.ms).filter((k) => k.startsWith(`${name}/share-1-of-`));
+  for (const n of first.map((k) => Number(k.slice(k.lastIndexOf('-') + 1))).filter((x) => Number.isInteger(x) && x >= 1)) {
+    const rows = Array.from({ length: n }, (_, i) => timeOf(timings, `${name}/share-${i + 1}-of-${n}`));
+    if (rows.every((t) => t !== null)) return rows.reduce((x, y) => x + y, 0);
+  }
+  return timeOf(timings, name);
+}
+
+/**
+ * A unit's weight: its measured time. For a unit the file doesn't name, the file's median, and for a share of a suite, an
+ * equal part of the whole suite's time when the file has it, so a long suite's new shares don't all weigh next to nothing.
+ */
 function weightOf(timings, u) {
-  const t = timings && Object.prototype.hasOwnProperty.call(timings.ms, u.name) ? timings.ms[u.name] : null;
-  return t === null ? (timings ? timings.fallback : 1) : t;
+  if (!timings) return 1;
+  const own = timeOf(timings, u.name);
+  if (own !== null) return own;
+  const whole = u.shareOf ? wholeOf(timings, u.shareOf) : null;
+  return whole === null ? timings.fallback : whole / u.runOptions.share.count;
 }
 
 /**

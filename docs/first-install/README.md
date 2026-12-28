@@ -37,7 +37,7 @@ It needs Docker, and a browser with a nostr sign-in extension. `docker-compose.s
 scripts/setup-start.sh npub1…
 ```
 
-The first build compiles strfry and downloads Neo4j, so it can take half an hour or more, and prints its steps. It runs one compile job for each 4 GB of memory Docker has, since each can take 2 GB; `BUILD_JOBS=n` in front of the command sets another number. When the script says "Ready", open http://127.0.0.1:17779/explorer, sign in, and press each step's Install.
+The first build compiles strfry and downloads Neo4j, so it can take half an hour or more, and prints its steps. It runs one compile job for each 4 GB of memory Docker has, since each can take 2 GB; `BUILD_JOBS=n` in front of the command sets another number. When the script says "Ready", open http://127.0.0.1:17779/explorer, sign in, and press each step's Install. A new instance is private, so the address opens the sign-in page first, and only the owner, an admin and a caller inside the container get further ("Read access" in `docs/CONFIGURATION.md`).
 
 Start over, from an empty graph, as often as you like:
 

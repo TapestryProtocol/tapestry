@@ -70,8 +70,7 @@
                     console.log('Auth verify response:', JSON.stringify(data, null, 2));
                     
                     if (data.authorized) {
-                        const userType = data.isOwner ? 'Owner' : 'User';
-                        signInStatus.textContent = `Authentication successful! ${userType} authenticated (${pubkey.substring(0, 8)}...). Creating signed event...`;
+                        signInStatus.textContent = `Please approve the sign-in in your Nostr extension (public key ${pubkey.substring(0, 8)}...).`;
                         
                         // If authorized, create a signed event for authentication
                         const event = {
@@ -122,12 +121,12 @@
                                 window.location.href = redirectUrl;
                             }, 1500);
                         } else {
-                            signInStatus.textContent = 'Authentication failed: ' + authData.message;
+                            signInStatus.textContent = 'Authentication failed: ' + (authData.code === 'https-required' ? authData.error : authData.message);
                             signInStatus.className = 'status error';
                             signInBtn.disabled = false;
                         }
                     } else {
-                        signInStatus.textContent = 'Authentication failed: ' + data.message;
+                        signInStatus.textContent = 'Authentication failed: ' + (data.code === 'https-required' ? data.error : data.message);
                         signInStatus.className = 'status error';
                         signInBtn.disabled = false;
                         

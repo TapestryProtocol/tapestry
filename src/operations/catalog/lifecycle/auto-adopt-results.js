@@ -26,7 +26,7 @@ const text = { type: 'string', nullable: true };
 const PROBLEM = {
   type: 'object',
   nullable: true,
-  description: 'What stops the trigger now, or null: not-set-up, relay-unreachable, adopt-failed, not-running or switch-unreadable',
+  description: "What stops the trigger now, or null: not-set-up, relay-unreachable, adopt-failed, outcome-unknown (an item's commit couldn't be confirmed, so it may or may not be adopted: graph history says), not-running or switch-unreadable",
   properties: { code: { type: 'string' }, words: { type: 'string' } },
 };
 const LINE = {
