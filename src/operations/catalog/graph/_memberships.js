@@ -295,7 +295,9 @@ const isHeaderHit = (hit) => !!hit && hit.slug === 'concept-header';
  * The order an add or a removal takes its two locks in (ADR 0049 Decision 5) → [first, second]. A concept header as the
  * node takes the two headers' locks in tapestryKey order, so add A→B and add B→A can't each hold one and wait for the
  * other; any other node keeps the node's, then the concept's header's (ADR 0022 Decision 4). It reads only the node's
- * labels, which never change, and takes no lock.
+ * labels, and takes no lock. They can change before the locks are had, when graph promote-to-concept makes the node a
+ * header (ADR 0135 Decision 7): its caller reads the node again after them, so its answer is right, and two calls that
+ * then wait for each other are a deadlock Neo4j ends and the write path tries again.
  */
 async function lockOrder(read, key, concept) {
   const [row] = await read('MATCH (n:TapestryNode {tapestryKey: $key}) RETURN labels(n) AS labels', { key });

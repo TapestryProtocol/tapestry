@@ -1191,7 +1191,10 @@ function renameRows(facts, d, ta, oldNames, newNames) {
     const node = facts.nodes[role];
     if (!node) continue;
     let changed = false;
-    if (was[role].name !== now[role].name && node.name === was[role].name) {
+    // The name the node holds. A header graph promote-to-concept made keeps its element's own case, where its concept's
+    // names are lowercase (ADR 0135 Decision 4), so case alone doesn't make it another name.
+    const holds = role === 'conceptHeader' && typeof node.name === 'string' && node.name.toLowerCase() === was[role].name.toLowerCase() ? node.name : was[role].name;
+    if (was[role].name !== now[role].name && node.name === holds) {
       out.props.push({ key: node.key, props: { name: now[role].name, tapestryValue: now[role].name } });
       changed = true;
     }
@@ -1224,7 +1227,7 @@ function renameRows(facts, d, ta, oldNames, newNames) {
       // (X.renamedJson), and its fields stay. word and conceptHeader are diffPaths', above (ADR 0049 Decision 6).
       if (role === 'conceptHeader' && was[role].name !== now[role].name) {
         const others = Object.fromEntries(Object.entries(json).filter(([k]) => !HEADER_OWN_SECTIONS.includes(k)));
-        const r = require('./_elements').renamedJson(others, { was: was[role].name, now: now[role].name });
+        const r = require('./_elements').renamedJson(others, { was: holds, now: now[role].name });
         for (const k of r.sections) { json[k] = r.json[k]; edited = true; }
       }
       if (edited) { out.json[role] = json; changed = true; }

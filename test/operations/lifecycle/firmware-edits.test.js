@@ -352,6 +352,9 @@ const KINDS = {
   'atom-created': ['node', { node: K, field: 'dog.name', from: 'kz2' }],
   'value-node-created': ['node', { node: K }],
   'value-node-shared': ['nothing', { node: K }],
+  // graph promote-to-concept (ADR graph-operations-first-slice/0135 Decision 9).
+  'element-promoted': ['node', { node: K, was: { labels: [], properties: {}, tags: [] }, now: { labels: [], properties: {}, tags: [] } }],
+  'address-followed': ['node', { node: K, was: { tags: [] }, now: { tags: [] } }],
 };
 
 /** The change kinds src/operations/catalog/graph/ records: change: '<kind>', and _properties.js's entry('<kind>', …). */
