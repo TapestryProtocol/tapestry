@@ -241,6 +241,7 @@ const suites = [
   { file: 'tl-treasure-map-optin-publish.test.js' },
   { file: 'neo4j-sizing-override.test.js' },
   { file: 'brains-launcher-repo.test.js' },
+  { file: 'brains-roll-script.test.js' },
   { file: 'brains-launcher-service.test.js' },
   { file: 'read-access-doors.test.js' },
   { file: 'score-auto-sync.test.js' },

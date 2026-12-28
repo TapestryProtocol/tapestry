@@ -24,7 +24,7 @@
 | AC-4 | a second start changes no byte of the registry file | `deploy/launcher/test/brains.test.js` | integration |
 | AC-4 | in the real server, the marks are on disk before the control socket answers | `deploy/launcher/test/control.test.js` | integration |
 | AC-4 | with a registry it can't write, the launcher exits and answers nothing | `deploy/launcher/test/control.test.js` | integration |
-| AC-4 | H3: the roll script takes the lock, brings the checkout and the timer up to date, then the edge, then rolls and prunes | `test/brains-launcher-repo.test.js` | integration |
+| AC-4 | H3: the roll script takes the lock, brings the checkout and the timer up to date, then the edge, then rolls and prunes | `test/brains-roll-script.test.js` | integration |
 | AC-5 | an old record whose name is on the list becomes public, dated; no record has both dates | `deploy/launcher/test/brains.test.js` | integration |
 | AC-5 | an empty list keeps no brain open and logs it; a missing or invalid list or non-object launcher.json throws | `deploy/launcher/test/config.test.js` | unit |
 | AC-5 | when nothing needs marking, the keep-open list is neither read nor logged | `deploy/launcher/test/brains.test.js` | unit |
