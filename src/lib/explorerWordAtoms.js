@@ -182,7 +182,7 @@ function startFrom(graph, base) {
 }
 
 /** The values that more than one Atom has: a line to each goes up in a strip of its own. */
-const sharedOf = ({ values, lines }) => values.filter((v) => lines.filter((e) => e.type === VALUE && e.to === v.key).length > 1).map((v) => v.key);
+const valuesOfSeveral = ({ values, lines }) => values.filter((v) => lines.filter((e) => e.type === VALUE && e.to === v.key).length > 1).map((v) => v.key);
 
 /** The smallest box round some others. */
 function boxRound(boxes) {
@@ -240,7 +240,7 @@ function drawLines({ graph, places, routes, half, boxAt, from, its, lines, value
   }
 
   // The values, level with the first Atom that has each. A further Atom's line goes up in a strip of its own.
-  const several = sharedOf({ values, lines });
+  const several = valuesOfSeveral({ values, lines });
   const column = left - STRIP * (several.length + 2) - (values.length ? (nodeBox(values[0], { x: 0, y: 0 }).w / 2) : 0);
   const order = new Map(atoms.map((n, i) => [n.key, i]));
   for (const v of values) {
@@ -321,7 +321,7 @@ function clearOfTheSets({ graph, places, routes, boxAt, from, under, its, lines,
   // The block as it would stand on the property tree itself, with the strips its lines go up in at its left, then its values.
   const boxes = its.map((n) => nodeBox(n, at.get(n.key)));
   const names = Math.min(...boxes.map((b) => b.x));
-  const strips = names - STRIP * (lines.filter((e) => e.type === OF).length + sharedOf({ values, lines }).length + 3);
+  const strips = names - STRIP * (lines.filter((e) => e.type === OF).length + valuesOfSeveral({ values, lines }).length + 3);
   const block = {
     x: strips - (values.length ? nodeBox(values[0], { x: 0, y: 0 }).w : 0) - CLEAR,
     right: Math.max(turn + CLEAR / 2, ...boxes.map((b) => b.x + b.w)) + CLEAR,
