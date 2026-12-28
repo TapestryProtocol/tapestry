@@ -1,6 +1,6 @@
 # Story 136: a property names the format of its enumerated values
 
-**Status:** Draft
+**Status:** Approved
 **Created:** 2026-12-28
 **Type:** Feature
 **Loom:** no task of its own, and no earlier decision on a readable format (searched 2026-12-28). Nearby: P-8 (horizontal integration) and A10.81/P-209 (firmware's five enumerated fields), which stage 4 of the design touches and this story does not.
