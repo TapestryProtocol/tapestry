@@ -16,9 +16,12 @@
 | AC-1 | the app in the same tree has the check route | `test/read-access-doors.test.js` | unit |
 | AC-1 | the backend stand-in closes cleanly after an upgraded connection | `test/read-access-doors.test.js` | unit |
 | AC-2 | the door stays shut when the app is down, slow, or answers 500 | `test/read-access-doors.test.js` | integration |
+| AC-2 | a refusal that names a path is still a refusal, at every door | `test/read-access-doors.test.js` | integration |
+| AC-2 | the check location ignores a redirect named in the app's answer | `test/read-access-doors.test.js` | unit |
 | AC-3 | the question carries the caller's own headers, unchanged | `test/read-access-doors.test.js` | integration |
 | AC-3 | every location that passes a request to the app adds the forwarding header | `test/read-access-doors.test.js` | unit |
 | AC-4 | on a public brain each door answers, and an error from behind it is unchanged | `test/read-access-doors.test.js` | integration |
+| AC-4 | a yes that names a path opens the door that was asked, not the one named | `test/read-access-doors.test.js` | integration |
 | AC-5 | the file reads no read-access setting, and every path that goes past the app asks | `test/read-access-doors.test.js` | unit |
 | AC-5 | no service publishes a port | `deploy/launcher/test/render.test.js` | unit |
 | AC-6 | pulling a class thread works on a private brain | `test/read-access-doors.test.js` | integration |
@@ -29,6 +32,7 @@
 
 - A path that differs in case or carries a query.
 - A made-up path that goes past the app and does not ask fails the test for AC-5.
+- An answer from the app that names another path.
 
 ## Test infrastructure
 

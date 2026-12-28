@@ -71,7 +71,7 @@ Who may read this instance through its web app and its API (ADR security-auth-ex
 - `private`, the default, answers the owner, an admin and a direct-local caller. Anyone else is sent to the sign-in page, or gets a 401 from the API. An account that is neither the owner's nor an admin's gets the same answer.
 - `public` answers every visitor. What a visitor may do is still decided route by route.
 
-This setting governs the app's pages, files and API. It does not cover the relay path or the database pages yet on any deployment in this repo, so until it does, treat what is in an instance as readable by anyone who can reach it. [`deploy/RUNBOOK.md`](../deploy/RUNBOOK.md) says where a hosted brain stands.
+This setting governs the app's pages, files and API. The web server in the image also asks before the relay path and the database paths it serves. Not every deployment in this repo is covered on every path yet, so until it is, treat what is in an instance as readable by anyone who can reach it. On a private instance the optional search service can't read the relay until it has a way in of its own. [`deploy/RUNBOOK.md`](../deploy/RUNBOOK.md) says where a hosted brain stands.
 
 The first of these that is set decides:
 

@@ -27,14 +27,14 @@ private means the whole brain.
       method, goes through only when the check route says that this caller may read the brain. A refused caller gets 401, and
       nothing behind the door is contacted. A door answers 401 to a browser too.
 - [ ] **AC-2 It fails closed.** When the app is down, is too slow, or gives any answer that isn't a yes, the door stays
-      shut.
+      shut, even if that answer names another path.
 - [ ] **AC-3 The app judges the real caller.** The question carries the caller's own headers, so the app gives the
       answer it would give that caller on any other request.
 - [ ] **AC-4 A public brain keeps its doors.** On a public brain, the relay and the database paths answer as they did while
       the app is up. An error from the relay or the database reaches the caller unchanged.
 - [ ] **AC-5 One file for every brain.** The web server's file is the same for a private and a public brain, and reads
-      no read-access setting. A test fails when it gains a path that goes past the app and doesn't ask. A brain publishes no
-      port on the host.
+      no read-access setting. A test fails when it gains a path that goes past the app and doesn't ask, or a directive on
+      the test's refused list. A brain publishes no port on the host.
 - [ ] **AC-6 The brain's own jobs still work.** Pulling a class thread works on a private brain. The runbook says that the
       optional search service, off by default on a brain the launcher makes, can't index a private brain until it has a way
       in of its own.
