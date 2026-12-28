@@ -229,8 +229,8 @@ After a reboot nothing needs doing: brains restart on their own, and the launche
 
 - **One brain can fill the disk for all of them.** The floor is only checked before a create. The sync buttons in a brain's
   settings can pull a great deal in (the `userProfiles` preset is millions of profiles), so leave them off for now. A
-  brain's relay also takes events from anyone, with no write policy, as every Tapestry relay does today, so a stranger
-  could do the same.
+  public brain's relay also takes events from anyone, with no write policy, as every Tapestry relay does today, so a
+  stranger could do the same there. A private brain's relay turns a stranger away.
 - **Destroy loses what a brain's owner did not keep.** The volumes stay for 7 days. After that they are gone, and Neo4j
   holds things that are not nostr events, so relays cannot rebuild it. A brain's Goals page can export its own content.
 - **With the launcher down, brains can stop answering.** Caddy asks it before loading a brain's certificate, so after Caddy
