@@ -136,3 +136,10 @@ Writing the tests showed that two facts in this ADR are wrong, and left two deta
    - title: "{name} keeps its name"
    - sentence: "{n} words still use the name it has now: {names}. One graph batch can rename it and change them together." For one: "1 word still uses the name it has now: {names}. One graph batch can rename it and change that word together."
    - `{names}` is at most three names, then "and {m} more".
+
+## Amendment 2 (proposed 2026-12-28, at Implementation)
+
+1. **The primary property doesn't hold the format.** Fact 3 and Option A say `P.commit` copies a property's schema into the primary property. It copies it into the JSON Schema only: the primary property lists its fields and their types (`viewOf` and `pieceOf`, `_properties.js`), never their schemas. The format stands in the property node and in the JSON Schema, which are the two places rule 10 and the reads need. Nothing in the design depended on the third.
+
+2. **Older tests that pin exact lists gain what this ADR adds**, and nothing else about them changes: `enumerate`'s `format` input and repeat key, `list-elements`' `valuesFor` input and `value`, `describe-concept`'s `enumerates.format`, Decision 6's four refusals in the declarations of `create-concept`, `update-concept` and `promote-to-concept`, the one read Decision 6 adds to every graph write (counted for `link-set` and `unlink-set`), `formats.js` in the class-thread sweep's list, and the four codes' plain labels in the MCP bridge.
+   - `create-concept` declares them because a new concept's own nodes become elements of firmware's concepts, such as *concept header*, and a property may take its values from one of those.
