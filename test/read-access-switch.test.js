@@ -653,7 +653,7 @@ test('the docs say where it is, who sees it and who can change it', () => {
   assert(part.includes('**Settings → Accounts**') && part.includes(COPY.label), 'the configuration page names the control and its place');
   assert(/An admin sees it and can't change it/.test(part) && /`GET \/api\/read-access` answers the owner, admins and direct-local callers/.test(part), 'and who sees it');
   // The control's words don't take the place of the warning (ADR 0015, Consequences).
-  assert(part.includes('It does not cover the relay path or the database pages yet'), 'and what the setting does not cover yet');
+  assert(part.includes('Not every deployment in this repo is covered on every path yet'), 'and what the setting does not cover yet');
   const record = fs.readFileSync(path.join(ROOT, 'engineering-team/decisions/security-auth-exposure/0015-the-owner-opens-and-closes-a-brain-in-settings.md'), 'utf8').replace(/\s+/g, ' ');
   assert(record.includes('This control reaches `staging` before the relay path and the database pages ask.'), 'the record says which comes first');
 });

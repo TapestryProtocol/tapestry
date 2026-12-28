@@ -113,6 +113,11 @@ test('the template passes the entrypoint its variables', () => {
   }
 });
 
+test('the template gives the brain\'s own jobs the app\'s port', () => {
+  const { tapestry } = services(render().compose);
+  assert.match(tapestry, /- TAPESTRY_API_BASE=http:\/\/127\.0\.0\.1:7778\b/);
+});
+
 test('the password is 32 hex characters and differs between renders', () => {
   const a = parseEnv(render().envText).NEO4J_PASSWORD;
   const b = parseEnv(render().envText).NEO4J_PASSWORD;
