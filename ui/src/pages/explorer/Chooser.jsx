@@ -192,7 +192,7 @@ export function ListChooser({ entry, conceptName, value, names, onChange, disabl
   const list = Array.isArray(value) ? value : [];
   const known = names && typeof names === 'object' ? names : {};
   const button = useRef(null);
-  const nameOfValue = (v) => known[v] || (v.startsWith('tapestry:') ? `${v.slice('tapestry:'.length, 'tapestry:'.length + 8)}…` : v);
+  const nameOfValue = (v) => (Object.hasOwn(known, v) && known[v]) || (v.startsWith('tapestry:') ? `${v.slice('tapestry:'.length, 'tapestry:'.length + 8)}…` : v);
   const { ref: outerRef, ...rest } = buttonProps || {};
   const setRef = (node) => {
     button.current = node;

@@ -27,6 +27,7 @@
 
 const { refusal } = require('./refusal');
 const { changedKeys } = require('./protected');
+const { isTop } = require('./catalog/graph/_tops');
 
 const D = (code, when) => Object.freeze({ code, status: 409, when });
 const REFUSALS = Object.freeze([
@@ -37,14 +38,17 @@ const REFUSALS = Object.freeze([
 ]);
 const [IN_USE, MISSING, TAKEN, HELD] = REFUSALS.map((r) => r.code);
 
-/** Each property an ENUMERATES runs into whose schema may name a format, with its source and its own concept. */
+/**
+ * Each property an ENUMERATES runs into whose schema may name a format, with its source and its own concept, the one whose
+ * tree it is in: under its primary property, or under the JSON schema node of a file's concept with none (_tops.js).
+ */
 const FORMATTED = (T, depth) => `MATCH (sup:Superset)-[:${T.ENUM}]->(p:Property)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
   WHERE t.value CONTAINS 'valuesFrom' OR t.value STARTS WITH 'lmdb:'
   MATCH (sup)<-[:${T.INIT}]-(src)
   WHERE src:ConceptHeader OR src:ListHeader
   OPTIONAL MATCH (src)<-[:${T.SCHEMA}]-(js:JSONSchema)
-  OPTIONAL MATCH (p)-[:${T.MEMBER}*1..${depth}]->(:Property)-[:${T.PRIMARY}]->(c)
-  WHERE c:ConceptHeader OR c:ListHeader
+  OPTIONAL MATCH (p)-[:${T.MEMBER}*1..${depth}]->(pp:Property|JSONSchema)-[:${T.PRIMARY}|${T.SCHEMA}]->(c)
+  WHERE (c:ConceptHeader OR c:ListHeader) AND ${isTop(T, 'c')}
   RETURN DISTINCT p.tapestryKey AS property, p.name AS name, t.value AS json, sup.tapestryKey AS superset, src.tapestryKey AS source,
          js.tapestryKey AS schema, c.tapestryKey AS concept`;
 /** The supersets of $supersets that $keys are, are below, or are elements of. */

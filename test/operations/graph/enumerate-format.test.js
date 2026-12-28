@@ -316,9 +316,10 @@ test('EF7 [AC4, Decision 6]: an empty or repeated value is refused, with tolerat
   const r = W.run(w, cases.map(([id, op, inputs]) => post(id, op, inputs)), quick);
   for (const [id, , , code, nodes] of cases) {
     const b = refused(r, id, 409, code, nodes && nodes.map((n) => k[n]));
-    // Flop has neither a code nor a rabbit breed's slug, so linking its set breaks both properties, and either may be named.
-    const named = id === 'set-linked' ? [k.f.tag, k.f.breed] : [k.f.tag];
-    assert(named.includes(b.property), `EF7 ${id}: it names tag, which takes codes; got ${show(b.property)}`);
+    // Flop has neither a code nor a rabbit breed's slug, so linking its set breaks all three properties with a format. The
+    // refusal names the first by tapestryKey, which a run makes at random.
+    const named = id === 'set-linked' ? [k.f.tag, k.f.breed, k.f.kin] : [k.f.tag];
+    assert(named.includes(b.property), `EF7 ${id}: it names tag, which takes codes, or for set-linked breed or kin, which take slugs; got ${show(b.property)}`);
   }
   assert(text(r.state()) === was, 'EF7: nothing changed');
 });

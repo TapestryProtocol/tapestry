@@ -63,7 +63,7 @@ Run on 2026-12-28 on top of b7bee1ab2. The whole suite was not run.
 
 ## Corrections at Implementation (approved by the owner, 2026-12-28)
 
-- **EF1** no longer looks for the format in the primary property, which lists only fields and types (ADR 0136 Amendment 2, item 1). **EF7**'s `set-linked` case takes either property: Flop has neither a code nor a rabbit breed's slug, so the link breaks both.
+- **EF1** no longer looks for the format in the primary property, which lists only fields and types (ADR 0136 Amendment 2, item 1). **EF7**'s `set-linked` case takes any of the three properties with a format: Flop has neither a code nor a rabbit breed's slug, so the link breaks `breed`, `kin` and `tag`, and the refusal names the first by tapestryKey, which is random. (The correction first allowed two of them, so EF7 still failed at random: review round 2.)
 - **Older tests that pin exact lists or counts** gain what the story adds (Amendment 2, item 2): EN26, LE26, LE27, ES1, DC5, NP13, RN11, PR25, LS31, LP23, SW24, and OP6 of `mcp-server-http`.
 - **Timing, on a real Neo4j 5.26** with 69,758 nodes, 3,000 of them rabbits holding a breed: the end check took 2 to 16 ms on a write that touches no source with a format, and 52 to 263 ms on one that does. The first calls on a cold database took up to 847 ms.
 
@@ -71,3 +71,4 @@ Run on 2026-12-28 on top of b7bee1ab2. The whole suite was not run.
 
 - **EF15** (finding 1), **EP21** (finding 2) and **EF16** (finding 3) each check one of the review's findings.
 - **NE17** and **EP22** cover the Explorer's chooser that picks several, which staging gained meanwhile. This story's NE15 is now **NE16**: staging had taken the number.
+- **FV65**, in `test/operations/firmware-v2.test.js` (review round 2, finding 1): a value in use by a concept that came from a file is found, as one in use by a concept made in the app is.
