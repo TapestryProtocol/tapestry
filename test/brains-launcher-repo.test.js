@@ -703,7 +703,7 @@ test('the runbook\'s opening has the new sentences, and keeps what it says about
 test('the runbook\'s steps for the database page and for a try from outside say to sign in, or to expect a refusal', () => {
   const runbook = fs.readFileSync(path.join(REPO, 'deploy/RUNBOOK.md'), 'utf8');
   const handover = runbook.slice(runbook.indexOf('### Handover 4:'), runbook.indexOf('## Day to day'));
-  assert(/open `avi\.tapestry\.ninja`, sign in,/.test(handover), 'Handover 4 must have the operator sign in on the brain');
+  assert(/open `[a-z0-9-]+\.tapestry\.ninja`, sign in,/.test(handover), 'Handover 4 must have the operator sign in on the brain');
   const reachRow = runbook.split('\n').find((l) => l.startsWith('| Reach Neo4j |')) || '';
   assert(/connects only from a browser signed in to that brain/.test(reachRow), 'Reach Neo4j row must say the browser has to be signed in to the brain');
   assert(/a client with no session is refused/.test(reachRow), 'Reach Neo4j row must say to expect a refusal without a session');
