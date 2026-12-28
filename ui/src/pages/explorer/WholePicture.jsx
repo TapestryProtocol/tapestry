@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GRAPHICAL_WORDS as OWN, kindsDrawn } from '@tapestry/explorerConceptGraph';
 import { WORDS } from '@tapestry/explorerWords';
 import ConceptGraphCanvas from './ConceptGraphCanvas';
@@ -13,6 +13,8 @@ import { usePanels } from './PanelsContext';
  *   previewOf(node), previewOfLine(edge)   what the preview panel opens for each
  *   status, note                           what stands beside the controls, and between them and the drawing
  *   linePoints                             how a line runs, where the layout is not a concept's
+ *   reveal                                 { key, rects } while something more is shown for `key`. Once `rects` holds the
+ *                                          rectangles that are drawn, the view goes to them, and back when `reveal` ends
  *
  * An edge may have `folded`, the keys of the nodes whose count stands for it. It is drawn only while one of them, or the
  * line itself, is selected.
@@ -52,7 +54,7 @@ export function WholeKey({ graph, roleOf }) {
   );
 }
 
-export default function WholePicture({ title, graph, layout, words, previewOf, previewOfLine, linePoints = undefined, status = null, note = null }) {
+export default function WholePicture({ title, graph, layout, words, previewOf, previewOfLine, linePoints = undefined, status = null, note = null, reveal = null }) {
   const { preview, openPreview, closePreview } = usePanels();
 
   const [moved, setMoved] = useState(HOME);
@@ -91,6 +93,23 @@ export default function WholePicture({ title, graph, layout, words, previewOf, p
   const onControls = useCallback((c) => { controls.current = c; }, []);
   const zoom = (by) => controls.current && controls.current.zoom(by);
 
+  // The view goes to what is shown when that is first drawn, and not when it is drawn again. `before` is where it stood
+  // then, { key, view }.
+  const before = useRef(null);
+  const shown = reveal ? reveal.key : null;
+  const isDrawn = !!reveal && !!reveal.rects && reveal.rects.length > 0;
+  useEffect(() => {
+    if (!controls.current) return;
+    if (shown && before.current && before.current.key !== shown) before.current = null;
+    if (isDrawn && !before.current) {
+      before.current = { key: shown, view: controls.current.view() };
+      controls.current.show(reveal.rects);
+    } else if (!shown && before.current) {
+      controls.current.go(before.current.view);
+      before.current = null;
+    }
+  }, [shown, isDrawn]);
+
   return (
     <>
       <div className="explorer-whole-bar">
@@ -98,7 +117,7 @@ export default function WholePicture({ title, graph, layout, words, previewOf, p
           <button type="button" className="explorer-text-control body-small" onClick={() => zoom(ZOOM_STEP)}>{WORDS.X180[0]}</button>
           <button type="button" className="explorer-text-control body-small" onClick={() => zoom(1 / ZOOM_STEP)}>{WORDS.X180[1]}</button>
           <button type="button" className="explorer-text-control body-small" onClick={() => controls.current && controls.current.fit()}>{WORDS.X180[2]}</button>
-          <button type="button" className="explorer-text-control body-small" disabled={moved.size === 0} onClick={() => setMoved(HOME)}>{OWN.putBack}</button>
+          <button type="button" className="explorer-text-control body-small" disabled={![...moved.keys()].some((k) => layout.places.has(k))} onClick={() => setMoved(HOME)}>{OWN.putBack}</button>
         </div>
         {status}
       </div>

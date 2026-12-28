@@ -10,8 +10,8 @@
  *   - load(file): the file transpiled by TypeScript (JSX to __h(...), ESM to CommonJS) and evaluated with a require
  *     that hands back a stub for each import the test names, loads any other ui/src import the same way, maps
  *     @tapestry/* to src/lib as the Vite alias does, and requires a bare package from ui/ or the root. react-virtuoso,
- *     which reads document as it loads, is the one bare package with a default stand-in (virtuosoStandIn below); a
- *     test that names its own stub for it gets that stub.
+ *     which reads document as it loads, has a default stand-in (virtuosoStandIn below), and so has react-dom, which
+ *     only ui/ installs (reactDomStandIn); a test that names its own stub for either gets that stub.
  *   - mount(element): a small renderer. Function components are called, hooks keep their state by place in the tree,
  *     effects run after each render, and a state change renders again until the tree is still. The result is a tree
  *     of host elements: { type, props, children }, with children strings or host elements.
@@ -208,6 +208,19 @@ function jsxEnv({ stubs = () => ({}), onCommit = null } = {}) {
   };
   let virtuoso = null;
 
+  // react-dom's stand-in, for createPortal alone (story concept-graphical-view #2, test plan "Harness changes"). The gate
+  // doesn't install ui/'s packages, and every suite that mounts the Explorer's routes loads it. What a portal holds is
+  // drawn at the portal's own place in the tree, in a host element whose `into` is the container, so a test can ask which
+  // element it was put into. With no container it throws, as React's does.
+  const reactDomStandIn = {
+    __esModule: true,
+    createPortal(children, container, key) {
+      if (!container) throw new Error('jsxRender: createPortal was given no container');
+      return h('portal-stand-in', { into: container, key }, children);
+    },
+  };
+  reactDomStandIn.default = reactDomStandIn;
+
   // ── the loader ──────────────────────────────────────────────────────────────────────────────────────────────────
   const cache = new Map();
   function requireFrom(fromFile, spec) {
@@ -229,6 +242,7 @@ function jsxEnv({ stubs = () => ({}), onCommit = null } = {}) {
     }
     if (/\.css$/.test(spec)) return {};
     if (spec === 'react-virtuoso') return virtuoso || (virtuoso = virtuosoModule());
+    if (spec === 'react-dom') return reactDomStandIn;
     return require(require.resolve(spec, { paths: [path.join(ROOT, 'ui'), ROOT] }));
   }
   function load(file) {

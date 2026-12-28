@@ -28,6 +28,8 @@
  *       the layout at the box's top left corner. A layout with a `focus` opens on that: { x1, x2, far, y }, what must show
  *       from x1 to x2, what may as far as far, and the height in the middle (explorerWordAtoms.js). One with `whole` opens
  *       on all of it, however small that makes it (explorerIntegrationGraph.js)
+ *   revealView(rects, box) → the view that shows the first of some rectangles { x, y, w, h } that fits at half size or more, in
+ *       the middle of the box. When none does, the last at half size, from its top right corner
  *   seenWidth({ width, left, window }) → how much of a box's width is on screen
  *   groundOf(layout, box, zoom) → { x, y, w, h }: the ground the drawing stands and scrolls on
  *   sizeOf(kind), shapeOf(kind), shapeBox(node, place), labelOf(kind), nodeBox(node, place), kindsDrawn(graph)
@@ -63,6 +65,9 @@ const GRAPHICAL_WORDS = {
   lines: 'Relationships lists its relationships as a table.',
   named: '{name}, {role}',
   noJson: 'This node has no Tapestry JSON.',
+  atomization: 'Atomization',
+  showAtoms: 'Show atomization',
+  hideAtoms: 'Hide atomization',
 };
 
 const KINDS = ['header', 'superset', 'schema', 'primary', 'property', 'set', 'element', 'concept', 'atom', 'value', 'place'];
@@ -589,6 +594,16 @@ function fitView(layout, box) {
   return { zoom, x: b.x + b.w / 2 - box.w / zoom / 2, y: b.y + b.h / 2 - box.h / zoom / 2 };
 }
 
+function revealView(rects, box) {
+  const room = { w: Math.max(1, box.w - PAD * 2), h: Math.max(1, box.h - PAD * 2) };
+  const scaleOf = (r) => Math.min(1, room.w / r.w, room.h / r.h);
+  const r = rects.find((x) => scaleOf(x) >= SMALLEST) || rects[rects.length - 1];
+  const zoom = Math.max(SMALLEST, scaleOf(r));
+  const [w, h] = [room.w / zoom, room.h / zoom];
+  const pad = PAD / zoom;
+  return { zoom, x: (r.w > w ? r.x + r.w - w : r.x + (r.w - w) / 2) - pad, y: (r.h > h ? r.y : r.y + (r.h - h) / 2) - pad };
+}
+
 /** How much of a box's width is on screen, from its left edge, when the page is wider than its window. The box's own
  *  margin is kept at the right too. A box that is out of sight is taken whole. */
 function seenWidth({ width, left, window: across }) {
@@ -644,6 +659,6 @@ function kindsDrawn(graph) {
 }
 
 module.exports = {
-  GRAPHICAL_WORDS, buildConceptGraph, layoutConceptGraph, linePoints, openingView, fitView, seenWidth, groundOf,
+  GRAPHICAL_WORDS, buildConceptGraph, layoutConceptGraph, linePoints, openingView, fitView, revealView, seenWidth, groundOf,
   sizeOf, shapeOf, labelOf, shapeBox, nodeBox, kindsDrawn,
 };

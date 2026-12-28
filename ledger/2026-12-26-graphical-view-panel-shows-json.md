@@ -27,4 +27,10 @@ the preview panel is 320 px wide and "holds no table, no picture, no JSON viewer
 also says whether the tabs should come to the previews of the other pages, and gives the string `noJson` in `GRAPHICAL_WORDS`
 an id, with the others of row `2026-12-22-graphical-view-words-await-design`.
 
-**Pointer:** `ui/src/pages/explorer/PreviewPanel.jsx`; `product-team/guides/tapestry-explorer-design-guide.md` (Preview panel, B14).
+**2026-12-28 (story `concept-graphical-view` #2): a third tab, and a second filled control.** On a concept's "Graphical View" the
+panel of an element that is a word also has the tab "Atomization". It holds the button that shows or hides the element's Atoms,
+and "Create its Atoms…", whose card has a filled button of its own beside the panel's "Open". The guide's exception has to cover
+both, and say whether a graph's "Graphical View" should have the tab too. Where the panel is 320 px wide, in a window narrower
+than 1280 px, the third tab goes to a second row.
+
+**Pointer:** `ui/src/pages/explorer/PreviewPanel.jsx`; `ui/src/pages/explorer/ConceptAtomization.jsx`; `product-team/guides/tapestry-explorer-design-guide.md` (Preview panel, B14).
