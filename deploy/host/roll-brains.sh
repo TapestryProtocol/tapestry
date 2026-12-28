@@ -75,7 +75,8 @@ main() {
   # and one with the same file changes nothing, so this runs on every update. The file goes in on standard input because
   # the container's own copy, a single-file mount, stays the old one until the container is next created or restarted,
   # when it picks up the checkout's file.
-  # Either failure leaves on disk a file Caddy would not start with, which is why both lines say to mend it.
+  # Either failure leaves on disk a file the edge should not start with (one Caddy refuses or can't load, or one with no
+  # site), which is why both lines say to mend it.
   if ! edge_file_ok < deploy/edge/Caddyfile; then
     echo "ERROR: deploy/edge/Caddyfile did not pass Caddy's check and was not given to the running Caddy. It is the file Caddy reads the next time it starts, so mend it before then" >&2
     return 1

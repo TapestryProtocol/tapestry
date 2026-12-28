@@ -936,7 +936,7 @@ function buildTestCaddyfile({ listenPort, webPort, dbPort, siteDomain = '*.tapes
   block = block.replace(/\ttls\s*\{\s*on_demand\s*\}\n/, '');
   block = block.replaceAll('brain-{labels.2}-tapestry:80', `127.0.0.1:${webPort}`);
   block = block.replaceAll('brain-{labels.2}-tapestry:7687', `127.0.0.1:${dbPort}`);
-  return `{\n\tadmin off\n\tauto_https off\n\tservers {\n\t\tprotocols h1\n\t}\n}\n\n${block}\n`;
+  return `{\n\tadmin off\n\tauto_https off\n\tdefault_bind 127.0.0.1\n\tservers {\n\t\tprotocols h1\n\t}\n}\n\n${block}\n`;
 }
 
 async function withRealCaddy(fn) {
