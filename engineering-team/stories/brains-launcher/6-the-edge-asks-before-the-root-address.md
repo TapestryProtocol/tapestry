@@ -29,11 +29,13 @@ door is left out.
 - [ ] **AC-3 The app judges the real caller.** The question carries the caller's own headers, so the app gives the
       answer it would give that caller on any other request.
 - [ ] **AC-4 The rest is unchanged.** Every other request goes to the brain's web server as before, with no question asked
-      by the edge. On a public brain, and for the owner of a private one, the database's browser page connects as before.
+      by the edge. On a public brain, the database's browser page connects as before. On a private brain, the database's
+      browser page connects only from a browser signed in to that brain, and a client with no session is refused.
 - [ ] **AC-5 One file for every brain.** The edge's file names no brain and reads no read-access setting.
-- [ ] **AC-6 An update brings the new file in.** Given the edge's file changed, when an update has succeeded, then the edge
-      restarts with it. An unchanged file causes no restart. A file that isn't valid leaves the running edge alone and fails
-      the run. An update that failed never restarts the edge.
+- [ ] **AC-6 An update brings the new file in.** Given the edge's file changed, when the brains have rolled, then the running
+      edge loads it without a restart, and the update checks that the edge still answers. A file that the edge refuses
+      stops the update before anything on the host changes. A load that fails leaves the running edge as it was and fails
+      the update. An update that fails earlier doesn't touch the edge's configuration. An unchanged file changes nothing.
 
 ## Concepts touched
 

@@ -10,7 +10,7 @@ name: Publish brain images
 # Run by hand, for an urgent fix, it builds and then rolls at once through the same script (the roll job): on staging, or
 # on main to try main's build until the first night after the next push to staging. A hand run also installs the timer,
 # and leaves the droplet's checkout on the branch it ran from until the night.
-# A roll does not reload Caddy, so a Caddyfile change needs the restart the runbook gives.
+# A roll also reloads Caddy with the checkout's Caddyfile. One that Caddy refuses stops it before anything changes.
 # A new top-level folder the image uses goes in the list below; test W1c fails until every top-level path is sorted.
 # GitHub reads only a push's first 300 changed files here, so after a bigger push, run it by hand.
 # The brains run amd64. The arm64 job then builds the same commit for arm64 and joins it to the same tags, so that a Mac
