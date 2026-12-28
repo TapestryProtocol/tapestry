@@ -22,7 +22,7 @@ const SERVING = '{"srv0":{"listen":[":443"]}}';
 
 /**
  * Runs the script. `disk` is the checkout's Caddyfile before the run and `fetched` the one git fetch brings, which only
- * git pull writes to disk. `fail` makes every call starting with it exit 1. `refuse` makes `caddy validate` refuse a file
+ * the checkout's move (git merge of the fetched commit) writes to disk. `fail` makes every call starting with it exit 1. `refuse` makes `caddy validate` refuse a file
  * with that text. `edgeRunning` is whether docker ps lists the edge before compose brings it up. `servers` is what the
  * running Caddy says it serves; `slowAnswers` is how many times it says nothing first.
  * `calls` holds each call in order; a call that read a file on standard input ends with ` < ` and that file.
@@ -46,8 +46,9 @@ input=""
 case "$line" in "docker exec -i "*) input="$(/bin/cat)"; echo "$line < $input" >> "$STUB_DIR/calls" ;; *) echo "$line" >> "$STUB_DIR/calls" ;; esac
 if [ -n "$STUB_FAIL" ] && [ "\${line#"$STUB_FAIL"}" != "$line" ]; then exit 1; fi
 case "$line" in
-  "git show origin/staging:deploy/edge/Caddyfile") /bin/cat "$STUB_DIR/fetched" ;;
-  "git pull "*) /bin/cat "$STUB_DIR/fetched" > deploy/edge/Caddyfile ;;
+  "git rev-parse FETCH_HEAD") echo ffffffffffffffffffffffffffffffffffffffff ;;
+  "git show ffffffffffffffffffffffffffffffffffffffff:deploy/edge/Caddyfile") /bin/cat "$STUB_DIR/fetched" ;;
+  "git merge --ff-only ffffffffffffffffffffffffffffffffffffffff") /bin/cat "$STUB_DIR/fetched" > deploy/edge/Caddyfile ;;
   "docker ps "*) echo edge-launcher; if [ "$STUB_EDGE" = up ]; then echo edge-caddy; fi ;;
   "docker exec -i edge-caddy caddy validate "*) if [ -n "$STUB_REFUSE" ] && [ "$input" = "$STUB_REFUSE" ]; then exit 1; fi ;;
   "docker exec edge-caddy wget "*)
@@ -83,12 +84,16 @@ exit 0
 const LOCK = 'flock -w 3000 9';
 const FETCH = 'git fetch origin staging';
 const EDGE_UP = 'docker ps --filter status=running --format {{.Names}}';
-const SHOW = 'git show origin/staging:deploy/edge/Caddyfile';
+// The fake git answers `git rev-parse FETCH_HEAD` with this id; the script must check and move to that very commit.
+const FETCHED_ID = 'ffffffffffffffffffffffffffffffffffffffff';
+const RESOLVE = 'git rev-parse FETCH_HEAD';
+const SHOW = `git show ${FETCHED_ID}:deploy/edge/Caddyfile`;
+const MERGE = `git merge --ff-only ${FETCHED_ID}`;
 const validate = (file) => `docker exec -i edge-caddy caddy validate --config - --adapter caddyfile < ${file.trim()}`;
 const reload = (file) => `docker exec -i edge-caddy caddy reload --config - --adapter caddyfile < ${file.trim()}`;
 const CHECKOUT = [
   'git checkout staging',
-  'git pull --ff-only origin staging',
+  MERGE,
   'install -m 0644 deploy/host/brains-roll.service deploy/host/brains-roll.timer /etc/systemd/system/',
   'systemctl daemon-reload',
   'systemctl enable --now brains-roll.timer',
@@ -106,7 +111,7 @@ function inOrder(calls) {
   if (i > 0 && out[i - 1].startsWith('docker exec -i edge-caddy caddy validate')) [out[i - 1], out[i]] = [out[i], out[i - 1]];
   return out;
 }
-const wholeRun = (file) => [LOCK, FETCH, EDGE_UP, SHOW, validate(file), ...CHECKOUT, COMPOSE_UP, LIST, ROLL, validate(file), reload(file), ASK_CADDY, PRUNE];
+const wholeRun = (file) => [LOCK, FETCH, RESOLVE, EDGE_UP, SHOW, validate(file), ...CHECKOUT, COMPOSE_UP, LIST, ROLL, validate(file), reload(file), ASK_CADDY, PRUNE];
 /** Calls that would take Caddy down, whichever way they are written. */
 const stopsCaddy = (calls) => calls.filter((c) => /^docker /.test(c) && /\b(restart|stop|down|kill|rm|pause|--force-recreate)\b/.test(c));
 const oneLine = (r, pattern) => assert.equal(r.stderr.split('\n').filter((l) => pattern.test(l)).length, 1, `one line matching ${pattern}, got:\n${r.stderr}`);
@@ -118,9 +123,9 @@ test('H3: the roll script takes the lock, brings the checkout and the timer up t
 });
 
 test('H4: the roll script stops at the first failure, and a roll that stops leaves the old images for a retry', () => {
-  const pull = runRollScript(['staging'], { fail: 'git pull' });
-  assert.notEqual(pull.status, 0, 'a failed pull must fail the run');
-  assert.equal(pull.calls[pull.calls.length - 1], 'git pull --ff-only origin staging', 'nothing may follow a checkout that did not update');
+  const merge = runRollScript(['staging'], { fail: 'git merge' });
+  assert.notEqual(merge.status, 0, 'a checkout that could not move must fail the run');
+  assert.equal(merge.calls[merge.calls.length - 1], MERGE, 'nothing may follow a checkout that did not update');
   const roll = runRollScript(['staging'], { fetched: NEW, fail: ROLL });
   assert.notEqual(roll.status, 0, 'a roll that stopped on a brain must fail the run, so the journal and a hand run show it');
   assert.equal(roll.calls[roll.calls.length - 1], ROLL, 'no reload and no prune after a failed roll');
@@ -136,7 +141,7 @@ test('H5: the roll script refuses to run without a branch, and touches nothing',
 test('a fetched file that Caddy refuses stops the update before the checkout moves', () => {
   const r = runRollScript(['staging'], { fetched: NEW, refuse: NEW });
   assert.notEqual(r.status, 0, 'a refused file must fail the run');
-  assert.deepEqual(inOrder(r.calls), [LOCK, FETCH, EDGE_UP, SHOW, validate(NEW)]);
+  assert.deepEqual(inOrder(r.calls), [LOCK, FETCH, RESOLVE, EDGE_UP, SHOW, validate(NEW)]);
   assert.equal(r.disk, OLD, 'the checkout keeps the file it had');
   oneLine(r, /^ERROR: .*nothing on this host was changed/);
 });
@@ -144,7 +149,7 @@ test('a fetched file that Caddy refuses stops the update before the checkout mov
 test('a fetched commit without the file stops the update before the checkout moves', () => {
   const r = runRollScript(['staging'], { fail: SHOW });
   assert.notEqual(r.status, 0);
-  assert.deepEqual(r.calls.filter((c) => /^(git (checkout|pull)|install|systemctl|docker compose)/.test(c)), []);
+  assert.deepEqual(r.calls.filter((c) => /^(git (checkout|merge|pull)|install|systemctl|docker compose)/.test(c)), []);
   oneLine(r, /^ERROR: .*nothing on this host was changed/);
 });
 
@@ -193,12 +198,12 @@ test('a night with the same file reloads it and restarts nothing', () => {
 test('an edge that is not running is started by the update, and checked after it', () => {
   const r = runRollScript(['staging'], { fetched: NEW, edgeRunning: false });
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(r.calls, [LOCK, FETCH, EDGE_UP, ...CHECKOUT, COMPOSE_UP, LIST, ROLL, validate(NEW), reload(NEW), ASK_CADDY, PRUNE]);
+  assert.deepEqual(r.calls, [LOCK, FETCH, RESOLVE, EDGE_UP, ...CHECKOUT, COMPOSE_UP, LIST, ROLL, validate(NEW), reload(NEW), ASK_CADDY, PRUNE]);
   oneLine(r, /edge is not running/);
 
   const noDocker = runRollScript(['staging'], { fail: 'docker ps' });
   assert.notEqual(noDocker.status, 0, 'a Docker that does not answer is not the same as an edge that is not running');
-  assert.deepEqual(noDocker.calls, [LOCK, FETCH, EDGE_UP]);
+  assert.deepEqual(noDocker.calls, [LOCK, FETCH, RESOLVE, EDGE_UP]);
 });
 
 test('the script holds no command that stops the edge', () => {

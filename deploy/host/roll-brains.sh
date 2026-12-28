@@ -22,6 +22,10 @@ main() {
 
   cd "${TAPESTRY_DIR:-/opt/tapestry}"
   git fetch origin "$ref"
+  # The commit this fetch brought. The file that is checked below and the checkout's move further down both use it, so
+  # a push that lands in between can't put an unchecked file on disk.
+  local fetched
+  fetched="$(git rev-parse FETCH_HEAD)"
 
   # The running Caddy looks at the fetched Caddyfile before the checkout moves, because a refused file on disk would be
   # the one Caddy starts with after a reboot. When the edge isn't running there is nothing to ask and nothing to break,
@@ -29,7 +33,7 @@ main() {
   local running
   running="$(docker ps --filter status=running --format '{{.Names}}')"
   if grep -qx edge-caddy <<<"$running"; then
-    if ! git show "origin/$ref:deploy/edge/Caddyfile" |
+    if ! git show "$fetched:deploy/edge/Caddyfile" |
       docker exec -i edge-caddy caddy validate --config - --adapter caddyfile; then
       echo "ERROR: the fetched deploy/edge/Caddyfile did not pass Caddy's check; nothing on this host was changed" >&2
       return 1
@@ -39,7 +43,7 @@ main() {
   fi
 
   git checkout "$ref"
-  git pull --ff-only origin "$ref"
+  git merge --ff-only "$fetched"
 
   install -m 0644 deploy/host/brains-roll.service deploy/host/brains-roll.timer /etc/systemd/system/
   systemctl daemon-reload
@@ -79,6 +83,6 @@ main() {
   docker image prune -f
 }
 
-# The pull above can replace this file while it runs. Bash has read all of main before it starts, and exit on the same
+# The merge above can replace this file while it runs. Bash has read all of main before it starts, and exit on the same
 # line keeps it from reading anything after.
 main "$@"; exit
