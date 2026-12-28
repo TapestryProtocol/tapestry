@@ -440,6 +440,12 @@ test('the question goes to the app\'s own port from an internal location, with n
   }
 });
 
+test('the check location ignores a redirect named in the app\'s answer', () => {
+  const check = parseLocations(stripComments(fs.readFileSync(NGINX_CONF, 'utf8'))).find((l) => l.target === '= /_read_access_check');
+  assert.ok(check, 'missing location = /_read_access_check');
+  assert.match(check.body, /\bproxy_ignore_headers\s+X-Accel-Redirect\s*;/, 'check must ignore X-Accel-Redirect');
+});
+
 test('the file reads no read-access setting, and every path that goes past the app asks', () => {
   const conf = fs.readFileSync(NGINX_CONF, 'utf8');
   const stripped = stripComments(conf);
@@ -663,6 +669,39 @@ test('the door stays shut when the app is down, slow, or answers 500', async () 
     await ctx.stopApp();
     await runDoorMatrix(ctx, { expectOpen: false, label: 'stopped' });
   }, { connectTimeout: '1s', readTimeout: '1s', caseTimeoutMs: 30000 });
+});
+
+test('a refusal that names a path is still a refusal, at every door', async () => {
+  return withRealNginx(async (ctx) => {
+    for (const status of [401, 403, 404, 500]) {
+      for (const named of [...DOORS.map((d) => d.path), '/']) {
+        ctx.setAppMode({ kind: 'status', status, headers: { 'X-Accel-Redirect': named }, body: CLOSED_APP_BODY });
+        await runDoorMatrix(ctx, { expectOpen: false, label: `${status} naming ${named}` });
+      }
+    }
+  });
+});
+
+test('a yes that names a path opens the door that was asked, not the one named', async () => {
+  return withRealNginx(async (ctx) => {
+    const { listenPort, resetCounts, setAppMode } = ctx;
+    const stubs = [ctx.relayStub, ctx.httpDbStub, ctx.boltDbStub];
+    // What the service behind each door sees; the two database pages share a stand-in, so the path tells them apart.
+    const urlBehind = { '/relay': '/', '/neo4j/': '/', '/browser/': '/browser/', '/bolt': '/bolt' };
+    for (const named of [...DOORS.map((d) => d.path), '/']) {
+      setAppMode({ kind: 'status', status: 204, headers: { 'X-Accel-Redirect': named } });
+      await runDoorMatrix(ctx, { expectOpen: true, label: `204 naming ${named}` });
+      for (const door of DOORS) {
+        for (const [kind, send] of [['HTTP', httpReq], ['WS', wsReq]]) {
+          resetCounts();
+          await send(listenPort, { reqPath: door.path });
+          const seen = stubs.flatMap((s) => s.hits.map((h) => h.url));
+          assert.deepEqual(seen, [urlBehind[door.path]], `204 naming ${named}, ${kind} ${door.path}: only the asked door may see the request`);
+          assert.equal(ctx[door.stubKey].hits.length, 1, `204 naming ${named}, ${kind} ${door.path}: the asked door must see it`);
+        }
+      }
+    }
+  });
 });
 
 test('the question carries the caller\'s own headers, unchanged', async () => {
