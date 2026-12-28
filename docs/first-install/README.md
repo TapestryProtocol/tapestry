@@ -30,6 +30,8 @@ TAPESTRY_SETUP_PACKS=dogs=https://host/dogs.weft
 - A weft whose header names a text file (its descriptions and schemas) needs that file beside it: `https://host/dogs.text` for `https://host/dogs.weft`. Its hash is checked before anything is loaded. For one that is elsewhere, or behind an address of its own, set `TAPESTRY_SETUP_TEXTS=stem=https://host/…`, written like the other lists.
 - A weft that is loaded isn't loaded again, also when its hosted file is newer. To take new files, start over from an empty graph, or load the new version on the Wefts tab, which updates the graph in place and keeps what you made.
 
+The brains launcher passes these settings to a v2 brain it makes, from its own config ([the runbook](../../deploy/RUNBOOK.md#day-to-day), "Make new brains on firmware v2").
+
 ## Trying it
 
 It needs Docker, and a browser with a nostr sign-in extension. `docker-compose.setup.yml` is a stand-up of its own, `tapestry-setup`, that shares nothing with another Tapestry on the machine. Start it with your own public key, as the owner, who alone may install:

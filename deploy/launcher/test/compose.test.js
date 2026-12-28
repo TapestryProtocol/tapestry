@@ -509,3 +509,17 @@ test('each kind of answer reads as valid or as no answer, and none throws', asyn
     assert.ok(ans.reason, label);
   }
 });
+
+// brains-launcher #10: a new brain on firmware v2.
+
+test('#10: a v2 launch says it takes a minute or two, and a v1 launch says what it said', async () => {
+  const lastPhase = async (firmware) => {
+    const phases = [];
+    await setup().backend.create({
+      slug: 'one', ownerPubkey: owner, imageTag: 'dogfood', choices: { ...DEFAULT_CHOICES, firmware }, onPhase: (p) => phases.push(p),
+    });
+    return phases.at(-1);
+  };
+  assert.equal(await lastPhase('v2'), 'starting the brain. This takes a minute or two, and carries on if you close this page');
+  assert.equal(await lastPhase('v1'), 'installing firmware. A first launch takes 8 to 10 minutes, and carries on if you close this page');
+});

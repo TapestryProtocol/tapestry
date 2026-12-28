@@ -1505,3 +1505,134 @@ test('a retry of a brain that answers public still starts it private, because th
   assert.ok(ctx.calls.some((line) => line.includes('/api/read-access')), 'the brain was asked');
   assertStartedPrivate(ctx, 'one');
 });
+
+// brains-launcher #10: a new brain on firmware v2. A brain gets its firmware from the config when its data starts empty.
+
+const TO_V2 = {
+  newBrainFirmware: 'v2',
+  setupWarp: 'https://files.example/firmware-slim.warp',
+  setupWefts: 'meaning=https://files.example/meaning.weft',
+  setupPacks: 'dogs=https://files.example/dogs.weft',
+  setupTexts: 'guide=https://files.example/guide.md',
+};
+const TO_V1 = { ...TO_V2, newBrainFirmware: 'v1' };
+
+function assertFirmware(ctx, slug, firmware, from = TO_V2) {
+  const v2 = firmware === 'v2';
+  assert.equal(ctx.registry.find(slug).choices.firmware, firmware, 'record');
+  const env = envOf(ctx.brainsDir, slug);
+  assert.deepEqual(Object.fromEntries(Object.entries(env).filter(([k]) => /^TAPESTRY_(FIRMWARE|SETUP_)/.test(k))), {
+    TAPESTRY_FIRMWARE: firmware,
+    TAPESTRY_FIRMWARE_ON_BOOT: v2 ? 'false' : 'true',
+    TAPESTRY_SETUP_WARP: v2 ? from.setupWarp : '',
+    TAPESTRY_SETUP_WEFTS: v2 ? from.setupWefts : '',
+    TAPESTRY_SETUP_PACKS: v2 ? from.setupPacks : '',
+    TAPESTRY_SETUP_TEXTS: v2 ? from.setupTexts : '',
+  }, '.env');
+}
+
+test('#10: a launch takes its firmware from the config, and is v1 by default', async () => {
+  const byDefault = setupWithCompose();
+  await launched(byDefault, A, 'one');
+  assertFirmware(byDefault, 'one', 'v1');
+  assert.equal(byDefault.brains.list()[0].firmware, 'v1');
+  const v2 = setupWithCompose({ config: { ...TO_V2 } });
+  await launched(v2, A, 'one');
+  assert.equal(v2.registry.find('one').status, 'running');
+  assertFirmware(v2, 'one', 'v2');
+  assert.equal(v2.brains.list()[0].firmware, 'v2');
+});
+
+test('#10: start fresh takes the firmware the config names now, in both directions', async () => {
+  const config = { ...TO_V1 };
+  const ctx = setupWithCompose({ config });
+  await launched(ctx, A, 'one');
+  assertFirmware(ctx, 'one', 'v1');
+  Object.assign(config, TO_V2);
+  await destroyedAndStartedFresh(ctx);
+  assertFirmware(ctx, 'one', 'v2');
+  Object.assign(config, TO_V1);
+  await destroyedAndStartedFresh(ctx);
+  assertFirmware(ctx, 'one', 'v1');
+});
+
+test('#10: a retry that deletes the data takes the firmware the config names now, and one that keeps it does not', async () => {
+  const config = { ...TO_V1 };
+  const failing = { curl: true };
+  const ctx = setupWithCompose({ config, failing });
+  await launched(ctx, A, 'one');
+  assert.equal(ctx.registry.find('one').status, 'failed');
+  assertFirmware(ctx, 'one', 'v1');
+  Object.assign(config, TO_V2);
+  failing.curl = false;
+  await ctx.brains.create(A, 'one');
+  await ctx.idle();
+  assertFirmware(ctx, 'one', 'v2');
+
+  Object.assign(config, TO_V1);
+  ctx.registry.transition('one', 'failed', { lastError: 'roll' });
+  await ctx.brains.create(A, 'one');
+  await ctx.idle();
+  assert.equal(ctx.registry.find('one').status, 'running');
+  assertFirmware(ctx, 'one', 'v2');
+});
+
+test('#10: an update, a reconcile, a destroy and a restore leave an existing v1 brain on v1', async () => {
+  const config = {};
+  const ctx = setupWithCompose({ config });
+  await launched(ctx, A, 'one');
+  // As the launcher before this story left it: a record with no firmware, and a .env without the new lines.
+  const { firmware, ...choices } = ctx.registry.find('one').choices;
+  ctx.registry.patch('one', { choices });
+  const envFile = path.join(ctx.brainsDir, 'one', '.env');
+  fs.writeFileSync(envFile, fs.readFileSync(envFile, 'utf8').replace(/^TAPESTRY_(FIRMWARE|SETUP_\w+)=.*\n/gm, ''));
+  Object.assign(config, TO_V2);
+  const envIsV1 = () => {
+    const env = envOf(ctx.brainsDir, 'one');
+    assert.equal(env.TAPESTRY_FIRMWARE, 'v1');
+    assert.equal(env.TAPESTRY_FIRMWARE_ON_BOOT, 'true');
+    assert.doesNotMatch(fs.readFileSync(envFile, 'utf8'), /files\.example/);
+  };
+  const said = [];
+  assert.equal((await ctx.brains.roll('dogfood', (m) => said.push(m))).ok, true);
+  envIsV1();
+  assert.ok(!said.some((m) => m.includes('replaced')), said.join('\n'));
+  await ctx.brains.reconcile();
+  envIsV1();
+  await ctx.brains.destroy(A, 'one');
+  await ctx.idle();
+  await ctx.brains.restore(A, 'one');
+  await ctx.idle();
+  assert.equal(ctx.registry.find('one').status, 'running');
+  envIsV1();
+  assert.deepEqual(ctx.registry.find('one').choices, choices, 'the record is not rewritten');
+});
+
+test('#10: an update of a v2 brain writes the addresses the config holds now', async () => {
+  const config = { ...TO_V2 };
+  const ctx = setupWithCompose({ config });
+  await launched(ctx, A, 'one');
+  const moved = {
+    setupWarp: 'https://files.example/2/firmware-slim.warp',
+    setupWefts: 'meaning=https://files.example/2/meaning.weft',
+    setupPacks: '',
+    setupTexts: 'guide=https://files.example/2/guide.md',
+  };
+  Object.assign(config, moved);
+  const said = [];
+  await ctx.brains.roll('dogfood', (m) => said.push(m));
+  assertFirmware(ctx, 'one', 'v2', moved);
+  assert.ok(!said.some((m) => m.includes('replaced')), said.join('\n'));
+});
+
+test('#10: a hand edit of the firmware in .env is replaced from the record, with the notice', async () => {
+  const ctx = setupWithCompose();
+  await launched(ctx, A, 'one');
+  const envFile = path.join(ctx.brainsDir, 'one', '.env');
+  fs.writeFileSync(envFile, fs.readFileSync(envFile, 'utf8').replace('TAPESTRY_FIRMWARE=v1\n', 'TAPESTRY_FIRMWARE=v2\n'));
+  assert.equal(envOf(ctx.brainsDir, 'one').TAPESTRY_FIRMWARE, 'v2');
+  const said = [];
+  await ctx.brains.roll('dogfood', (m) => said.push(m));
+  assertFirmware(ctx, 'one', 'v1');
+  assert.ok(said.includes('one: replaced TAPESTRY_FIRMWARE in .env from the record'), said.join('\n'));
+});

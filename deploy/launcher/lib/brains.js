@@ -2,7 +2,7 @@
 const { checkSlug } = require('./slug');
 const { checkCaps } = require('./caps');
 const { keepPublicAtUpgradeList } = require('./config');
-const { validateChoices } = require('./render');
+const { validateChoices, firmwareOf } = require('./render');
 const { Refusal } = require('./refusal');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -129,7 +129,10 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
     await backend.purge(slug);
   }
 
-  /** The only path to `backend.create`. The question comes before the purge, which has the last word on read access. */
+  /**
+   * The only path to `backend.create`. The question comes before the purge, which has the last word on read access. The
+   * brain's data is empty here, so this is also the only place that gives a brain its firmware from the config.
+   */
   async function runCreate(slug, ownerPubkey, imageTag, setPhase, { purgeFirst = false, askBeforePurge = false } = {}) {
     try {
       const { choices: initialChoices } = registry.find(slug);
@@ -139,6 +142,9 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
         setPhase('deleting the old data');
         await purgeAsPrivate(slug);
       }
+      registry.patch(slug, {
+        choices: { ...registry.find(slug).choices, firmware: getConfig().newBrainFirmware ?? 'v1' },
+      });
       const { choices } = registry.find(slug);
       validateChoices(choices);
       setPhase('starting');
@@ -282,6 +288,7 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
         url: urlOf(r.slug),
         phase: work.get(r.slug) ?? null,
         queued: queue.isWaiting(r.slug),
+        firmware: firmwareOf(r.choices),
         ...choicesView(r),
       }));
     },
@@ -352,7 +359,7 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
           leftPublicByUpgrade: null,
           closedByUpgrade: null,
           publishLocalOnly,
-          firmware: 'v1',
+          firmware: 'v1', // until runCreate sets it
         };
         registry.add({
           slug, ownerPubkey: owner, status: 'creating', imageTag, createdAt: iso(now()),

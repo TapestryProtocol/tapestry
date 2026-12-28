@@ -36,6 +36,7 @@ function finish(result) {
         b.build ? b.build.slice(0, 9) : '-',
         b.updatedAt ?? '-',
         readAccessColumn(b),
+        ...(b.firmware === 'v2' ? ['firmware v2'] : []),
       ].join('  '));
     }
   }

@@ -36,7 +36,13 @@ function validateChoices(choices) {
   if (choices.readAccess === 'public' && choices.closedByUpgrade) {
     throw new Error('public readAccess cannot hold closedByUpgrade');
   }
+  if (choices.firmware !== undefined && choices.firmware !== 'v1' && choices.firmware !== 'v2') {
+    throw new Error(`firmware must be "v1" or "v2", not ${JSON.stringify(choices.firmware)}`);
+  }
 }
+
+/** A record with no firmware is a v1 brain. */
+const firmwareOf = (choices) => choices?.firmware ?? 'v1';
 
 /**
  * What one brain's compose project is made of. The compose file is the template as it stands; compose reads the values
@@ -45,6 +51,7 @@ function validateChoices(choices) {
 function renderBrain({ slug, ownerPubkey, imageTag, config, template, neo4jPassword, choices }) {
   validateChoices(choices);
   const domain = `${slug}.${config.baseDomain}`;
+  const v2 = firmwareOf(choices) === 'v2';
   const env = {
     SLUG: slug,
     IMAGE_TAG: imageTag,
@@ -58,7 +65,13 @@ function renderBrain({ slug, ownerPubkey, imageTag, config, template, neo4jPassw
     BRAINSTORM_NEO4J_HEAP_MB: String(config.neo4jHeapMb),
     BRAINSTORM_NEO4J_CACHE_MB: String(config.neo4jCacheMb),
     BRAINSTORM_NEO4J_TX_MAX_MB: String(config.neo4jTxMaxMb),
-    TAPESTRY_FIRMWARE_ON_BOOT: 'true',
+    TAPESTRY_FIRMWARE: firmwareOf(choices),
+    // On v2 the owner installs from the Set up page, from these addresses. The app reads an empty one as unset.
+    TAPESTRY_FIRMWARE_ON_BOOT: v2 ? 'false' : 'true',
+    TAPESTRY_SETUP_WARP: v2 ? config.setupWarp : '',
+    TAPESTRY_SETUP_WEFTS: v2 ? config.setupWefts : '',
+    TAPESTRY_SETUP_PACKS: v2 ? config.setupPacks : '',
+    TAPESTRY_SETUP_TEXTS: v2 ? config.setupTexts : '',
     // Written as the raw string the record holds (ADR brains-launcher/0003).
     BRAINSTORM_PUBLISH_LOCAL_ONLY: choices.publishLocalOnly,
     BRAINSTORM_READ_ACCESS: choices.readAccess,
@@ -77,4 +90,4 @@ function parseEnv(text) {
   return env;
 }
 
-module.exports = { renderBrain, parseEnv, validateChoices };
+module.exports = { renderBrain, parseEnv, validateChoices, firmwareOf };
