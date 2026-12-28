@@ -18,6 +18,7 @@ const { rel } = require('./_concepts');
 // Statements 1 and 2, and the kept headers of statement 1, are shared with graph concept-integration (ADR
 // tapestry-explorer-concept-headers-only/0001 Decision 3).
 const { supersetsStatement, keptHeaders: readKeptHeaders } = require('./_conceptHeaders');
+const { topOf, isTop } = require('./_tops');
 
 const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const text = (x) => (typeof x === 'string' && x.length > 0 ? x : null);
@@ -46,8 +47,9 @@ const headerElementsStatement = (T) => `MATCH (s:Superset)-[:${T.TERM}]->(h:Conc
      RETURN DISTINCT s.tapestryKey AS fromKey, h.tapestryKey AS toKey`;
 
 /** 5. ENUMERATES links from paired supersets into trusted Property nodes of kept concepts. */
-const propertyEnumsStatement = (T) => `MATCH (s:Superset)-[:${T.ENUM}]->(p:Property)-[:${T.MEMBER}*1..]->(pp:Property)-[:${T.PRIMARY}]->(h:ConceptHeader|ListHeader)
-     WHERE s.tapestryKey IN $supersets
+const propertyEnumsStatement = (T) => `MATCH (s:Superset)-[:${T.ENUM}]->(p:Property)-[:${T.MEMBER}*1..]->(pp)
+     MATCH ${topOf(T, 'h:ConceptHeader|ListHeader')}
+     WHERE s.tapestryKey IN $supersets AND ${isTop(T)}
        AND h.tapestryKey IN $headers
        AND p:TapestryNode AND p.tapestryKey IS NOT NULL AND p.tapestryKey <> '' AND p.tapestryKey <> '{}'
      WITH DISTINCT s, p, h.tapestryKey AS targetConcept

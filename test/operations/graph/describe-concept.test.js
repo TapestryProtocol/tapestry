@@ -54,7 +54,7 @@ const OTHER = 'ee'.repeat(32);
 const ANSWER_KEYS = ['author', 'concept', 'elements', 'fieldsUsed', 'firmware', 'own', 'pov', 'problems', 'properties', 'schema', 'sets', 'superset', 'treeInLine', 'under'];
 const NODE_KEYS = ['address', 'author', 'name', 'own', 'tapestryKey'];
 // Story tapestry-explorer-change #16 adds holdsReference (ADR tapestry-explorer-change/0016 Decision 3).
-const PROPERTY_KEYS = ['description', 'enumerates', 'holdsReference', 'marked', 'name', 'path', 'property', 'required', 'type'];
+const PROPERTY_KEYS = ['description', 'enumerates', 'holdsReference', 'marked', 'name', 'path', 'property', 'required', 'retired', 'type'];
 const REPORTS = ['missing-core-node', 'no-primary-property', 'no-schema', 'no-superset', 'not-wrapped', 'properties-cut', 'schema-too-large', 'tangled-tree', 'tree-behind-schema', 'unreadable-elements', 'unreadable-schema'];
 
 function needDecl() {

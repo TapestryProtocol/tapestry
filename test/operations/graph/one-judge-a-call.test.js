@@ -96,7 +96,7 @@ const out = {};
     const W = require(ROOT + '/src/operations/catalog/graph/_misfits.js');
     const A = require(ROOT + '/src/operations/catalog/graph/_allMisfits.js');
     const isSchemaRead = (c) => c.includes('(js:JSONSchema)') && c.includes('jt.value AS json');
-    const isFieldsRead = (c) => c.startsWith('MATCH (h:TapestryNode {tapestryKey: $concept})<-[:') && c.includes('(pp:Property)') && c.includes('AS superset');
+    const isFieldsRead = (c) => c.startsWith('MATCH (h:TapestryNode {tapestryKey: $concept})') && c.includes('(pp:Property|JSONSchema)') && c.includes('AS superset');
     const isJsonRead = (c) => c.startsWith('UNWIND $keys AS key') && c.includes('n.tapestryOwnSections AS own');
     const isPageRead = (c) => c.includes('ORDER BY tapestryKey');
     const log = [];

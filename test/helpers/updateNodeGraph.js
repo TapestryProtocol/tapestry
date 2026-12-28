@@ -154,6 +154,7 @@ async function seedUpdateNode() {
   link(petSup, 'IS_A_SUPERSET_OF', sharedSet);
   link(gadgetSup, 'IS_A_SUPERSET_OF', sharedSet);
   named('twoFaced', element(sharedSet, { c: PET, name: 'Two Face', types: ['pet', 'gadget'], sections: { pet: { name: 'Two Face', slug: 'two-face' }, gadget: { name: 'Two Face', slug: 'two-face' } } }));
+  tag(nodeOf(keys.twoFaced), ['z', GADGET.uuid], 9); // as add-to-concept leaves one it put in a second concept
 
   // ── sections ──
   named('gizmo', element(gadgetSup, { c: GADGET, name: 'Gizmo', sections: { gadget: { name: 'Gizmo', slug: 'gizmo', size: 2 } } }));

@@ -1041,6 +1041,15 @@ const WORDS = {
   CH451: ["{n} tags in this list name a set that firmware put the element in. Those tags have no ×: firmware's own memberships change only while firmware safety is off.","A tag with no × says why when you point at it or move focus to it."],
   CH452: ["The graph keeps the elements of **{concept}** itself, so this workspace only reads.","Other changes of the graph make the elements of **{concept}**, so no element is added here.","The concept **{concept}** has no superset, so no element can be added to it."],
   CH453: ["Drop on a set to add {name} to it.","Drop on a set to move {name} out of {set}.","Drop on a set to add {name} to it. A move needs one selected set that {name} is directly in.","A drop on the superset changes nothing. Hold {alt} as you drop to move {name} up to it.","The Explorer could not check where {name} can move, so a move may be refused.","Sets in muted text take no drop.","{set} itself and the sets in muted text take no drop."],
+  // A list of a concept's elements in the element forms (ADR fibercode-v2/0008): the button once one is chosen, then each
+  // chosen element's two controls, as [the words shown, the accessible name].
+  CH500: "Choose another {concept}",
+  CH501: ["Move up", "Move {name} up in {field}"],
+  CH502: ["Remove", "Remove {name} from {field}"],
+  CH503: "elements of {concept}, in order",
+  // A concept a newer version of its weft retired (ADR fibercode-v2/0013): on its page, and beside its name in the table.
+  CH504: "{weft} retired this concept. What is in it stays, and nothing new goes in it.",
+  CH505: "retired",
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.

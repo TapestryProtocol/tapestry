@@ -462,3 +462,50 @@ test('a create and a restore finish when only the health check answers a strange
     await new Promise((r) => server.close(r));
   }
 });
+
+test('the question is one command inside the container, to the app\'s own port', async () => {
+  const { backend, argvs } = setup({
+    answer: () => JSON.stringify({ success: true, mode: 'private', source: 'owner', leftPublicByUpgrade: false, leftPublicSince: null }),
+  });
+  const ans = await backend.readReadAccess('one');
+  assert.deepEqual(ans, { ok: true, mode: 'private', source: 'owner' });
+  assert.deepEqual(argvs, [[
+    'docker', 'exec', 'brain-one-tapestry', 'curl', '-sf', '--max-time', '10', 'http://127.0.0.1:7778/api/read-access',
+  ]]);
+});
+
+test('each kind of answer reads as valid or as no answer, and none throws', async () => {
+  const validSources = ['unreadable', 'owner', 'environment', 'conf', 'first-start', 'default'];
+  for (const mode of ['private', 'public']) {
+    for (const source of validSources) {
+      const { backend } = setup({
+        answer: () => JSON.stringify({ success: true, mode, source, leftPublicByUpgrade: false, leftPublicSince: null }),
+      });
+      assert.deepEqual(await backend.readReadAccess('one'), { ok: true, mode, source }, `${mode}/${source}`);
+    }
+  }
+  const invalidPayloads = [
+    ['empty', ''],
+    ['html', '<html><body>nope</body></html>'],
+    ['success false', JSON.stringify({ success: false, mode: 'private', source: 'owner' })],
+    ['bad mode case', JSON.stringify({ success: true, mode: 'Public', source: 'owner' })],
+    ['unknown mode', JSON.stringify({ success: true, mode: 'open', source: 'owner' })],
+    ['empty mode', JSON.stringify({ success: true, mode: '', source: 'owner' })],
+    ['numeric mode', JSON.stringify({ success: true, mode: 1, source: 'owner' })],
+    ['missing mode', JSON.stringify({ success: true, source: 'owner' })],
+    ['unknown source', JSON.stringify({ success: true, mode: 'private', source: 'other' })],
+    ['missing source', JSON.stringify({ success: true, mode: 'private' })],
+  ];
+  for (const [label, body] of invalidPayloads) {
+    const { backend } = setup({ answer: () => body });
+    const ans = await backend.readReadAccess('one');
+    assert.equal(ans.ok, false, label);
+    assert.ok(ans.reason, label);
+  }
+  for (const [label, err] of [['stopped', 'No such container'], ['timeout', 'ETIMEDOUT'], ['401', 'exit 22'], ['404', 'exit 22']]) {
+    const { backend } = setup({ failOn: () => err });
+    const ans = await backend.readReadAccess('one');
+    assert.equal(ans.ok, false, label);
+    assert.ok(ans.reason, label);
+  }
+});

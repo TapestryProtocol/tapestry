@@ -50,6 +50,7 @@ const { types, asCount } = require('./_walk');
 const { rel, firmwareUuid, holdsNoWords, ROLES } = require('./_concepts');
 const { refusal } = require('../../refusal');
 const R = require('../../reads');
+const { topOf, isTop } = require('./_tops');
 
 // graph list-elements' two refusals of a concept, which graph list-concepts and graph list-sets give in its words.
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A concept that names no node of the graph (a change entry is not one)' });
@@ -88,7 +89,9 @@ const WALK_ENDS = new Set(['p:Property', 'p']);
 function walkToProperties(from, rels, end) {
   if (!WALK_ENDS.has(end)) throw new Error(`propertiesWalk: the end must be p:Property or p; got ${JSON.stringify(end)}`);
   return `${from}
-     MATCH (h)<-[:${rels.PRIMARY}]-(:Property)<-[:${rels.MEMBER}*0..]-(${end})`;
+     MATCH ${topOf(rels, 'h', 'top')}
+     WHERE ${isTop(rels, 'h', 'top')}
+     MATCH (top)<-[:${rels.MEMBER}*0..]-(${end})`;
 }
 
 /** The walk to `p`, a concept's property nodes, its primary property among them. Nothing comes from input. */

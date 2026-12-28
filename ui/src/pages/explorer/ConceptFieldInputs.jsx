@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef } from 'react';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
-import { formFields, problemLine, problemTargets } from '@tapestry/explorerChange';
+import { formFields, isChooser, problemLine, problemTargets } from '@tapestry/explorerChange';
 import { boldWords } from './ChangeFailure';
 import FailurePanel from './FailurePanel';
 import FieldInput from './FieldInput';
@@ -25,7 +25,7 @@ export default function ConceptFieldInputs({ conceptKey, conceptName, name, prob
   const data = describe.state === IN ? describe.value : null;
   const sectionKey = data && data.concept && typeof data.concept.key === 'string' ? data.concept.key : null;
   const entries = useMemo(() => (data ? formFields(data.properties, data.schema && data.schema.document, sectionKey) : []), [data, sectionKey]);
-  const sources = useSourceNames(entries.filter((e) => e.input === 'chooser').map((e) => e.enumerates.concept));
+  const sources = useSourceNames(entries.filter((e) => isChooser(e.input)).map((e) => e.enumerates.concept));
   const sourceName = (e) => (e && e.enumerates && sources[e.enumerates.concept]) || WORDS.X84;
   const targets = useMemo(() => (data ? problemTargets(problems, entries, sectionKey) : null), [data, problems, entries, sectionKey]);
   const entryOf = (p) => {
@@ -34,7 +34,7 @@ export default function ConceptFieldInputs({ conceptKey, conceptName, name, prob
   };
   const lineOf = (p) => {
     const entry = entryOf(p);
-    return { problem: p, line: problemLine(p, { concept: conceptName, entry, sectionKey, source: entry && entry.input === 'chooser' ? sourceName(entry) : null }) };
+    return { problem: p, line: problemLine(p, { concept: conceptName, entry, sectionKey, source: entry && isChooser(entry.input) ? sourceName(entry) : null }) };
   };
   const refs = useRef({});
   const baseId = useId();

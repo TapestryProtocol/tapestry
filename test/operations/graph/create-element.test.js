@@ -290,14 +290,14 @@ test('CE5: in a set: Buddy goes directly in the golden retrievers\' superset, it
   assert(d.outcome === 'created' && show(d.element.parents) === show([k.goldenRetrieverSuperset]) && d.element.concept === k.dog, `Buddy is made directly in the set; got ${show(d.element)}`);
   assert(show(C.into(g, d.element.tapestryKey, 'HAS_ELEMENT')) === show([k.goldenRetrieverSuperset]), `its one HAS_ELEMENT is from the set, not from dog's superset (D10); got ${show(C.into(g, d.element.tapestryKey, 'HAS_ELEMENT'))}`);
   const address = E.elementAddress('Buddy', u.dog);
-  const json = { word: { slug: 'dog--buddy', name: 'dog: Buddy', title: 'Dog: Buddy', wordTypes: ['word', 'dog', 'goldenRetriever'] }, dog: { name: 'Buddy', slug: 'buddy', breed: 'goldenRetriever' } };
+  const json = { word: { slug: 'dog--buddy', name: 'dog: Buddy', title: 'Dog: Buddy', wordTypes: ['word', 'dog', 'goldenRetriever'] }, dog: { name: 'Buddy', slug: 'buddy', breed: 'goldenRetriever' }, goldenRetriever: { name: 'Buddy', slug: 'buddy' } };
   const want = [['d', address.split(':')[2]], ['name', 'Buddy'], ['z', u.dog], ['n', u.goldenRetrieverSuperset], ['json', JSON.stringify(json)]];
   assert(show(C.tagArrays(g, d.element.tapestryKey)) === show(want), `its tags: d, name, z naming dog, n naming the set, json, whose wordTypes list dog, then golden retriever (as firmware's rover); got ${show(C.tagArrays(g, d.element.tapestryKey))}`);
   const cs = d.concepts || [];
   assert(cs.length === 2 && cs[0].concept === k.dog && cs[0].key === 'dog' && cs[0].fits === true, `the named concept first, fitting; got ${show(cs)}`);
   const gr = cs[1];
-  assert(gr.concept === k.goldenRetriever && gr.key === 'goldenRetriever' && gr.fits === false && (gr.problems || []).some((p) => /goldenRetriever/.test(String(p.message)) && /required/.test(String(p.message))),
-    `golden retriever's schema asks for a goldenRetriever section, which Buddy lacks: reported, not refused (open question 2); got ${show(gr)}`);
+  assert(gr.concept === k.goldenRetriever && gr.key === 'goldenRetriever' && !(gr.problems || []).some((p) => p.message === '`goldenRetriever` is required'),
+    `golden retriever's schema asks for a goldenRetriever section, which Buddy has, with its name and slug (ADR fibercode-v2/0012); got ${show(gr)}`);
   const made = changeOf(d, 'element-created')[0];
   assert(made && made.from === k.goldenRetrieverSuperset && made.concept === k.dog, `the entry names the set it was made in; got ${show(made)}`);
 });
@@ -794,7 +794,7 @@ test('CE40: Biscuit carries dog\'s marked fields as dog_breed and dog_age in the
   needDecl();
   const seed = FG.seedFields({ marks: [['dog', 'breed'], ['dog', 'age'], ['dog', 'owner'], ['pet', 'name']] });
   const k = seed.keys;
-  // pet's superset ─▶ walkers too, so an element in walkers joins pet, whose section it won't have.
+  // pet's superset ─▶ walkers too, so an element in walkers joins pet, whose section will hold its name and slug.
   const eid = (key) => seed.state.nodes.find((n) => n.props.tapestryKey === key).eid;
   seed.state.rels.push({ eid: seed.state.nextEid++, type: 'IS_A_SUPERSET_OF', from: eid(k.petSuperset), to: eid(k.walkers), props: {} });
   const file = seed.file(tmp('create-element-marks-'));
@@ -806,13 +806,13 @@ test('CE40: Biscuit carries dog\'s marked fields as dog_breed and dog_age in the
   const n = C.node(g, d.element.tapestryKey);
   const num = (v) => (v && typeof v === 'object' && typeof v.$int === 'string' ? Number(v.$int) : v);
   assert(n.props.dog_breed === 'irishSetter' && num(n.props.dog_age) === 4 && !('dog_owner' in n.props), `it carries dog_breed and dog_age, not the owner, an object (A10.5); got ${show(n.props)}`);
-  assert(show(propsOf(d.copies)) === show(['dog_age', 'dog_breed']), `the answer gives the copies it carries; got ${show(d.copies)}`);
+  assert(show(propsOf(d.copies)) === show(['dog_age', 'dog_breed', 'pet_name']) && n.props.pet_name === 'Biscuit', `the answer gives the copies it carries; got ${show(d.copies)}`);
   const sets = changeOf(d, 'copies-set');
-  assert(show(sets.map((c) => c.property).sort()) === show(['dog_age', 'dog_breed']) && sets.every((c) => show(c.nodes) === show([d.element.tapestryKey])),
+  assert(show(sets.map((c) => c.property).sort()) === show(['dog_age', 'dog_breed', 'pet_name']) && sets.every((c) => show(c.nodes) === show([d.element.tapestryKey])),
     `its entry records each copy, as the field mapping's writes do (ADR 0005 Amendment 2.7); got ${show(d.change)}`);
   const skipped = d.skipped || [];
   assert(skipped.some((s) => s.field === 'owner' && s.node === d.element.tapestryKey), `the owner, a value no Neo4j property can hold, is skipped; got ${show(skipped)}`);
-  assert(skipped.some((s) => s.concept === k.pet && /pet/.test(String(s.reason))), `pet, whose section Biscuit lacks, is skipped (Decision 13); got ${show(skipped)}`);
+  assert(!skipped.some((s) => s.concept === k.pet), `pet's is carried, since Biscuit has its section (ADR fibercode-v2/0012); got ${show(skipped)}`);
 });
 
 test('CE41: the new modules require nothing that signs, publishes or reads a key', () => {

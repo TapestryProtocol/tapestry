@@ -142,7 +142,7 @@ function storeReader() {
   return (key) => { if (!held.has(key)) held.set(key, storedJsonOf(key)); return held.get(key); };
 }
 
-function judgeSchemas({ concept, nodes, forest, storedOf, files = { schemas: new Map(), fromFile: new Set() } }) {
+function judgeSchemas({ concept, nodes, forest, storedOf, files = { schemas: new Map(), fromFile: new Set(), retired: new Set() } }) {
   const primaries = forest.primariesOf(concept.tapestryKey);
   return nodes.map((s) => {
     const stored = storedOf(s.tapestryKey);
@@ -157,7 +157,7 @@ function judgeSchemas({ concept, nodes, forest, storedOf, files = { schemas: new
     const tree = () => { fieldsHeld = fieldsHeld || forest.fieldsUnder(top ? [top] : joined.map((p) => p.id)); return fieldsHeld; };
     let sides = { jsonSchema, tree };
     if (top && usable.outcome === 'passes') {
-      const c = compared({ jsonSchema, key: concept.key, tree: tree(), fromFile: files.fromFile, storedOf });
+      const c = compared({ jsonSchema, key: concept.key, tree: tree(), fromFile: files.fromFile, retired: files.retired, storedOf });
       sides = { jsonSchema: c.jsonSchema, tree: () => c.tree };
     }
     const propertyTreeMatch = matchRow({ blockedBy: blockedBy ? blockedBy[0] : null, key: concept.key, ...sides });

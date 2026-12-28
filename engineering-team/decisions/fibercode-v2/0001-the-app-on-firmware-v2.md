@@ -44,6 +44,6 @@ SHACL, value checks and migration.
 
 - **What was wrong.** The Health Audit asks every concept for eight core nodes and one primary property. A file's concept has three and none, by design, so all of them failed.
 - **A file's concept** is one with no primary property whose JSON schema node carries `warp` or `weft`. It is asked for its header, superset and JSON schema alone, and its JSON schema node is the top of its property tree.
-- **Not compared:** name, slug and description, which every schema has and a file gives no node, and a file's field that the file gives no schema.
+- **Not compared:** name, slug and description, which every schema has and a file gives no node, and a file's field that the file gives no schema or has retired.
 - **Still a fault:** any other field with no node, a node with no field, another type, a JSON schema that is missing or can't be used, more than one, and a concept made here without its primary property.
 - Node Reduction isn't changed. Firmware v1 has no such concept, and the audit sends no further statement there.

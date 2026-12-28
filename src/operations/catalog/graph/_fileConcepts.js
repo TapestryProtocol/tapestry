@@ -6,13 +6,15 @@
  * without is broken, and none of this holds for it.
  *
  *   FILE_ROLES                 those three roles
- *   fileConceptsOf(read, keys) → { schemas, rows, fromFile }, of the concept headers keyed `keys`: schemas, a Map from each
+ *   fileConceptsOf(read, keys) → { schemas, rows, fromFile, retired }, of the concept headers keyed `keys`: schemas, a Map from each
  *                              such JSON schema node's tapestryKey to its elementId; rows, the property nodes under them, as
  *                              _reduction.js's forestOf takes them; fromFile, a Set of the tapestryKeys of those property
- *                              nodes that a file brought. On firmware v1 all three are empty, and nothing is read
- *   compared({ jsonSchema, key, tree, fromFile, storedOf }) → { jsonSchema, tree }, less what no file can make match: name,
+ *                              nodes that a file brought; retired, a Set of those a newer version of the file retired. On
+ *                              firmware v1 all four are empty, and nothing is read
+ *   compared({ jsonSchema, key, tree, fromFile, retired, storedOf }) → { jsonSchema, tree }, less what no file can make match: name,
  *                              slug and description, which stand in every concept's JSON Schema and have no node in a
- *                              file, and a file's field that the file gives no schema, which the JSON Schema doesn't name
+ *                              file, and a file's field that the file gives no schema or has retired, which the JSON Schema
+ *                              doesn't name
  */
 
 const { rel } = require('./_concepts');
@@ -29,16 +31,17 @@ const statement = (R) => `MATCH (h:TapestryNode)<-[:${R.SCHEMA}]-(s:JSONSchema)
      WITH DISTINCT h, s, p
      OPTIONAL MATCH (p)-[:${R.MEMBER}]->(up)
      RETURN h.tapestryKey AS concept, s.tapestryKey AS schema, elementId(s) AS schemaId, elementId(p) AS id,
-            p.tapestryKey AS tapestryKey, ${ofFile('p')} AS fromFile, elementId(up) AS up, up.tapestryKey AS upKey`;
+            p.tapestryKey AS tapestryKey, ${ofFile('p')} AS fromFile, p.retired IS NOT NULL AS retired, elementId(up) AS up, up.tapestryKey AS upKey`;
 
 async function fileConceptsOf(read, keys) {
-  const found = { schemas: new Map(), rows: [], fromFile: new Set() };
+  const found = { schemas: new Map(), rows: [], fromFile: new Set(), retired: new Set() };
   if (!keys.length || !require('../../../lib/installedFirmware').isV2()) return found;
   for (const r of await read(statement(rel()), { keys })) {
     found.schemas.set(r.schema, r.schemaId);
     if (!r.id) continue;
     found.rows.push({ concept: r.concept, id: r.id, tapestryKey: r.tapestryKey, property: true, primary: false, up: r.up, upKey: r.upKey });
     if (r.fromFile) found.fromFile.add(r.tapestryKey);
+    if (r.fromFile && r.retired) found.retired.add(r.tapestryKey);
   }
   return found;
 }
@@ -46,12 +49,12 @@ async function fileConceptsOf(read, keys) {
 /** Whether a property node's Tapestry JSON gives its field a schema. */
 const hasSchema = ({ json }) => isObject(json) && isObject(json.property) && isObject(json.property.schema);
 
-function compared({ jsonSchema, key, tree, fromFile, storedOf }) {
+function compared({ jsonSchema, key, tree, fromFile, retired, storedOf }) {
   const section = isObject(jsonSchema.properties) && has(jsonSchema.properties, key) ? jsonSchema.properties[key] : null;
   if (!isObject(section)) return { jsonSchema, tree };
   const named = isObject(section.properties) ? section.properties : {};
   const properties = Object.fromEntries(Object.entries(named).filter(([name]) => !SAID.includes(name) || tree.fields.has(name)));
-  const counts = ([name, field]) => has(named, name) || !fromFile.has(field.tapestryKey) || hasSchema(storedOf(field.tapestryKey));
+  const counts = ([name, field]) => has(named, name) || !fromFile.has(field.tapestryKey) || (!retired.has(field.tapestryKey) && hasSchema(storedOf(field.tapestryKey)));
   return {
     jsonSchema: { ...jsonSchema, properties: { ...jsonSchema.properties, [key]: { ...section, properties } } },
     tree: { ...tree, fields: new Map([...tree.fields].filter(counts)) },
