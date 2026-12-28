@@ -688,6 +688,55 @@ test('the runbook says when the launcher asks', () => {
     'RUNBOOK.md must state when the launcher reads read access, the lag, what a brain that can\'t be asked keeps, and that a brain that starts over starts private');
 });
 
+test('the runbook\'s opening has the new sentences, and keeps what it says about isolation and root', () => {
+  const opening = fs.readFileSync(path.join(REPO, 'deploy/RUNBOOK.md'), 'utf8').split('\n## ')[0].replace(/\s+/g, ' ');
+  assert(/can be read only by its owner and the admins they add/i.test(opening), 'missing new private-by-default sentence');
+  assert(/The people who run the host can still read it\./.test(opening), 'missing who else can read it');
+  assert(/open it to everyone from inside the brain/i.test(opening), 'missing how to open a brain');
+  assert(/marked public is open to anyone with its address/i.test(opening), 'missing public-brain sentence');
+  assert(/Brains are isolated from each other/i.test(opening), 'must keep isolation sentence');
+  assert(/whoever has root on the droplet/i.test(opening), 'must keep root sentence');
+  assert(!/can be read by anyone with its URL/i.test(opening), 'must remove old warning');
+  assert(!/Put nothing private/i.test(opening), 'must remove old warning');
+});
+
+test('the runbook\'s steps for the database page and for a try from outside say to sign in, or to expect a refusal', () => {
+  const runbook = fs.readFileSync(path.join(REPO, 'deploy/RUNBOOK.md'), 'utf8');
+  const handover = runbook.slice(runbook.indexOf('### Handover 4:'), runbook.indexOf('## Day to day'));
+  assert(/open `[a-z0-9-]+\.tapestry\.ninja`, sign in,/.test(handover), 'Handover 4 must have the operator sign in on the brain');
+  const reachRow = runbook.split('\n').find((l) => l.startsWith('| Reach Neo4j |')) || '';
+  assert(/connects only from a browser signed in to that brain/.test(reachRow), 'Reach Neo4j row must say the browser has to be signed in to the brain');
+  assert(/a client with no session is refused/.test(reachRow), 'Reach Neo4j row must say to expect a refusal without a session');
+  const outsideRow = runbook.split('\n').find((l) => l.startsWith("| Whether a brain's doors are closed from outside |")) || '';
+  assert(/checks strangers first and then the owner/.test(outsideRow), 'the check from outside must say who it tries');
+});
+
+test('no current document or page has the old sentence', () => {
+  // Leaves out historical stories, decision records, audits and reviews, plus the two test files asserting absence.
+  const excludedPrefixes = [
+    'engineering-team/stories/',
+    'engineering-team/decisions/',
+    'engineering-team/audits/',
+    'engineering-team/reviews/',
+  ];
+  const excludedFiles = new Set([
+    'test/brains-launcher-repo.test.js',
+    'deploy/launcher/test/http.test.js',
+  ]);
+  const files = spawnSync('git', ['ls-files'], { cwd: REPO, encoding: 'utf8' })
+    .stdout.trim().split('\n').filter(Boolean);
+  const hits = [];
+  for (const rel of files) {
+    if (excludedFiles.has(rel)) continue;
+    if (excludedPrefixes.some((p) => rel.startsWith(p))) continue;
+    const full = path.join(REPO, rel);
+    let text;
+    try { text = fs.readFileSync(full, 'utf8'); } catch { continue; }
+    if (/can be read by anyone|put nothing private/i.test(text)) hits.push(rel);
+  }
+  assert(hits.length === 0, `old warning still present in: ${hits.join(', ')}`);
+});
+
 async function run() {
   let pass = 0, fail = 0;
   for (const t of tests) {
