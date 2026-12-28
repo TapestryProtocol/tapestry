@@ -143,3 +143,10 @@ Writing the tests showed that two facts in this ADR are wrong, and left two deta
 
 2. **Older tests that pin exact lists gain what this ADR adds**, and nothing else about them changes: `enumerate`'s `format` input and repeat key, `list-elements`' `valuesFor` input and `value`, `describe-concept`'s `enumerates.format`, Decision 6's four refusals in the declarations of `create-concept`, `update-concept` and `promote-to-concept`, the one read Decision 6 adds to every graph write (counted for `link-set` and `unlink-set`), `formats.js` in the class-thread sweep's list, and the four codes' plain labels in the MCP bridge.
    - `create-concept` declares them because a new concept's own nodes become elements of firmware's concepts, such as *concept header*, and a property may take its values from one of those.
+
+## Implementation notes, after review round 1 (2026-12-28)
+
+- **Taking a format out through `update-property`** is refused `enumerated-field` when the property's schema couldn't then hold a tapestryKey reference, whatever it held before. A property that can hold one lets the format go, as Decision 6 leaves it; the help of `update-property` and `set-schema` says so.
+- **The Explorer asks for a format's values from the owner's point of view** (Decision 9), since a breed by an author who doesn't count may repeat another's text, and would give it the wrong name. With no format it asks for everyone's, as before.
+- **The end check reads a value's holders to the last**, 10,000 at a time. `delete-concept`'s search keeps its limit and says when it was cut.
+- **The chooser that picks several** (ADR fibercode-v2/0008, on staging since this ADR) works the same way for a list whose property has a format.

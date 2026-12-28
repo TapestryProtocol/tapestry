@@ -57,7 +57,7 @@ const T = {
   HA13: "{k} more checks aren't built yet.",
   HA14: ['Core nodes', 'Orphans', 'JSON Schema and property tree', 'Validation', 'Uniqueness', 'Reduction'],
   HA15: 'Not built yet',
-  HA16: ['All 8 core nodes are here.', '{n} of its 8 core nodes are here.', '{role}: no node with a tapestryKey holds this role'],
+  HA16: ['All 8 core nodes are here.', '{n} of its 8 core nodes are here.', '{role}: no node with a tapestryKey holds this role', 'All {m} core nodes that a concept from a file has are here.'],
   HA17: ['Each of its {m} core nodes, sets and properties is an element of some concept.', '{n} of its {m} core nodes, sets and properties are elements of no concept.', '1 of its {m} core nodes, sets and properties is an element of no concept.'],
   HA18: ['{n} are elements of the concept **word** alone. The graph rules report them.', '1 is an element of the concept **word** alone. The graph rules report it.'],
   HA19: ['They have the same fields, with the same types.', 'This concept has no JSON Schema node.'],
@@ -170,6 +170,7 @@ test('HL4 [AC2]: six rows, Core nodes, Orphans, JSON Schema and property tree, V
 
 test('HL5 [AC3, AC6]: Core nodes reads "All 8 core nodes are here."; with two roles empty, "6 of its 8 core nodes are here.", a line for each role in the Core nodes table\'s words, and "The Explorer can\'t fix this yet.", with a link to Core nodes', () => {
   entryIs('all eight', only(row(answer(), 'coreNodes')), { lines: [T.HA16[0]], links: [] });
+  entryIs("a file's three", only(row(answer({ coreNodes: { ...PASS, missing: [], expected: 3 } }), 'coreNodes')), { lines: [fill(T.HA16[3], { m: 3 })], links: [] });
   const e = only(row(answer({ coreNodes: { outcome: 'fails', cause: 'missing', missing: ['jsonSchema', 'coreNodesGraph'] } }), 'coreNodes'));
   entryIs('two missing', e, { lines: [fill(T.HA16[1], { n: 6 }), fill(T.HA16[2], { role: 'JSON Schema' }), fill(T.HA16[2], { role: 'core nodes graph' }), T.HA21], links: [TO.core] });
 });

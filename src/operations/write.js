@@ -51,9 +51,10 @@
  * and a write of a node a delete removed, already answer already-gone and unknown-node without it. Running a write again
  * is safe: its work does nothing outside its transaction, and `at` is taken again.
  *
- * In graph.js, writeTransaction retries retriable failures before COMMIT is entered and retriable database-answered
- * failures at COMMIT. Once COMMIT is entered, a lost connection or unconfirmed commit throws `outcome-unknown` without
- * retrying automatically, and afterCommit never runs.
+ * In graph.js, writeTransaction retries retriable failures before COMMIT is entered. Once COMMIT is entered, only an
+ * error whose code is in COMMIT_ROLLED_BACK_CODES counts as not saved (retried when retriable, rethrown otherwise);
+ * every other error at COMMIT, and any unconfirmed commit, throws `outcome-unknown` without retrying automatically, and
+ * afterCommit never runs.
  */
 
 const graph = require('./graph');

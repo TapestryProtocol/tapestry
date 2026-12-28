@@ -59,7 +59,7 @@ const T = {
   HA27: ['All {n}', 'Match {n}', 'Differ {n}', 'No section {n}', "Can't be compared {n}", 'More than one on a concept {n}'],
   HA28: ['{n} concepts have no JSON Schema, so they have no row: {names}.', '1 concept has no JSON Schema, so it has no row: {names}.'],
   HA29: ['Concept', 'JSON Schema', 'Primary property', 'Property tree', 'Match'],
-  HA30: ['Present', 'None', "Can't be used", 'Missing', 'More than one', 'Match', 'Differs', 'No section', "Can't be compared"],
+  HA30: ['Present', 'None', "Can't be used", 'Missing', 'More than one', 'Match', 'Differs', 'No section', "Can't be compared", 'None needed'],
   HA31: '{i} of {n}',
   HA32: ['{h} of {f} fields', '{h} of 1 field', 'No fields, so none needed', 'No fields to look for'],
   HA33: ['{n} fields have no property node.', '1 field has no property node.', '{n} property nodes have no field in the JSON Schema.', '1 property node has no field in the JSON Schema.', '{n} fields have another type in the property tree.', '1 field has another type in the property tree.'],

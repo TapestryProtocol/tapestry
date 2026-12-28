@@ -51,7 +51,8 @@ function schemaCell({ tapestryJson, usable }, WORDS) {
 }
 
 function primaryCell({ propertyTree }, WORDS) {
-  if (propertyTree.outcome === 'passes') return { mark: 'passes', words: WORDS.HA30[0], line: null };
+  // A concept from a firmware v2 file passes with none.
+  if (propertyTree.outcome === 'passes') return { mark: 'passes', words: WORDS.HA30[propertyTree.primaryProperties.length ? 0 : 9], line: null };
   return { mark: 'fails', words: WORDS.HA30[propertyTree.cause === 'several' ? 4 : 3], line: null };
 }
 

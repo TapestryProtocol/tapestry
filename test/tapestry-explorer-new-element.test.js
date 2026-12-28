@@ -55,6 +55,9 @@
  *   NE13 an empty concept: X107 and CH63 with the concept in bold for a writer; X108 as before for any other reader
  *   NE14 the files and their wiring: ExplorerPage passes role and wraps ToastProvider; ConceptPage passes role on;
  *        explorer.css holds the toast, input and chooser rules the guide sets
+ *   NE15 a list of a concept's elements (ADR fibercode-v2/0008): required, it is under its label with CH500 to CH502;
+ *        each choice goes at the end, twice if chosen twice; "Move up" and "Remove"; sent as a list in that order
+ *   NE16 [graph-operations-first-slice #136] a field whose property names a format saves the readable value; NE17 a list too
  *
  * EXPECTED at Test Design: every test fails. NE1 to NE13 at the stand-in's ToastContext.jsx, which does not exist yet
  * (or, past it, at the missing "New element" control); NE14 at the first missing wiring.
@@ -127,7 +130,7 @@ function W() {
     CH1: one('CH1'), CH15: words('CH15'), CH16: one('CH16'), CH17: words('CH17'), CH26: words('CH26'), CH27: one('CH27'),
     CH28: one('CH28'), CH30: one('CH30'), CH31: one('CH31'), CH32: words('CH32'), CH34: one('CH34'), CH35: one('CH35'),
     CH36: one('CH36'), CH37: one('CH37'), CH43: one('CH43'), CH44: ch44, CH45: one('CH45'), CH47: one('CH47'),
-    CH52: one('CH52'), CH53: words('CH53'), CH54: one('CH54'), CH63: one('CH63'), CH64: words('CH64'),
+    CH52: one('CH52'), CH53: words('CH53'), CH54: one('CH54'), CH63: one('CH63'), CH64: words('CH64'), CH500: one('CH500'), CH501: words('CH501'), CH502: words('CH502'),
     CH44one: ch44.replace('{n} fields do not fit', '1 field does not fit').replace('Under each of those fields is', 'Under that field is').replace('Change the {n} fields', 'Change the field'),
     X33: words('X33'), X76: one('X76'), X107: one('X107'), X108: one('X108'), X118: words('X118'), X127: words('X127'), X177: words('X177'),
   };
@@ -1230,6 +1233,43 @@ test('NE13: an empty concept reads X107 and CH63 for a writer, with "New element
   });
 });
 
+test('NE15: a list of a concept\'s elements: several chosen in order, one twice, moved, removed, and sent as a list', async () => {
+  const document = JSON.parse(JSON.stringify(DOG_SCHEMA));
+  document.properties.dog.properties.mixOf = { type: 'array', items: { type: 'string' }, minItems: 1 };
+  document.properties.dog.required = ['name', 'slug', 'mixOf'];
+  const properties = [prop('name', 'string'), prop('slug', 'string'), { ...prop('mixOf', 'array', { required: true, enumerates: { superset: 'tk-breed-superset', concept: 'tk-breed' } }), holdsReference: 'list' }];
+  const describe = ok({
+    concept: { tapestryKey: 'tk-dog', name: 'dog', key: 'dog', slug: 'dog', names: { singular: 'dog', plural: 'dogs' }, description: null },
+    author: AUTHOR, own: true, firmware: false, pov: POV, schema: { node: 'tk-dog-schema', document, problem: null },
+    properties, treeInLine: true, superset: { tapestryKey: 'tk-dog-superset', name: 'dogs' }, sets: [], under: [], elements: { count: 0, first: [] }, fieldsUsed: [], problems: [],
+  });
+  await withPage({ answers: { describe } }, async (p) => {
+    await openForm(p);
+    const w = W();
+    await typeIn(p, w.X127[0], 'Mutt');
+    const field = () => fieldNamed(formOf(p.env.tree), 'mixOf');
+    assert(field() && flat(vtext(field())) === chooseWords('breed'), `NE15: the button reads "${chooseWords('breed')}" before a choice; got ${show(field() && flat(vtext(field())))}`);
+    const pick = async (name) => {
+      await press(p, field(), 'mixOf\'s chooser button');
+      await press(p, buttonsIn(p.env.tree).find((x) => flat(vtext(x)).startsWith(name) && !/^(Move|Remove)/.test(flat(vtext(x)))), `the row ${name}`);
+    };
+    const chosen = () => visibleAll(formOf(p.env.tree), (x) => x.type === 'li').map((x) => flat(vtext(x)));
+    await pick('Beagle');
+    assert(flat(vtext(field())) === fill(w.CH500, { concept: 'breed' }), `NE15: then CH500; got ${show(flat(vtext(field())))}`);
+    await pick('Golden Retriever');
+    await pick('Beagle');
+    const labelled = (words, name) => buttonsIn(p.env.tree).filter((x) => x.props['aria-label'] === fill(words[1], { name, field: 'mixOf' }));
+    assert(chosen().length === 3 && /^Beagle/.test(chosen()[0]) && /^Golden/.test(chosen()[1]) && /^Beagle/.test(chosen()[2]), `NE15: each choice at the end, one twice; got ${show(chosen())}`);
+    assert(labelled(w.CH501, 'Beagle').length === 1 && labelled(w.CH501, 'Golden Retriever').length === 1, 'NE15: every one but the first has "Move up" (CH501)');
+    await press(p, labelled(w.CH501, 'Golden Retriever')[0], '"Move up" on Golden Retriever');
+    assert(lastFocus(p) && lastFocus(p).props.id === field().props.id, 'NE15: focus goes to the button after a move');
+    await press(p, labelled(w.CH502, 'Beagle')[1], '"Remove" on the last Beagle');
+    await press(p, makeButton(p, 'Mutt'), '"Make Mutt"');
+    const want = { concept: 'tk-dog', name: 'Mutt', fields: { mixOf: ['tapestry:tk-golden-0002', 'tapestry:tk-beagle-0001'] } };
+    assert(posts(p).length === 1 && show(posts(p)[0].body) === show(want), `NE15: sends ${show(want)}; got ${show(posts(p).map((c) => c.body))}`);
+  });
+});
+
 test('NE14: ExplorerPage passes the role and holds the toast; ConceptPage passes the role on; explorer.css holds the rules the guide sets', () => {
   const src = (f) => fs.readFileSync(path.join(EXPLORER, f), 'utf8');
   const wrong = [];
@@ -1266,7 +1306,7 @@ test('NE14: ExplorerPage passes the role and holds the toast; ConceptPage passes
 // ── a property that names the format of its values (story graph-operations-first-slice #136, AC5; ADR
 // graph-operations-first-slice/0136 Decision 9 and Amendment 1, item 3) ──
 
-test('NE15 [graph-operations-first-slice #136]: a field whose property names a format saves the readable value and offers no element without one; with no format it saves the tapestryKey, asking as before', async () => {
+test('NE16 [graph-operations-first-slice #136]: a field whose property names a format saves the readable value and offers no element without one; with no format it saves the tapestryKey, asking as before', async () => {
   const G = makeGraph();
   const breed = G.concepts.get('tk-breed');
   breed.elements.push({ ...nodeOf('tk-nameless-0003', 'No Slug Yet'), sets: [breed.superset] });
@@ -1288,20 +1328,57 @@ test('NE15 [graph-operations-first-slice #136]: a field whose property names a f
     await typeIn(p, W().X127[0], 'Big Rover');
     await press(p, fieldNamed(formOf(p.env.tree), 'breed'), 'breed\'s chooser button');
     const asked = p.f.calls.filter((c) => c.kind === 'choices');
-    assert(asked.length && asked.every((c) => c.query.get('valuesFor') === 'tk-p-breed'), `NE15: the chooser asks for the values of the property breed (valuesFor); got ${show(asked.map((c) => c.url))}`);
+    assert(asked.length && asked.every((c) => c.query.get('valuesFor') === 'tk-p-breed'), `NE16: the chooser asks for the values of the property breed (valuesFor); got ${show(asked.map((c) => c.url))}`);
     const rows = buttonsIn(p.env.tree).filter((x) => /^(Beagle|Golden Retriever|No Slug Yet)/.test(flat(vtext(x))));
-    assert(rows.length === 2, `NE15: an element with no value isn't offered; got ${show(rows.map((x) => flat(vtext(x))))}`);
+    assert(rows.length === 2, `NE16: an element with no value isn't offered; got ${show(rows.map((x) => flat(vtext(x))))}`);
     await press(p, rows.find((x) => flat(vtext(x)).startsWith('Beagle')), 'Beagle');
-    assert(flat(vtext(fieldNamed(formOf(p.env.tree), 'breed'))) === 'Beagle', 'NE15: the button reads the element\'s name');
+    assert(flat(vtext(fieldNamed(formOf(p.env.tree), 'breed'))) === 'Beagle', 'NE16: the button reads the element\'s name');
     await press(p, makeButton(p, 'Big Rover'), 'the filled button');
-    assert(posts(p).length === 1 && posts(p)[0].body.fields.breed === 'beagle', `NE15: the form saves the readable value; got ${show(posts(p).map((c) => c.body))}`);
+    assert(posts(p).length === 1 && posts(p)[0].body.fields.breed === 'beagle', `NE16: the form saves the readable value; got ${show(posts(p).map((c) => c.body))}`);
   });
   await withPage({}, async (p) => {
     await openForm(p);
     await fillDog(p);
     await press(p, makeButton(p, 'Big Rover'), 'the filled button');
-    assert(posts(p).length === 1 && posts(p)[0].body.fields.breed === 'tapestry:tk-beagle-0001', `NE15: with no format, the tapestryKey; got ${show(posts(p).map((c) => c.body))}`);
-    assert(reads(p, 'choices').every((c) => !c.query.has('valuesFor')), 'NE15: and the chooser asks as before');
+    assert(posts(p).length === 1 && posts(p)[0].body.fields.breed === 'tapestry:tk-beagle-0001', `NE16: with no format, the tapestryKey; got ${show(posts(p).map((c) => c.body))}`);
+    assert(reads(p, 'choices').every((c) => !c.query.has('valuesFor')), 'NE16: and the chooser asks as before');
+  });
+});
+
+test('NE17 [graph-operations-first-slice #136]: a list whose property names a format holds readable values, asked for from the owner\'s point of view', async () => {
+  const document = JSON.parse(JSON.stringify(DOG_SCHEMA));
+  document.properties.dog.properties.mixOf = { type: 'array', items: { type: 'string' } };
+  const values = { 'tk-beagle-0001': 'beagle', 'tk-golden-0002': 'golden-retriever' };
+  const answers = {
+    describe: (call) => {
+      const a = JSON.parse(JSON.stringify(defaultAnswer(makeGraph(), call)));
+      a.body.data.schema.document = document;
+      a.body.data.properties.push({ ...prop('mixOf', 'array', { enumerates: { superset: 'tk-breed-superset', concept: 'tk-breed', format: 'breed.slug' } }), holdsReference: 'list' });
+      return a;
+    },
+    choices: (call) => {
+      const a = JSON.parse(JSON.stringify(defaultAnswer(makeGraph(), call)));
+      if (call.query.get('valuesFor')) for (const e of a.body.data.elements) e.value = values[e.tapestryKey];
+      return a;
+    },
+  };
+  await withPage({ answers }, async (p) => {
+    await openForm(p);
+    await typeIn(p, W().X127[0], 'Mutt');
+    const field = () => fieldNamed(formOf(p.env.tree), 'mixOf');
+    for (const name of ['Golden Retriever', 'Beagle']) {
+      await press(p, field(), 'mixOf\'s chooser button');
+      await press(p, buttonsIn(p.env.tree).find((x) => flat(vtext(x)).startsWith(name) && !/^(Move|Remove)/.test(flat(vtext(x)))), `the row ${name}`);
+    }
+    const asked = p.f.calls.filter((c) => c.kind === 'choices');
+    assert(asked.length && asked.every((c) => c.query.get('valuesFor') === 'tk-p-mixOf' && c.query.get('pov') === 'owner'), `NE17: valuesFor, and the owner's point of view; got ${show(asked.map((c) => c.url))}`);
+    const chosen = visibleAll(formOf(p.env.tree), (x) => x.type === 'li').map((x) => flat(vtext(x)));
+    assert(chosen.length === 2 && /^Golden Retriever/.test(chosen[0]) && /^Beagle/.test(chosen[1]), `NE17: each by its name; got ${show(chosen)}`);
+    const sent = () => posts(p).map((c) => c.body.fields && c.body.fields.mixOf);
+    const breed = fieldNamed(formOf(p.env.tree), 'breed');
+    if (breed) { await press(p, breed, 'breed'); await press(p, buttonsIn(p.env.tree).filter((x) => flat(vtext(x)).startsWith('Beagle')).pop(), 'Beagle'); }
+    await press(p, makeButton(p, 'Mutt'), '"Make Mutt"');
+    assert(show(sent()) === show([['golden-retriever', 'beagle']]), `NE17: sends the readable values, in order; got ${show(posts(p).map((c) => c.body))}`);
   });
 });
 

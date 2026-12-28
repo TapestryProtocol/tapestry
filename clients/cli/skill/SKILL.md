@@ -127,6 +127,7 @@ When your person asks something the graph may hold:
 
 - Operations take nodes by tapestryKey, not by name: find the key first with `graph resolve` or `graph search`, and keep the keys each answer gives you.
 - Before you answer, follow the links of what you found with `graph walk`, so you don't miss what is connected to it.
+- Also run `graph search` with the found node's tapestryKey as `q`: another node can name it in a field, as `tapestry:<tapestryKey>`, with no link for a walk to follow. Matches that hold the whole key come first.
 - Say something is not in the graph only after both `graph search` and `graph walk` found nothing.
 - Prefer one call that answers many nodes to many calls that answer one each.
 - An operation that takes `cursor` answers one page a call: pass the `cursor` it answers to get the next page.

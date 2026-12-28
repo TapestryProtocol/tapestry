@@ -221,7 +221,7 @@ const WORDS = {
   HA13: "{k} more checks aren't built yet.",
   HA14: ['Core nodes', 'Orphans', 'JSON Schema and property tree', 'Validation', 'Uniqueness', 'Reduction'],
   HA15: 'Not built yet',
-  HA16: ['All 8 core nodes are here.', '{n} of its 8 core nodes are here.', '{role}: no node with a tapestryKey holds this role'],
+  HA16: ['All 8 core nodes are here.', '{n} of its 8 core nodes are here.', '{role}: no node with a tapestryKey holds this role', 'All {m} core nodes that a concept from a file has are here.'],
   HA17: ['Each of its {m} core nodes, sets and properties is an element of some concept.', '{n} of its {m} core nodes, sets and properties are elements of no concept.', '1 of its {m} core nodes, sets and properties is an element of no concept.'],
   HA18: ['{n} are elements of the concept **word** alone. The graph rules report them.', '1 is an element of the concept **word** alone. The graph rules report it.'],
   HA19: ['They have the same fields, with the same types.', 'This concept has no JSON Schema node.'],
@@ -237,7 +237,7 @@ const WORDS = {
   HA27: ['All {n}', 'Match {n}', 'Differ {n}', 'No section {n}', "Can't be compared {n}", 'More than one on a concept {n}'],
   HA28: ['{n} concepts have no JSON Schema, so they have no row: {names}.', '1 concept has no JSON Schema, so it has no row: {names}.'],
   HA29: ['Concept', 'JSON Schema', 'Primary property', 'Property tree', 'Match'],
-  HA30: ['Present', 'None', "Can't be used", 'Missing', 'More than one', 'Match', 'Differs', 'No section', "Can't be compared"],
+  HA30: ['Present', 'None', "Can't be used", 'Missing', 'More than one', 'Match', 'Differs', 'No section', "Can't be compared", 'None needed'],
   HA31: '{i} of {n}',
   HA32: ['{h} of {f} fields', '{h} of 1 field', 'No fields, so none needed', 'No fields to look for'],
   HA33: ['{n} fields have no property node.', '1 field has no property node.', '{n} property nodes have no field in the JSON Schema.', '1 property node has no field in the JSON Schema.', '{n} fields have another type in the property tree.', '1 field has another type in the property tree.'],
@@ -1044,6 +1044,15 @@ const WORDS = {
   // sentence, the sentence for one].
   CH455: ["{name} keeps its name","{n} words still use the name it has now: {names}. One graph batch can rename it and change them together.","1 word still uses the name it has now: {names}. One graph batch can rename it and change that word together."],
   CH453: ["Drop on a set to add {name} to it.","Drop on a set to move {name} out of {set}.","Drop on a set to add {name} to it. A move needs one selected set that {name} is directly in.","A drop on the superset changes nothing. Hold {alt} as you drop to move {name} up to it.","The Explorer could not check where {name} can move, so a move may be refused.","Sets in muted text take no drop.","{set} itself and the sets in muted text take no drop."],
+  // A list of a concept's elements in the element forms (ADR fibercode-v2/0008): the button once one is chosen, then each
+  // chosen element's two controls, as [the words shown, the accessible name].
+  CH500: "Choose another {concept}",
+  CH501: ["Move up", "Move {name} up in {field}"],
+  CH502: ["Remove", "Remove {name} from {field}"],
+  CH503: "elements of {concept}, in order",
+  // A concept a newer version of its weft retired (ADR fibercode-v2/0013): on its page, and beside its name in the table.
+  CH504: "{weft} retired this concept. What is in it stays, and nothing new goes in it.",
+  CH505: "retired",
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.

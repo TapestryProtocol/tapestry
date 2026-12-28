@@ -466,6 +466,99 @@ test('NW9: docker/nginx.conf waits as long for the wipe as for the firmware inst
   }
 });
 
+test('NW10: wipe over real writeTransaction whose kept COMMIT answers DatabaseUnavailable reports outcome-unknown and never says Nothing changed', async () => {
+  const { startCypherBoltStandIn, REQ } = require(path.join(ROOT, 'test/helpers/boltStandIn'));
+  const state = {
+    nodes: [
+      { eid: 1, labels: ['NostrEvent', 'ListItem', 'TapestryNode'], props: { uuid: `39999:${OWNER}:ord-item`, name: 'ord item', pubkey: OWNER, kind: 39999 } },
+    ],
+    rels: [],
+    nextEid: 2,
+  };
+  const standIn = await startCypherBoltStandIn(state, {
+    planTransaction: () => ({
+      mode: 'save-then-fail-on-commit',
+      errorCode: 'Neo.TransientError.General.DatabaseUnavailable',
+      errorMessage: 'Database is shutting down',
+      refuseLaterConnections: true,
+    }),
+  });
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'neo4j-wipe-bolt-'));
+  const confPath = path.join(tmpDir, 'brainstorm.conf');
+  const settingsPath = path.join(tmpDir, 'settings.json');
+  fs.writeFileSync(confPath, `export BRAINSTORM_OWNER_PUBKEY="${OWNER}"\nNEO4J_URI="${standIn.uri}"\nNEO4J_USER="neo4j"\nNEO4J_PASSWORD="test-password"\n`);
+  fs.writeFileSync(settingsPath, JSON.stringify({ adminPubkeys: [ADMIN], firmwareSafety: { on: false } }));
+
+  const { spawn } = require('child_process');
+  const child = await new Promise((resolve, reject) => {
+    const p = spawn(process.execPath, ['-e', `
+    'use strict';
+    const path = require('path');
+    const ROOT = process.env.TEST_REPO_ROOT;
+    const origStderr = process.stderr.write.bind(process.stderr);
+    process.stderr.write = () => true;
+    const graph = require(path.join(ROOT, 'src/operations/graph'));
+    graph._retryConfig = { maxRetryTimeMs: 120, initialRetryDelayMs: 10, multiplier: 1.5, jitterFactor: 0 };
+    const { handleWipeNeo4j } = require(path.join(ROOT, 'src/api/neo4j/wipe'));
+    const driverMod = require(path.join(ROOT, 'src/lib/neo4j-driver'));
+    (async () => {
+      const req = {
+        method: 'POST', path: '/api/neo4j/wipe', url: '/api/neo4j/wipe',
+        query: {}, params: {}, body: {}, headers: { 'x-forwarded-for': '203.0.113.7' },
+        ip: '127.0.0.1', connection: { remoteAddress: '127.0.0.1' },
+        session: { authenticated: true, pubkey: ${JSON.stringify(OWNER)} },
+      };
+      const res = {
+        statusCode: 200, body: null, headersSent: false,
+        status(c) { this.statusCode = c; return this; },
+        json(o) { this.body = o; this.headersSent = true; return this; },
+        end() { this.headersSent = true; return this; },
+      };
+      await handleWipeNeo4j(req, res);
+      await driverMod.closeDriver().catch(() => {});
+      process.stderr.write = origStderr;
+      process.stdout.write('@@RESULT@@' + JSON.stringify({ status: res.statusCode, body: res.body }) + '\\n');
+    })().catch((e) => { process.stderr.write = origStderr; console.error(e.stack || e); process.exit(1); });
+  `], {
+      cwd: ROOT,
+      env: {
+        ...process.env,
+        TEST_REPO_ROOT: ROOT,
+        BRAINSTORM_CONF_PATH: confPath,
+        BRAINSTORM_BASE_DIR: tmpDir,
+        TAPESTRY_SETTINGS_PATH: settingsPath,
+        TA_PUBKEY: TA_PUB,
+      },
+    });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => { p.kill('SIGKILL'); reject(new Error('NW10 child timed out')); }, 30000);
+    p.stdout.on('data', (d) => { stdout += d; });
+    p.stderr.on('data', (d) => { stderr += d; });
+    p.on('error', (e) => { clearTimeout(timer); reject(e); });
+    p.on('close', (status) => { clearTimeout(timer); resolve({ status, stdout, stderr }); });
+  });
+
+  try {
+    const idx = String(child.stdout || '').indexOf('@@RESULT@@');
+    assert(child.status === 0 && idx >= 0, `child failed (status=${child.status}): ${(child.stderr || '').slice(-400)} ${(child.stdout || '').slice(-300)}`);
+    const out = JSON.parse(child.stdout.slice(idx + 10));
+    assert(out.status === 500 && out.body && out.body.success === false && out.body.code === 'outcome-unknown',
+      `expected 500 outcome-unknown, got ${out.status} ${JSON.stringify(out.body)}`);
+    assert(!/nothing changed/i.test(out.body.error), `must not say Nothing changed: ${out.body.error}`);
+    assert(!/its change was not saved/i.test(out.body.error), `must not say its change was not saved: ${out.body.error}`);
+    assert(/may or may not/i.test(out.body.error) && /wiping again is safe/i.test(out.body.error),
+      `expected outcome-unknown guidance: ${out.body.error}`);
+    assert(standIn.txCount === 1, `expected 1 transaction begun, got ${standIn.txCount}`);
+    assert(standIn.log.filter((m) => m.sig === REQ.COMMIT).length === 1, 'expected 1 COMMIT');
+    assert(standIn.committedCount === 1 && standIn.getState().nodes.length === 0,
+      `expected wipe commit kept in graph, got committed=${standIn.committedCount} nodes=${standIn.getState().nodes.length}`);
+  } finally {
+    await standIn.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 async function run() {
   let pass = 0;
   let fail = 0;

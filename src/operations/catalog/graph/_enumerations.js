@@ -54,7 +54,8 @@
  *   pieceProblemOf(piece, elements, format)  why the property can't hold the values (point 5), or null
  *   formatProblem(read, { ... })        all of them, in order: { code, message, nodes } or null
  *   viewsOf(read, keys)                 those nodes, each with the JSON the writes read
- *   holdersOf(read, concept, fields, names, without)  the concept's elements that hold a value `names` picks out
+ *   holdersOf(read, header, fields, { wanted, texts, without, limit })  the concept's elements that hold a value `wanted`
+ *                                       picks out: every one, or as many as `limit` rows give
  *   lockSources(tx, read, items)        the lock on the header of each source an item's readable values name (Decision 5)
  *
  * Firmware's form of the link (story graph-operations-first-slice #123, ADR graph-operations-first-slice/0122 and its
@@ -80,6 +81,7 @@ const S = require('./_sets');
 const X = require('./_schemas');
 const EL = require('./_elements');
 const P = require('./_properties');
+const { topOf, isTop, typed } = require('./_tops');
 
 /** A value: tapestry: and a tapestryKey as the graph mints one, lowercase, in the UUID's 8-4-4-4-12 form (Decision 6). */
 const REF = new RegExp(`^tapestry:(${KEY_BODY_LOWER})$`);
@@ -304,10 +306,12 @@ const LINKS_INTO = (ENUM, INIT) => `MATCH (p:TapestryNode {tapestryKey: $key})<-
  * ends no chain, and an ENUMERATES that ends at a JSON schema node, as firmware install writes its own, is no property's.
  * The property's json tag comes too, for the format its schema names (ADR graph-operations-first-slice/0136 Decision 4).
  */
-const FIELDS = (T) => `MATCH (h:TapestryNode {tapestryKey: $concept})<-[:${T.PRIMARY}]-(pp:Property)
+const FIELDS = (T) => `MATCH (h:TapestryNode {tapestryKey: $concept})
+  MATCH ${topOf(T)}
+  WHERE ${isTop(T)}
   MATCH (sup:Superset)-[:${T.ENUM}]->(p:Property)-[:${T.MEMBER}*1..${P.MAX_DEPTH + 1}]->(pp)
   MATCH (p)-[:${T.MEMBER}*0..${P.MAX_DEPTH}]->(a:Property)-[:${T.MEMBER}]->(up)
-  WHERE a <> pp
+  WHERE a <> pp AND ${typed()}
   OPTIONAL MATCH (sup)<-[:${T.INIT}]-(src)
   WHERE src:ConceptHeader OR src:ListHeader
   OPTIONAL MATCH (p)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
@@ -597,33 +601,41 @@ async function viewsOf(read, keys) {
   return rows.map((r) => ({ key: r.key, name: typeof r.name === 'string' && r.name ? r.name : null, view: viewOf(r) }));
 }
 
-/** The most rows holdersOf reads. */
+/** The rows holdersOf reads at a time. */
 const HOLDERS = 10000;
 /**
  * The elements of the concept with header { key, oKey }, everyone's but those keyed `without`, that hold at one of
  * `fields` a value `wanted(field, value)` picks out → { rows: the reads.js columns of each, more: whether the read was
  * cut }. `texts` are the values looked for: an element whose JSON is in the graph and holds none of them isn't read, unless
- * a text would be written another way in JSON.
+ * a text would be written another way in JSON. With `limit`, it reads that many rows and says whether there were more;
+ * without one it reads on to the last, HOLDERS at a time by tapestryKey, so `more` is false and "none" means none.
  */
-async function holdersOf(read, header, fields, { wanted, texts, without = [], limit = HOLDERS }) {
+async function holdersOf(read, header, fields, { wanted, texts, without = [], limit = null, page = HOLDERS }) {
   const T = K.rel();
   // A tag may write a character past ASCII, a quote or a backslash as an escape, so such a text isn't looked for as it is.
   const plain = texts.every((t) => /^[\x20-\x7e]*$/.test(t) && !/["\\/]/.test(t));
-  const rows = await read(
-    `MATCH (h:TapestryNode {tapestryKey: $concept})-[:${T.INIT}]->(:Superset)-[:${T.PROP}*0..]->()-[:${T.TERM}]->(e:TapestryNode)
+  const held = (view, f) => { const v = valueAt(view, header.oKey, f.path); return Array.isArray(v) ? v : [v]; };
+  const size = limit || page;
+  const out = [];
+  let after = '';
+  for (;;) {
+    const rows = await read(
+      `MATCH (h:TapestryNode {tapestryKey: $concept})-[:${T.INIT}]->(:Superset)-[:${T.PROP}*0..]->()-[:${T.TERM}]->(e:TapestryNode)
        WITH DISTINCT e
+       WHERE e.tapestryKey > $after AND NOT e.tapestryKey IN $keys
        OPTIONAL MATCH (e)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
        WITH e, head(collect(t.value)) AS json
-       WHERE NOT e.tapestryKey IN $keys AND ($refs IS NULL OR json STARTS WITH 'lmdb:' OR size([r IN $refs WHERE coalesce(json, '') CONTAINS r OR coalesce(e.tapestryOwnSections, '') CONTAINS r]) > 0)
+       WHERE $refs IS NULL OR json STARTS WITH 'lmdb:' OR size([r IN $refs WHERE coalesce(json, '') CONTAINS r OR coalesce(e.tapestryOwnSections, '') CONTAINS r]) > 0
        RETURN ${R.nodeColumns('e')}, json, e.tapestryOwnSections AS own
-       LIMIT ${limit + 1}`,
-    { concept: header.key, keys: without, refs: plain ? texts : null },
-  );
-  const held = (view, f) => { const v = valueAt(view, header.oKey, f.path); return Array.isArray(v) ? v : [v]; };
-  return {
-    rows: rows.slice(0, limit).filter((r) => { const view = viewOf(r); return fields.some((f) => held(view, f).some((x) => wanted(f, x))); }),
-    more: rows.length > limit,
-  };
+       ORDER BY e.tapestryKey
+       LIMIT ${size + 1}`,
+      { concept: header.key, keys: without, refs: plain ? texts : null, after },
+    );
+    out.push(...rows.slice(0, size).filter((r) => { const view = viewOf(r); return fields.some((f) => held(view, f).some((x) => wanted(f, x))); }));
+    const more = rows.length > size;
+    if (!more || limit) return { rows: out, more };
+    after = rows[size - 1].tapestryKey;
+  }
 }
 
 /**

@@ -5,11 +5,13 @@
  *
  *   healthOf(read, key, own) → { concept, answer, coreNodes, orphans, propertyTree } for the concept header keyed `key`,
  *     which the caller has checked is one. `own` is the instance's own keys, for each node's `own`.
- *   judgeSchemas({ concept, nodes, forest, storedOf }) → for each of the concept's JSON Schema nodes `nodes`, in order,
+ *   judgeSchemas({ concept, nodes, forest, storedOf, files }) → for each of the concept's JSON Schema nodes `nodes`, in order,
  *     { tapestryKey, name, tapestryJson, usable, propertyTree, propertyTreeMatch, fields }: the four rows, and _reduction.js's
  *     fieldCounts. `concept` is { tapestryKey, name, key }; `forest` and `storedOf` are forestOf's and storeReader's, of as
- *     many concepts as the caller likes. It reads no graph. graph check-json-schemas judges with it too, so the two reads
- *     can't disagree (ADR graph-health-audit/0001 Decision 2)
+ *     many concepts as the caller likes. `files` is _fileConcepts.js's fileConceptsOf of the same ones, none when left out,
+ *     and the forest holds its rows too: a concept from a firmware v2 file has no primary property, so its JSON Schema node
+ *     is the top of its tree. It reads no graph. graph check-json-schemas judges with it too, so the two reads can't disagree
+ *     (ADR graph-health-audit/0001 Decision 2)
  *   storeReader() → storedOf(key), _word.js's storedJsonOf with each key read once
  *
  * The roles, the walks and the test of what a concept reaches are the Explorer's own (_conceptParts.js, _walk.js), and
@@ -28,6 +30,7 @@ const { readSchema, schemaOf, isWordHeader } = require('./_schemas');
 const { schemaProblem, treeOf } = require('./_properties');
 const { readJson } = require('./_fields');
 const { validatorFor } = require('./_check');
+const { FILE_ROLES, fileConceptsOf, compared } = require('./_fileConcepts');
 const { treeRows, forestOf, treeRow, matchRow, fieldCounts, rollUp } = require('./_reduction');
 
 /** How many nodes one statement of the orphan test takes, and how many orphans the answer lists (Decision 2). */
@@ -139,7 +142,7 @@ function storeReader() {
   return (key) => { if (!held.has(key)) held.set(key, storedJsonOf(key)); return held.get(key); };
 }
 
-function judgeSchemas({ concept, nodes, forest, storedOf }) {
+function judgeSchemas({ concept, nodes, forest, storedOf, files = { schemas: new Map(), fromFile: new Set(), retired: new Set() } }) {
   const primaries = forest.primariesOf(concept.tapestryKey);
   return nodes.map((s) => {
     const stored = storedOf(s.tapestryKey);
@@ -147,22 +150,28 @@ function judgeSchemas({ concept, nodes, forest, storedOf }) {
     const tapestryJson = stored.json ? PASSES : { outcome: 'fails', cause: stored.missing ? 'missing' : 'unreadable' };
     const usable = usableOf(stored, `${concept.name ? `"${concept.name}"` : concept.tapestryKey}'s JSON schema node (${s.tapestryKey})`);
     const joined = primaries.filter((p) => p.joined.has(s.tapestryKey));
-    const propertyTree = treeRow(joined);
+    const top = files.schemas.get(s.tapestryKey);
+    const propertyTree = top ? { ...PASSES, primaryProperties: [] } : treeRow(joined);
     const blockedBy = Object.entries({ tapestryJson, usable, propertyTree }).find(([, row]) => row.outcome !== 'passes');
     let fieldsHeld = null;
-    const tree = () => { fieldsHeld = fieldsHeld || forest.fieldsUnder(joined.map((p) => p.id)); return fieldsHeld; };
-    const propertyTreeMatch = matchRow({ blockedBy: blockedBy ? blockedBy[0] : null, jsonSchema, key: concept.key, tree });
-    const fields = usable.outcome === 'passes' ? fieldCounts({ jsonSchema, key: concept.key, tree }) : null;
+    const tree = () => { fieldsHeld = fieldsHeld || forest.fieldsUnder(top ? [top] : joined.map((p) => p.id)); return fieldsHeld; };
+    let sides = { jsonSchema, tree };
+    if (top && usable.outcome === 'passes') {
+      const c = compared({ jsonSchema, key: concept.key, tree: tree(), fromFile: files.fromFile, retired: files.retired, storedOf });
+      sides = { jsonSchema: c.jsonSchema, tree: () => c.tree };
+    }
+    const propertyTreeMatch = matchRow({ blockedBy: blockedBy ? blockedBy[0] : null, key: concept.key, ...sides });
+    const fields = usable.outcome === 'passes' ? fieldCounts({ key: concept.key, ...sides }) : null;
     return { tapestryKey: s.tapestryKey, name: s.name, tapestryJson, usable, propertyTree, propertyTreeMatch, fields };
   });
 }
 
-async function propertyTreeOf(read, concept, header) {
+async function propertyTreeOf(read, concept, header, files) {
   const { tapestryKey: key } = concept;
   const storedOf = storeReader();
-  const forest = forestOf(await treeRows(read, key), storedOf);
+  const forest = forestOf([...await treeRows(read, key), ...files.rows], storedOf);
   const nodes = (await schemaNodesOf(read, [key])).sort(nameOrder);
-  const schemas = judgeSchemas({ concept, nodes, forest, storedOf }).map(({ fields, ...rows }, i) => {
+  const schemas = judgeSchemas({ concept, nodes, forest, storedOf, files }).map(({ fields, ...rows }, i) => {
     void fields;
     return { ...rows, jsonTag: rows.usable.outcome === 'passes' ? jsonTagOf(nodes[i].json, storedOf(rows.tapestryKey).json.jsonSchema) : null };
   });
@@ -186,9 +195,12 @@ async function healthOf(read, key, own) {
   const node = core.rows.find((r) => r.role === 'conceptHeader');
   const concept = { tapestryKey: key, name: text(node.name), key: header.oKey, byAssistant: text(node.author) !== null && node.author === assistant() };
 
-  const coreNodes = { ...(core.missing.length ? { outcome: 'fails', cause: 'missing' } : PASSES), missing: core.missing };
+  const files = await fileConceptsOf(read, [key]);
+  const ofFile = files.schemas.size > 0;
+  const missing = ofFile ? core.missing.filter((role) => FILE_ROLES.includes(role)) : core.missing;
+  const coreNodes = { ...(missing.length ? { outcome: 'fails', cause: 'missing' } : PASSES), missing, ...(ofFile ? { expected: FILE_ROLES.length } : {}) };
   const orphans = await orphansOf(read, key, core, own);
-  const propertyTree = await propertyTreeOf(read, concept, header);
+  const propertyTree = await propertyTreeOf(read, concept, header, files);
   return { concept, answer: rollUp([coreNodes, orphans, propertyTree]), coreNodes, orphans, propertyTree };
 }
 

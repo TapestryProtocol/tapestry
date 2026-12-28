@@ -52,7 +52,7 @@ const PROBLEMS = Object.freeze({
   'not-wrapped': "a schema whose top level isn't the concept's key alone (word's own may have graphContext beside it), so its fields can't be told from its sections",
   'unreadable-schema': "a wrapped schema the property writes can't read (a field with no type or one that isn't a definition, a key no field can have, a description they refuse, properties under a field that isn't an object, more than 1,000 properties or 32 levels, or one that doesn't compile): the property writes refuse the concept (unreadable-schema) and graph set-schema replaces the schema; treeInLine is null",
   'no-superset': 'no superset, or more than one: superset, sets and under are read from the first',
-  'no-primary-property': 'no primary property, or more than one: properties is null',
+  'no-primary-property': 'no primary property, on a concept made here, or more than one: properties is null',
   'tangled-tree': `a property node under more than one parent, or more than 32 levels down: it and what hangs under it are left out of properties; the first ${MAX_TANGLED} are named, one report each, and one more report counts the rest`,
   'tree-behind-schema': "the property tree and the schema differ (treeInLine false): for the instance's own concept, not firmware's, the next property write brings the tree in line",
   'missing-core-node': 'one of the eight core nodes is missing: concept.nodes holds null for it',
@@ -71,7 +71,7 @@ const CONCEPT_REF = { type: 'object', required: ['tapestryKey', 'name'], propert
 
 const PROPERTY = {
   type: 'object',
-  required: ['property', 'name', 'path', 'type', 'required', 'description', 'marked', 'enumerates', 'holdsReference'],
+  required: ['property', 'name', 'path', 'type', 'required', 'description', 'marked', 'enumerates', 'holdsReference', 'retired'],
   properties: {
     property: { type: 'string', description: "The property node's tapestryKey" },
     name: { type: 'string', description: 'Its key: the field it is under its parent' },
@@ -87,6 +87,7 @@ const PROPERTY = {
       description: "Where its values come from (graph enumerate): the superset or set linked to it, and that superset's concept (null for a set); null when it is not enumerated",
       properties: { superset: { type: 'string' }, concept: { type: 'string', nullable: true }, format: require('./_enumerations').FORMAT },
     },
+    retired: { type: 'string', nullable: true, description: 'The weft and version that retired it, such as dogs 2, or the weft alone when an update skipped versions: it stays for what holds a value in it, and no form offers it for a new thing. Null for one in use' },
     // ADR tapestry-explorer-change/0016 Decision 3.
     holdsReference: { type: 'string', nullable: true, description: "Whether it can hold a reference, tapestry:<tapestryKey>: one, a list of them, or null, as graph enumerate's not-enumerable test reads its type" },
   },
@@ -119,6 +120,7 @@ module.exports = {
         author: { type: 'string', nullable: true, description: "Its header's author, a hex pubkey; null when it records none" },
         own: { type: 'boolean', description: "Whether it is the instance's own: its header's author is the instance's assistant or its owner, or it records none" },
         firmware: { type: 'boolean', description: 'Whether it is a firmware concept, which a firmware reinstall rebuilds from its definition' },
+        retired: { type: 'string', description: 'Only on a concept a newer version of its weft retired: the weft and version, such as dogs 2, or the weft alone when an update skipped versions. What is in it stays, and it takes nothing new' },
         pov: R.POV,
         schema: {
           type: 'object',
@@ -297,6 +299,7 @@ async function describe(read, key, pov, D) {
   // A firmware concept's property writes open with the owner's firmware safety switch off (ADR
   // firmware-safety-switch/0002 § 4); its firmware fact below stays as it is.
   const writable = author !== null && pov.own.includes(author) && !(K.isFirmware(h.uuid) && require('./_firmwareSafety').firmwareLocked());
+  const conceptRow = await require('./_fields').conceptOf(read, key);
   const schema = await schemaPart(read, h, label, report, D, writable);
   const tree = await propertiesPart(read, key, label, h.oKey, schema, marks, report, D, writable);
 
@@ -320,6 +323,7 @@ async function describe(read, key, pov, D) {
     author,
     own: author === null || pov.own.includes(author),
     firmware: K.isFirmware(h.uuid),
+    ...(conceptRow && conceptRow.retired ? { retired: conceptRow.retired } : {}),
     pov: { name: pov.name, observer: pov.observer, cutoff: pov.cutoff, scored: pov.scored },
     schema: { node: schema.node, document: schema.document, problem: schema.problem },
     properties: tree.properties,
@@ -374,16 +378,18 @@ async function propertiesPart(read, key, label, oKey, schema, marked, report, D,
   const K = require('./_concepts');
   const P = require('./_properties');
   const EN = require('./_enumerations');
-  const { PRIMARY } = K.rel();
-  const pps = [...new Set((await read(P.PRIMARY_PROPERTIES(PRIMARY), { key })).map((r) => r.key).filter((k) => typeof k === 'string'))].sort(byKey);
+  const tops = await P.topsOf(read, key);
+  const pps = tops.map((t) => t.key);
   if (pps.length !== 1) {
     report('no-primary-property', `${label} has ${pps.length ? `${pps.length} primary properties (${pps.join(', ')})` : 'no primary property'}, where its fields' property nodes hang under one: properties is null.`);
     return { properties: null, inLine: null, tree: null };
   }
-  const tree = await P.treeOf(read, { pp: pps[0], oKey: oKey || '' });
+  const tree = await P.treeOf(read, { pp: pps[0], oKey: oKey || '', ...(tops[0].schema ? { section: schema.section } : {}) });
   for (const { rec, why } of tree.tangled.slice(0, D.MAX_TANGLED)) report('tangled-tree', `${label}'s property tree isn't a tree: ${P.labelOfRec(rec)}: ${why}. It is left out of properties, with what hangs under it.`);
   if (tree.tangled.length > D.MAX_TANGLED) report('tangled-tree', `${label}'s property tree has ${count(tree.tangled.length - D.MAX_TANGLED)} more tangled properties than the ${D.MAX_TANGLED} named, each left out of properties with what hangs under it.`);
-  const recs = P.below(tree);
+  // A field said in the schema alone has no node to list; a node set aside from the schema is listed after the rest.
+  const recs = [...P.below(tree).filter((r) => !r.said), ...tree.aside.map((x) => x.rec)];
+  const pathOf = new Map(tree.aside.map((x) => [x.rec.ref, x.path]));
   if (recs.length > D.MAX_PROPERTIES) report('properties-cut', `${label} has ${count(recs.length)} properties, more than the ${count(D.MAX_PROPERTIES)} a describe answers: the first ${count(D.MAX_PROPERTIES)}, in path order, are listed.`);
   const marks = new Map(marked.map((m) => [m.node, m.property]));
   const enums = new Map();
@@ -401,7 +407,7 @@ async function propertiesPart(read, key, label, oKey, schema, marked, report, D,
     return {
       property: rec.key,
       name: rec.field,
-      path: P.pathOf(tree, rec),
+      path: pathOf.get(rec.ref) || P.pathOf(tree, rec),
       type: typeof t === 'string' ? t : null,
       required: P.requiredIn(tree, rec),
       description,
@@ -409,6 +415,7 @@ async function propertiesPart(read, key, label, oKey, schema, marked, report, D,
       // A property has one source (graph enumerate refuses a second); were there more, the first by key is given.
       enumerates: linked ? [...linked.entries()].sort(([a], [b]) => byKey(a, b)).map(([superset, e]) => ({ superset, concept: e.source || null, format: e.format }))[0] : null,
       holdsReference: isObject(rec.piece) ? EN.holdsReference(rec.piece) : null,
+      retired: typeof rec.node.retired === 'string' ? rec.node.retired : null,
     };
   });
   let inLine = null;

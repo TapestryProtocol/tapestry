@@ -117,6 +117,7 @@ Each is matched by its firmware address on this instance (`firmware.conceptUuid(
 - `wordTypes` lists the key of each concept that reaches the target (Decision 3), each once, since membership is the edges (D10). So a dog put in the golden retrievers' superset, when that superset is in dog's class thread, lists `goldenRetriever`, as firmware's rover does.
 - A concept's key, slug, singular name and title come from its header (`K.headersByKey`, then `headerOf`): its `oKeys`, `oSlugs`, `oNames` and `oTitles`, else the names derived from its name.
 - The section holds the name and slug, then the fields in the order given. No value is made up (the owner's answer, open question 3).
+- *(Since ADR fibercode-v2/0012, approved by the owner on 2026-12-22: each other concept that reaches the target gets a section too, with the name and slug alone.)*
 - The JSON is stored inline, in the `json` tag, never as an LMDB reference.
 
 **9. The node and its tags.** `E.makeNode(tx, { uuid, kind: 39999, labels: ['ListItem'], name, tags, pubkey: <TA>, createdAt })`. Its tags are those of the letter the write would sign, in this order: `d`, `name`, `z` with the concept header's address, `n` with the set's address when the target is a set other than the concept's superset (class-thread-relationships.md), and `json`.

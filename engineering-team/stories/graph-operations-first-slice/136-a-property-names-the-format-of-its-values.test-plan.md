@@ -6,7 +6,7 @@
 
 ## Coverage map
 
-EF tests are in `test/operations/graph/enumerate-format.test.js` (new), which `npm test` finds through `test/operations.test.js`. NE15 is in `test/tapestry-explorer-new-element.test.js`; EP19 and EP20 are in `test/tapestry-explorer-edit-word.test.js`.
+EF tests are in `test/operations/graph/enumerate-format.test.js` (new), which `npm test` finds through `test/operations.test.js`. NE16 is in `test/tapestry-explorer-new-element.test.js`; EP19 and EP20 are in `test/tapestry-explorer-edit-word.test.js`.
 
 | Criterion | Tests | Level |
 |---|---|---|
@@ -14,7 +14,7 @@ EF tests are in `test/operations/graph/enumerate-format.test.js` (new), which `n
 | AC2: values are checked in that format | EF3, EF4 | same |
 | AC3: only dependable fields | EF5 | same |
 | AC4: it stays dependable while in use | EF6 (schema), EF7 (empty or repeated), EF8 (a held value), EF9 (deletes), EF10 (trouble that was there before), EF11 (a batch rename), EF12 (two calls at once) | same |
-| AC5: the Explorer picks values in that format | NE15, EP19, EP20, and EF13 for the two reads behind them | the page rendered with a stand-in graph; EF13 as above |
+| AC5: the Explorer picks values in that format | NE16, EP19, EP20, and EF13 for the two reads behind them | the page rendered with a stand-in graph; EF13 as above |
 | Declarations and docs | EF14 | unit |
 
 EF0 is a guard. It checks the scene, and that every write AC4 refuses is allowed today when no property has a format, so a refusal in EF6 to EF8 can only come from this story.
@@ -58,7 +58,7 @@ Run on 2026-12-28 on top of b7bee1ab2. The whole suite was not run.
 
 - `enumerate-format`: 1 passed (EF0), 14 failed. Most stop at the first line, "'format' is not an input of graph enumerate".
 - To see past that line, a throwaway copy put the format into the graph by hand. EF2 to EF4 and EF6 to EF13 then failed at their own checks: for example, EF6 "refused 409 format-in-use; got 200", EF7 "refused 409 value-missing; got 200", EF11 "update-concept, which is no step kind", EF12 "rabbit breed's header is locked".
-- `new-element`: 15 passed, NE15 failed. `edit-word`: 30 passed, EP19 and EP20 failed.
+- `new-element`: 15 passed, NE16 failed. `edit-word`: 30 passed, EP19 and EP20 failed.
 - `batch`: 50 passed, GB3 failed. `batch-remove-relationship`: 9 passed, BR10 failed.
 
 ## Corrections at Implementation (approved by the owner, 2026-12-28)
@@ -66,3 +66,8 @@ Run on 2026-12-28 on top of b7bee1ab2. The whole suite was not run.
 - **EF1** no longer looks for the format in the primary property, which lists only fields and types (ADR 0136 Amendment 2, item 1). **EF7**'s `set-linked` case takes either property: Flop has neither a code nor a rabbit breed's slug, so the link breaks both.
 - **Older tests that pin exact lists or counts** gain what the story adds (Amendment 2, item 2): EN26, LE26, LE27, ES1, DC5, NP13, RN11, PR25, LS31, LP23, SW24, and OP6 of `mcp-server-http`.
 - **Timing, on a real Neo4j 5.26** with 69,758 nodes, 3,000 of them rabbits holding a breed: the end check took 2 to 16 ms on a write that touches no source with a format, and 52 to 263 ms on one that does. The first calls on a cold database took up to 847 ms.
+
+## Added after review round 1
+
+- **EF15** (finding 1), **EP21** (finding 2) and **EF16** (finding 3) each check one of the review's findings.
+- **NE17** and **EP22** cover the Explorer's chooser that picks several, which staging gained meanwhile. This story's NE15 is now **NE16**: staging had taken the number.

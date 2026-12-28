@@ -37,7 +37,7 @@ module.exports = {
   summary: "Change a property's type, required flag, description, or the rest of what JSON Schema says about it; the concept's JSON Schema follows",
   description: [
     "Changes the property whose tapestryKey is `property`, one of a concept's properties. Give any of: `type`, one of JSON Schema's seven; `required`, true or false, which lists it as required by its parent or takes it out of that list; `description` (an empty one takes it out); and `schema`, the rest of what JSON Schema says about it, as an object or its JSON text, where each keyword given takes its value and a `null` takes one out, such as {\"enum\": [\"a\", \"b\"]} or a list's {\"items\": {\"type\": \"integer\"}}. Everything else the property says stays as it was.",
-    "The concept's JSON schema node is rebuilt from its properties in the same write, so every reader reads the change, and nothing is signed. A type other than object is refused while properties hang under the property (`has-properties`); with none, its empty properties and required list go. A marked field's type, or its list's item type, can't change (`marked-field`): graph unmark-field takes the mark off first. Its description, required flag and the rest can. A property with a source keeps a type and keywords that can hold a reference (`enumerated-field`): graph unenumerate takes the link out first.",
+    "The concept's JSON schema node is rebuilt from its properties in the same write, so every reader reads the change, and nothing is signed. A type other than object is refused while properties hang under the property (`has-properties`); with none, its empty properties and required list go. A marked field's type, or its list's item type, can't change (`marked-field`): graph unmark-field takes the mark off first. Its description, required flag and the rest can. A property with a source keeps a type and keywords that can hold a reference (`enumerated-field`): graph unenumerate takes the link out first. `x-tapestry` is replaced whole, so giving it without `valuesFrom` takes out the format of the property's values (graph enumerate's `format`): each is then `tapestry:<tapestryKey>`, and those already written in the format are misfits, which `graph list-misfits` lists.",
     "As every property write, it first brings the concept's property nodes in line with its schema when they aren't (`caughtUp`), and reports on the concept's elements, judged as the rule `element-fits-schema` judges one as it stands, before and after (`elements`); none of it stops the write. The same values again change nothing and answer `unchanged`. Only this instance's own concepts change, firmware's aside; for one with a letter, `letterOutOfDate` says it no longer matches it.",
     "As every property write, it keeps the concept's Properties Set a set under property's superset whose elements are the concept's properties, and brings one made before that in line (`propertiesSet`, null for a concept with none). After the commit, the JSON the Tapestry LMDB holds for each node the write changed is built again from the graph; `cacheNotRebuilt` names each one still behind, and why.",
   ].join('\n\n'),
@@ -68,7 +68,7 @@ module.exports = {
       },
     },
   },
-  refusals: [P.NOTHING_TO_CHANGE, P.BAD_TYPE, P.BAD_DESCRIPTION, P.BAD_SCHEMA, P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, HAS_ATOMS, P.HAS_PROPERTIES, E.ENUMERATED_FIELD, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.NO_FREE_ADDRESS, ...FORMATS],
+  refusals: [P.NOTHING_TO_CHANGE, P.BAD_TYPE, P.BAD_DESCRIPTION, P.BAD_SCHEMA, P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_IN_SCHEMA, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, HAS_ATOMS, P.HAS_PROPERTIES, E.ENUMERATED_FIELD, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.NO_FREE_ADDRESS, ...FORMATS],
   guards: [{ rule: 'element-fits-schema', items: () => [] }],
   repeatKey: ['property', 'type', 'required', 'description', 'schema'],
 
@@ -98,6 +98,8 @@ module.exports = {
     // 4 to 6. The concept, its tree, and its tree caught up to its schema; the property must be in it then.
     const st = await P.load(read, concept, { inst, missing: () => unknownProperty(key) });
     const t1 = st.t1;
+    const aside = P.asideRefusal(st.t0, key);
+    if (aside) throw aside;
     const rec = P.findRec(t1, key);
     if (!rec || rec.ref === t1.root) throw unknownProperty(key);
 
@@ -126,7 +128,8 @@ module.exports = {
     if (!P.same(was, def) && !E.formatOf(def)) {
       const links = await E.linksInto(read, key);
       if (links.length) {
-        const wasOk = !!E.holdsReference(was) && E.acceptsReference(was);
+        // One that had a format held no reference, so its schema need not have taken one: what counts is that it does now.
+        const wasOk = !!E.formatOf(was) || (!!E.holdsReference(was) && E.acceptsReference(was));
         const nowOk = !!E.holdsReference(def) && E.acceptsReference(def);
         if (wasOk && !nowOk) {
           const headers = new Map((await K.headersByKey(read, links.map((l) => l.concept).filter(Boolean))).map((h) => [h.key, h]));

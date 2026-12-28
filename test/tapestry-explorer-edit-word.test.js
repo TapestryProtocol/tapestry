@@ -2281,6 +2281,50 @@ test('EP19 [graph-operations-first-slice #136]: a saved readable value shows as 
   });
 });
 
+test('EP21 [graph-operations-first-slice #136]: an element that doesn\'t count from the owner\'s point of view gives a saved value no name, and isn\'t offered', async () => {
+  const x = readableBreed('golden-retriever');
+  const choices = x.answers.choices;
+  x.answers.choices = (call) => {
+    const a = choices(call);
+    // What list-elements answers: the stranger's element, first in key order, only when everyone's are asked for.
+    if (call.query.get('pov') === 'everyone') a.body.data.elements.unshift({ ...elementRow(['tk-0-stranger', 'Buy my coins']), own: false, value: 'golden-retriever' });
+    return a;
+  };
+  await withPage(x, async (p) => {
+    await openEdit(p, 'Rover', 'EP21');
+    await calm(p);
+    assert(breedButton(p) && flat(vtext(breedButton(p))) === 'golden retriever', `EP21: the counted element's name; got ${show(breedButton(p) && flat(vtext(breedButton(p))))}`);
+    await press(p, breedButton(p), 'breed\'s button');
+    assert(!buttonsIn(p.env.tree).some((b) => flat(vtext(b)).startsWith('Buy my coins')), 'EP21: a stranger\'s element isn\'t offered');
+    assert(reads(p, 'choices').every((c) => c.query.get('pov') === 'owner'), `EP21: asked from the owner's point of view; got ${show(reads(p, 'choices').map((c) => c.url))}`);
+  });
+});
+
+test('EP22 [graph-operations-first-slice #136]: a list\'s saved readable values show as their elements\' names, and a save sends readable values', async () => {
+  const x = readableBreed('golden-retriever');
+  const rover = x.graph.words.get('tk-rover');
+  rover.graph.dog.toys = ['golden-retriever', 'beagle'];
+  rover.stored = clone(rover.graph);
+  const describe = x.answers.describe;
+  x.answers.describe = (call) => {
+    const a = describe(call);
+    const toys = a.body.data.properties.find((q) => q.name === 'toys');
+    if (toys) Object.assign(toys, { holdsReference: 'list', enumerates: { superset: 'tk-breed-superset', concept: 'tk-breed', format: 'breed.slug' } });
+    return a;
+  };
+  await withPage(x, async (p) => {
+    await openEdit(p, 'Rover', 'EP22');
+    await calm(p);
+    const chosen = () => all(rowFor(editForm(p.env.tree), 'toys').td, (n) => n.type === 'li').map((n) => flat(vtext(n)));
+    assert(chosen().length === 2 && /^golden retriever/.test(chosen()[0]) && /^Beagle/.test(chosen()[1]), `EP22: by name, in order; got ${show(chosen())}`);
+    const add = rowFor(editForm(p.env.tree), 'toys').controls.filter((c) => c.type === 'button').pop();
+    await press(p, add, 'toys\' chooser button');
+    await press(p, buttonsIn(p.env.tree).find((b) => flat(vtext(b)).startsWith('Collie')), 'Collie');
+    await save(p, 'Rover', 'EP22');
+    assert(updates(p).length === 1 && show(updates(p)[0].body.fields) === show({ toys: ['golden-retriever', 'beagle', 'collie'] }), `EP22: the readable values are sent; got ${show(updates(p).map((c) => c.body))}`);
+  });
+});
+
 test('EP20 [graph-operations-first-slice #136]: a rename refused value-in-use says how many words use the name, the first three by name, and keeps what was typed', async () => {
   const names = ['Clover', 'Thumper', 'Hazel', 'Pip', 'Bun'];
   const cases = [

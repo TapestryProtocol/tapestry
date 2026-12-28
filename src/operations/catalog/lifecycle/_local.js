@@ -12,7 +12,8 @@
  *   inGraph(read)                 how many nodes of `local` the graph holds
  *   counter(read)                 { first, next } of `local`, or null before a first seed or node
  *   localNow(read, loaded)        the file as the graph is now: { weft, was, changed, nodes, triples, leftOut, leftNodes,
- *                                 sharesBlock, text }. `was` is the version kept last, or null; text is that version's
+ *                                 sharesBlock, text, textFile, valuesLeft }. textFile holds what its things say, or is null, and
+ *                                 valuesLeft what it can't say (_values.js). `was` is the version kept last, or null; text is that version's
  *                                 when nothing changed, else the next version's
  *   sliceNow(read, loaded, { name, was, pick })  the same of some of local's nodes, as a weft of another name: one
  *                                 tapestry's (_tapestryWeft.js). was is that weft's last version kept, or null. pick({ nodes,
@@ -160,12 +161,18 @@ async function sliceNow(read, loaded, { name: called, was, pick }) {
     // A link to a node of local the slice doesn't take is another tapestry's to say; pick's caller tells of those.
     links = links.filter((l) => l.some((k) => taken.has(k)) && l.every((k) => taken.has(k) || W.partsOf(k)[0] !== LOCAL));
   }
-  // The wefts its links name, those it sat on first, each taken with what is beneath it unless a block is taken twice.
+  // What its things say. A value may point at a node of a weft no link names, so the file sits on that one too.
+  const V = require('./_values');
+  const things = await V.thingsOf(read, all);
+  const pointed = [...nodes.keys()].flatMap((n) => (things.has(n) ? V.refsIn(things.get(n).fields) : []));
+
+  // The wefts its links and values name, those it sat on first, each taken with what is beneath it unless a block is taken twice.
   const blocks = await blocksOf(loaded);
-  const beneathOf = new Map();
-  for (const w of loaded) if (w.name !== LOCAL) beneathOf.set(w.name, (await fibercode.read(w.text)).weft.beneath.map(([b]) => b));
+  const fileOf = new Map();
+  for (const w of loaded) if (w.name !== LOCAL) fileOf.set(w.name, await fibercode.read(w.text));
+  const beneathOf = new Map([...fileOf].map(([name, f]) => [name, f.weft.beneath.map(([b]) => b)]));
   const closure = (name, seen = new Set()) => { if (!seen.has(name)) { seen.add(name); for (const b of beneathOf.get(name) || []) closure(b, seen); } return seen; };
-  const wanted = new Set(links.flatMap((l) => l.map((k) => W.partsOf(k)[0])).filter((o) => o && o !== LOCAL));
+  const wanted = new Set([...links.flat(), ...pointed].map((k) => W.partsOf(k)[0]).filter((o) => o && o !== LOCAL));
   const first = old ? old.weft.beneath.map(([name]) => name) : [];
   const order = [...first, ...loaded.map((w) => w.name).filter((n) => wanted.has(n) && !first.includes(n))];
   const numbers = [...nodes.keys()];
@@ -195,14 +202,30 @@ async function sliceNow(read, loaded, { name: called, was, pick }) {
   }
   const triples = kept.map((l) => l.map((k) => W.partsOf(k)[1]));
 
-  const named = new Set(kept.flatMap((l) => l.map((k) => W.partsOf(k)[0])).filter((o) => o && o !== LOCAL));
+  // A graph with this file has the file's own nodes and those of what it sits on; a retired one only where a link names it.
+  const linked = new Set(kept.flat());
+  const pointsAt = new Set();
+  const numberOf = (key) => {
+    const [weft, n] = W.partsOf(key);
+    if (weft === LOCAL) return nodes.has(n) ? n : null;
+    if (weft === null) return n < fibercode.WEFT_FIRST ? n : null;
+    const f = under.has(weft) && fileOf.get(weft);
+    if (!f || !f.nodes.has(n) || (fibercode.retiredOf(f).nodes.has(n) && !linked.has(key))) return null;
+    pointsAt.add(weft);
+    return n;
+  };
+  const before = was && was.textFile ? (await fibercode.readText(was.textFile)).nodes : new Map();
+  const { textFile, left: valuesLeft } = V.textFileOf(called, { nodes, old: before, things, numberOf });
+  const sum = textFile && fibercode.sha256(textFile);
+
+  const named = new Set([...[...linked].map((k) => W.partsOf(k)[0]).filter((o) => o && o !== LOCAL), ...pointsAt]);
   const least = new Map(old ? old.weft.beneath : []);
   for (const w of loaded) if (named.has(w.name) && under.has(w.name)) least.set(w.name, Math.max(w.version, least.get(w.name) || 0));
   const beneath = [...least].sort(([a], [b]) => (a < b ? -1 : 1));
-  const told = { nodes, triples, leftOut: (pick ? 0 : all.nameless) + links.length - kept.length, leftNodes, sharesBlock };
+  const told = { nodes, triples, leftOut: (pick ? 0 : all.nameless) + links.length - kept.length, leftNodes, sharesBlock, textFile, valuesLeft };
   // A stratum loaded in a newer version since is no change of local's own.
-  if (old && fibercode.write(nodes, triples, old.weft) === was.text) return { ...told, weft: old.weft, was: was.version, changed: false, text: was.text };
-  const weft = { name: called, version: was ? was.version + 1 : 1, warp: await W.warpOf(read), beneath };
+  if (old && fibercode.write(nodes, triples, { ...old.weft, text: sum }) === was.text) return { ...told, weft: old.weft, was: was.version, changed: false, text: was.text };
+  const weft = { name: called, version: was ? was.version + 1 : 1, warp: await W.warpOf(read), beneath, text: sum };
   const text = fibercode.write(nodes, triples, weft);
   const fresh = await fibercode.read(text); // fibercode's own reader takes it: one block, in order
   if (old) {

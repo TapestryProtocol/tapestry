@@ -19,7 +19,42 @@ const DEFAULTS = Object.freeze({
   // version reinstalls.
   readyTimeoutSeconds: 900,
   readyPollSeconds: 5,
+  // The firmware of a brain that starts with empty data, and where a v2 brain's Set up page downloads its files from
+  // (docs/first-install/README.md).
+  newBrainFirmware: 'v1',
+  setupWarp: '',
+  setupWefts: '',
+  setupPacks: '',
+  setupTexts: '',
 });
+
+// These go into a brain's .env, which compose reads.
+const NOT_IN_ENV = /[\s"'`$#]/;
+const ADDRESS = /^https?:\/\/[^,]+$/;
+const NAMED_ADDRESS = /^[a-z][a-z0-9-]*=https?:\/\/[^,]+$/;
+
+/** No message holds an address, since one may be unlisted. */
+function checkSetup(cfg) {
+  if (cfg.newBrainFirmware !== 'v1' && cfg.newBrainFirmware !== 'v2') {
+    throw new Error(`newBrainFirmware must be "v1" or "v2", not ${JSON.stringify(cfg.newBrainFirmware)}`);
+  }
+  for (const key of ['setupWarp', 'setupWefts', 'setupPacks', 'setupTexts']) {
+    const value = cfg[key];
+    if (typeof value !== 'string') throw new Error(`${key} must be a string, not ${describeType(value)}`);
+    if (NOT_IN_ENV.test(value)) throw new Error(`${key} must be one line with no white space, quote, $, backtick or #`);
+    if (value === '') continue;
+    if (key === 'setupWarp') {
+      if (!ADDRESS.test(value)) throw new Error('setupWarp must be one http:// or https:// address');
+    } else if (!value.split(',').every((entry) => NAMED_ADDRESS.test(entry))) {
+      throw new Error(`${key} must be name=address entries separated by commas, each address http:// or https://`);
+    }
+  }
+  if (cfg.newBrainFirmware === 'v2') {
+    for (const key of ['setupWarp', 'setupWefts']) {
+      if (cfg[key] === '') throw new Error(`${key} must be set when newBrainFirmware is "v2"`);
+    }
+  }
+}
 
 function load(configDir) {
   const allowlist = JSON.parse(fs.readFileSync(path.join(configDir, 'allowlist.json'), 'utf8'));
@@ -32,6 +67,7 @@ function load(configDir) {
     throw new Error(`launcher.json must be a JSON object, not ${describeType(overrides)}`);
   }
   const merged = { ...DEFAULTS, ...overrides, allowlist };
+  checkSetup(merged);
   return { ...merged, baseUrl: merged.baseUrl ?? `https://${merged.baseDomain}` };
 }
 

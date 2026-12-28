@@ -993,6 +993,160 @@ test('IW-TX-12: any other failure of add-node-as-element is counted by the route
   assert(cli.status === 1 && /1 failed, 0 not confirmed/.test(cli.stderr), `the direct command exits 1; got ${cli.status}: ${cli.stderr}`);
 });
 
+test('IW-TX-13: firmware install step over real writeTransaction whose kept COMMIT answers DatabaseUnavailable records outcome-unknown and never says Nothing changed or its change was not saved', async () => {
+  const { startBoltStandIn, REQ } = require(path.join(ROOT, 'test/helpers/boltStandIn'));
+  const CG = require(path.join(ROOT, 'test/helpers/cypherGraphFake'));
+  const { firmwareDir, taPub } = ensureFixture();
+  const initialState = { nodes: [], rels: [], nextEid: 1 };
+  const addN = (labels, props) => { const n = { eid: initialState.nextEid++, labels, props }; initialState.nodes.push(n); return n; };
+  const addR = (from, type, to) => { initialState.rels.push({ eid: initialState.nextEid++, from: from.eid, type, to: to.eid, props: {} }); };
+  const parentHdr = addN(['NostrEvent', 'ListHeader', 'ConceptHeader'], { uuid: `39998:${taPub}:parent-concept`, name: 'parent concept', slug: 'parent-concept', pubkey: taPub, kind: 39998 });
+  const parentSup = addN(['NostrEvent', 'ListItem', 'Superset'], { uuid: `39999:${taPub}:parent-concept-superset`, name: 'parent-sup', slug: 'parent-concept-superset', pubkey: taPub, kind: 39999 });
+  addR(parentHdr, 'IS_THE_CONCEPT_FOR', parentSup);
+  const childHdr = addN(['NostrEvent', 'ListHeader', 'ConceptHeader'], { uuid: `39998:${taPub}:child-concept`, name: 'child concept', slug: 'child-concept', pubkey: taPub, kind: 39998 });
+  const childSup = addN(['NostrEvent', 'ListItem', 'Superset'], { uuid: `39999:${taPub}:child-concept-superset`, name: 'child-sup', slug: 'child-concept-superset', pubkey: taPub, kind: 39999 });
+  addR(childHdr, 'IS_THE_CONCEPT_FOR', childSup);
+  const chHdr = addN(['NostrEvent', 'ListHeader', 'ConceptHeader'], { uuid: `39998:${taPub}:concept-header`, name: 'concept header', slug: 'concept-header', pubkey: taPub, kind: 39998 });
+  const chSup = addN(['NostrEvent', 'ListItem', 'Superset'], { uuid: `39999:${taPub}:concept-header-superset`, name: 'concept-header-sup', slug: 'concept-header-superset', pubkey: taPub, kind: 39999 });
+  addR(chHdr, 'IS_THE_CONCEPT_FOR', chSup);
+  const extHdr = addN(['NostrEvent', 'ListHeader', 'ConceptHeader'], { uuid: `39998:${taPub}:ext-concept`, name: 'ext concept', slug: 'ext-concept', pubkey: taPub, kind: 39998 });
+  const extSup = addN(['NostrEvent', 'ListItem', 'Superset'], { uuid: `39999:${taPub}:ext-concept-superset`, name: 'ext-sup', slug: 'ext-concept-superset', pubkey: taPub, kind: 39999 });
+  addR(extHdr, 'IS_THE_CONCEPT_FOR', extSup);
+
+  // First transaction (1c½-existing-set) keeps its commit and answers DatabaseUnavailable; any retry of that same step
+  // hits ServiceUnavailable (simulating the shutting-down DB refusing later attempts), while other steps confirm cleanly.
+  let firstStepAttempts = 0;
+  let seenFirstStep = false;
+  let liveState = JSON.parse(JSON.stringify(initialState));
+  const stepStandIn = await startBoltStandIn({
+    planTransaction: (i) => (i === 0
+      ? {
+          mode: 'save-then-fail-on-commit',
+          errorCode: 'Neo.TransientError.General.DatabaseUnavailable',
+          errorMessage: 'Database is shutting down',
+        }
+      : 'confirm'),
+    onRun({ cypher, params, tx }) {
+      const isFirstStep = /MERGE\s*\(a\)-\[:IS_A_SUPERSET_OF\]->\(b\)/i.test(cypher)
+        && JSON.stringify(params || {}).includes('parent-concept-superset');
+      if (tx && isFirstStep) {
+        firstStepAttempts += 1;
+        if (seenFirstStep) {
+          return { error: { code: 'ServiceUnavailable', message: 'Connection was closed by server' } };
+        }
+        seenFirstStep = true;
+      }
+      const target = tx
+        ? (tx.workState || (tx.workState = JSON.parse(JSON.stringify(liveState))))
+        : liveState;
+      const res = CG.exec(target, cypher, params || {}, { write: !!tx });
+      const rows = Array.isArray(res.rows) ? res.rows : [];
+      const fieldSet = new Set();
+      for (const r of rows) if (r && typeof r === 'object') for (const k of Object.keys(r)) fieldSet.add(k);
+      const fields = [...fieldSet];
+      const out = { fields, rows: rows.map((r) => fields.map((f) => (r && r[f] !== undefined ? r[f] : null))), counters: res.counters || {} };
+      if (tx && !tx.hasCommitHook) {
+        tx.hasCommitHook = true;
+        out.commit = () => { liveState = tx.workState; };
+      }
+      return out;
+    },
+  });
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fw-tx-bolt-'));
+  const confPath = path.join(tmpDir, 'brainstorm.conf');
+  const settingsPath = path.join(tmpDir, 'settings.json');
+  fs.writeFileSync(confPath, `NEO4J_URI="${stepStandIn.uri}"\nNEO4J_USER="neo4j"\nNEO4J_PASSWORD="test-password"\n`);
+  fs.writeFileSync(settingsPath, JSON.stringify({ firmwareSafety: { on: false } }));
+
+  const { spawn } = require('child_process');
+  const child = await new Promise((resolve, reject) => {
+    const p = spawn(process.execPath, ['-e', `
+    'use strict';
+    const path = require('path');
+    const Module = require('module');
+    const ROOT = process.env.TEST_REPO_ROOT;
+    const TA_PUB = process.env.TA_PUBKEY;
+    function stub(file, exportsObj) {
+      const m = new Module(file, module);
+      m.filename = file; m.loaded = true; m.exports = exportsObj;
+      require.cache[file] = m;
+    }
+    for (const lvl of ['log', 'warn', 'error', 'info']) console[lvl] = () => {};
+    stub(require.resolve(path.join(ROOT, 'src/utils/assistantKeys')), {
+      getOwnerAssistantPubkey: () => TA_PUB,
+      getOwnerAssistantKeys: async () => ({ privkey: ${JSON.stringify(TA_PRIV)}, pubkey: TA_PUB }),
+    });
+    const graph = require(path.join(ROOT, 'src/operations/graph'));
+    graph._retryConfig = { maxRetryTimeMs: 120, initialRetryDelayMs: 10, multiplier: 1.5, jitterFactor: 0 };
+    const driverMod = require(path.join(ROOT, 'src/lib/neo4j-driver'));
+    globalThis.fetch = async (url, init = {}) => {
+      const u = new URL(String(url), 'http://control-panel.invalid');
+      const body = init.body ? JSON.parse(init.body) : {};
+      let res = { success: true, data: [], events: [] };
+      if (u.pathname === '/api/neo4j/query') {
+        const rows = await driverMod.runCypher(String(body.cypher || ''), body.params || {});
+        res = { success: true, data: rows, cypherResults: '' };
+      } else if (u.pathname === '/api/normalize/create-concept') {
+        res = { success: true, concept: { uuid: '39998:' + TA_PUB + ':' + body.dTag } };
+      } else if (u.pathname === '/api/normalize/create-element') {
+        res = { success: true, element: { uuid: '39999:' + TA_PUB + ':' + body.name } };
+      } else if (u.pathname === '/api/normalize/add-node-as-element') {
+        res = { success: true };
+      }
+      return { ok: true, status: 200, json: async () => res };
+    };
+    const { install } = require(path.join(ROOT, 'src/firmware/install'));
+    (async () => {
+      const answer = await install({ pass1: true, pass2: false, dryRun: false });
+      await driverMod.closeDriver().catch(() => {});
+      process.stdout.write('@@RESULT@@' + JSON.stringify(answer) + '\\n');
+    })().catch((e) => { process.stderr.write(String((e && e.stack) || e) + '\\n'); process.exit(1); });
+  `], {
+      cwd: ROOT,
+      env: {
+        ...process.env,
+        TEST_REPO_ROOT: ROOT,
+        BRAINSTORM_CONF_PATH: confPath,
+        TAPESTRY_SETTINGS_PATH: settingsPath,
+        TAPESTRY_FIRMWARE_DIR: firmwareDir,
+        TAPESTRY_FIRMWARE: 'v1',
+        TAPESTRY_API_BASE: 'http://control-panel.invalid',
+        TA_PUBKEY: taPub,
+      },
+    });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => { p.kill('SIGKILL'); reject(new Error('IW-TX-13 child timed out')); }, 60000);
+    p.stdout.on('data', (d) => { stdout += d; });
+    p.stderr.on('data', (d) => { stderr += d; });
+    p.on('error', (e) => { clearTimeout(timer); reject(e); });
+    p.on('close', (status) => { clearTimeout(timer); resolve({ status, stdout, stderr }); });
+  });
+
+  try {
+    const idx = String(child.stdout || '').indexOf('@@RESULT@@');
+    assert(child.status === 0 && idx >= 0, `child failed (status=${child.status}): ${(child.stderr || '').slice(-400)} ${(child.stdout || '').slice(-300)}`);
+    const answer = JSON.parse(child.stdout.slice(idx + 10));
+    const unconfirmed = (answer.pass1 && answer.pass1.unconfirmed) || [];
+    const errors = (answer.pass1 && answer.pass1.errors) || [];
+    const entry = unconfirmed.find((e) => e.step === '1c½-existing-set');
+    assert(entry, `expected 1c½-existing-set in pass1.unconfirmed; got unconfirmed=${JSON.stringify(unconfirmed)} errors=${JSON.stringify(errors)}`);
+    assert(entry.code === 'outcome-unknown', `expected outcome-unknown; got ${JSON.stringify(entry)}`);
+    assert(!/nothing changed/i.test(entry.error), `must not say Nothing changed: ${entry.error}`);
+    assert(!/its change was not saved/i.test(entry.error), `must not say its change was not saved: ${entry.error}`);
+    assert(!errors.some((e) => e.step === '1c½-existing-set'), `must not record step in pass1.errors: ${JSON.stringify(errors)}`);
+    assert(answer.incomplete && answer.incomplete.unconfirmed >= 1 && answer.incomplete.failed === 0,
+      `expected incomplete.unconfirmed >= 1 and failed === 0; got ${JSON.stringify(answer.incomplete)}`);
+    const commits = stepStandIn.log.filter((m) => m.sig === REQ.COMMIT).length;
+    assert(firstStepAttempts === 1, `expected 1 attempt for 1c½-existing-set (no retry), got ${firstStepAttempts}`);
+    assert(stepStandIn.txCount === commits && stepStandIn.committedCount === commits,
+      `expected no retry after COMMIT in doubt (txCount=${stepStandIn.txCount}, commits=${commits}, committed=${stepStandIn.committedCount})`);
+  } finally {
+    await stepStandIn.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 async function run() {
   let pass = 0;
   let fail = 0;

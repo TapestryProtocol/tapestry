@@ -107,6 +107,7 @@ export default function ConceptHead({ row, conceptKey, role, onReadStatus, onRen
             </div>
           ) : null}
         </div>
+        {typeof row.retired === 'string' ? <p className="body-small explorer-sentence">{fill(WORDS.CH504, { weft: row.retired })}</p> : null}
       </div>
       {formOpen && formStays ? (
         <RenameConceptForm concept={row} onReadStatus={onReadStatus} onRenamed={renamed} onCancel={closeForm} />

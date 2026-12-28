@@ -433,6 +433,39 @@ test('EF13 [AC5, Decision 8]: describe-concept gives the format, and list-elemen
   assert(none.data('keys').elements.every((x) => x.value === ref(x.tapestryKey)), 'EF13: and then each value is the tapestryKey\'s');
 });
 
+test('EF15 [AC4, Decision 6; review round 1, finding 1]: a change that takes the format out must leave a property that can hold a reference', async () => {
+  const { k } = await formatted();
+  const upd = (id, field, more) => post(id, 'update-property', { property: k.f[field], ...more });
+  const run = async (label, ...calls) => { const w = await fromSet(`ef15-${label}`); return W.run(w, calls, quick); };
+  const pattern = await run('pattern', upd('narrow', 'breed', { schema: { pattern: '^[a-z-]+$' } }), upd('drop', 'breed', { schema: { 'x-tapestry': { note: 'mine' } } }), upd('null', 'breed', { schema: { 'x-tapestry': null } }));
+  pattern.data('narrow');
+  for (const id of ['drop', 'null']) refused(pattern, id, 409, 'enumerated-field');
+  assert(formatIn(pieceOf(pattern.state(), k.f.breed)) === SLUG, 'EF15: the format stays');
+  const typed = await run('type', upd('short', 'tag', { schema: { maxLength: 4 } }), upd('number', 'tag', { type: 'number', schema: { 'x-tapestry': null } }));
+  typed.data('short');
+  refused(typed, 'number', 409, 'enumerated-field');
+  const able = await run('able', upd('drop', 'breed', { schema: { 'x-tapestry': { note: 'mine' } } }));
+  assert(able.data('drop').outcome === 'updated' && formatIn(pieceOf(able.state(), k.f.breed)) === undefined, `EF15: one that can hold a reference lets the format go; got ${show(able.data('drop').outcome)}`);
+});
+
+test('EF16 [AC4, Decision 6; review round 1, finding 3]: the holders of a value are read to the last, and only a read with a limit is cut', async () => {
+  const E = require(path.join(ROOT, 'src/operations/catalog/graph/_enumerations.js'));
+  const rows = Array.from({ length: 7 }, (_, i) => ({ tapestryKey: `k${i}`, json: JSON.stringify({ rabbit: { breed: i === 6 ? 'dutch' : 'tan' } }), own: null }));
+  const asked = [];
+  const read = async (query, params) => {
+    asked.push(params.after);
+    const n = Number(/LIMIT (\d+)/.exec(query)[1]);
+    assert(/ORDER BY e\.tapestryKey/.test(query), 'EF16: pages in tapestryKey order');
+    return rows.filter((r) => r.tapestryKey > params.after).slice(0, n);
+  };
+  const go = (more) => E.holdersOf(read, { key: 'h', oKey: 'rabbit' }, [{ path: ['breed'] }], { wanted: (f, v) => v === 'dutch', texts: ['dutch'], ...more });
+  const whole = await go({ page: 2 });
+  assert(show(whole.rows.map((r) => r.tapestryKey)) === show(['k6']) && whole.more === false && asked.length === 4, `EF16: the holder on the last page is found; got ${show([whole, asked])}`);
+  const cut = await go({ limit: 2 });
+  assert(!cut.rows.length && cut.more === true, `EF16: a read with a limit says it was cut; got ${show(cut)}`);
+  assert(!/limit/.test((/holdersOf\([^;]*;/.exec(fs.readFileSync(path.join(ROOT, 'src/operations/formats.js'), 'utf8')) || [''])[0]), 'EF16: the end check gives no limit');
+});
+
 test('EF14 [Decisions 2, 3, 6 and 8; Amendment 1]: the declarations, and the docs', () => {
   const load = (name) => require(path.join(ROOT, `src/operations/catalog/graph/${name}.js`));
   const en = load('enumerate');

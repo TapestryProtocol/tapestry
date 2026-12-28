@@ -134,6 +134,17 @@ test('the list\'s last column says it, with the date', async () => {
   });
 });
 
+test('#10: list names the firmware of a v2 brain, and leaves a v1 brain\'s line as it was', async () => {
+  const brain = { status: 'running', ownerLabel: 'Ana', url: 'https://x.test', build: null, updatedAt: null, readAccess: 'private' };
+  const list = () => [{ ...brain, slug: 'one', firmware: 'v1' }, { ...brain, slug: 'two', firmware: 'v2' }];
+  await withControl(fakeBrains({ list }), async (socket) => {
+    const r = await cli(socket, 'list');
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /^one  .*  private$/m);
+    assert.match(r.out, /^two  .*  private  firmware v2$/m);
+  });
+});
+
 test('the update names the brains closed and the brains left open, also when it stops early or its pull fails', async () => {
   const { createBrains } = require('../lib/brains');
   const { createRegistry } = require('../lib/registry');

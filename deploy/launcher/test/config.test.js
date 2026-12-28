@@ -116,3 +116,59 @@ test('an empty list keeps no brain open and logs it; a missing or invalid list o
   assert.deepEqual(valid, ['one', 'two']);
   assert.deepEqual(okLogs, []);
 });
+
+// brains-launcher #10: a new brain on firmware v2.
+
+const V2 = {
+  newBrainFirmware: 'v2',
+  setupWarp: 'https://files.example/firmware-slim.warp',
+  setupWefts: 'meaning=https://files.example/meaning.weft,json=https://files.example/json.weft',
+  setupPacks: 'dogs=https://files.example/dogs.weft',
+  setupTexts: 'guide=https://files.example/guide.md',
+};
+
+test('#10: new brains are on firmware v1 by default, with no setup addresses', () => {
+  const c = createConfig({ configDir: dir() }).current();
+  assert.equal(c.newBrainFirmware, 'v1');
+  for (const key of ['setupWarp', 'setupWefts', 'setupPacks', 'setupTexts']) assert.equal(c[key], '', key);
+});
+
+test('#10: a v2 default loads with its addresses, and the packs and texts may be empty', () => {
+  const full = createConfig({ configDir: dir({ launcher: V2 }) }).current();
+  for (const [key, value] of Object.entries(V2)) assert.equal(full[key], value, key);
+  const { setupPacks, setupTexts, ...required } = V2;
+  const least = createConfig({ configDir: dir({ launcher: { ...required, setupWarp: 'http://files.example/a.warp' } }) }).current();
+  assert.equal(least.setupPacks, '');
+  assert.equal(least.setupTexts, '');
+});
+
+test('#10: a bad firmware or address is refused by its key, without the address, and a reload keeps the last good config', () => {
+  const url = 'https://files.example/secret';
+  const bad = [
+    ...['v3', 'V2', '', null, 2].map((v) => ['newBrainFirmware', v]),
+    ...['ftp://files.example/secret', 'files.example/secret', 'https://', `${url},${url}`, `warp=${url}`].map((v) => ['setupWarp', v]),
+  ];
+  for (const key of ['setupWarp', 'setupWefts', 'setupPacks', 'setupTexts']) {
+    const good = key === 'setupWarp' ? url : `one=${url}`;
+    for (const c of [' ', '\t', '\n', '\r', '"', "'", '`', '$', '#']) bad.push([key, `${good}${c}x`]);
+    for (const v of [null, 1, [good]]) bad.push([key, v]);
+    if (key !== 'setupWarp') for (const v of [url, `=${url}`, 'one=', 'one=ftp://files.example/secret', `One=${url}`, `${good},`, `${good},two`]) bad.push([key, v]);
+  }
+  for (const key of ['setupWarp', 'setupWefts']) bad.push([key, '']);
+  for (const [key, value] of bad) {
+    const label = `${key}: ${JSON.stringify(value)}`;
+    assert.throws(() => createConfig({ configDir: dir({ launcher: { ...V2, [key]: value } }) }), (err) => {
+      assert.ok(err.message.startsWith(`${key} must be `), `${label} gave ${err.message}`);
+      assert.ok(!err.message.includes('secret'), label);
+      return true;
+    }, label);
+  }
+
+  const d = dir({ launcher: V2 });
+  const logs = [];
+  const config = createConfig({ configDir: d, log: (m) => logs.push(m) });
+  fs.writeFileSync(path.join(d, 'launcher.json'), JSON.stringify({ ...V2, setupWarp: '' }));
+  config.reload();
+  assert.equal(config.current().setupWarp, V2.setupWarp);
+  assert.match(logs.at(-1), /keeping the last good one: setupWarp must be set/);
+});

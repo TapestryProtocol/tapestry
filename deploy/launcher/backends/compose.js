@@ -29,7 +29,7 @@ const { execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { promisify } = require('node:util');
-const { renderBrain, parseEnv } = require('../lib/render');
+const { renderBrain, parseEnv, firmwareOf } = require('../lib/render');
 
 const LOG_TAIL_LINES = 40;
 const REVISION_LABEL = 'org.opencontainers.image.revision';
@@ -116,13 +116,14 @@ function createComposeBackend({ brainsDir, caddyContainer, template, getConfig, 
     return fs.existsSync(envFile) ? parseEnv(fs.readFileSync(envFile, 'utf8')) : {};
   }
 
-  const CHOICE_ENV_KEYS = ['BRAINSTORM_PUBLISH_LOCAL_ONLY', 'BRAINSTORM_READ_ACCESS', 'BRAINSTORM_READ_ACCESS_LEFT_PUBLIC'];
+  const CHOICE_ENV_KEYS = ['BRAINSTORM_PUBLISH_LOCAL_ONLY', 'BRAINSTORM_READ_ACCESS', 'BRAINSTORM_READ_ACCESS_LEFT_PUBLIC', 'TAPESTRY_FIRMWARE'];
 
   function choicesToEnv(choices) {
     return {
       BRAINSTORM_PUBLISH_LOCAL_ONLY: choices.publishLocalOnly,
       BRAINSTORM_READ_ACCESS: choices.readAccess,
       BRAINSTORM_READ_ACCESS_LEFT_PUBLIC: choices.leftPublicByUpgrade ?? '',
+      TAPESTRY_FIRMWARE: firmwareOf(choices),
     };
   }
 
@@ -159,7 +160,9 @@ function createComposeBackend({ brainsDir, caddyContainer, template, getConfig, 
       onPhase('starting containers');
       await compose(slug, 'up', '-d', '--pull', 'missing');
       await attachCaddy(slug);
-      onPhase('installing firmware. A first launch takes 8 to 10 minutes, and carries on if you close this page');
+      onPhase(firmwareOf(choices) === 'v2'
+        ? 'starting the brain. This takes a minute or two, and carries on if you close this page'
+        : 'installing firmware. A first launch takes 8 to 10 minutes, and carries on if you close this page');
       await waitReady(slug);
     },
 

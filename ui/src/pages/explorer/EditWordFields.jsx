@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
-import { editInputs, editRows, editSlug, loadBearingEdit, problemLine, problemTargets, valueInUse } from '@tapestry/explorerChange';
+import { editInputs, editRows, editSlug, isChooser, loadBearingEdit, problemLine, problemTargets, valueInUse } from '@tapestry/explorerChange';
 import { lockSentence } from '@tapestry/explorerSafety';
 import { valueOf } from '@tapestry/explorerWord';
 import ChangeFailure, { ProblemLines, Runs, boldWords } from './ChangeFailure';
@@ -58,6 +58,7 @@ const short = (k) => `${String(k).slice(0, 8)}…`;
 
 /** The form's value of a field as the graph holds it (Decision 5): text, a number's JSON text, Yes or No, a chooser's own. */
 function openingValue(row, v) {
+  if (row.input === 'choosers') return Array.isArray(v) ? v : [];
   if (v === undefined || v === null) return '';
   if (row.input === 'yesno') return v === true ? 'yes' : v === false ? 'no' : '';
   if (typeof v === 'string') return v;
@@ -91,18 +92,18 @@ function useLinkNames(keys) {
 /**
  * The names of the elements that the choosers' saved values stand for, where a property's values have a format: each such
  * row's list read once with valuesFor, as its chooser reads it (ADR graph-operations-first-slice/0136 Decision 9) →
- * { <field>: name, or null when no element gives the value now }. A field not there yet is still being read.
+ * { <field>: { <value>: name } }, with no name for a value that no element gives now. A list's values are named the same way.
  */
 function useValueNames(rows, opening) {
   const [names, setNames] = useState({});
   useEffect(() => {
     let live = true;
     for (const row of rows) {
-      const value = opening[row.field];
-      if (row.input !== 'chooser' || !hasFormat(row) || typeof value !== 'string' || !value) continue;
-      let found = null;
-      readAll(LIST, choicesQuery(row), 'elements', () => live, (page) => { found = found || page.find((e) => e.value === value) || null; })
-        .then(() => { if (live) setNames((n) => ({ ...n, [row.field]: (found && found.name) || null })); });
+      const values = new Set([opening[row.field]].flat().filter((v) => typeof v === 'string' && v));
+      if (!isChooser(row.input) || !hasFormat(row) || !values.size) continue;
+      const found = {};
+      readAll(LIST, choicesQuery(row), 'elements', () => live, (page) => { for (const e of page) if (values.has(e.value) && e.name && !Object.hasOwn(found, e.value)) found[e.value] = e.name; })
+        .then(() => { if (live) setNames((n) => ({ ...n, [row.field]: found })); });
     }
     return () => { live = false; };
   }, [rows, opening]);
@@ -126,10 +127,10 @@ export default function EditWordFields({ nodeKey, seen, name: pageName, answer, 
     readOnly,
   }) : []), [described, opening, sectionKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const initial = useMemo(() => Object.fromEntries(rows.filter((r) => r.input && r.field !== 'name').map((r) => [r.field, openingValue(r, opening[r.field])])), [rows, opening]);
-  const linkKeys = useMemo(() => [...new Set(Object.values(opening).filter(isLink).map((v) => v.slice(LINK.length)))], [opening]);
+  const linkKeys = useMemo(() => [...new Set(Object.values(opening).flat().filter(isLink).map((v) => v.slice(LINK.length)))], [opening]);
   const names = useLinkNames(linkKeys);
   const valueNames = useValueNames(rows, opening);
-  const sources = useSourceNames(rows.filter((r) => r.input === 'chooser').map((r) => r.enumerates.concept));
+  const sources = useSourceNames(rows.filter((r) => isChooser(r.input)).map((r) => r.enumerates.concept));
   const sourceName = (r) => (r && r.enumerates && sources[r.enumerates.concept]) || WORDS.X84;
   const renamable = !!(form && form.renamable);
 
@@ -171,7 +172,7 @@ export default function EditWordFields({ nodeKey, seen, name: pageName, answer, 
   };
   const lineOf = (p) => {
     const row = rowOf(p);
-    return { problem: p, line: problemLine(p, { concept: conceptName, entry: row, sectionKey, source: row && row.input === 'chooser' ? sourceName(row) : null }) };
+    return { problem: p, line: problemLine(p, { concept: conceptName, entry: row, sectionKey, source: row && isChooser(row.input) ? sourceName(row) : null }) };
   };
   const badName = answerShown && answerShown.kind === 'refused' && answerShown.code === 'bad-name';
   // A load-bearing refusal's card (ADR firmware-safety-switch/0004 § 2a): the old values as the form opened, the new as sent.
@@ -334,6 +335,18 @@ export default function EditWordFields({ nodeKey, seen, name: pageName, answer, 
     );
   }
 
+  /** Each value of a list's name: as chosen here, else as lookup-nodes read it; one with neither reads its key, cut. */
+  function namesOf(list) {
+    const out = {};
+    for (const v of (Array.isArray(list) ? list : []).filter(isLink)) {
+      const key = v.slice(LINK.length);
+      const target = names.byKey.get(key.toLowerCase());
+      if (names.state === READING) out[v] = fill(WORDS.X145, { '8 characters': key.slice(0, 8) });
+      else if (target && target.exists !== false && (target.name || target.workedOutName)) out[v] = target.name || target.workedOutName;
+    }
+    return out;
+  }
+
   function chooserRow(row) {
     const id = idOf(row.field);
     const fieldId = `${id}-field`;
@@ -349,7 +362,7 @@ export default function EditWordFields({ nodeKey, seen, name: pageName, answer, 
       const target = names.byKey.get(key.toLowerCase());
       if (names.state === READING) label = fill(WORDS.X145, { '8 characters': key.slice(0, 8) });
       else label = (target && target.exists !== false && (target.name || target.workedOutName)) || short(key);
-    } else label = valueNames[row.field] || v;
+    } else label = (valueNames[row.field] && Object.hasOwn(valueNames[row.field], v) && valueNames[row.field][v]) || v;
     const lines = ((targets && targets.fields[row.field]) || []).map(lineOf);
     const has = lines.length > 0;
     return (
@@ -417,8 +430,9 @@ export default function EditWordFields({ nodeKey, seen, name: pageName, answer, 
         <th scope="row">
           {yesno
             ? <span id={labelId} className="mono explorer-edit-field">{row.field}</span>
-            : <label id={labelId} htmlFor={id} className="mono explorer-edit-field">{row.field}</label>}
+            : <label id={labelId} htmlFor={isChooser(row.input) ? undefined : id} className="mono explorer-edit-field">{row.field}</label>}
           {row.required ? required : null}
+          {row.input === 'choosers' ? caption(fill(WORDS.CH503, { concept: sourceName(row) })) : null}
         </th>
         <td>
           <FieldControl
@@ -427,11 +441,12 @@ export default function EditWordFields({ nodeKey, seen, name: pageName, answer, 
             labelId={labelId}
             group={yesno ? labelId : null}
             value={values[row.field]}
+            {...(row.input === 'choosers' ? { conceptName: sourceName(row), valueName: { ...namesOf(values[row.field]), ...valueNames[row.field], ...chosen[row.field] } } : {})}
             disabled={sending}
             onReadStatus={onReadStatus}
             inputRef={(n) => { refs.current[row.field] = n; }}
             lines={((targets && targets.fields[row.field]) || []).map(lineOf)}
-            onChange={(v) => setValue(row.field, v)}
+            onChange={(v, label) => setValue(row.field, v, row.input === 'choosers' ? label : undefined)}
           />
         </td>
       </tr>

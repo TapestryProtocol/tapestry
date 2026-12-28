@@ -19,6 +19,7 @@ const { nameOrder } = require('./_conceptParts');
 const { asCount } = require('./_walk');
 const { schemaNodesOf } = require('./_word');
 const { treeRowsOf, forestOf } = require('./_reduction');
+const { fileConceptsOf } = require('./_fileConcepts');
 const { judgeSchemas, storeReader } = require('./_conceptHealth');
 // The four rows' shapes, as graph check-concept declares them.
 const ROWS = require('./check-concept').result.schema.properties.propertyTree.properties.schemas.items.properties;
@@ -134,14 +135,15 @@ module.exports = {
     const nodesOf = new Map(keys.map((k) => [k, []]));
     for (const s of await schemaNodesOf(read, keys)) nodesOf.get(s.concept).push(s);
     const storedOf = storeReader();
-    const forest = forestOf(await treeRowsOf(read, keys), storedOf);
+    const files = await fileConceptsOf(read, keys);
+    const forest = forestOf([...await treeRowsOf(read, keys), ...files.rows], storedOf);
 
     return {
       pov: { name: pov.name, observer: pov.observer, cutoff: pov.cutoff, scored: pov.scored },
       total: asCount(n),
       concepts: page.items.map((r) => {
         const concept = { tapestryKey: r.tapestryKey, name: text(r.name), key: text(keyOf.get(r.tapestryKey)) };
-        const schemas = judgeSchemas({ concept, nodes: nodesOf.get(r.tapestryKey).sort(nameOrder), forest, storedOf });
+        const schemas = judgeSchemas({ concept, nodes: nodesOf.get(r.tapestryKey).sort(nameOrder), forest, storedOf, files });
         return {
           ...concept,
           firmware: isFirmware(r.uuid),
