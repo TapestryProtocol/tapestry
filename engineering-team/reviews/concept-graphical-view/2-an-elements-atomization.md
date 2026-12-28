@@ -122,3 +122,7 @@ Written by the session that built the change, not by the Reviewer.
 - **Finding 3:** ledger row `2026-12-28-values-overlap-in-a-tangled-tree`.
 - **Finding 4:** ledger row `2026-12-22-graphical-view-words-await-design`.
 - **Harness friction 1:** ledger row `2026-12-08-review-gate-on-live-instance`, which now points to `roles/reviewer.md` too.
+- **CI found one failure** that no local run did, the Reviewer's included. `test/operations/graph/one-judge-a-call.test.js` (OJ15) keeps the
+  name `sharedOf` for two files of the operations, and `src/lib/explorerWordAtoms.js` had a helper of that name. It is now `valuesOfSeveral`,
+  with nothing else changed. The local runs had picked suites that name a changed file or scan its folder themselves; this one scans
+  `src/` through `test/helpers/discoverSuites.js`.
