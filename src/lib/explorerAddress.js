@@ -148,16 +148,19 @@ function withGraph(url, graphKey) {
 
 const conceptsPath = (graphKey = null) => withGraph(CONCEPTS_PATH, graphKey);
 const nodesPath = (graphKey = null) => withGraph(NODES_PATH, graphKey);
-// The Picture tab's two pictures (ADR tapestry-explorer-concept-headers-only/0001 Decision 5): picture=headers opens
-// "Concept headers only"; an address with no picture, or another, opens "Concepts with their supersets".
-const PICTURE_CHOICES = ['supersets', 'headers'];
+// The Picture tab's three pictures: picture=headers opens "Concept headers only" (ADR
+// tapestry-explorer-concept-headers-only/0001 Decision 5) and picture=graphical "Graphical View" (ADR
+// graph-graphical-view/0001 Decision 1); an address with no picture, or another, opens "Concepts with their supersets".
+const PICTURE_CHOICES = ['supersets', 'headers', 'graphical'];
+const inAddress = (choice) => choice !== 'supersets' && PICTURE_CHOICES.includes(choice);
 function pictureChoiceOf(search) {
-  return new URLSearchParams(search || '').get('picture') === 'headers' ? 'headers' : 'supersets';
+  const choice = new URLSearchParams(search || '').get('picture');
+  return inAddress(choice) ? choice : 'supersets';
 }
 function picturePath(graphKey = null, choice = 'supersets') {
   const base = withGraph(PICTURE_PATH, graphKey);
-  if (choice !== 'headers') return base;
-  return `${base}${base.includes('?') ? '&' : '?'}picture=headers`;
+  if (!inAddress(choice)) return base;
+  return `${base}${base.includes('?') ? '&' : '?'}picture=${choice}`;
 }
 function healthAuditPath(graphKey = null, part = 'overview') {
   const sub = part !== 'overview' && HEALTH_AUDIT_PARTS.includes(part) ? `/${part}` : '';
@@ -175,7 +178,7 @@ function searchPath(q, page = 1, graphKey = null) {
 }
 
 // A key stands in the address as it is, but a weft node's #, which would begin a fragment.
-const inAddress = (key) => String(key).replace(/#/g, '%23');
+const keyInAddress = (key) => String(key).replace(/#/g, '%23');
 
 const SETS_VIEWS = ['tree', 'table'];
 function setsViewOf(search) {
@@ -204,7 +207,7 @@ function setsPath(key, { view = 'tree', select = [] } = {}, search = '') {
 }
 
 function conceptPath(key, tab) {
-  const base = `${CONCEPT_PATH}/${inAddress(key)}`;
+  const base = `${CONCEPT_PATH}/${keyInAddress(key)}`;
   return !tab || tab === 'overview' ? base : `${base}/${tab}`;
 }
 
@@ -214,12 +217,12 @@ function tabOf(segment) {
 }
 
 function nodePath(key, from, tab) {
-  const base = !tab || tab === 'overview' ? `${NODE_PATH}/${inAddress(key)}` : `${NODE_PATH}/${inAddress(key)}/${tab}`;
-  return typeof from === 'string' && from !== '' ? `${base}?from=${inAddress(from)}` : base;
+  const base = !tab || tab === 'overview' ? `${NODE_PATH}/${keyInAddress(key)}` : `${NODE_PATH}/${keyInAddress(key)}/${tab}`;
+  return typeof from === 'string' && from !== '' ? `${base}?from=${keyInAddress(from)}` : base;
 }
 
 function relationshipPath(type, from, to) {
-  return `${RELATIONSHIP_PATH}/${type}/${inAddress(from)}/${inAddress(to)}`;
+  return `${RELATIONSHIP_PATH}/${type}/${keyInAddress(from)}/${keyInAddress(to)}`;
 }
 
 const TABLE_STEPS = ['concepts', 'nodes', 'elements', 'sets', 'properties', 'core', 'relationships'];

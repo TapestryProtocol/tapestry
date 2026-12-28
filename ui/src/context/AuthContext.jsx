@@ -22,6 +22,11 @@ function makeLoginError(code, message) {
   return err;
 }
 
+// What the server says of a sign-in it refused, if anything. The refusal for want of HTTPS says it in `error`.
+function serverSays(data) {
+  return data.code === 'https-required' ? data.error : data.message;
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null); // { pubkey, classification, assistantPubkey, ownAssistantPubkey, customerStatus, signUpOpen, ownKeyUnreadable, profile }
   // AuthProvider sits inside ConfigProvider (main.jsx): refreshUser() also refreshes which key is the owner's own.
@@ -120,7 +125,7 @@ export function AuthProvider({ children }) {
     const verifyData = await verifyRes.json();
 
     if (!verifyData.authorized) {
-      throw makeLoginError('NOT_AUTHORIZED', verifyData.message || 'You’re not authorized to sign in here.');
+      throw makeLoginError('NOT_AUTHORIZED', serverSays(verifyData) || 'You’re not authorized to sign in here.');
     }
 
     // Step 3: Sign the challenge (the user may decline here too)
@@ -148,7 +153,7 @@ export function AuthProvider({ children }) {
     const loginData = await loginRes.json();
 
     if (!loginData.success) {
-      throw makeLoginError('NOT_AUTHORIZED', loginData.message || 'Sign-in was rejected. Please try again.');
+      throw makeLoginError('NOT_AUTHORIZED', serverSays(loginData) || 'Sign-in was rejected. Please try again.');
     }
 
     // Step 5: Refresh status

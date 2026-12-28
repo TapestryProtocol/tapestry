@@ -13,6 +13,7 @@ Set in `docker-compose.yml` under `environment`:
 | `NEO4J_BROWSER_URL` | No | `http://<DOMAIN_NAME>:7474` | Where the UI's Neo4j link points. Set it when the instance sits behind a proxy and publishes no Neo4j port. |
 | `BRAINSTORM_PUBLISH_LOCAL_ONLY` | No | unset (publish externally) | The **starting** publish setting: when exactly `true`, publishing starts on the local relay only. Once the owner uses the switch on Settings → Relays, the switch wins. See "Publish policy" below. |
 | `CHECK_WIRE` | No | `off` on firmware v1, `enforce` on v2 | What happens to a graph write that breaks a firmware rule somewhere new: `report` logs it after the write is kept, and never fails a write, `enforce` refuses it, `off` checks nothing. Also read from `brainstorm.conf`. See [the check wire](../src/operations/checkwire/README.md). |
+| `BRAINSTORM_READ_ACCESS` | No | unset (`private` for a new instance; one that already held data stays public until its owner chooses) | Who may read this instance: `private` or `public`. Only the exact word `public` opens it to every visitor. Once the owner has saved a choice, that choice wins. See "Read access" below. |
 
 ### Publish policy (external-publish guard)
 
@@ -47,7 +48,7 @@ then recreate the container (`docker compose up -d`).
 **Verify it's engaged** (don't assume) — query the policy endpoint:
 
 ```bash
-curl -s localhost:7778/api/publish-policy
+docker exec tapestry curl -s localhost:7778/api/publish-policy
 # local only -> {"success":true,"allowExternalPublish":false,"source":"owner"}
 # outside    -> {"success":true,"allowExternalPublish":true,"source":"default"}
 ```
@@ -64,6 +65,56 @@ Whether the graph operations keep firmware's own concepts, memberships, set link
 
 Only the owner (or a direct-local caller) can change it: `PUT /api/firmware-safety` with `{"on": true|false}`; the owner, admins and the instance itself can read it with `GET /api/firmware-safety`. The general `/api/settings` routes refuse `firmwareSafety`. It stays off until the owner turns it back on. While it is off, everyone who can write may change firmware's own items, except a few its code relies on by name, which need `acceptBreaking` (the operations catalog's Conventions say which).
 
+### Read access (private or public)
+
+Who may read this instance through its web app and its API (ADR security-auth-exposure/0012). There are two values:
+
+- `private`, the default, answers the owner, an admin and a direct-local caller. Anyone else is sent to the sign-in page, or gets a 401 from the API. An account that is neither the owner's nor an admin's gets the same answer.
+- `public` answers every visitor. What a visitor may do is still decided route by route.
+
+This setting governs the app's pages, files and API. The web server in the image also asks before the relay path and the database paths it serves. Not every deployment in this repo is covered on every path yet, so until it is, treat what is in an instance as readable by anyone who can reach it. On a private instance the optional search service can't read the relay until it has a way in of its own. [`deploy/RUNBOOK.md`](../deploy/RUNBOOK.md) says where a hosted brain stands.
+
+The first of these that is set decides:
+
+1. the owner's `private`, which is kept in `read-access.json` in the data folder as well as in `settings.json`
+2. the owner's saved choice (`readAccess.mode` in `settings.json`)
+3. a `read-access.json` that is there but can't be read or names no mode, which means `private`
+4. `BRAINSTORM_READ_ACCESS` in the environment
+5. the same name in `/etc/brainstorm.conf`
+6. what this instance recorded in `read-access.json` at its first start
+
+A brain its owner closed stays closed until the owner opens it. That holds when `settings.json` is lost or replaced, and when the environment says `public`.
+
+With none of these set it is `private`. A misspelled value means `private`, and so does a `settings.json` that can't be read. An empty value in the environment or the conf counts as not set. `src/lib/readAccess.js` finds the value again for each request.
+
+Inside a container `/etc/brainstorm.conf` is written anew at each start, so set the environment there. The conf file is for a server run outside a container. There the setting is a plain `NAME=value` line, with or without `export` before it. When several such lines name it, the last one counts. A value that isn't one plain word opens nothing. Anything else that bash can do in that file isn't followed.
+
+The record only moves from public to private. If the environment or the conf file says `private` when the app starts, a record that said public becomes private, and the instance stays private after that value is removed.
+
+A private instance still answers everyone on this short list:
+
+- the sign-in page, with its code, styles, fonts and icon
+- the sign-in and sign-out routes, and `GET /api/auth/status`
+- `GET /api/ready`, which health checks ask
+- `/robots.txt`, which tells every crawler to stay out
+
+Everything else is closed. That includes the Assistant's avatar under `/generated` and the names in `/.well-known/nostr.json`, so on a private instance the avatar doesn't load in other apps and those names don't resolve.
+
+**To set it when you start the container**, put `BRAINSTORM_READ_ACCESS=public` in `.env` and run `docker compose up -d`.
+
+**To change it from inside**, the owner opens **Settings → Accounts** and answers `Who can read this brain`. An admin sees it and can't change it. The same change over the API is `PUT /api/read-access` with `{"mode": "private"}` or `{"mode": "public"}`, from the owner or a direct-local caller. It takes effect on the next request, with no restart, and from then on the variable changes nothing on that instance. The status of the answer says whether the choice was saved, and `mode` says what is in force. While `settings.json` can't be read, `private` can still be saved and `public` is refused. The general `/api/settings` routes refuse `readAccess`.
+
+**To see what is in force**, look there, or ask the API. `GET /api/read-access` answers the owner, admins and direct-local callers. From inside the container:
+
+```bash
+docker exec tapestry curl -s localhost:7778/api/read-access
+# nothing set, new instance -> {"success":true,"mode":"private","source":"first-start","leftPublicByUpgrade":false,"leftPublicSince":null}
+```
+
+`source` says what decided it: `owner`, `environment`, `conf`, `first-start`, `default`, or `unreadable` (a `settings.json` that can't be read). `first-start` also stands for a damaged `read-access.json`. The owner's saved `public` still opens an instance with one.
+
+**Upgrading an instance that already holds data** leaves it public if nothing above is set, until its owner chooses. `leftPublicByUpgrade` is then `true`, and `leftPublicSince` gives the date. A new instance starts private.
+
 ### Where the server keeps its files
 
 The server reads each of these when it uses the path, so a server run from a checkout, outside the container, can keep its files in a folder of its own. The container needs none of them: unset, or set as `config/brainstorm.conf.template` sets them, each gives the path the server has always used. An empty value counts as unset.
@@ -79,12 +130,13 @@ The server reads each of these when it uses the path, so a server run from a che
 
 ### Where the server listens and whom it trusts
 
-The control panel reads these two from its environment when it starts. They are for a server run from a checkout. No container sets them, and neither belongs in `docker-compose.yml`: unset, the server listens and trusts as it always has.
+The control panel reads these three from its environment when it starts. Unset, the server listens, trusts and keeps its session as it always has. `CONTROL_PANEL_HOST` and `TAPESTRY_LOCAL_TRUST` are for a server run from a checkout: no container sets them, and neither belongs in `docker-compose.yml`. `TAPESTRY_SECURE_COOKIE` is for an instance behind a proxy that ends HTTPS.
 
 | Variable | Default | What it does |
 |----------|---------|--------------|
 | `CONTROL_PANEL_HOST` | unset (every interface) | The address the control panel listens on, passed to node as given. Unset or empty, it listens on every interface, which the container needs: nginx and the published port reach it there. A run from a checkout sets `127.0.0.1` (`localhost` may resolve to `::1` alone). |
 | `TAPESTRY_LOCAL_TRUST` | unset (on) | `on` or `off`; unset or empty means on. On, a request from loopback with no `X-Forwarded-For` or `X-Real-IP` is a local caller and may call every route, the owner's own included. `off` judges every request by its sign-in. It is for a run from a checkout, where every process on the machine and every page open in its browser reaches loopback. In a container, `off` stops the scheduled jobs and firmware on boot, which call the app over loopback with no sign-in, so no container sets it. With `off`, `POST /api/firmware/install` refuses the owner, the one signed-in caller it takes, with a 409 that names this setting, since the server would refuse every write the install makes to itself: put firmware in from a checkout with `lifecycle seed-firmware`. Any other value stops the server at start. |
+| `TAPESTRY_SECURE_COOKIE` | unset (off) | `on` or `off`; unset or empty means off. `on` marks the session cookie `Secure`, so a browser sends it over HTTPS only. Turning it on signs everyone out once. After you turn it off again, a browser may keep the old `Secure` cookie and refuse the cookie of a sign-in over plain HTTP at the same host name, so that sign-in doesn't hold until the old cookie is cleared or expires. It is for an instance that people reach over HTTPS through a proxy, and the proxy's `X-Forwarded-Proto: https` must reach the app: check one sign-in after you turn it on. Either step of a sign-in that did not arrive over HTTPS is answered 400 with the code `https-required`, and so is a local caller's. A local caller needs no session, so its reads and writes go on as before. A server that ends HTTPS itself (`USE_HTTPS=true`) marks its cookie `Secure` with or without this setting. Any other value stops the server at start. |
 
 ## Two-Layer Settings System
 

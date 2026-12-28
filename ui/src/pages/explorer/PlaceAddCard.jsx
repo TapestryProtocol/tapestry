@@ -26,7 +26,8 @@ import { useTrailLinks } from './useTrail';
  * The filled button sends add-to-concept through `send` (the card's useChange): node and concept, the set only when it
  * is not the superset, the fields only after a refusal for fields. Added or already an element, `onAdded` closes the
  * card. Any other answer stands in the panel at the top (explorerChange.addRefusal), with focus on its title, or on the
- * first input with a problem for fields; a 401 or a 403 goes to the gate.
+ * first input with a problem for fields; a 401 or a 403 goes to the gate. When the add may or may not be saved,
+ * `onUnknown` also reads the word again.
  */
 
 const CONCEPTS = '/api/tapestry/graph/list-concepts';
@@ -75,7 +76,7 @@ function ChosenConcept({ concept, name, current, set, onSet, disabled, onReadSta
   );
 }
 
-export default function PlaceAddCard({ nodeKey, name, node, lineKeys, current, send, sending, locked, onAdded, onCancel, onReadStatus }) {
+export default function PlaceAddCard({ nodeKey, name, node, lineKeys, current, send, sending, locked, onAdded, onUnknown, onCancel, onReadStatus }) {
   const read = useReadAll(CONCEPTS, CONCEPTS_QUERY, 'concepts', onReadStatus);
   const choices = addChoices(read.rows, lineKeys);
   const none = read.state === IN && choices.length === 0;
@@ -119,6 +120,7 @@ export default function PlaceAddCard({ nodeKey, name, node, lineKeys, current, s
     if (!a) return;
     if (a.kind === 'gate') { onReadStatus(a.status); return; }
     if (a.kind === 'done') { onAdded(a.data, concept); return; }
+    if (a.kind === 'unknown') onUnknown();
     if (a.kind === 'fields') setAsked(true);
     setAnswer(a);
     setSent((n) => n + 1);

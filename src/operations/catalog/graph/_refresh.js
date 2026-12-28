@@ -43,6 +43,8 @@ async function refreshed(data, key) {
 /**
  * Each listed node's stored Tapestry JSON brought in line with the graph by refreshFromGraph, one at a time, in order
  * (ADR firmware-from-file/0003 Decision 2) → { rebuilt: [{ key, name }], notRebuilt: [{ key, name, outcome, why }] }.
+ * They share one judge, so each concept's JSON Schema is read and compiled once for the list, not once for each node (ADR
+ * graph-operations-first-slice/0134 Decision 6).
  * refreshed goes in rebuilt; kept or failed in notRebuilt; none (no deriver takes the node, so it owes the cache no
  * JSON) in neither. It never throws: the write has committed, so a derive step that won't load, or a refresh that
  * throws after all, is the node's failed outcome, never an error answer for a write that landed.
@@ -51,15 +53,17 @@ async function refreshCopies(list) {
   const rebuilt = [];
   const notRebuilt = [];
   let refreshFromGraph;
+  let judge;
   try {
     ({ refreshFromGraph } = require('../../../lib/tapestry-derive'));
+    judge = require('./_schemas').judge(require('../../../lib/derivers/schema-verdicts').readOverRunCypher());
   } catch (e) {
     const why = String((e && e.message) || e);
     return { rebuilt, notRebuilt: list.map(({ key, name }) => ({ key, name, outcome: 'failed', why })) };
   }
   for (const { key, name } of list) {
     let r;
-    try { r = (await refreshFromGraph(key)) || {}; } catch (e) { r = { outcome: 'failed', why: String((e && e.message) || e) }; }
+    try { r = (await refreshFromGraph(key, { judge })) || {}; } catch (e) { r = { outcome: 'failed', why: String((e && e.message) || e) }; }
     if (r.outcome === 'refreshed') rebuilt.push({ key, name });
     else if (r.outcome !== 'none') notRebuilt.push({ key, name, outcome: r.outcome === 'kept' ? 'kept' : 'failed', why: r.why || (r.outcome === 'kept' ? null : 'the derive step answered no outcome') });
   }

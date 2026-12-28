@@ -112,6 +112,9 @@
  * aliases and describe-atoms, the read a word's tab "Graphical View" sends, to S4's addresses. EXPECTED NOW (story 3,
  * pre-implementation): S2 fails on the missing alias '@tapestry/explorerWordAtoms' and its CommonJS include, and S4's
  * address test fails and names /api/tapestry/graph/describe-atoms, which no Explorer file names yet; the rest pass.
+ * Story graph-graphical-view #1 (ADR graph-graphical-view/0001, Implementation notes) adds explorerIntegrationGraph to S2's
+ * aliases. EXPECTED NOW (pre-implementation): S2 fails on the missing alias '@tapestry/explorerIntegrationGraph' and its
+ * CommonJS include; the rest pass.
  * Story firmware-safety-switch #4 (ADR firmware-safety-switch/0004 §§ 3a and 4a, and Implementation notes, "A word's
  * page"; its plan, engineering-team/stories/firmware-safety-switch/4-load-bearing-confirm-and-restore.test-plan.md,
  * "Existing suites") re-aims S4's address test: ADDRESSES gains GET /api/tapestry/lifecycle/firmware-edits, the read a
@@ -154,7 +157,8 @@ const PURE_MODULES = ['explorerGate', 'explorerConcepts', 'explorerWords'];
 // and tapestry-explorer-nodes #4 explorerAdvanced (ADR tapestry-explorer-nodes/0004 Decision 7),
 // and tapestry-explorer-validation #1 explorerNodeMarks (ADR tapestry-explorer-validation/0001 Amendment 1, point 1).
 // and tapestry-explorer-concept-headers-only #1 explorerHeadersPicture (ADR tapestry-explorer-concept-headers-only/0001 Decision 4).
-const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable', 'explorerAddress', 'explorerConcept', 'explorerNodes', 'explorerTrail', 'explorerPicture', 'explorerWordRelationships', 'explorerRelationship', 'explorerLinks', 'explorerNonWord', 'explorerPart', 'explorerPanels', 'explorerAdvanced', 'explorerSearch', 'explorerGraphPicker', 'explorerTapestry', 'explorerFailure', 'explorerFloating', 'explorerHeadersPicture', 'explorerNodeMarks', 'explorerWordAtoms'];
+// and graph-graphical-view #1 explorerIntegrationGraph (ADR graph-graphical-view/0001, Implementation notes).
+const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable', 'explorerAddress', 'explorerConcept', 'explorerNodes', 'explorerTrail', 'explorerPicture', 'explorerWordRelationships', 'explorerRelationship', 'explorerLinks', 'explorerNonWord', 'explorerPart', 'explorerPanels', 'explorerAdvanced', 'explorerSearch', 'explorerGraphPicker', 'explorerTapestry', 'explorerFailure', 'explorerFloating', 'explorerHeadersPicture', 'explorerIntegrationGraph', 'explorerNodeMarks', 'explorerWordAtoms'];
 const EXPLORER_PATH_VALUE = '/explorer/concepts';
 // Story tapestry-explorer-read #3 reads four more (ADR tapestry-explorer-read/0003 Decisions 6 and 7). Story #4 reads
 // three more, one for each new table (ADR tapestry-explorer-read/0004 Decision 5).
@@ -272,6 +276,9 @@ const ADDRESSES = [
   // Story graph-health-overview #2 (ADR graph-health-overview/0002 Decision 5): the sub-tab "Node Status". useNodeStatus.js
   // reads list-node-status on opening, then check-validation, 100 words at a time.
   '/api/tapestry/graph/list-node-status', '/api/tapestry/graph/check-validation',
+  // Story graph-node-reduction #1 (ADR graph-node-reduction/0001 Decision 4): the sub-tab "Node Reduction".
+  // useNodeReduction.js reads list-node-status on opening, then check-reduction-states, 100 words at a time.
+  '/api/tapestry/graph/check-reduction-states',
   // Story firmware-safety-switch #4 (ADR firmware-safety-switch/0004 §§ 3a and 4a): a word's page reads
   // lifecycle firmware-edits for the owner (GET, ?node=<key>), and "Restore firmware's version" sends seed-firmware
   // through useChange.js (WRITER), which alone POSTs.

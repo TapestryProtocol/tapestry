@@ -12,7 +12,7 @@
  *     runs the route), imported with an id, as the route's import leaves them:
  *       beagle/beagles (this instance's own; not dog, which is a firmware concept), with an element, rover, and its
  *       superset's description edited by hand;
- *       cat/cats, own, whose slug set-slug changed to feline (its key is still cat);
+ *       cat/cats, own, whose slug was changed to feline (its key is still cat);
  *       bird/birds, own, made as avian/avians and renamed since (its slug and key are avian);
  *       mouse/mice, own; tapestry owner goal/tapestry owner goals, own and name-keyed;
  *       nostr relay/nostr relays, another author's (OTHER); recipe/recipes, the owner's own key's.

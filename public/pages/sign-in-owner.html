@@ -73,7 +73,7 @@
                     console.log('Auth verify response:', JSON.stringify(data, null, 2));
                     
                     if (data.authorized) {
-                        signInStatus.textContent = `Authentication successful! Your public key (${pubkey.substring(0, 8)}...) matches the owner's key. Creating signed event...`;
+                        signInStatus.textContent = `Please approve the sign-in in your Nostr extension (public key ${pubkey.substring(0, 8)}...).`;
                         
                         // If authorized, create a signed event for authentication
                         const event = {
@@ -110,38 +110,14 @@
                                 window.location.href = '/service-management-dashboard.html';
                             }, 1500);
                         } else {
-                            signInStatus.textContent = 'Authentication failed: ' + authData.message;
+                            signInStatus.textContent = 'Authentication failed: ' + (authData.code === 'https-required' ? authData.error : authData.message);
                             signInStatus.className = 'status error';
                             signInBtn.disabled = false;
                         }
                     } else {
-                        signInStatus.textContent = 'Unauthorized: ' + data.message;
+                        signInStatus.textContent = 'Unauthorized: ' + (data.code === 'https-required' ? data.error : data.message);
                         signInStatus.className = 'status error';
                         signInBtn.disabled = false;
-                        
-                        // Debug: Log the details object specifically
-                        console.log('Auth details:', data.details);
-                        
-                        // Display the user's pubkey and expected pubkey for debugging
-                        const pubkeyInfo = document.createElement('div');
-                        pubkeyInfo.className = 'pubkey-info';
-                        
-                        let infoHtml = `<strong>Your public key:</strong> <code>${pubkey}</code>`;
-                        
-                        // Add expected key details if available
-                        if (data.details) {
-                            if (data.details.expectedKey) {
-                                infoHtml += `<br><strong>Expected owner key:</strong> <code>${data.details.expectedKey}</code>`;
-                            }
-                            if (data.details.keyComparison) {
-                                infoHtml += `<br><strong>Comparison:</strong> ${data.details.keyComparison}`;
-                            }
-                        } else {
-                            infoHtml += `<br>This key does not match the authorized owner key in the server configuration.`;
-                        }
-                        
-                        pubkeyInfo.innerHTML = infoHtml;
-                        signInStatus.appendChild(pubkeyInfo);
                     }
                 } catch (error) {
                     console.error('Error during authentication:', error);

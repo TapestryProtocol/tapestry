@@ -180,7 +180,7 @@ If an enabled write is absent from the instance's operations list, it is omitted
   (including codeless `404`/`500` and `401`/`403` with an undeclared `code`) returns `failed` with one plain unexpected-answer sentence while logging
   detail to stderr. A read returns `call-failed` with a fixed plain sentence when no answer arrives or the answer can't be read, while logging detail
   to stderr. An answer whose body isn't a JSON object can't be read, whatever its status, `401` and `403` included.
-  For writes over either stdio or HTTP, an unanswered write or undeclared response (including codeless `401`/`403`) returns `outcome-unknown` rather than claiming the write failed, while a write that never left returns `not-sent`.
+  For writes over either stdio or HTTP, an unanswered write or undeclared response (including codeless `401`/`403`) returns `outcome-unknown` rather than claiming the write failed, while a write that never left returns `not-sent`. When the brain itself answers `outcome-unknown` (HTTP 500), its own sentence is passed on.
   Two undeclared answers to a write are refusals and not `outcome-unknown`: a redirect returns `http-redirect` and a `413` returns `http-413`. Both are turned away before the write is processed, so nothing changed.
 - **Defaults:** Derived generically from each read operation's declared inputs in `clients/mcp/src/mapping.js` (unless
   disabled with `TAPESTRY_MCP_DEFAULTS=off`): when a read offers `view` with `lean`, `tapestry-mcp` asks for `view: "lean"`

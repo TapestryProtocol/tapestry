@@ -5,12 +5,17 @@ import ConceptGraphCanvas from './ConceptGraphCanvas';
 import { usePanels } from './PanelsContext';
 
 /**
- * What the two tabs "Graphical View" share, a concept's (ADR concept-graphical-view/0001) and a word's (ADR
- * node-reduction-verdict/0003): the zoom and "Put back" controls, the drawing, and what a press selects. A reader's drags
- * live here, by tapestryKey, until "Put back" or the next visit. Nothing is written.
+ * What the three views "Graphical View" share, a concept's (ADR concept-graphical-view/0001), a word's (ADR
+ * node-reduction-verdict/0003) and a graph's (ADR graph-graphical-view/0001): the zoom and "Put back" controls, the
+ * drawing, and what a press selects. A reader's drags live here, by tapestryKey, until "Put back" or the next visit. The
+ * drawing writes nothing.
  *
  *   previewOf(node), previewOfLine(edge)   what the preview panel opens for each
  *   status, note                           what stands beside the controls, and between them and the drawing
+ *   linePoints                             how a line runs, where the layout is not a concept's
+ *
+ * An edge may have `folded`, the keys of the nodes whose count stands for it. It is drawn only while one of them, or the
+ * line itself, is selected.
  *
  * WholeKey is the key under the drawing: a sample of each shape and each relationship drawn, `roleOf(kind)` its name.
  */
@@ -18,6 +23,7 @@ import { usePanels } from './PanelsContext';
 const ZOOM_STEP = 1.25;
 const NONE = new Set();
 const HOME = new Map();
+const isFolded = (e) => Boolean(e.folded && e.folded.length);
 
 export function WholeKey({ graph, roleOf }) {
   const types = [...new Set(graph.edges.map((e) => e.type))];
@@ -46,7 +52,7 @@ export function WholeKey({ graph, roleOf }) {
   );
 }
 
-export default function WholePicture({ title, graph, layout, words, previewOf, previewOfLine, status = null, note = null }) {
+export default function WholePicture({ title, graph, layout, words, previewOf, previewOfLine, linePoints = undefined, status = null, note = null }) {
   const { preview, openPreview, closePreview } = usePanels();
 
   const [moved, setMoved] = useState(HOME);
@@ -72,10 +78,14 @@ export default function WholePicture({ title, graph, layout, words, previewOf, p
   const onSelectLine = useCallback((id) => {
     select({ id, line: id }, previewOfLine(graph.edges.find((x) => x.id === id)));
   }, [graph, previewOfLine, select]);
+  const drawn = useMemo(() => {
+    if (!graph.edges.some(isFolded)) return graph;
+    return { ...graph, edges: graph.edges.filter((e) => !isFolded(e) || (selected && (e.id === selected.line || e.folded.includes(selected.node)))) };
+  }, [graph, selected]);
   const lit = useMemo(() => {
     if (!selected) return NONE;
-    return new Set(graph.edges.filter((e) => (selected.line ? e.id === selected.line : e.from === selected.node || e.to === selected.node)).map((e) => e.id));
-  }, [graph, selected]);
+    return new Set(drawn.edges.filter((e) => (selected.line ? e.id === selected.line : e.from === selected.node || e.to === selected.node)).map((e) => e.id));
+  }, [drawn, selected]);
 
   const controls = useRef(null);
   const onControls = useCallback((c) => { controls.current = c; }, []);
@@ -95,9 +105,10 @@ export default function WholePicture({ title, graph, layout, words, previewOf, p
       {note}
       <ConceptGraphCanvas
         regionLabel={title}
-        graph={graph}
+        graph={drawn}
         layout={layout}
         places={places}
+        linePoints={linePoints}
         words={words}
         selected={selected ? selected.node || null : null}
         lit={lit}

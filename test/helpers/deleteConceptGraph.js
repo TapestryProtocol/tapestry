@@ -345,10 +345,10 @@ async function build() {
   // seed linked it by hand before; its superset and properties set also labelled Set
   for (const key of [sup('garden'), made.garden.nodes.properties]) { const x = n(key); if (!x.labels.includes('Set')) x.labels.push('Set'); }
   const gardenSup = n(sup('garden'));
-  const aSet = (id, { uuid, name, author = TA, labels = ['NostrEvent', 'ListItem', 'Set'], lettered = true, hollow = false }) => {
-    const x = b.add([...labels, 'TapestryNode'], { uuid, kind: 39999, pubkey: author, name, ...(hollow ? {} : { created_at: 1763000000 }), ...(lettered ? { id: crypto.createHash('sha256').update(uuid || name).digest('hex') } : {}), tapestryKey: b.key() });
+  const aSet = (id, { uuid, name = null, author = TA, labels = ['NostrEvent', 'ListItem', 'Set'], lettered = true, hollow = false, tagged = true }) => {
+    const x = b.add([...labels, 'TapestryNode'], { uuid, kind: 39999, pubkey: author, ...(name !== null ? { name } : {}), ...(hollow ? {} : { created_at: 1763000000 }), ...(lettered ? { id: crypto.createHash('sha256').update(uuid || name || id).digest('hex') } : {}), tapestryKey: b.key() });
     if (!uuid) delete x.props.uuid;
-    else [['d', uuid.split(':').slice(2).join(':')], ['name', name], ['z', `39998:${TA}:set`], ['s', gardenSup.props.uuid]].forEach((t, i) => b.tag(x, t, i));
+    else if (tagged) [['d', uuid.split(':').slice(2).join(':')], ...(name !== null ? [['name', name]] : []), ['z', `39998:${TA}:set`], ['s', gardenSup.props.uuid]].forEach((t, i) => b.tag(x, t, i));
     set[id] = x.props.tapestryKey;
     b.link(gardenSup, 'IS_A_SUPERSET_OF', x);
     b.link(n(k.supersets.set), 'HAS_ELEMENT', x);
@@ -357,7 +357,7 @@ async function build() {
   aSet('old', { uuid: `39999:${TA}:old-bed`, name: 'old bed' }).props.tapestryJsonUpdatedAt = 1763000003;
   aSet('owners', { uuid: `39999:${OWNER}:owners-bed`, name: 'owners bed', author: OWNER });
   aSet('peers', { uuid: `39999:${OTHER}:peers-bed`, name: 'peers bed', author: OTHER });
-  aSet('hollow', { uuid: `39999:${TA}:hollow-bed`, name: 'hollow bed', hollow: true });
+  aSet('hollow', { uuid: `39999:${TA}:hollow-bed`, name: null, hollow: true, tagged: false });
   aSet('person', { uuid: `39999:${TA}:person-bed`, name: 'person bed', author: '9c'.repeat(32), labels: ['NostrUser', 'Set'], lettered: false });
   aSet('card', { uuid: null, name: 'card set', labels: ['Set'], lettered: false });
   b.link(n(sup('interest')), 'HAS_ELEMENT', n(set.rose));

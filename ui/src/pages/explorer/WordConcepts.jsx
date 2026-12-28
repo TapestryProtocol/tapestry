@@ -341,6 +341,8 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
       return;
     }
     if (!mounted.current) return;
+    // The move may be saved: the card reads the word again under the panel.
+    if (o.kind === 'unknown') { read.refresh(); moves.refresh(); if (refreshPage) refreshPage(); }
     if (o.kind === 'refused' && MOVE_FIXED.includes(o.code)) setGone((g) => [...g, { pair: ctx.pair, code: o.code }]);
     const panelShown = await failureOf(o, [{ tapestryKey: ctx.concept, name: ctx.conceptName }]);
     if (!mounted.current) return;
@@ -353,7 +355,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
       lock: a.lock || null,
     });
     setFocusTo('panel');
-  }, [onReadStatus, word, link, toast, read, moves, author, refreshEdits]);
+  }, [onReadStatus, word, link, toast, read, moves, author, refreshEdits, refreshPage]);
 
   // A press is held from the send until its answer is settled, the lookup a held refusal may need included: while
   // `out` is held every control and the card's buttons are aria-disabled, and a press does nothing.
@@ -548,6 +550,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
           sending={add.sending}
           locked={remove.sending || moveOff}
           onAdded={onAdded}
+          onUnknown={readAgain}
           onCancel={() => toggle(openBy)}
           onReadStatus={onReadStatus}
         />

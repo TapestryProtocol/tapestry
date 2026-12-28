@@ -86,6 +86,23 @@
     return element('div', { className: 'detail' }, list, element('pre', { textContent: d.logTail || 'No log yet.' }));
   }
 
+  function readAccessNotice(b) {
+    if (b.readAccess === 'public') {
+      const base = 'Open to anyone with the address.';
+      const dated = b.leftPublicByUpgrade ? ` The update of ${b.leftPublicByUpgrade} left it that way.` : '';
+      return `${base}${dated} If its owner has since closed it in the brain's own settings, that setting wins.`;
+    }
+    if (b.closedByUpgrade) {
+      if (b.closedByUpgradeDone) {
+        return `The update of ${b.closedByUpgrade} set it to private. Its owner can change that in the brain's own settings.`;
+      }
+      if (b.status === 'failed') return 'This brain will be set to private when it is started again with Retry.';
+      if (b.status === 'stopped') return 'This brain will be set to private when it is restored.';
+      return 'This brain will be set to private at its next update.';
+    }
+    return null;
+  }
+
   function brainRow(b) {
     const mine = b.ownerPubkey === me;
     const name = b.status === 'running'
@@ -95,6 +112,8 @@
       name,
       element('span', { className: 'muted', textContent: mine ? 'yours' : b.ownerLabel }),
       element('span', { className: 'status', textContent: statusWords(b) })));
+    const notice = readAccessNotice(b);
+    if (notice) row.append(element('p', { className: 'notice', textContent: notice }));
 
     if (!mine) return row;
 

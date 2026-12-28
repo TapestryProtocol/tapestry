@@ -201,7 +201,8 @@ module.exports = {
     const [found] = await read(U0, { key });
     if (!found || !isObject(found.n)) return repeatOf(read, key);
     const n = found.n;
-    const facts = N.factsOf(key, n);
+    const tagCount = require('../export/_scope').isBarePlaceholder(n) ? await N.tagCountOf(read, key) : undefined;
+    const facts = N.factsOf(key, n, tagCount);
     FS.refuseInstalledRecord(facts.uuid, { onCode: FIRMWARE_NODE.code, input: 'node' });
     N.refuseUnlessOwn(facts, { input: 'node' });
 
@@ -303,7 +304,7 @@ async function repeatOf(read, key) {
   const { entry, change } = found;
   const was = isObject(change.was) ? change.was : {};
   const props = isObject(was.properties) ? was.properties : {};
-  const facts = N.factsOf(key, { ...props, _labels: Array.isArray(was.labels) ? was.labels : [] });
+  const facts = N.factsOf(key, { ...props, _labels: Array.isArray(was.labels) ? was.labels : [] }, Array.isArray(was.tags) ? was.tags.length : 0);
   const deletion = { id: entry.id, at: entry.at, by: entry.by, operation: entry.operation };
   return {
     data: {

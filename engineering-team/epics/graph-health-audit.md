@@ -1,7 +1,7 @@
 # Epic: graph-health-audit
 
 **Created:** 2026-12-23
-**Status:** Done *(story 1 Done and the book closed on 2026-12-24, before the merge; the folders move under `done/` after it. The other sub-tabs are ledger row `2026-12-22-health-audit-tab-holds-placeholder`)*
+**Status:** Done *(story 1 Done and the book closed on 2026-12-24, before the merge; the folders moved under `done/` on 2026-12-25. The other sub-tabs are ledger row `2026-12-22-health-audit-tab-holds-placeholder`)*
 **Book:** `engineering-team/audits/graph-health-audit/book.md` (acceptance frame)
 **Source:** the owner's conversation of 2026-12-23 and the mockup settled there (story 1's Background); ledger row `2026-12-22-health-audit-tab-holds-placeholder`.
 **Guides:** the Explorer's design guide, words file and style guide.

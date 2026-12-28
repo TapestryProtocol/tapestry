@@ -166,9 +166,14 @@ case "$NPUB" in npub1*) ok "the owner has an npub" ;; *) bad "owner npub: $NPUB"
 step "through Caddy, with a certificate only for a brain that exists"
 [ "$(curl_edge "$SLUG.$DOMAIN" /api/ready -o /dev/null -w '%{http_code}')" = 200 ] && ok "$SLUG.$DOMAIN answers" || bad "$SLUG.$DOMAIN"
 curl_edge "nothing.$DOMAIN" / -o /dev/null && bad "nothing.$DOMAIN got a certificate" || ok "nothing.$DOMAIN got no certificate"
-[ "$(ws_status "$SLUG.$DOMAIN" /)" = 101 ] && ok "a websocket at the root reaches Bolt" || bad "no Bolt through Caddy"
-[ "$(curl_edge "$SLUG.$DOMAIN" / -o /dev/null -w '%{http_code}')" = 200 ] && ok "the home page still answers" || bad "the home page went away"
-[ "$(ws_status "$SLUG.$DOMAIN" /relay)" = 101 ] && ok "the relay still answers" || bad "the relay went away"
+# A new brain is private, and nothing here is signed in to it: a brain's session starts in a browser, with its owner's
+# extension, and this script has no way to hold one. So these are the answers a caller with no session gets, and the
+# signed-in owner's 101 at / and /relay is not checked here. test/read-access-doors.test.js checks it against stand-ins.
+[ "$(ws_status "$SLUG.$DOMAIN" /)" = 401 ] && ok "a websocket at the root with no session is refused" || bad "a websocket at the root with no session was not refused with 401"
+[ "$(ws_status "$SLUG.$DOMAIN" /relay)" = 401 ] && ok "the relay with no session is refused" || bad "the relay with no session was not refused with 401"
+[ "$(curl_edge "$SLUG.$DOMAIN" / -o /dev/null -w '%{http_code}')" = 401 ] && ok "the home page with no session is refused" || bad "the home page with no session was not refused with 401"
+[ "$(curl_edge "$SLUG.$DOMAIN" / -H 'Accept: text/html' -o /dev/null -w '%{http_code} %{redirect_url}')" = "302 https://$SLUG.$DOMAIN:$PORT/sign-in?next=%2F" ] \
+  && ok "a browser asking for the home page is sent to sign in" || bad "a browser asking for the home page was not sent to sign in"
 docker exec "$C" curl -s http://127.0.0.1:7778/api/firmware/install-status | grep -q '"installed":true' && ok "firmware installed" || bad "firmware"
 docker exec "$C" test -s /var/lib/brainstorm/firmware-on-boot.installed && ok "the install finished, not just its headers" || bad "no firmware marker"
 

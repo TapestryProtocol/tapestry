@@ -9,6 +9,7 @@
 **Book:** `engineering-team/audits/node-reduction-verdict/book.md` (acceptance frame, last bullet, added with this story)
 **Loom:** none. The owner decides whether to file one.
 **Builds on:** `node-reduction-verdict` #2, which creates a word's Atoms, and `concept-graphical-view` #1, whose arrangement and node styles this picture keeps.
+**Reversed in part by:** `node-reduction-verdict` #5 (2026-12-25), which puts "Create its Atoms…" on this tab. It takes back the first line of "Out of scope" and the last sentence of AC8. The text below stays as approved.
 **Mockup:** [Node reduction atom tree](https://claude.ai/artifact/L8JbLKtUbtpdtAEwChgt9w) (private to the owner)
 
 A string marked *(new words)* binds: the owner approves it with the story.

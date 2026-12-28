@@ -6,7 +6,10 @@
  *   Plan:  engineering-team/stories/firmware-from-file/2-import-a-tapestry-file.test-plan.md
  *   Re-aimed by story engineering-team/stories/firmware-from-file/3-import-a-newer-version.md (AC1, AC5): an own node
  *   already here is no longer refused already-here but changed to the file's version (FO1–FO4).
- *   file-update.test.js holds that story's own suite.
+ *   FO3 was later re-aimed by ADR 0002 Amendment 2 (story #5): a standalone own node belonging to no tapestry (neither
+ *   a bare placeholder nor seeded firmware) is protected and refused held-by-another-tapestry when the import would
+ *   change it, while FO4's bare placeholder is still filled in.
+ *   file-update.test.js holds story #3's own suite.
  *
  * Stack-free, as file-round-trip.test.js: world A's file of the extended "Widgets and Gadgets" dummy
  * (test/helpers/fileImportFixtures.js; generic made-up data, never the real firmware), imported into instance B
@@ -18,8 +21,9 @@
  *        nothing to change, and the graph is as the first import left it
  *   FO2  [story #3 AC5] the file back into world A, which made it, isn't refused: nothing changes, and A's graph is as
  *        it was
- *   FO3  [story #3 AC1] B holding one own node at one of the file's addresses (its own widget header) isn't refused:
- *        that node keeps its key and takes the file's labels and tags, and is named as changed, alone
+ *   FO3  [story #5, ADR 0002 Amendment 2] B holding one standalone own node at one of the file's addresses (its own
+ *        hand-made widget header, belonging to no tapestry, neither a placeholder nor seeded firmware) is refused 409
+ *        held-by-another-tapestry when the file would change it, naming it and writing nothing
  *   FO4  [story #3 AC1, Decision 5] a bare placeholder at one of the file's addresses is changed the same way: it keeps
  *        its key, and takes the file's labels and tags
  *   FO5  [AC5, AC7, Decision 5] another author's node already here (alice's cat header, B holding her cat concept) is
@@ -154,17 +158,15 @@ test('FO2 [story #3 AC5]: the file back into the instance that made it isn\'t re
   assert(F.sameGraph(aState, afterA), `world A's graph is unchanged; differs: ${show(F.graphDiff(aState, afterA))}`);
 });
 
-test('FO3 [story #3 AC1]: one own node already at one of the file\'s addresses is changed to the file\'s version, keeping its key', async () => {
-  const { one, afterOne, widgetKey, doc } = await main();
-  const d = answered(one, 'one');
+test('FO3 [story #5, ADR 0002 Amendment 2]: a standalone own concept header belonging to no tapestry is refused held-by-another-tapestry when the file would change it', async () => {
+  const { one, oneState, afterOne, widgetKey } = await main();
+  const body = refused(one, 'one', 409, 'held-by-another-tapestry');
   const widget = `39998:${B}:widget`;
-  assert(show((d.changed || []).map((x) => [x.address, x.key])) === show([[widget, widgetKey]]), `it names B's widget header, with its key, as the one node it changes; got ${show(d.changed)}`);
-  const n = I.nodeAt(afterOne, widget);
-  assert(n && n.props.tapestryKey === widgetKey && F.nodesAt(afterOne, widget).filter((x) => !x.labels.includes('NostrEventTag')).length === 1, 'the widget header is here once, with its key');
-  const rec = doc.nodes.find((x) => x.address === `39998:${P}:widget`);
-  assert(show(n.labels.filter((l) => D.KEPT_LABELS.includes(l)).sort()) === show([...rec.labels].sort()), `it has the file's labels; got ${show(n.labels)}`);
-  assert(I.tagsAt(afterOne, widget).length === rec.tags.length, `it has the file's ${rec.tags.length} tags; got ${show(I.tagsAt(afterOne, widget))}`);
-  assert(F.nodesAt(afterOne, `39998:${B}:gadget`).length >= 1, 'the rest of the file is made');
+  const hit = (body.clashes || []).find((c) => c.address === widget);
+  assert(hit && hit.key === widgetKey && hit.existingTapestry === null && hit.reason === 'address', `clash names B's standalone widget header with existingTapestry null; got ${show(body.clashes)}`);
+  assert(String(body.error).includes('belongs to no tapestry'), `error explains the node belongs to no tapestry; got ${show(body.error)}`);
+  assert(F.sameGraph(oneState, afterOne), `graph unchanged after refusal; differs: ${show(F.graphDiff(oneState, afterOne))}`);
+  assert(!F.nodesAt(afterOne, `39998:${B}:gadget`).length, 'nothing of the file was written');
 });
 
 test('FO4 [story #3 AC1, Decision 5]: a bare placeholder at one of the file\'s addresses is changed the same way, keeping its key', async () => {

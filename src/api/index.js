@@ -12,6 +12,7 @@ const { handleUpdateRouterConfig, handleToggleStream, handleGetPresets, handleLi
 const { handleWipeStrfry } = require('./strfry/wipe');
 const { getNeo4jStatus } = require('./neo4j/neo4jStatus');
 const { queryPost } = require('./neo4j/queryPost');
+const { handleWipeNeo4j } = require('./neo4j/wipe');
 const { getListStatus } = require('./lists/listStatus');
 const { getRankingStatus } = require('./ranking/rankingStatus');
 const { getNetworkStatus } = require('./network/networkStatus');
@@ -259,6 +260,7 @@ async function register(app) {
     // Neo4j credential into the error-response body and process args, and was
     // shell-injectable. Use this POST endpoint (its full replacement).
     app.post('/api/neo4j/query', queryPost);
+    app.post('/api/neo4j/wipe', handleWipeNeo4j);
     
     // Strfry plugin endpoints - with clearer separation of concerns
     app.get('/api/strfry/scan', strfry.handleStrfryScan);  // Scan events from strfry (public)
@@ -667,6 +669,12 @@ async function register(app) {
     app.get('/api/publish-policy', publishPolicyApi.handleGetPublishPolicy);
     // The owner's switch (publish-switch ADR 0001 § 2): owner-only in the route table.
     app.put('/api/publish-policy', publishPolicyApi.handlePutPublishPolicy);
+
+    // ── Who may read this brain (security-auth-exposure ADR 0012): owner-only in the route table, except the check ──
+    const readAccessApi = require('./read-access');
+    app.get('/api/read-access', readAccessApi.handleGetReadAccess);
+    app.put('/api/read-access', readAccessApi.handlePutReadAccess);
+    app.get('/api/read-access/check', readAccessApi.handleCheckReadAccess);
 
     // ── The owner's firmware safety switch (firmware-safety-switch ADR 0002 § 1) ──
     // GET is an owner read, PUT owner-only, in the route table.

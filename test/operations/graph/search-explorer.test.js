@@ -223,7 +223,7 @@ test('SX1–SX9: prefix/word matching, D53 exclusions, dedup, Name > Description
   assert(res.req('admin').status === 200, 'SX10: admin allowed 200');
 });
 
-test('SX11: SEARCH_NOT_READY (409) when index missing or populating, and PLACEHOLDER excluded', () => {
+test('SX11: SEARCH_NOT_READY (409) when index missing or populating, and search-explorer agrees with list-nodes on filled undated nodes vs bare placeholders', () => {
   needDecl();
   const pop = buildSeed({ index: 'populating' });
   const mis = buildSeed({ index: 'missing' });
@@ -232,6 +232,47 @@ test('SX11: SEARCH_NOT_READY (409) when index missing or populating, and PLACEHO
   assert(rPop.req('pop').status === 409 && rPop.req('pop').body.code === 'search-not-ready', 'SX11: populating -> 409 search-not-ready');
   assert(rMis.req('mis').status === 409 && rMis.req('mis').body.code === 'search-not-ready', 'SX11: missing -> 409 search-not-ready');
   assert(typeof PLACEHOLDER === 'string' && PLACEHOLDER.length > 0, 'PLACEHOLDER guard loaded from r1.js');
+
+  // Agreement with Nodes table (list-nodes): a filled undated NostrEvent (with name, no created_at) shows as a word in
+  // both list-nodes and search-explorer, while a bare placeholder (no name/text/tags/created_at) is placeholder in
+  // list-nodes and excluded from search-explorer.
+  const seed = buildSeed();
+  const st = JSON.parse(fs.readFileSync(seed.file, 'utf8'));
+  const physSup = st.nodes.find((n) => n.props.tapestryKey === seed.keys.physS);
+  const filledKey = crypto.randomUUID();
+  const filledNode = {
+    eid: st.nextEid++,
+    labels: ['NostrEvent', 'ListItem', 'TapestryNode'],
+    props: { tapestryKey: filledKey, name: 'Undated Physics Boson', uuid: `39999:${TA}:undated-boson`, kind: 39999, pubkey: TA },
+  };
+  st.nodes.push(filledNode);
+  st.rels.push({ eid: st.nextEid++, type: 'HAS_ELEMENT', from: physSup.eid, to: filledNode.eid, props: {} });
+  const bareKey = crypto.randomUUID();
+  const bareNode = {
+    eid: st.nextEid++,
+    labels: ['NostrEvent', 'TapestryNode'],
+    props: { tapestryKey: bareKey, uuid: `39999:${TA}:bare-boson-placeholder`, kind: 39999, pubkey: TA },
+  };
+  st.nodes.push(bareNode);
+  st.rels.push({ eid: st.nextEid++, type: 'HAS_ELEMENT', from: physSup.eid, to: bareNode.eid, props: {} });
+  const agreeFile = path.join(tmp('se-agree-'), 'graph.json');
+  fs.writeFileSync(agreeFile, JSON.stringify(st));
+  const rAgree = S.answered(S.runHarness({
+    scenarios: [{
+      graphFake: { stateFile: agreeFile, engine: 'cypher' },
+      requests: [
+        get('search', 'owner', { q: 'boson', pov: 'everyone' }),
+        { id: 'nodes', method: 'GET', url: '/api/tapestry/graph/list-nodes?limit=200&pov=everyone', caller: 'owner' },
+      ],
+    }],
+  }, { dir: tmp('se-agree-run-') }));
+  assert(rAgree.req('search').status === 200 && rAgree.req('nodes').status === 200, `SX11: both reads answer 200; got ${rAgree.req('search').status} / ${rAgree.req('nodes').status}`);
+  const searchKeys = rAgree.req('search').body.data.results.map((r) => r.tapestryKey);
+  const byKey = new Map(rAgree.req('nodes').body.data.nodes.map((n) => [n.tapestryKey, n]));
+  assert(byKey.get(filledKey) && byKey.get(filledKey).kind === 'word', `SX11: list-nodes shows filled undated NostrEvent as word; got ${show(byKey.get(filledKey))}`);
+  assert(byKey.get(bareKey) && byKey.get(bareKey).kind === 'placeholder', `SX11: list-nodes shows bare placeholder as placeholder; got ${show(byKey.get(bareKey))}`);
+  assert(searchKeys.includes(filledKey), `SX11: search-explorer must show filled undated NostrEvent just as list-nodes does; got ${show(searchKeys)}`);
+  assert(!searchKeys.includes(bareKey), `SX11: search-explorer must exclude bare placeholder; got ${show(searchKeys)}`);
 });
 
 test('SX12: tapestry scoping excludes outside nodes and downgrades element-only concept headers to word', () => {
@@ -294,6 +335,6 @@ test('SX12: tapestry scoping excludes outside nodes and downgrades element-only 
 });
 
 if (require.main === module) {
-  run().then((ok) => process.exit(ok ? 0 : 1));
+  run().then(({ fail }) => process.exit(fail ? 1 : 0));
 }
 module.exports = { run };

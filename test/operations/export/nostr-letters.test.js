@@ -314,6 +314,22 @@ test('EL12 [AC2 and Decision 9, as amended at Review: Amendment 2 item 4; review
   assert(!reported(child, parent), `the child's, which its b tag carries, isn't reported; got ${show(found)}`);
 });
 
+test('EL13: a concept header filled from a placeholder (NostrEvent with null created_at and content labels) still stamps its pointer b tags onto its elements', async () => {
+  const m = await main();
+  const { w, k, base } = m;
+  const s = X.copy(w.state);
+  const birdHeader = X.nodeByKey(s, k.birdHeader);
+  if (!birdHeader.labels.includes('NostrEvent')) birdHeader.labels.push('NostrEvent');
+  delete birdHeader.props.created_at;
+  const r = X.runExport({ ...base, state: s, label: 'export-nostr-filled-header-ph', requests: [exp('tweety', 'owner', { node: k.tweety })] });
+  const l = X.letterFor(X.data(r, 'tweety'), k.tweety);
+  assert(l && l.outcome === 'new', `Tweety letter built; got ${show(l)}`);
+  const e = r.store().find((x) => x.id === l.id);
+  const zVals = values(e, 'z');
+  assert(zVals.includes(w.addr.catHeader) && zVals.includes(w.addr.fishHeader),
+    `filled-placeholder bird header must still stamp cat and fish pointer b targets onto Tweety; got z=${show(zVals)}`);
+});
+
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
 
 module.exports = { run };

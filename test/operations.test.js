@@ -48,7 +48,7 @@ const CATALOG = path.join(OPS, 'catalog');
 const STATUS_FILE = path.join(CATALOG, 'lifecycle/status.js');
 const TABLE = path.join(ROOT, 'src/middleware/routeAccess.js');
 const OPENAPI = path.join(ROOT, 'src/api/openapi.yaml');
-const ENTRYPOINT = path.join(ROOT, 'bin/control-panel.js');
+const ENTRYPOINT = path.join(ROOT, 'src/app.js');
 const BIN = path.join(ROOT, 'bin/tapestry.js');
 const DOCKERFILE = path.join(ROOT, 'Dockerfile');
 const HARNESS = path.join(ROOT, 'test/helpers/operationsHarness.js');
@@ -893,7 +893,7 @@ test('D5: the entrypoint serves withOperationDocs of the YAML at /docs', () => {
   const src = fs.readFileSync(ENTRYPOINT, 'utf8');
   assert(/const\s+openapiSpec\s*=\s*require\([^)]*src\/operations\/openapi[^)]*\)\.withOperationDocs\(\s*yaml\.load\(/.test(src) ||
          /withOperationDocs\(\s*yaml\.load\(\s*fs\.readFileSync\([^;]*openapi\.yaml/.test(src),
-    'bin/control-panel.js must build openapiSpec as withOperationDocs(yaml.load(…openapi.yaml…)) (ADR Decision 6)');
+    'src/app.js must build openapiSpec as withOperationDocs(yaml.load(…openapi.yaml…)) (ADR Decision 6)');
   assert(/swaggerUi\.setup\(\s*openapiSpec\b/.test(src), 'and serve that openapiSpec at /docs');
 });
 

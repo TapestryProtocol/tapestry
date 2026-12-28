@@ -96,7 +96,11 @@ function responsesFor(op) {
   for (const [status, lines] of [...byStatus.entries()].sort((a, b) => a[0] - b[0])) {
     responses[String(status)] = refusalResponse(lines.join('; '));
   }
-  responses[500] = refusalResponse(`\`failed\`: the operation failed ("${op.group} ${op.name} failed: …")`);
+  responses[500] = refusalResponse(
+    op.kind === 'write'
+      ? `\`failed\`: the operation failed ("${op.group} ${op.name} failed: …"); \`outcome-unknown\`: a write commit could not be confirmed, so the change may or may not be saved`
+      : `\`failed\`: the operation failed ("${op.group} ${op.name} failed: …")`,
+  );
   return responses;
 }
 

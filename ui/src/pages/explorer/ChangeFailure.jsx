@@ -93,9 +93,14 @@ const LOCKS = ['firmware-node', 'firmware-concept'];
 
 export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43, sentence: given = null, action = null, ways = null, titleRef = null, children = null, onSaveAnyway = null, off = false }) {
   if (!answer) return null;
+  let effectiveTitle = title;
   let sentence = null;
   let more = null;
-  if (answer.code === 'broken-end') {
+  if (answer.kind === 'unknown') {
+    effectiveTitle = 'Outcome unknown';
+    sentence = answer.message || 'The write commit could not be confirmed, so the change may or may not be saved. Look in graph history before you try again.';
+    more = <TechnicalDetails detail={answer.code || 'outcome-unknown'} />;
+  } else if (answer.code === 'broken-end') {
     const ends = answer.brokenEnds || [];
     sentence = ends.length
       ? FINDINGS.refused[new Set(ends.map((e) => e.rule)).size === 1 ? 0 : 1]
@@ -121,7 +126,7 @@ export default function ChangeFailure({ answer, concept, name, count, panelLines
   }
   return (
     <div role="alert" className="explorer-failure explorer-change-failure">
-      <p className="explorer-failure-title body" ref={titleRef} tabIndex={titleRef ? -1 : undefined}>{Array.isArray(title) ? <Runs of={title} /> : boldWords(title)}</p>
+      <p className="explorer-failure-title body" ref={titleRef} tabIndex={titleRef ? -1 : undefined}>{Array.isArray(effectiveTitle) ? <Runs of={effectiveTitle} /> : boldWords(effectiveTitle)}</p>
       <p className="body-small">{sentence}</p>
       {action}
       {more}

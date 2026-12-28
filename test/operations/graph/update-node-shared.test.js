@@ -346,6 +346,59 @@ test('SN13: update-node refuses a person node and a placeholder by those codes, 
   assert(status['person-node'] === 409 && status['placeholder-node'] === 409, `update-node lists person-node and placeholder-node; got ${show(status)}`);
 });
 
+test('SN14: a placeholder filled with real content (NostrEvent with null created_at, content labels and name) counts as live for whoseNode, update-node and delete-node, while a bare placeholder stays refused', async () => {
+  const seed = await D.seedDeleteNode();
+  const k = seed.keys;
+  // Convert rich (an own beagle element) into an undated filled placeholder shape: NostrEvent + ListItem + name + tags, no created_at, no id.
+  const richNode = seed.state.nodes.find((n) => n.props.tapestryKey === k.rich);
+  delete richNode.props.created_at;
+  delete richNode.props.id;
+  if (!richNode.labels.includes('NostrEvent')) richNode.labels.push('NostrEvent');
+
+  // Verify whoseNode sees filled placeholder as live own (placeholder: false, own: true) and bare placeholder as placeholder.
+  const dir = tmp('update-node-shared-filled-ph-');
+  const stateFile = seed.file(dir);
+  const probeScript = path.join(dir, 'probe-filled.js');
+  fs.writeFileSync(probeScript, `'use strict';
+const path = require('path');
+const fs = require('fs');
+const N = require(${JSON.stringify(path.join(ROOT, 'src/operations/catalog/graph/_nodes.js'))});
+const { readerOver } = require(${JSON.stringify(path.join(ROOT, 'test/helpers/graphFake.js'))});
+const state = JSON.parse(fs.readFileSync(${JSON.stringify(stateFile)}, 'utf8'));
+const read = readerOver(state);
+(async () => {
+  const filled = await N.whoseNode(read, ${JSON.stringify(k.rich)});
+  const bare = await N.whoseNode(read, ${JSON.stringify(k.elementPlaceholder)});
+  process.stdout.write('RESULT:' + JSON.stringify({ filled, bare }));
+})().catch((e) => { console.error(e); process.exit(1); });
+`);
+  const probe = spawnSync(process.execPath, [probeScript], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(dir), timeout: 30000 });
+  const parsed = JSON.parse((probe.stdout || '').split('RESULT:')[1] || '{}');
+  assert(parsed.filled && parsed.filled.placeholder === false && parsed.filled.own === true,
+    `filled placeholder must be live own node in whoseNode; got ${show(parsed.filled)}`);
+  assert(parsed.bare && parsed.bare.placeholder === true && parsed.bare.own === false,
+    `bare placeholder must stay placeholder in whoseNode; got ${show(parsed.bare)}`);
+
+  // update-node and delete-node succeed on the filled placeholder, and still refuse the bare placeholder with placeholder-node.
+  const r = S.runHarness({
+    scenarios: [{
+      graphFake: { stateFile },
+      requests: [
+        { id: 'upd-filled', method: 'POST', url: '/api/tapestry/graph/update-node', caller: 'owner', body: { node: k.rich, name: 'Rich Updated' } },
+        { id: 'upd-bare', method: 'POST', url: '/api/tapestry/graph/update-node', caller: 'owner', body: { node: k.elementPlaceholder, name: 'Bare Updated' } },
+        { id: 'del-filled', method: 'POST', url: '/api/tapestry/graph/delete-node', caller: 'owner', body: { node: k.rich } },
+        { id: 'del-bare', method: 'POST', url: '/api/tapestry/graph/delete-node', caller: 'owner', body: { node: k.elementPlaceholder } },
+      ],
+      cli: [],
+    }],
+  }, { dir });
+  const a = S.answered(r);
+  assert(a.req('upd-filled').status === 200, `update-node on filled placeholder must succeed; got ${a.req('upd-filled').status} ${show(a.req('upd-filled').body)}`);
+  assert(a.req('upd-bare').status === 409 && a.req('upd-bare').body.code === 'placeholder-node', `update-node on bare placeholder must refuse placeholder-node; got ${a.req('upd-bare').status} ${show(a.req('upd-bare').body)}`);
+  assert(a.req('del-filled').status === 200, `delete-node on filled placeholder must succeed; got ${a.req('del-filled').status} ${show(a.req('del-filled').body)}`);
+  assert(a.req('del-bare').status === 409 && a.req('del-bare').body.code === 'placeholder-node', `delete-node on bare placeholder must refuse placeholder-node; got ${a.req('del-bare').status} ${show(a.req('del-bare').body)}`);
+});
+
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
 
 module.exports = { run };

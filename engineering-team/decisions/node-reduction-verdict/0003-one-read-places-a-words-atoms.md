@@ -4,6 +4,7 @@
 **Date:** 2026-12-23
 **Story:** `engineering-team/stories/node-reduction-verdict/3-the-picture-of-a-words-atoms.md`
 **Builds on:** ADR `node-reduction-verdict/0002` (what an Atom is, and how one is placed), ADR `concept-graphical-view/0001` (the concept drawn whole).
+**Superseded in part by:** ADR `node-reduction-verdict/0004` (accepted 2026-12-25), for "creating Atoms from this tab" in "Out of scope" only.
 
 ## Context
 

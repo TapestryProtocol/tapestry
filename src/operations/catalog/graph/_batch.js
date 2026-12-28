@@ -204,8 +204,8 @@ function checkSteps(steps, { findOperation, checkInputs, access }) {
 
 /**
  * A step's refusal, as the batch's: the same, with `step`. Its failure: the same error object the step threw, with the
- * step at the front of its message, so its class, `code`, the driver's `retriable` and the rest stay. The driver's
- * executeWrite runs the work again only for a Neo4jError it takes as retriable, such as a deadlock, and applyWrite
+ * step at the front of its message, so its class, `code`, the driver's `retriable` and the rest stay. graph.js's
+ * writeTransaction runs the work again only for a Neo4jError it takes as retriable, such as a deadlock, and applyWrite
  * only for EntityNotFound by its code (Decisions 6 and 10; review round 1, finding 1). A throw that is no Error, or an
  * Error whose message can't be set, becomes a new Error naming the step, with the old one as its cause and its code.
  */

@@ -221,6 +221,43 @@ test('DT5: empty tapestry returns empty picture/concepts/nodes and docs/catalog 
   assert(fs.readFileSync(SKILL, 'utf8').includes('graph describe-tapestry'), 'SKILL.md documents graph describe-tapestry');
 });
 
+test('DT6: describe-tapestry includes an undated filled placeholder (NostrEvent with null created_at and content labels/name) listed in graph.nodes while excluding a bare placeholder', () => {
+  const { seed } = main();
+  const s = JSON.parse(JSON.stringify(seed.state));
+  // Convert directEl into an undated filled placeholder (NostrEvent + ListItem + name, created_at null) AND remove its class-thread link so only tapestry-list (graph/_tapestry.js RESOLVE_BY_UUID) can bring it in.
+  const direct = s.nodes.find((n) => n.props.tapestryKey === seed.keys.directEl);
+  assert(direct, 'seed has directEl');
+  if (!direct.labels.includes('NostrEvent')) direct.labels.push('NostrEvent');
+  delete direct.props.created_at;
+  s.rels = s.rels.filter((rel) => !(rel.type === 'HAS_ELEMENT' && rel.to === direct.eid));
+  // Also add a genuine bare placeholder and list it in physics's graph.nodes (should remain excluded as placeholder).
+  const bareAddr = `39999:${OWNER}:bare-placeholder-dt6`;
+  const bareKey = '00000000-0000-4000-8000-000000000d06';
+  s.nodes.push({ eid: s.nextEid++, labels: ['NostrEvent', 'TapestryNode'], props: { uuid: bareAddr, kind: 39999, pubkey: OWNER, tapestryKey: bareKey } });
+  const phys = s.nodes.find((n) => n.props.tapestryKey === seed.keys.tap);
+  const physJsonTagRel = s.rels.find((rel) => rel.from === phys.eid && rel.type === 'HAS_TAG' && s.nodes.find((x) => x.eid === rel.to && x.props.type === 'json'));
+  const physJsonTag = s.nodes.find((x) => x.eid === physJsonTagRel.to);
+  const physJson = JSON.parse(physJsonTag.props.value);
+  physJson.graph.nodes.push({ slug: 'bare-placeholder-dt6', uuid: bareAddr });
+  physJsonTag.props.value = JSON.stringify(physJson);
+
+  const dir = tmp(`${NAME}-filled-ph-`);
+  const file = path.join(dir, 'graph.json');
+  writeState(file, s);
+  const r = S.runHarness({
+    spy: true,
+    firmwareList: false,
+    scenarios: [{
+      graphFake: { stateFile: file, engine: 'cypher' },
+      requests: [get('dt', `tapestry=${seed.keys.tap}&pov=everyone`)],
+    }],
+  }, { dir });
+  const d = S.answered(r).req('dt').body.data;
+  const keys = d.nodes.map((n) => n.tapestryKey);
+  assert(keys.includes(seed.keys.directEl), `filled placeholder listed in graph.nodes must appear in describe-tapestry; got ${show(keys)}`);
+  assert(!keys.includes(bareKey), `bare placeholder must remain excluded from describe-tapestry; got ${show(keys)}`);
+});
+
 if (require.main === module) {
   run().then((ok) => process.exit(ok ? 0 : 1));
 }

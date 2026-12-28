@@ -230,35 +230,37 @@ test('FK1 [AC1]: graphFake.js and cypherEngine.js answer F4 alike over FW, FW-NO
   }
 });
 
-test('IM9: isInstalledRecord identifies the installed-firmware record by address in listed, unlisted and unread, and answers false in none, for another author ending :installed-firmware, or with no assistant key, without asking the list', async () => {
+test('IM9: isInstalledRecordAddress matches in every state including none; isInstalledRecord stays false in none, for foreign authors, and with no assistant key', async () => {
   const { state, at } = await H.fw();
   const FOREIGN_RECORD = `39999:${PEER}:installed-firmware`;
   const listed = ask(state, [
     ['isInstalledRecord', LIST],
+    ['isInstalledRecordAddress', LIST],
     ['isInstalledRecord', FOREIGN_RECORD],
+    ['isInstalledRecordAddress', FOREIGN_RECORD],
     ['isInstalledRecord', at.ROVER],
     ['isInstalledRecord', at.H_DOG],
     ['isInstalledRecord', ''],
     ['isInstalledRecord', null],
   ]);
-  expect(listed.answers, [true, false, false, false, false, false], 'listed: true only for listAddress() under this assistant, never another author ending :installed-firmware');
+  expect(listed.answers, [true, true, false, false, false, false, false, false], 'listed: true only for listAddress() under this assistant, never another author ending :installed-firmware');
 
   const { state: bare } = await H.fwNoList();
   const small = H.withList(bare, { nodes: [at.H_DOG] });
-  const smallListed = ask(small, [['isInstalledRecord', LIST], ['isInstalledRecord', FOREIGN_RECORD], ['isInstalledRecord', at.H_DOG], ['isFirmwareNode', LIST]]);
-  expect(smallListed.answers, [true, false, false, false], 'listed with a single-header list: isInstalledRecord is true for LIST, false for foreign :installed-firmware, while isFirmwareNode stays false');
+  const smallListed = ask(small, [['isInstalledRecord', LIST], ['isInstalledRecordAddress', LIST], ['isInstalledRecord', FOREIGN_RECORD], ['isInstalledRecord', at.H_DOG], ['isFirmwareNode', LIST]]);
+  expect(smallListed.answers, [true, true, false, false, false], 'listed with a single-header list: both helpers are true for LIST, false for foreign :installed-firmware, while isFirmwareNode stays false');
 
-  const unlisted = ask(bare, [['firmwareState'], ['isInstalledRecord', LIST], ['isInstalledRecord', FOREIGN_RECORD], ['isInstalledRecord', at.ROVER]]);
-  expect(unlisted.answers, ['unlisted', true, false, false], 'unlisted: true for listAddress(), false for foreign :installed-firmware and other addresses');
+  const unlisted = ask(bare, [['firmwareState'], ['isInstalledRecord', LIST], ['isInstalledRecordAddress', LIST], ['isInstalledRecord', FOREIGN_RECORD], ['isInstalledRecord', at.ROVER]]);
+  expect(unlisted.answers, ['unlisted', true, true, false, false], 'unlisted: true for listAddress(), false for foreign :installed-firmware and other addresses');
 
-  const unread = ask(H.empty(), [['firmwareState'], ['isInstalledRecord', LIST], ['isInstalledRecord', FOREIGN_RECORD], ['isInstalledRecord', at.ROVER]], { load: false });
-  expect(unread.answers, ['unread', true, false, false], 'unread: true for listAddress(), false for foreign :installed-firmware and other addresses');
+  const unread = ask(H.empty(), [['firmwareState'], ['isInstalledRecord', LIST], ['isInstalledRecordAddress', LIST], ['isInstalledRecord', FOREIGN_RECORD], ['isInstalledRecord', at.ROVER]], { load: false });
+  expect(unread.answers, ['unread', true, true, false, false], 'unread: true for listAddress(), false for foreign :installed-firmware and other addresses');
 
-  const none = ask(H.empty(), [['firmwareState'], ['isInstalledRecord', LIST], ['isInstalledRecord', FOREIGN_RECORD], ['isInstalledRecord', at.ROVER]]);
-  expect(none.answers, ['none', false, false, false], 'none: false even for listAddress()');
+  const none = ask(H.empty(), [['firmwareState'], ['isInstalledRecord', LIST], ['isInstalledRecordAddress', LIST], ['isInstalledRecord', FOREIGN_RECORD], ['isInstalledRecord', at.ROVER]]);
+  expect(none.answers, ['none', false, true, false, false], 'none: isInstalledRecord stays false while isInstalledRecordAddress matches listAddress()');
 
-  const noKey = ask(state, [['firmwareState'], ['isInstalledRecord', LIST], ['isInstalledRecord', FOREIGN_RECORD], ['isInstalledRecord', null]], { env: { TA_PUBKEY: null } });
-  expect(noKey.answers, ['none', false, false, false], 'no assistant key: false');
+  const noKey = ask(state, [['firmwareState'], ['isInstalledRecord', LIST], ['isInstalledRecordAddress', LIST], ['isInstalledRecord', FOREIGN_RECORD], ['isInstalledRecord', null]], { env: { TA_PUBKEY: null } });
+  expect(noKey.answers, ['none', false, false, false, false], 'no assistant key: both false');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

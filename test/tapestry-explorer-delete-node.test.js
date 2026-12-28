@@ -2250,6 +2250,51 @@ test('DNL7: a would-delete naming a loadBearing case the card has no words for: 
   });
 });
 
+// An answer the graph gives when it can't confirm a commit: the change may be there or not.
+const UNKNOWN_WORDS = 'The write commit could not be confirmed, so the change may or may not be saved. Look in graph history before you try again.';
+const UNKNOWN = { __status: 500, body: { success: false, code: 'outcome-unknown', error: UNKNOWN_WORDS } };
+/** What is wrong with the panel of such an answer: its title, its sentence, and no "Try again". */
+function unknownWrong(panel, retry) {
+  if (!panel) return ['a failure panel'];
+  const words = flat(vtext(panel));
+  return [
+    ...(words.includes('Outcome unknown') && words.includes(UNKNOWN_WORDS) ? [] : [`titled "Outcome unknown", with the graph's sentence; got ${show(words)}`]),
+    ...(buttonNamed(panel, retry) ? ['no "Try again"'] : []),
+  ];
+}
+
+test('DN16: a delete whose commit is not confirmed: the panel says so, with no Try again, and one more dry run looks: Rover gone, dog\'s page and CH140; Rover still there, the panel stands', async () => {
+  const wrong = [];
+  for (const saved of [true, false]) {
+    const what = saved ? 'saved' : 'not saved';
+    const G = makeGraph();
+    const wait = hold();
+    await withPage({ graph: G, answers: { delete: () => { if (saved) G.gone.add('tk-rover'); return UNKNOWN; }, dry: [null, null, wait] } }, async (p) => {
+      await openCard(p, 'Rover', 'DN16');
+      const drys = () => p.f.calls.filter((c) => c.kind === 'dry').length;
+      const before = drys();
+      await confirm(p, 'Rover', 'DN16');
+      const panel = panelOf(p.env.tree);
+      for (const w of unknownWrong(panel && panel.alert, W().X33[0])) wrong.push(`${what}: ${w}`);
+      if (drys() !== before + 1) wrong.push(`${what}: one more dry run; got ${drys() - before}`);
+      wait.release();
+      await p.env.settle();
+      if (deletes(p).length !== 1) wrong.push(`${what}: one delete; got ${deletes(p).length}`);
+      const t = toastOf(p.env.tree);
+      if (saved) {
+        if (p.router.location().pathname !== DOG) wrong.push(`${what}: the Explorer opens dog's Elements tab; it is at ${p.router.here()}`);
+        if (!t || !flat(vtext(t)).includes(fill(W().CH140, { name: 'Rover' }))) wrong.push(`${what}: the toast CH140; got ${show(t && flat(vtext(t)))}`);
+      } else {
+        if (p.router.location().pathname !== nodePath('tk-rover')) wrong.push(`${what}: the page stays`);
+        const after = panelOf(p.env.tree);
+        for (const w of unknownWrong(after && after.alert, W().X33[0])) wrong.push(`${what}, after the look: ${w}`);
+        if (t) wrong.push(`${what}: no toast`);
+      }
+    });
+  }
+  assert(wrong.length === 0, `DN16: ${wrong.join('; ')}`);
+});
+
 // ── runner ──
 async function run() {
   let pass = 0;

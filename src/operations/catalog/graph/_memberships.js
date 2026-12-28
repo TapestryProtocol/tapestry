@@ -295,7 +295,9 @@ const isHeaderHit = (hit) => !!hit && hit.slug === 'concept-header';
  * The order an add or a removal takes its two locks in (ADR 0049 Decision 5) → [first, second]. A concept header as the
  * node takes the two headers' locks in tapestryKey order, so add A→B and add B→A can't each hold one and wait for the
  * other; any other node keeps the node's, then the concept's header's (ADR 0022 Decision 4). It reads only the node's
- * labels, which never change, and takes no lock.
+ * labels, and takes no lock. They can change before the locks are had, when graph promote-to-concept makes the node a
+ * header (ADR 0135 Decision 7): its caller reads the node again after them, so its answer is right, and two calls that
+ * then wait for each other are a deadlock Neo4j ends and the write path tries again.
  */
 async function lockOrder(read, key, concept) {
   const [row] = await read('MATCH (n:TapestryNode {tapestryKey: $key}) RETURN labels(n) AS labels', { key });
@@ -507,10 +509,14 @@ async function nodesWithJson(read, keys) {
   const out = new Map();
   if (!wanted.length) return out;
   const rows = await read(U2, { keys: wanted });
+  const raw = new Map();
   for (const r of rows) {
     if (typeof r.key !== 'string' || !r.n || typeof r.n !== 'object') continue;
-    if (!out.has(r.key)) out.set(r.key, { facts: N.factsOf(r.key, r.n), row: { own: r.own, cached: r.cached }, tags: [] });
-    if (r.type !== null && r.type !== undefined) out.get(r.key).tags.push({ key: r.tag, type: r.type, value: r.tagValue });
+    if (!raw.has(r.key)) raw.set(r.key, { n: r.n, row: { own: r.own, cached: r.cached }, tags: [] });
+    if (r.type !== null && r.type !== undefined) raw.get(r.key).tags.push({ key: r.tag, type: r.type, value: r.tagValue });
+  }
+  for (const [key, item] of raw) {
+    out.set(key, { facts: N.factsOf(key, item.n, item.tags.length), row: item.row, tags: item.tags });
   }
   return out;
 }

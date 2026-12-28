@@ -13,6 +13,7 @@ const cliMain = require('../../cli/src/main.js');
 const cliIdentity = require('../../cli/src/identity.js');
 const cliInstance = require('../../cli/src/instance.js');
 const cliOps = require('../../cli/src/operations.js');
+const cliSignin = require('../../cli/src/signin.js');
 const cliErrors = require('../../cli/src/errors.js');
 
 export const { CliError, Usage, Setup, Refused, Failed } = cliErrors;
@@ -59,13 +60,19 @@ export function createTapestryClient({ env = process.env, io = { err: (s) => pro
       }
       return cliOps.callOperation(ctx, op, inputs);
     },
-    /** Read `GET /api/deploy-safety/status` via the CLI transport; returns `{ status, json }`. */
+    /**
+     * Read `GET /api/deploy-safety/status` via the CLI transport; returns `{ status, json }`. It is asked without a
+     * sign-in first, which is all a public instance needs. A private one answers its sign-in refusal, and then the read
+     * goes once more through the CLI's signed-in call. `timeout` holds for each request.
+     */
     async fetchDeploySafety({ timeout } = {}) {
       const ctx = freshCtx();
       if (typeof timeout === 'number' && Number.isFinite(timeout) && timeout > 0) {
         ctx.http = { ...ctx.http, timeout: Math.min(ctx.http.timeout, timeout) };
       }
-      return cliInstance.send(ctx.origin, 'GET', '/api/deploy-safety/status', { ...ctx.http });
+      const route = '/api/deploy-safety/status';
+      const answer = await cliInstance.send(ctx.origin, 'GET', route, { ...ctx.http });
+      return cliSignin.isSignInRefusal(answer) ? cliSignin.authed(ctx, 'GET', route) : answer;
     },
   };
 }

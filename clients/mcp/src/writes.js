@@ -3,7 +3,7 @@
  *
  * Reads the HTTP write audit log through the shared `owner-view` interface without starting a server or talking
  * to the instance, so the owner can see which approval (grant), which assistant, and when each remote write was
- * made, along with its outcome (`unknown` if no answer arrived) and the instance `changeId`.
+ * made, along with its outcome (`unknown` if nobody can say whether it was saved) and the instance `changeId`.
  *
  * Exit codes:
  * - `0`: log read cleanly

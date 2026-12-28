@@ -9,6 +9,9 @@
  * all or nothing, with one change entry, graph adopt. A dry run is the same transaction, rolled back. The rank is read
  * through _rank.js's defaultDeps, called through that module at each call (the seam a suite replaces). Nothing is signed
  * or published: the owner's new element and external source have no event behind them (CLAUDE.md principle 4).
+ *
+ * An item whose commit can't be confirmed may or may not be adopted, so it has no outcome of an item's: the call stops
+ * there and answers outcome-unknown, with that item named and the items before it counted (unconfirmed, below).
  */
 
 const { refusal, isRefusal } = require('../../refusal');
@@ -67,6 +70,7 @@ module.exports = {
     "Adopts an item of a DList the owner watches into the owner's graph, with no LLM involved: `item`, an item's address (39999:<pubkey>:<d-tag>, or an naddr), or a kind 9999 item's event id (hex, a note or an nevent); or `list`, a DList header's address, as a Watchlist entry's zTag gives it, for every item of it on this instance's own relay, each once, newest first. One of the two. Items are read from this instance's own relay only, which the router's streams fill. With `dryRun: true` (`--dryRun true` on a command line), each item is answered as it would be, and nothing is written. A list call answers up to 200 items within 40 seconds, both checked before each item, every item answered counting. A call that stops answers `next`: `next.until` to carry on from with `until`, and, when it stopped partway through that second, `next.after`, the id of the last item it passed there (answered, or passed over as an older version of one it answered), to pass as `after`, so the next call goes on from the item after it (the lower id first) and no item is answered twice. The time cap waits for the call's first item, so following `next` always makes progress. Across calls, only the newest version of an address is adopted because this instance's own relay, strfry, keeps only the newest version of an addressable item (kind 39999), so an older one isn't there to read; a kind 9999 item has no versions. `after` goes only with `until`, on a list call, as 64 lowercase hex; otherwise the call is refused bad-cursor, before anything is read. A second a full page stops in is read again on its own, then by kind, as import nostr reads one; a second still too full is named in `crowded`, with how many of its items the relay gave the call, by every call that finds it so, a call that stops inside it included, and the call goes on past it.",
     `Each item is checked in this order, the cheap checks first, and gets the first reason that applies, answered as skipped with its reason and a detail that starts with its sub-reason, and nothing changes: \`not-found\`, no such item on this instance's relay, or the event named isn't a list item, kind 9999 or 39999 (not-an-item); \`not-watched\`, none of its z tags is a header on the owner's Watchlist (no-entry), its entry names no concept or one that isn't a concept header (no-concept), or two of the owner's entries watch it, through one header or through two its z tags name, on an item call and a list call alike (watched-twice, naming the headers); \`own\`, its author is the owner or this instance's assistant, with no rank read; \`already-adopted\`, an external source of the owner's names its address (for kind 9999, its id) and something links to it by SOURCED_FROM, with no rank read; then the rank: \`no-rank\`, none could be read (no-owner-map, map-unreadable, no-rank-provider, no-assertion, assertion-unreadable), or \`rank-too-low\`, below the cutoff, ${RANK_CUTOFF}. A rank of exactly ${RANK_CUTOFF} counts.`,
     "An item that passes is adopted in one transaction of its own, under the lock on the watched concept's header, checked again there for already-adopted. If it fits the watched concept's schema, it takes the own-element path: a new element of the owner's own, holding the item's name and the fields of its section, made as graph create-element makes one. If it doesn't fit, or the owner's own element already has its name (nameTaken), it takes the item path: the author's event is recorded as their node, its letter unchanged, and added to the concept as graph add-to-concept with tolerate adds one, every problem listed in tolerated; graph list-misfits lists what is left to fix, and graph update-node fixes it. Either way, an external source of the owner's is made, named \"<name>, from <first 8 hex of the author>\", with sourceType nostr, bTag the item's address and bTagType pointer (own element) or inherit (item), or one already naming the item with nothing linked to it is reused, and the element or the item's node links to it by SOURCED_FROM. A refusal tolerate can't help, such as a concept with no schema, leaves the item failed, and nothing changes. So does an admin's adoption into a concept the owner protects: the item fails with reason protected-concept, since adopt takes no ruling, and the owner or the command inside the instance adopts it instead. The automatic adopt (lifecycle auto-adopt) adds nothing to a concept the owner protects either, whoever turned it on: its item fails the same way, and the owner adopts it with graph adopt. One change entry, graph adopt, records each item adopted, with an item-adopted line; the event's recording is import nostr's own entry.",
+    "When the commit that adopts an item can't be confirmed, the call stops there and answers HTTP 500 `outcome-unknown`: the item may or may not be adopted. The answer names it and counts the items answered before it, and no item after it is tried; each one adopted before it stays adopted, with its own entry in graph history. Look there first. The same call again is safe: an item already adopted is skipped as already-adopted.",
     "The Watchlist and the rank are the owner's: only the Watchlist entries of this instance's own count, never another author's, and the rank is the one the provider the owner's Treasure Map names for 30382:rank publishes for the author, read from this instance's relay first, then from the relay the Map names for it, once the relay host guard finds its host public. Nothing is stored: the next call reads again, and another instance watching the same DList reaches its own answer.",
     "An instance without the Watchlist for DLists, external source or source type concept, source type's own element \"nostr\", or the relationship type SOURCED_FROM refuses every call (not-set-up), naming each piece missing, before anything is read. A list whose header no Watchlist entry of the owner's names is refused (not-watched-list), before anything is read. Nothing is signed or published.",
   ].join('\n\n'),
@@ -179,6 +183,7 @@ module.exports = {
       return out;
     };
 
+    const items = [];
     /** One verified event → its answer (Decision 5's order, then Decision 7). */
     const judge = async (e) => {
       const ref = L().keyOf(e).address || e.id;
@@ -205,6 +210,7 @@ module.exports = {
       } catch (err) {
         if (err instanceof A().Answer) return { ...err.data, rank: err.data.rank === undefined ? r.rank : err.data.rank };
         if (L().isUnreachable(err)) throw err;
+        if (graph.isCommitOutcomeUnknown(err)) throw graph.commitOutcomeUnknown(unconfirmed(ref, source, items), { cause: err });
         const code = isRefusal(err) ? err.code : 'failed';
         const words = `${(err && err.message) || String(err)}`;
         return { ...blank(ref, e.pubkey), outcome: 'failed', reason: code, detail: code === PROTECTED && err.held ? heldDetail(err.held, ctx && ctx.caller) : words, rank: r.rank };
@@ -214,7 +220,6 @@ module.exports = {
     // 5. The items, from this instance's own relay (Decision 4).
     const conn = await require('../import/_relay').open(OWN_RELAY);
     if (conn.error) throw new Error(`this instance's own relay, ${OWN_RELAY}, couldn't be reached: ${conn.error}`);
-    const items = [];
     let next = null;
     let crowded = null;
     try {
@@ -223,11 +228,26 @@ module.exports = {
     } finally {
       conn.close();
     }
-    const counts = { adopted: 0, skipped: 0, failed: 0 };
-    for (const x of items) counts[x.outcome] += 1;
+    const counts = countsOf(items);
     return { source, list: header, dryRun, counts, items, next, crowded };
   },
 };
+
+/** How many of `items` had each outcome. */
+function countsOf(items) {
+  const counts = { adopted: 0, skipped: 0, failed: 0 };
+  for (const x of items) counts[x.outcome] += 1;
+  return counts;
+}
+
+/** What a call answers at the item `ref`, whose commit couldn't be confirmed, with `items` the ones answered before it. */
+function unconfirmed(ref, source, items) {
+  const own = `The commit that adopts ${ref} could not be confirmed, so the item may or may not be adopted.`;
+  const look = 'Look in graph history before you try again.';
+  if (source === 'item') return `${own} ${look}`;
+  const { adopted, skipped, failed } = countsOf(items);
+  return `${own} The call stopped there, and tried no item after it. Before it: ${adopted} adopted, ${skipped} skipped, ${failed} failed; each one adopted has its own entry in graph history. ${look}`;
+}
 
 /**
  * An item the owner's protected concepts held, the write's or its recording's: the guard's parts (protected.js's

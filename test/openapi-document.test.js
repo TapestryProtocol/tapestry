@@ -208,34 +208,48 @@ test('N2: each says who may call it, as the route table decides — owner action
   assert(bad.length === 0, `who-may-call problems:${list(bad)}`);
 });
 
-test('N3: each POST documents a JSON body with every field its handler reads from req.body', () => {
+test('N3: each POST documents a JSON body with every field its handler reads from req.body (closed 410 routes omit requestBody)', () => {
   const bad = [];
   for (const [m, p] of NORMALIZE_ROUTES) {
     if (m !== 'POST') continue;
     const o = op(m, p);
     if (!o) { bad.push(`${m} ${p}  (no entry)`); continue; }
+    const h = handlerOf(m, p);
+    const statuses = sentStatuses(h);
+    const isClosed410 = statuses.includes('410') && bodyFields(h).length === 0;
+    if (isClosed410) {
+      if (o.requestBody) bad.push(`${m} ${p}  (closed 410 route should not document requestBody)`);
+      continue;
+    }
     const schema = o.requestBody && o.requestBody.content && o.requestBody.content['application/json'] && o.requestBody.content['application/json'].schema;
     if (!schema) { bad.push(`${m} ${p}  (no application/json request body schema)`); continue; }
     const props = Object.keys(schema.properties || {});
-    const h = handlerOf(m, p);
     const missing = bodyFields(h).filter((f) => !props.includes(f));
     if (missing.length) bad.push(`${m} ${p}  (${h.name} reads ${missing.join(', ')}; not in the body schema)`);
   }
   assert(bad.length === 0, `request-body problems:${list(bad)}`);
 });
 
-test('N4: each documents a 2xx JSON answer and every status its handler sends', () => {
+test('N4: each documents a 2xx JSON answer (or 410 for closed routes) and every status its handler sends', () => {
   const bad = [];
   for (const [m, p] of NORMALIZE_ROUTES) {
     const o = op(m, p);
     if (!o) { bad.push(`${m} ${p}  (no entry)`); continue; }
     const responses = o.responses || {};
-    const ok = Object.keys(responses).filter((c) => /^2\d\d$/.test(c));
-    if (!ok.some((c) => responses[c] && responses[c].content && responses[c].content['application/json'] && responses[c].content['application/json'].schema)) {
-      bad.push(`${m} ${p}  (no 2xx answer with an application/json schema)`);
-    }
     const h = handlerOf(m, p);
-    const missing = sentStatuses(h).filter((c) => !(c in responses));
+    const sent = sentStatuses(h);
+    const isClosed410 = sent.includes('410') && bodyFields(h).length === 0;
+    if (isClosed410) {
+      if (!responses['410'] || !responses['410'].content || !responses['410'].content['application/json']) {
+        bad.push(`${m} ${p}  (closed route: no 410 answer with an application/json schema)`);
+      }
+    } else {
+      const ok = Object.keys(responses).filter((c) => /^2\d\d$/.test(c));
+      if (!ok.some((c) => responses[c] && responses[c].content && responses[c].content['application/json'] && responses[c].content['application/json'].schema)) {
+        bad.push(`${m} ${p}  (no 2xx answer with an application/json schema)`);
+      }
+    }
+    const missing = sent.filter((c) => !(c in responses));
     if (missing.length) bad.push(`${m} ${p}  (${h.name} in ${h.file} sends ${missing.join(', ')}; not documented)`);
   }
   assert(bad.length === 0, `answer problems:${list(bad)}`);
@@ -263,21 +277,31 @@ test('N5: where BIBLE §11 has a row for the route, the entry names every status
   assert(bad.length === 0, `entries that disagree with BIBLE §11:${list(bad)}`);
 });
 
-test('F1: the six firmware-locked write routes declare their 409 responses and save-element-json lists uuid and json body fields', () => {
-  const routes = [
+test('F1: active firmware-locked routes declare 409, retired routes declare 410, and save-element-json lists uuid and json body fields', () => {
+  const activeRoutes = [
     ['POST', '/api/normalize/save-element-json'],
     ['POST', '/api/normalize/set-json-tag'],
-    ['POST', '/api/tapestry-key/{key}'],
+    ['POST', '/api/normalize/enumerate'],
+    ['POST', '/api/normalize/link-concepts'],
     ['POST', '/api/normalize/set-b-tag'],
-    ['POST', '/api/normalize/set-slug'],
     ['POST', '/api/property/generate-json-schema'],
   ];
+  const retiredRoutes = [
+    ['POST', '/api/tapestry-key/{key}'],
+    ['POST', '/api/normalize/set-slug'],
+  ];
   const bad = [];
-  for (const [m, p] of routes) {
+  for (const [m, p] of activeRoutes) {
     const o = op(m, p);
     if (!o) { bad.push(`${m} ${p}: missing from openapi.yaml`); continue; }
     const responses = o.responses || {};
     if (!('409' in responses)) bad.push(`${m} ${p}: missing 409 response`);
+  }
+  for (const [m, p] of retiredRoutes) {
+    const o = op(m, p);
+    if (!o) { bad.push(`${m} ${p}: missing from openapi.yaml`); continue; }
+    const responses = o.responses || {};
+    if (!('410' in responses)) bad.push(`${m} ${p}: missing 410 response`);
   }
   const saveOp = op('POST', '/api/normalize/save-element-json');
   const saveSchema = saveOp && saveOp.requestBody && saveOp.requestBody.content && saveOp.requestBody.content['application/json'] && saveOp.requestBody.content['application/json'].schema;

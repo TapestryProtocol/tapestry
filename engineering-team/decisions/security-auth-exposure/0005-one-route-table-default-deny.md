@@ -13,6 +13,8 @@ key and the admin list, at the owner's ruling; item 3 of the owner's decisions b
 **That amendment narrowed by:** ADR `graph-operations-first-slice/0124` (2026-12-11), Decision 1: `restore` is owner-only;
 ADR `graph-operations-first-slice/0126` (2026-12-11), Decision 2: `download-backup` and `upload-backup` are owner-only. Of
 the five, only `backup` and `list-backups` are open to admins, so an admin can't download the key or restore it.
+**Amended by:** ADR 0012 (2026-12-26, proposed), on item 5 of the owner's decisions ("Every other read keeps the access it
+has today"): on a private brain, a read is closed to everyone outside the owner's side, except a short list.
 
 ## Context
 

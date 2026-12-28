@@ -239,10 +239,12 @@ function routeSandbox(cypher = () => []) {
   vm.createContext(ctx);
   const src = CC.source();
   const text = fs.readFileSync(NORMALIZE, 'utf8');
-  const roles = text.match(/^const NODE_ROLES = .*$/m);
-  assert(roles, 'src/api/normalize/index.js declares NODE_ROLES');
+  const specsStart = text.indexOf('const SKELETON_ROLE_SPECS =');
+  const specsEnd = text.indexOf('/** Deterministic d-tag', specsStart);
+  assert(specsStart >= 0 && specsEnd > specsStart, 'src/api/normalize/index.js declares SKELETON_ROLE_SPECS..JSON_NODE_SPECS');
+  const sharedConsts = text.slice(specsStart, specsEnd);
   const own = ['deriveSlug', 'toCamelCase', 'regenerateJson', 'handleNormalizeSkeleton', 'handleNormalizeJson'].map((f) => body(text, f)).join('\n');
-  vm.runInContext(`${src.names}\n${src.handler}\n${roles[0]}\n${own}\nthis.handleCreateConcept = handleCreateConcept; this.handleNormalizeSkeleton = handleNormalizeSkeleton; this.handleNormalizeJson = handleNormalizeJson;`,
+  vm.runInContext(`${src.names}\n${src.handler}\n${sharedConsts}\n${own}\nthis.handleCreateConcept = handleCreateConcept; this.handleNormalizeSkeleton = handleNormalizeSkeleton; this.handleNormalizeJson = handleNormalizeJson;`,
     ctx, { filename: 'src/api/normalize/index.js (old routes, sandboxed)' });
   return { ctx, signed };
 }

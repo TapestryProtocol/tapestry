@@ -59,6 +59,7 @@
 
 const { runCypher, writeCypher } = require('../../lib/neo4j-driver');
 const firmware = require('../../lib/routeFirmware');
+const firmwareLock = require('../../lib/routeFirmwareLock');
 const { isOwner } = require('../../middleware/auth');
 
 // Whitelisted canonical slugs (ADR decision 2: the two class-thread
@@ -153,6 +154,7 @@ async function handleAddRelationship(req, res) {
   const v = gateAndValidate(req);
   if (v.status) return res.status(v.status).json(v.body);
   const { alias, fromUuid, toUuid } = v;
+  if (firmwareLock.refuseLockedLink(res, fromUuid, toUuid, alias, { req })) return;
   try {
     const rows = await writeCypher(
       'MATCH (a {uuid: $fromUuid})\n' +
@@ -191,6 +193,7 @@ async function handleDeleteRelationship(req, res) {
   const v = gateAndValidate(req);
   if (v.status) return res.status(v.status).json(v.body);
   const { alias, fromUuid, toUuid } = v;
+  if (firmwareLock.refuseLockedLink(res, fromUuid, toUuid, alias, { req })) return;
   try {
     const rows = await writeCypher(
       'MATCH (a {uuid: $fromUuid})\n' +

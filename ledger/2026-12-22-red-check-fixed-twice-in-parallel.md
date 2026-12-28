@@ -16,4 +16,6 @@ Each duplicate cost a whole story cycle, and each pair took the same story numbe
 
 **Fix direction (not done).** Make the claim early and visible: for example, file the red check's ledger row first, in a pull request of its own, before any fix; and have intake's check for parallel work list local branches and open sessions as well as pull requests and remote branches. Related rows: `2026-11-08-parallel-stories-clash-in-shared-files`, `2026-12-13-parallel-stories-clash-on-adr-numbers`.
 
+**The same gap with a book close, 2026-12-26 (book `node-reduction-verdict`, audit § 7 F13).** Two sessions wrote the close of one book at the same time, each at the owner's word. Their pull requests opened ten minutes apart: TapestryProtocol/tapestry#656 at 03:22 UTC, and #657 at 03:32. #656 merged first, and #657 then conflicted in six files. It cost a second close, a full CI run and a rework. The second session had looked at the open pull requests when it began, and didn't look again right before it opened its own, when #656 was already there.
+
 **Pointer:** `engineering-team/reviews/test-suite-hermeticity/9-growing-file-never-arrives-whole.md` (Round 2, Harness friction); ledger row `2026-12-22-cf18-grown-file-reaches-instance-whole` (A second fix, set aside).

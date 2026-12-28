@@ -19,6 +19,7 @@
  *   FV9  with CHECK_WIRE not set, a write that adds a broken end is refused, with the ends, and nothing is kept
  *   FV63 the locks go by the warp: a warp node and the installed-firmware record's address are locked, a weft's node and one
  *        made here are not; and a warp another process wrote is loaded by the next call that asks for the current list
+ *   FV64 an element made here becomes a concept in place, keeps its key and leaves the graph tight; a warp node doesn't
  *   FV10 the screens' reader of broken ends keeps what it can show and drops the rest
  *   FV11 a weft on another warp, a weft naming a number nobody defines, and two wefts of one name are refused
  *   FV12 every name the rules use is bound to the number rules.dl gives it
@@ -215,6 +216,20 @@ test('FV9 with CHECK_WIRE not set, a write that adds a broken end is refused wit
   const body = F.refused(a, 'bad', 409, 'broken-end');
   assert(body.brokenEnds.length > 0 && body.brokenEnds.every((e) => /^r\d+$/.test(e.rule) && typeof e.says === 'string' && typeof e.inGraph === 'boolean'), show(body.brokenEnds));
   assert(!JSON.stringify(a.state().nodes).includes('Tizio'), 'nothing of it is kept');
+});
+
+test('FV64 promote-to-concept makes an own element a concept in place, tight, and refuses a warp node', () => {
+  const a = v2(seeded().state, [at('lamp', 'POST', 'graph/create-concept', { name: 'lamp' })]);
+  const lamp = F.data(a, 'lamp').concept.conceptHeader;
+  const b = v2(a.state(), [at('desk', 'POST', 'graph/create-element', { concept: lamp, name: 'desk lamp' })]);
+  const desk = F.data(b, 'desk').element.tapestryKey;
+  const c = v2(b.state(), [at('go', 'POST', 'graph/promote-to-concept', { node: desk }), at('in', 'POST', 'graph/create-element', { concept: desk, name: 'the green one' }), at('warp', 'POST', 'graph/promote-to-concept', { node: '99004' }), at('wire', 'GET', 'rules/check-wire')]);
+  const made = F.data(c, 'go');
+  assert(made.outcome === 'promoted' && made.concept.conceptHeader === desk && Object.values(made.concept.nodes).every((k) => /^local#\d+$/.test(k)), show(made));
+  assert(F.data(c, 'in').outcome === 'created', 'the new concept takes an element');
+  F.refused(c, 'warp', 409, 'firmware-node');
+  const wire = F.data(c, 'wire');
+  assert(wire.tight === true, show(wire.brokenEnds));
 });
 
 test('FV63 the route locks go by the warp, also with no installed-firmware record, and a warp written elsewhere is loaded', () => {

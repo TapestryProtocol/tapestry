@@ -45,7 +45,7 @@ const { liveLinkCheck } = require('./helpers/liveLinkChecks');
 
 const ROOT = path.resolve(__dirname, '..');
 const SITE_TRUST = path.join(ROOT, 'src/utils/siteTrust.js');
-const CONTROL_PANEL = path.join(ROOT, 'bin/control-panel.js');
+const CONTROL_PANEL = path.join(ROOT, 'src/app.js');
 const BRIEFING = path.join(ROOT, 'docs/information-for-agents.md');
 const AGENT_PROMPT = path.join(ROOT, 'ui/src/utils/agentPrompt.js');
 const PAGE = path.join(ROOT, 'ui/src/pages/InformationForAgents.jsx');
@@ -363,7 +363,7 @@ test('S1 control-panel registers the briefing route before the session middlewar
   const routeIdx = src.search(/app\.get\(\s*(?:INFORMATION_FOR_AGENTS_PATH|['"`]\/information-for-agents\.md['"`])/);
   const sessionIdx = src.search(/app\.use\(\s*session\(/);
   const catchAllIdx = src.indexOf("dist/index.html'");
-  assert(routeIdx !== -1, 'bin/control-panel.js must register GET /information-for-agents.md.');
+  assert(routeIdx !== -1, 'src/app.js must register GET /information-for-agents.md.');
   assert(sessionIdx !== -1 && catchAllIdx !== -1, 'the session middleware and SPA catch-all must still exist.');
   assert(routeIdx < sessionIdx,
     'the route must precede app.use(session(...)) so agent fetches mint no Redis session.');
@@ -375,8 +375,8 @@ test('S1 control-panel registers the briefing route before the session middlewar
 test('S2 the briefing route serves text/plain; charset=utf-8 from the loader', () => {
   const src = readSafe(CONTROL_PANEL) || '';
   const start = src.search(/app\.get\(\s*(?:INFORMATION_FOR_AGENTS_PATH|['"`]\/information-for-agents\.md['"`])/);
-  assert(start !== -1, 'bin/control-panel.js must register GET /information-for-agents.md.');
-  const handler = src.slice(start, src.indexOf('\n});', start) + 4);
+  assert(start !== -1, 'src/app.js must register GET /information-for-agents.md.');
+  const handler = src.slice(start, src.indexOf('\n    });', start) + 8);
   assert(/text\/plain; charset=utf-8/.test(handler), 'the handler must set Content-Type: text/plain; charset=utf-8.');
   assert(/readInformationForAgents\(\)/.test(handler), 'the handler must read the briefing through readInformationForAgents().');
 });
@@ -386,7 +386,7 @@ test('S3 the /llms.txt route passes the deployment domain from DOMAIN_NAME, neve
   assert(/buildLlmsTxt\(\s*\{\s*domain:\s*process\.env\.DOMAIN_NAME\s*\}\s*\)/.test(src),
     'the /llms.txt route must call buildLlmsTxt({ domain: process.env.DOMAIN_NAME }).');
   const start = src.search(/app\.get\(\s*LLMS_TXT_PATH/);
-  const handler = src.slice(start, src.indexOf('\n});', start));
+  const handler = src.slice(start, src.indexOf('\n    });', start));
   assert(!/req\.(get|header|headers|hostname|host)\b/.test(handler),
     'the /llms.txt handler must not read the request host — it is attacker-controllable (same rule as security.txt).');
 });

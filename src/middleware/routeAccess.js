@@ -299,11 +299,13 @@ const ROUTE_ACCESS = Object.freeze({
   'POST /api/neo4j/query': allow('public',
     "The read backbone of public browsing (book negentropy-sync-access decision 3); the handler keeps write Cypher " +
     "on the owner's side (ADR 0001)."),
+  'POST /api/neo4j/wipe': OWNER_ONLY_ACTION,
   'GET /api/network-status': PUBLIC_READ,
   'GET /api/ready': PUBLIC_READ,
   'GET /api/nip05/verify': PUBLIC_READ,
   'POST /api/normalize/add-node-as-element': OWNER_ONLY_ACTION,
   'POST /api/normalize/add-relationship': OWNER_ONLY_ACTION,
+  // Closed (410): use graph create-set. Kept registered as owner-only so non-owners still get 401/403 first.
   'POST /api/normalize/add-subset': OWNER_ONLY_ACTION,
   'POST /api/normalize/add-to-set': OWNER_ONLY_ACTION,
   'POST /api/normalize/adoption-disposition': OWNER_ONLY_ACTION,
@@ -336,6 +338,7 @@ const ROUTE_ACCESS = Object.freeze({
   'POST /api/normalize/save-schema': OWNER_ONLY_ACTION,
   'POST /api/normalize/set-b-tag': OWNER_ONLY_ACTION,
   'POST /api/normalize/set-json-tag': OWNER_ONLY_ACTION,
+  // Closed (410): use graph update-concept. Kept registered as owner-only so non-owners still get 401/403 first.
   'POST /api/normalize/set-slug': OWNER_ONLY_ACTION,
   'POST /api/normalize/skeleton': OWNER_ONLY_ACTION,
   'POST /api/normalize/skip-proposal': OWNER_ONLY_ACTION,
@@ -375,6 +378,12 @@ const ROUTE_ACCESS = Object.freeze({
   // it; only the owner's sign-in or the instance itself flips it, never an admin.
   'GET /api/firmware-safety': OWNER_READ,
   'PUT /api/firmware-safety': OWNER_ONLY_ACTION,
+  // Who may read this brain (ADR security-auth-exposure/0012): the owner, admins and local callers see it, since Settings
+  // shows it to both (ADR security-auth-exposure/0015). Only the owner and local callers save a choice, never an admin.
+  'GET /api/read-access': OWNER_READ,
+  'PUT /api/read-access': OWNER_ONLY_ACTION,
+  // Answers about the caller only: whether it may read.
+  'GET /api/read-access/check': PUBLIC_READ,
   'POST /api/publish-signed-kind10040': allow('signed-in',
     "Publishing a validly signed kind 10040 (any author; the handler verifies the signature and relays it as signed, principle 2); legacy customer pages."),
   'GET /api/ranking-status': PUBLIC_READ,
@@ -482,6 +491,7 @@ const ROUTE_ACCESS = Object.freeze({
   'GET /api/tags/applicability': PUBLIC_READ,
   'GET /api/tags/index': PUBLIC_READ,
   'GET /api/tapestry-key/:key': PUBLIC_READ,
+  // Closed (410): only the derive step writes to the cache (use graph update-node and derive/:key or derive-all/:label).
   'POST /api/tapestry-key/:key': OWNER_ONLY_ACTION,
   'POST /api/tapestry-key/derive-all/:label': OWNER_ACTION,
   'GET /api/tapestry-key/derive-status': PUBLIC_READ,

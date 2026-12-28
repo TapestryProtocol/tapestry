@@ -1,6 +1,8 @@
 'use strict';
 const { checkSlug } = require('./slug');
 const { checkCaps } = require('./caps');
+const { keepPublicAtUpgradeList } = require('./config');
+const { validateChoices } = require('./render');
 const { Refusal } = require('./refusal');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -65,27 +67,32 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
    * when. compose makes a new container only when the image or the brain's settings changed, so an unchanged id means
    * the brain was not restarted. An id that cannot be read counts as a change, since nothing says otherwise.
    */
-  async function startAndRecord(slug, imageTag, start) {
+  async function startAndRecord(slug, imageTag, readAccess, start) {
     const before = await backend.containerId(slug);
     await start();
     const [after, build] = await Promise.all([backend.containerId(slug), backend.imageBuild(imageTag)]);
     const changed = before === null || after === null || before !== after;
-    registry.patch(slug, { build, ...(changed ? { updatedAt: iso(now()) } : {}) });
+    registry.patch(slug, {
+      build,
+      startedReadAccess: readAccess,
+      writtenChoices: null,
+      ...(changed ? { updatedAt: iso(now()) } : {}),
+    });
     return changed;
   }
 
   const buildName = (build) => (build ? build.slice(0, 9) : 'an unlabelled build');
 
-  async function runCreate(slug, ownerPubkey, imageTag, setPhase, { purgeFirst = false, publishLocalOnly = 'true' } = {}) {
+  async function runCreate(slug, ownerPubkey, imageTag, setPhase, { purgeFirst = false } = {}) {
     try {
+      const { choices } = registry.find(slug);
+      validateChoices(choices);
       if (purgeFirst) {
-        // Retry and Start fresh send no choice: keep the brain's own, read before the purge deletes its .env (ADR 0002).
-        publishLocalOnly = backend.readPublishLocalOnly(slug) ?? 'true';
         setPhase('deleting the old data');
         await backend.purge(slug);
       }
       setPhase('starting');
-      await startAndRecord(slug, imageTag, () => backend.create({ slug, ownerPubkey, imageTag, publishLocalOnly, onPhase: setPhase }));
+      await startAndRecord(slug, imageTag, choices.readAccess, () => backend.create({ slug, ownerPubkey, imageTag, choices, onPhase: setPhase }));
       registry.transition(slug, 'running', { everRunning: true, lastError: null });
     } catch (err) {
       fail(slug, err);
@@ -95,7 +102,20 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
 
   async function runRestore(slug, imageTag, setPhase) {
     try {
-      await startAndRecord(slug, imageTag, () => backend.restore({ slug, imageTag, onPhase: setPhase }));
+      const r = registry.find(slug);
+      validateChoices(r.choices);
+      await startAndRecord(
+        slug,
+        imageTag,
+        r.choices.readAccess,
+        () => backend.restore({
+          slug,
+          imageTag,
+          choices: r.choices,
+          expectedChoices: r.writtenChoices ?? r.choices,
+          onPhase: setPhase,
+        }),
+      );
       return true;
     } catch (err) {
       fail(slug, err);
@@ -103,10 +123,99 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
     }
   }
 
+  const choicesView = (r) => ({
+    readAccess: r.choices?.readAccess ?? null,
+    leftPublicByUpgrade: r.choices?.leftPublicByUpgrade ?? null,
+    closedByUpgrade: r.choices?.closedByUpgrade ?? null,
+    closedByUpgradeDone: Boolean(r.choices?.closedByUpgrade && r.startedReadAccess === 'private'),
+  });
+
+  function sayUpgradeMarks(say) {
+    const live = registry.live();
+    const leftOpen = [];
+    const closedDone = [];
+    const stillOpenUpdate = [];
+    const stillOpenRetry = [];
+    const notRunning = [];
+    for (const r of live) {
+      if (r.choices?.leftPublicByUpgrade) {
+        leftOpen.push(r.slug);
+      } else if (r.choices?.closedByUpgrade) {
+        if (r.startedReadAccess === 'private') closedDone.push(r.slug);
+        else if (r.status === 'running') stillOpenUpdate.push(r.slug);
+        else if (r.status === 'failed') stillOpenRetry.push(r.slug);
+        else notRunning.push(r.slug);
+      }
+    }
+    if (leftOpen.length) say(`left public by upgrade: ${leftOpen.join(', ')}`);
+    if (closedDone.length) say(`closed by upgrade: ${closedDone.join(', ')}`);
+    if (stillOpenUpdate.length) say(`marked private, still open until its next update: ${stillOpenUpdate.join(', ')}`);
+    if (stillOpenRetry.length) say(`marked private, not confirmed closed until it is started again with Retry: ${stillOpenRetry.join(', ')}`);
+    if (notRunning.length) say(`marked private, not running: ${notRunning.join(', ')}`);
+  }
+
   return {
     /** Resolves when no work is left. */
     async idle() {
       while (jobs.size > 0) await Promise.allSettled([...jobs]);
+    },
+
+    /**
+     * Settles every live record that predates the choices object, synchronously before the launcher listens or accepts
+     * commands. Records that already hold choices are untouched. Invalid keepPublicAtUpgrade entries stop startup before
+     * any record is marked, and a registry write error propagates so startup stops.
+     */
+    adoptOldRecords() {
+      const live = registry.live();
+      const toMark = live.filter((r) => !r.choices);
+      if (toMark.length === 0) return;
+
+      const keepList = keepPublicAtUpgradeList(getConfig(), log);
+      const liveBySlug = new Map(live.map((r) => [r.slug, r]));
+      for (const name of keepList) {
+        if (!liveBySlug.has(name)) {
+          throw new Error(`keepPublicAtUpgrade: unknown brain ${JSON.stringify(name)}; names must match the first column of cli.js list exactly`);
+        }
+      }
+      const keepSet = new Set(keepList);
+      for (const name of keepSet) {
+        if (liveBySlug.get(name).choices) {
+          log(`[launcher] ${JSON.stringify(name)} in keepPublicAtUpgrade is already marked; left unchanged`);
+        }
+      }
+      const day = iso(now()).slice(0, 10);
+      let closedCount = 0;
+      let keptPublicCount = 0;
+      for (const r of toMark) {
+        let publishLocalOnly = 'true';
+        try {
+          const raw = backend.readPublishLocalOnly(r.slug);
+          if (raw !== null && raw !== undefined) {
+            const cleaned = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
+            if (/[\r\n]/.test(cleaned)) {
+              log(`[launcher] ${r.slug}: publishLocalOnly in .env is not a single line; defaulting to true`);
+              publishLocalOnly = 'true';
+            } else {
+              publishLocalOnly = cleaned;
+            }
+          }
+        } catch (err) {
+          log(`[launcher] ${r.slug}: could not read .env (${errorText(err)}); defaulting publishLocalOnly to true`);
+        }
+        const keepOpen = keepSet.has(r.slug);
+        const choices = keepOpen
+          ? { readAccess: 'public', leftPublicByUpgrade: day, closedByUpgrade: null, publishLocalOnly, firmware: 'v1' }
+          : { readAccess: 'private', leftPublicByUpgrade: null, closedByUpgrade: day, publishLocalOnly, firmware: 'v1' };
+        registry.patch(r.slug, { choices });
+        if (keepOpen) {
+          keptPublicCount++;
+          log(`[launcher] marked ${JSON.stringify(r.slug)} as public (leftPublicByUpgrade ${day})`);
+        } else {
+          closedCount++;
+          log(`[launcher] marked ${JSON.stringify(r.slug)} as private (closedByUpgrade ${day})`);
+        }
+      }
+      log(`[launcher] marking done: ${closedCount} private, ${keptPublicCount} kept public`);
     },
 
     list() {
@@ -123,6 +232,7 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
         url: urlOf(r.slug),
         phase: work.get(r.slug) ?? null,
         queued: queue.isWaiting(r.slug),
+        ...choicesView(r),
       }));
     },
 
@@ -140,6 +250,7 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
         url: urlOf(slug),
         logTail: backend.readLog(slug),
         neo4jPassword: backend.readPassword(slug),
+        ...choicesView(r),
       };
     },
 
@@ -185,12 +296,19 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
           }
         });
       } else {
+        const publishLocalOnly = publishOutside === true ? 'false' : 'true';
+        const choices = {
+          readAccess: 'private',
+          leftPublicByUpgrade: null,
+          closedByUpgrade: null,
+          publishLocalOnly,
+          firmware: 'v1',
+        };
         registry.add({
           slug, ownerPubkey: owner, status: 'creating', imageTag, createdAt: iso(now()),
-          destroyedAt: null, reapAfter: null, lastError: null, everRunning: false,
+          destroyedAt: null, reapAfter: null, lastError: null, everRunning: false, choices,
         });
-        const publishLocalOnly = publishOutside === true ? 'false' : 'true';
-        schedule(slug, 'starting', (setPhase) => runCreate(slug, owner, imageTag, setPhase, { publishLocalOnly }));
+        schedule(slug, 'starting', (setPhase) => runCreate(slug, owner, imageTag, setPhase));
       }
       return { slug, status: 'creating' };
     },
@@ -275,17 +393,31 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
         });
       } catch (err) {
         say(`the pull failed: ${errorText(err)}`);
+        sayUpgradeMarks(say);
         return { ok: false, error: errorText(err) };
       }
       const rolled = [];
       const unchanged = [];
       for (const { slug } of registry.live().filter((r) => r.status === 'running')) {
         const outcome = await queue.enqueue(slug, async () => {
-          if (registry.find(slug)?.status !== 'running' || work.has(slug)) return 'skipped';
+          const r = registry.find(slug);
+          if (r?.status !== 'running' || work.has(slug)) return 'skipped';
           work.set(slug, 'updating');
           try {
             say(`updating ${slug}`);
-            const changed = await startAndRecord(slug, imageTag, () => backend.restore({ slug, imageTag, onPhase: (p) => work.set(slug, p) }));
+            const changed = await startAndRecord(
+              slug,
+              imageTag,
+              r.choices.readAccess,
+              () => backend.restore({
+                slug,
+                imageTag,
+                choices: r.choices,
+                expectedChoices: r.writtenChoices ?? r.choices,
+                onPhase: (p) => work.set(slug, p),
+                onReplaced: (vars) => say(`${slug}: replaced ${vars.join(', ')} in .env from the record`),
+              }),
+            );
             registry.patch(slug, { imageTag, lastError: null });
             say(changed ? `${slug}: restarted on ${buildName(build)}` : `${slug}: already on ${buildName(build)}, not restarted`);
             return changed ? 'rolled' : 'unchanged';
@@ -297,11 +429,15 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
             work.delete(slug);
           }
         });
-        if (outcome === 'failed') return { ok: false, failed: slug, rolled, unchanged, build };
+        if (outcome === 'failed') {
+          sayUpgradeMarks(say);
+          return { ok: false, failed: slug, rolled, unchanged, build };
+        }
         if (outcome === 'rolled') rolled.push(slug);
         if (outcome === 'unchanged') unchanged.push(slug);
       }
       say(`done: ${rolled.length} restarted, ${unchanged.length} not restarted`);
+      sayUpgradeMarks(say);
       return { ok: true, rolled, unchanged, build };
     },
 
@@ -317,9 +453,16 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
       }
       for (const { slug } of registry.live().filter((b) => b.status === 'running' && !work.has(b.slug))) {
         await queue.enqueue(slug, async () => {
-          if (registry.find(slug)?.status !== 'running' || work.has(slug)) return;
+          const r = registry.find(slug);
+          if (r?.status !== 'running' || work.has(slug)) return;
           try {
-            await backend.ensureUp(slug);
+            await backend.ensureUp({
+              slug,
+              imageTag: r.imageTag,
+              choices: r.choices,
+              expectedChoices: r.writtenChoices ?? r.choices,
+            });
+            if (r.writtenChoices) registry.patch(slug, { writtenChoices: null });
           } catch (err) {
             log(`[launcher] reconcile ${slug}: ${errorText(err)}`);
             fail(slug, err);

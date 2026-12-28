@@ -3,8 +3,11 @@
  * A fake for src/operations/graph.js, the seam every graph operation and rule reaches Neo4j through (ADR
  * graph-operations-foundation/0004 Decision 9). Story graph-operations-foundation #4 is its first user.
  *
- * fakeGraph(stateFile) returns the seam's two methods over a graph kept in a JSON state file, so the test that set the
- * graph up can read what was committed:
+ * fakeGraph(stateFile, { memory = false, log = true, holdInMemory = false } = {}) returns the seam's two methods over a
+ * graph kept in a JSON state file, so the test that set the graph up can read what was committed. With
+ * holdInMemory: true, the graph and read log lines are held in memory between disk writes; every commit and rollback
+ * writes the whole state (with held read lines in place) back to the file, and flush() writes any remaining held lines.
+ * Outside changes with no held lines trigger a re-read; outside changes while lines are held throw.
  *
  *   { nodes: [{ eid, labels, props }], rels: [{ eid, type, from, to, props }], failures: {}, log: [], nextEid }
  *
@@ -169,6 +172,7 @@ const { runQuery } = require('./nodeCypherFake');
 const { runPathQuery, plainProps, isNeoInt } = require('./pathCypherFake');
 const { showFulltextIndexes } = require('./fulltextFake');
 const { keyNode } = require('../../src/lib/tapestry-key-cypher');
+const { cloneValue, makeHeldState } = require('./heldGraphState');
 
 const oneLine = (q) => String(q).replace(/\s+/g, ' ').trim();
 /**
@@ -796,21 +800,24 @@ const KIND = (q) => {
   return 'read';
 };
 
-function fakeGraph(stateFile, { memory = false, log: keepLog = true } = {}) {
-  let mem = memory ? readState(stateFile) : null;
+
+function fakeGraph(stateFile, { memory = false, log: keepLog = true, holdInMemory = false } = {}) {
+  const held = holdInMemory ? makeHeldState(stateFile) : null;
+  let mem = (!holdInMemory && memory) ? readState(stateFile) : null;
   if (mem) Object.defineProperty(mem, '_frozenForRead', { value: true, enumerable: false });
-  const load = () => (memory ? mem : readState(stateFile));
+  const load = () => (holdInMemory ? held.syncFromDisk() : (memory ? mem : readState(stateFile)));
   const save = (next) => {
+    if (holdInMemory) { held.writeAndCache(next); return; }
     if (memory) {
       Object.defineProperty(next, '_frozenForRead', { value: true, enumerable: false });
       mem = next;
     }
     writeState(stateFile, next);
   };
-  return {
+  const api = {
     currentState() { return load(); },
     async writeTransaction(work) {
-      const committed = load();
+      const committed = holdInMemory ? held.snapshotWithHeld() : load();
       const s = copy(committed);
       const log = [];
       // failures.vanish and failures.entityNotFound fail the first statement (story graph-operations-first-slice #26),
@@ -904,6 +911,11 @@ function fakeGraph(stateFile, { memory = false, log: keepLog = true } = {}) {
     async read(cypher, params) {
       const s = load();
       const rows = exec(s, cypher, params).rows;
+      if (holdInMemory) {
+        const out = cloneValue(rows);
+        if (keepLog) held.holdLine({ call: 'read', kind: KIND(cypher), query: oneLine(cypher).slice(0, 200) });
+        return out;
+      }
       if (keepLog) {
         const after = memory ? s : readState(stateFile);
         after.log.push({ call: 'read', kind: KIND(cypher), query: oneLine(cypher).slice(0, 200) });
@@ -912,6 +924,11 @@ function fakeGraph(stateFile, { memory = false, log: keepLog = true } = {}) {
       return rows;
     },
   };
+  if (holdInMemory) {
+    api.holdsInMemory = true;
+    api.flush = () => held.flush();
+  }
+  return api;
 }
 
 /** Run statements over a state object in memory, for a test that calls a rule's violations(items, read) itself. */
