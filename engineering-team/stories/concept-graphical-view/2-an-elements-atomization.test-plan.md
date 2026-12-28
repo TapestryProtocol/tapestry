@@ -31,6 +31,13 @@ Where the story says "as on the element's own Graphical View", the tests draw th
 | CEA-U27 | Making them, a failed read after that, and "Try again": the view stays, and hiding still goes back to where it stood at first |
 | CEA-U28 | Another element's shown while one's are, then hidden, drawn or failed |
 
+**Added after the review, 2026-12-28,** for two faults that no test noticed (its findings 1 and 2). Each fails on its own fault, put into a scratch copy, and passes on the branch.
+
+| Test | What it covers |
+|---|---|
+| CEA-U29 | Another element's shown while the first one's card asks: the card goes, and nothing asks over the wrong counts |
+| CEA-U30 | One tab panel, whichever tab is open |
+
 ## Edge cases
 
 - An element 4,000 px and more below the property tree, and one drawn as a concept's header (CEA-L8, CEA-U5).

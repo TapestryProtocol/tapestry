@@ -4,7 +4,7 @@
  *
  * Story: engineering-team/stories/concept-graphical-view/2-an-elements-atomization.md
  * ADR:   engineering-team/decisions/concept-graphical-view/0002-an-elements-atoms-stand-left-of-the-sets.md (Decisions 2 to 5)
- * Plan:  engineering-team/stories/concept-graphical-view/2-an-elements-atomization.test-plan.md (CEA-U1 to CEA-U28)
+ * Plan:  engineering-team/stories/concept-graphical-view/2-an-elements-atomization.test-plan.md (CEA-U1 to CEA-U30)
  *
  * Stack-free. Through test/helpers/jsxRender.js it mounts ConceptGraphical.jsx and PreviewPanel.jsx beside each other as
  * ExplorerPage does: the real panels' context round both, the real toast round the page alone. fetch answers from
@@ -14,7 +14,8 @@
  * What the tab holds is what stands in its tab panel, put there by the panel or through a portal (tabOf).
  *
  * Before the story was built every test failed because no panel had the tab "Atomization", and CEA-U3 on the third tab the
- * arrow keys should reach. CEA-U27 and CEA-U28 came with the implementation.
+ * arrow keys should reach. CEA-U27 and CEA-U28 came with the implementation, CEA-U29 and
+ * CEA-U30 after the review.
  */
 
 const path = require('path');
@@ -764,6 +765,30 @@ test('CEA-U28 (AC4): showing another element\'s, then hiding them, goes back to 
     });
   }
 });
+
+// ── added after the review: two faults no test above notices ───────────────────────────────────────────────────────────
+
+test('CEA-U29 (AC6; review round 1, finding 1): showing another element\'s with the card open drops the card: until the other\'s answer comes the tab only says that it reads, so nothing asks to make its Atoms over the first one\'s counts', () => with_({}, async (p) => {
+  await toCard(p);
+  await select(p, 'Fido,');
+  const letGo = p.holdBack('describe-atoms', FIDO.key);
+  await press(p, inTab(p, SHOW), SHOW);
+  const reading = fill(WORDS.X195[0], { name: FIDO.name });
+  assert(squash(tabSays(p)) === squash(HIDE + reading), `"${HIDE}" and "${reading}" alone; the tab reads "${tabSays(p)}"`);
+  await letGo();
+  assert(solid(p) === 4 && !inTab(p, WORDS.CH364) && same(p.posts, [DRY]), `Fido's Atoms and no card; the tab reads "${tabSays(p)}", sent ${show(p.posts)}`);
+}));
+
+test('CEA-U30 (AC1; review round 1, finding 2): the panel holds one tab panel, whichever tab is open, and the overview is not in "Atomization"', () => with_({}, async (p) => {
+  await select(p, 'Rover,');
+  const overview = tabSays(p);
+  for (const tab of [OVERVIEW, JSON_TAB, TAB]) {
+    await pick(p, tab);
+    const panels = all(p.env.tree, (n) => n.props && n.props.role === 'tabpanel');
+    assert(panels.length === 1, `${tab}: one tab panel; got ${panels.length}`);
+    assert((flat(text(panelIn(p))).includes(overview)) === (tab === OVERVIEW), `${tab}: the overview is ${tab === OVERVIEW ? '' : 'not '}in the panel; it reads "${flat(text(panelIn(p)))}"`);
+  }
+}));
 
 async function run() {
   let passed = 0;
