@@ -18,3 +18,5 @@ boot, and an idle first-boot router config.
 6. `engineering-team/stories/brains-launcher/6-the-edge-asks-before-the-root-address.md`
 7. `engineering-team/stories/brains-launcher/7-the-record-follows-the-owners-choice.md`
 8. `engineering-team/stories/brains-launcher/8-the-words-say-a-new-brain-is-private.md`
+9. `engineering-team/stories/brains-launcher/9-a-brain-is-given-time-to-stop-cleanly.md`
+10. `engineering-team/stories/brains-launcher/10-a-new-brain-on-firmware-v2.md`
