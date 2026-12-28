@@ -1006,26 +1006,91 @@ async function withRealCaddy(fn) {
 
 /* ── Edge Caddyfile checks ── */
 
+/**
+ * A Caddyfile as its lines, each a string of tokens with one space between, without comments and blank lines. Caddy
+ * starts a comment at a # that begins a token, and ends a directive at the end of its line, so the lines are kept apart.
+ */
+function caddyLines(text) {
+  return text.split('\n').map((line) => {
+    const tokens = line.trim().split(/\s+/).filter(Boolean);
+    const comment = tokens.findIndex((t) => t.startsWith('#'));
+    return (comment === -1 ? tokens : tokens.slice(0, comment)).join(' ');
+  }).filter(Boolean);
+}
+
+/** The lines of the block that `opening` starts, from that line to its closing brace, and the lines around it. */
+function cutBlock(lines, opening) {
+  const start = lines.indexOf(opening);
+  assert.ok(start > -1, `missing "${opening}"`);
+  assert.equal(lines.lastIndexOf(opening), start, `"${opening}" must be there once`);
+  let depth = 0;
+  let end = start;
+  do {
+    if (lines[end].endsWith('{')) depth++;
+    else if (lines[end] === '}') depth--;
+    end++;
+  } while (depth > 0 && end < lines.length);
+  assert.equal(depth, 0, `"${opening}" is never closed`);
+  return { block: lines.slice(start, end), rest: [...lines.slice(0, start), ...lines.slice(end)] };
+}
+
+// The two blocks that guard the database's address. A change to either is a change to who gets in, so it is made here too.
+const BOLT_MATCHER = caddyLines(`
+  @bolt {
+    path /
+    header Connection *Upgrade*
+    header Upgrade websocket
+  }
+`);
+const BOLT_ROUTE = caddyLines(`
+  route @bolt {
+    reverse_proxy brain-{labels.2}-tapestry:80 {
+      method GET
+      rewrite /api/read-access/check
+      header_up -Connection
+      header_up -Upgrade
+      header_up X-Forwarded-Method {method}
+      header_up X-Forwarded-Uri {uri}
+      @open status 204
+      handle_response @open {
+        vars read_access open
+      }
+      handle_response {
+        respond 401
+      }
+    }
+    reverse_proxy brain-{labels.2}-tapestry:7687
+  }
+`);
+// Every other proxy line in the file. The database's port is in the checked route above and nowhere else.
+const OTHER_PROXIES = ['reverse_proxy launcher:9000', 'reverse_proxy brain-{labels.2}-tapestry:80'];
+
 test('the file names no brain and reads no read-access setting', () => {
   const cf = fs.readFileSync(CADDYFILE, 'utf8');
   assert.doesNotMatch(cf, /BRAINSTORM_READ_ACCESS/);
-  const brain = cf.slice(cf.indexOf('*.{$BASE_DOMAIN'));
-  assert.ok(brain.length > 0, 'missing brain site block');
-  const routeMatch = brain.match(/route\s+@bolt\s*\{([\s\S]*?)\n\t\}/);
-  assert.ok(routeMatch, 'missing route @bolt block');
-  const routeBody = routeMatch[1];
-  const checkIdx = routeBody.indexOf('/api/read-access/check');
-  const dbIdx = routeBody.indexOf('brain-{labels.2}-tapestry:7687');
-  assert.ok(checkIdx > -1, 'route @bolt must ask /api/read-access/check');
-  assert.ok(dbIdx > -1, 'route @bolt must proxy to brain-{labels.2}-tapestry:7687');
-  assert.ok(checkIdx < dbIdx, 'check must come before port 7687');
-  assert.match(routeBody, /reverse_proxy\s+brain-\{labels\.2\}-tapestry:80\s*\{/, 'check must ask port 80');
-  assert.doesNotMatch(routeBody, /:7778/, 'edge must never ask the app port directly');
-  assert.match(routeBody, /@open\s+status\s+204\b/, 'only 204 may open the door');
-  assert.match(routeBody, /respond\s+401\b/, 'non-204 answers must return 401');
-  assert.equal((cf.match(/7687/g) || []).length, 1, 'there must be no other path to port 7687');
   assert.doesNotMatch(stripComments(cf), /\bbrain-(?!\{labels\.2\})[a-z0-9-]+-tapestry\b/, 'Caddyfile must name no brain');
   assert.doesNotMatch(cf, /trusted_proxies/, 'Caddyfile must not trust incoming forwarding headers from unknown proxies');
+});
+
+test('the root address\'s matcher and its checked route are the expected blocks, token for token', () => {
+  const lines = caddyLines(fs.readFileSync(CADDYFILE, 'utf8'));
+  const site = cutBlock(lines, '*.{$BASE_DOMAIN:tapestry.ninja} {').block;
+  assert.deepEqual(cutBlock(site, '@bolt {').block, BOLT_MATCHER);
+  assert.deepEqual(cutBlock(site, 'route @bolt {').block, BOLT_ROUTE);
+});
+
+test('every upstream in the edge\'s file is on the list, and the database\'s port is only behind the check', () => {
+  const lines = caddyLines(fs.readFileSync(CADDYFILE, 'utf8'));
+  const { rest } = cutBlock(lines, 'route @bolt {');
+  // Quotes and backslashes can spell a directive another way, and the file needs none but the header's value.
+  assert.deepEqual(rest.filter((l) => /["`\\]|<</.test(l) && !l.startsWith('header Strict-Transport-Security ')), []);
+  const proxies = rest.filter((l) => /\breverse_proxy\b/.test(l));
+  assert.deepEqual([...proxies].sort(), [...OTHER_PROXIES].sort(), 'a new upstream has to be added to this list');
+  // Other directives that send a request somewhere, or bring lines in from elsewhere.
+  assert.deepEqual(rest.filter((l) => /\b(forward_auth|php_fastcgi|import|invoke|to|dynamic|transport)\b/.test(l)), []);
+  assert.deepEqual(rest.filter((l) => /:(7687|7474|7778|7780)\b/.test(l)), [], 'no other line may name a brain\'s inner port');
+  const settings = [...new Set(rest.join('\n').match(/\{\$[^}]*\}/g))].sort();
+  assert.deepEqual(settings, ['{$BASE_DOMAIN:tapestry.ninja}', '{$CADDY_GLOBAL_EXTRA}'], 'no other setting may reach the file');
 });
 
 test('204 lets the WebSocket through; any other answer gives 401, and the stand-in database records no request', async () => {
