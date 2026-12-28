@@ -1,6 +1,6 @@
 # Story 10: A new brain on firmware v2
 
-**Status:** Draft
+**Status:** Done
 **Created:** 2026-12-28
 **Type:** Feature
 **Epic:** `brains-launcher`
@@ -50,4 +50,4 @@ None. This is deployment configuration for the launcher in `deploy/`.
 ## Linked artifacts
 - ADR: none. The firmware is already one of the choices ADR `brains-launcher/0003` keeps in the record.
 - Test plan: `engineering-team/stories/brains-launcher/10-a-new-brain-on-firmware-v2.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/brains-launcher/10-a-new-brain-on-firmware-v2.md`
