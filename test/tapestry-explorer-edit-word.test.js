@@ -2240,6 +2240,67 @@ test('ES5: WordFields shows the installed-firmware record\'s own reason with no 
 });
 
 // ── runner ──
+// ── a property that names the format of its values (story graph-operations-first-slice #136, AC5; ADR
+// graph-operations-first-slice/0136 Decision 9 and Amendment 1, items 3 and 4) ──
+
+/** The fake where dog's breed names the format breed.slug, and Rover's breed is `held`. */
+function readableBreed(held) {
+  const G = makeGraph();
+  const rover = G.words.get('tk-rover');
+  rover.graph.dog.breed = held;
+  rover.stored = clone(rover.graph);
+  const answers = {
+    describe: (call) => {
+      const a = clone(defaultAnswer(G, call));
+      const breed = a.body.data.properties.find((x) => x.name === 'breed');
+      if (breed) breed.enumerates.format = 'breed.slug';
+      return a;
+    },
+    choices: (call) => {
+      const a = clone(defaultAnswer(G, call));
+      if (call.query.get('valuesFor')) for (const e of a.body.data.elements) e.value = slugOf(e.name);
+      return a;
+    },
+  };
+  return { graph: G, answers };
+}
+const breedButton = (p) => { const row = rowFor(editForm(p.env.tree), 'breed'); return row && row.controls.find((c) => c.type === 'button' && c.props['aria-labelledby']); };
+
+test('EP19 [graph-operations-first-slice #136]: a saved readable value shows as its element\'s name, and a choice saves the readable value', async () => {
+  await withPage(readableBreed('golden-retriever'), async (p) => {
+    await openEdit(p, 'Rover', 'EP19');
+    await calm(p);
+    assert(breedButton(p) && flat(vtext(breedButton(p))) === 'golden retriever', `EP19: "golden-retriever" shows as its element's name; got ${show(breedButton(p) && flat(vtext(breedButton(p))))}`);
+    await press(p, breedButton(p), 'breed\'s button');
+    const asked = reads(p, 'choices');
+    assert(asked.length && asked.every((c) => c.query.get('valuesFor') === 'tk-p-breed'), `EP19: the values are asked for with valuesFor; got ${show(asked.map((c) => c.url))}`);
+    await press(p, buttonsIn(p.env.tree).find((x) => flat(vtext(x)).startsWith('Beagle')), 'Beagle');
+    assert(flat(vtext(breedButton(p))) === 'Beagle', 'EP19: the button reads the choice');
+    await save(p, 'Rover', 'EP19');
+    assert(updates(p).length === 1 && show(updates(p)[0].body.fields) === show({ breed: 'beagle' }), `EP19: only breed is sent, as its readable value; got ${show(updates(p).map((c) => c.body))}`);
+  });
+});
+
+test('EP20 [graph-operations-first-slice #136]: a rename refused value-in-use says how many words use the name, the first three by name, and keeps what was typed', async () => {
+  const names = ['Clover', 'Thumper', 'Hazel', 'Pip', 'Bun'];
+  const cases = [
+    [5, '5 words still use the name it has now: Clover, Thumper, Hazel and 2 more. One graph batch can rename it and change them together.'],
+    [1, '1 word still uses the name it has now: Clover. One graph batch can rename it and change that word together.'],
+  ];
+  for (const [n, sentence] of cases) {
+    const nodes = names.slice(0, n).map((name, i) => ({ tapestryKey: `tk-holder-${i}`, name }));
+    await withPage({ answers: { update: refused(409, 'value-in-use', { property: 'tk-p-breed', holders: n, nodes }) } }, async (p) => {
+      const form = await openEdit(p, 'Rover', 'EP20');
+      await type(p, controlFor(form, 'name'), 'Lucky', 'name');
+      await press(p, buttonsIn(editForm(p.env.tree)).find((x) => /^Save /.test(nameOf(x))), 'the filled button');
+      const panel = panelOf(editForm(p.env.tree));
+      assert(panel && panel.title === 'Rover keeps its name' && panel.words.includes(sentence), `EP20 (${n}): the panel reads "Rover keeps its name" and "${sentence}" (CH455); got ${show(panel)}`);
+      assert(controlFor(editForm(p.env.tree), 'name').props.value === 'Lucky', 'EP20: what was typed stays');
+      assert(!secretShown(p.env.tree), 'EP20: none of the operation\'s words');
+    });
+  }
+});
+
 async function run() {
   let pass = 0;
   let fail = 0;

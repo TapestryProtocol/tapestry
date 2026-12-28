@@ -1263,6 +1263,48 @@ test('NE14: ExplorerPage passes the role and holds the toast; ConceptPage passes
 });
 
 // ── runner ──
+// ── a property that names the format of its values (story graph-operations-first-slice #136, AC5; ADR
+// graph-operations-first-slice/0136 Decision 9 and Amendment 1, item 3) ──
+
+test('NE15 [graph-operations-first-slice #136]: a field whose property names a format saves the readable value and offers no element without one; with no format it saves the tapestryKey, asking as before', async () => {
+  const G = makeGraph();
+  const breed = G.concepts.get('tk-breed');
+  breed.elements.push({ ...nodeOf('tk-nameless-0003', 'No Slug Yet'), sets: [breed.superset] });
+  const values = { 'tk-beagle-0001': 'beagle', 'tk-golden-0002': 'golden-retriever', 'tk-nameless-0003': null };
+  const answers = {
+    describe: (call) => {
+      const a = JSON.parse(JSON.stringify(defaultAnswer(G, call)));
+      a.body.data.properties.find((x) => x.name === 'breed').enumerates.format = 'breed.slug';
+      return a;
+    },
+    choices: (call) => {
+      const a = JSON.parse(JSON.stringify(defaultAnswer(G, call)));
+      if (call.query.get('valuesFor')) for (const e of a.body.data.elements) e.value = values[e.tapestryKey];
+      return a;
+    },
+  };
+  await withPage({ graph: G, answers }, async (p) => {
+    await openForm(p);
+    await typeIn(p, W().X127[0], 'Big Rover');
+    await press(p, fieldNamed(formOf(p.env.tree), 'breed'), 'breed\'s chooser button');
+    const asked = p.f.calls.filter((c) => c.kind === 'choices');
+    assert(asked.length && asked.every((c) => c.query.get('valuesFor') === 'tk-p-breed'), `NE15: the chooser asks for the values of the property breed (valuesFor); got ${show(asked.map((c) => c.url))}`);
+    const rows = buttonsIn(p.env.tree).filter((x) => /^(Beagle|Golden Retriever|No Slug Yet)/.test(flat(vtext(x))));
+    assert(rows.length === 2, `NE15: an element with no value isn't offered; got ${show(rows.map((x) => flat(vtext(x))))}`);
+    await press(p, rows.find((x) => flat(vtext(x)).startsWith('Beagle')), 'Beagle');
+    assert(flat(vtext(fieldNamed(formOf(p.env.tree), 'breed'))) === 'Beagle', 'NE15: the button reads the element\'s name');
+    await press(p, makeButton(p, 'Big Rover'), 'the filled button');
+    assert(posts(p).length === 1 && posts(p)[0].body.fields.breed === 'beagle', `NE15: the form saves the readable value; got ${show(posts(p).map((c) => c.body))}`);
+  });
+  await withPage({}, async (p) => {
+    await openForm(p);
+    await fillDog(p);
+    await press(p, makeButton(p, 'Big Rover'), 'the filled button');
+    assert(posts(p).length === 1 && posts(p)[0].body.fields.breed === 'tapestry:tk-beagle-0001', `NE15: with no format, the tapestryKey; got ${show(posts(p).map((c) => c.body))}`);
+    assert(reads(p, 'choices').every((c) => !c.query.has('valuesFor')), 'NE15: and the chooser asks as before');
+  });
+});
+
 async function run() {
   let pass = 0;
   let fail = 0;

@@ -643,12 +643,12 @@ test('GB2: the same three steps given four ways, and through the command two way
   assert(caps.req('no-inputs').body.input === 'concept', `the checker names the first input missing; got ${show(caps.req('no-inputs').body)}`);
 });
 
-test('GB3: the table of kinds: create-element, add-relationship and remove-relationship (ADR tapestry-explorer-change/0002), each a loaded graph write with apply and the batch\'s access', () => {
+test('GB3: the table of kinds: create-element, add-relationship, remove-relationship (ADR tapestry-explorer-change/0002), update-node and update-concept (ADR graph-operations-first-slice/0136 Amendment 1), each a loaded graph write with apply and the batch\'s access', () => {
   needBatch();
   const B = need(HELPERS, 'ADR 0079 Implementation notes');
   const { findOperation } = require(INDEX);
   const kinds = Object.keys(B.KINDS || {}).sort();
-  assert(show(kinds) === show(['add-relationship', 'create-element', 'remove-relationship']), `the kinds; got ${show(kinds)}`);
+  assert(show(kinds) === show(['add-relationship', 'create-element', 'remove-relationship', 'update-concept', 'update-node']), `the kinds; got ${show(kinds)}`);
   const me = findOperation('graph', 'batch');
   for (const kind of kinds) {
     const op = findOperation('graph', kind);

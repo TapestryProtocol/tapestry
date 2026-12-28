@@ -1,6 +1,6 @@
 # ADR 0136: a property's own schema names the format of its enumerated values, rule 10 reads it, and one check at the end of a graph write keeps the format dependable
 
-**Status:** Accepted (the owner, 2026-12-28, with the two story amendments)
+**Status:** Accepted (the owner, 2026-12-28, with the two story amendments). **Amendment 1 is proposed**, and replaces both story amendments, fact 8 and Decision 7
 **Date:** 2026-12-28
 **Story:** `engineering-team/stories/graph-operations-first-slice/136-a-property-names-the-format-of-its-values.md`
 **Design:** `docs/superpowers/specs/2026-12-28-enumerates-allowlist-design.md`, stage 1 (approved by the owner, 2026-12-28)
@@ -114,3 +114,25 @@ We chose **Option A**.
 ## Out of scope
 
 The story's, as amended. Firmware's older links keep their own reading, fallback included.
+
+## Amendment 1 (proposed at Test Design, 2026-12-28)
+
+Writing the tests showed that two facts in this ADR are wrong, and left two details to settle.
+
+1. **`graph delete-node` doesn't refuse to delete an element that a field names.** Fact 8 is wrong: `fieldValues` is used by `delete-concept` and `delete-set` only. Run over the test graph, `delete-node` deletes a breed that a rabbit names by its tapestryKey. So:
+   - The story keeps its first wording: deleting an ordinary breed that rabbits still name is allowed today, is reported afterwards, and stays so. This withdraws story amendment 1.
+   - Deleting a breed that is itself a concept, such as Holland Lop, goes through `graph delete-concept`, which does refuse when a field names it by its tapestryKey. AC4's bullet becomes: "delete a concept whose value is held, as `graph delete-concept` already refuses when the value is a tapestryKey." This replaces story amendment 2.
+   - Decision 7 becomes: `fieldValues` also finds holders by the readable value, so `delete-concept` refuses both. `delete-node` doesn't change.
+
+2. **`graph batch` can't rename anything today.** It runs create-element, add-relationship and remove-relationship steps only. So the way on that Decision 6 gives for `value-in-use`, and the first two points of "Consequences" about renaming, need more than this ADR said:
+   - `update-node` and `update-concept` become step kinds, each one row in `_batch.js`'s table, making no node. Holland Lop is a concept, so its rename needs `update-concept`, and a rabbit's breed needs `update-node`. Their refusals share no code at two statuses, and both are for the owner and admins, as the batch is.
+   - `graph batch` gets an `afterCommit` that runs each step's own once the batch has committed, as `write.js` says a batch must. Without it, the stored Tapestry JSON of a renamed breed and its rabbits would stay old. This also brings the stored JSON up to date for create-element steps, which it doesn't today.
+   - The rename comes first in the batch, then the holders, because each step is checked as it runs.
+   - Without this item, the way on is four calls: set the format to `tapestryKey`, rename, set the format again, correct each holder. The holders don't fit in between.
+
+3. **The Explorer's chooser sends `valuesFor` only when the property has a format** (Decision 9). With no format it works as it does today, so its requests and its tests don't change.
+
+4. **What `value-in-use` answers**, for the Explorer to say it: `property`, a tapestryKey; `holders`, how many elements hold the value; and `nodes`, up to 50 of them as `{ tapestryKey, name }`. The other three codes give `property` and `nodes` the same way. The edit form's panel is a new entry, CH455, in the words file:
+   - title: "{name} keeps its name"
+   - sentence: "{n} words still use the name it has now: {names}. One graph batch can rename it and change them together." For one: "1 word still uses the name it has now: {names}. One graph batch can rename it and change that word together."
+   - `{names}` is at most three names, then "and {m} more".
