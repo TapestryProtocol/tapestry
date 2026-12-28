@@ -236,8 +236,8 @@ Decision 7.
   That location sets `X-Forwarded-For` as every other one does (the deploy requirement of ADR 0001), passes no body, and
   leaves the caller's other headers as they came.
 - **`deploy/edge/Caddyfile`:** `forward_auth` on the root address's WebSocket matcher, asked of the brain's web server.
-  The file stays the same for every brain. A roll doesn't reload it (`deploy/RUNBOOK.md`, "Change the Caddyfile"), so
-  `deploy/host/roll-brains.sh` restarts Caddy when the file changed.
+  The file stays the same for every brain. `deploy/host/roll-brains.sh` validates it before an update changes anything
+  and reloads Caddy with it after the roll (`deploy/RUNBOOK.md`, "Change the Caddyfile").
 - **First start:** `bin/control-panel.js` decides whether the install already holds data, before it builds the app, and
   writes the record. It goes by a named list of files that only use creates, since the container's own start-up writes to
   the data folder and Neo4j may not answer yet. Each path is looked at in a way that tells "absent" from every other

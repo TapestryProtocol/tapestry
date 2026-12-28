@@ -557,69 +557,7 @@ test('H2: the timer\'s service runs the roll script on staging, once, after Dock
   assert(Number(limit) >= 2, 'six brains at 15 minutes each need more than an hour; a hung roll must still end');
 });
 
-/** Runs roll-brains.sh against stubs of every command it reaches. `fail` makes the first call starting with it exit 1. */
-function runRollScript(args, { fail } = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'roll-brains-'));
-  const bin = path.join(dir, 'bin');
-  const repo = path.join(dir, 'tapestry');
-  fs.mkdirSync(bin);
-  fs.mkdirSync(repo);
-  const calls = path.join(dir, 'calls');
-  for (const name of ['git', 'docker', 'systemctl', 'install', 'flock', 'sleep']) {
-    fs.writeFileSync(path.join(bin, name), `#!/bin/bash
-line="${name} $*"
-echo "$line" >> "${calls}"
-if [ -n "\${STUB_FAIL:-}" ] && [ "\${line#"$STUB_FAIL"}" != "$line" ]; then exit 1; fi
-exit 0
-`, { mode: 0o755 });
-  }
-  const out = spawnSync('bash', [ROLL_SCRIPT, ...args], {
-    encoding: 'utf8',
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TAPESTRY_DIR: repo, BRAINS_ROLL_LOCK: path.join(dir, 'lock'), STUB_FAIL: fail || '' },
-  });
-  const log = fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n').filter(Boolean) : [];
-  fs.rmSync(dir, { recursive: true, force: true });
-  return { status: out.status, stdout: out.stdout, stderr: out.stderr, calls: log };
-}
-
-const ROLL_STEPS = [
-  /^flock -w \d+ 9$/,
-  /^git fetch origin staging$/,
-  /^git checkout staging$/,
-  /^git pull --ff-only origin staging$/,
-  /^install -m 0644 deploy\/host\/brains-roll\.service deploy\/host\/brains-roll\.timer \/etc\/systemd\/system\/$/,
-  /^systemctl daemon-reload$/,
-  /^systemctl enable --now brains-roll\.timer$/,
-  /^docker compose -f deploy\/edge\/docker-compose\.yml up -d --build$/,
-  /^docker exec edge-launcher node cli\.js list$/,
-  /^docker exec edge-launcher node cli\.js roll dogfood$/,
-  /^docker image prune -f$/,
-];
-
-test('H3: the roll script takes the lock, brings the checkout and the timer up to date, then the edge, then rolls and prunes', () => {
-  const r = runRollScript(['staging']);
-  assert(r.status === 0, `exit ${r.status}: ${r.stderr}`);
-  assert(r.calls.length === ROLL_STEPS.length, `calls:\n${r.calls.join('\n')}`);
-  ROLL_STEPS.forEach((step, i) => assert(step.test(r.calls[i]), `step ${i + 1} should match ${step}, got "${r.calls[i]}"`));
-});
-
-test('H4: the roll script stops at the first failure, and a roll that stops leaves the old images for a retry', () => {
-  const pull = runRollScript(['staging'], { fail: 'git pull' });
-  assert(pull.status !== 0, 'a failed pull must fail the run');
-  assert(pull.calls.includes('git pull --ff-only origin staging'), `the run should have reached the pull: ${pull.calls}`);
-  assert(!pull.calls.some((c) => c.startsWith('docker')), `nothing may roll on a checkout that did not update: ${pull.calls}`);
-  const roll = runRollScript(['staging'], { fail: 'docker exec edge-launcher node cli.js roll' });
-  assert(roll.status !== 0, 'a roll that stopped on a brain must fail the run, so the journal and a hand run show it');
-  assert(roll.calls.includes('docker exec edge-launcher node cli.js roll dogfood'), `the run should have reached the roll: ${roll.calls}`);
-  assert(!roll.calls.includes('docker image prune -f'), 'no prune after a failed roll');
-});
-
-test('H5: the roll script refuses to run without a branch, and touches nothing', () => {
-  const r = runRollScript([]);
-  assert(r.status !== 0, 'no branch must fail');
-  assert(/usage: roll-brains\.sh <branch>/.test(r.stderr), `it should say how to run it: ${r.stderr}`);
-  assert(r.calls.length === 0, `it ran: ${r.calls}`);
-});
+// H3 to H5 and the edge's update run the script against stand-ins: test/brains-roll-script.test.js.
 
 test('H6: the roll script is executable and runs from one function, so the pull that replaces it partway cannot change what runs', () => {
   assert((fs.statSync(ROLL_SCRIPT).mode & 0o111) !== 0, 'deploy/host/roll-brains.sh must be executable: the timer runs it directly');
@@ -656,9 +594,12 @@ test('E3: Neo4j Browser reaches Bolt through Caddy, a websocket at the root of a
   assert(matcher, 'the brain site needs a @bolt matcher');
   assert(/path \/\s*\n/.test(matcher[1]), '@bolt must match the root only, so /relay stays with the brain');
   assert(/header Upgrade websocket/i.test(matcher[1]), '@bolt must match websocket upgrades only');
-  const bolt = brain.indexOf('reverse_proxy @bolt brain-{labels.2}-tapestry:7687');
-  assert(bolt > -1, 'Bolt must go to the brain\'s own port 7687');
-  assert(brain.indexOf('reverse_proxy brain-{labels.2}-tapestry:80') > bolt, 'everything else still goes to port 80');
+  const route = brain.match(/route @bolt \{([\s\S]*?)\n\t\}/);
+  assert(route, 'Bolt must be wrapped in route @bolt');
+  const check = route[1].indexOf('reverse_proxy brain-{labels.2}-tapestry:80');
+  const bolt = route[1].indexOf('reverse_proxy brain-{labels.2}-tapestry:7687');
+  assert(check > -1 && bolt > check, 'route @bolt must check port 80 before proxying to port 7687');
+  assert(brain.lastIndexOf('reverse_proxy brain-{labels.2}-tapestry:80') > brain.indexOf('route @bolt'), 'everything else still goes to port 80');
 });
 
 test('E4: the page gives the address Neo4j Browser connects with', () => {
