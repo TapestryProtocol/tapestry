@@ -17,4 +17,8 @@ shapes, the two almost-white grounds and the layout. The guides' rules for pictu
 - The owner says whether the tab reads "Graphical View", as he wrote it, or "Graphical view", as the Explorer's other names are
   spelled ("Core nodes").
 
-**Pointer:** `engineering-team/decisions/concept-graphical-view/0001-a-concept-drawn-whole.md`.
+**2026-12-28 (story `concept-graphical-view` #2).** Three more strings owe an id: "Atomization", "Show atomization" and "Hide
+atomization" (`atomization`, `showAtoms` and `hideAtoms` in `GRAPHICAL_WORDS`). The owner approved them with the story.
+
+**Pointer:** `engineering-team/decisions/concept-graphical-view/0001-a-concept-drawn-whole.md`;
+`engineering-team/decisions/concept-graphical-view/0002-an-elements-atoms-stand-left-of-the-sets.md` (Decision 5).

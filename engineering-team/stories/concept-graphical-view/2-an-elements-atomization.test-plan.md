@@ -23,6 +23,14 @@ Two new suites, both in `test/registry.js`, both without a stack: `test/concept-
 
 Where the story says "as on the element's own Graphical View", the tests draw that view from the same answer and compare. No sentence is copied into them, so the two can't drift apart unseen.
 
+**Added in the implementation, 2026-12-28,** after the 40 passed. No approved test was changed, only the two suites' opening comments.
+
+| Test | What it covers |
+|---|---|
+| CEA-L15 | Where the view goes on a window too narrow for the Atoms to fit at half size |
+| CEA-U27 | Making them, a failed read after that, and "Try again": the view stays, and hiding still goes back to where it stood at first |
+| CEA-U28 | Another element's shown while one's are, then hidden, drawn or failed |
+
 ## Edge cases
 
 - An element 4,000 px and more below the property tree, and one drawn as a concept's header (CEA-L8, CEA-U5).
@@ -56,7 +64,7 @@ node test/concept-atomization-lib.test.js
 node test/concept-atomization.test.js
 ```
 
-The whole gate is `npm test`, read with `npm run gate:status`.
+The whole gate is `npm test`, read with `npm run gate:status`. **Not on a machine whose Docker stack is a live instance** (added 2026-12-28; ledger row `2026-12-08-review-gate-on-live-instance`). There, run the suites that read a changed file, with `curl` and `docker` stubbed and every address dead, and leave the whole gate to CI.
 
 ## Not covered here, to be looked at in the implementation
 

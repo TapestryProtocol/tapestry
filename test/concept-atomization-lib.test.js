@@ -4,14 +4,14 @@
  *
  * Story: engineering-team/stories/concept-graphical-view/2-an-elements-atomization.md
  * ADR:   engineering-team/decisions/concept-graphical-view/0002-an-elements-atoms-stand-left-of-the-sets.md (Decisions 1, 2, 5)
- * Plan:  engineering-team/stories/concept-graphical-view/2-an-elements-atomization.test-plan.md (CEA-L1 to CEA-L14)
+ * Plan:  engineering-team/stories/concept-graphical-view/2-an-elements-atomization.test-plan.md (CEA-L1 to CEA-L15)
  *
  * Stack-free. Drives src/lib/explorerWordAtoms.js's showWordAtoms and layoutShownAtoms over src/lib/explorerConceptGraph.js,
  * with test/helpers/shownAtomsFixtures.js's concepts and, for a word seen from its own page too, wordAtomsFixtures.js's. A
  * node is found by what it is (its kind, path, value or tapestryKey), never by the key the module gives it.
  *
- * EXPECTED before the story is built: every test FAILS. CEA-L1 on the words, CEA-L14 on the missing explorerWay.js, the rest
- * on the missing export showWordAtoms.
+ * Before the story was built every test failed: CEA-L1 on the words, the rest on the missing export showWordAtoms. CEA-L15
+ * came with the implementation.
  */
 
 const fs = require('fs');
@@ -297,6 +297,17 @@ test('CEA-L14 (AC2): it is worked out as a press is, at once, on the largest con
   const needs = [...fs.readFileSync(LIB, 'utf8').matchAll(/require\('\.\/([^']+)'\)/g)].map((x) => `src/lib/${x[1]}.js`);
   assert(needs.includes('src/lib/explorerWay.js'), `explorerWordAtoms.js uses it; it requires ${show(needs)}`);
   for (const file of needs) assert(include.some((re) => re.test(file)), `commonjsOptions.include in ui/vite.config.js has ${file}`);
+});
+
+// Added in the implementation: the design says what is shown when a rectangle fits, and this is when none does.
+test('CEA-L15 (AC2): the view takes the first rectangle that fits at half size or more, in the middle; on a window too narrow for any, the last at half size from its top right corner, where the element\'s line arrives', () => {
+  const [far, near, alone] = [{ x: -1000, y: -200, w: 3000, h: 900 }, { x: -1000, y: -200, w: 1200, h: 900 }, { x: -1000, y: 200, w: 800, h: 400 }];
+  const wide = C.revealView([far, near, alone], { w: 1100, h: 640 });
+  const middle = (v, box) => [v.x + box.w / v.zoom / 2, v.y + box.h / v.zoom / 2].map(Math.round);
+  assert(wide.zoom >= 0.5 && wide.zoom <= 1 && same(middle(wide, { w: 1100, h: 640 }), [-400, 250]), `the second, in the middle; got ${show(wide)}`);
+  assert(C.revealView([{ x: 0, y: 0, w: 10, h: 10 }], { w: 1100, h: 640 }).zoom === 1, 'never larger than life');
+  const phone = C.revealView([far, near, alone], { w: 340, h: 500 });
+  assert(phone.zoom === 0.5 && Math.round(phone.x + 340 / 0.5) === -200 + 40 && phone.y <= 200 && phone.y + 500 / 0.5 >= 600, `the last, from its right end; got ${show(phone)}`);
 });
 
 async function run() {

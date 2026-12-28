@@ -4,7 +4,7 @@
  *
  * Story: engineering-team/stories/concept-graphical-view/2-an-elements-atomization.md
  * ADR:   engineering-team/decisions/concept-graphical-view/0002-an-elements-atoms-stand-left-of-the-sets.md (Decisions 2 to 5)
- * Plan:  engineering-team/stories/concept-graphical-view/2-an-elements-atomization.test-plan.md (CEA-U1 to CEA-U26)
+ * Plan:  engineering-team/stories/concept-graphical-view/2-an-elements-atomization.test-plan.md (CEA-U1 to CEA-U28)
  *
  * Stack-free. Through test/helpers/jsxRender.js it mounts ConceptGraphical.jsx and PreviewPanel.jsx beside each other as
  * ExplorerPage does: the real panels' context round both, the real toast round the page alone. fetch answers from
@@ -13,8 +13,8 @@
  *
  * What the tab holds is what stands in its tab panel, put there by the panel or through a portal (tabOf).
  *
- * EXPECTED before the story is built: every test FAILS because no panel has the tab "Atomization", but for CEA-U3,
- * which fails on the third tab the arrow keys should reach.
+ * Before the story was built every test failed because no panel had the tab "Atomization", and CEA-U3 on the third tab the
+ * arrow keys should reach. CEA-U27 and CEA-U28 came with the implementation.
  */
 
 const path = require('path');
@@ -727,6 +727,43 @@ test('CEA-U26 (AC7): until something is shown the view reads what it read before
   await press(p, inTab(p, SHOW), SHOW);
   assert(p.posts.length === 1 && p.posts.every((x) => x.dryRun === true), `one dry run and no change; sent ${show(p.posts)}`);
 }));
+
+// ── added in the implementation: the view on the ways no test above takes ──────────────────────────────────────────────
+
+test('CEA-U27 (AC4, AC6): where the read after making them fails, "Try again" draws them with the view where the reader has it, and "Hide atomization" still goes back to where it stood before they were shown', () => with_({}, async (p) => {
+  await toTab(p);
+  await press(p, buttonOf(p, WORDS.X180[0]), WORDS.X180[0]);
+  const had = viewOf(p);
+  await press(p, inTab(p, SHOW), SHOW);
+  await press(p, inTab(p, WORDS.CH360), WORDS.CH360);
+  await press(p, buttonOf(p, WORDS.X180[1]), WORDS.X180[1]);
+  const now = viewOf(p);
+  assert(!near(now, had), 'guard: the view has moved');
+  p.fail['describe-atoms'] = true;
+  await press(p, inTab(p, WORDS.CH364), WORDS.CH364);
+  assert(alertsIn(tabOf(p)).length === 1, `guard: the read failed; the tab reads "${tabSays(p)}"`);
+  p.fail['describe-atoms'] = false;
+  await press(p, inTab(p, WORDS.X33), WORDS.X33);
+  assert(solid(p) === 3 && near(viewOf(p), now), `they are made, and the view stays at ${show(now)}; got ${show(viewOf(p))}`);
+  await press(p, inTab(p, HIDE), HIDE);
+  assert(near(viewOf(p), had), `back to ${show(had)}; got ${show(viewOf(p))}`);
+}));
+
+test('CEA-U28 (AC4): showing another element\'s, then hiding them, goes back to where the view stood before that; when nothing could be drawn for it, the view stays', async () => {
+  for (const fails of [false, true]) {
+    await with_({}, async (p) => {
+      await showIts(p);
+      await toTab(p, FIDO);
+      await press(p, buttonOf(p, WORDS.X180[1]), WORDS.X180[1]);
+      const had = viewOf(p);
+      p.fail['describe-atoms'] = fails;
+      await press(p, inTab(p, SHOW), SHOW);
+      assert(solid(p) === (fails ? 0 : 4) && dashed(p) === 0 && near(viewOf(p), had) === fails, `guard: ${fails ? 'nothing drawn' : 'the view goes to them'}`);
+      await press(p, inTab(p, HIDE), HIDE);
+      assert(near(viewOf(p), had), `${fails ? 'failed' : 'drawn'}: at ${show(had)}; got ${show(viewOf(p))}`);
+    });
+  }
+});
 
 async function run() {
   let passed = 0;

@@ -69,6 +69,27 @@ For the Architect: a concept can draw up to 400 elements, so an element can stan
 
 **Owed to the product team.** The design guide says the preview panel holds no tabs and no second filled control. The two tabs already have a row for that (`2026-12-26-graphical-view-panel-shows-json`). This story adds a third tab, and the confirmation's filled button beside "Open".
 
+## Deviations
+
+Implementation, 2026-12-28. Judgment calls the ADR leaves open.
+
+- **On a window too narrow for any of the ADR's three rectangles,** the view shows the Atoms alone at half size, from their top right corner, where the element's line arrives (CEA-L15). The function, `revealView`, stands beside the other views in `src/lib/explorerConceptGraph.js`.
+- **The way back is kept through a failed read.** If the read after making them fails, "Try again" draws the Atoms and leaves the view alone, and hiding them goes back to where it stood before they were first shown (CEA-U27).
+- **A proposed Atom that was dragged keeps its place once it is made.** The ADR's drawing keys carry the element's key. They also number the Atom rather than name it, so they don't change when it gets a key of its own.
+- **A line can cross a name in two rare shapes,** and neither was found on the five concepts the design was tried on. In objects with fields of their own, a line to a property can run over an Atom or a property's name: the word's own view has the same, from the same code. An object that also takes its values from another concept's set can have a line over that set's name, in 3 of 300 random concepts made to have both.
+
+## Evidence
+
+Implementation, 2026-12-28.
+
+- **The story's tests:** the 40 approved ones pass, unchanged, and so do three added here (`concept-atomization-lib` 15, `concept-atomization` 28).
+- **What reads the changed files:** 98 suites, 1,797 tests, no failure. AC7's seven suites are among them, with no edit.
+- **What scans whole folders:** 92 suites, 4 failures in three of them: `failure-answers-walk`, `mcp-server-http-commit-confirmation` and `one-default-assistant-profile`. The same four fail on `dfbc64828`, before this change, so they come from this machine.
+- **Not run:** the whole gate, since this Mac's stack is a live instance (ledger row `2026-12-08-review-gate-on-live-instance`), and three server suites that read nothing changed here (`api-routes-firmware-locks-install-and-writes`, `external-cli`, `mcp-server`). CI runs them all on the pull request.
+- **In a real browser** (Chromium, the production build, on made-up data with no instance behind it): showing, creating and hiding on *dog*, a concept of 90 elements, an element that can't be reduced, a slow and a failed read, the keyboard, a drag kept over hiding and making, the held buttons, Light and Dark, and windows of 1600, 1100, 700 and 390 px. No node of *dog* moved, the view came back to where it stood, and the page logged no error.
+- **On the shapes of the five staging concepts** the design was tried on: all 741 drawn elements lay out with no fault.
+- **Still to do:** the owner's look on staging, on *dog* and on a large concept.
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/concept-graphical-view/0002-an-elements-atoms-stand-left-of-the-sets.md` (Accepted)
 - Test plan: `engineering-team/stories/concept-graphical-view/2-an-elements-atomization.test-plan.md`

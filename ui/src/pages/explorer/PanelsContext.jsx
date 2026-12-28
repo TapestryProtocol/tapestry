@@ -29,6 +29,9 @@ export function buildTableListSnapshot({ table, conceptKey = null, nodeKey = nul
  * `renames` holds the name each word renamed on its page now has, by tapestryKey, and `renamed(tapestryKey, name)` adds
  * one, so the list panel shows the new name without reading again (story tapestry-explorer-change #20; ADR
  * tapestry-explorer-change/0020 Decision 7).
+ *
+ * `tabSlot` is the element of the preview panel's tab "Atomization" while that tab is open, else null. The panel sets it, and
+ * the page that opened the preview fills it (ADR concept-graphical-view/0002).
  */
 const PanelsContext = createContext({
   listOpen: false,
@@ -46,6 +49,8 @@ const PanelsContext = createContext({
   layoutMode: { floating: false, listFloat: false, previewFloat: false },
   renames: new Map(),
   renamed: () => {},
+  tabSlot: null,
+  setTabSlot: () => {},
 });
 
 export function usePanels() {
@@ -59,6 +64,7 @@ export function PanelsProvider({ children }) {
   const page = useMemo(() => pageOf(location.pathname, location.search), [location.pathname, location.search]);
   const [listOpen, setListOpen] = useState(false);
   const [preview, setPreview] = useState(null);
+  const [tabSlot, setTabSlot] = useState(null);
   const [snapshots, setSnapshots] = useState(() => new Map());
   const [renames, setRenames] = useState(() => new Map());
   const [windowWidth, setWindowWidth] = useState(() => (typeof window !== 'undefined' && window.innerWidth) || 1280);
@@ -168,10 +174,12 @@ export function PanelsProvider({ children }) {
     layoutMode,
     renames,
     renamed,
+    tabSlot,
+    setTabSlot,
   }), [
     listOpen, canList, listSource, page, getSnapshot, saveSnapshot,
     openListFromTable, toggleList, closeList, preview, selectedPreviewKey,
-    openPreview, closePreview, layoutMode, renames, renamed,
+    openPreview, closePreview, layoutMode, renames, renamed, tabSlot,
   ]);
 
   return <PanelsContext.Provider value={value}>{children}</PanelsContext.Provider>;

@@ -10,4 +10,11 @@ The review workflow asks the Reviewer to quote `npm run gate:status`. On this Ma
 
 Name the substitute in `engineering-team/workflows/5-review.md`, or say that CI's run on the PR is the gate of record when the local stack is a live instance.
 
-**Pointer:** `engineering-team/workflows/5-review.md`; `engineering-team/reviews/tapestry-lmdb-protocol/5-the-lmdb-on-the-data-volume-and-in-the-backup.md`, § Harness friction.
+**Recurred 2026-12-28 (story `concept-graphical-view` #2), at implementation.** `engineering-team/workflows/4-implementation.md`
+(steps 1 and 7) and the story's own test plan say to run `npm test`, and neither says that it must not run on this Mac. The
+Implementer started it from a worktree and stopped it after 9 minutes, on finding this row. The worktree had no `node_modules`,
+so the suites had no database driver, none of the 19 that had started names the instance's address, and its web log shows no
+request from then. Nothing is known to have been written. The fix has to reach `4-implementation.md` too, or, better, `npm test` itself: it
+could refuse to start while a local instance answers, unless told otherwise.
+
+**Pointer:** `engineering-team/workflows/4-implementation.md`; `engineering-team/workflows/5-review.md`; `engineering-team/reviews/tapestry-lmdb-protocol/5-the-lmdb-on-the-data-volume-and-in-the-backup.md`, § Harness friction.
