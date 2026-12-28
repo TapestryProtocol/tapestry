@@ -16,9 +16,12 @@
  *   'deadlock-on-run'            answers the statement's RUN with Neo.TransientError.Transaction.DeadlockDetected
  *   'deadlock-on-commit'         answers COMMIT with Neo.TransientError.Transaction.DeadlockDetected
  *   'refuse-on-commit'           answers COMMIT with Neo.ClientError.Schema.ConstraintValidationFailed
+ *   'fail-on-commit'             drops staged writes, then answers COMMIT with a Neo4j FAILURE whose code is `errorCode`
+ *   'save-then-fail-on-commit'   applies staged writes, then answers COMMIT with a Neo4j FAILURE whose code is `errorCode`
  *   'fail-on-rollback'           answers ROLLBACK with Neo.DatabaseError.Transaction.TransactionRollbackFailed
  *
- * A plan may also return an object `{ mode, delayMs, onCommitReceived, failAtStatement }` for timing control.
+ * A plan may also return an object `{ mode, delayMs, onCommitReceived, failAtStatement, errorCode, errorMessage,
+ * refuseLaterConnections }` for timing, error selection, and post-failure shutdown control.
  */
 
 const net = require('net');
@@ -300,7 +303,7 @@ async function startBoltStandIn(opts = {}) {
     if (!socket.destroyed) socket.write(frameMessage(EMPTY_SUCCESS_PAYLOAD));
   }
 
-  function sendFailure(socket, code, message) {
+  function sendFailure(socket, code, message, onFlushed) {
     if (!socket.destroyed) {
       socket.write(frameMessage(encodeStruct(RES.FAILURE, [{
         neo4j_code: code,
@@ -309,7 +312,9 @@ async function startBoltStandIn(opts = {}) {
         gql_status: '50N42',
         description: message,
         diagnostic_record: {},
-      }])));
+      }])), onFlushed);
+    } else if (typeof onFlushed === 'function') {
+      onFlushed();
     }
   }
 
@@ -549,6 +554,19 @@ async function startBoltStandIn(opts = {}) {
             sendFailure(socket, 'Neo.ClientError.Schema.ConstraintValidationFailed', 'the commit breaks a constraint');
             return;
           }
+          if (mode === 'fail-on-commit' || mode === 'save-then-fail-on-commit') {
+            if (mode === 'save-then-fail-on-commit') commitStaged(tx);
+            failed = true;
+            const code = tx.plan.errorCode || 'Neo.TransientError.General.DatabaseUnavailable';
+            const message = tx.plan.errorMessage || 'commit failed';
+            if (tx.plan.refuseLaterConnections) {
+              if (server.listening) server.close();
+              sendFailure(socket, code, message, () => closeSocket(socket));
+            } else {
+              sendFailure(socket, code, message);
+            }
+            return;
+          }
           commitStaged(tx);
           sendSuccess(socket, { bookmark: newTxBookmark() });
         };
@@ -617,6 +635,7 @@ async function startBoltStandIn(opts = {}) {
     get commitBookmarks() { return commitBookmarks.slice(); },
     async close() {
       for (const s of [...sockets]) { s.destroy(); sockets.delete(s); }
+      if (!server.listening) return;
       await new Promise((resolve) => server.close(() => resolve()));
     },
   };
@@ -625,7 +644,7 @@ async function startBoltStandIn(opts = {}) {
 /**
  * Start a Bolt v5.8 stand-in backed by test/helpers/cypherGraphFake.js's in-memory Cypher engine.
  * Each explicit transaction clones the live state on its first statement and stages one commit hook
- * that promotes the cloned state on both 'confirm' and 'save-then-close-at-commit'.
+ * that promotes the cloned state on 'confirm', 'save-then-close-at-commit', and 'save-then-fail-on-commit'.
  */
 async function startCypherBoltStandIn(initialState, opts = {}) {
   const CG = require('./cypherGraphFake');

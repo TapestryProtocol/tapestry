@@ -1345,6 +1345,512 @@ test('drop at commit before save answers outcome-unknown; caller second try crea
   });
 });
 
+// ── Errors answered by the database at COMMIT: only listed rollback codes count as "not saved" ──
+
+const countBolt = (standIn, sig) => standIn.log.filter((m) => m.sig === sig).length;
+
+/**
+ * Like withCypherStandIn, but also refreshes src/operations/write, index and http so write.js
+ * uses the exact graph module whose _retryConfig and read the test configures.
+ */
+async function withCommitErrorStandIn(initialState, opts, fn) {
+  const standIn = await startCypherBoltStandIn(initialState, opts);
+  const { dir, conf } = makeConf(standIn.uri);
+  const prevConf = process.env.BRAINSTORM_CONF_PATH;
+  const prevLmdb = process.env.TAPESTRY_LMDB_PATH;
+  const prevLegacy = process.env.TAPESTRY_LMDB_LEGACY_PATH;
+  const prevSettings = process.env.TAPESTRY_SETTINGS_PATH;
+  const env = scratchLmdbEnv(`ce-si-${Math.random().toString(36).slice(2, 8)}`);
+  const settingsPath = path.join(dir, 'settings.json');
+  fs.writeFileSync(settingsPath, JSON.stringify({ firmwareSafety: { on: false } }));
+  process.env.BRAINSTORM_CONF_PATH = conf;
+  process.env.TAPESTRY_LMDB_PATH = env.TAPESTRY_LMDB_PATH;
+  process.env.TAPESTRY_LMDB_LEGACY_PATH = env.TAPESTRY_LMDB_LEGACY_PATH;
+  process.env.TAPESTRY_SETTINGS_PATH = settingsPath;
+  for (const rel of [
+    'src/lib/neo4j-driver', 'src/operations/graph', 'src/operations/write',
+    'src/operations/index', 'src/operations/http', 'src/utils/config', 'src/lib/instance-paths',
+  ]) {
+    clearModule(rel);
+  }
+  const driverMod = require('../../src/lib/neo4j-driver');
+  const graph = require('../../src/operations/graph');
+  const ops = require('../../src/operations');
+  const opsHttp = require('../../src/operations/http');
+  const origRead = graph.read;
+  const origRetry = graph._retryConfig;
+  const keysMod = require(path.join(ROOT, 'src/utils/assistantKeys.js'));
+  const origPubkey = keysMod.getOwnerAssistantPubkey;
+  const installedFw = require(path.join(ROOT, 'src/lib/installedFirmware.js'));
+  keysMod.getOwnerAssistantPubkey = () => TA;
+  graph.read = async (cypher, params) => standIn.read(cypher, params);
+  graph._retryConfig = { maxRetryTimeMs: 120, initialRetryDelayMs: 10, multiplier: 1.5, jitterFactor: 0 };
+  installedFw.invalidate();
+  await installedFw.ensure((q, p) => graph.read(q, p));
+  try {
+    return await fn({ standIn, graph, driverMod, ops, opsHttp });
+  } finally {
+    graph.read = origRead;
+    graph._retryConfig = origRetry;
+    keysMod.getOwnerAssistantPubkey = origPubkey;
+    installedFw.invalidate();
+    await driverMod.closeDriver().catch(() => {});
+    await standIn.close();
+    if (prevConf === undefined) delete process.env.BRAINSTORM_CONF_PATH;
+    else process.env.BRAINSTORM_CONF_PATH = prevConf;
+    if (prevLmdb === undefined) delete process.env.TAPESTRY_LMDB_PATH;
+    else process.env.TAPESTRY_LMDB_PATH = prevLmdb;
+    if (prevLegacy === undefined) delete process.env.TAPESTRY_LMDB_LEGACY_PATH;
+    else process.env.TAPESTRY_LMDB_LEGACY_PATH = prevLegacy;
+    if (prevSettings === undefined) delete process.env.TAPESTRY_SETTINGS_PATH;
+    else process.env.TAPESTRY_SETTINGS_PATH = prevSettings;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('COMMIT_ROLLED_BACK_CODES is exported, holds the sourced rollback codes, and excludes DatabaseUnavailable', () => {
+  const graph = require('../../src/operations/graph');
+  assert.ok(Array.isArray(graph.COMMIT_ROLLED_BACK_CODES), 'COMMIT_ROLLED_BACK_CODES must be exported as an array');
+  assert.ok(Object.isFrozen(graph.COMMIT_ROLLED_BACK_CODES), 'COMMIT_ROLLED_BACK_CODES must be frozen');
+  assert.ok(graph.COMMIT_ROLLED_BACK_CODES.includes('Neo.TransientError.Transaction.DeadlockDetected'));
+  assert.ok(graph.COMMIT_ROLLED_BACK_CODES.includes('Neo.ClientError.Schema.ConstraintValidationFailed'));
+  assert.strictEqual(graph.COMMIT_ROLLED_BACK_CODES.includes('Neo.TransientError.General.DatabaseUnavailable'), false);
+});
+
+test('commit error: kept commit answered DatabaseUnavailable with later connections refused answers outcome-unknown once', async () => {
+  const { addSeedList } = require('../helpers/firmwareListSeed');
+  const seed = await E.seedCreateElement();
+  const state = JSON.parse(JSON.stringify(seed.state));
+  addSeedList(state);
+  const beforeChanges = changesCount(state, 'create-element');
+
+  await withCommitErrorStandIn(state, {
+    planTransaction: () => ({
+      mode: 'save-then-fail-on-commit',
+      errorCode: 'Neo.TransientError.General.DatabaseUnavailable',
+      errorMessage: 'Database is shutting down',
+      refuseLaterConnections: true,
+    }),
+  }, async ({ standIn, graph, ops }) => {
+    const op = ops.findOperation('graph', 'create-element');
+    const res = await ops.callOperation(
+      op,
+      { concept: seed.keys.beagle, name: 'Saved Shutdown Refused', fields: { description: 'once' } },
+      { via: 'http', caller: { role: 'owner', pubkey: null } },
+      { source: 'body' },
+    );
+    assert.strictEqual(res.status, 500, `expected 500 outcome-unknown, got ${res.status} ${JSON.stringify(res.body)}`);
+    assert.strictEqual(res.body.code, 'outcome-unknown', `expected outcome-unknown, got ${JSON.stringify(res.body)}`);
+    assert.strictEqual(res.body.error, graph.OUTCOME_UNKNOWN_MESSAGE);
+    assert.strictEqual(standIn.txCount, 1, `expected 1 transaction begun, got ${standIn.txCount}`);
+    assert.strictEqual(countBolt(standIn, REQ.BEGIN), 1, `expected 1 BEGIN, got ${countBolt(standIn, REQ.BEGIN)}`);
+    assert.strictEqual(countBolt(standIn, REQ.COMMIT), 1, `expected 1 COMMIT, got ${countBolt(standIn, REQ.COMMIT)}`);
+    assert.strictEqual(standIn.committedCount, 1);
+    const after = standIn.getState();
+    assert.strictEqual(after.nodes.filter((n) => n.props.name === 'Saved Shutdown Refused').length, 1);
+    assert.strictEqual(changesCount(after, 'create-element') - beforeChanges, 1);
+  });
+
+  // Also verify direct writeTransaction attaches the DatabaseUnavailable error as cause.
+  await withStandIn({
+    planTransaction: () => ({
+      mode: 'save-then-fail-on-commit',
+      errorCode: 'Neo.TransientError.General.DatabaseUnavailable',
+      errorMessage: 'Database is shutting down',
+      refuseLaterConnections: true,
+    }),
+    onRun: ONE_ROW,
+  }, async ({ standIn, graph }) => {
+    graph._retryConfig = { maxRetryTimeMs: 120, initialRetryDelayMs: 10, multiplier: 1.5, jitterFactor: 0 };
+    const caught = await rejection(graph.writeTransaction(CREATE_ITEM));
+    assert.ok(graph.isCommitOutcomeUnknown(caught), `expected CommitOutcomeUnknown, got ${caught && caught.code}: ${caught && caught.message}`);
+    assert.strictEqual(caught.cause && caught.cause.code, 'Neo.TransientError.General.DatabaseUnavailable');
+    assert.strictEqual(standIn.txCount, 1);
+    assert.strictEqual(countBolt(standIn, REQ.BEGIN), 1);
+    assert.strictEqual(countBolt(standIn, REQ.COMMIT), 1);
+  });
+});
+
+test('commit error: kept commit answered DatabaseUnavailable with database back at once answers outcome-unknown with one transaction', async () => {
+  const { addSeedList } = require('../helpers/firmwareListSeed');
+  const seed = await E.seedCreateElement();
+  const state = JSON.parse(JSON.stringify(seed.state));
+  addSeedList(state);
+  const beforeChanges = changesCount(state, 'create-element');
+
+  await withCommitErrorStandIn(state, {
+    planTransaction: (i) => (i === 0
+      ? {
+          mode: 'save-then-fail-on-commit',
+          errorCode: 'Neo.TransientError.General.DatabaseUnavailable',
+          errorMessage: 'Database is shutting down',
+        }
+      : 'confirm'),
+  }, async ({ standIn, ops }) => {
+    const op = ops.findOperation('graph', 'create-element');
+    const res = await ops.callOperation(
+      op,
+      { concept: seed.keys.beagle, name: 'Saved Back Immediately', fields: { description: 'once' } },
+      { via: 'http', caller: { role: 'owner', pubkey: null } },
+      { source: 'body' },
+    );
+    assert.strictEqual(res.status, 500, `expected 500 outcome-unknown, got ${res.status} ${JSON.stringify(res.body)}`);
+    assert.strictEqual(res.body.code, 'outcome-unknown', `expected outcome-unknown, got ${JSON.stringify(res.body)}`);
+    assert.strictEqual(standIn.txCount, 1, `expected 1 transaction begun, got ${standIn.txCount}`);
+    assert.strictEqual(countBolt(standIn, REQ.BEGIN), 1);
+    assert.strictEqual(countBolt(standIn, REQ.COMMIT), 1);
+    assert.strictEqual(standIn.committedCount, 1);
+    const after = standIn.getState();
+    assert.strictEqual(after.nodes.filter((n) => n.props.name === 'Saved Back Immediately').length, 1);
+    assert.strictEqual(changesCount(after, 'create-element') - beforeChanges, 1);
+  });
+});
+
+test('commit error: unkept commit answered DatabaseUnavailable answers outcome-unknown with one transaction', async () => {
+  const { addSeedList } = require('../helpers/firmwareListSeed');
+  const seed = await E.seedCreateElement();
+  const state = JSON.parse(JSON.stringify(seed.state));
+  addSeedList(state);
+  const beforeChanges = changesCount(state, 'create-element');
+
+  await withCommitErrorStandIn(state, {
+    planTransaction: (i) => (i === 0
+      ? {
+          mode: 'fail-on-commit',
+          errorCode: 'Neo.TransientError.General.DatabaseUnavailable',
+          errorMessage: 'Database is shutting down',
+        }
+      : 'confirm'),
+  }, async ({ standIn, ops }) => {
+    const op = ops.findOperation('graph', 'create-element');
+    const res = await ops.callOperation(
+      op,
+      { concept: seed.keys.beagle, name: 'Unkept Shutdown', fields: { description: 'none' } },
+      { via: 'http', caller: { role: 'owner', pubkey: null } },
+      { source: 'body' },
+    );
+    assert.strictEqual(res.status, 500, `expected 500 outcome-unknown, got ${res.status} ${JSON.stringify(res.body)}`);
+    assert.strictEqual(res.body.code, 'outcome-unknown', `expected outcome-unknown, got ${JSON.stringify(res.body)}`);
+    assert.strictEqual(standIn.txCount, 1, `expected 1 transaction begun, got ${standIn.txCount}`);
+    assert.strictEqual(countBolt(standIn, REQ.BEGIN), 1);
+    assert.strictEqual(countBolt(standIn, REQ.COMMIT), 1);
+    assert.strictEqual(standIn.committedCount, 0);
+    const after = standIn.getState();
+    assert.strictEqual(after.nodes.filter((n) => n.props.name === 'Unkept Shutdown').length, 0);
+    assert.strictEqual(changesCount(after, 'create-element') - beforeChanges, 0);
+  });
+});
+
+test('commit error: unlisted non-retriable Neo. code at COMMIT answers outcome-unknown both kept and not kept', async () => {
+  const neo4j = require('neo4j-driver');
+  const { addSeedList } = require('../helpers/firmwareListSeed');
+  const unlistedCode = 'Neo.DatabaseError.Transaction.TransactionCommitFailed';
+
+  for (const [label, mode, expectedCommitted] of [
+    ['kept', 'save-then-fail-on-commit', 1],
+    ['not kept', 'fail-on-commit', 0],
+  ]) {
+    const seed = await E.seedCreateElement();
+    const state = JSON.parse(JSON.stringify(seed.state));
+    addSeedList(state);
+    const beforeChanges = changesCount(state, 'create-element');
+
+    await withCommitErrorStandIn(state, {
+      planTransaction: (i) => (i === 0 ? { mode, errorCode: unlistedCode, errorMessage: 'Unable to commit' } : 'confirm'),
+    }, async ({ standIn, ops }) => {
+      const op = ops.findOperation('graph', 'create-element');
+      const name = `Unlisted NonRetriable ${label}`;
+      const res = await ops.callOperation(
+        op,
+        { concept: seed.keys.beagle, name, fields: { description: label } },
+        { via: 'http', caller: { role: 'owner', pubkey: null } },
+        { source: 'body' },
+      );
+      assert.strictEqual(res.status, 500, `[${label}] expected 500 outcome-unknown, got ${res.status} ${JSON.stringify(res.body)}`);
+      assert.strictEqual(res.body.code, 'outcome-unknown', `[${label}] expected outcome-unknown, got ${JSON.stringify(res.body)}`);
+      assert.strictEqual(standIn.txCount, 1, `[${label}] expected 1 transaction begun, got ${standIn.txCount}`);
+      assert.strictEqual(countBolt(standIn, REQ.BEGIN), 1);
+      assert.strictEqual(countBolt(standIn, REQ.COMMIT), 1);
+      assert.strictEqual(standIn.committedCount, expectedCommitted);
+      const after = standIn.getState();
+      assert.strictEqual(after.nodes.filter((n) => n.props.name === name).length, expectedCommitted);
+      assert.strictEqual(changesCount(after, 'create-element') - beforeChanges, expectedCommitted);
+    });
+
+    await withStandIn({
+      planTransaction: () => ({ mode, errorCode: unlistedCode, errorMessage: 'Unable to commit' }),
+      onRun: ONE_ROW,
+    }, async ({ standIn, graph }) => {
+      const caught = await rejection(graph.writeTransaction(CREATE_ITEM));
+      assert.ok(graph.isCommitOutcomeUnknown(caught), `[${label}] expected CommitOutcomeUnknown, got ${caught && caught.code}`);
+      assert.strictEqual(caught.cause && caught.cause.code, unlistedCode);
+      assert.strictEqual(neo4j.Neo4jError.isRetriable(caught.cause), false, `${unlistedCode} must be non-retriable`);
+      assert.strictEqual(standIn.txCount, 1);
+      assert.strictEqual(countBolt(standIn, REQ.COMMIT), 1);
+    });
+  }
+});
+
+test('commit error: deadlock at COMMIT is retried and saved, and constraint violation at COMMIT still answers failed', async () => {
+  const { addSeedList } = require('../helpers/firmwareListSeed');
+
+  // Deadlock at COMMIT: retried and saved on attempt 2.
+  {
+    const seed = await E.seedCreateElement();
+    const state = JSON.parse(JSON.stringify(seed.state));
+    addSeedList(state);
+    const beforeChanges = changesCount(state, 'create-element');
+
+    await withCommitErrorStandIn(state, {
+      planTransaction: (i) => (i === 0 ? 'deadlock-on-commit' : 'confirm'),
+    }, async ({ standIn, ops }) => {
+      const op = ops.findOperation('graph', 'create-element');
+      const res = await ops.callOperation(
+        op,
+        { concept: seed.keys.beagle, name: 'Deadlock Retried', fields: { description: 'saved' } },
+        { via: 'http', caller: { role: 'owner', pubkey: null } },
+        { source: 'body' },
+      );
+      assert.strictEqual(res.status, 200, `expected 200 created after deadlock retry, got ${res.status} ${JSON.stringify(res.body)}`);
+      assert.strictEqual(res.body.data.outcome, 'created');
+      assert.strictEqual(standIn.txCount, 2);
+      assert.strictEqual(countBolt(standIn, REQ.BEGIN), 2);
+      assert.strictEqual(countBolt(standIn, REQ.COMMIT), 2);
+      assert.strictEqual(standIn.committedCount, 1);
+      const after = standIn.getState();
+      assert.strictEqual(after.nodes.filter((n) => n.props.name === 'Deadlock Retried').length, 1);
+      assert.strictEqual(changesCount(after, 'create-element') - beforeChanges, 1);
+    });
+  }
+
+  // Constraint violation at COMMIT: answers failed with one attempt and nothing saved.
+  {
+    const seed = await E.seedCreateElement();
+    const state = JSON.parse(JSON.stringify(seed.state));
+    addSeedList(state);
+    const beforeChanges = changesCount(state, 'create-element');
+
+    await withCommitErrorStandIn(state, {
+      planTransaction: (i) => (i === 0 ? 'refuse-on-commit' : 'confirm'),
+    }, async ({ standIn, ops }) => {
+      const op = ops.findOperation('graph', 'create-element');
+      const res = await ops.callOperation(
+        op,
+        { concept: seed.keys.beagle, name: 'Constraint Broken', fields: { description: 'none' } },
+        { via: 'http', caller: { role: 'owner', pubkey: null } },
+        { source: 'body' },
+      );
+      assert.strictEqual(res.status, 500, `expected 500 failed, got ${res.status} ${JSON.stringify(res.body)}`);
+      assert.strictEqual(res.body.code, 'failed', `expected failed, got ${JSON.stringify(res.body)}`);
+      assert.strictEqual(standIn.txCount, 1);
+      assert.strictEqual(countBolt(standIn, REQ.BEGIN), 1);
+      assert.strictEqual(countBolt(standIn, REQ.COMMIT), 1);
+      assert.strictEqual(standIn.committedCount, 0);
+      const after = standIn.getState();
+      assert.strictEqual(after.nodes.filter((n) => n.props.name === 'Constraint Broken').length, 0);
+      assert.strictEqual(changesCount(after, 'create-element') - beforeChanges, 0);
+    });
+  }
+});
+
+test('commit error: operations HTTP route answers 500 outcome-unknown for kept commit answered DatabaseUnavailable', async () => {
+  const express = require('express');
+  const http = require('http');
+  const { addSeedList } = require('../helpers/firmwareListSeed');
+  const seed = await E.seedCreateElement();
+  const state = JSON.parse(JSON.stringify(seed.state));
+  addSeedList(state);
+  const beforeChanges = changesCount(state, 'create-element');
+
+  await withCommitErrorStandIn(state, {
+    planTransaction: () => ({
+      mode: 'save-then-fail-on-commit',
+      errorCode: 'Neo.TransientError.General.DatabaseUnavailable',
+      errorMessage: 'Database is shutting down',
+      refuseLaterConnections: true,
+    }),
+  }, async ({ standIn, graph, opsHttp }) => {
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => { req.localTrusted = true; next(); });
+    opsHttp.registerOperationRoutes(app);
+    const srv = http.createServer(app);
+    await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
+    try {
+      const url = `http://127.0.0.1:${srv.address().port}/api/tapestry/graph/create-element`;
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ concept: seed.keys.beagle, name: 'Route Shutdown Saved', fields: { description: 'once' } }),
+      });
+      const body = await resp.json();
+      assert.strictEqual(resp.status, 500, `expected HTTP 500, got ${resp.status} ${JSON.stringify(body)}`);
+      assert.strictEqual(body.success, false);
+      assert.strictEqual(body.code, 'outcome-unknown', `expected outcome-unknown, got ${JSON.stringify(body)}`);
+      assert.strictEqual(body.error, graph.OUTCOME_UNKNOWN_MESSAGE);
+      assert.strictEqual(standIn.txCount, 1);
+      assert.strictEqual(countBolt(standIn, REQ.BEGIN), 1);
+      assert.strictEqual(countBolt(standIn, REQ.COMMIT), 1);
+      assert.strictEqual(standIn.committedCount, 1);
+      const after = standIn.getState();
+      assert.strictEqual(after.nodes.filter((n) => n.props.name === 'Route Shutdown Saved').length, 1);
+      assert.strictEqual(changesCount(after, 'create-element') - beforeChanges, 1);
+    } finally {
+      await new Promise((resolve) => srv.close(resolve));
+    }
+  });
+});
+
+test('commit error: no retry is ever made after a COMMIT in doubt, including after an earlier pre-COMMIT retry', async () => {
+  const { addSeedList } = require('../helpers/firmwareListSeed');
+  const unlistedCodes = [
+    'Neo.TransientError.General.DatabaseUnavailable',
+    'Neo.TransientError.Transaction.LeaderSwitch',
+    'Neo.DatabaseError.Transaction.TransactionCommitFailed',
+    'Neo.ClientError.Statement.EntityNotFound',
+  ];
+
+  for (const code of unlistedCodes) {
+    await withStandIn({
+      planTransaction: (i) => (i === 0 ? { mode: 'save-then-fail-on-commit', errorCode: code, errorMessage: `commit error ${code}` } : 'confirm'),
+      onRun: ONE_ROW,
+    }, async ({ standIn, graph }) => {
+      graph._retryConfig = { maxRetryTimeMs: 200, initialRetryDelayMs: 5, multiplier: 1.5, jitterFactor: 0 };
+      let workCalls = 0;
+      const caught = await rejection(graph.writeTransaction((tx) => { workCalls += 1; return CREATE_ITEM(tx); }));
+      assert.ok(graph.isCommitOutcomeUnknown(caught), `[${code}] expected CommitOutcomeUnknown, got ${caught && caught.code}`);
+      assert.strictEqual(workCalls, 1, `[${code}] work must run once`);
+      assert.strictEqual(standIn.txCount, 1, `[${code}] expected 1 transaction begun, got ${standIn.txCount}`);
+      assert.strictEqual(countBolt(standIn, REQ.BEGIN), 1, `[${code}] expected 1 BEGIN`);
+      assert.strictEqual(countBolt(standIn, REQ.COMMIT), 1, `[${code}] expected 1 COMMIT`);
+    });
+  }
+
+  // write.js retries Neo.ClientError.Statement.EntityNotFound before COMMIT, but must never retry when it happens at COMMIT.
+  {
+    const seed = await E.seedCreateElement();
+    const state = JSON.parse(JSON.stringify(seed.state));
+    addSeedList(state);
+    await withCommitErrorStandIn(state, {
+      planTransaction: (i) => (i === 0
+        ? { mode: 'save-then-fail-on-commit', errorCode: 'Neo.ClientError.Statement.EntityNotFound', errorMessage: 'entity vanished at commit' }
+        : 'confirm'),
+    }, async ({ standIn, ops }) => {
+      const op = ops.findOperation('graph', 'create-element');
+      const res = await ops.callOperation(
+        op,
+        { concept: seed.keys.beagle, name: 'No Vanished Retry At Commit', fields: { description: 'once' } },
+        { via: 'http', caller: { role: 'owner', pubkey: null } },
+        { source: 'body' },
+      );
+      assert.strictEqual(res.status, 500, `expected 500 outcome-unknown, got ${res.status} ${JSON.stringify(res.body)}`);
+      assert.strictEqual(res.body.code, 'outcome-unknown');
+      assert.strictEqual(standIn.txCount, 1);
+      assert.strictEqual(countBolt(standIn, REQ.COMMIT), 1);
+    });
+  }
+
+  // A pre-COMMIT deadlock retries once, then a COMMIT in doubt on attempt 2 stops immediately with no attempt 3.
+  {
+    const seed = await E.seedCreateElement();
+    const state = JSON.parse(JSON.stringify(seed.state));
+    addSeedList(state);
+    await withCommitErrorStandIn(state, {
+      planTransaction: (i) => {
+        if (i === 0) return 'deadlock-on-run';
+        if (i === 1) {
+          return {
+            mode: 'save-then-fail-on-commit',
+            errorCode: 'Neo.TransientError.General.DatabaseUnavailable',
+            errorMessage: 'Database is shutting down',
+          };
+        }
+        return 'confirm';
+      },
+    }, async ({ standIn, ops }) => {
+      const op = ops.findOperation('graph', 'create-element');
+      const res = await ops.callOperation(
+        op,
+        { concept: seed.keys.beagle, name: 'Retry Before Then Doubt At Commit', fields: { description: 'once' } },
+        { via: 'http', caller: { role: 'owner', pubkey: null } },
+        { source: 'body' },
+      );
+      assert.strictEqual(res.status, 500, `expected 500 outcome-unknown, got ${res.status} ${JSON.stringify(res.body)}`);
+      assert.strictEqual(res.body.code, 'outcome-unknown');
+      assert.strictEqual(standIn.txCount, 2, `expected 2 transactions begun (1 pre-COMMIT retry, 0 after COMMIT in doubt), got ${standIn.txCount}`);
+      assert.strictEqual(countBolt(standIn, REQ.BEGIN), 2);
+      assert.strictEqual(countBolt(standIn, REQ.COMMIT), 1);
+      assert.strictEqual(standIn.committedCount, 1);
+    });
+  }
+});
+
+test('commit error: kept and unkept DatabaseUnavailable at COMMIT answer outcome-unknown with check wire in report and enforce', async () => {
+  const CW = require('../../src/operations/checkwire');
+  const prevCheckWire = process.env.CHECK_WIRE;
+  const origWarn = console.warn;
+  const origLog = console.log;
+
+  try {
+    for (const cwMode of ['report', 'enforce']) {
+      for (const [label, plan, expectedCommitted] of [
+        ['kept + refused', {
+          mode: 'save-then-fail-on-commit',
+          errorCode: 'Neo.TransientError.General.DatabaseUnavailable',
+          errorMessage: 'Database is shutting down',
+          refuseLaterConnections: true,
+        }, 1],
+        ['not kept', {
+          mode: 'fail-on-commit',
+          errorCode: 'Neo.TransientError.General.DatabaseUnavailable',
+          errorMessage: 'Database is shutting down',
+        }, 0],
+      ]) {
+        const state = JSON.parse(JSON.stringify(SF.seededState()));
+        const beforeChanges = changesCount(state, 'create-concept');
+        const warnings = [];
+        process.env.CHECK_WIRE = cwMode;
+        console.warn = (...a) => warnings.push(a.join(' '));
+        console.log = () => {};
+        try {
+          assert.strictEqual(CW.mode(), cwMode, `CHECK_WIRE must resolve to ${cwMode}`);
+          await withCommitErrorStandIn(state, {
+            planTransaction: (i) => (i === 0 ? plan : 'confirm'),
+          }, async ({ standIn, ops }) => {
+            const op = ops.findOperation('graph', 'create-concept');
+            const conceptName = `cw ${cwMode} ${expectedCommitted ? 'kept' : 'unkept'}`;
+            const res = await ops.callOperation(
+              op,
+              { name: conceptName, plural: `${conceptName}s`, description: 'Check wire commit error test.' },
+              { via: 'http', caller: { role: 'owner', pubkey: null } },
+              { source: 'body' },
+            );
+            assert.strictEqual(res.status, 500, `[${cwMode}/${label}] expected 500 outcome-unknown, got ${res.status} ${JSON.stringify(res.body)}`);
+            assert.strictEqual(res.body.code, 'outcome-unknown', `[${cwMode}/${label}] expected outcome-unknown, got ${JSON.stringify(res.body)}`);
+            assert.strictEqual(standIn.txCount, 1, `[${cwMode}/${label}] expected 1 transaction begun, got ${standIn.txCount}`);
+            assert.strictEqual(countBolt(standIn, REQ.BEGIN), 1);
+            assert.strictEqual(countBolt(standIn, REQ.COMMIT), 1);
+            assert.strictEqual(standIn.committedCount, expectedCommitted);
+            assert.strictEqual(
+              warnings.some((w) => w.includes('the write is not checked')),
+              false,
+              `[${cwMode}/${label}] check wire must bind and run, got warnings: ${JSON.stringify(warnings)}`,
+            );
+            const after = standIn.getState();
+            assert.strictEqual(changesCount(after, 'create-concept') - beforeChanges, expectedCommitted);
+          });
+        } finally {
+          console.warn = origWarn;
+          console.log = origLog;
+        }
+      }
+    }
+  } finally {
+    if (prevCheckWire === undefined) delete process.env.CHECK_WIRE;
+    else process.env.CHECK_WIRE = prevCheckWire;
+  }
+});
+
 async function run() {
   let pass = 0;
   let fail = 0;
