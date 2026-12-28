@@ -1385,3 +1385,53 @@ test('a brain its owner left open to the end still starts fresh private', async 
   await destroyedAndStartedFresh(ctx);
   assertStartedPrivate(ctx, 'one');
 });
+
+test('one brain\'s answer never changes another brain\'s record', async () => {
+  const answers = { one: { ok: true, mode: 'public', source: 'owner' }, two: { ok: false, reason: 'no answer' }, three: { ok: true, mode: 'private', source: 'owner' } };
+  const ctx = setup({ readAccessAnswer: (slug) => answers[slug] });
+  const before = {
+    one: { ...CHOICES, readAccess: 'private' },
+    two: { ...CHOICES, readAccess: 'private', closedByUpgrade: '2026-12-27' },
+    three: { ...CHOICES, readAccess: 'public' },
+    off: { ...CHOICES, readAccess: 'public', leftPublicByUpgrade: '2026-12-27' },
+  };
+  for (const [slug, choices] of Object.entries(before)) {
+    ctx.registry.add({
+      slug, ownerPubkey: A, status: slug === 'off' ? 'stopped' : 'running', imageTag: 'dogfood',
+      createdAt: 't', destroyedAt: null, reapAfter: null, lastError: null, everRunning: true, choices,
+    });
+  }
+  await ctx.brains.roll('dogfood');
+  assert.equal(ctx.registry.find('one').choices.readAccess, 'public');
+  assert.deepEqual(ctx.registry.find('two').choices, before.two);
+  assert.equal(ctx.registry.find('three').choices.readAccess, 'private');
+  assert.deepEqual(ctx.registry.find('off').choices, before.off);
+
+  answers.one = { ok: true, mode: 'private', source: 'owner' };
+  const others = ['two', 'three', 'off'].map((slug) => ctx.registry.find(slug));
+  await ctx.brains.destroy(A, 'one');
+  await ctx.idle();
+  assert.equal(ctx.registry.find('one').choices.readAccess, 'private');
+  assert.deepEqual(['two', 'three', 'off'].map((slug) => ctx.registry.find(slug)), others);
+});
+
+test('a retry builds from the choices as they are after the question', async () => {
+  // The record's publish setting changes while the question is out, which shows which reading the retry builds from.
+  const ctx = setup({
+    readAccessAnswer: (slug) => {
+      const { choices } = ctx.registry.find(slug);
+      ctx.registry.patch(slug, { choices: { ...choices, publishLocalOnly: 'false' } });
+      return { ok: true, mode: 'private', source: 'owner' };
+    },
+  });
+  ctx.registry.add({
+    slug: 'one', ownerPubkey: A, status: 'failed', imageTag: 'dogfood',
+    createdAt: 't', destroyedAt: null, reapAfter: null, lastError: 'e', everRunning: false,
+    choices: { ...CHOICES, readAccess: 'public' },
+  });
+  await ctx.brains.create(A, 'one');
+  await ctx.idle();
+  assert.deepEqual(ctx.calls, ['readReadAccess one', 'purge one', 'create one']);
+  assert.deepEqual(createdChoices(ctx), { ...CHOICES, readAccess: 'private', publishLocalOnly: 'false' });
+  assert.equal(ctx.registry.find('one').startedReadAccess, 'private');
+});
