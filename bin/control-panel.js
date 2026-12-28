@@ -100,8 +100,9 @@ async function start() {
   process.on('SIGTERM', async () => { await closeDriver(); process.exit(0); });
   process.on('SIGINT', async () => { await closeDriver(); process.exit(0); });
 
-  // The listen host and local trust (ADR graph-operations-first-slice/0070 Decision 4): a value the server doesn't know
-  // stops it here, before anything listens. The line names the setting, never the value.
+  // The listen host, local trust (ADR graph-operations-first-slice/0070 Decision 4) and the session cookie's setting (ADR
+  // security-auth-exposure/0014 Decision 1): an on-or-off value the server doesn't know stops it here, before anything
+  // listens. The line names the setting, never the value.
   const accessProblems = problems();
   if (accessProblems.length) {
     for (const line of accessProblems) console.error(line);

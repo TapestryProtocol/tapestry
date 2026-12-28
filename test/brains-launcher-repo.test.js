@@ -724,6 +724,12 @@ test('the brain template gives the main container longer to stop than the waits 
   assert(grace >= total + 15, `stop_grace_period (${grace}s) must be at least 15s more than supervisor sum (${total}s)`);
 });
 
+test('the runbook says what the search service can\'t do on a private brain', () => {
+  const runbook = fs.readFileSync(path.join(REPO, 'deploy/RUNBOOK.md'), 'utf8');
+  assert(/search service/i.test(runbook) && /private brain/i.test(runbook) && /relay/i.test(runbook),
+    'RUNBOOK.md must note that the optional search service cannot reach a private brain\'s relay');
+});
+
 async function run() {
   let pass = 0, fail = 0;
   for (const t of tests) {

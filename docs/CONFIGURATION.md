@@ -71,7 +71,7 @@ Who may read this instance through its web app and its API (ADR security-auth-ex
 - `private`, the default, answers the owner, an admin and a direct-local caller. Anyone else is sent to the sign-in page, or gets a 401 from the API. An account that is neither the owner's nor an admin's gets the same answer.
 - `public` answers every visitor. What a visitor may do is still decided route by route.
 
-This setting governs the app's pages, files and API. It does not cover the relay path or the database pages yet on any deployment in this repo, so until it does, treat what is in an instance as readable by anyone who can reach it. [`deploy/RUNBOOK.md`](../deploy/RUNBOOK.md) says where a hosted brain stands.
+This setting governs the app's pages, files and API. The web server in the image also asks before the relay path and the database paths it serves. Not every deployment in this repo is covered on every path yet, so until it is, treat what is in an instance as readable by anyone who can reach it. On a private instance the optional search service can't read the relay until it has a way in of its own. [`deploy/RUNBOOK.md`](../deploy/RUNBOOK.md) says where a hosted brain stands.
 
 The first of these that is set decides:
 
@@ -129,12 +129,13 @@ The server reads each of these when it uses the path, so a server run from a che
 
 ### Where the server listens and whom it trusts
 
-The control panel reads these two from its environment when it starts. They are for a server run from a checkout. No container sets them, and neither belongs in `docker-compose.yml`: unset, the server listens and trusts as it always has.
+The control panel reads these three from its environment when it starts. Unset, the server listens, trusts and keeps its session as it always has. `CONTROL_PANEL_HOST` and `TAPESTRY_LOCAL_TRUST` are for a server run from a checkout: no container sets them, and neither belongs in `docker-compose.yml`. `TAPESTRY_SECURE_COOKIE` is for an instance behind a proxy that ends HTTPS.
 
 | Variable | Default | What it does |
 |----------|---------|--------------|
 | `CONTROL_PANEL_HOST` | unset (every interface) | The address the control panel listens on, passed to node as given. Unset or empty, it listens on every interface, which the container needs: nginx and the published port reach it there. A run from a checkout sets `127.0.0.1` (`localhost` may resolve to `::1` alone). |
 | `TAPESTRY_LOCAL_TRUST` | unset (on) | `on` or `off`; unset or empty means on. On, a request from loopback with no `X-Forwarded-For` or `X-Real-IP` is a local caller and may call every route, the owner's own included. `off` judges every request by its sign-in. It is for a run from a checkout, where every process on the machine and every page open in its browser reaches loopback. In a container, `off` stops the scheduled jobs and firmware on boot, which call the app over loopback with no sign-in, so no container sets it. With `off`, `POST /api/firmware/install` refuses the owner, the one signed-in caller it takes, with a 409 that names this setting, since the server would refuse every write the install makes to itself: put firmware in from a checkout with `lifecycle seed-firmware`. Any other value stops the server at start. |
+| `TAPESTRY_SECURE_COOKIE` | unset (off) | `on` or `off`; unset or empty means off. `on` marks the session cookie `Secure`, so a browser sends it over HTTPS only. Turning it on signs everyone out once. After you turn it off again, a browser may keep the old `Secure` cookie and refuse the cookie of a sign-in over plain HTTP at the same host name, so that sign-in doesn't hold until the old cookie is cleared or expires. It is for an instance that people reach over HTTPS through a proxy, and the proxy's `X-Forwarded-Proto: https` must reach the app: check one sign-in after you turn it on. Either step of a sign-in that did not arrive over HTTPS is answered 400 with the code `https-required`, and so is a local caller's. A local caller needs no session, so its reads and writes go on as before. A server that ends HTTPS itself (`USE_HTTPS=true`) marks its cookie `Secure` with or without this setting. Any other value stops the server at start. |
 
 ## Two-Layer Settings System
 

@@ -22,7 +22,7 @@ These are the answers to the questions the design left open, read from the code 
 | Does the entrypoint size memory from the host? | Yes, from `/proc/meminfo`, unless `BRAINSTORM_NEO4J_*` is set. | The template sets all three. The entrypoint now also honours a container memory limit. |
 | Do new brains start blank? | Router presets are all off, but first boot ran an old config with live streams until the app replaced it. | First boot now starts the router idle. |
 | Does signing in bring anything in? | It did. The home page is the search page, and it downloaded a person's whole set of scores (kind 30382, 160,359 events on one instance) when the brain had none. The settings page did too. Those scores fill the search index, which brains do not run. | Both pages now check for a search index first. The button on the settings page still fetches them on request. |
-| Do new brains publish outside? | By default the UI publishes to public relays too. | The launcher sets `BRAINSTORM_PUBLISH_LOCAL_ONLY=true` unless the launch ticks "Publish to outside relays". That is the brain's **starting** setting: once its owner uses the switch on Settings → Relays, the switch (in `settings.json` on the data volume) wins (publish-switch ADR 0001). A brain keeps the variable, a hand edit to its `.env` included, through rolls, restores, Retry and Start fresh (brains-launcher ADR 0002). |
+| Do new brains publish outside? | By default the UI publishes to public relays too. | The launcher sets `BRAINSTORM_PUBLISH_LOCAL_ONLY=true` unless the launch ticks "Publish to outside relays". The launcher's registry holds the brain's starting value (brains-launcher ADR 0003). A hand edit to `.env` is replaced from the record at the next update. Once an owner changes a running brain from inside it (Settings → Relays, `settings.json` on the data volume), that setting wins. |
 | Do added admins survive a roll? | Yes. They are in `settings.json` on the data volume, and `ADMIN_PUBKEYS` is only the fallback. | None. |
 
 ## Run one brain yourself
@@ -46,6 +46,8 @@ The launcher does nothing you cannot do by hand. On any box with Docker, in an e
    BRAINSTORM_NEO4J_TX_MAX_MB=256
    TAPESTRY_FIRMWARE_ON_BOOT=true
    BRAINSTORM_PUBLISH_LOCAL_ONLY=true
+   BRAINSTORM_READ_ACCESS=private
+   BRAINSTORM_READ_ACCESS_LEFT_PUBLIC=
    ```
 3. `docker compose up -d`
 4. Point a TLS proxy at the container's port 80. The template publishes no ports, so add one, or join the proxy to the
@@ -122,6 +124,21 @@ Four handovers, in order. Each person can follow theirs with no other context.
    JSON
    chmod 600 /opt/launcher/config/*.json
    ```
+   To keep named existing brains open when upgrading a launcher to record read access (brains-launcher ADR 0003), add
+   `"keepPublicAtUpgrade": ["<slug>"]` to `launcher.json` before the launcher is first rebuilt with that change. The key
+   must be spelled exactly `keepPublicAtUpgrade` and appear once; use `[]` to keep no brain open. Names must match the
+   first column of `docker exec edge-launcher node cli.js list` exactly (no extra spaces, exact letter case). List only
+   brains that existed before the read-access gate reached the host: a brain created after that is already private, and
+   naming it would open it. Before the merge, check what the launcher will read with
+   `docker exec edge-launcher node -p 'require("/opt/launcher/config/launcher.json").keepPublicAtUpgrade'`: it should
+   print the names or `[]` (`undefined` means the launcher will stop). Check the names again on the day, because the
+   daily clean-up can remove a stopped brain. A missing key, an invalid list, or an unknown name stops the launcher
+   before it marks any record (`docker logs edge-launcher` names the problem, and the update fails). While the launcher
+   is stopped, brains keep running, but there is no page, no Retry, no Restore, and no `cli.js list`; do not restart
+   Caddy meanwhile, because it asks the launcher before loading a brain's certificate. To recover, fix `launcher.json`
+   (the launcher restarts on its own), then run `systemctl start brains-roll`. Take the names off the list once the
+   first update has run. Every other existing brain is recorded as `private`. To open a brain afterwards, its owner
+   changes it from inside the brain.
 7. Add the deploy key and the GitHub secrets. Adding secrets needs admin on `TapestryProtocol/tapestry`, so someone with admin
    does this on their own machine, and the private key never leaves it.
    ```bash
@@ -195,10 +212,10 @@ Then run the checks under Tests.
 
 | To | Do |
 |---|---|
-| See what is there | The page, or `docker exec edge-launcher node cli.js list`, whose last two columns are each brain's build (its commit) and when it moved onto it. An owner sees the same under "Details and log". |
+| See what is there | The page, or `docker exec edge-launcher node cli.js list`, whose last three columns are each brain's build (its commit), when it moved onto it, and its recorded read access (including whether an upgrade closed it or left it public, with the date). The page shows the same notice on each marked brain's row, and each update prints the marked brains at the end. An owner sees the build and date under "Details and log". |
 | Add or remove a person | Edit `/opt/launcher/config/allowlist.json`, then `docker exec edge-launcher kill -HUP 1` |
 | Add an agent as an admin | The owner signs in on their brain, then opens `<slug>.tapestry.ninja/pages/manage/manage-administrators.html`. An admin cannot publish as the Assistant: only the owner's own session can. |
-| Update every brain | Push to `staging`. The publish workflow builds and publishes the images when the push changes something a brain runs or serves (the `paths` list in `publish-image.yml`: code, the UI, firmware, the images' files, `deploy/`), and stops there. Docs, tests, records and tooling don't run it, and neither does a push to `main`. Every night at 04:00 New York time, `brains-roll.timer` runs `deploy/host/roll-brains.sh staging`, which brings the checkout and the launcher up to date, then moves the brains onto the newest images one at a time. A brain whose image hasn't changed isn't restarted, so a night with nothing new restarts nothing; a brain that is restarted is down for a minute or two in its turn. Each brain's main container is given up to 210 seconds to stop cleanly before Docker forces it off. For an urgent fix, run the workflow by hand on `staging` (`gh workflow run publish-image.yml --ref staging`): it builds, then rolls at once through the same script. Running it by hand on `main` tries `main`'s build until the first night after the next push to `staging`. On the box, `systemctl start brains-roll` rolls what is already published. Only ever re-run the newest workflow run: a re-run builds its original commit, so an older one puts old code on `dogfood` for the next roll. |
+| Update every brain | Push to `staging`. The publish workflow builds and publishes the images when the push changes something a brain runs or serves (the `paths` list in `publish-image.yml`: code, the UI, firmware, the images' files, `deploy/`), and stops there. Docs, tests, records and tooling don't run it, and neither does a push to `main`. Every night at 04:00 New York time, `brains-roll.timer` runs `deploy/host/roll-brains.sh staging`, which brings the checkout and the launcher up to date, then moves the brains onto the newest images one at a time. A brain whose image hasn't changed isn't restarted, so a night with nothing new restarts nothing; a brain that is restarted is down for a minute or two in its turn. Each brain's main container is given up to 210 seconds to stop cleanly before Docker forces it off. Before the first upgrade that marks existing brains, set `keepPublicAtUpgrade` in `/opt/launcher/config/launcher.json` (spelled once; `[]` to keep none), compare every entry with the first column of `docker exec edge-launcher node cli.js list`, and confirm `docker exec edge-launcher node -p 'require("/opt/launcher/config/launcher.json").keepPublicAtUpgrade'` prints those names or `[]` (`undefined` stops the launcher). Check again on the day, because the daily clean-up can remove a stopped brain. A missing key, wrong list, or unknown name stops the launcher before anything is marked (`docker logs edge-launcher` shows why, and the update fails): brains keep running, but the page, Retry, Restore, and `cli.js list` stop until it is fixed, and Caddy must not be restarted meanwhile. Fix `launcher.json` (the launcher restarts by itself), then run `systemctl start brains-roll`. List only brains that existed before the read-access gate reached the host, because a brain created after that is already private and naming it would open it. Remove the names from the list after the first update has run. After that first update, read its last lines: a brain listed as not confirmed closed and failed may still be open, and Retry is what settles it. For an urgent fix, run the workflow by hand on `staging` (`gh workflow run publish-image.yml --ref staging`): it builds, then rolls at once through the same script. Start a manual run only on a branch that holds everything the running brains were built from, because an older branch moves every brain back; use `main` only once `main` holds those changes (until the first night after the next push to `staging`). On the box, `systemctl start brains-roll` rolls what is already published. Only ever re-run the newest workflow run: a re-run builds its original commit, so an older one puts old code on `dogfood` for the next roll. |
 | See when the brains next roll, and how the last roll went | `systemctl list-timers brains-roll.timer`, and `journalctl -u brains-roll --since yesterday`, where each brain's line says `restarted on <commit>` or `already on <commit>, not restarted`. |
 | Change the Caddyfile | Pull, then `docker compose -f deploy/edge/docker-compose.yml restart caddy`. A roll does not reload it. |
 | Find out why a brain failed | The page's "Details and log", or `/opt/brains/<slug>/create.log`, `docker compose -p brain-<slug> ps`, `docker logs brain-<slug>-tapestry`, `docker logs edge-launcher` |
@@ -219,6 +236,7 @@ After a reboot nothing needs doing: brains restart on their own, and the launche
 - **With the launcher down, brains can stop answering.** Caddy asks it before loading a brain's certificate, so after Caddy
   restarts, a brain gets a TLS error until the launcher is back. The brains themselves keep running.
 - **There are no backups** unless the droplet's snapshots are on. There is no monitoring: the page is the dashboard.
+- **The optional search service cannot index a private brain.** On a brain the launcher makes it is off by default (`social` profile) and connects to `ws://tapestry:80/relay` from another container, so it cannot reach a private brain's relay until it has its own way in.
 - **A failed night sends no email.** The roll stops at the brain that did not come back, which the page shows as `failed`,
   and leaves the brains after it on their old build. `journalctl -u brains-roll` has the night's output. Fix the cause,
   then roll again by hand.
@@ -231,6 +249,7 @@ After a reboot nothing needs doing: brains restart on their own, and the launche
 | Against real Docker, on a dev machine | `deploy/launcher/test/integration.sh` | `docker build -t tapestry-brains:local .` first |
 | Isolation, on the droplet with two brains up | `deploy/launcher/test/isolation.sh` | as root |
 | What the launcher refuses, on the droplet | `deploy/launcher/test/security.sh tapestry.ninja` | as root |
+| Whether a brain's doors are closed from outside | `deploy/launcher/test/read-access.js` | From a checkout after `npm ci` in `deploy/launcher` (the launcher image does not include this script): `node deploy/launcher/test/read-access.js https://<slug>.tapestry.ninja` (add `--expect public` for a public brain; `--owner` with `BRAIN_SESSION_COOKIE` checks strangers first and then the owner). A PASS is about strangers on the network; whoever runs the host is outside what it checks. |
 
 Also on the droplet: roll with three brains; roll with one broken on purpose (a wrong `NEO4J_PASSWORD` in its `.env`), which
 should stop there, mark it `failed` and leave the rest alone; reboot, after which every brain should answer within five

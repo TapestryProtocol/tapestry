@@ -11,7 +11,22 @@ const config = {
   neo4jHeapMb: 768, neo4jCacheMb: 512, neo4jTxMaxMb: 384,
 };
 const owner = 'a'.repeat(64);
-const render = (o = {}) => renderBrain({ slug: 'avi', ownerPubkey: owner, imageTag: 'dogfood', config, template: TEMPLATE, ...o });
+const DEFAULT_CHOICES = {
+  readAccess: 'private',
+  leftPublicByUpgrade: null,
+  closedByUpgrade: null,
+  publishLocalOnly: 'true',
+  firmware: 'v1',
+};
+const render = (o = {}) => renderBrain({
+  slug: 'one',
+  ownerPubkey: owner,
+  imageTag: 'dogfood',
+  config,
+  template: TEMPLATE,
+  choices: DEFAULT_CHOICES,
+  ...o,
+});
 
 /** Splits the template's `services:` block into { name: text }, by indentation. */
 function services(yml) {
@@ -78,17 +93,29 @@ test('.env carries what the entrypoint reads: the three memory variables, firmwa
   assert.equal(env.BRAINSTORM_NEO4J_TX_MAX_MB, '384');
   assert.equal(env.TAPESTRY_FIRMWARE_ON_BOOT, 'true');
   assert.equal(env.BRAINSTORM_PUBLISH_LOCAL_ONLY, 'true', 'a brain mirrors nothing to public relays by default');
-  assert.equal(env.DOMAIN_NAME, 'avi.tapestry.test');
-  assert.equal(env.NEO4J_BROWSER_URL, 'https://avi.tapestry.test/browser/');
+  assert.equal(env.DOMAIN_NAME, 'one.tapestry.test');
+  assert.equal(env.NEO4J_BROWSER_URL, 'https://one.tapestry.test/browser/');
+  assert.equal(env.BRAINSTORM_READ_ACCESS, 'private');
+  assert.equal(env.BRAINSTORM_READ_ACCESS_LEFT_PUBLIC, '');
   assert.equal(env.OWNER_PUBKEY, owner);
   assert.equal(env.ADMIN_PUBKEYS, owner, 'admins start as the owner only');
 });
 
 test('the template passes the entrypoint its variables', () => {
   const { tapestry } = services(render().compose);
-  for (const v of ['OWNER_PUBKEY', 'ADMIN_PUBKEYS', 'NEO4J_PASSWORD', 'DOMAIN_NAME', 'NEO4J_BROWSER_URL', 'BRAINSTORM_NEO4J_HEAP_MB', 'BRAINSTORM_NEO4J_CACHE_MB', 'BRAINSTORM_NEO4J_TX_MAX_MB', 'TAPESTRY_FIRMWARE_ON_BOOT', 'BRAINSTORM_PUBLISH_LOCAL_ONLY']) {
+  for (const v of [
+    'OWNER_PUBKEY', 'ADMIN_PUBKEYS', 'NEO4J_PASSWORD', 'DOMAIN_NAME', 'NEO4J_BROWSER_URL',
+    'BRAINSTORM_NEO4J_HEAP_MB', 'BRAINSTORM_NEO4J_CACHE_MB', 'BRAINSTORM_NEO4J_TX_MAX_MB',
+    'TAPESTRY_FIRMWARE_ON_BOOT', 'BRAINSTORM_PUBLISH_LOCAL_ONLY',
+    'BRAINSTORM_READ_ACCESS', 'BRAINSTORM_READ_ACCESS_LEFT_PUBLIC',
+  ]) {
     assert.match(tapestry, new RegExp(`- ${v}=\\$\\{${v}\\}`), v);
   }
+});
+
+test('the template gives the brain\'s own jobs the app\'s port', () => {
+  const { tapestry } = services(render().compose);
+  assert.match(tapestry, /- TAPESTRY_API_BASE=http:\/\/127\.0\.0\.1:7778\b/);
 });
 
 test('the password is 32 hex characters and differs between renders', () => {
@@ -105,11 +132,59 @@ test('a given password is kept, so an update does not change it', () => {
 // brains-launcher #2 (Loom G6.6): the brain's .env holds its publish setting (ADR brains-launcher/0002).
 
 test('#2: the publish setting is written as the raw string it is given', () => {
-  assert.equal(parseEnv(render({ publishLocalOnly: 'false' }).envText).BRAINSTORM_PUBLISH_LOCAL_ONLY, 'false');
-  assert.equal(parseEnv(render({ publishLocalOnly: 'TRUE' }).envText).BRAINSTORM_PUBLISH_LOCAL_ONLY, 'TRUE',
+  assert.equal(parseEnv(render({ choices: { ...DEFAULT_CHOICES, publishLocalOnly: 'false' } }).envText).BRAINSTORM_PUBLISH_LOCAL_ONLY, 'false');
+  assert.equal(parseEnv(render({ choices: { ...DEFAULT_CHOICES, publishLocalOnly: 'TRUE' } }).envText).BRAINSTORM_PUBLISH_LOCAL_ONLY, 'TRUE',
     'an odd value is carried over as it is, so the brain reads after what it read before');
 });
 
-test('#2: with no publish setting given, a brain is local-only', () => {
-  assert.equal(parseEnv(render().envText).BRAINSTORM_PUBLISH_LOCAL_ONLY, 'true');
+test('every variable the launcher writes for a brain is named in the template', () => {
+  const { compose, envText } = render({
+    choices: { ...DEFAULT_CHOICES, readAccess: 'public', leftPublicByUpgrade: '2026-12-27' },
+  });
+  const env = parseEnv(envText);
+  // SLUG, IMAGE_TAG, TAPESTRY_IMAGE and SEARCH_IMAGE are used by compose headers/image lines rather than container env.
+  for (const name of Object.keys(env)) {
+    assert.ok(compose.includes(`\${${name}}`), `${name} written by renderBrain is not referenced in the template`);
+  }
+  assert.equal(env.BRAINSTORM_READ_ACCESS, 'public');
+  assert.equal(env.BRAINSTORM_READ_ACCESS_LEFT_PUBLIC, '2026-12-27');
+});
+
+test('a missing or unknown read access throws before a file is written or a container touched', () => {
+  assert.throws(() => render({ choices: undefined }), /choices/i);
+  assert.throws(() => render({ choices: null }), /choices/i);
+  for (const bad of [undefined, null, '', 'PRIVATE', 'Public', 'open', true, 1]) {
+    assert.throws(() => render({ choices: { ...DEFAULT_CHOICES, readAccess: bad } }), /readAccess/i, String(bad));
+  }
+});
+
+test('a publish setting that isn\'t text on one line throws before a file is written', () => {
+  for (const bad of [undefined, null, true, 1, 'true\nBRAINSTORM_READ_ACCESS=public', 'false\r']) {
+    assert.throws(() => render({ choices: { ...DEFAULT_CHOICES, publishLocalOnly: bad } }), /publishLocalOnly/i, JSON.stringify(bad));
+  }
+});
+
+test('an invalid upgrade date throws before a file is written', () => {
+  for (const bad of ['', '2026/12/27', 'yesterday', 123, '2026-12-27\nEXTRA=1']) {
+    assert.throws(() => render({ choices: { ...DEFAULT_CHOICES, leftPublicByUpgrade: bad } }), /leftPublicByUpgrade/i, JSON.stringify(bad));
+    assert.throws(() => render({ choices: { ...DEFAULT_CHOICES, closedByUpgrade: bad } }), /closedByUpgrade/i, JSON.stringify(bad));
+  }
+});
+
+test('a record holding both upgrade dates is refused', () => {
+  assert.throws(
+    () => render({ choices: { ...DEFAULT_CHOICES, leftPublicByUpgrade: '2026-12-27', closedByUpgrade: '2026-12-27' } }),
+    /both|leftPublicByUpgrade|closedByUpgrade/i,
+  );
+});
+
+test('an upgrade date that contradicts readAccess is refused', () => {
+  assert.throws(
+    () => render({ choices: { ...DEFAULT_CHOICES, readAccess: 'private', leftPublicByUpgrade: '2026-12-27', closedByUpgrade: null } }),
+    /leftPublicByUpgrade|private/i,
+  );
+  assert.throws(
+    () => render({ choices: { ...DEFAULT_CHOICES, readAccess: 'public', leftPublicByUpgrade: null, closedByUpgrade: '2026-12-27' } }),
+    /closedByUpgrade|public/i,
+  );
 });
