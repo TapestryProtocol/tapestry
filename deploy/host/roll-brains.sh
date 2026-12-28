@@ -10,13 +10,17 @@
 set -euo pipefail
 
 # The running Caddy's check of a Caddyfile given on standard input. The file must pass `caddy validate`, and it must hold
-# at least one site: a file with none is valid, and loading it would take every brain off the air.
+# at least one site: a file with none is valid, and loading it would take every brain off the air. A site's addresses
+# are a list ("listen":[...]) in what Caddy makes of the file; the admin endpoint's own "listen" is a single address.
 edge_file_ok() {
   local file adapted
   file="$(cat)"
   docker exec -i edge-caddy caddy validate --config - --adapter caddyfile <<<"$file" || return 1
   adapted="$(docker exec -i edge-caddy caddy adapt --config - --adapter caddyfile <<<"$file")" || return 1
-  [[ "$adapted" == *'"listen"'* ]]
+  if [[ "$adapted" != *'"listen":['* ]]; then
+    echo "The Caddyfile holds no site that listens anywhere" >&2
+    return 1
+  fi
 }
 
 main() {
@@ -84,10 +88,10 @@ main() {
   local serving=""
   for i in $(seq 1 10); do
     serving="$(docker exec edge-caddy wget -q -T 2 -O - http://127.0.0.1:2019/config/apps/http/servers || true)"
-    [[ "$serving" == *'"listen"'* ]] && break
+    [[ "$serving" == *'"listen":['* ]] && break
     sleep 1
   done
-  if [[ "$serving" != *'"listen"'* ]]; then
+  if [[ "$serving" != *'"listen":['* ]]; then
     echo "ERROR: the edge does not answer after the reload; see docker logs edge-caddy" >&2
     return 1
   fi

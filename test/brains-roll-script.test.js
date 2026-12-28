@@ -52,7 +52,7 @@ case "$line" in
   "docker ps "*) echo edge-launcher; if [ "$STUB_EDGE" = up ]; then echo edge-caddy; fi ;;
   "docker exec -i edge-caddy caddy validate "*) if [ -n "$STUB_REFUSE" ] && [ "$input" = "$STUB_REFUSE" ]; then exit 1; fi ;;
   "docker exec -i edge-caddy caddy adapt "*)
-    if [ -n "$STUB_NO_SITES" ] && [ "$input" = "$STUB_NO_SITES" ]; then echo '{"admin":{"disabled":true}}'
+    if [ -n "$STUB_NO_SITES" ] && [ "$input" = "$STUB_NO_SITES" ]; then echo '{"admin":{"listen":"localhost:2019"},"logging":{"logs":{"listen":{}}}}'
     else echo '{"apps":{"http":{"servers":{"srv0":{"listen":[":443"]}}}}}'; fi ;;
   "docker exec edge-caddy wget "*)
     left="$(/bin/cat "$STUB_DIR/slow")"
@@ -164,6 +164,7 @@ test('a fetched file with no site in it stops the update before the checkout mov
   assert.deepEqual(inOrder(r.calls), [LOCK, FETCH, RESOLVE, EDGE_UP, SHOW, validate(NEW), adapt(NEW)]);
   assert.equal(r.disk, OLD, 'the checkout keeps the file it had');
   oneLine(r, /^ERROR: .*nothing on this host was changed/);
+  oneLine(r, /^The Caddyfile holds no site that listens anywhere$/);
 
   const adaptFails = runRollScript(['staging'], { fetched: NEW, fail: 'docker exec -i edge-caddy caddy adapt' });
   assert.notEqual(adaptFails.status, 0, 'a Caddy that cannot read the file out must fail the run');
@@ -202,7 +203,7 @@ test('a failed validation or a failed reload after the roll fails the run and ne
 });
 
 test('an edge that serves nothing after a reload that worked fails the run', () => {
-  for (const servers of ['', 'null', '{}']) {
+  for (const servers of ['', 'null', '{}', '{"listen":"localhost:2019"}']) {
     const r = runRollScript(['staging'], { fetched: NEW, servers });
     assert.notEqual(r.status, 0, `"${servers}" must fail the run`);
     const asked = r.calls.filter((c) => c === ASK_CADDY).length;
