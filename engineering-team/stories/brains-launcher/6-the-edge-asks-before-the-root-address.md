@@ -33,8 +33,8 @@ door is left out.
       browser page connects only from a browser signed in to that brain, and a client with no session is refused.
 - [ ] **AC-5 One file for every brain.** The edge's file names no brain and reads no read-access setting.
 - [ ] **AC-6 An update brings the new file in.** Given the edge's file changed, when the brains have rolled, then the running
-      edge loads it without a restart, and the update checks that the edge still answers. A file that the edge refuses
-      stops the update before anything on the host changes. A load that fails leaves the running edge as it was and fails
+      edge loads it without a restart, and the update checks that the edge still answers. A file that the edge refuses,
+      or one with no site in it, stops the update before anything on the host changes. A load that fails leaves the running edge as it was and fails
       the update. An update that fails earlier doesn't touch the edge's configuration. An unchanged file changes nothing.
 
 ## Concepts touched

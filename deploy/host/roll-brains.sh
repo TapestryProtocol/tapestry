@@ -9,6 +9,16 @@
 # See "Update every brain" in deploy/RUNBOOK.md.
 set -euo pipefail
 
+# The running Caddy's check of a Caddyfile given on standard input. The file must pass `caddy validate`, and it must hold
+# at least one site: a file with none is valid, and loading it would take every brain off the air.
+edge_file_ok() {
+  local file adapted
+  file="$(cat)"
+  docker exec -i edge-caddy caddy validate --config - --adapter caddyfile <<<"$file" || return 1
+  adapted="$(docker exec -i edge-caddy caddy adapt --config - --adapter caddyfile <<<"$file")" || return 1
+  [[ "$adapted" == *'"listen"'* ]]
+}
+
 main() {
   if [ $# -ne 1 ] || [ -z "$1" ]; then
     echo "usage: roll-brains.sh <branch>" >&2
@@ -33,8 +43,7 @@ main() {
   local running
   running="$(docker ps --filter status=running --format '{{.Names}}')"
   if grep -qx edge-caddy <<<"$running"; then
-    if ! git show "$fetched:deploy/edge/Caddyfile" |
-      docker exec -i edge-caddy caddy validate --config - --adapter caddyfile; then
+    if ! git show "$fetched:deploy/edge/Caddyfile" | edge_file_ok; then
       echo "ERROR: the fetched deploy/edge/Caddyfile did not pass Caddy's check; nothing on this host was changed" >&2
       return 1
     fi
@@ -62,9 +71,13 @@ main() {
   # and one with the same file changes nothing, so this runs on every update. The file goes in on standard input because
   # the container's own copy, a single-file mount, stays the old one until the container is next created or restarted,
   # when it picks up the checkout's file.
-  if ! docker exec -i edge-caddy caddy validate --config - --adapter caddyfile < deploy/edge/Caddyfile ||
-     ! docker exec -i edge-caddy caddy reload --config - --adapter caddyfile < deploy/edge/Caddyfile; then
-    echo "ERROR: Caddy did not take deploy/edge/Caddyfile; the running edge was left as it was" >&2
+  # Either failure leaves on disk a file Caddy would not start with, which is why both lines say to mend it.
+  if ! edge_file_ok < deploy/edge/Caddyfile; then
+    echo "ERROR: deploy/edge/Caddyfile did not pass Caddy's check and was not given to the running Caddy. It is the file Caddy reads the next time it starts, so mend it before then" >&2
+    return 1
+  fi
+  if ! docker exec -i edge-caddy caddy reload --config - --adapter caddyfile < deploy/edge/Caddyfile; then
+    echo "ERROR: Caddy did not load deploy/edge/Caddyfile. A Caddy that was serving keeps its previous configuration, but this is the file it reads the next time it starts, so mend it before then" >&2
     return 1
   fi
   # Caddy's admin endpoint, inside the container, lists the sites it is serving.

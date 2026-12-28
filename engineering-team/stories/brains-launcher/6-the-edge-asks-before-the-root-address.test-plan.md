@@ -20,6 +20,8 @@
 | AC-5 | the file names no brain and reads no read-access setting | `test/read-access-doors.test.js` | unit |
 | AC-6 | a fetched file that Caddy refuses stops the update before the checkout moves | `test/brains-roll-script.test.js` | integration |
 | AC-6 | a fetched commit without the file stops the update before the checkout moves | `test/brains-roll-script.test.js` | integration |
+| AC-6 | a fetched file with no site in it stops the update before the checkout moves | `test/brains-roll-script.test.js` | integration |
+| AC-6 | a file with no site in it is never given to the running Caddy | `test/brains-roll-script.test.js` | integration |
 | AC-6 | the fetched file is validated before compose brings the edge up | `test/brains-roll-script.test.js` | integration |
 | AC-6 | H3: the roll script takes the lock, brings the checkout and the timer up to date, then the edge, then rolls and prunes | `test/brains-roll-script.test.js` | integration |
 | AC-6 | H4: the roll script stops at the first failure, and a roll that stops leaves the old images for a retry | `test/brains-roll-script.test.js` | integration |
