@@ -13,3 +13,4 @@ boot, and an idle first-boot router config.
 1. `engineering-team/stories/done/brains-launcher/1-launch-a-brain.md`
 2. `engineering-team/stories/done/brains-launcher/2-keep-the-publish-setting.md`
 3. `engineering-team/stories/brains-launcher/3-the-registry-holds-a-brains-choices.md`
+4. `engineering-team/stories/brains-launcher/4-a-check-from-outside.md`
