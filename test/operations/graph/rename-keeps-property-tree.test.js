@@ -267,9 +267,9 @@ test('RN10 [AC4]: a store write that fails leaves the rename standing, and its n
   assert(again.data('n').outcome === 'unchanged' && again.data('n').cacheOutOfDate === false && show(allBehind(again.state(), again.store(), b.gadget)) === show([]), `RN10: and the same names again bring it in line; got ${show(again.data('n').cacheNotRebuilt)}`);
 });
 
-test('RN11 [AC4]: the refusals are the same list, and there is still no guard', async () => {
+test('RN11 [AC4]: the refusals are the same list, with the four of story #136, and there is still no guard', async () => {
   const decl = require(DECL);
-  assert(show(decl.refusals.map((x) => [x.code, x.status])) === show([['nothing-to-change', 400], ['bad-name', 400], ['bad-description', 400], ['unknown-concept', 404], ['not-own-concept', 409], ['firmware-concept', 409], ['load-bearing', 409], ['firmware-slug', 409], ['name-keyed', 409], ['key-in-use', 409], ['not-installed', 409]]), `RN11: as before this story; got ${show(decl.refusals.map((x) => [x.code, x.status]))}`);
+  assert(show(decl.refusals.map((x) => [x.code, x.status])) === show([['nothing-to-change', 400], ['bad-name', 400], ['bad-description', 400], ['unknown-concept', 404], ['not-own-concept', 409], ['firmware-concept', 409], ['load-bearing', 409], ['firmware-slug', 409], ['name-keyed', 409], ['key-in-use', 409], ['not-installed', 409], ['format-in-use', 409], ['value-missing', 409], ['value-taken', 409], ['value-in-use', 409]]), `RN11: as before this story, and ADR 0136 Decision 6's four; got ${show(decl.refusals.map((x) => [x.code, x.status]))}`);
   assert(show(decl.guards) === show([]), 'RN11: no guard');
   assert(typeof decl.afterCommit === 'function', `RN11 (${ADR} Decision 5): the work after the commit is declared`);
 });

@@ -332,8 +332,8 @@ test('DC5 [AC1, Decision 1]: properties: the tree in path order, each with its t
   assert(byPath.project.required === false && byPath.project.description === 'The project the bot works on', `project isn't required; got ${show(byPath.project)}`);
   assert(byPath.projects.type === 'array' && byPath.team.type === 'object' && byPath.nickname.type === 'string', `a list is array, an object object, a nullable string string; got ${show([byPath.projects.type, byPath.team.type, byPath.nickname.type])}`);
   assert(byPath.flag.marked === `${ctx.made.bot.key}_flag` && props.filter((p) => p.marked).length === 1, `flag is marked as bot_flag, and nothing else is; got ${show(props.filter((p) => p.marked).map((p) => [p.name, p.marked]))}`);
-  assert(show(byPath.project.enumerates) === show({ superset: ctx.sup.project, concept: ctx.c.project }), `project's values come from project's superset; got ${show(byPath.project.enumerates)}`);
-  assert(show(byPath['team.lead'].enumerates) === show({ superset: ctx.sup.person, concept: ctx.c.person }), `team.lead's from person's; got ${show(byPath['team.lead'].enumerates)}`);
+  assert(show(byPath.project.enumerates) === show({ superset: ctx.sup.project, concept: ctx.c.project, format: null }), `project's values come from project's superset; got ${show(byPath.project.enumerates)}`);
+  assert(show(byPath['team.lead'].enumerates) === show({ superset: ctx.sup.person, concept: ctx.c.person, format: null }), `team.lead's from person's; got ${show(byPath['team.lead'].enumerates)}`);
   assert(byPath.flag.enumerates === null, `flag isn't enumerated: null; got ${show(byPath.flag.enumerates)}`);
   const cat = await main('cat');
   assert(Array.isArray(cat.properties), 'cat\'s properties are listed');

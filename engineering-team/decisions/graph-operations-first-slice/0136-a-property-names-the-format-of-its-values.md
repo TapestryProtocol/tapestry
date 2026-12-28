@@ -1,6 +1,6 @@
 # ADR 0136: a property's own schema names the format of its enumerated values, rule 10 reads it, and one check at the end of a graph write keeps the format dependable
 
-**Status:** Accepted (the owner, 2026-12-28, with the two story amendments). **Amendment 1 accepted** (the owner, 2026-12-28); it replaces both story amendments, fact 8 and Decision 7
+**Status:** Accepted (the owner, 2026-12-28, with the two story amendments). **Amendment 1 accepted** (the owner, 2026-12-28); it replaces both story amendments, fact 8 and Decision 7. **Amendment 2 accepted** (the owner, 2026-12-28); it corrects fact 3 and Option A on the primary property
 **Date:** 2026-12-28
 **Story:** `engineering-team/stories/graph-operations-first-slice/136-a-property-names-the-format-of-its-values.md`
 **Design:** `docs/superpowers/specs/2026-12-28-enumerates-allowlist-design.md`, stage 1 (approved by the owner, 2026-12-28)
@@ -137,7 +137,7 @@ Writing the tests showed that two facts in this ADR are wrong, and left two deta
    - sentence: "{n} words still use the name it has now: {names}. One graph batch can rename it and change them together." For one: "1 word still uses the name it has now: {names}. One graph batch can rename it and change that word together."
    - `{names}` is at most three names, then "and {m} more".
 
-## Amendment 2 (proposed 2026-12-28, at Implementation)
+## Amendment 2 (accepted by the owner, 2026-12-28, at Implementation)
 
 1. **The primary property doesn't hold the format.** Fact 3 and Option A say `P.commit` copies a property's schema into the primary property. It copies it into the JSON Schema only: the primary property lists its fields and their types (`viewOf` and `pieceOf`, `_properties.js`), never their schemas. The format stands in the property node and in the JSON Schema, which are the two places rule 10 and the reads need. Nothing in the design depended on the third.
 

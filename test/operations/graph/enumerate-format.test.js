@@ -210,7 +210,6 @@ test('EF1 [AC1, Decisions 1 and 2]: a format is set after the link or with it, a
   assert(show(pieceOf(s, k.f.breed)['x-tapestry']) === show({ note: 'kept', valuesFrom: SLUG }), `EF1: x-tapestry gains valuesFrom and keeps the rest; got ${show(pieceOf(s, k.f.breed))}`);
   const inSchema = (key) => section(W.jsonOf(s, k.rabbit.jsonSchema).jsonSchema, 'rabbit').properties[key];
   assert(formatIn(inSchema('breed')) === SLUG && formatIn(inSchema('loose')) === SLUG, `EF1: the JSON Schema holds both; got ${show([inSchema('breed'), inSchema('loose')])}`);
-  assert(show(W.jsonOf(s, k.rabbit.primaryProperty)).includes(SLUG), 'EF1: and so does the primary property');
   assert(d.change.changes.some((c) => c.change === 'property-changed' && c.node === k.f.breed), `EF1: recorded as property-changed; got ${show(d.change.changes.map((c) => c.change))}`);
   const values = Object.fromEntries(d.allowed.elements.map((e) => [e.name, e.value]));
   assert(values.Dutch === 'dutch' && values.Tan === 'tan' && Object.values(values).includes('holland-lop'), `EF1: allowed gives each element's value; got ${show(d.allowed.elements)}`);
@@ -317,7 +316,9 @@ test('EF7 [AC4, Decision 6]: an empty or repeated value is refused, with tolerat
   const r = W.run(w, cases.map(([id, op, inputs]) => post(id, op, inputs)), quick);
   for (const [id, , , code, nodes] of cases) {
     const b = refused(r, id, 409, code, nodes && nodes.map((n) => k[n]));
-    assert(b.property === k.f.tag, `EF7 ${id}: it names tag, which takes codes; got ${show(b.property)}`);
+    // Flop has neither a code nor a rabbit breed's slug, so linking its set breaks both properties, and either may be named.
+    const named = id === 'set-linked' ? [k.f.tag, k.f.breed] : [k.f.tag];
+    assert(named.includes(b.property), `EF7 ${id}: it names tag, which takes codes; got ${show(b.property)}`);
   }
   assert(text(r.state()) === was, 'EF7: nothing changed');
 });

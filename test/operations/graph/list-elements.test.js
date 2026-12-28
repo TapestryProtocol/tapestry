@@ -492,7 +492,7 @@ test('LE26: it is listed for an admin with its inputs and refusals, and has its 
   const e = ((list.body.data && list.body.data.operations) || []).find((o) => o.group === 'graph' && o.name === 'list-elements');
   assert(e, `graph list-elements is listed for an admin; problems: ${show(list.body.data && list.body.data.problems)}`);
   assert(e.kind === 'read' && e.method === 'GET' && e.access === 'owner-and-admins' && e.route === ROUTE && e.command === 'tapestry graph list-elements', `a GET read for the owner and admins; got ${show({ kind: e.kind, method: e.method, access: e.access, route: e.route, command: e.command })}`);
-  assert(show(Object.keys(e.inputs).sort()) === show(['concept', 'cursor', 'direct', 'limit', 'pov', 'set', 'sets']), `its inputs: concept, set, direct, sets (story tapestry-explorer-read #3), pov, limit and cursor; got ${show(Object.keys(e.inputs))}`);
+  assert(show(Object.keys(e.inputs).sort()) === show(['concept', 'cursor', 'direct', 'limit', 'pov', 'set', 'sets', 'valuesFor']), `its inputs: concept, set, direct, sets (story tapestry-explorer-read #3), valuesFor (story graph-operations-first-slice #136), pov, limit and cursor; got ${show(Object.keys(e.inputs))}`);
   const codes = e.refusals.map((x) => `${x.code}:${x.status}`);
   for (const c of ['concept-or-set:400', 'unknown-node:404', 'not-a-concept:409', 'not-a-set:409', 'unknown-pov:400', 'invalid-cursor:400', 'unknown-input:400', 'invalid-input:400', 'sign-in-required:401', 'not-allowed:403']) {
     assert(codes.includes(c), `its refusals include ${c}; got ${show(codes)}`);
@@ -506,7 +506,7 @@ test('LE26: it is listed for an admin with its inputs and refusals, and has its 
   const line = (child.stdout || '').split('RESULT:')[1];
   const docs = line ? JSON.parse(line) : null;
   assert(docs && show(docs.methods) === show(['get']), `/docs has GET ${ROUTE}; got ${line} ${(child.stderr || '').slice(-300)}`);
-  assert(show(docs.names) === show(['concept', 'cursor', 'direct', 'limit', 'pov', 'set', 'sets']), `/docs gives its seven query parameters, sets among them (story tapestry-explorer-read #3); got ${show(docs.names)}`);
+  assert(show(docs.names) === show(['concept', 'cursor', 'direct', 'limit', 'pov', 'set', 'sets', 'valuesFor']), `/docs gives its eight query parameters, sets among them (story tapestry-explorer-read #3); got ${show(docs.names)}`);
 });
 
 test('LE27: its paging, point of view and node shape are reads.js\'s, and the catalog\'s Conventions say so', () => {
@@ -541,7 +541,7 @@ test('LE27: its paging, point of view and node shape are reads.js\'s, and the ca
   // (corrected at Implementation, story #3's Deviations). kind came with ADR node-reduction-verdict/0002 Amendment 1, point 7.
   const [item, node] = x.node;
   const nodeFacts = item && node && show(item.required) === show(node.required) && Object.keys(node.properties).every((p) => show(item.properties[p]) === show(node.properties[p]));
-  assert(nodeFacts && Object.keys(item.properties).every((p) => p in node.properties || p === 'sets' || p === 'kind'), `its elements are reads.js's NODE, with sets and kind beside its facts; got ${show(x.node)}`);
+  assert(nodeFacts && Object.keys(item.properties).every((p) => p in node.properties || p === 'sets' || p === 'kind' || p === 'value'), `its elements are reads.js's NODE, with sets, kind and value beside its facts; got ${show(x.node)}`);
   assert(x.povSchema[1] && show(x.povSchema[0]) === show(x.povSchema[1]), `its pov is reads.js's POV; got ${show(x.povSchema)}`);
   const text = fs.readFileSync(CATALOG, 'utf8');
   const conventions = (text.split(/\n## Conventions\n/)[1] || '').split(/\n## /)[0];

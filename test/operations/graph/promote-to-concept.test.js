@@ -657,8 +657,8 @@ op('PR25 [Decision 1]: its declaration, its answers against it, its command, and
   assert(show(sorted(Object.keys(decl.inputs))) === show(['description', 'dryRun', 'node', 'plural']), `PR25: inputs; got ${show(Object.keys(decl.inputs))}`);
   const schema = decl.result.schema;
   assert(show(sorted(schema.properties.outcome.enum)) === show(['already-concept', 'promoted', 'would-promote']), `PR25: outcomes; got ${show(schema.properties.outcome.enum)}`);
-  const codes = ['unknown-node', 'person-node', 'placeholder-node', 'not-own-node', 'firmware-node', 'made-elsewhere', 'not-an-element', 'has-letter', 'has-atoms', 'bad-name', 'bad-description', 'key-in-use', 'unreadable-json', 'invalid-fields', 'named-by-address', 'not-installed', 'no-free-address'];
-  assert(show(sorted(decl.refusals.map((x) => x.code))) === show(sorted(codes)), `PR25: its refusals are the ADR's; got ${show(decl.refusals.map((x) => x.code))}`);
+  const codes = ['unknown-node', 'person-node', 'placeholder-node', 'not-own-node', 'firmware-node', 'made-elsewhere', 'not-an-element', 'has-letter', 'has-atoms', 'bad-name', 'bad-description', 'key-in-use', 'unreadable-json', 'invalid-fields', 'named-by-address', 'not-installed', 'no-free-address', 'format-in-use', 'value-missing', 'value-taken', 'value-in-use'];
+  assert(show(sorted(decl.refusals.map((x) => x.code))) === show(sorted(codes)), `PR25: its refusals are the ADR's, and ADR 0136 Decision 6's four; got ${show(decl.refusals.map((x) => x.code))}`);
 
   const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
   const valid = new Ajv({ allErrors: true, strict: false }).compile(schema);

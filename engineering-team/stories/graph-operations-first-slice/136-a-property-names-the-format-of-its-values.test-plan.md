@@ -60,3 +60,9 @@ Run on 2026-12-28 on top of b7bee1ab2. The whole suite was not run.
 - To see past that line, a throwaway copy put the format into the graph by hand. EF2 to EF4 and EF6 to EF13 then failed at their own checks: for example, EF6 "refused 409 format-in-use; got 200", EF7 "refused 409 value-missing; got 200", EF11 "update-concept, which is no step kind", EF12 "rabbit breed's header is locked".
 - `new-element`: 15 passed, NE15 failed. `edit-word`: 30 passed, EP19 and EP20 failed.
 - `batch`: 50 passed, GB3 failed. `batch-remove-relationship`: 9 passed, BR10 failed.
+
+## Corrections at Implementation (approved by the owner, 2026-12-28)
+
+- **EF1** no longer looks for the format in the primary property, which lists only fields and types (ADR 0136 Amendment 2, item 1). **EF7**'s `set-linked` case takes either property: Flop has neither a code nor a rabbit breed's slug, so the link breaks both.
+- **Older tests that pin exact lists or counts** gain what the story adds (Amendment 2, item 2): EN26, LE26, LE27, ES1, DC5, NP13, RN11, PR25, LS31, LP23, SW24, and OP6 of `mcp-server-http`.
+- **Timing, on a real Neo4j 5.26** with 69,758 nodes, 3,000 of them rabbits holding a breed: the end check took 2 to 16 ms on a write that touches no source with a format, and 52 to 263 ms on one that does. The first calls on a cold database took up to 847 ms.

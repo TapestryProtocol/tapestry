@@ -570,11 +570,11 @@ test('EN26 [AC7]: listed with its guard, repeatKey, inputs and every refusal, an
   const { b, r } = await main();
   const e = ((b.req('list').body.data || {}).operations || []).find((o) => o.group === 'graph' && o.name === 'enumerate');
   assert(e, `graph enumerate is listed; problems: ${show((b.req('list').body.data || {}).problems)}`);
-  assert(e.kind === 'write' && e.access === 'owner-and-admins' && show(e.guards) === show([RULE]) && show(e.repeatKey) === show(['property', 'source']),
-    `a write for the owner and admins, guard ${RULE}, repeatKey [property, source]; got ${show({ kind: e.kind, access: e.access, guards: e.guards, repeatKey: e.repeatKey })}`);
+  assert(e.kind === 'write' && e.access === 'owner-and-admins' && show(e.guards) === show([RULE]) && show(e.repeatKey) === show(['property', 'source', 'format']),
+    `a write for the owner and admins, guard ${RULE}, repeatKey [property, source, format]; got ${show({ kind: e.kind, access: e.access, guards: e.guards, repeatKey: e.repeatKey })}`);
   // Every write through the path takes ruling too (ADR graph-operations-first-slice/0100 Decision 2).
   const ins = PG.ownInputs(e.inputs);
-  assert(show(Object.keys(ins).sort()) === show(['property', 'source']) && ins.property.required === true && ins.source.required === true, `two inputs, property and source, both required; got ${show(ins)}`);
+  assert(show(Object.keys(ins).sort()) === show(['format', 'property', 'source']) && ins.property.required === true && ins.source.required === true && ins.format.required !== true, `three inputs: property and source, both required, and format (story graph-operations-first-slice #136); got ${show(ins)}`);
   const codes = (e.refusals || []).map((x) => x.code);
   for (const code of [...PROPERTY_WRITE_CODES, 'unknown-concept', ...NEW_CODES, 'missing-input', 'invalid-input', 'unknown-input', 'wrong-content-type', 'sign-in-required', 'not-allowed']) {
     assert(codes.includes(code), `its refusals include ${code}; got ${show(codes)}`);
