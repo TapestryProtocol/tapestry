@@ -59,6 +59,6 @@ None for the owner. For the Architect, not blocking approval:
 - Two people writing at the same moment: what keeps a rename and a new rabbit from passing each other.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/graph-operations-first-slice/0136-a-property-names-the-format-of-its-values.md` (it proposes two amendments to this story)
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
