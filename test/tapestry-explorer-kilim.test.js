@@ -68,7 +68,7 @@ const LEFT_OUT = new Map([
 
 /** Selectors unique to kilim.css that linen.css lacks. */
 const KILIM_OWN = new Map([
-  ['[data-skin="1"] .explorer button[style*="185, 28, 28"]:not(:disabled)', 'hover fill and ink for destructive button override'],
+  ['[data-skin="1"] .explorer button:is([style*="185, 28, 28"]):not(:disabled)', 'hover fill and ink for destructive button override'],
   ['[data-skin="1"] .explorer button:is([style*="220, 38, 38"], [style*="185, 28, 28"]):disabled', 'disabled destructive button uses Kilim off fill and ink'],
   ['[data-skin="1"] .explorer :is(.explorer-choice[aria-pressed="true"], .explorer-choice[aria-current="page"], .explorer-set-also[aria-pressed="true"], .bs-usermenu-pov-btn.is-active, .bs-appearance-option.is-active):focus-visible', 'on-block focus ring on active block choices'],
   ['[data-skin="1"] .explorer .explorer-tab.explorer-tab-current:focus-visible', 'on-block focus ring on active block tab'],
