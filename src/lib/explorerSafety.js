@@ -90,8 +90,8 @@ function changeSent(state) {
 /** Why a change was not made, as CH328's three sentences tell it. */
 function failureOf(answer) {
   const a = isObject(answer) ? answer : {};
-  if (a.networkError || !a.status) return 'unreached';
   if (a.status === 500 && isObject(a.body) && a.body.code === 'settings-unreadable') return 'settings';
+  if (a.networkError || !a.status || a.status === 408 || a.status >= 500 || (a.status >= 200 && a.status <= 299 && !isObject(a.body))) return 'unreached';
   return 'other';
 }
 
@@ -133,7 +133,13 @@ function groupView(state, role, WORDS) {
   }
   if (state.failure && FAILURE_SENTENCE[state.failure]) {
     const sentence = WORDS.CH328[FAILURE_SENTENCE[state.failure]].split('{state}').join(on ? STATE_WORDS.on : STATE_WORDS.off);
-    view.failure = { title: WORDS.CH328[0], sentence, tryAgain: state.failure === 'other' ? null : WORDS.X33 };
+    const unreached = state.failure === 'unreached';
+    view.failure = {
+      title: unreached ? WORDS.CH508 : WORDS.CH328[0],
+      sentence,
+      tryAgain: state.failure === 'settings' ? WORDS.X33 : null,
+      reload: unreached ? WORDS.CH507 : null,
+    };
   }
   return view;
 }

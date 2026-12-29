@@ -22,3 +22,4 @@ boot, and an idle first-boot router config.
 10. `engineering-team/stories/brains-launcher/10-a-new-brain-on-firmware-v2.md`
 11. `engineering-team/stories/brains-launcher/11-the-launch-page-in-skin-1.md`
 12. `engineering-team/stories/brains-launcher/12-calmer-sizes-on-the-launch-page.md`
+13. `engineering-team/stories/brains-launcher/13-the-launch-page-in-linen.md`

@@ -666,7 +666,7 @@ const authorCut = (a) => (typeof a === 'string' && a ? `${a.slice(0, 8)}…` : n
  * with `concept`), add-to (CH446's add), retry or details. lock { cameOn } for firmware's lock, cameOn CH340 when the
  * change went while the page read safety off, else null.
  */
-function refusalPanel(kind, outcome, ctx) {
+function refusalPanel(kind, outcome, ctx, { dryRun = false } = {}) {
   const name = ctx.name;
   const nv = { name, set: ctx.set };
   const titleWords = kind === 'take-out' ? WORDS.CH436[0] : kind === 'add' ? WORDS.CH436[1] : WORDS.CH134;
@@ -683,7 +683,10 @@ function refusalPanel(kind, outcome, ctx) {
     const fallback = 'The write commit could not be confirmed, so the change may or may not be saved. Look in graph history before you try again.';
     return panel([o.message || fallback], [{ label: WORDS.CH53[0], way: 'details' }], { title: 'Outcome unknown', titleRuns: [{ text: 'Outcome unknown', bold: false }], reread: true });
   }
-  if (o.kind === 'unreached') return panel([WORDS.CH52[0]], [{ label: WORDS.X33, way: 'retry' }]);
+  if (o.kind === 'unreached') {
+    if (dryRun) return panel([WORDS.CH509], [{ label: WORDS.X33, way: 'retry' }], { dryRun: true });
+    return panel([WORDS.CH52[0]], [{ label: WORDS.CH507, way: 'reload' }], { title: WORDS.CH506, titleRuns: [{ text: WORDS.CH506, bold: false }], dryRun: false });
+  }
   if (o.kind === 'fields') {
     const n = Array.isArray(o.problems) ? o.problems.length : 0;
     const sentence = n === 1 ? [WORDS.CH448[1], { ...nv, concept: ctx.conceptName }] : [WORDS.CH448[0], { ...nv, concept: ctx.conceptName, n }];

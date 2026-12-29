@@ -590,7 +590,11 @@ test('#11 AC-11: what the launcher takes closes the details that were open', asy
 test('#11 AC-11: a running brain that waits to be destroyed is drawn as there, and a queued launch as not there', async () => {
   const { page } = await signedIn([brain('harbor', { queued: true, phase: 'destroying' }), launching('reef', { queued: true }), stopped('attic')]);
   assert.deepEqual(['harbor', 'reef', 'attic'].map((s) => row(page, s).className), ['brain', 'brain gone', 'brain gone']);
-  assert.match(page.$('yours').querySelector('.loom').innerHTML, /class="slab white"/);
+  const drawn = () => page.$('yours').querySelector('.loom').innerHTML;
+  assert.equal(drawn().match(/class="slab part"/g)?.length, 1, 'Linen tints the start of the one that is there');
+  page.document.documentElement.dataset.skin = '1';
+  await page.press(page.$('details-attic'));
+  assert.equal(drawn().match(/class="slab white"/g)?.length, 1, 'Kilim draws a bar for it');
 });
 
 /* ── findings 7, 8, 12 and 15: focus and typing ── */

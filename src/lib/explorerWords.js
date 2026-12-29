@@ -604,7 +604,7 @@ const WORDS = {
   CH44: ["{n} fields do not fit the JSON Schema of the concept **{concept}**. Under each of those fields is what the JSON Schema requires. Change the {n} fields and save again, or save {name} now anyway and fix the {n} fields later.", "{n} fields do not fit the JSON Schema of the concept **{concept}**. Under each of those fields is what the JSON Schema requires. Change the {n} fields and make {name} again."],
   CH45: "**Needs a change:** {what the JSON Schema requires}",
   CH47: ["The owner protects the concept **{concept}**, so an admin's change to it waits for the owner. Ask the owner to make it, or to make a ruling that opens it."],
-  CH52: ["The Explorer could not reach the graph. Nothing changed."],
+  CH52: ["The Explorer got no clear answer, so this change may or may not be saved. Reload and look before you try again."],
   CH53: ["Show the technical details", "Hide the technical details"],
   CH54: "The graph refused this change. Nothing changed. An admin of this graph can see why in its change log.",
   CH63: "The elements of the concept **{concept}** will show here. Press “New element” to make the first one.",
@@ -902,7 +902,7 @@ const WORDS = {
   CH325: ["Turn safety off","Turning safety off…"],
   CH326: "Keep safety on",
   CH327: "Turning safety on…",
-  CH328: ["Firmware safety did not change","The Explorer could not reach the graph. Firmware safety is still {state}.","The graph could not read its own settings, so it changed nothing. Firmware safety is still {state}.","The graph refused the change. Firmware safety is still {state}."],
+  CH328: ["Firmware safety did not change","The Explorer got no clear answer, so firmware safety may or may not have changed. Reload to see.","The graph could not read its own settings, so it changed nothing. Firmware safety is still {state}.","The graph refused the change. Firmware safety is still {state}."],
   CH329: ["The Explorer could not read firmware safety","Until it can, the Explorer keeps firmware's own items locked."],
   CH330: "Open firmware safety",
   CH331: "Only the owner can turn firmware safety off.",
@@ -1053,6 +1053,10 @@ const WORDS = {
   // A concept a newer version of its weft retired (ADR fibercode-v2/0013): on its page, and beside its name in the table.
   CH504: "{weft} retired this concept. What is in it stays, and nothing new goes in it.",
   CH505: "retired",
+  CH506: "Not known if saved",
+  CH507: "Reload",
+  CH508: "Not known if firmware safety changed",
+  CH509: "The Explorer got no clear answer when it checked this change. Nothing was changed.",
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.
@@ -1173,13 +1177,13 @@ const WEFTS = {
  * changed: each stands here alone. A pack with no entry in `packs` shows its weft's own name.
  */
 const SETUP = {
-  title: 'Set up your Tapestry',
-  intro: 'Install the two pieces below, in order, and your graph is ready to use.',
-  introReady: 'Your graph is ready to use. You can add knowledge packs now or skip them.',
+  title: 'Set up your brain',
+  intro: 'Install the two pieces below, in order, and your brain is ready to use.',
+  introReady: 'Your brain is ready to use. You can add knowledge packs now or later.',
   steps: {
-    firmware: ['Firmware', 'The core every Tapestry runs on: what a concept is, how things link, and the rules that keep your graph sound.'],
-    foundation: ['Foundation', 'The shared ideas everything else builds on: meaning, words, people, time, and how your graph connects to nostr.'],
-    packs: ['Knowledge packs', 'Optional. Each one adds a ready-made subject to your graph.'],
+    firmware: ['Firmware', 'The core every brain runs on: what a concept is, how things link, and the rules that keep it sound.'],
+    foundation: ['Foundation', 'The shared ideas everything else builds on: meaning, words, people, time, and how your brain connects to nostr.'],
+    packs: ['Knowledge packs', 'Each one adds a ready-made subject to your brain. Add one now or later.'],
   },
   packs: { dogs: ['Dogs', 'Dogs, their breeds and two examples. A small pack to try things out with.'] },
   install: 'Install',
@@ -1188,12 +1192,15 @@ const SETUP = {
   installed: 'Installed',
   nodes: ['{n} node', '{n} nodes'],
   after: { foundation: 'Install the firmware first.', packs: 'Install the foundation first.' },
-  phases: { download: 'Downloading…', check: 'Checking it against your graph…', write: 'Writing it to your graph…', cache: 'Preparing each node…' },
+  phases: { download: 'Downloading…', check: 'Checking it against your brain…', write: 'Writing it to your brain…', cache: 'Preparing each node…' },
   progress: 'Installing {name}',
   open: 'Open the Explorer',
   failed: '{name} could not be installed. {why}',
+  installedError: '{name} is installed, but the step ended with an error. {why} Some of it may not be ready to show yet.',
+  unreadAfter: 'This page could not read the setup after it sent the install, so it does not know whether {name} was installed.',
+  checkAgain: 'Check again',
   noAnswer: 'The server did not start it. Nothing was installed.',
-  reading: 'Looking at your graph…',
+  reading: 'Looking at your brain…',
   unread: 'The setup could not be read',
   starting: ['Starting your graph database…', 'This takes about a minute the first time. The page goes on by itself.'],
   other: ['This graph already holds something', 'The setup starts from an empty graph, and this one holds nodes but no firmware of this kind. Nothing here has been changed.'],

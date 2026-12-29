@@ -69,8 +69,21 @@ function unclearWriteError(ctx, op, { error, response }) {
     }
 
     if (t.kind === 'network-error') {
-      const prefix = `Couldn't reach ${ctx.origin}: `;
-      const causeRaw = msg.startsWith(prefix) ? msg.slice(prefix.length) : (t.code || msg);
+      const reachPrefix = `Couldn't reach ${ctx.origin}: `;
+      const answerMarker = ` on ${ctx.origin} failed before the instance answered: `;
+      const onOriginMarker = ` on ${ctx.origin} `;
+      let causeRaw;
+      if (msg.startsWith(reachPrefix)) {
+        causeRaw = msg.slice(reachPrefix.length);
+      } else if (t.code) {
+        causeRaw = t.code;
+      } else if (msg.includes(answerMarker)) {
+        causeRaw = msg.slice(msg.indexOf(answerMarker) + answerMarker.length);
+      } else if (msg.includes(onOriginMarker)) {
+        causeRaw = msg.slice(msg.indexOf(onOriginMarker) + onOriginMarker.length);
+      } else {
+        causeRaw = msg;
+      }
       const cause = singleLine(causeRaw).replace(/\.$/, '');
       const detail = cause
         ? `the connection failed after the write was sent (${cause})`

@@ -1962,12 +1962,16 @@ test('PP21: a refusal\'s panel at the top of the form or card, titled by place: 
       await save(p, 'breed', `PP21 (${what})`);
       const pan = panelOf(changeCardOf(p.env.tree, 'breed'));
       const again = pan && buttonNamed(pan.alert, W().X33[0]);
-      if (!pan || pan.title !== said(W().CH190, { property: 'breed' }) || !pan.words.includes(W().CH52) || !again) wrong.push(`CH190's title, CH52 and "${W().X33[0]}"; got ${show(pan)}`);
-      else {
-        await press(p, again, `"${W().X33[0]}"`);
+      const reloadBtn = pan && buttonNamed(pan.alert, words('CH507')[0]);
+      if (!pan || pan.title !== words('CH506')[0] || !pan.words.includes(W().CH52) || again || !reloadBtn) {
+        wrong.push(`CH506's title, CH52, "${words('CH507')[0]}" and no "${W().X33[0]}"; got ${show(pan)}`);
+      } else {
+        let reloads = 0;
+        const prevReload = global.window.location.reload;
+        global.window.location.reload = () => { reloads += 1; };
+        try { await press(p, reloadBtn, `"${words('CH507')[0]}"`); } finally { global.window.location.reload = prevReload; }
         const u = calls(p, 'update');
-        if (u.length !== 2 || show(u[1].body) !== show(u[0].body)) wrong.push(`"${W().X33[0]}" sends the same call again; got ${show(u.map((c) => c.body))}`);
-        if (!toastOf(p.env.tree)) wrong.push('and it lands');
+        if (reloads !== 1 || u.length !== 1) wrong.push(`Reload calls reload once with no second update; reloads=${reloads} updates=${u.length}`);
       }
       assert(wrong.length === 0, `PP21 (${what}; ${ADR} Decision 10): ${wrong.join('; ')}`);
     });
@@ -2583,7 +2587,7 @@ test('PS-P9: alias\'s delete, out when safety comes back on, keeps its card unti
       if (!pan) {
         wrong.push(`500: the answer's panel stands in alias's row until Esc, even though the control went while the delete was out (${SAFETY_ADR} Amendment 2, item 2); the table card reads ${show(tableCard(p.env.tree) && flat(vtext(tableCard(p.env.tree))).slice(0, 240))}`);
       } else {
-        if (pan.title !== fill(W().CH50[0], { name: 'alias' }) || !pan.words.includes(W().CH52) || !buttonNamed(pan.alert, W().X33[0])) wrong.push(`500: the panel reads "${fill(W().CH50[0], { name: 'alias' })}" (CH50) with CH52 and "${W().X33[0]}", a 500 reading as not reached; got ${show(pan)}`);
+        if (pan.title !== words('CH506')[0] || !pan.words.includes(W().CH52) || !buttonNamed(pan.alert, words('CH507')[0]) || buttonNamed(pan.alert, W().X33[0])) wrong.push(`500: the panel reads "${words('CH506')[0]}" (CH506) with CH52, "${words('CH507')[0]}" and no "${W().X33[0]}"; got ${show(pan)}`);
         if (lockLineOf(pan.alert)) wrong.push('500: no lock line: the answer carries no lock');
         const before = p.focused.length;
         await key(p, pan.alert, 'Escape', 'PS-P9 (500): the panel');
@@ -2605,7 +2609,7 @@ test('PS-P10: a confirm card never kept closes with its control and moves no foc
   const states = [
     ['reading', { dry: h }, (p) => !!confirmCardOf(p.env.tree, 'alias') && !buttonNamed(confirmCardOf(p.env.tree, 'alias'), fill(W().CH59, { name: 'alias' }))],
     ['confirm', {}, (p) => !!buttonNamed(confirmCardOf(p.env.tree, 'alias'), fill(W().CH59, { name: 'alias' }))],
-    ['500', { dry: R500 }, (p) => { const pan = panelOf(rowCardIn(p.env.tree)); return !!pan && pan.words.includes(W().CH52); }],
+    ['500', { dry: R500 }, (p) => { const pan = panelOf(rowCardIn(p.env.tree)); return !!pan && pan.words.includes(words('CH509')[0]); }],
   ];
   for (const [what, answers, ready] of states) {
     await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }), answers }, async (p) => {
@@ -2707,12 +2711,11 @@ test('PS-P12: a delete held as safety came on, answered with a 500 while its con
   assert(wrong.length === 0, `PS-P12 (${SAFETY_ADR} Amendment 2, items 2 and 4; review round 4, nit 20): ${wrong.join('; ')}`);
 });
 
-test('PS-P13: after a kept 500 panel and safety off, Try again sends a new delete whose 500 is met with the control drawn: safety on closes the card and moves no focus', async () => {
+test('PS-P13: after a kept 500 panel and safety off, the panel shows CH506, CH52 and Reload (no Try again), Reload sends no second delete, and the kept panel stays through safety toggle until Esc', async () => {
   const wrong = [];
   const rel = 'relationship type';
   const h = hold();
-  const h2 = hold();
-  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }), answers: { remove: [h, h2] } }, async (p) => {
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }), answers: { remove: [h] } }, async (p) => {
     await press(p, deleteControls(p.env.tree, 'alias', rel)[0], `"${deleteName('alias', rel)}"`);
     await confirmDelete(p, 'alias', 'PS-P13');
     await resafe(p, { role: 'owner', version: 2 });
@@ -2722,57 +2725,47 @@ test('PS-P13: after a kept 500 panel and safety off, Try again sends a new delet
     assert(panelOf(rowCardIn(p.env.tree)) && !deleteControls(p.env.tree, 'alias', rel).length, 'PS-P13: guard: the held delete\'s 500 panel stands with the control gone');
     await resafe(p, unlocked('owner', { version: 3 }));
     const pan = panelOf(rowCardIn(p.env.tree));
-    const again = pan && buttonNamed(pan.alert, W().X33[0]);
-    assert(again && deleteControls(p.env.tree, 'alias', rel).length, `PS-P13: guard: with safety off, the panel offers "${W().X33[0]}" and the control is back`);
-    await press(p, again, W().X33[0]);
-    h2.release(R500);
-    await calm(p);
-    await calm(p);
-    const pan2 = panelOf(rowCardIn(p.env.tree));
-    assert(pan2 && pan2.words.includes(W().CH52) && calls(p, 'remove').length === 2, `PS-P13: guard: the retry's 500 (CH52) stands, two deletes sent; got ${show(pan2)}, ${calls(p, 'remove').length}`);
-    const before = p.focused.length;
+    const reloadBtn = pan && buttonNamed(pan.alert, words('CH507')[0]);
+    assert(pan && pan.title === words('CH506')[0] && reloadBtn && !buttonNamed(pan.alert, W().X33[0]) && deleteControls(p.env.tree, 'alias', rel).length, `PS-P13: with safety off, the panel offers "${words('CH507')[0]}" and no "${W().X33[0]}"`);
+    let reloads = 0;
+    const prevReload = global.window.location.reload;
+    global.window.location.reload = () => { reloads += 1; };
+    try { await press(p, reloadBtn, words('CH507')[0]); } finally { global.window.location.reload = prevReload; }
+    if (reloads !== 1 || calls(p, 'remove').length !== 1) wrong.push(`Reload reloads with no second delete; reloads=${reloads} removes=${calls(p, 'remove').length}`);
     await resafe(p, { role: 'owner', version: 4 });
     if (deleteControls(p.env.tree, 'alias', rel).length) wrong.push(`guard: "${deleteName('alias', rel)}" goes as safety comes back on`);
-    if (rowCardIn(p.env.tree)) wrong.push(`the card, whose retry's failure was met with the control drawn, closes with its control: a new send starts unkept (${SAFETY_ADR} Amendment 2, items 3 and 5; review round 5, finding 23)`);
-    if (p.focused.length !== before) wrong.push(`the close moves no focus (${SAFETY_ADR} Amendment 2, item 3); it moved to ${p.focused.slice(before).map(focusSeen).join(', ')}`);
+    const keptPan = panelOf(rowCardIn(p.env.tree));
+    if (!keptPan) wrong.push('the kept 500 panel stays through safety off/on until Esc');
+    else {
+      await key(p, keptPan.alert, 'Escape', 'PS-P13: the panel');
+      if (rowCardIn(p.env.tree)) wrong.push('Esc closes the card');
+    }
   });
-  assert(wrong.length === 0, `PS-P13 (${SAFETY_ADR} Amendment 2, items 3 and 5; review round 5, finding 23): ${wrong.join('; ')}`);
+  assert(wrong.length === 0, `PS-P13 (${SAFETY_ADR} Amendment 2, items 2, 4 and 5; review round 5, finding 23): ${wrong.join('; ')}`);
 });
 
-test('PS-P14: a 500 met with the control drawn, then Try again: safety on while the retry is out keeps the card, and the retry\'s 500 stands until Esc puts focus on the card\'s head', async () => {
+test('PS-P14: a 500 met with the control drawn shows CH506, CH52 and Reload (no Try again), Reload sends no second delete, and safety on closes the unkept card', async () => {
   const wrong = [];
   const rel = 'relationship type';
-  const busyWords = said(W().CH184, { property: 'alias' });
-  const h2 = hold();
-  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }), answers: { remove: [R500, h2] } }, async (p) => {
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }), answers: { remove: [R500] } }, async (p) => {
     await press(p, deleteControls(p.env.tree, 'alias', rel)[0], `"${deleteName('alias', rel)}"`);
     await confirmDelete(p, 'alias', 'PS-P14');
     await calm(p);
     await calm(p);
     const pan = panelOf(rowCardIn(p.env.tree));
-    const again = pan && buttonNamed(pan.alert, W().X33[0]);
-    assert(again, `PS-P14: guard: the 500's panel offers "${W().X33[0]}"`);
-    await press(p, again, W().X33[0]);
-    assert(calls(p, 'remove').length === 2, `PS-P14: guard: Try again sends the delete again; got ${calls(p, 'remove').length}`);
+    const reloadBtn = pan && buttonNamed(pan.alert, words('CH507')[0]);
+    assert(pan && pan.title === words('CH506')[0] && reloadBtn && !buttonNamed(pan.alert, W().X33[0]), `PS-P14: the 500's panel offers "${words('CH507')[0]}" and no "${W().X33[0]}"`);
+    let reloads = 0;
+    const prevReload = global.window.location.reload;
+    global.window.location.reload = () => { reloads += 1; };
+    try { await press(p, reloadBtn, words('CH507')[0]); } finally { global.window.location.reload = prevReload; }
+    if (reloads !== 1 || calls(p, 'remove').length !== 1) wrong.push(`Reload reloads with no second delete; reloads=${reloads} removes=${calls(p, 'remove').length}`);
+    const before = p.focused.length;
     await resafe(p, { role: 'owner', version: 2 });
-    if (deleteControls(p.env.tree, 'alias', rel).length) wrong.push(`guard: "${deleteName('alias', rel)}" goes as safety comes back on`);
-    const card = confirmCardOf(p.env.tree, 'alias');
-    if (!card || !buttonsIn(card).some((x) => flat(vtext(x)) === busyWords)) wrong.push(`the card, its retried delete out, stays when its control goes, reading "${busyWords}" (CH184) (${SAFETY_ADR} Amendment 2, items 2 and 5; review round 5, finding 24); the row card reads ${show(rowCardIn(p.env.tree) && flat(vtext(rowCardIn(p.env.tree))).slice(0, 120))}`);
-    h2.release(R500);
-    await calm(p);
-    await calm(p);
-    const pan2 = panelOf(rowCardIn(p.env.tree));
-    if (!pan2 || !pan2.words.includes(W().CH52)) {
-      wrong.push(`the retry's 500 (CH52) stands though the control has gone (${SAFETY_ADR} Amendment 2, item 2); got ${show(pan2)}`);
-    } else {
-      const before = p.focused.length;
-      await key(p, pan2.alert, 'Escape', 'PS-P14: the panel');
-      if (rowCardIn(p.env.tree)) wrong.push('Esc closes the card');
-      const moved = p.focused.slice(before);
-      if (!moved.length || !onCardHead(moved[moved.length - 1])) wrong.push(`Esc puts focus on the card's head (${SAFETY_ADR} Amendment 2, item 4); got ${moved.length ? focusSeen(moved[moved.length - 1]) : 'no focus'}`);
-    }
+    if (rowCardIn(p.env.tree)) wrong.push('safety on closes the unkept card showing the 500');
+    if (p.focused.length !== before) wrong.push(`the close moves no focus; it moved to ${p.focused.slice(before).map(focusSeen).join(', ')}`);
   });
-  assert(wrong.length === 0, `PS-P14 (${SAFETY_ADR} Amendment 2, items 2, 4 and 5; review round 5, finding 24): ${wrong.join('; ')}`);
+  assert(wrong.length === 0, `PS-P14 (${SAFETY_ADR} Amendment 2, item 3): ${wrong.join('; ')}`);
 });
 
 test('PS-P15: alias\'s card, closed with its control while its dry run was out: a press once safety is off again runs a new dry run, whose answer the card lists; the old one\'s answer, a lock refusal, is dropped', async () => {

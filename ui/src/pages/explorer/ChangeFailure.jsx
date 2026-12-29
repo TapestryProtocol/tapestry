@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { lockSentence } from '@tapestry/explorerSafety';
 import { FINDINGS, WORDS, fill, within } from '@tapestry/explorerWords';
 import { Button } from './ds/Button';
@@ -14,7 +14,7 @@ import { Runs, boldWords } from './Runs';
  *              stands under no input, by its line. `fieldsWords` [many, one] replaces CH44's, such as CH73 for an add
  *              (story tapestry-explorer-change #5; ADR tapestry-explorer-change/0005 Decision 6)
  *   held       CH43, then CH47 with the concept
- *   unreached  CH43, then CH52 and "Try again" (X33), which sends the same change again
+ *   unreached  CH506, then CH52 and "Reload" (CH507), which reloads the page without sending a write
  *   broken     a refusal broken-end, whatever `sentence` says: what the change would have broken, rule by rule, each node
  *              by name with its link (ADR fibercode-v2/0001)
  *   refused    CH43, then CH54 and "Show the technical details" (CH53), which opens the refusal's code alone
@@ -55,6 +55,19 @@ import { Runs, boldWords } from './Runs';
 
 export { Runs, boldWords };
 
+export function defaultReload() {
+  if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+    window.location.reload();
+  }
+}
+
+export const ReloadContext = createContext(defaultReload);
+
+export function useReload(onReload) {
+  const fromContext = useContext(ReloadContext);
+  return typeof onReload === 'function' ? onReload : fromContext;
+}
+
 /** "Show the technical details" (CH53): opens `detail` in mono, and reads "Hide the technical details" while open. */
 export function TechnicalDetails({ detail }) {
   const [open, setOpen] = useState(false);
@@ -91,7 +104,8 @@ export function ProblemLines({ id, lines, tail = null }) {
 // The codes ADR firmware-safety-switch/0003 § 5's table gives ChangeFailure: CH339's two forms.
 const LOCKS = ['firmware-node', 'firmware-concept'];
 
-export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43, sentence: given = null, action = null, ways = null, titleRef = null, children = null, onSaveAnyway = null, off = false }) {
+export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, onReload = null, fieldsWords = null, title = WORDS.CH43, sentence: given = null, action = null, ways = null, titleRef = null, children = null, onSaveAnyway = null, off = false, dryRun = false }) {
+  const reload = useReload(onReload);
   if (!answer) return null;
   let effectiveTitle = title;
   let sentence = null;
@@ -100,6 +114,15 @@ export default function ChangeFailure({ answer, concept, name, count, panelLines
     effectiveTitle = 'Outcome unknown';
     sentence = answer.message || 'The write commit could not be confirmed, so the change may or may not be saved. Look in graph history before you try again.';
     more = <TechnicalDetails detail={answer.code || 'outcome-unknown'} />;
+  } else if (answer.kind === 'unreached') {
+    if (dryRun) {
+      sentence = WORDS.CH509;
+      more = ways && ways.length ? null : (onTryAgain ? <Button variant="secondary" type="button" aria-disabled={off || undefined} onClick={onTryAgain}>{WORDS.X33}</Button> : null);
+    } else {
+      effectiveTitle = WORDS.CH506;
+      sentence = WORDS.CH52[0];
+      more = ways && ways.length ? null : <Button variant="secondary" type="button" onClick={reload}>{WORDS.CH507}</Button>;
+    }
   } else if (answer.code === 'broken-end') {
     const ends = answer.brokenEnds || [];
     sentence = ends.length
@@ -115,9 +138,6 @@ export default function ChangeFailure({ answer, concept, name, count, panelLines
     more = <ProblemLines lines={panelLines} />;
   } else if (answer.kind === 'held') {
     sentence = boldWords(fill(WORDS.CH47[0], { concept }));
-  } else if (answer.kind === 'unreached') {
-    sentence = WORDS.CH52[0];
-    more = <Button variant="secondary" type="button" aria-disabled={off || undefined} onClick={onTryAgain}>{WORDS.X33}</Button>;
   } else if (answer.lock && LOCKS.includes(answer.lock.code)) {
     sentence = <LockLine sentence={lockSentence(answer.lock.code, null, { name, concept }, WORDS)} sentOff={answer.lock.sentOff} />;
   } else {

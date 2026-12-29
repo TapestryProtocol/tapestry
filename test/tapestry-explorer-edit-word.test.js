@@ -234,7 +234,7 @@ function W() {
     CH26: words('CH26'), CH27: one('CH27'), CH28: one('CH28'), CH30: one('CH30'), CH31: one('CH31'), CH32: words('CH32'),
     CH33: one('CH33'), CH34: one('CH34'), CH37: one('CH37'), CH43: one('CH43'), CH44: words('CH44'),
     CH44oneEdit: words('CH44', 'Fill slots')[0], CH45: one('CH45'), CH46: one('CH46'), CH47: one('CH47'), CH49: words('CH49'),
-    CH51: one('CH51'), CH52: one('CH52'), CH53: words('CH53'), CH54: one('CH54'), CH64: words('CH64'),
+    CH51: one('CH51'), CH52: one('CH52'), CH53: words('CH53'), CH54: one('CH54'), CH64: words('CH64'), CH506: one('CH506'), CH507: one('CH507'),
     // firmware-safety-switch #3: CH337 and CH338 in the retired lines' places, the lock sentences and what follows them.
     CH250: one('CH250'), CH337: one('CH337'), CH252: one('CH252'), CH338: one('CH338'), CH254: one('CH254'),
     CH330: one('CH330'), CH331: one('CH331'), CH339: words('CH339'), CH340: one('CH340'),
@@ -1619,15 +1619,24 @@ test('EP14 [story 15]: the other refusals: CH51, CH47, CH52 with "Try again", CH
       await save(p, 'Rover', 'EP14');
       form = editForm(p.env.tree);
       const panel = panelOf(form);
-      assert(panel && panel.title === w.CH43 && panel.words.includes(sentence), `EP14 (${what}): the panel titled "${w.CH43}" reads "${sentence}"; got ${show(panel)}`);
+      const wantTitle = retry ? w.CH506 : w.CH43;
+      assert(panel && panel.title === wantTitle && panel.words.includes(sentence), `EP14 (${what}): the panel titled "${wantTitle}" reads "${sentence}"; got ${show(panel)}`);
       assert(inputValue(controlFor(form, 'description')) === 'Typed before the refusal.', `EP14 (${what}): everything typed stays`);
       assert(!secretShown(p.env.tree), `EP14 (${what}): no operation's own words`);
       const again = buttonNamed(panel.alert, w.X33[0]);
-      assert(!!again === retry, `EP14 (${what}): "${w.X33[0]}" ${retry ? 'stands' : 'never stands for a refusal by a rule'}`);
+      assert(!again, `EP14 (${what}): "${w.X33[0]}" never stands`);
       if (retry) {
-        await press(p, again, `"${w.X33[0]}"`);
-        const u = updates(p);
-        assert(u.length === 2 && show(u[1].body) === show(u[0].body), `EP14 (${what}): "Try again" sends the same call; got ${show(u.map((c) => c.body))}`);
+        const reloadBtn = buttonNamed(panel.alert, w.CH507);
+        assert(reloadBtn, `EP14 (${what}): "${w.CH507}" (CH507) stands`);
+        let reloads = 0;
+        const prevReload = global.window.location.reload;
+        global.window.location.reload = () => { reloads += 1; };
+        try {
+          await press(p, reloadBtn, `"${w.CH507}"`);
+        } finally {
+          global.window.location.reload = prevReload;
+        }
+        assert(reloads === 1 && updates(p).length === 1, `EP14 (${what}): "${w.CH507}" reloads with no second call; reloads=${reloads} updates=${updates(p).length}`);
       }
       if (what === 'made-elsewhere') {
         const d = buttonNamed(panel.alert, w.CH53[0]);
@@ -2116,7 +2125,7 @@ test('EWL5: after "Change the alias anyway", a lock refusal shows story 3\'s loc
       if (panel.title !== w.CH43) return `under "${w.CH43}" (CH43); got ${show(panel.title)}`;
       return lockLineWrong(panel.alert, fill(w.CH339[0], { name: RT }), { ch340: true });
     }],
-    ['a 500', R500, (panel) => (panel.title === w.CH43 && panel.words.includes(w.CH52) ? null : `"${w.CH43}" (CH43) over "${w.CH52}" (CH52); got ${show(panel.words)}`)],
+    ['a 500', R500, (panel) => (panel.title === w.CH506 && panel.words.includes(w.CH52) ? null : `"${w.CH506}" (CH506) over "${w.CH52}" (CH52); got ${show(panel.words)}`)],
     ['name-in-use', refused(409, 'name-in-use', { input: 'name', concepts: ['tk-reltype'] }), (panel) => {
       const title = fill(w.CH49[0], { name: RT });
       const sentence = plain(fill(w.CH49[1], { concept: REL_TYPE.name, 'new name': RT }));

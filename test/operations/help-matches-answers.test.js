@@ -624,6 +624,7 @@ const ticked = (s) => `\`${s}\``;
 const CC = ['graph', 'create-concept'];
 const LM = ['graph', 'list-misfits'];
 const ATC = ['graph', 'add-to-concept'];
+const UN = ['graph', 'update-node'];
 /** "Before you make a concept": each span, and what it must be. */
 const CITED_FIRST = Object.freeze([
   ...['create-concept', 'describe-concept', 'create-element', 'create-set', 'link-set', 'delete-concept'].map((n) => ({ span: `graph ${n}`, kind: 'op' })),
@@ -649,16 +650,17 @@ const CITED_FIRST = Object.freeze([
 ]);
 /** "A node in more than one concept": each span, and what it must be. */
 const CITED_SECOND = Object.freeze([
-  ...['link-set', 'describe-concept', 'list-misfits', 'add-to-concept', 'create-concept', 'create-element', 'describe-node', 'unlink-set'].map((n) => ({ span: `graph ${n}`, kind: 'op' })),
+  ...['link-set', 'describe-concept', 'list-misfits', 'add-to-concept', 'update-node', 'create-concept', 'create-element', 'describe-node', 'unlink-set'].map((n) => ({ span: `graph ${n}`, kind: 'op' })),
   { span: 'superset', kind: 'result', ops: [['graph', 'describe-concept']], path: 'superset' },
   { span: 'concepts', kind: 'result', ops: [['graph', 'link-set'], ['graph', 'create-element'], ['graph', 'describe-node']], path: 'concepts' },
   { span: 'note', kind: 'result', ops: [['graph', 'link-set']], path: 'note' },
   // Story graph-operations-first-slice #102: a link may close a loop, which the answer names.
   { span: 'loop', kind: 'result', ops: [['graph', 'link-set']], path: 'loop' },
-  { span: 'concept', kind: 'input', ops: [LM, ATC] },
+  { span: 'concept', kind: 'input', ops: [LM, ATC, UN] },
   { span: 'no-schema', kind: 'refusal', ops: [LM] },
-  { span: 'node', kind: 'input', ops: [ATC] },
-  { span: 'fields', kind: 'input', ops: [ATC] },
+  { span: 'node', kind: 'input', ops: [ATC, UN] },
+  { span: 'fields', kind: 'input', ops: [ATC, UN] },
+  { span: 'already-element', kind: 'enum', ops: [ATC], path: 'outcome' },
   { span: 'cursor', kind: 'result', ops: [LM], path: 'cursor' },
   { span: 'misfits', kind: 'result', ops: [LM], path: 'misfits' },
   { span: 'firmware', kind: 'result', ops: [LM], path: 'firmware' },
@@ -844,13 +846,13 @@ test('HM17: the skill has "A node in more than one concept", and it gives the st
   const items = section.split('\n').filter((l) => /^\d+\. /.test(l));
   assert(items.length >= 2, `a numbered list of steps; got ${show(items)}`);
   assert(items[0].includes(ticked('graph list-misfits')), `the first step runs \`graph list-misfits\`; got ${show(items[0])}`);
-  assert(['graph add-to-concept', 'node', 'concept', 'fields'].every((s) => items[1].includes(ticked(s))), `the second step gives each misfit its section with \`graph add-to-concept\`, \`node\`, \`concept\` and \`fields\`; got ${show(items[1])}`);
+  assert(['graph add-to-concept', 'graph update-node', 'already-element', 'node', 'concept', 'fields'].every((s) => items[1].includes(ticked(s))), `the second step names \`graph add-to-concept\`, \`graph update-node\`, \`already-element\`, \`node\`, \`concept\` and \`fields\`; got ${show(items[1])}`);
   assert(items[0].includes("A concept whose schema is missing or can't be used is refused `no-schema`, and the refusal says why."), `the first step says when \`no-schema\` is the refusal; got ${show(items[0])}`);
-  assert(items[1].includes("The section must fit the concept's schema, which `graph describe-concept` gives; a concept made by `graph create-concept` asks only for a name and a slug, which it fills from the node's name.") && items[1].includes('It adds no second link'), `the second step says the section must fit the schema, and that it adds no second link; got ${show(items[1])}`);
+  assert(items[1].includes("the section must fit the concept's schema, which `graph describe-concept` gives") && items[1].includes("a concept made by `graph create-concept` asks only for a name and a slug, which it fills from the node's name") && items[1].includes('It adds no second link'), `the second step says the section must fit the schema, notes create-concept's name and slug, and says it adds no second link; got ${show(items[1])}`);
   assert(items[2] && items[2].includes('when `misfits` is 0'), `the third step is done when \`misfits\` is 0; got ${show(items[2])}`);
   const later = paras.find((p) => /made later/.test(p));
-  assert(later && later.includes(ticked('graph create-element')) && later.includes(ticked('graph add-to-concept')), `one paragraph says an element made later with \`graph create-element\` needs \`graph add-to-concept\`; got ${show(later)}`);
-  assert(later.includes("for each concept above that it doesn't fit. The answer's `concepts` says which those are: each whose `fits` is false."), `that paragraph sends it only to the concepts it doesn't fit; got ${show(later)}`);
+  assert(later && later.includes(ticked('graph create-element')) && later.includes(ticked('graph update-node')) && !later.includes(ticked('graph add-to-concept')), `one paragraph says an element made later with \`graph create-element\` fills broader sections with \`graph update-node\` (not \`graph add-to-concept\`); got ${show(later)}`);
+  assert(later.includes('name and slug alone') && !later.includes("that concept's section only") && ['node', 'concept', 'fields', 'concepts', 'fits'].every((s) => later.includes(ticked(s))), `that paragraph says it gets each broader section with name and slug alone and names \`node\`, \`concept\`, \`fields\`, \`concepts\` and \`fits\`; got ${show(later)}`);
   const check = paras.find((p) => p.includes(ticked('graph describe-node')));
   assert(check && check.includes(ticked('fits')) && check.includes('with no `concept`') && check.includes(ticked('firmware')), `one paragraph names \`graph describe-node\` with \`fits\`, and \`graph list-misfits\` with no \`concept\` with \`firmware\`; got ${show(check)}`);
   for (const phrase of ["null when it can't be judged", 'It names each node once, with each concept it fails, and lists firmware\'s own nodes apart, under `firmware`.', 'An entry marked `no-json` has no JSON to judge and is no misfit.', 'Follow `cursor` as above.']) {

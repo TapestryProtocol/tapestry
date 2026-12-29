@@ -117,6 +117,7 @@ export default function ConceptHead({ row, conceptKey, role, onReadStatus, onRen
           name={name}
           phase={card.phase}
           outcome={o}
+          dryRun={card.dryRun}
           heldConcept={name}
           titleRef={card.titleRef}
           placeRef={card.placeRef}

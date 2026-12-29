@@ -10,7 +10,8 @@ import { useConfig } from '../../context/ConfigContext';
  *   useOnV2()          whether the instance runs firmware v2, for what only it has
  *   useSetup()         { data, error, status, busy, refused, refresh, install }
  *                        busy      the step this page sent, { step, pack }, until its answer is in and read
- *                        refused   the last one sent, { step, pack }, when it never ran, or null. A step that ran and
+ *                        refused   the last one sent, { step, pack, unread }, when it never ran (unread false) or the
+ *                                  state read after sending returned no data (unread true), or null. A step that ran and
  *                                  failed says why in data.job
  *
  * The install is sent once and followed by reading the state twice a second: how far it is, and at its end whether the graph
@@ -58,7 +59,10 @@ export default function useSetup() {
     const mine = ++latest.current;
     const got = await readSetup();
     // A read that fails once while a step runs keeps what the page shows; the next one is half a second away.
-    if (mounted.current && mine === latest.current) setAnswer((was) => (got.data ? got : { ...got, data: was.data }));
+    if (mounted.current && mine === latest.current) {
+      setAnswer((was) => (got.data ? got : { ...got, data: was.data }));
+      if (got.data) setRefused((was) => (was && was.unread ? null : was));
+    }
     return got;
   }, []);
   useEffect(() => { refresh(); }, [refresh]);
@@ -82,8 +86,12 @@ export default function useSetup() {
     // The answer holds nothing the state doesn't: whether the step ran, is running still, or why it failed.
     const { data: now } = await refresh();
     if (!mounted.current) return;
-    const job = now && now.job;
-    if (!(job && job.step === step && job.pack === pack)) setRefused({ step, pack });
+    if (!now) {
+      setRefused({ step, pack, unread: true });
+    } else {
+      const job = now.job;
+      if (!(job && job.step === step && job.pack === pack)) setRefused({ step, pack, unread: false });
+    }
     setBusy(null);
   }, [refresh, send]);
 

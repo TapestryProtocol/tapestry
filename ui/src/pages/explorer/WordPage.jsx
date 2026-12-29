@@ -122,6 +122,7 @@ function Head({ data, fail, seen, onChooseSeen, del = null, restore = null }) {
           name={name}
           phase={del.phase}
           outcome={del.outcome}
+          dryRun={del.dryRun}
           heldConcept={del.heldConcept}
           titleRef={del.titleRef}
           placeRef={del.placeRef}

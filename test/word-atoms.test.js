@@ -663,16 +663,44 @@ test('WA-U30 (#5 AC4): a word that can\'t be reduced any more says so with the l
 
 test('WA-U31 (#5 AC4): no answer shows the same title with "Try again", which sends that call again; a refused sign-in goes to the gate', async () => {
   const lost = { status: 500, body: { success: false, error: SECRET } };
-  for (const [when, create, sent] of [['the dry run', [lost, null], [DRY, DRY]], ['the change', [null, lost, null], [DRY, GO, GO]]]) {
-    await onCard({ create }, async (p) => {
-      if (when === 'the change') await pressOn(p, makeButton(p), WORDS.CH364);
-      const words = alertsIn(p).map((n) => flat(text(n)));
-      assert(words.length === 1 && words[0].includes(NOT_CREATED) && words[0].includes(WORDS.CH52[0]), `${when}: "${NOT_CREATED}" with "${WORDS.CH52[0]}"; got ${show(words)}`);
-      await pressOn(p, buttonOf(p, WORDS.X33), WORDS.X33);
-      assert(show(p.posts) === show(sent) && alertsIn(p).length === 0, `${when}: that call again, ${show(sent)}; sent ${show(p.posts)}`);
-      assert(when === 'the dry run' ? said(p).includes(TITLE) && dashed(p) === 6 : solid(p) === 6, `${when}: and it goes on from there`);
-    });
-  }
+  await onCard({ create: [lost, null] }, async (p) => {
+    const words = alertsIn(p).map((n) => flat(text(n)));
+    assert(words.length === 1 && words[0].includes(NOT_CREATED) && words[0].includes(WORDS.CH509), `the dry run: "${NOT_CREATED}" with "${WORDS.CH509}"; got ${show(words)}`);
+    assert(!buttonOf(p, WORDS.CH507), `the dry run: no "${WORDS.CH507}"`);
+    await pressOn(p, buttonOf(p, WORDS.X33), WORDS.X33);
+    assert(show(p.posts) === show([DRY, DRY]) && alertsIn(p).length === 0, `the dry run: that call again, ${show([DRY, DRY])}; sent ${show(p.posts)}`);
+    assert(said(p).includes(TITLE) && dashed(p) === 6, 'the dry run: and it goes on from there');
+  });
+  await onCard({ create: [null, lost, null] }, async (p) => {
+    await pressOn(p, makeButton(p), WORDS.CH364);
+    const words = alertsIn(p).map((n) => flat(text(n)));
+    assert(words.length === 1 && words[0].includes(WORDS.CH506) && words[0].includes(WORDS.CH52[0]), `the change: "${WORDS.CH506}" with "${WORDS.CH52[0]}"; got ${show(words)}`);
+    assert(!buttonOf(p, WORDS.X33), `the change: no "${WORDS.X33}"`);
+    const reloadBtn = buttonOf(p, WORDS.CH507);
+    assert(reloadBtn, `the change: "${WORDS.CH507}"`);
+    let reloads = 0;
+    const hadWindow = 'window' in globalThis;
+    const prevWindow = globalThis.window;
+    if (!globalThis.window) globalThis.window = { location: { reload: () => { reloads += 1; } } };
+    else {
+      const prevLoc = globalThis.window.location;
+      if (!prevLoc) globalThis.window.location = { reload: () => { reloads += 1; } };
+      else {
+        const prevReload = prevLoc.reload;
+        prevLoc.reload = () => { reloads += 1; };
+        try { await pressOn(p, reloadBtn, WORDS.CH507); } finally { prevLoc.reload = prevReload; }
+        assert(reloads === 1 && show(p.posts) === show([DRY, GO]), `the change: Reload reloads with no extra POST; reloads=${reloads} sent=${show(p.posts)}`);
+        return;
+      }
+    }
+    try {
+      await pressOn(p, reloadBtn, WORDS.CH507);
+    } finally {
+      if (!hadWindow) delete globalThis.window;
+      else globalThis.window = prevWindow;
+    }
+    assert(reloads === 1 && show(p.posts) === show([DRY, GO]), `the change: Reload reloads with no extra POST; reloads=${reloads} sent=${show(p.posts)}`);
+  });
   await onCard({ create: [no(401, 'sign-in-required')] }, async (p) => assert(p.statusSeen.includes(401), `a 401 goes to the gate; got ${show(p.statusSeen)}`));
 });
 
@@ -766,8 +794,28 @@ test('WA-U35 (#5 AC2, AC3; review round 1): a card whose change is out stays whe
     await p.again(FEWER);
     await letGo();
     assert(alertsIn(p).length === 1, 'guard: no answer, so the panel');
-    await pressOn(p, buttonOf(p, WORDS.X33), WORDS.X33);
-    assert(show(p.posts) === show([DRY, GO, DRY]) && counts(p, 6) && !counts(p, 9), `it asks first; sent ${show(p.posts)}`);
+    const words = alertsIn(p).map((n) => flat(text(n)));
+    assert(words[0].includes(WORDS.CH506) && words[0].includes(WORDS.CH52[0]), `WA-U35: CH506 and CH52; got ${show(words)}`);
+    assert(!buttonOf(p, WORDS.X33), 'WA-U35: no Try again on unreached');
+    const reloadBtn = buttonOf(p, WORDS.CH507);
+    assert(reloadBtn, 'WA-U35: Reload on unreached');
+    let reloads = 0;
+    const prevLoc = globalThis.window && globalThis.window.location;
+    const hadLoc = !!(globalThis.window && 'location' in globalThis.window);
+    const prevReload = prevLoc && prevLoc.reload;
+    const hadWindow = 'window' in globalThis;
+    if (!globalThis.window) globalThis.window = { location: { reload: () => { reloads += 1; } } };
+    else if (!globalThis.window.location) globalThis.window.location = { reload: () => { reloads += 1; } };
+    else globalThis.window.location.reload = () => { reloads += 1; };
+    try {
+      await pressOn(p, reloadBtn, WORDS.CH507);
+    } finally {
+      if (!hadWindow) delete globalThis.window;
+      else if (!hadLoc) delete globalThis.window.location;
+      else if (prevLoc) prevLoc.reload = prevReload;
+      else globalThis.window.location = prevLoc;
+    }
+    assert(reloads === 1 && show(p.posts) === show([DRY, GO]), `WA-U35: Reload reloads with no extra POST; reloads=${reloads} sent=${show(p.posts)}`);
   });
 });
 

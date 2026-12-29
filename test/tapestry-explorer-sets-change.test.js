@@ -1410,15 +1410,19 @@ test('ST6: a new set refused: an empty name sends nothing; CH108 and CH109 under
       await press(p, filled(formOf(p.env.tree))[0], 'CH105');
       const f = formOf(p.env.tree);
       const panel = f && panelOf(f);
-      if (!panel || panel.title !== W().CH43 || !panel.words.includes(want)) { wrong.push(`${what}: the form's top reads "${W().CH43}" over "${want}"; got ${show(panel && panel.words)}`); return; }
+      const wantTitle = retry ? words('CH506')[0] : W().CH43;
+      if (!panel || panel.title !== wantTitle || !panel.words.includes(want)) { wrong.push(`${what}: the form's top reads "${wantTitle}" over "${want}"; got ${show(panel && panel.words)}`); return; }
       if (panel && order(f, panel.alert) > order(f, fieldNamed(f, W().X127[0]))) wrong.push(`${what}: the panel stands at the form's top`);
       if (secretShown(p.env.tree)) wrong.push(`${what}: none of the operation's words`);
       if (retry) {
-        const again = buttonNamed(panel.alert, W().X33[0]);
-        if (!again) { wrong.push(`${what}: "Try again"`); return; }
-        await press(p, again, 'Try again');
-        const posts = kinds(p, 'create');
-        if (posts.length !== 2 || show(posts[1].body) !== show(posts[0].body)) wrong.push(`${what}: Try again sends the same body; got ${show(posts.map((c) => c.body))}`);
+        if (buttonNamed(panel.alert, W().X33[0])) { wrong.push(`${what}: no "Try again"`); return; }
+        const reloadBtn = buttonNamed(panel.alert, words('CH507')[0]);
+        if (!reloadBtn) { wrong.push(`${what}: "Reload"`); return; }
+        let reloads = 0;
+        const prevReload = global.window.location.reload;
+        global.window.location.reload = () => { reloads += 1; };
+        try { await press(p, reloadBtn, 'Reload'); } finally { global.window.location.reload = prevReload; }
+        if (reloads !== 1 || kinds(p, 'create').length !== 1) wrong.push(`${what}: Reload reloads with no second create; reloads=${reloads} creates=${kinds(p, 'create').length}`);
       }
     });
   };
@@ -1597,7 +1601,8 @@ test('ST10: a refused take-out turns the card into the panel CH118: CH119 with t
         await press(p, b, 'CH113');
         const card = whereCard(p.env.tree) || p.env.tree;
         const panel = panelOf(card);
-        if (!panel || panel.title !== fill(W().CH118, { name })) { wrong.push(`${what}: the panel is titled "${fill(W().CH118, { name })}" (CH118); got ${show(panel && panel.words)}`); return; }
+        const wantTitle = what === 'a 500' || what === 'a retry out' ? words('CH506')[0] : fill(W().CH118, { name });
+        if (!panel || panel.title !== wantTitle) { wrong.push(`${what}: the panel is titled "${wantTitle}"; got ${show(panel && panel.words)}`); return; }
         if (!focusedOn(p, (f) => f === panel.alert || contains(panel.alert, f) || (f.props && hasClass(f, 'explorer-set-where')))) wrong.push(`${what}: the panel takes focus`);
         if (secretShown(p.env.tree)) wrong.push(`${what}: none of the operation's words`);
         await check(p, panel);
@@ -1636,12 +1641,14 @@ test('ST10: a refused take-out turns the card into the panel CH118: CH119 with t
   });
   await refusedCard({ unlink: [R500, null] }, 'show dogs', 'dogs', 'a 500', async (p, panel) => {
     if (!panel.words.includes(W().CH52)) wrong.push(`a 500: CH52; got ${show(panel.words)}`);
-    const again = buttonNamed(panel.alert, W().X33[0]);
-    if (!again) { wrong.push('a 500: Try again'); return; }
-    await press(p, again, 'Try again');
-    const posts = kinds(p, 'unlink');
-    if (posts.length !== 2 || show(posts[1].body) !== show(posts[0].body)) wrong.push(`Try again sends the same body; got ${show(posts.map((c) => c.body))}`);
-    if (panelOf(whereCard(p.env.tree) || p.env.tree)) wrong.push('a later success takes the panel away');
+    if (buttonNamed(panel.alert, W().X33[0])) wrong.push('a 500: no Try again');
+    const reloadBtn = buttonNamed(panel.alert, words('CH507')[0]);
+    if (!reloadBtn) { wrong.push('a 500: Reload'); return; }
+    let reloads = 0;
+    const prevReload = global.window.location.reload;
+    global.window.location.reload = () => { reloads += 1; };
+    try { await press(p, reloadBtn, 'Reload'); } finally { global.window.location.reload = prevReload; }
+    if (reloads !== 1 || kinds(p, 'unlink').length !== 1) wrong.push(`Reload reloads with no second unlink; reloads=${reloads} unlinks=${kinds(p, 'unlink').length}`);
   });
   await refusedCard({ unlink: refused(409, 'word-link') }, 'show dogs', 'dogs', 'another code', async (p, panel) => {
     if (!panel.words.includes(W().CH54)) wrong.push(`another code: CH54; got ${show(panel.words)}`);
@@ -1652,16 +1659,11 @@ test('ST10: a refused take-out turns the card into the panel CH118: CH119 with t
     await press(p, takeOut(p.env.tree, 'show dogs', 'dogs'), 'CH113');
     if (!p.status.includes(401)) wrong.push(`a 401 goes to the gate; got ${show(p.status)}`);
   });
-  // Story tapestry-explorer-change #10, review 1 (Blocking 2): ChangeFailure's "Try again" carries aria-disabled while
-  // the retry it sent is out, here as in the move card.
-  const retry = hold();
-  await refusedCard({ unlink: [R500, retry, null] }, 'show dogs', 'dogs', 'a retry out', async (p, panel) => {
-    await press(p, buttonNamed(panel.alert, W().X33[0]), 'Try again');
-    const shown = panelOf(whereCard(p.env.tree) || p.env.tree);
-    const again = shown && buttonNamed(shown.alert, W().X33[0]);
-    if (!again || String(again.props['aria-disabled']) !== 'true' || again.props.disabled === true) wrong.push(`a retry out: Try again carries aria-disabled="true", never disabled; got ${show(again && { aria: again.props['aria-disabled'], disabled: again.props.disabled })}`);
-    retry.release(null);
-    await calm(p);
+  // unreached shows Reload and no Try again (never resends a write).
+  await refusedCard({ unlink: [R500, null] }, 'show dogs', 'dogs', 'a retry out', async (p, panel) => {
+    if (buttonNamed(panel.alert, W().X33[0]) || !buttonNamed(panel.alert, words('CH507')[0])) {
+      wrong.push('unreached shows Reload and no Try again');
+    }
   });
   assert(wrong.length === 0, `ST10 (${ADR} Decisions 4 and 8): ${wrong.join('; ')}`);
 });
@@ -1793,8 +1795,9 @@ test('ST13: deleting: { set } alone; deleted with CH126 and focus on the head ro
       await openDelete(p, 'herding dogs', 'ST13');
       if (!answers.dry) await press(p, filled(confirmCard(p.env.tree))[0], 'CH59');
       const panel = panelOf(p.env.tree);
-      if (!panel || panel.title !== fill(W().CH50[0], { name: 'herding dogs' }) || !panel.words.includes(want)) { wrong.push(`${what}: "${fill(W().CH50[0], { name: 'herding dogs' })}" over "${want}"; got ${show(panel && panel.words)}`); return; }
-      if (retry && !buttonNamed(panel.alert, W().X33[0])) wrong.push(`${what}: Try again`);
+      const wantTitle = retry ? words('CH506')[0] : fill(W().CH50[0], { name: 'herding dogs' });
+      if (!panel || panel.title !== wantTitle || !panel.words.includes(want)) { wrong.push(`${what}: "${wantTitle}" over "${want}"; got ${show(panel && panel.words)}`); return; }
+      if (retry && (!buttonNamed(panel.alert, words('CH507')[0]) || buttonNamed(panel.alert, W().X33[0]))) wrong.push(`${what}: Reload and no Try again`);
       if (secretShown(p.env.tree)) wrong.push(`${what}: none of the operation's words`);
     });
   };
@@ -2235,7 +2238,7 @@ test('SS8: firmware breeds\' delete, out when safety comes on and its control go
           return;
         }
         const panel = panelOf(p.env.tree);
-        if (!panel || panel.title !== fill(W().CH50[0], { name }) || !panel.words.includes(W().CH52)) { wrong.push(`${what}: the answer's panel stands, "${fill(W().CH50[0], { name })}" over "${W().CH52}" (CH52), though the control has gone; got ${show(panel && panel.words)}`); return; }
+        if (!panel || panel.title !== words('CH506')[0] || !panel.words.includes(W().CH52) || !buttonNamed(panel.alert, words('CH507')[0]) || buttonNamed(panel.alert, W().X33[0])) { wrong.push(`${what}: the answer's panel stands, "${words('CH506')[0]}" over "${W().CH52}" (CH52) with Reload and no Try again; got ${show(panel && panel.words)}`); return; }
         await key(p, confirmCard(p.env.tree), 'Escape', 'the panel\'s place');
         if (confirmCard(p.env.tree)) wrong.push(`${what}: Esc closes the card`);
         if (!focusedOn(p, isHead)) wrong.push(`${what}: focus goes to the head row, since "${fill(W().CH111, { name })}" is not drawn (${SAFETY_ADR} Amendment 2 item 4)`);
@@ -2330,64 +2333,57 @@ test('SS10: after a kept 500 panel and safety off, working dogs\' card opens, th
   assert(wrong.length === 0, `SS10 (${SAFETY_ADR} Amendment 2 items 3 and 5; review round 5, finding 22): ${wrong.join('; ')}`);
 });
 
-test('SS11: after a kept 500 panel and safety off, Try again sends a new delete whose 500 is met with the control drawn: safety on closes the card and moves no focus', async () => {
+test('SS11: after a kept 500 panel and safety off, the panel shows CH506, CH52 and Reload (no Try again), Reload sends no second delete, and the kept panel stays through safety toggle until Esc', async () => {
   const wrong = [];
   const G = safetyOffGraph();
   const out = hold();
-  const out2 = hold();
   try {
-    await withPage({ at: SETS, graph: G, safety: unlocked('owner', { version: 1 }), answers: { delete: [out, out2] } }, async (p) => {
+    await withPage({ at: SETS, graph: G, safety: unlocked('owner', { version: 1 }), answers: { delete: [out] } }, async (p) => {
       await heldPanel(p, G, out, 'SS11');
       await safetyOff(p, G, 3);
       const pan = panelOf(p.env.tree);
-      const again = pan && buttonNamed(pan.alert, W().X33[0]);
-      if (!again || !deleteOf(p.env.tree, FB)) { wrong.push(`guard: with safety off, the panel offers "${W().X33[0]}" and the control is back`); return; }
-      await press(p, again, W().X33[0]);
-      await calm(p);
-      out2.release(R500);
-      await calm(p);
-      await calm(p);
-      const pan2 = panelOf(p.env.tree);
-      if (!pan2 || !pan2.words.includes(W().CH52) || kinds(p, 'delete').length !== 2) { wrong.push(`guard: the retry's 500 (CH52) stands, two deletes sent; got ${show(pan2 && pan2.words)}, ${kinds(p, 'delete').length}`); return; }
-      const before = p.focused.length;
+      const reloadBtn = pan && buttonNamed(pan.alert, words('CH507')[0]);
+      if (!pan || pan.title !== words('CH506')[0] || !reloadBtn || buttonNamed(pan.alert, W().X33[0]) || !deleteOf(p.env.tree, FB)) { wrong.push(`with safety off, the panel offers "${words('CH507')[0]}" and no "${W().X33[0]}"`); return; }
+      let reloads = 0;
+      const prevReload = global.window.location.reload;
+      global.window.location.reload = () => { reloads += 1; };
+      try { await press(p, reloadBtn, words('CH507')[0]); } finally { global.window.location.reload = prevReload; }
+      if (reloads !== 1 || kinds(p, 'delete').length !== 1) wrong.push(`Reload reloads with no second delete; reloads=${reloads} deletes=${kinds(p, 'delete').length}`);
       await safetyOn(p, G, 4);
-      if (confirmCard(p.env.tree)) wrong.push(`the card, whose retry's failure was met with the control drawn, closes with its control: a new send starts unkept (${SAFETY_ADR} Amendment 2 items 3 and 5; review round 5, finding 23)`);
-      if (p.focused.length !== before) wrong.push(`the close moves no focus (${SAFETY_ADR} Amendment 2 item 3); it moved to ${show(p.focused.slice(before).map((f) => flat(vtext(f)).slice(0, 40)))}`);
+      if (!panelOf(p.env.tree)) wrong.push('the kept 500 panel stays through safety off/on until Esc');
+      else {
+        await key(p, confirmCard(p.env.tree), 'Escape', 'SS11: the panel\'s place');
+        if (confirmCard(p.env.tree)) wrong.push('Esc closes the card');
+      }
     });
   } catch (err) { wrong.push(firstLine(err.message)); }
-  assert(wrong.length === 0, `SS11 (${SAFETY_ADR} Amendment 2 items 3 and 5; review round 5, finding 23): ${wrong.join('; ')}`);
+  assert(wrong.length === 0, `SS11 (${SAFETY_ADR} Amendment 2 items 2, 4 and 5; review round 5, finding 23): ${wrong.join('; ')}`);
 });
 
-test('SS12: a 500 met with the control drawn, then Try again: safety on while the retry is out keeps the card, and the retry\'s 500 stands until Esc', async () => {
+test('SS12: a 500 met with the control drawn shows CH506, CH52 and Reload (no Try again), Reload sends no second delete, and safety on closes the unkept card', async () => {
   const wrong = [];
   const G = safetyOffGraph();
-  const out2 = hold();
   try {
-    await withPage({ at: SETS, graph: G, safety: unlocked('owner', { version: 1 }), answers: { delete: [R500, out2] } }, async (p) => {
+    await withPage({ at: SETS, graph: G, safety: unlocked('owner', { version: 1 }), answers: { delete: [R500] } }, async (p) => {
       await openDelete(p, FB, 'SS12');
       await press(p, filled(confirmCard(p.env.tree))[0], 'CH59');
       await calm(p);
       await calm(p);
       const pan = panelOf(p.env.tree);
-      const again = pan && buttonNamed(pan.alert, W().X33[0]);
-      if (!again) { wrong.push(`guard: the 500's panel offers "${W().X33[0]}"`); return; }
-      await press(p, again, W().X33[0]);
-      await calm(p);
+      const reloadBtn = pan && buttonNamed(pan.alert, words('CH507')[0]);
+      if (!pan || pan.title !== words('CH506')[0] || !reloadBtn || buttonNamed(pan.alert, W().X33[0])) { wrong.push(`the 500's panel offers "${words('CH507')[0]}" and no "${W().X33[0]}"`); return; }
+      let reloads = 0;
+      const prevReload = global.window.location.reload;
+      global.window.location.reload = () => { reloads += 1; };
+      try { await press(p, reloadBtn, words('CH507')[0]); } finally { global.window.location.reload = prevReload; }
+      if (reloads !== 1 || kinds(p, 'delete').length !== 1) wrong.push(`Reload reloads with no second delete; reloads=${reloads} deletes=${kinds(p, 'delete').length}`);
+      const before = p.focused.length;
       await safetyOn(p, G, 2);
-      if (deleteOf(p.env.tree, FB)) wrong.push(`guard: "${fill(W().CH111, { name: FB })}" goes once safety is on`);
-      if (!confirmCard(p.env.tree)) wrong.push(`the card, its retried delete out, stays when its control goes (${SAFETY_ADR} Amendment 2 items 2 and 5)`);
-      out2.release(R500);
-      await calm(p);
-      await calm(p);
-      const pan2 = panelOf(p.env.tree);
-      if (!pan2 || !pan2.words.includes(W().CH52)) { wrong.push(`the retry's 500 (CH52) stands though the control has gone (${SAFETY_ADR} Amendment 2 item 2); got ${show(pan2 && pan2.words)}`); return; }
-      await key(p, confirmCard(p.env.tree), 'Escape', 'the panel\'s place');
-      if (confirmCard(p.env.tree)) wrong.push('Esc closes the card');
-      if (!focusedOn(p, isHead)) wrong.push(`focus goes to the head row (${SAFETY_ADR} Amendment 2 item 4)`);
-      if (kinds(p, 'delete').length !== 2) wrong.push(`guard: two deletes; got ${kinds(p, 'delete').length}`);
+      if (confirmCard(p.env.tree)) wrong.push('safety on closes the unkept card showing the 500');
+      if (p.focused.length !== before) wrong.push(`the close moves no focus; it moved to ${show(p.focused.slice(before).map((f) => flat(vtext(f)).slice(0, 40)))}`);
     });
   } catch (err) { wrong.push(firstLine(err.message)); }
-  assert(wrong.length === 0, `SS12 (${SAFETY_ADR} Amendment 2 items 2, 4 and 5; review round 5): ${wrong.join('; ')}`);
+  assert(wrong.length === 0, `SS12 (${SAFETY_ADR} Amendment 2 item 3): ${wrong.join('; ')}`);
 });
 
 test('SS13: firmware breeds\' delete, out as safety comes on and still out when it goes off, answers a 500 with the control drawn: safety on closes the card and moves no focus; once safety is off again no card stands', async () => {
@@ -2420,25 +2416,21 @@ test('SS13: firmware breeds\' delete, out as safety comes on and still out when 
   assert(wrong.length === 0, `SS13 (${SAFETY_ADR} Amendment 2 items 3 and 5; review rounds 6 and 9, findings 25 and 30): ${wrong.join('; ')}`);
 });
 
-test('SS14: after a kept 500 panel, Try again with the control still gone: its 500 stands through safety off and on, until Esc puts focus on the head row', async () => {
+test('SS14: after a kept 500 panel with the control gone, it shows CH506, CH52 and Reload (no Try again), Reload sends no second delete, and it stays through safety off and on until Esc puts focus on the head row', async () => {
   const wrong = [];
   const G = safetyOffGraph();
   const out = hold();
-  const out2 = hold();
   try {
-    await withPage({ at: SETS, graph: G, safety: unlocked('owner', { version: 1 }), answers: { delete: [out, out2] } }, async (p) => {
+    await withPage({ at: SETS, graph: G, safety: unlocked('owner', { version: 1 }), answers: { delete: [out] } }, async (p) => {
       await heldPanel(p, G, out, 'SS14');
       const pan = panelOf(p.env.tree);
-      const again = pan && buttonNamed(pan.alert, W().X33[0]);
-      if (!again) { wrong.push(`guard: the kept panel offers "${W().X33[0]}"`); return; }
-      await press(p, again, W().X33[0]);
-      await calm(p);
-      if (kinds(p, 'delete').length !== 2) { wrong.push(`guard: Try again sends the delete again; got ${kinds(p, 'delete').length}`); return; }
-      out2.release(R500);
-      await calm(p);
-      await calm(p);
-      const pan2 = panelOf(p.env.tree);
-      if (!pan2 || !pan2.words.includes(W().CH52)) { wrong.push(`the retry, sent with the control gone, is kept for that send, so its 500 (CH52) stands (${SAFETY_ADR} Amendment 2 items 2 and 5; review round 6, finding 25); got ${show(pan2 && pan2.words)}`); return; }
+      const reloadBtn = pan && buttonNamed(pan.alert, words('CH507')[0]);
+      if (!pan || pan.title !== words('CH506')[0] || !reloadBtn || buttonNamed(pan.alert, W().X33[0])) { wrong.push(`the kept panel offers "${words('CH507')[0]}" and no "${W().X33[0]}"`); return; }
+      let reloads = 0;
+      const prevReload = global.window.location.reload;
+      global.window.location.reload = () => { reloads += 1; };
+      try { await press(p, reloadBtn, words('CH507')[0]); } finally { global.window.location.reload = prevReload; }
+      if (reloads !== 1 || kinds(p, 'delete').length !== 1) wrong.push(`Reload reloads with no second delete; reloads=${reloads} deletes=${kinds(p, 'delete').length}`);
       await safetyOff(p, G, 3);
       if (!deleteOf(p.env.tree, FB)) wrong.push(`guard: "${fill(W().CH111, { name: FB })}" is back once safety is off`);
       const before = p.focused.length;

@@ -76,7 +76,7 @@ export function useCreateAtoms({ nodeKey, name, known, onReadStatus, again, answ
     now.current = reading;
     if (phase !== 'sending') drop();
   }, [reading]);
-  const settle = async (answer, retry) => {
+  const settle = async (answer, retry, dryRun = false) => {
     const outcome = atomsOutcome(answer);
     if (outcome.kind === 'gate') { onReadStatus(outcome.status); return; }
     if (outcome.kind === 'confirm') { setCard({ phase: 'confirm', counts: outcome.counts }); return; }
@@ -90,7 +90,7 @@ export function useCreateAtoms({ nodeKey, name, known, onReadStatus, again, answ
     }
     const mine = press.current;
     const failure = await failureOf(outcome, known);
-    if (mine === press.current) setCard({ phase: 'failed', outcome: failure.answer, concept: failure.concept, retry });
+    if (mine === press.current) setCard({ phase: 'failed', outcome: failure.answer, concept: failure.concept, retry, dryRun: !!dryRun });
   };
   const ask = async () => {
     press.current += 1;
@@ -107,12 +107,12 @@ export function useCreateAtoms({ nodeKey, name, known, onReadStatus, again, answ
       out.answer.then(() => { if (counting.current === out) counting.current = null; });
     }
     const answer = await counting.current.answer;
-    if (mine === press.current) settle(answer, ask);
+    if (mine === press.current) settle(answer, ask, true);
   };
   const create = async (counts) => {
     const at = now.current;
     setCard({ phase: 'sending', counts });
-    settle(await send({ node: nodeKey }), () => (at === now.current ? create(counts) : ask()));
+    settle(await send({ node: nodeKey }), () => (at === now.current ? create(counts) : ask()), false);
   };
   return { card, settling, ask, create, close, drop, titleRef, buttonRef, headingRef };
 }
@@ -137,7 +137,7 @@ export function CreateAtoms({ making, name, offered, covers = null, notReducible
   return (
     <>
       {failed && (
-        <ChangeFailure answer={card.outcome} concept={card.concept} name={name} onTryAgain={card.retry} title={fill(WORDS.CH366, { name })} sentence={own ? own.sentence : atomsRefusal(card.outcome, name, WORDS)} action={own ? own.action : null} titleRef={titleRef} />
+        <ChangeFailure answer={card.outcome} concept={card.concept} name={name} onTryAgain={card.retry} dryRun={!!card.dryRun} title={fill(WORDS.CH366, { name })} sentence={own ? own.sentence : atomsRefusal(card.outcome, name, WORDS)} action={own ? own.action : null} titleRef={titleRef} />
       )}
       {offered && !settling && (!card || failed) && (
         <div><Button ref={buttonRef} variant="secondary" type="button" onClick={ask}>{WORDS.CH360}</Button></div>

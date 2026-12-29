@@ -513,7 +513,7 @@ test('CL12 [AC6, AC7; ADR Decision 7, Amendment 1]: refusalPanel follows the gui
     ['add value-not-allowed, one problem', 'add', { kind: 'fields', code: 'value-not-allowed', problems: [{ path: 'a' }] }, fill(w('CH448', 1), { ...nv, concept: 'pets' }), [open], false, false, null],
     ['add no-schema', 'add', refused('no-schema'), fill(w('CH449'), { name: 'Echo', concept: 'pets' }), [], false, false, null],
     ['add protected-concept', 'add', { kind: 'held' }, fill(w('CH47'), { concept: 'pets' }), [], false, false, null],
-    ['move, the graph not reached', 'move', { kind: 'unreached' }, w('CH52'), [w('X33', 0)], false, false, null],
+    ['move, the graph not reached', 'move', { kind: 'unreached' }, w('CH52'), [w('CH507', 0)], false, false, null],
     ['take-out, another code', 'take-out', refused('odd-code'), w('CH54'), [w('CH53', 0)], false, false, null],
   ];
   const wrong = [];
@@ -521,7 +521,8 @@ test('CL12 [AC6, AC7; ADR Decision 7, Amendment 1]: refusalPanel follows the gui
     let p;
     try { p = refusalPanel(kind, outcome, ctx); } catch (err) { wrong.push(`${what}: threw ${err.message}`); continue; }
     if (!p) { wrong.push(`${what}: no panel`); continue; }
-    if (p.title !== titles[kind]) wrong.push(`${what}: title ${show(titles[kind])}; got ${show(p.title)}`);
+    const wantTitle = outcome && outcome.kind === 'unreached' ? w('CH506') : titles[kind];
+    if (p.title !== wantTitle) wrong.push(`${what}: title ${show(wantTitle)}; got ${show(p.title)}`);
     if (p.sentence !== sentence) wrong.push(`${what}: sentence ${show(sentence)}; got ${show(p.sentence)}`);
     const labels = Array.isArray(p.ways) ? p.ways.map((x) => x && x.label) : p.ways;
     if (show(labels) !== show(ways)) wrong.push(`${what}: ways ${show(ways)}; got ${show(labels)}`);

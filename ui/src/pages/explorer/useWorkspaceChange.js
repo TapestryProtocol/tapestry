@@ -101,24 +101,24 @@ export default function useWorkspaceChange({ conceptKey, conceptName, index, ref
     return (row && row.name) || WORDS.X84;
   };
 
-  const refuse = (c, answer) => {
+  const refuse = (c, answer, dryRun = false) => {
     const p = refusalPanel(c.kind, answer, {
       name: c.element.name, set: c.set ? c.set.name : null, to: c.to ? c.to.name : null, conceptName: now.current.conceptName, author: c.element.author,
-    });
+    }, { dryRun });
     if (p.hideControl && c.set) {
       const key = goneKey(c.element, c.set.tapestryKey, c.kind === 'move' ? 'move' : 'take-out');
       setGone((g) => new Map(g).set(key, answer.code));
     }
     busyRef.current = false;
     put(null);
-    setPanel({ ...p, kind: c.kind, element: c.element, set: c.set, to: c.to, answer });
+    setPanel({ ...p, kind: c.kind, element: c.element, set: c.set, to: c.to, answer, dryRun: !!dryRun });
     if (p.reread) now.current.refreshAll(['sets', 'elements']);
   };
 
-  const settle = async (c, answer) => {
+  const settle = async (c, answer, dryRun = false) => {
     if (answer === null) { finish(); return; }
     if (answer.kind === 'gate') { finish(); now.current.onReadStatus(answer.status); return; }
-    if (answer.kind !== 'done') { refuse(c, answer); return; }
+    if (answer.kind !== 'done') { refuse(c, answer, dryRun); return; }
     put({ ...c, phase: 'reading' });
     await now.current.refreshAll(['sets', 'elements']);
     const { index: ix, conceptName: cn, conceptKey: ck, link: lk, toast: t } = now.current;
@@ -144,7 +144,7 @@ export default function useWorkspaceChange({ conceptKey, conceptName, index, ref
     const c = { kind: 'add', control, asked, element: elementOf(element), set: { tapestryKey: set.tapestryKey, name: set.name || WORDS.X84 }, to: null, phase: 'sending' };
     begin(c);
     again.current = () => add(element, set, { control, asked });
-    settle(c, await adder.send({ node: c.element.tapestryKey, concept: now.current.conceptKey, set: c.set.tapestryKey }));
+    settle(c, await adder.send({ node: c.element.tapestryKey, concept: now.current.conceptKey, set: c.set.tapestryKey }), false);
   };
 
   const move = async (element, from, to, { control = 'move' } = {}) => {
@@ -152,15 +152,16 @@ export default function useWorkspaceChange({ conceptKey, conceptName, index, ref
     const c = { kind: 'move', control, element: elementOf(element), set: { tapestryKey: from, name: setName(from) }, to: { tapestryKey: to.tapestryKey, name: to.name || WORDS.X84 }, phase: 'sending' };
     begin(c);
     again.current = () => move(element, from, to, { control });
-    settle(c, await mover.send({ node: c.element.tapestryKey, from, to: c.to.tapestryKey }));
+    settle(c, await mover.send({ node: c.element.tapestryKey, from, to: c.to.tapestryKey }), false);
   };
 
   // The take-out itself, once the dry run or the card let it go.
   const sendTakeOut = async (c) => {
+    const next = { ...c, phase: 'sending' };
     busyRef.current = true;
-    put({ ...c, phase: 'sending' });
-    again.current = () => { if (!busyRef.current) { begin({ ...c, phase: 'sending' }); sendTakeOut(c); } };
-    settle(c, await taker.send(c.inputs));
+    put(next);
+    again.current = () => { if (!busyRef.current) { begin(next); sendTakeOut(next); } };
+    settle(next, await taker.send(c.inputs), false);
   };
 
   const takeOut = async (element, set) => {
@@ -172,9 +173,9 @@ export default function useWorkspaceChange({ conceptKey, conceptName, index, ref
     begin(c);
     again.current = () => takeOut(element, set);
     const a = await checker.send({ ...inputs, dryRun: true });
-    if (a === null || a.kind !== 'done') { settle(c, a); return; }
+    if (a === null || a.kind !== 'done') { settle(c, a, true); return; }
     const plan = takeOutPlan(a.data, { set: set.tapestryKey, concept: now.current.conceptKey });
-    if (plan.step === 'already') { settle(c, a); return; }
+    if (plan.step === 'already') { settle(c, a, true); return; }
     if (plan.step === 'send') { sendTakeOut(c); return; }
     busyRef.current = false;
     put({ ...c, phase: 'confirm', plan, confirmed: true });
@@ -200,7 +201,7 @@ export default function useWorkspaceChange({ conceptKey, conceptName, index, ref
     const answer = { kind: 'refused', code };
     if (typeof author === 'string') answer.author = author;
     if (LOCK_CODES.includes(code)) { answer.lock = { code, sentOff: true }; now.current.safety.recheck(); }
-    refuse(c, answer);
+    refuse(c, answer, false);
   };
 
   const tryAgain = () => { if (!busyRef.current && again.current) again.current(); };
