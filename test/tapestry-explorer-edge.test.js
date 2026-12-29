@@ -247,7 +247,7 @@ const kWordItem = key(301);
 const kOutsideProject = key(399);
 const kMissingNode = key(999);
 
-async function mountExplorer({ start = `/explorer/node/${kWordItem}?graph=${kPhysics}&from=${kMs}` } = {}) {
+async function mountExplorer({ start = `/explorer/node/${kWordItem}?graph=${kPhysics}&from=${kMs}`, readable = false } = {}) {
   const fetchFn = async (url) => {
     const s = typeof url === 'string' ? url : (url && url.url) || String(url);
     if (s.includes('/api/auth/user-classification')) {
@@ -335,9 +335,12 @@ async function mountExplorer({ start = `/explorer/node/${kWordItem}?graph=${kPhy
           header: false,
           json: 'held',
           concepts: [{ tapestryKey: kMs, name: 'physics manuscript', key: kMs }],
-          sections: { [kMs]: { project: `tapestry:${kOutsideProject}` } },
+          sections: { [kMs]: { project: readable ? 'manhattan' : `tapestry:${kOutsideProject}` } },
           schemas: [{ concept: { tapestryKey: kMs, name: 'physics manuscript', key: kMs }, schema: { tapestryKey: key(55), name: 'schema' }, fields: ['project'] }],
-          enumerated: [],
+          enumerated: readable ? [{
+            concept: kMs, field: 'project', source: { tapestryKey: kOutsideConcept, name: 'project' },
+            format: 'project.slug', named: [{ value: 'manhattan', tapestryKey: kOutsideProject, name: 'Manhattan Archive' }],
+          }] : [],
         },
       });
     }
@@ -429,6 +432,17 @@ test('EDGE-UI-1: Outside link shows X241 caption, clicking widens with X67, and 
 
     assert(app.router.here() === `/explorer/node/${kWordItem}?graph=${kPhysics}&from=${kMs}`, `Back restores exact left URL; got ${app.router.here()}`);
     assert(!flat(text(app.env.tree)).includes('You are reading the whole graph now.'), 'X67 cleared upon return');
+  } finally {
+    app.cleanup();
+  }
+});
+
+test('EDGE-UI-1b [graph-operations-first-slice #137]: a readable value that names an element outside the tapestry links to it with the X241 caption', async () => {
+  const app = await mountExplorer({ readable: true });
+  try {
+    const out = flat(text(app.env.tree));
+    assert(all(app.env.tree, (n) => n.type === 'a' && flat(text(n)) === 'Manhattan Archive').length === 1, `the element's name, as a link; got ${out.slice(0, 400)}`);
+    assert(out.includes('outside physics'), `X241 under it; got ${out.slice(0, 400)}`);
   } finally {
     app.cleanup();
   }

@@ -10,8 +10,12 @@
 |---|---|---|---|
 | AC1 | EF17 (one value, a list, another field of the source), EL9, LP10 | `test/operations/graph/enumerate-format.test.js`, `test/tapestry-explorer-links-lib.test.js`, `test/tapestry-explorer-links.test.js` | operation, unit, rendered page |
 | AC2 | EF17 (Clover's `gone`), LP10 | the same | operation, rendered page |
-| AC3 | EF17 (the same answer from `pov=everyone`; Shadow, by an author nobody trusts, shares Dutch's code and isn't named) | the operation suite | operation |
+| AC3 | EF17 (the same answer for Hazel from `pov=everyone`, which the page asks; Angora, by an author nobody trusts, isn't named for the value only it has) | the operation suite | operation |
 | AC4 | EF17 (Pip, with no format), LF11 and LP4, unchanged | the operation suite, `test/operations/graph/list-node-fields.test.js`, the page's suite | operation, rendered page |
+
+## Edge cases
+
+- EDGE-UI-1b, in `test/tapestry-explorer-edge.test.js`: an element outside the tapestry in view has the caption "outside {tapestry}".
 
 ## Verification
 

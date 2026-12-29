@@ -29,3 +29,4 @@ As someone reading a word in the Explorer, I want a readable value to show the e
 
 - ADR: none
 - Test plan: `engineering-team/stories/graph-operations-first-slice/137-the-explorer-names-readable-values.test-plan.md`
+- Review: `engineering-team/reviews/graph-operations-first-slice/137-the-explorer-names-readable-values.md`

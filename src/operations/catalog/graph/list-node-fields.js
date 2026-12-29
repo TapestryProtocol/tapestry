@@ -79,11 +79,13 @@ async function enumeratedOf(read, concepts) {
 /**
  * The answer's `enumerated`: a field with no format as it was, and one with a format with it and `named`, the elements its
  * values in the node's section name, in the values' order, each once. An element counts from the owner's point of view,
- * as the rule judges it, so another author's element with the same text gives a value no other name.
+ * as the rule judges it, so another author's element with the same text gives a value no other name. Of two that count and
+ * share a text, which a graph write refuses, the first by tapestryKey is named. Each source is read once.
  */
 async function nameValues(read, enumerated, concepts, sections) {
   const keyOf = new Map(concepts.map((c) => [c.tapestryKey, c.key]));
   const out = [];
+  const elements = new Map();
   let owner = null;
   for (const { superset, format, ...link } of enumerated) {
     if (!format) { out.push(link); continue; }
@@ -93,8 +95,11 @@ async function nameValues(read, enumerated, concepts, sections) {
     let named = [];
     if (values.length) {
       owner = owner || await R.resolvePov(read, 'owner');
-      const byText = new Map();
-      for (const e of await E.sourceElementsOf(read, superset, owner)) if (e.counts) byText.set(E.textAt(e.view, format), e);
+      if (!elements.has(superset)) {
+        const counted = (await E.sourceElementsOf(read, superset, owner)).filter((e) => e.counts);
+        elements.set(superset, counted.sort((a, b) => byCode(b.key, a.key)));
+      }
+      const byText = new Map(elements.get(superset).map((e) => [E.textAt(e.view, format), e]));
       named = values.filter((v) => byText.has(v)).map((v) => ({ value: v, tapestryKey: byText.get(v).key, name: byText.get(v).name }));
     }
     out.push({ ...link, format, named });
