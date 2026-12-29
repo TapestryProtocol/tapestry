@@ -130,6 +130,15 @@ test('EL6: accessibleName formats AN9 and returns null when equal case/whitespac
   assert(accessibleName('  Observer ', 'observer', WORDS) === null, 'EL6: whitespace/case normalized');
 });
 
+test('EL9 [graph-operations-first-slice #137]: namedElement finds the element a readable value names, only in a field with a format', () => {
+  const { namedElement } = loadMod();
+  const el = { value: 'dutch', tapestryKey: uk(3), name: 'Dutch' };
+  const list = [{ concept: uk(1), field: 'breed', source: { tapestryKey: uk(2), name: 'rabbit breed' }, format: 'rabbitBreed.slug', named: [el] }, { concept: uk(1), field: 'plain', source: { tapestryKey: uk(2), name: 'rabbit breed' } }];
+  assert(namedElement(list, uk(1), 'breed', 'dutch') === el, 'EL9: the element');
+  for (const [f, v] of [['breed', 'rex'], ['breed', 'Dutch'], ['plain', 'dutch'], ['other', 'dutch']]) assert(namedElement(list, uk(1), f, v) === null, `EL9: null for ${f} ${v}`);
+  assert(namedElement(null, uk(1), 'breed', 'dutch') === null, 'EL9: no list is safe');
+});
+
 test('EL7: enumeratedSource locates matching { concept, field } entry', () => {
   const { enumeratedSource } = loadMod();
   const list = [{ concept: uk(1), field: 'glossaryTerms', source: { tapestryKey: uk(2), name: 'physics glossary entry' } }];

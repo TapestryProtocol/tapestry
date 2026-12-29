@@ -179,6 +179,13 @@ function enumeratedSource(enumerated, conceptKey, fieldName) {
   return hit && hit.source ? hit.source : null;
 }
 
+/** The element a readable value names, { value, tapestryKey, name }, in a field whose property names a format, or null. */
+function namedElement(enumerated, conceptKey, fieldName, value) {
+  if (!Array.isArray(enumerated) || !conceptKey || !fieldName) return null;
+  const hit = enumerated.find((e) => e && e.concept === conceptKey && e.field === fieldName);
+  return (hit && Array.isArray(hit.named) && hit.named.find((n) => n && n.value === value && typeof n.tapestryKey === 'string')) || null;
+}
+
 function captionForValue({ isLink, target, linkState, source }) {
   if (!isLink) {
     return source ? { id: 'X142', concept: source.name || source.tapestryKey } : null;
@@ -206,6 +213,7 @@ module.exports = {
   keysInFields,
   accessibleName,
   enumeratedSource,
+  namedElement,
   captionForValue,
   linksOutcome,
 };
