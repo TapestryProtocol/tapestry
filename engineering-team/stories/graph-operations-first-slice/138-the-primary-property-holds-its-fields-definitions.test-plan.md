@@ -31,6 +31,17 @@ PD tests are in `test/operations/graph/parents-hold-definitions.test.js` (new). 
 - [x] The new change kind counts as an edit of the concept for the firmware lock (`KINDS` in `test/operations/lifecycle/firmware-edits.test.js`; FE17, FE18).
 - [x] The reduction checklist's verdict on an object property, and the time taken on 1,000 properties: checked while building, as the ADR asks. The results are in the ADR under "Found while building", with one row of the checklist that changes.
 
+## Added after the first review (Amendment 2)
+
+| Test | Holds |
+|---|---|
+| PD13 | another author's object property whose copy is behind stops no write (a change elsewhere, a new field elsewhere, a description under it, `align-properties`), stays as it is, and is reported with no promise |
+| PD14 | a write that would change more in it, or adds, takes out or changes the type of a field right under it, is refused and changes nothing |
+| PD15 | a rename leaves it as it is |
+| PD16 | another order, and a leftover list, are reported, brought in line and recorded; `set-schema` leaves every list in the schema's order |
+| PD17 | `align-properties` declares the four format refusals |
+| PD18 | `align-properties` takes the header's lock before it writes anything else |
+
 ## Existing tests this changes
 
 Found by running 367 existing suites, every operations suite among them, against the throwaway build. Three pin what this story changes. The owner agreed to all three on 2026-12-29 ("Approve all and build").

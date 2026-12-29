@@ -25,6 +25,13 @@
  *   PD10 [Decision 7] any property write brings the rest along and says so; one on a concept in line doesn't
  *   PD11 [AC9] align-properties refuses what the other property writes refuse, and changes nothing
  *   PD12 [Decision 6] its declaration, and the documents
+ *   PD13 [Amendment 2] another author's object property whose copy is behind stops no write, and stays as it is
+ *   PD14 [Amendment 2] a write that would change more than that copy is refused, as is one that adds, takes out or changes
+ *        the type of a field right under it
+ *   PD15 [Amendment 2] a rename leaves another author's object property as it is
+ *   PD16 [Amendment 2] another order, and fields left where none are under the property, are behind
+ *   PD17 [Amendment 2] align-properties declares the format refusals
+ *   PD18 [Decision 6] align-properties takes the header's lock first
  */
 
 const fs = require('fs');
@@ -319,6 +326,114 @@ test('PD11 [AC9]: align-properties refuses what the other property writes refuse
   const t = W.run(theirs, [ask('a', s.ferret.conceptHeader)], quick);
   t.refused('a', 409, 'not-own-concept');
   assert(text(t.state()) === was, 'PD11: and their concept is as it was');
+});
+
+const theirsIs = (key) => (st) => { W.nodeByKey(st, key).props.pubkey = 'e'.repeat(64); };
+const behindIn = (x) => x.problems.filter((p) => p.code === 'definitions-behind').map((p) => p.message);
+
+test("PD13 [AC9; Amendment 2]: another author's object property whose copy is behind stops no write, and stays as it is", async () => {
+  const s = await scene();
+  const c = s.ferret.conceptHeader;
+  const older = (label) => from(label, { edit: (st) => { outline(st, s.ferret); theirsIs(s.f.coat)(st); } });
+  const coatIn = (state) => jsonTag(state, s.f.coat).props.value;
+  const was = coatIn(W.stateOf(await older('theirs-was')));
+  for (const [what, call, outcome] of [
+    ['a change elsewhere', post('x', 'update-property', { property: s.f.breed, description: 'Which breed' }), 'updated'],
+    ['a new field elsewhere', post('x', 'add-property', { concept: c, name: 'age', type: 'integer' }), 'added'],
+    ['the description of a field under it', post('x', 'update-property', { property: s.f.colour, description: 'Its shade' }), 'updated'],
+    ['align-properties', post('x', 'align-properties', { concept: c }), 'aligned'],
+  ]) {
+    const r = W.run(await older('theirs-parent'), [call, get('d', 'describe-concept', { concept: c }), post('again', 'align-properties', { concept: c })], quick);
+    const x = r.data('x');
+    assert(x.outcome === outcome, `PD13: ${what} goes through; got ${show(x).slice(0, 300)}`);
+    const st = r.state();
+    assert(coatIn(st) === was, `PD13: ${what} leaves coat, another author's, as it was; got ${coatIn(st)}`);
+    const def = sectionOf(st, s.ferret).properties;
+    assert(show(listOf(st, s.ferret.primaryProperty)) === show(def) && show(listOf(st, s.f.under)) === show(def.coat.properties.under.properties), `PD13: ${what} leaves the others right; got ${show(listOf(st, s.ferret.primaryProperty))}`);
+    assert(!ofKind(x, 'definitions-aligned').some((e) => e.nodes.includes(s.f.coat)), `PD13: and doesn't name coat as brought in line; got ${show(x.change)}`);
+    const said = behindIn(r.data('d'));
+    assert(said.length === 1 && said[0].includes(s.f.coat) && /another author/.test(said[0]) && !/align-properties|next property write/.test(said[0]), `PD13: describe-concept says that coat stays behind, and promises nothing; got ${show(said)}`);
+    assert(r.data('again').outcome === 'unchanged' && r.data('again').change === null, `PD13: align-properties then has nothing to do; got ${show(r.data('again')).slice(0, 300)}`);
+  }
+});
+
+test("PD14 [AC9; Amendment 2]: a write that would change more than the copy in another author's object property is refused", async () => {
+  const s = await scene();
+  for (const older of [true, false]) {
+    const w = await from('theirs-refused', { edit: (st) => { if (older) outline(st, s.ferret); theirsIs(s.f.coat)(st); } });
+    const was = text(W.stateOf(w));
+    const r = W.run(w, [
+      post('own', 'update-property', { property: s.f.coat, description: 'Another coat' }),
+      post('add', 'add-property', { concept: s.ferret.conceptHeader, parent: s.f.coat, name: 'sheen', type: 'string' }),
+      post('remove', 'remove-property', { property: s.f.colour }),
+      post('type', 'update-property', { property: s.f.colour, type: 'integer', schema: { enum: null } }),
+      post('required', 'update-property', { property: s.f.colour, required: true }),
+    ], quick);
+    for (const id of ['own', 'add', 'remove', 'type', 'required']) r.refused(id, 409, 'not-own-node');
+    assert(text(r.state()) === was, 'PD14: and nothing changed');
+  }
+});
+
+test("PD15 [Decision 4; Amendment 2]: a rename leaves another author's object property as it is", async () => {
+  const s = await scene();
+  const w = await from('theirs-rename', { edit: (st) => { outline(st, s.ferret); theirsIs(s.f.coat)(st); } });
+  const was = jsonTag(W.stateOf(w), s.f.coat).props.value;
+  const r = W.run(w, [post('n', 'update-concept', { concept: s.ferret.conceptHeader, name: 'polecat', plural: 'polecats' })], quick);
+  const x = r.data('n');
+  assert(jsonTag(r.state(), s.f.coat).props.value === was, `PD15: coat is as it was; got ${jsonTag(r.state(), s.f.coat).props.value}`);
+  const c = ofKind(x, 'definitions-aligned');
+  assert(c.length === 1 && show(c[0].nodes) === show([s.ferret.primaryProperty, s.f.under]), `PD15: the others are brought in line, and named; got ${show(c)}`);
+});
+
+test("PD16 [Amendment 2]: a list in another order, and one with fields left on a property with none under it, are behind", async () => {
+  const s = await scene();
+  const c = s.ferret.conceptHeader;
+  const turned = (st) => editJson(st, s.f.coat, (j) => { j.property.properties = Object.fromEntries(Object.entries(j.property.properties).reverse()); });
+  const left = (st) => editJson(st, s.f.breed, (j) => { j.property.properties = { ghost: { type: 'string' } }; });
+  for (const [what, edit, key, fields] of [['another order', turned, s.f.coat, ['colour', 'under']], ['a leftover', left, s.f.breed, ['ghost']]]) {
+    const w = await from('odd-list', { edit });
+    const r = W.run(w, [get('d', 'describe-concept', { concept: c }), post('a', 'align-properties', { concept: c }), get('e', 'describe-concept', { concept: c }), post('b', 'align-properties', { concept: c })], quick);
+    const said = behindIn(r.data('d'));
+    assert(said.length === 1 && said[0].includes(key) && fields.every((f) => said[0].includes(f)), `PD16: ${what} is reported; got ${show(said)}`);
+    const x = r.data('a');
+    assert(x.outcome === 'aligned' && x.aligned.length === 1 && x.aligned[0].node === key && show(x.aligned[0].fields) === show(fields), `PD16: ${what} is brought in line, and named; got ${show(x.aligned)}`);
+    assert(show(r.data('e').problems) === '[]' && r.data('b').outcome === 'unchanged' && r.data('b').change === null, `PD16: ${what}: then nothing is wrong, and again changes nothing; got ${show([r.data('e').problems, r.data('b').change])}`);
+    holds(`PD16: ${what}`, r.state(), s.ferret, 3);
+  }
+  // A schema given with its fields in another order, beside a change: every list follows the schema's order.
+  const doc = W.copy(W.jsonOf(s.state, s.ferret.jsonSchema).jsonSchema);
+  const section = Object.values(doc.properties)[0];
+  section.properties.coat.properties = Object.fromEntries(Object.entries(section.properties.coat.properties).reverse());
+  section.properties.breed.description = 'Which breed';
+  const r = W.run(await from('given-order'), [post('g', 'set-schema', { concept: c, schema: doc }), get('d', 'describe-concept', { concept: c })], quick);
+  r.data('g');
+  holds('PD16: a schema given in another order', r.state(), s.ferret, 3);
+  assert(show(r.data('d').problems) === '[]', `PD16: and nothing is wrong after it; got ${show(r.data('d').problems)}`);
+  // The order alone: the schema stays as it is, and so do the lists.
+  section.properties.breed.description = 'The breed of this ferret';
+  const o = W.run(await from('order-alone'), [post('g', 'set-schema', { concept: c, schema: doc })], quick);
+  assert(o.data('g').outcome === 'unchanged' && o.data('g').change === null, `PD16: the order alone changes nothing; got ${show(o.data('g')).slice(0, 300)}`);
+  holds('PD16: the order alone', o.state(), s.ferret, 3);
+});
+
+test("PD17 [Amendment 2]: align-properties refuses a schema that names a format its source can't give, and declares it", async () => {
+  const s = await scene();
+  const w = await from('format', { edit: (st) => editJson(st, s.ferret.jsonSchema, (j) => { Object.values(j.jsonSchema.properties)[0].properties.breed['x-tapestry'] = { valuesFrom: 'breed.nosuch' }; }) });
+  const was = text(W.stateOf(w));
+  const r = W.run(w, [post('a', 'align-properties', { concept: s.ferret.conceptHeader })], quick);
+  r.refused('a', 409, 'format-in-use');
+  assert(text(r.state()) === was, 'PD17: and nothing changed');
+  const codes = require('../../../src/operations/catalog/graph/align-properties').refusals.map((x) => x.code);
+  for (const f of require('../../../src/operations/formats').REFUSALS) assert(codes.includes(f.code), `PD17: it declares ${f.code}; got ${show(codes)}`);
+});
+
+test("PD18 [Decision 6]: align-properties takes the lock on the concept's header before it writes anything else", async () => {
+  const s = await scene();
+  const r = W.run(await outlined('lock'), [post('a', 'align-properties', { concept: s.ferret.conceptHeader })], quick);
+  r.data('a');
+  const writes = r.state().log.filter((l) => l.call === 'tx.run');
+  const locks = writes.slice(0, 2);
+  assert(locks.length === 2 && locks.every((l) => show(l).includes(s.ferret.conceptHeader)), `PD18: its first two statements that write set and clear the header's lock; got ${show(writes.slice(0, 3))}`);
 });
 
 test('PD12 [Decisions 6 and 9]: the declaration, the catalog, the skill and BIBLE', () => {
