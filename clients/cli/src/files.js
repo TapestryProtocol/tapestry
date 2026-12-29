@@ -22,9 +22,10 @@
  *     test-suite-hermeticity #9).
  *   - An upload's write-side EPIPE/ECONNRESET waits for 'response' or 'close', so a refusal already parsed is kept. The
  *     instance drains up to 8 MiB and 2 seconds of a refused body before closing (ADR 0131) so refusals within that
- *     bound arrive cleanly; when a transfer is cut off past that bound or dropped mid-upload before the refusal is
- *     read, the error says that the connection closed while the file was being sent and that the instance probably
- *     refused it.
+ *     bound arrive cleanly; when a transfer is cut off past that bound or dropped mid-upload before the whole body is
+ *     sent, the error says that the connection closed while the file was being sent and that the instance probably
+ *     refused it. Time-outs and connection drops after the upload was sent (including mid-response drops) carry
+ *     `err.transport` metadata so write callers answer `outcome-unknown`.
  */
 
 const fs = require('fs');
@@ -38,7 +39,7 @@ const { commas } = require('./format');
 
 const MAX_JSON_RESPONSE_BYTES = 64 * 1024 * 1024;
 const MAX_ERROR_RESPONSE_BYTES = 16 * 1024 * 1024;
-const IMMEDIATE_FAIL_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH']);
+const IMMEDIATE_FAIL_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH', 'EADDRNOTAVAIL']);
 /** Errors from the instance closing the connection while the CLI is still writing a body. */
 const CLOSED_WHILE_SENDING_CODES = new Set(['EPIPE', 'ECONNRESET']);
 
@@ -129,12 +130,16 @@ async function readResponseText(res, origin, what, maxBytes, timer) {
     }
   } catch (e) {
     if (e instanceof Failed) throw e;
-    throw new Failed(`${what} on ${origin} ended before the answer finished: ${(e && e.message) || e}.`);
+    const err = new Failed(`${what} on ${origin} ended before the answer finished: ${(e && e.message) || e}.`);
+    err.transport = { kind: 'network-error', requestSent: true, ...(e && e.code ? { code: e.code } : {}) };
+    throw err;
   } finally {
     res.removeListener('aborted', onAborted);
   }
   if (aborted || !res.complete) {
-    throw new Failed(`${what} on ${origin} closed before the answer finished.`);
+    const err = new Failed(`${what} on ${origin} closed before the answer finished.`);
+    err.transport = { kind: 'network-error', requestSent: true };
+    throw err;
   }
   return Buffer.concat(chunks, total).toString('utf8');
 }
@@ -245,6 +250,8 @@ function sendFile(origin, method, route, { open, contentType, contentLength = nu
     let settled = false;
     let gotResponse = false;
     let timedOut = false;
+    let connected = false;
+    let bodyFinished = false;
     let reqErr = null;
     let source = null;
     let counter = null;
@@ -263,7 +270,9 @@ function sendFile(origin, method, route, { open, contentType, contentLength = nu
       timedOut = true;
       stopUpload();
       if (req && !req.destroyed) req.destroy();
-      rejectOnce(new Failed(`${what} on ${origin} timed out after ${timeout / 1000} seconds (TAPESTRY_TIMEOUT).`));
+      const err = new Failed(`${what} on ${origin} timed out after ${timeout / 1000} seconds (TAPESTRY_TIMEOUT).`);
+      err.transport = { kind: 'timeout', requestSent: connected || bytesSent() > 0 };
+      rejectOnce(err);
     });
 
     const resolveOnce = (val) => {
@@ -280,27 +289,54 @@ function sendFile(origin, method, route, { open, contentType, contentLength = nu
       reject(err);
     };
 
+    const isPreSendErr = (err) => Boolean(
+      err && (
+        IMMEDIATE_FAIL_CODES.has(err.code)
+        || (!connected && (err.syscall === 'connect' || err.syscall === 'getaddrinfo'))
+      ),
+    );
+
     const failFromReqErr = () => {
       if (settled || gotResponse || timedOut) return;
       const code = (reqErr && reqErr.code) || (reqErr && reqErr.message) || 'connection closed';
-      if (reqErr && IMMEDIATE_FAIL_CODES.has(reqErr.code)) {
-        rejectOnce(new Failed(`Couldn't reach ${origin}: ${code}.`));
-      } else if (reqErr && CLOSED_WHILE_SENDING_CODES.has(reqErr.code)) {
+      if (isPreSendErr(reqErr)) {
+        const err = new Failed(`Couldn't reach ${origin}: ${code}.`);
+        err.transport = { kind: 'connect-failed', requestSent: false, ...(reqErr.code ? { code: reqErr.code } : {}) };
+        rejectOnce(err);
+        return;
+      }
+      const allBytesSent = bodyFinished || req.writableFinished;
+      if (!allBytesSent && reqErr && CLOSED_WHILE_SENDING_CODES.has(reqErr.code)) {
         const next = checks ? `Run \`${checks}\` for the checks it makes, or send it again.` : 'Send it again.';
         rejectOnce(new Failed(`${what} on ${origin}: the instance closed the connection while the file was being sent (${code}, after ${commas(bytesSent())} bytes), so it probably refused the file; its answer, if it gave one, was lost. ${next}`));
-      } else {
-        rejectOnce(new Failed(`${what} on ${origin} failed before the instance answered: ${code}.`));
+        return;
       }
+      const err = new Failed(`${what} on ${origin} failed before the instance answered: ${code}.`);
+      if (connected || allBytesSent || bytesSent() > 0) {
+        err.transport = {
+          kind: 'network-error',
+          requestSent: true,
+          ...(reqErr && reqErr.code ? { code: reqErr.code } : {}),
+        };
+      }
+      rejectOnce(err);
     };
 
     req = transport.request(url, { method, headers });
-    req.on('socket', (sock) => { sock.on('connect', () => timer.bump()); });
+    req.on('socket', (sock) => {
+      if (!sock.connecting) connected = true;
+      sock.on('connect', () => {
+        connected = true;
+        timer.bump();
+      });
+    });
+    req.on('finish', () => { bodyFinished = true; });
 
     req.on('error', (err) => {
       reqErr = err;
       stopUpload();
       if (gotResponse || settled) return;
-      if (err && IMMEDIATE_FAIL_CODES.has(err.code)) failFromReqErr();
+      if (isPreSendErr(err)) failFromReqErr();
       // For write-side EPIPE/ECONNRESET, wait for 'response' or 'close' so an early JSON refusal in the receive buffer
       // is never lost.
     });

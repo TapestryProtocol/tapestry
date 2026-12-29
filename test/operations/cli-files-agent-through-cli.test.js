@@ -43,6 +43,9 @@
  *   CF20  the fault server refuses an upload as an instance does (ADR graph-operations-first-slice/0131): each mode
  *         that answers before it reads the body (403, 415, proxy 413, 302) reads the rest, within the instance's
  *         bounds, before it closes, so its answer is never lost to a reset (story test-suite-hermeticity #10)
+ *   CF21  upload answered 504 with an HTML page exits 3 with outcome-unknown
+ *   CF22  upload time-outs and post-send dropped connections (RST, clean close, mid-response drop, file and stdin) exit
+ *         3 with outcome-unknown; pre-send connect failure stays Couldn't reach with empty stdout
  */
 
 const fs = require('fs');
@@ -609,6 +612,24 @@ async function startFaultServer(trapUrl) {
         req.on('end', () => {
           const t = setTimeout(() => { if (!res.writableEnded) sendJson(200, { success: true, data: { late: true } }); }, 10000);
           t.unref();
+        });
+        return;
+      }
+      if (mode === 'close-after-read') {
+        req.resume();
+        req.on('end', () => { req.socket.destroy(); });
+        return;
+      }
+      if (mode === 'close-clean-after-read') {
+        req.resume();
+        req.on('end', () => { req.socket.end(); });
+        return;
+      }
+      if (mode === 'drop-response-body') {
+        req.resume();
+        req.on('end', () => {
+          res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': '100' });
+          res.write('{"success":', () => { res.socket.destroy(); });
         });
         return;
       }
@@ -1628,6 +1649,139 @@ test('CF21: an upload answered 504 with an HTML page exits 3 with outcome-unknow
     `stderr must start with fault ul outcome unknown and keep the HTML snippet; got ${show(lines[0])}`,
   );
   assert(after === before + 1, `upload must be sent once; got ${after - before}`);
+});
+
+// ── CF22: upload time-outs and dropped connections after sending ──────────────────────────────────────────────────
+
+test('CF22: upload time-outs and post-send dropped connections exit 3 with outcome-unknown, once; pre-send connect failure stays Couldn\'t reach', async () => {
+  await ready();
+  const d = tmp('cf22-');
+  const small = path.join(d, 'small.tar');
+  const medium = path.join(d, 'medium.tar');
+  fs.writeFileSync(small, Buffer.from('upload-payload'));
+  fs.writeFileSync(medium, Buffer.alloc(256 * 1024, 0x4b));
+  const fa = { home: newHome(), env: { TAPESTRY_INSTANCE: FAULT.url, TAPESTRY_KEY_FILE: OWNER_AGENT.keyFile } };
+
+  const countMode = (mode) => FAULT.requests().filter((x) => x.path === '/api/tapestry/fault/ul' && x.url.includes(`mode=${mode}`)).length;
+  const checkUnknown = (label, r, { stderrPrefix, stderrNeedle }) => {
+    assert(r.code === 3, `${label}: must exit 3; ${said(r)}`);
+    const j = json(r.stdout);
+    assert(
+      j && j.success === false && j.code === 'outcome-unknown' && typeof j.error === 'string'
+        && /may have been saved/i.test(j.error) && /graph history/i.test(j.error)
+        && !/Is it a Tapestry instance/i.test(j.error),
+      `${label}: must print outcome-unknown JSON on stdout; ${said(r)}`,
+    );
+    const lines = r.stderr.trim().split(NL);
+    assert(lines.length === 1, `${label}: expected one stderr line; got ${show(r.stderr)}`);
+    assert(
+      lines[0].startsWith(stderrPrefix) && stderrNeedle.test(lines[0])
+        && /may have been saved/i.test(lines[0]) && /graph history/i.test(lines[0])
+        && !/probably refused/i.test(lines[0]) && !/Is it a Tapestry instance/i.test(lines[0]),
+      `${label}: unexpected stderr line ${show(lines[0])}`,
+    );
+    // Cause detail must not repeat the origin URL or route a second time.
+    const rest = lines[0].slice(stderrPrefix.length);
+    assert(!rest.includes(FAULT.url) && !rest.includes('/api/tapestry/'),
+      `${label}: stderr detail must not repeat origin or route; got ${show(lines[0])}`);
+  };
+
+  // 1. Upload timeout (stall-response after whole file sent).
+  const beforeStall = countMode('stall-response');
+  const rStall = await cli(['--file-body', small, 'fault', 'ul', '--mode', 'stall-response'], {
+    agent: fa,
+    env: { TAPESTRY_TIMEOUT: '1' },
+    timeoutMs: 20000,
+  });
+  checkUnknown('upload timeout', rStall, {
+    stderrPrefix: `fault ul outcome unknown on ${FAULT.url}: `,
+    stderrNeedle: /timed out after 1 seconds/,
+  });
+  assert(countMode('stall-response') === beforeStall + 1, 'timed-out upload must be sent once');
+
+  // 2. Post-send RST (close-after-read): small file, 256 KiB file, and stdin chunked upload.
+  for (const [label, args, extra] of [
+    ['close-after-read (small file)', ['--file-body', small, 'fault', 'ul', '--mode', 'close-after-read'], {}],
+    ['close-after-read (256 KiB file)', ['--file-body', medium, 'fault', 'ul', '--mode', 'close-after-read'], {}],
+    ['close-after-read (stdin)', ['--file-body', '-', 'fault', 'ul', '--mode', 'close-after-read'], { stdin: { buf: Buffer.from('stdin-payload') } }],
+  ]) {
+    const before = countMode('close-after-read');
+    const r = await cli(args, { agent: fa, ...extra });
+    checkUnknown(label, r, {
+      stderrPrefix: `fault ul outcome unknown on ${FAULT.url}: `,
+      stderrNeedle: /the connection failed after the write was sent/,
+    });
+    assert(countMode('close-after-read') === before + 1, `${label}: upload must be sent once`);
+  }
+
+  // 3. Post-send clean close without HTTP answer (close-clean-after-read).
+  const beforeClean = countMode('close-clean-after-read');
+  const rClean = await cli(['--file-body', small, 'fault', 'ul', '--mode', 'close-clean-after-read'], { agent: fa });
+  checkUnknown('close-clean-after-read', rClean, {
+    stderrPrefix: `fault ul outcome unknown on ${FAULT.url}: `,
+    stderrNeedle: /the connection failed after the write was sent/,
+  });
+  assert(countMode('close-clean-after-read') === beforeClean + 1, 'clean-close upload must be sent once');
+
+  // 4. Dropped connection mid-JSON response (drop-response-body).
+  const beforeDropResp = countMode('drop-response-body');
+  const rDropResp = await cli(['--file-body', small, 'fault', 'ul', '--mode', 'drop-response-body'], { agent: fa });
+  checkUnknown('drop-response-body', rDropResp, {
+    stderrPrefix: `fault ul outcome unknown on ${FAULT.url}: `,
+    stderrNeedle: /the connection failed after the write was sent/,
+  });
+  assert(countMode('drop-response-body') === beforeDropResp + 1, 'mid-response-drop upload must be sent once');
+
+  // 5. Pre-send connect failure during sendFile (server shuts down right after answering /operations):
+  // must stay "Couldn't reach" with empty stdout, never outcome-unknown.
+  const ops = [{
+    group: 'fault', name: 'ul', kind: 'write', access: 'owner-only', method: 'POST',
+    route: '/api/tapestry/fault/ul', command: 'tapestry fault ul', summary: 'Faulty upload',
+    inputs: {},
+    body: { file: { contentTypes: ['application/x-tar'], maxBytes: 10 * 1024 * 1024 } },
+    result: { description: 'JSON', schema: { type: 'object' } },
+    refusals: [],
+  }];
+  const vanish = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://127.0.0.1');
+    const sendJson = (status, obj, extra = {}) => {
+      const body = JSON.stringify(obj);
+      res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Length': String(Buffer.byteLength(body)), Connection: 'close', ...extra });
+      res.end(body);
+    };
+    if (req.method === 'POST' && u.pathname === '/api/auth/verify-user') {
+      req.resume();
+      req.on('end', () => sendJson(200, { authorized: true, challenge: 'cc'.repeat(32) }, { 'Set-Cookie': 'connect.sid=v-pending; Path=/; HttpOnly' }));
+      return;
+    }
+    if (req.method === 'POST' && u.pathname === '/api/auth/login-user') {
+      req.resume();
+      req.on('end', () => sendJson(200, { success: true }, { 'Set-Cookie': 'connect.sid=v-ok; Path=/; HttpOnly' }));
+      return;
+    }
+    if (req.method === 'GET' && u.pathname === '/api/tapestry/operations') {
+      const body = JSON.stringify({ success: true, data: { caller: { role: 'owner', pubkey: OWNER.pubkey }, operations: ops, problems: [] } });
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': String(Buffer.byteLength(body)), Connection: 'close' });
+      res.end(body, () => { vanish.close(); });
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  await new Promise((r) => vanish.listen(0, '127.0.0.1', r));
+  const vanishUrl = `http://127.0.0.1:${vanish.address().port}`;
+  try {
+    const rConn = await cli(['--file-body', small, 'fault', 'ul'], {
+      home: newHome(),
+      env: { TAPESTRY_INSTANCE: vanishUrl, TAPESTRY_KEY_FILE: OWNER_AGENT.keyFile },
+    });
+    assert(
+      rConn.code === 3 && rConn.stdout === '' && rConn.stderr.includes(`Couldn't reach ${vanishUrl}`) && !/outcome unknown/i.test(rConn.stderr),
+      `pre-send connect failure during upload must keep Couldn't reach with empty stdout; ${said(rConn)}`,
+    );
+  } finally {
+    try { vanish.close(); } catch { /* already closed */ }
+  }
 });
 
 async function runAll() {
