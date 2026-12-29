@@ -44,7 +44,7 @@ const NL = String.fromCharCode(10);
 const HOME_FILES = ['pages/BrainstormSearch.jsx'];
 // Light pages no story's inventory walked (review 4-R1, Blocking 2): /information-for-agents renders DevPage, so it has
 // been light since story 3, but its own file was never read by a test.
-const ADOPTED_FILES = ['pages/InformationForAgents.jsx', 'pages/SignIn.jsx'];
+const ADOPTED_FILES = ['pages/InformationForAgents.jsx', 'pages/SignIn.jsx', 'pages/brain-home/HomeRoute.jsx', 'pages/brain-home/ConnectPage.jsx', 'pages/brain-home/AdvancedPage.jsx'];
 // Dimmed boxes that hold links read --bsp-opacity-soft whatever their value: a link must reach 4.5:1, and the dim token
 // (0.72) over a box's ink would take it under (ADR 0002 Amendment 1 "soft covers links"; story 3's DevPage intro is the
 // precedent). Key: selector; value: the links it holds.

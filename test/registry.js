@@ -902,6 +902,9 @@ const suites = [
   { file: 'tapestry-explorer-three-states.test.js' },
   // tapestry-explorer-finish #4 (ADR tapestry-explorer-finish/0003): Appearance, narrow window (<1024px / 760px floor), keyboard, and a11y.
   { file: 'tapestry-explorer-appearance-a11y.test.js' },
+  // tapestry-explorer-finish #6 (ADR tapestry-explorer-finish/0004): the Explorer and the sign-in page in Linen, skin 2.
+  // Stack-free: linen.css parsed, skin.js run with a stand-in for <html>.
+  { file: 'tapestry-explorer-linen.test.js' },
   // tapestry-explorer-read #9 (ADR tapestry-explorer-read/0009): the top bar takes the design shell's look, and its
   // wordmark is the shell's home link. Stack-free: the frame and the shell rendered, the stylesheets parsed.
   { file: 'tapestry-explorer-top-bar.test.js' },
@@ -979,6 +982,8 @@ const suites = [
   { file: 'tapestry-explorer-unreached.test.js' },
   // Relationship, fork, reconcile, primary-property migration locks, and 410 route closures (ADR firmware-safety-switch/0006). Stack-free.
   { file: 'api-routes-firmware-locks-relationships-and-retirements.test.js' },
+  // Brain front page, shared top bar, menu trimming, Advanced switch/page, and Connect page. Stack-free.
+  { file: 'brain-home.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

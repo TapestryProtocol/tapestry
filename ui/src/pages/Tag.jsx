@@ -11,6 +11,7 @@ import PinnedListPanel from '../components/PinnedListPanel';
 import PovStatusNotice from '../components/PovStatusNotice';
 import { useAuth } from '../context/AuthContext';
 import { useConfig } from '../context/ConfigContext';
+import { useSearchHref } from '../context/BrainModeContext';
 import { publishProfileTagAssertion } from '../utils/publishProfileTag';
 import { pinTag, defaultCurationMethod, publishNip51ExportForPin, publishNoteBookmarkSetForPin, syncPinnedExportsForTag } from '../utils/publishTagPin';
 import useTagDetail from '../hooks/useTagDetail';
@@ -41,6 +42,7 @@ function rowMatchesFilter(row, text) {
 export default function Tag() {
   const { tagId, slug } = useParams();
   const navigate = useNavigate();
+  const searchHref = useSearchHref();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, login } = useAuth();
   // W11 / tag-federation ADR 0003 — the runtime instance TA for the local z.
@@ -225,7 +227,7 @@ export default function Tag() {
           <div className="bs-tag-notfound">
             <h1>Tag not found</h1>
             <p>We couldn't find a tag with that id.</p>
-            <p><Link to="/" className="bs-tag-link">Back to search</Link></p>
+            <p><Link to={searchHref} className="bs-tag-link">Back to search</Link></p>
           </div>
         ) : (
           <>

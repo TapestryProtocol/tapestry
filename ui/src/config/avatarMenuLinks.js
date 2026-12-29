@@ -74,9 +74,15 @@ export const READING_VIEWS_PATH = '/reading';
 
 /**
  * The Explorer: the whole graph in Neo4j, read in the terms of the concept graph, for the instance's owner and admins
- * (ADR tapestry-explorer-read/0001 Decisions 4 and 6).
+ * (ADR tapestry-explorer-read/0001 Decisions 4 and 6). Points to /explorer so the setup check runs first.
  */
-export const EXPLORER_PATH = '/explorer/concepts';
+export const EXPLORER_PATH = '/explorer';
+
+export const HOME_PATH = '/';
+export const SEARCH_PATH = '/search';
+export const CONNECT_PATH = '/connect';
+export const ADVANCED_PATH = '/advanced';
+export const SETTINGS_PATH = '/settings';
 
 /** Is this the Tapestry header's menu? Its profile pages live under /tapestry/; the Main menus' don't. */
 function isTapestryMenu(profileBase) {
@@ -207,11 +213,87 @@ export const destinationLinks = [
  * The destination links a reader with this classification sees: every entry with no audience, and the entries marked
  * `audience: 'owner-or-admin'` for the owner and admins alone (ADR tapestry-explorer-read/0001 Decision 6). An entry
  * marked with any other audience shows to nobody, so an audience this function does not know hides its entry.
+ * On a firmware v2 brain viewed by owner/admin, `options.onBrain` hides destinations when Advanced is off and rewrites
+ * Brainstorm Landing Page to /search when Advanced is on.
  * @param {?string} classification  'owner', 'admin', 'customer', 'guest' or 'unauthenticated', or none
+ * @param {{ onBrain?: boolean, showAdvanced?: boolean }} [options]
  */
-export function destinationLinksFor(classification) {
+export function destinationLinksFor(classification, options = {}) {
+  const onBrain = Boolean(options && options.onBrain);
+  const showAdvanced = Boolean(options && options.showAdvanced);
+  if (onBrain && !showAdvanced) return [];
   const ownerOrAdmin = classification === 'owner' || classification === 'admin';
-  return destinationLinks.filter((link) => !link.audience || (link.audience === 'owner-or-admin' && ownerOrAdmin));
+  const filtered = destinationLinks.filter((link) => !link.audience || (link.audience === 'owner-or-admin' && ownerOrAdmin));
+  if (!onBrain) return filtered;
+  return filtered.map((link) => (link.key === 'brainstorm-landing' ? { ...link, to: SEARCH_PATH } : link));
+}
+
+/**
+ * Shared layout plan for all account menus so trimming stays defined in one place.
+ * @param {{ onBrain?: boolean, showAdvanced?: boolean }} [options]
+ */
+export function accountMenuPlan({ onBrain = false, showAdvanced = false } = {}) {
+  if (onBrain && !showAdvanced) {
+    return {
+      mode: 'brain-simple',
+      trimmed: true,
+      brainLinks: [
+        { key: 'brain-home', icon: '', label: 'Home', to: HOME_PATH },
+        { key: 'brain-settings', icon: '', label: 'Settings', to: SETTINGS_PATH },
+      ],
+      showAlerts: false,
+      showPov: false,
+      showExtra: false,
+      showPersonal: false,
+      showDestinations: false,
+      showAccount: false,
+      showPins: false,
+      showFooterSettings: false,
+      showTapestrySettings: false,
+      showAbout: false,
+      showAppearance: true,
+      showIcons: false,
+    };
+  }
+  if (onBrain && showAdvanced) {
+    return {
+      mode: 'brain-advanced',
+      trimmed: false,
+      brainLinks: [
+        { key: 'brain-home', icon: '', label: 'Home', to: HOME_PATH },
+        { key: 'brain-advanced', icon: '', label: 'Advanced', to: ADVANCED_PATH },
+      ],
+      showAlerts: true,
+      showPov: true,
+      showExtra: true,
+      showPersonal: true,
+      showDestinations: true,
+      showAccount: true,
+      showPins: true,
+      showFooterSettings: true,
+      showTapestrySettings: true,
+      showAbout: true,
+      showAppearance: true,
+      showIcons: null,
+    };
+  }
+  return {
+    mode: 'default',
+    trimmed: false,
+    brainLinks: [],
+    showAlerts: true,
+    showPov: true,
+    showExtra: true,
+    showPersonal: true,
+    showDestinations: true,
+    showAccount: true,
+    showPins: true,
+    showFooterSettings: true,
+    showTapestrySettings: true,
+    showAbout: true,
+    showAppearance: true,
+    showIcons: null,
+  };
 }
 
 /**

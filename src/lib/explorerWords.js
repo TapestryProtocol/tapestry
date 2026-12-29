@@ -1194,7 +1194,7 @@ const SETUP = {
   after: { foundation: 'Install the firmware first.', packs: 'Install the foundation first.' },
   phases: { download: 'Downloading…', check: 'Checking it against your brain…', write: 'Writing it to your brain…', cache: 'Preparing each node…' },
   progress: 'Installing {name}',
-  open: 'Open the Explorer',
+  open: 'Go to Home',
   failed: '{name} could not be installed. {why}',
   installedError: '{name} is installed, but the step ended with an error. {why} Some of it may not be ready to show yet.',
   unreadAfter: 'This page could not read the setup after it sent the install, so it does not know whether {name} was installed.',

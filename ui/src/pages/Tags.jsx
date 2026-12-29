@@ -5,6 +5,7 @@ import TopBar from '../components/TopBar';
 import SearchInput from '../components/SearchInput';
 import SortToggle from '../components/SortToggle';
 import PovStatusNotice from '../components/PovStatusNotice';
+import { useSearchHref } from '../context/BrainModeContext';
 import useTagIndex from '../hooks/useTagIndex';
 
 function shortNpub(pk) {
@@ -30,6 +31,7 @@ const SORT_LABELS = [
 ];
 
 export default function Tags() {
+  const searchHref = useSearchHref();
   const {
     rows, total, povSuffix, povResolution,
     sort, setSort,
@@ -108,7 +110,7 @@ export default function Tags() {
             <p className="bs-tagindex-empty-cta">
               <Link to="/personalization" className="bs-tagindex-link">Switch POV</Link>
               {' · '}
-              <Link to="/" className="bs-tagindex-link">Start tagging</Link>
+              <Link to={searchHref} className="bs-tagindex-link">Start tagging</Link>
             </p>
           </div>
         )}

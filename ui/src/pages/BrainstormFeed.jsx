@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Virtuoso } from 'react-virtuoso';
 import { useAuth } from '../context/AuthContext';
+import { useSearchHref } from '../context/BrainModeContext';
 import BrainstormUserMenu from '../components/BrainstormUserMenu';
 import NoteCard from '../components/NoteCard';
 import SortToggle from '../components/SortToggle';
@@ -44,6 +45,7 @@ const MODE_OPTIONS = [
 
 export default function BrainstormFeed() {
   const { user, login, logout } = useAuth();
+  const searchHref = useSearchHref();
   const { data, loading, error, loadingMore, exhausted, loadMore } = useFeed();
   // Client-only toggle state — switching re-filters the already-delivered items;
   // no refetch, no navigation. Not persisted (story: out of scope).
@@ -53,7 +55,7 @@ export default function BrainstormFeed() {
     <div className="bsp-page">
       {/* Top bar */}
       <div className="bsp-top-bar">
-        <a href="/" className="bsp-logo">
+        <a href={searchHref} className="bsp-logo">
           <img src="/brainstorm.svg" alt="" className="bsp-logo-img" />
         </a>
         <div className="bsp-auth">

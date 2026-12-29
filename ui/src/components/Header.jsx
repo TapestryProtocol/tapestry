@@ -2,7 +2,10 @@ import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useConfig } from '../context/ConfigContext';
-import { personalLinks, destinationLinksFor, accountLinks } from '../config/avatarMenuLinks';
+import { useBrainMode } from '../context/BrainModeContext';
+import { useAdvancedTools } from '../context/AdvancedToolsContext';
+import { personalLinks, destinationLinksFor, accountLinks, accountMenuPlan } from '../config/avatarMenuLinks';
+import AppearanceControl from './AppearanceControl';
 import SetupAlert from './SetupAlert';
 import TopBarAlert from './TopBarAlert';
 
@@ -86,6 +89,10 @@ export default function Header({ onToggleSidebar }) {
   const displayName = user?.profile?.display_name || user?.profile?.name || shortPubkey(user?.pubkey);
   const avatar = user?.profile?.picture;
   const badge = user ? classificationBadge(user.classification) : null;
+  const { onBrain } = useBrainMode();
+  const { showAdvanced } = useAdvancedTools();
+  const plan = accountMenuPlan({ onBrain, showAdvanced });
+  const destLinks = destinationLinksFor(user?.classification, { onBrain, showAdvanced });
 
   // The Tapestry menu keeps "My Profile" on the control-panel user pages
   // (navigation-scaffolding #2). The classification decides whether "My
@@ -126,8 +133,8 @@ export default function Header({ onToggleSidebar }) {
         {/* The top bar's alerts, beside the user menu. Each renders only for a signed-in viewer, and at most
             one shows: the Setup Alert while a setup step is left, else the Assistant Alert
             (setup-status-and-alert #2; ADR assistant-management/0002, Amendment 1). */}
-        <SetupAlert />
-        <TopBarAlert />
+        {plan.showAlerts && <SetupAlert />}
+        {plan.showAlerts && <TopBarAlert />}
         {loading ? (
           <span className="header-loading">…</span>
         ) : user ? (
@@ -153,34 +160,68 @@ export default function Header({ onToggleSidebar }) {
 
             {menuOpen && (
               <div className="user-dropdown">
-                <div className="dropdown-header">
-                  <span className="dropdown-pubkey" title={user.pubkey}>
-                    {shortPubkey(user.pubkey)}
-                  </span>
-                </div>
-                <hr className="dropdown-divider" />
-                {myLinks.map(link => (
+                {!plan.trimmed && (
+                  <>
+                    <div className="dropdown-header">
+                      <span className="dropdown-pubkey" title={user.pubkey}>
+                        {shortPubkey(user.pubkey)}
+                      </span>
+                    </div>
+                    <hr className="dropdown-divider" />
+                  </>
+                )}
+                {plan.brainLinks.length > 0 && (
+                  <>
+                    {plan.brainLinks.map(link => (
+                      <a
+                        key={link.key}
+                        href={link.to}
+                        className="dropdown-item"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        {link.label}
+                      </a>
+                    ))}
+                    {!plan.trimmed && <hr className="dropdown-divider" />}
+                  </>
+                )}
+                {plan.showPersonal && myLinks.map(link => (
                   <MenuItem key={link.key} link={link} onGo={go} />
                 ))}
-                {(user.classification === 'owner' || user.classification === 'admin') && (
+                {plan.showTapestrySettings && (user.classification === 'owner' || user.classification === 'admin') && (
                   <button className="dropdown-item" onClick={() => { setMenuOpen(false); navigate('/tapestry/settings'); }}>
                     ⚙️ Settings
                   </button>
                 )}
-                <hr className="dropdown-divider" />
-                {destinationLinksFor(user.classification).map(link => (
-                  <MenuItem key={link.key} link={link} onGo={go} />
-                ))}
-                <hr className="dropdown-divider" />
-                {accountLinks.map(link => (
-                  <MenuItem key={link.key} link={link} onGo={go} />
-                ))}
-                <hr className="dropdown-divider" />
-                <button className="dropdown-item" onClick={() => { setMenuOpen(false); navigate('/tapestry/about'); }}>
-                  ℹ️ About
-                </button>
+                {plan.showDestinations && (
+                  <>
+                    <hr className="dropdown-divider" />
+                    {destLinks.map(link => (
+                      <MenuItem key={link.key} link={link} onGo={go} />
+                    ))}
+                  </>
+                )}
+                {plan.showAccount && (
+                  <>
+                    <hr className="dropdown-divider" />
+                    {accountLinks.map(link => (
+                      <MenuItem key={link.key} link={link} onGo={go} />
+                    ))}
+                  </>
+                )}
+                {plan.trimmed && (
+                  <div className="dropdown-item">
+                    <AppearanceControl variant="menu" showIcons={false} />
+                  </div>
+                )}
+                {!plan.trimmed && <hr className="dropdown-divider" />}
+                {plan.showAbout && (
+                  <button className="dropdown-item" onClick={() => { setMenuOpen(false); navigate('/tapestry/about'); }}>
+                    ℹ️ About
+                  </button>
+                )}
                 <button className="dropdown-item" onClick={handleLogout}>
-                  Sign Out
+                  {plan.trimmed ? 'Sign out' : 'Sign Out'}
                 </button>
               </div>
             )}
