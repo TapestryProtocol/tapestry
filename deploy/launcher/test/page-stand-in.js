@@ -15,7 +15,9 @@ const VOID = new Set(['meta', 'link', 'input', 'wbr', 'br']);
 const REFLECTED = {
   id: 'id', className: 'class', href: 'href', type: 'type', role: 'role', htmlFor: 'for', target: 'target', rel: 'rel',
   autocomplete: 'autocomplete', ariaLabel: 'aria-label', ariaDisabled: 'aria-disabled', ariaInvalid: 'aria-invalid',
+  ariaChecked: 'aria-checked', ariaLabelledBy: 'aria-labelledby',
 };
+const toDataAttr = (key) => `data-${String(key).replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`;
 const FLAGS = { hidden: 'hidden', disabled: 'disabled', noValidate: 'novalidate' };
 
 class Node {
@@ -46,7 +48,13 @@ class Text extends Node {
 class Element extends Node {
   constructor(doc, tag) {
     super(doc);
-    Object.assign(this, { nodeType: 1, localName: tag.toLowerCase(), childNodes: [], map: new Map(), heard: {}, html: '', scrollTop: 0, checked: false, value: '', dataset: {} });
+    const map = new Map();
+    const dataset = new Proxy({}, {
+      get(_, prop) { return typeof prop === 'string' ? map.get(toDataAttr(prop)) : undefined; },
+      set(_, prop, val) { if (typeof prop !== 'string') return false; map.set(toDataAttr(prop), String(val)); return true; },
+      deleteProperty(_, prop) { if (typeof prop !== 'string') return false; map.delete(toDataAttr(prop)); return true; },
+    });
+    Object.assign(this, { nodeType: 1, localName: tag.toLowerCase(), childNodes: [], map, dataset, heard: {}, html: '', scrollTop: 0, checked: false, value: '' });
     this.style = { setProperty() {} };
   }
   get tagName() { return this.localName.toUpperCase(); }
@@ -117,13 +125,13 @@ for (const [prop, attr] of Object.entries(FLAGS)) {
 
 function parse(doc, html) {
   const root = new Element(doc, 'html'); let at = root;
-  for (const [, name, value] of html.match(/<html([^>]*)>/)[1].matchAll(/data-([\w-]+)="([^"]*)"/g)) root.dataset[name] = value;
+  for (const [, name, value = ''] of html.match(/<html([^>]*)>/)[1].matchAll(/([\w:-]+)(?:="([^"]*)")?/g)) root.setAttribute(name, value);
   const body = html.slice(html.indexOf('<body>') + 6, html.indexOf('</body>'));
   for (const [, close, tag, attrs, text] of body.matchAll(/<(\/?)([a-zA-Z][\w-]*)((?:\s+[\w:-]+(?:="[^"]*")?)*)\s*\/?>|([^<]+)/g)) {
     if (text !== undefined) { if (text.trim()) at.append(text); continue; }
     if (close) { at = at.parentNode; continue; }
     const el = new Element(doc, tag);
-    for (const [, name, value = ''] of attrs.matchAll(/([\w:-]+)(?:="([^"]*)")?/g)) { el.setAttribute(name, value); if (name.startsWith('data-')) el.dataset[name.slice(5)] = value; }
+    for (const [, name, value = ''] of attrs.matchAll(/([\w:-]+)(?:="([^"]*)")?/g)) el.setAttribute(name, value);
     at.append(el);
     if (!VOID.has(tag)) at = el;
   }
@@ -141,10 +149,11 @@ const settle = async () => { for (let i = 0; i < 8; i++) await new REAL.Promise(
  * every signature, and what it gives is signed with `key`, unless `raw` is set. `sent` holds each request as it went out, with
  * its signed event read back from the header.
  */
-function openPage({ launcher, now = Date.parse('2026-12-28T12:00:00Z'), storage = new Map() }) {
+function openPage({ launcher, now = Date.parse('2026-12-28T12:00:00Z'), storage = new Map(), localStorage: local = new Map(), beforePage }) {
   const doc = { active: null };
-  doc.root = parse(doc, read('index.html'));
-  const world = { now, calls: [], sent: [], signatures: 0, launcher, key: ME, raw: false, sign: async (e) => e, storage };
+  const html = read('index.html');
+  doc.root = parse(doc, html);
+  const world = { now, calls: [], sent: [], signatures: 0, launcher, key: ME, raw: false, sign: async (e) => e, storage, localStorage: local };
   const timers = new Map(); let ids = 0;
   let moved = 0; // how far the device's clock was set by hand, which a monotonic timer does not see
   const later = (fn, ms, every) => { timers.set(++ids, { fn, at: world.now + ms, every }); return ids; };
@@ -164,7 +173,7 @@ function openPage({ launcher, now = Date.parse('2026-12-28T12:00:00Z'), storage 
     const signed = await world.sign(e);
     return world.raw ? signed : { id: '1'.repeat(64), pubkey: key, sig: '2'.repeat(128), ...signed };
   } } };
-  vm.runInNewContext(read('page.js'), {
+  const sandbox = {
     window, document, AbortController, URL, TextEncoder, Uint8Array, console, Date: Clock, innerWidth: 1440,
     location: { origin: 'https://launcher.test', host: 'launcher.test', protocol: 'https:' },
     performance: { now: () => world.now - moved },
@@ -185,7 +194,25 @@ function openPage({ launcher, now = Date.parse('2026-12-28T12:00:00Z'), storage 
       if (!a) throw new TypeError('Failed to fetch');
       return { status: a.status, ok: a.status < 400, headers: { get: (h) => (h === 'date' ? new Date(a.date ?? world.now).toUTCString() : null) }, json: async () => { if (a.body === undefined) throw new SyntaxError('not JSON'); return structuredClone(await REAL.Promise.race([a.body, cut])); } };
     },
-  });
+  };
+  if (local === 'blocked') {
+    const deny = () => { throw new Error('SecurityError'); };
+    Object.defineProperty(window, 'localStorage', { get: deny, configurable: true });
+    Object.defineProperty(sandbox, 'localStorage', { get: deny, configurable: true });
+  } else {
+    const ls = local instanceof Map
+      ? { getItem: (k) => (local.has(k) ? local.get(k) : null), setItem: (k, v) => { local.set(k, String(v)); }, removeItem: (k) => { local.delete(k); } }
+      : local;
+    window.localStorage = ls;
+    sandbox.localStorage = ls;
+  }
+  const context = vm.createContext(sandbox);
+  const head = html.slice(html.indexOf('<head>'), html.indexOf('</head>'));
+  for (const [, code] of head.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)) {
+    if (code.trim()) vm.runInContext(code, context);
+  }
+  if (beforePage) beforePage({ document, window, world });
+  vm.runInContext(read('page.js'), context);
   const $ = (id) => document.getElementById(id);
   const page = {
     /** Leaves the page's extension open until the returned function is called. */

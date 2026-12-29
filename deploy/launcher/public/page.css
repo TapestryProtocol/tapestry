@@ -796,11 +796,26 @@ a.plain { display: inline-flex; align-items: center }
 }
 .stale { align-items: baseline; margin-top: 12px }
 #list-trouble .failbox { margin-top: 0 }
+.look { display: flex; align-items: center; gap: 12px }
+.look-label { flex: none }
+.look-choices { display: inline-flex; align-items: center }
+.look-choice { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; white-space: nowrap }
+@media (max-width:860px) {
+  .look-choice { min-height: 44px }
+}
 [data-skin="1"] .wait { font-weight: 400 }
 [data-skin="1"] .plain[aria-disabled=true] { text-decoration: none; color: var(--tp-on-bar-soft) }
 [data-skin="1"] .gone .plain[aria-disabled=true] { color: var(--tp-text-soft) }
 [data-skin="1"] .failbox .plain[aria-disabled=true] { color: inherit }
 [data-skin="1"] [data-ring]:focus { outline: 3px solid var(--tp-thread-1); outline-offset: 2px }
+[data-skin="1"] .look { font-size: 14px }
+[data-skin="1"] .look-label { font-weight: 600; color: var(--tp-text-soft) }
+[data-skin="1"] .look-choice { padding: 0 20px; font-weight: 600; line-height: 1.2; background: var(--tp-bar); color: var(--tp-on-bar); clip-path: polygon(var(--tp-slant) 0,100% 0,calc(100% - var(--tp-slant)) 100%,0 100%) }
+[data-skin="1"] .look-choice+.look-choice { margin-left: -6px }
+[data-skin="1"] .look-choice[aria-checked="false"]:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px }
+[data-skin="1"] .look-choice[aria-checked="true"] { background: var(--tp-block); color: var(--tp-on-block); font-weight: 700 }
+[data-skin="1"] .look-choice:focus-visible { outline-offset: -6px }
+[data-skin="1"] .look-choice[aria-checked="true"]:focus-visible { outline-color: var(--tp-thread-2-on-block) }
 
 /* Tapestry skin 2, Linen. Everything this look paints: colour, type, corners, lines and the space inside its parts, for the parts this page has.
    Put data-skin="2" on <html>. Light and dark follow data-appearance, or the computer's setting when it is not there.
@@ -1047,6 +1062,12 @@ a.plain { display: inline-flex; align-items: center }
 [data-skin="2"] .others .brain-name { font-size: 15.5px; letter-spacing: 0 }
 [data-skin="2"] .others .says,
 [data-skin="2"] .others .brain-now { font-size: 14px }
+[data-skin="2"] footer { font-size: 13.5px; color: var(--tp-text-soft) }
+[data-skin="2"] .look-label { font-weight: 500; color: var(--tp-text-soft) }
+[data-skin="2"] .look-choices { gap: 8px }
+[data-skin="2"] .look-choice { padding: 0 15px; font-weight: 400; line-height: 1.2; background: var(--tp-bar); color: var(--tp-text-soft); border: 1px solid var(--tp-edge); border-radius: var(--tp-round) }
+[data-skin="2"] .look-choice:hover { border-color: var(--tp-text); color: var(--tp-text) }
+[data-skin="2"] .look-choice[aria-checked="true"] { padding: 0 14px; background: var(--tp-block); color: var(--tp-text); border: 2px solid var(--tp-text); font-weight: 600 }
 @media (max-width:1300px) {
   [data-skin="2"] .side { gap: 0 48px }
 }

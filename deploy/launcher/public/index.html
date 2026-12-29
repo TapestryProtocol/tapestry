@@ -5,6 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Your brains</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-2.32%203.83%20110.63%20110.63%22%20width%3D%22110.63%22%20height%3D%22110.63%22%20role%3D%22img%22%20aria-label%3D%22Tapestry%22%3E%3Ctitle%3ETapestry%3C%2Ftitle%3E%3Cpath%20d%3D%22M98.38%2026.70L101.62%2017.30L7.62%2017.30L4.38%2026.70ZM24.49%2054.70L24.70%2052.50L25.13%2049.96L25.78%2047.15L26.29%2045.30L15.62%2045.30L12.38%2054.70ZM47.17%2045.30L45.79%2048.07L45.01%2050.13L44.29%2052.58L43.88%2054.70L84.38%2054.70L87.62%2045.30ZM49.07%2082.70L50.26%2080.10L50.64%2079.10L51.14%2077.61L51.71%2075.41L52.12%2073.30L13.62%2073.30L10.38%2082.70ZM71.42%2074.42L71.17%2076.35L70.83%2078.24L70.04%2081.60L69.75%2082.70L82.38%2082.70L85.62%2073.30L71.51%2073.30Z%22%20fill%3D%22%230a0e18%22%20fill-rule%3D%22evenodd%22%3E%3C%2Fpath%3E%3Cpath%20d%3D%22M41.23%2069.03L40.99%2065.73L40.33%2059.99L40.25%2057.99L40.29%2056.24L40.42%2054.90L40.70%2053.17L41.11%2051.28L41.61%2049.60L42.18%2047.94L42.69%2046.69L43.44%2045.11L44.25%2043.55L45.11%2042.03L48.47%2036.56L49.65%2034.55L50.74%2032.49L51.83%2030.10L37.81%2030.10L33.98%2036.36L33.11%2037.88L32.30%2039.43L31.55%2041.01L30.50%2043.53L29.90%2045.18L29.23%2047.41L28.58%2050.07L28.16%2052.36L27.95%2054.10L27.76%2056.83L27.76%2058.58L27.85%2060.32L28.09%2063.04L28.64%2067.68L28.75%2069.90L41.25%2069.90ZM24.16%2086.10L21.69%2090.94L20.19%2094.10L18.67%2097.69L17.42%20101.00L30.79%20101.00L31.57%2099.24L32.57%2097.13L36.52%2089.32L37.26%2087.73L37.95%2086.10Z%22%20fill%3D%22%235a1fd6%22%20fill-rule%3D%22evenodd%22%3E%3C%2Fpath%3E%3Cpath%20d%3D%22M72.19%2041.90L75.47%2036.56L76.65%2034.55L77.74%2032.49L78.83%2030.10L64.81%2030.10L61.57%2035.36L60.39%2037.37L59.30%2039.43L58.17%2041.90ZM52.38%2083.65L48.95%2090.41L47.43%2093.57L46.72%2095.17L45.67%2097.69L44.42%20101.00L57.79%20101.00L58.57%2099.24L59.57%2097.13L63.52%2089.32L64.71%2086.66L65.52%2084.67L66.28%2082.46L66.74%2080.78L67.38%2078.12L67.72%2076.40L67.97%2074.67L68.20%2071.95L68.25%2070.20L68.20%2068.45L68.04%2066.31L67.38%2060.51L67.28%2059.16L67.25%2058.10L54.75%2058.10L54.81%2059.74L54.98%2061.88L55.67%2068.03L55.75%2070.20L55.69%2072.13L55.55%2073.29L55.27%2075.02L54.83%2077.00L54.55%2078.04L54.21%2079.16L53.63%2080.81L53.12%2082.06Z%22%20fill%3D%22%237a48ec%22%20fill-rule%3D%22evenodd%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E">
+  <script>
+    (function () {
+      var skin = '2';
+      try {
+        if (window.localStorage.getItem('tapestry_look') === 'kilim') skin = '1';
+      } catch (e) {}
+      document.documentElement.setAttribute('data-skin', skin);
+    })();
+  </script>
   <link rel="stylesheet" href="/page.css">
 </head>
 <body>
@@ -88,6 +97,15 @@
       </div>
     </div>
   </main>
+  <footer class="foot">
+    <div class="look">
+      <span class="look-label" id="look-label">Look</span>
+      <div class="look-choices" id="look" role="radiogroup" aria-labelledby="look-label">
+        <button type="button" role="radio" id="look-linen" class="look-choice" data-look="linen" aria-checked="true" tabindex="0">Linen</button>
+        <button type="button" role="radio" id="look-kilim" class="look-choice" data-look="kilim" aria-checked="false" tabindex="-1">Kilim</button>
+      </div>
+    </div>
+  </footer>
   <script src="/page.js" defer></script>
 </body>
 </html>

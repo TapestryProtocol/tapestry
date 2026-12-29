@@ -1236,6 +1236,51 @@
     }
   });
 
+  const LOOK_KEY = 'tapestry_look';
+  const LOOK_SKINS = { linen: '2', kilim: '1' };
+  const LOOK_CHOICES = ['linen', 'kilim'];
+  const normalizeLook = (value) => (Object.hasOwn(LOOK_SKINS, value) ? value : 'linen');
+  function readLook() {
+    try { return normalizeLook(window.localStorage.getItem(LOOK_KEY)); } catch { return 'linen'; }
+  }
+  function writeLook(look) {
+    try { window.localStorage.setItem(LOOK_KEY, look); } catch { /* storage blocked: still apply for this page */ }
+  }
+  function syncLook(look) {
+    LOOK_CHOICES.forEach((choice) => {
+      const btn = $(`look-${choice}`);
+      if (!btn || typeof btn.setAttribute !== 'function') return;
+      const active = choice === look;
+      btn.setAttribute('aria-checked', active ? 'true' : 'false');
+      btn.tabIndex = active ? 0 : -1;
+    });
+  }
+  function chooseLook(value, { persist = true, redraw = true } = {}) {
+    const look = normalizeLook(value);
+    document.documentElement?.setAttribute?.('data-skin', LOOK_SKINS[look]);
+    if (persist) writeLook(look);
+    syncLook(look);
+    if (redraw) {
+      draw();
+      document.fonts?.ready?.then?.(draw);
+    }
+  }
+  LOOK_CHOICES.forEach((choice) => {
+    const btn = $(`look-${choice}`);
+    btn?.addEventListener?.('click', () => chooseLook(choice));
+  });
+  const lookGroup = $('look');
+  lookGroup?.addEventListener?.('keydown', (e) => {
+    const delta = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!delta) return;
+    e.preventDefault();
+    const current = LOOK_CHOICES.findIndex((choice) => $(`look-${choice}`)?.getAttribute?.('aria-checked') === 'true');
+    const next = LOOK_CHOICES[(Math.max(0, current) + delta + LOOK_CHOICES.length) % LOOK_CHOICES.length];
+    chooseLook(next);
+    $(`look-${next}`)?.focus?.();
+  });
+  chooseLook(readLook(), { persist: false, redraw: false });
+
   $('host').append(...breakable(HOST));
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(draw).observe($('main'));
