@@ -1,6 +1,6 @@
 # Story 138: the primary property holds its fields' full definitions
 
-**Status:** Draft
+**Status:** Approved
 **Created:** 2026-12-29
 **Type:** Feature
 **Asked for by:** the owner, in the session, 2026-12-29: "Let's write the story for fleshing out the primary property."
@@ -84,8 +84,7 @@ Handles are per instance; the Architect resolves them.
 
 ## Open questions
 
-1. **Should the new relationship shape be a follow-up story, as recommended, or be built in this one?** If in this one, the story grows to cover moving every existing graph.
-2. **Should object properties hold full definitions too (AC2)?** Recommended: yes, since it is the same relationship and so the same operation. The alternative is the primary property alone.
+None. The owner approved the story on 2026-12-29 ("Approve story 138") with both recommendations: the new relationship shape is a follow-up story, and object properties hold full definitions too.
 
 ## Linked artifacts
 - ADR: (filled in after Architecture phase)
