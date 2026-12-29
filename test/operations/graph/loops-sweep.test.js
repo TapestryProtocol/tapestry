@@ -1085,7 +1085,7 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept', 'graph list-sets', 'graph list-concept-relationships', 'graph list-validation-nodes', 'graph describe-relationship', 'graph find-relationship-record', 'graph list-nodes', 'graph check-nodes', 'graph list-node-status', 'graph check-validation', 'graph check-reduction-states'], paths: 2 },
   'src/operations/catalog/graph/_concepts.js': { ops: ['graph unlink-set', 'graph link-set'], paths: 2, why: 'owedWordLink walks up from a JSON schema node to the JSON schema concept\'s superset, in graph unlink-set of a superset and in graph link-set under word\'s superset; SW30 runs both over loops. The other path is text a concept graph keeps in its JSON, which no operation runs' },
   'src/operations/catalog/graph/_elements.js': { ops: ['graph create-element', 'graph add-to-concept', 'graph move-element', 'graph lookup-name'], paths: 2 },
-  'src/operations/catalog/graph/_enumerations.js': { ops: ['graph create-element', 'graph describe-concept'], paths: 3 },
+  'src/operations/catalog/graph/_enumerations.js': { ops: ['graph create-element', 'graph describe-concept', 'graph delete-concept'], paths: 4 },
   'src/operations/catalog/graph/_fields.js': { ops: ['graph describe-node', 'graph create-element'], paths: 3 },
   'src/operations/catalog/graph/_locks.js': { ops: ['graph list-elements'], paths: 2 },
   'src/operations/catalog/graph/_memberships.js': { ops: ['graph add-to-concept', 'graph remove-from-concept', 'graph move-element'], paths: 3 },
@@ -1093,7 +1093,7 @@ const READERS = Object.freeze({
   // down from the headers, written once; list-words walks it down, list-nodes with words=false tests it in an EXISTS.
   'src/operations/catalog/graph/_nodeRows.js': { ops: ['graph list-words', 'graph list-nodes', 'graph list-node-status', 'graph check-validation', 'graph check-reduction-states'], paths: 1 },
   'src/operations/catalog/graph/list-node-status.js': { ops: ['graph list-node-status'], paths: 1 },
-  'src/operations/catalog/graph/_removal.js': { ops: ['graph delete-set', 'graph delete-concept', 'graph remove-from-concept'], paths: 3 },
+  'src/operations/catalog/graph/_removal.js': { ops: ['graph delete-set', 'graph delete-concept', 'graph remove-from-concept'], paths: 2 },
   'src/operations/catalog/graph/_sets.js': { ops: ['graph link-set', 'graph unlink-set'], paths: 0 },
   'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept', 'graph check-elements', 'graph list-node-relationships', 'graph find-relationship-record', 'graph list-node-links', 'graph describe-non-word', 'graph lookup-nodes', 'graph lookup-name', 'graph list-nodes', 'graph check-nodes', 'graph check-validation', 'graph check-reduction-states'], paths: 4 },
   'src/operations/catalog/graph/_word.js': { ops: ['graph list-validation-nodes', 'graph check-node', 'graph list-node-concepts', 'graph list-node-fields', 'graph describe-relationship', 'graph list-node-links', 'graph check-validation', 'graph check-reduction-states'], paths: 1 },
@@ -1114,6 +1114,7 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/update-concept.js': { ops: ['graph update-concept'], paths: 1 },
   'src/operations/catalog/lifecycle/_migrations.js': { ops: ['lifecycle migrate'], paths: 5, why: 'lifecycle migrate word-over-concepts walks down from word\'s superset, up from it and down from the JSON schema concept\'s superset, each node taken once (DISTINCT); SW30 runs its plan and apply over loops in word\'s thread and above a JSON schema node' },
   'src/operations/catalog/lifecycle/_seed.js': { ops: [], paths: 1, why: 'lifecycle seed-firmware walks firmware\'s own class threads, five levels at most, and is outside what this epic may change; its own suites run it' },
+  'src/operations/formats.js': { ops: [], paths: 1, why: 'the check at the end of a graph write walks up from the changed nodes to the supersets that give a property its values, only when a property has a format; enumerate-format.test.js runs it' },
   'src/operations/protected.js': { ops: ['graph create-element', 'graph move-element', 'graph link-set'], paths: 4, why: 'the guard on the write path reads the owner\'s protected concepts\' class threads before and after an admin\'s write, so the sweep runs it in a run of its own, as an admin (SW28)' },
   'src/lib/installedFirmware.js': { ops: ['graph walk', 'rules list-rules'], paths: 2, why: 'every graph and rules operation loads the installed firmware\'s reader before it runs: F1 reads the relationship-type concept\'s thread, F3 the graph-rule concept\'s' },
 });

@@ -52,6 +52,7 @@ export const ERROR_CODE_LABELS = Object.freeze({
   'firmware-node': 'built-in item is locked',
   'firmware-record': 'built-in record is locked',
   'firmware-unlisted': 'built-in item list could not be checked',
+  'format-in-use': 'other items name this one by a field this change would break',
   'has-atoms': 'cannot change because sub-items exist',
   'has-properties': 'cannot change because fields exist',
   'invalid-body': 'request details are not valid',
@@ -94,7 +95,10 @@ export const ERROR_CODE_LABELS = Object.freeze({
   'unknown-property': 'that field was not found',
   'unreadable-json': 'saved note details could not be read',
   'unreadable-schema': 'category rules could not be read',
+  'value-in-use': 'other items still use the old value',
+  'value-missing': 'a value other items may point to would be left empty',
   'value-not-allowed': 'that value is not allowed here',
+  'value-taken': 'another item already has this value',
   'wrong-content-type': 'unexpected request format',
 });
 

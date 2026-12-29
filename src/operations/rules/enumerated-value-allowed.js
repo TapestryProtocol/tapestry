@@ -17,6 +17,9 @@
  * values are the source's elements as they are
  * when a write is checked, so the rule takes no lock and keeps nothing (Decision 8).
  *
+ * A property may name another format for its values (x-tapestry.valuesFrom in its own schema, ADR
+ * graph-operations-first-slice/0136): each is then the text an element that counts holds there, with nothing standing in.
+ *
  * It reads firmware's form of the link too (story graph-operations-first-slice #123, ADR
  * graph-operations-first-slice/0122 Decisions 1 to 3 and Amendment 1): an ENUMERATES from a source concept's superset
  * into the concept's JSON schema node, carrying sourcePath and destinationPath, as firmware install writes its own. A
@@ -31,10 +34,10 @@ const NAME = 'enumerated-value-allowed';
 
 module.exports = {
   name: NAME,
-  summary: "Each value of a field an ENUMERATES ends at is tapestry:<tapestryKey>, naming an element of the link's source concept that counts from the owner's point of view; at a field firmware's form of the link names by its destinationPath, a value an element of the source gives at the link's sourcePath, else its slug or name",
+  summary: "Each value of a field an ENUMERATES ends at is tapestry:<tapestryKey>, naming an element of the link's source concept that counts from the owner's point of view, or, where the property names a format (x-tapestry.valuesFrom), the text such an element holds there; at a field firmware's form of the link names by its destinationPath, a value an element of the source gives at the link's sourcePath, else its slug or name",
   refuses: true,
   refusals: [
-    { code: 'value-not-allowed', status: 400, when: "The element's JSON holds, at a field a link makes enumerated, a value that isn't tapestry:<tapestryKey> of an element of the link's source concept from the owner's point of view: not a reference, a key that names no node, or a node the source doesn't hold, or doesn't hold from that point of view. At a field firmware's form of the link names (an ENUMERATES from the source's superset into the concept's JSON schema node, its destinationPath the field), a value that isn't text equal to one an element of the source gives, at the link's sourcePath, else its slug, then its name, from the owner's point of view. The refusal names the field, each value and why, the source concept by name and key, and the way on: graph resolve, graph list-elements on the source, or graph create-element there; for firmware's form, the values allowed now, the first 50, and graph create-element or graph add-to-concept on the source" },
+    { code: 'value-not-allowed', status: 400, when: "The element's JSON holds, at a field a link makes enumerated, a value that isn't tapestry:<tapestryKey> of an element of the link's source concept from the owner's point of view: not a reference, a key that names no node, or a node the source doesn't hold, or doesn't hold from that point of view. Where the property names a format (x-tapestry.valuesFrom, such as rabbitBreed.slug), a value that isn't the text such an element holds there; the refusal then names the format and the values allowed now, the first 50. At a field firmware's form of the link names (an ENUMERATES from the source's superset into the concept's JSON schema node, its destinationPath the field), a value that isn't text equal to one an element of the source gives, at the link's sourcePath, else its slug, then its name, from the owner's point of view. The refusal names the field, each value and why, the source concept by name and key, and the way on: graph resolve, graph list-elements on the source, or graph create-element there; for firmware's form, the values allowed now, the first 50, and graph create-element or graph add-to-concept on the source" },
   ],
 
   async violations(items, read) {

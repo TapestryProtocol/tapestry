@@ -1,7 +1,6 @@
 'use strict';
 /**
- * graph batch: a list of create-element, add-relationship and remove-relationship steps in one transaction, all or
- * nothing (story graph-operations-first-slice #79, AC1 to AC14; ADR graph-operations-first-slice/0079 Decisions 1 to 12;
+ * graph batch: a list of steps, of _batch.js's kinds, in one transaction, all or nothing (story graph-operations-first-slice #79, AC1 to AC14; ADR graph-operations-first-slice/0079 Decisions 1 to 12;
  * remove-relationship steps: story tapestry-explorer-change #2, ADR tapestry-explorer-change/0002).
  *
  * A write through the write path (src/operations/write.js). Its apply runs pass 1 over every step before any statement
@@ -29,9 +28,9 @@ module.exports = {
   name: 'batch',
   kind: 'write',
   access: 'owner-and-admins',
-  summary: 'Run a list of create-element, add-relationship and remove-relationship steps in one transaction, all or nothing',
+  summary: 'Run a list of create-element, add-relationship, remove-relationship, update-node and update-concept steps in one transaction, all or nothing',
   description: [
-    "Runs `steps` in order, in one transaction. A step is an object with `op`, `inputs` and, if wanted, `as`: `op` is `create-element`, `add-relationship` or `remove-relationship`, `inputs` are that operation's inputs as its own call takes them, and `as` is a label for the node the step makes. Each step runs as its own call runs: its inputs pass its operation's input check, then its guards and its write run in the batch's transaction, so a step sees what the steps before it made. A `remove-relationship` step and an `add-relationship` step in one batch move one end of a relationship: both land, or neither does.",
+    "Runs `steps` in order, in one transaction. A step is an object with `op`, `inputs` and, if wanted, `as`: `op` is `create-element`, `add-relationship`, `remove-relationship`, `update-node` or `update-concept`, `inputs` are that operation's inputs as its own call takes them, and `as` is a label for the node the step makes. Each step runs as its own call runs: its inputs pass its operation's input check, then its guards and its write run in the batch's transaction, so a step sees what the steps before it made. A `remove-relationship` step and an `add-relationship` step in one batch move one end of a relationship: both land, or neither does. An `update-node` or `update-concept` step that changes a value other elements hold (`value-in-use` on its own), then an `update-node` step for each of them, change it everywhere at once.",
     "A label is a letter, then letters, digits, `_` or `-`, at most 64 characters, and only a `create-element` step takes one. In an input that takes a tapestryKey (`concept` and `set` of `create-element`, `from` and `to` of `add-relationship` and `remove-relationship`), a reference, an object whose one key is `ref` and whose value is a label, names the node the earlier step with that label made. A label on a `create-element` step that answers `already-exists` names the element that was there. Anywhere else, such as in `fields`, an object with a `ref` key is data. A label lasts for one call; `labels` in the answer gives the key each one names.",
     `When one step is refused, the whole batch is refused and nothing is written, the steps before it included. The refusal is the step's own, with its \`code\`, its words, \`rule\` and \`input\`, at the status its operation gives it, plus \`step\`: \`{ index, op, as }\`, with \`index\` counting from 0 and \`as\` null for a step with no label. \`input\` then names an input of the step's operation. Every step is checked before the first one runs: the list, each \`op\`, each label and reference, and each step's inputs. A step's failure fails the batch, the step named in the words, and nothing is written. Where a refusal repeats an \`op\`, a label, a key or a reference the caller sent, it gives the first ${B.CUT} characters and an ellipsis.`,
     "A step that changes a concept the owner protects needs the owner's ruling, as its own call does: a step cites one with `ruling` in its inputs, and the batch's own `ruling` stands for each step that cites none.",
@@ -62,7 +61,7 @@ module.exports = {
               index: { type: 'integer', minimum: 0, description: 'Its place in the list, from 0' },
               op: { type: 'string', enum: KINDS, description: 'Its kind' },
               as: { type: 'string', nullable: true, description: 'Its label, or null' },
-              data: { type: 'object', description: "What the step's own call answers as data, its change included: graph create-element's result, graph add-relationship's or graph remove-relationship's" },
+              data: { type: 'object', description: "What the step's own call answers as data, its change included: graph create-element's result, graph add-relationship's, graph remove-relationship's, graph update-node's or graph update-concept's" },
             },
           },
         },
@@ -85,6 +84,26 @@ module.exports = {
   // refusals come with them. Each step's own guards, with their real items, run in writeStep (Decision 1).
   guards: B.stepGuards(),
   repeatKey: ['steps'],
+
+  // After the commit, each step's own work after its commit, in step order (write.js says a batch must; ADR
+  // graph-operations-first-slice/0136 Amendment 1, item 2). One that throws is logged and its step's answer kept, as the
+  // write path does for a single write.
+  async afterCommit(data, inputs, context) {
+    const given = B.parseSteps(inputs.steps);
+    const steps = [];
+    for (const s of data.steps) {
+      const hook = B.KINDS[s.op].declaration.afterCommit;
+      let done = s.data;
+      if (typeof hook === 'function') {
+        try {
+          const loaded = B.KINDS[s.op].declaration;
+          done = await hook(s.data, B.resolve(given[s.index].inputs || {}, B.keyInputsOf(loaded), (label) => data.labels[label]), context);
+        } catch (e) { console.error(`[operations] graph batch: step ${s.index} (${s.op}): work after the commit failed: ${(e && e.message) || e}`); }
+      }
+      steps.push({ ...s, data: done });
+    }
+    return { ...data, steps };
+  },
 
   async apply(inputs, ctx) {
     const { findOperation } = require('../../index');

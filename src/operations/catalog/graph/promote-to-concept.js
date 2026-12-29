@@ -8,6 +8,7 @@
 
 const { refusal } = require('../../refusal');
 const { CHANGE_ENTRY } = require('../../changes');
+const { REFUSALS: FORMATS } = require('../../formats');
 const N = require('./_nodes');
 const F = require('./_fields');
 const S = require('./_sets');
@@ -181,6 +182,7 @@ module.exports = {
   refusals: [
     NOT_INSTALLED, UNKNOWN_NODE, N.PERSON_NODE, N.PLACEHOLDER_NODE, N.NOT_OWN_NODE, FIRMWARE_NODE, MADE_ELSEWHERE, NOT_AN_ELEMENT, HAS_LETTER, HAS_ATOMS,
     K.BAD_NAME, K.BAD_DESCRIPTION, KEY_IN_USE, K.NO_FREE_ADDRESS, UNREADABLE_JSON, INVALID_FIELDS, NAMED_BY_ADDRESS,
+    ...FORMATS,
   ],
   guards: [],
   repeatKey: ['node'],

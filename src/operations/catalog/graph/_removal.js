@@ -511,7 +511,6 @@ function holdsString(v, test) {
 /** The nodes with a field whose allowed values reach one of `keys`, and whose value is one of them. */
 async function fieldValues(read, keys) {
   const T = K.rel();
-  const { PROP, TERM } = S.aliases();
   const reaching = uniq((await F.conceptsOfNodes(read, keys)).map((r) => r.concept));
   if (!reaching.length) return [];
   const sources = (await K.headersByKey(read, reaching)).filter((h) => !X.RESERVED_KEYS.includes(h.oKey)).map((h) => h.key);
@@ -529,34 +528,26 @@ async function fieldValues(read, keys) {
   const concepts = uniq(links.map((r) => r.concept).filter(text)).sort(byKey);
   const refs = keys.map((k) => `tapestry:${k}`);
   const wanted = new Set(keys);
+  // What a field with a format holds to name one of them (ADR graph-operations-first-slice/0136 Amendment 1, item 1).
+  const views = await E.viewsOf(read, keys);
   const out = [];
   const seen = new Set();
   for (const concept of concepts) {
     const fields = (await E.enumeratedFieldsOf(read, concept)).filter((f) => supersets.has(f.superset));
     const [h] = await K.headersByKey(read, [concept]);
     if (!fields.length || !h || !h.oKey) continue;
-    const rows = await read(
-      `MATCH (h:TapestryNode {tapestryKey: $concept})-[:${T.INIT}]->(:Superset)-[:${PROP}*0..]->()-[:${TERM}]->(e:TapestryNode)
-       WITH DISTINCT e
-       OPTIONAL MATCH (e)-[:HAS_TAG]->(t:${TAG} {type: 'json'})
-       WITH e, head(collect(t.value)) AS json
-       WHERE NOT e.tapestryKey IN $keys AND (json STARTS WITH 'lmdb:' OR size([r IN $refs WHERE coalesce(json, '') CONTAINS r OR coalesce(e.tapestryOwnSections, '') CONTAINS r]) > 0)
-       RETURN ${R.nodeColumns('e')}, json, e.tapestryOwnSections AS own
-       LIMIT ${CAP + 1}`,
-      { concept, keys, refs },
-    );
-    if (rows.length > CAP) out.push({ beyond: true, tapestryKey: concept, name: h.name, address: h.uuid, author: h.author });
-    for (const r of rows.slice(0, CAP)) {
+    const texts = new Map(fields.filter((f) => f.format).map((f) => [f.format, new Set(views.map((v) => E.textAt(v.view, f.format)).filter(Boolean))]));
+    const { rows, more } = await E.holdersOf(read, h, fields, {
+      wanted: (f, v) => wanted.has(E.refOf(v)) || (!!f.format && texts.get(f.format).has(v)),
+      texts: uniq([...refs, ...[...texts.values()].flatMap((t) => [...t])]),
+      without: keys,
+      limit: CAP,
+    });
+    if (more) out.push({ beyond: true, tapestryKey: concept, name: h.name, address: h.uuid, author: h.author });
+    for (const r of rows) {
       if (!text(r.tapestryKey) || seen.has(r.tapestryKey)) continue;
-      const read1 = F.readJson(r.json);
-      const beside = F.ownSectionsOf(r.own);
-      const json = beside.sections ? F.overlaySections(read1.json, beside.sections) : read1.json;
-      const names = fields.some((f) => {
-        let v = has(json, h.oKey) ? json[h.oKey] : undefined;
-        for (const k of f.path) v = has(v, k) ? v[k] : undefined;
-        return (Array.isArray(v) ? v : [v]).some((x) => wanted.has(E.refOf(x)));
-      });
-      if (names) { seen.add(r.tapestryKey); out.push(r); }
+      seen.add(r.tapestryKey);
+      out.push(r);
     }
   }
   return out;

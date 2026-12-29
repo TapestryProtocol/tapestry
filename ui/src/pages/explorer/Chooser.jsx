@@ -13,7 +13,9 @@ import Skeleton from './Skeleton';
  * box (CH30), one row for each element of the concept, its name and its tapestryKey cut to 8 in mono, and the caption
  * CH31. Choosing closes it, and so does Esc; either way focus returns to the button. One floating thing is open at a time
  * (src/lib/explorerFloating.js). The value a choice gives is tapestry:<tapestryKey>, the form the operation's guard reads;
- * the reader never sees it.
+ * the reader never sees it. For a property whose values have a format (enumerates.format, such as breed.slug), the list
+ * is read with valuesFor, a choice gives the value the brain answers for the element, and one with none isn't offered
+ * (ADR graph-operations-first-slice/0136 Decision 9).
  */
 
 const LIST = '/api/tapestry/graph/list-elements';
@@ -152,12 +154,24 @@ export function ChooserCard({ state, rows, current = null, rowKey = (r) => r.tap
   );
 }
 
-function Choices({ conceptKey, conceptName, current, onChoose, onClose, onReadStatus }) {
-  const read = useReadAll(LIST, { concept: conceptKey, pov: 'everyone', limit: '200' }, 'elements', onReadStatus);
+/** Whether a chooser's field takes its values in a format, and the read that lists its elements, with each one's value then. */
+export const hasFormat = (entry) => !!(entry && entry.enumerates && entry.enumerates.format && entry.property);
+// With a format the list is the owner's own point of view's: only elements that count may give a value or its name, since
+// anyone may publish one that repeats another's text.
+export const choicesQuery = (entry) => ({ concept: entry.enumerates.concept, pov: hasFormat(entry) ? 'owner' : 'everyone', limit: '200', ...(hasFormat(entry) ? { valuesFor: entry.property } : {}) });
+/** What the field holds to name the element of a row. */
+const valueFor = (entry, r) => (hasFormat(entry) ? r.value : `tapestry:${r.tapestryKey}`);
+
+function Choices({ entry, conceptName, value, onChoose, onClose, onReadStatus }) {
+  const read = useReadAll(LIST, choicesQuery(entry), 'elements', onReadStatus);
+  const format = hasFormat(entry);
+  const rows = useMemo(() => (format ? (read.rows || []).filter((r) => typeof r.value === 'string') : read.rows), [format, read.rows]);
+  const held = format ? (rows || []).find((r) => r.value === value) : null;
+  const current = held ? held.tapestryKey : typeof value === 'string' && value.startsWith('tapestry:') ? value.slice('tapestry:'.length) : null;
   return (
     <ChooserCard
       state={read.state}
-      rows={read.rows}
+      rows={rows}
       current={current}
       caption={boldWords(fill(WORDS.CH31, { concept: conceptName }))}
       failedTitle={fill(WORDS.X43, { name: conceptName })}
@@ -171,14 +185,14 @@ function Choices({ conceptKey, conceptName, current, onChoose, onClose, onReadSt
  * The chooser of a field that holds a list of a concept's elements (ADR fibercode-v2/0008): the elements chosen, in the
  * order they are held, each with "Move up" but the first and "Remove", over the chooser's button, which adds one at the
  * end. The order is the author's and an element may be chosen twice, as a sentence may hold a word twice; what the JSON
- * Schema refuses of either comes back under the input. `value` is a list of tapestry:<tapestryKey>, `names` each one's
+ * Schema refuses of either comes back under the input. `value` is a list of tapestry:<tapestryKey>, or of values in the property's format, `names` each one's
  * name by its value. After a move or a removal focus goes to the button, since the control pressed may be gone.
  */
 export function ListChooser({ entry, conceptName, value, names, onChange, disabled, buttonProps, onReadStatus }) {
   const list = Array.isArray(value) ? value : [];
   const known = names && typeof names === 'object' ? names : {};
   const button = useRef(null);
-  const nameOfValue = (v) => known[v] || (v.startsWith('tapestry:') ? `${v.slice('tapestry:'.length, 'tapestry:'.length + 8)}…` : v);
+  const nameOfValue = (v) => (Object.hasOwn(known, v) && known[v]) || (v.startsWith('tapestry:') ? `${v.slice('tapestry:'.length, 'tapestry:'.length + 8)}…` : v);
   const { ref: outerRef, ...rest } = buttonProps || {};
   const setRef = (node) => {
     button.current = node;
@@ -217,13 +231,13 @@ export function ListChooser({ entry, conceptName, value, names, onChange, disabl
         buttonProps={{ ...rest, ref: setRef }}
         card={(close) => (
           <Choices
-            conceptKey={entry.enumerates.concept}
+            entry={entry}
             conceptName={conceptName}
-            current={null}
+            value={null}
             onClose={close}
             onReadStatus={onReadStatus}
             onChoose={(r) => {
-              const v = `tapestry:${r.tapestryKey}`;
+              const v = valueFor(entry, r);
               onChange([...list, v], { ...known, [v]: nameOf(r) });
               close();
             }}
@@ -235,7 +249,6 @@ export function ListChooser({ entry, conceptName, value, names, onChange, disabl
 }
 
 export default function Chooser({ entry, conceptName, value, valueName, onChange, disabled, buttonProps, onReadStatus }) {
-  const current = typeof value === 'string' && value.startsWith('tapestry:') ? value.slice('tapestry:'.length) : null;
   return (
     <ChooserFrame
       label={valueName || `Choose ${article(conceptName)} ${conceptName}`}
@@ -243,12 +256,12 @@ export default function Chooser({ entry, conceptName, value, valueName, onChange
       buttonProps={buttonProps}
       card={(close) => (
         <Choices
-          conceptKey={entry.enumerates.concept}
+          entry={entry}
           conceptName={conceptName}
-          current={current}
+          value={value}
           onClose={close}
           onReadStatus={onReadStatus}
-          onChoose={(r) => { onChange(`tapestry:${r.tapestryKey}`, nameOf(r)); close(); }}
+          onChoose={(r) => { onChange(valueFor(entry, r), nameOf(r)); close(); }}
         />
       )}
     />

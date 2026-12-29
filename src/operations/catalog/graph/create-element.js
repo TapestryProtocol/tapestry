@@ -22,6 +22,7 @@
 const dtag = require('../../../lib/dtag');
 const { refusal } = require('../../refusal');
 const { CHANGE_ENTRY } = require('../../changes');
+const { REFUSALS: FORMATS } = require('../../formats');
 const K = require('./_concepts');
 const F = require('./_fields');
 const S = require('./_sets');
@@ -108,7 +109,7 @@ module.exports = {
       },
     },
   },
-  refusals: [X.BAD_NAME, X.BAD_FIELDS, X.NOT_INSTALLED, F.UNKNOWN_CONCEPT, X.MADE_ELSEWHERE_REFUSAL, X.RETIRED_CONCEPT, X.RESERVED_KEY, X.NO_SUPERSET, X.UNKNOWN_SET, X.NOT_A_SET, X.NOT_IN_CLASS_THREAD, X.NO_FREE_ADDRESS],
+  refusals: [X.BAD_NAME, X.BAD_FIELDS, X.NOT_INSTALLED, F.UNKNOWN_CONCEPT, X.MADE_ELSEWHERE_REFUSAL, X.RETIRED_CONCEPT, X.RESERVED_KEY, X.NO_SUPERSET, X.UNKNOWN_SET, X.NOT_A_SET, X.NOT_IN_CLASS_THREAD, X.NO_FREE_ADDRESS, ...FORMATS],
   // The rules' refusals are listed through the guards, but their items are empty: the JSON they judge is built from the
   // graph, inside the write, so apply runs each on it after the lock (ADR 0020 Decision 12, Option A; ADR 0019
   // Decision 8 for enumerated-value-allowed).
@@ -221,6 +222,8 @@ module.exports = {
     // even when rule 4 found a misfit, as graph add-to-concept collects them; any other finding (no-schema) is thrown.
     // Without it, the refusals are today's, each that tolerate would let through ending with the way on to it.
     const items = [{ concept: concept.key, json }];
+    // The sources whose readable values it holds, locked first (ADR graph-operations-first-slice/0136 Decision 5).
+    await require('./_enumerations').lockSources(tx, read, items);
     let tolerated = [];
     if (inputs.tolerate === true) {
       tolerated = await Sch.tolerateFindings(read, [['element-fits-schema', items], ['enumerated-value-allowed', items]]);

@@ -57,6 +57,7 @@
  *        explorer.css holds the toast, input and chooser rules the guide sets
  *   NE15 a list of a concept's elements (ADR fibercode-v2/0008): required, it is under its label with CH500 to CH502;
  *        each choice goes at the end, twice if chosen twice; "Move up" and "Remove"; sent as a list in that order
+ *   NE16 [graph-operations-first-slice #136] a field whose property names a format saves the readable value; NE17 a list too
  *
  * EXPECTED at Test Design: every test fails. NE1 to NE13 at the stand-in's ToastContext.jsx, which does not exist yet
  * (or, past it, at the missing "New element" control); NE14 at the first missing wiring.
@@ -1302,6 +1303,85 @@ test('NE14: ExplorerPage passes the role and holds the toast; ConceptPage passes
 });
 
 // ── runner ──
+// ── a property that names the format of its values (story graph-operations-first-slice #136, AC5; ADR
+// graph-operations-first-slice/0136 Decision 9 and Amendment 1, item 3) ──
+
+test('NE16 [graph-operations-first-slice #136]: a field whose property names a format saves the readable value and offers no element without one; with no format it saves the tapestryKey, asking as before', async () => {
+  const G = makeGraph();
+  const breed = G.concepts.get('tk-breed');
+  breed.elements.push({ ...nodeOf('tk-nameless-0003', 'No Slug Yet'), sets: [breed.superset] });
+  const values = { 'tk-beagle-0001': 'beagle', 'tk-golden-0002': 'golden-retriever', 'tk-nameless-0003': null };
+  const answers = {
+    describe: (call) => {
+      const a = JSON.parse(JSON.stringify(defaultAnswer(G, call)));
+      a.body.data.properties.find((x) => x.name === 'breed').enumerates.format = 'breed.slug';
+      return a;
+    },
+    choices: (call) => {
+      const a = JSON.parse(JSON.stringify(defaultAnswer(G, call)));
+      if (call.query.get('valuesFor')) for (const e of a.body.data.elements) e.value = values[e.tapestryKey];
+      return a;
+    },
+  };
+  await withPage({ graph: G, answers }, async (p) => {
+    await openForm(p);
+    await typeIn(p, W().X127[0], 'Big Rover');
+    await press(p, fieldNamed(formOf(p.env.tree), 'breed'), 'breed\'s chooser button');
+    const asked = p.f.calls.filter((c) => c.kind === 'choices');
+    assert(asked.length && asked.every((c) => c.query.get('valuesFor') === 'tk-p-breed'), `NE16: the chooser asks for the values of the property breed (valuesFor); got ${show(asked.map((c) => c.url))}`);
+    const rows = buttonsIn(p.env.tree).filter((x) => /^(Beagle|Golden Retriever|No Slug Yet)/.test(flat(vtext(x))));
+    assert(rows.length === 2, `NE16: an element with no value isn't offered; got ${show(rows.map((x) => flat(vtext(x))))}`);
+    await press(p, rows.find((x) => flat(vtext(x)).startsWith('Beagle')), 'Beagle');
+    assert(flat(vtext(fieldNamed(formOf(p.env.tree), 'breed'))) === 'Beagle', 'NE16: the button reads the element\'s name');
+    await press(p, makeButton(p, 'Big Rover'), 'the filled button');
+    assert(posts(p).length === 1 && posts(p)[0].body.fields.breed === 'beagle', `NE16: the form saves the readable value; got ${show(posts(p).map((c) => c.body))}`);
+  });
+  await withPage({}, async (p) => {
+    await openForm(p);
+    await fillDog(p);
+    await press(p, makeButton(p, 'Big Rover'), 'the filled button');
+    assert(posts(p).length === 1 && posts(p)[0].body.fields.breed === 'tapestry:tk-beagle-0001', `NE16: with no format, the tapestryKey; got ${show(posts(p).map((c) => c.body))}`);
+    assert(reads(p, 'choices').every((c) => !c.query.has('valuesFor')), 'NE16: and the chooser asks as before');
+  });
+});
+
+test('NE17 [graph-operations-first-slice #136]: a list whose property names a format holds readable values, asked for from the owner\'s point of view', async () => {
+  const document = JSON.parse(JSON.stringify(DOG_SCHEMA));
+  document.properties.dog.properties.mixOf = { type: 'array', items: { type: 'string' } };
+  const values = { 'tk-beagle-0001': 'beagle', 'tk-golden-0002': 'golden-retriever' };
+  const answers = {
+    describe: (call) => {
+      const a = JSON.parse(JSON.stringify(defaultAnswer(makeGraph(), call)));
+      a.body.data.schema.document = document;
+      a.body.data.properties.push({ ...prop('mixOf', 'array', { enumerates: { superset: 'tk-breed-superset', concept: 'tk-breed', format: 'breed.slug' } }), holdsReference: 'list' });
+      return a;
+    },
+    choices: (call) => {
+      const a = JSON.parse(JSON.stringify(defaultAnswer(makeGraph(), call)));
+      if (call.query.get('valuesFor')) for (const e of a.body.data.elements) e.value = values[e.tapestryKey];
+      return a;
+    },
+  };
+  await withPage({ answers }, async (p) => {
+    await openForm(p);
+    await typeIn(p, W().X127[0], 'Mutt');
+    const field = () => fieldNamed(formOf(p.env.tree), 'mixOf');
+    for (const name of ['Golden Retriever', 'Beagle']) {
+      await press(p, field(), 'mixOf\'s chooser button');
+      await press(p, buttonsIn(p.env.tree).find((x) => flat(vtext(x)).startsWith(name) && !/^(Move|Remove)/.test(flat(vtext(x)))), `the row ${name}`);
+    }
+    const asked = p.f.calls.filter((c) => c.kind === 'choices');
+    assert(asked.length && asked.every((c) => c.query.get('valuesFor') === 'tk-p-mixOf' && c.query.get('pov') === 'owner'), `NE17: valuesFor, and the owner's point of view; got ${show(asked.map((c) => c.url))}`);
+    const chosen = visibleAll(formOf(p.env.tree), (x) => x.type === 'li').map((x) => flat(vtext(x)));
+    assert(chosen.length === 2 && /^Golden Retriever/.test(chosen[0]) && /^Beagle/.test(chosen[1]), `NE17: each by its name; got ${show(chosen)}`);
+    const sent = () => posts(p).map((c) => c.body.fields && c.body.fields.mixOf);
+    const breed = fieldNamed(formOf(p.env.tree), 'breed');
+    if (breed) { await press(p, breed, 'breed'); await press(p, buttonsIn(p.env.tree).filter((x) => flat(vtext(x)).startsWith('Beagle')).pop(), 'Beagle'); }
+    await press(p, makeButton(p, 'Mutt'), '"Make Mutt"');
+    assert(show(sent()) === show([['golden-retriever', 'beagle']]), `NE17: sends the readable values, in order; got ${show(posts(p).map((c) => c.body))}`);
+  });
+});
+
 async function run() {
   let pass = 0;
   let fail = 0;

@@ -9,6 +9,7 @@
 
 const { CHANGE_ENTRY } = require('../../changes');
 const { refusal } = require('../../refusal');
+const { REFUSALS: FORMATS } = require('../../formats');
 const N = require('./_nodes');
 const X = require('./_elements');
 
@@ -48,7 +49,7 @@ module.exports = {
       },
     },
   },
-  refusals: [N.UNKNOWN_NODE, IS_ATOM],
+  refusals: [N.UNKNOWN_NODE, IS_ATOM, ...FORMATS],
   guards: [{ rule: 'relationship-type-allowed', items: (inputs) => [{ type: inputs.type, from: inputs.from, to: inputs.to }] }],
   repeatKey: ['from', 'to', 'type'],
 

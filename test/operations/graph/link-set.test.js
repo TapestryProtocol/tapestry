@@ -677,8 +677,11 @@ test('LS30: the description says what a link claims, not that it makes one conce
 // its loop read before and after, the MERGE and the change entry. No guard reads before the lock, and no rule runs after
 // the MERGE (story #102). A new read or write in link-set's transaction changes this number: account for it here, and
 // in LS31's checks. Story graph-operations-first-slice #127 (ADR 0127 Decision 4, the properties-set refusal) adds one
-// read per end, K.isPropertiesSet on set and on parent, after the ends' reads: 25 became 27.
-const LINK_STATEMENTS = 27;
+// read per end, K.isPropertiesSet on set and on parent, after the ends' reads: 25 became 27. Story
+// #136 (ADR 0136 Decision 6) adds the write path's one read of the properties with a format: 27 became 28.
+const LINK_STATEMENTS = 28;
+/** The write path's read of the properties whose values have a format (src/operations/formats.js), the same for every graph write. */
+const isFormats = (l) => l.call === 'tx.read' && /valuesFrom/.test(l.query || '') && /:ENUMERATES\]/.test(l.query || '');
 
 test('LS31: the write walks up from parent and from set to read their concepts, and reads nothing below set', () => {
   const g = CT.linkSetGraph();
@@ -693,7 +696,8 @@ test('LS31: the write walks up from parent and from set to read their concepts, 
   const end = log.findIndex((l, i) => i > start && (l.call === 'commit' || l.call === 'rollback'));
   const inTx = log.slice(start + 1, end).filter((l) => l.call === 'tx.read' || l.call === 'tx.run');
   assert(start >= 0 && log[end].call === 'commit' && inTx.length, `(the transaction's statements are logged, and it commits; got ${show(log.map((l) => l.call))})`);
-  const below = inTx.filter((l) => /HAS_ELEMENT|HAS_TAG|IS_THE_JSON_SCHEMA_FOR/.test(l.query) || (l.rels || []).some((r) => /HAS_ELEMENT|HAS_TAG|IS_THE_JSON_SCHEMA_FOR/.test(r.rel)));
+  assert(inTx.filter(isFormats).length === 1, `one read of the properties with a format (ADR 0136 Decision 6); got ${show(inTx.filter(isFormats).map((l) => l.query))}`);
+  const below = inTx.filter((l) => !isFormats(l)).filter((l) => /HAS_ELEMENT|HAS_TAG|IS_THE_JSON_SCHEMA_FOR/.test(l.query) || (l.rels || []).some((r) => /HAS_ELEMENT|HAS_TAG|IS_THE_JSON_SCHEMA_FOR/.test(r.rel)));
   assert(below.length === 0, `no statement reads an element link, a tag or a schema; got ${show(below.map((l) => l.query))}`);
   const reads = inTx.filter((l) => l.call === 'tx.read');
   assert(reads.every((l) => l.params && Array.isArray(l.rels)), `(the fake logs each read's string parameters and its relationship patterns; got ${show(reads[0])})`);

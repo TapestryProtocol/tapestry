@@ -20,6 +20,8 @@
  *   FV63 the locks go by the warp: a warp node and the installed-firmware record's address are locked, a weft's node and one
  *        made here are not; and a warp another process wrote is loaded by the next call that asks for the current list
  *   FV64 an element made here becomes a concept in place, keeps its key and leaves the graph tight; a warp node doesn't
+ *   FV65 a rename of a value that things in a file's concept hold, in a field whose values have a format, is refused as
+ *        for a concept made here (graph-operations-first-slice #136)
  *   FV61 the Health Audit passes a file's concept, which has no primary property, and still fails one made here that lost its own
  *   FV62 of a file's concept it still fails a field with no node, a node the JSON Schema has no field for, another type, a
  *        JSON Schema that is missing or can't be used, and a second JSON Schema made here
@@ -1276,6 +1278,33 @@ test("FV30 what a tapestry's nodes link to and it doesn't hold is told, and is n
   const e = v2(seeded().state, [load('load', one.text), wire]);
   F.data(e, 'load');
   assert(F.data(e, 'wire').tight === true, show(F.data(e, 'wire').brokenEnds));
+});
+
+test("FV65 a value a file's concept's things hold in a format can't be renamed from under them, nor one a concept made here holds", () => {
+  const add = (id, concept) => at(id, 'POST', 'graph/add-property', { concept, name: 'coat', type: 'string' });
+  const element = (id, concept, name, fields) => at(id, 'POST', 'graph/create-element', { concept, name, ...(fields ? { fields } : {}) });
+  const a = v2(seeded().state, [load('dogs', dogs(FIELDS, ...SAYS)), at('kind', 'POST', 'graph/create-concept', { name: 'coat kind' }), at('cat', 'POST', 'graph/create-concept', { name: 'cat' }), add('dog-coat', 'dogs#500000')]);
+  const kind = F.data(a, 'kind').concept.nodes.conceptHeader;
+  const cat = F.data(a, 'cat').concept.nodes.conceptHeader;
+  const b = v2(a.state(), [add('cat-coat', cat), at('d', 'GET', `graph/describe-concept?concept=${encodeURIComponent(kind)}`)]);
+  const document = copy(F.data(b, 'd').schema.document);
+  const { key } = F.data(b, 'd').concept;
+  Object.assign(document.properties[key], { required: ['name', 'slug'], 'x-tapestry': { unique: ['name', 'slug'] } });
+  const format = `${key}.slug`;
+  const link = (id, answer) => at(id, 'POST', 'graph/enumerate', { property: answer.property.property, source: kind, format });
+  const c = v2(b.state(), [
+    at('schema', 'POST', 'graph/set-schema', { concept: kind, schema: document }), element('Wavy', kind, 'Wavy'), element('Curly', kind, 'Curly'),
+    link('dogs-take', F.data(a, 'dog-coat')), link('cats-take', F.data(b, 'cat-coat')),
+    make('rover', 'Rover', { ...REX, coat: 'wavy' }), element('tom', cat, 'Tom', { coat: 'curly' }),
+  ]);
+  for (const id of ['schema', 'dogs-take', 'cats-take']) F.data(c, id);
+  const rename = (id, name) => at(id, 'POST', 'graph/update-node', { node: F.data(c, id).element.tapestryKey, name });
+  const d = v2(c.state(), [rename('Wavy', 'Wavy hair'), rename('Curly', 'Curly hair')]);
+  for (const [id, holder] of [['Wavy', 'rover'], ['Curly', 'tom']]) {
+    F.refused(d, id, 409, 'value-in-use');
+    const { holders, nodes } = d.req(id).body;
+    assert(holders === 1 && show(nodes.map((n) => n.tapestryKey)) === show([F.data(c, holder).element.tapestryKey]), `${id}: it names ${holder}; got ${show(d.req(id).body)}`);
+  }
 });
 
 const runReady = async (...args) => { await ready; return run(...args); };

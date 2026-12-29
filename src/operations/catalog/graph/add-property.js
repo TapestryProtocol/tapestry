@@ -14,6 +14,7 @@
 
 const { refusal } = require('../../refusal');
 const { CHANGE_ENTRY } = require('../../changes');
+const { REFUSALS: FORMATS } = require('../../formats');
 const N = require('./_nodes');
 const S = require('./_sets');
 const P = require('./_properties');
@@ -66,7 +67,7 @@ module.exports = {
       },
     },
   },
-  refusals: [P.BAD_NAME, P.BAD_TYPE, P.BAD_DESCRIPTION, P.BAD_SCHEMA, P.NOT_INSTALLED, P.UNKNOWN_CONCEPT, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, HAS_ATOMS, P.BAD_PARENT, P.NAME_IN_USE, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.NO_FREE_ADDRESS],
+  refusals: [P.BAD_NAME, P.BAD_TYPE, P.BAD_DESCRIPTION, P.BAD_SCHEMA, P.NOT_INSTALLED, P.UNKNOWN_CONCEPT, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, HAS_ATOMS, P.BAD_PARENT, P.NAME_IN_USE, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.NO_FREE_ADDRESS, ...FORMATS],
   // The JSON comes from the graph, so apply runs the rule over what it writes (Decision 10).
   guards: [{ rule: 'element-fits-schema', items: () => [] }],
   repeatKey: ['concept', 'name', 'type', 'required', 'description', 'parent', 'schema'],

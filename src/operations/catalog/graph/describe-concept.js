@@ -83,9 +83,9 @@ const PROPERTY = {
     enumerates: {
       type: 'object',
       nullable: true,
-      required: ['superset', 'concept'],
+      required: ['superset', 'concept', 'format'],
       description: "Where its values come from (graph enumerate): the superset or set linked to it, and that superset's concept (null for a set); null when it is not enumerated",
-      properties: { superset: { type: 'string' }, concept: { type: 'string', nullable: true } },
+      properties: { superset: { type: 'string' }, concept: { type: 'string', nullable: true }, format: require('./_enumerations').FORMAT },
     },
     retired: { type: 'string', nullable: true, description: 'The weft and version that retired it, such as dogs 2, or the weft alone when an update skipped versions: it stays for what holds a value in it, and no form offers it for a new thing. Null for one in use' },
     // ADR tapestry-explorer-change/0016 Decision 3.
@@ -101,7 +101,7 @@ module.exports = {
   summary: "A concept's definition in one answer: its schema, properties, sets and elements, and which fields its elements use",
   description: [
     "Describes one concept (`concept`): its tapestryKey, or a ref graph resolve reads (a name, a slug or an address). A name or a slug two concepts share is refused ambiguous-ref with the candidates; pass the tapestryKey of the one meant. Nothing guesses.",
-    `The answer holds: the concept (its names, slug, key, description and core nodes), whose it is and whether it is firmware's; its JSON schema, as the schema check reads it; its properties, up to ${count(MAX_PROPERTIES)} in path order, each with its type, whether it is required, its mark and where its values come from; whether the property tree is in line with the schema; its superset, the sets directly under it (${MAX_SETS} listed, by tapestryKey, each with its own element count in \`links\`) and the supersets and sets it is directly under (${MAX_UNDER} listed); its elements, counted exactly across the whole class thread from the point of view, with the first ${MAX_FIRST}; and fieldsUsed: which fields the first ${SAMPLE} elements by tapestryKey hold under the concept's key, against what the schema declares, and which other sections they carry.`,
+    `The answer holds: the concept (its names, slug, key, description and core nodes), whose it is and whether it is firmware's; its JSON schema, as the schema check reads it; its properties, up to ${count(MAX_PROPERTIES)} in path order, each with its type, whether it is required, its mark and where its values come from, with their format; whether the property tree is in line with the schema; its superset, the sets directly under it (${MAX_SETS} listed, by tapestryKey, each with its own element count in \`links\`) and the supersets and sets it is directly under (${MAX_UNDER} listed); its elements, counted exactly across the whole class thread from the point of view, with the first ${MAX_FIRST}; and fieldsUsed: which fields the first ${SAMPLE} elements by tapestryKey hold under the concept's key, against what the schema declares, and which other sections they carry.`,
     "Read from a point of view: the owner's by default, or everyone's (`pov=everyone`), as graph list-elements reads one. The point of view decides which elements count; the concept, its sets and its properties are answered whoever wrote them.",
     `A broken concept is still described: what is wrong comes back in problems, each { code, message }: ${Object.entries(PROBLEMS).map(([c, w]) => `${c}, ${w}`).join('; ')}.`,
     'graph list-elements pages every element; graph walk goes further down the sets; graph list-misfits judges each element against the schema.',
@@ -395,7 +395,7 @@ async function propertiesPart(read, key, label, oKey, schema, marked, report, D,
   const enums = new Map();
   for (const e of await EN.enumeratedFieldsOf(read, key)) {
     if (!enums.has(e.property)) enums.set(e.property, new Map());
-    enums.get(e.property).set(e.superset, e.source);
+    enums.get(e.property).set(e.superset, e);
   }
   const properties = recs.slice(0, D.MAX_PROPERTIES).map((rec) => {
     const old = isObject(rec.json) && isObject(rec.json.property) ? rec.json.property : {};
@@ -413,7 +413,7 @@ async function propertiesPart(read, key, label, oKey, schema, marked, report, D,
       description,
       marked: marks.get(rec.key) || null,
       // A property has one source (graph enumerate refuses a second); were there more, the first by key is given.
-      enumerates: linked ? [...linked.entries()].sort(([a], [b]) => byKey(a, b)).map(([superset, source]) => ({ superset, concept: source || null }))[0] : null,
+      enumerates: linked ? [...linked.entries()].sort(([a], [b]) => byKey(a, b)).map(([superset, e]) => ({ superset, concept: e.source || null, format: e.format }))[0] : null,
       holdsReference: isObject(rec.piece) ? EN.holdsReference(rec.piece) : null,
       retired: typeof rec.node.retired === 'string' ? rec.node.retired : null,
     };

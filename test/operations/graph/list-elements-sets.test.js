@@ -129,7 +129,7 @@ function follow(file, chains, max = 20) {
   return pages;
 }
 
-test('ES1: sets is a boolean input, false by default; the listing gives list-elements seven inputs, sets among them; /docs names it; a value that is no boolean is invalid-input', () => {
+test('ES1: sets is a boolean input, false by default; the listing gives list-elements eight inputs, sets among them; /docs names it; a value that is no boolean is invalid-input', () => {
   assert(fs.existsSync(DECL), 'src/operations/catalog/graph/list-elements.js exists');
   const child = spawnSync(process.execPath, ['-e', `
     const d = require(${JSON.stringify(DECL)});
@@ -140,10 +140,10 @@ test('ES1: sets is a boolean input, false by default; the listing gives list-ele
   const x = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
   assert(x, `the declaration loads in a child; ${(child.stderr || '').slice(-600)}`);
   assert(x.sets && x.sets.schema && x.sets.schema.type === 'boolean' && x.sets.schema.default === false, `sets is a boolean, false by default (${ADR} Decision 2); got ${show(x.sets)}`);
-  assert(same(x.docs, ['concept', 'cursor', 'direct', 'limit', 'pov', 'set', 'sets']), `/docs gives seven query parameters, sets among them; got ${show(x.docs)}`);
+  assert(same(x.docs, ['concept', 'cursor', 'direct', 'limit', 'pov', 'set', 'sets', 'valuesFor']), `/docs gives eight query parameters, sets among them; got ${show(x.docs)}`);
   const { a } = main();
   const e = ((a.req('list').body.data || {}).operations || []).find((o) => o.group === 'graph' && o.name === 'list-elements');
-  assert(e && same(Object.keys(e.inputs).sort(), ['concept', 'cursor', 'direct', 'limit', 'pov', 'set', 'sets']), `the listing gives list-elements its seven inputs; got ${show(e && Object.keys(e.inputs))}`);
+  assert(e && same(Object.keys(e.inputs).sort(), ['concept', 'cursor', 'direct', 'limit', 'pov', 'set', 'sets', 'valuesFor']), `the listing gives list-elements its eight inputs; got ${show(e && Object.keys(e.inputs))}`);
   const bad = a.req('bad-sets');
   assert(bad.status === 400 && bad.body.code === 'invalid-input' && bad.body.input === 'sets', `sets=maybe is refused invalid-input naming sets; got ${bad.status} ${show(bad.body)}`);
 });

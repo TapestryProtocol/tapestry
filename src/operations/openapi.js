@@ -43,6 +43,8 @@ const REFUSAL_SCHEMA = Object.freeze({
       items: { type: 'string' },
       description: "For graph enumerate's refuses-references: the JSON Schema keywords that refuse every reference, the property's own then its items', each once (ADR tapestry-explorer-change/0016 Decision 5)",
     },
+    property: { type: 'string', description: 'For format-in-use, value-missing, value-taken and value-in-use: the tapestryKey of the property whose values the write would break (ADR graph-operations-first-slice/0136)' },
+    holders: { type: 'integer', description: 'For value-in-use: how many elements hold the value; nodes names them, at most 50 (ADR graph-operations-first-slice/0136)' },
     author: { type: 'string', description: "For remove-from-concept's author-claim: the hex public key of the author whose letter claims the membership" },
     loadBearing: {
       type: 'string',

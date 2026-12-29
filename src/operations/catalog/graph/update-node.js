@@ -35,6 +35,7 @@ const dtag = require('../../../lib/dtag');
 const { refusal } = require('../../refusal');
 const { CHANGE_ENTRY } = require('../../changes');
 const R = require('../../reads');
+const { REFUSALS: FORMATS } = require('../../formats');
 const K = require('./_concepts');
 const F = require('./_fields');
 const S = require('./_sets');
@@ -195,7 +196,7 @@ module.exports = {
       },
     },
   },
-  refusals: [NOTHING_TO_CHANGE, X.BAD_NAME, BAD_FIELDS, NOT_INSTALLED, UNKNOWN_NODE, NOT_OWN_NODE, PERSON_NODE, PLACEHOLDER_NODE, MADE_ELSEWHERE, FIRMWARE_NODE, FS.FIRMWARE_RECORD, FS.LOAD_BEARING, NOT_AN_ELEMENT, F.UNKNOWN_CONCEPT, X.RESERVED_KEY, NOT_ITS_CONCEPT, CONCEPT_NEEDED, UNREADABLE_JSON, NO_SECTION, NAME_IN_USE],
+  refusals: [NOTHING_TO_CHANGE, X.BAD_NAME, BAD_FIELDS, NOT_INSTALLED, UNKNOWN_NODE, NOT_OWN_NODE, PERSON_NODE, PLACEHOLDER_NODE, MADE_ELSEWHERE, FIRMWARE_NODE, FS.FIRMWARE_RECORD, FS.LOAD_BEARING, NOT_AN_ELEMENT, F.UNKNOWN_CONCEPT, X.RESERVED_KEY, NOT_ITS_CONCEPT, CONCEPT_NEEDED, UNREADABLE_JSON, NO_SECTION, NAME_IN_USE, ...FORMATS],
   // The rules' refusals are listed through the guards, but their items are empty: the JSON they judge is built from the
   // graph, inside the write, so apply runs each on it after the locks (ADR 0021 Decision 11, as ADR 0020 Option A; ADR
   // 0019 Decision 8 for enumerated-value-allowed).
@@ -459,6 +460,8 @@ module.exports = {
     const items = toJudge.map((c) => ({ concept: c, json, record: facts.record }));
     let tolerated = [];
     if (items.length) {
+      // The sources whose readable values it holds, locked first (ADR graph-operations-first-slice/0136 Decision 5).
+      await require('./_enumerations').lockSources(tx, read, items);
       if (inputs.tolerate === true) {
         tolerated = await Sch.tolerateFindings(read, [['element-fits-schema', items], ['enumerated-value-allowed', items]]);
       } else {

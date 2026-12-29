@@ -37,6 +37,9 @@ const KINDS = Object.freeze({
   'add-relationship': Object.freeze({ declaration: require('./add-relationship'), made: null }),
   // ADR tapestry-explorer-change/0002: with add-relationship, a batch moves one end of a relationship, all or nothing.
   'remove-relationship': Object.freeze({ declaration: require('./remove-relationship'), made: null }),
+  // ADR graph-operations-first-slice/0136 Amendment 1: a readable value is changed with every element that holds it.
+  'update-node': Object.freeze({ declaration: require('./update-node'), made: null }),
+  'update-concept': Object.freeze({ declaration: require('./update-concept'), made: null }),
 });
 
 // The caps (Decision 2). Exported as properties, which parseSteps reads at each call.
@@ -61,7 +64,7 @@ const shapeOf = (x) => (x === null ? 'null' : Array.isArray(x) ? 'a list' : type
 // ── the batch's own refusals (Decisions 2 and 4) ──
 const STEP_NOT_ALLOWED = Object.freeze({ code: 'step-not-allowed', status: 400, when: `A step whose op is missing or names no step kind: ${kindsInWords()}` });
 const BAD_STEPS = Object.freeze({ code: 'bad-steps', status: 400, when: "Steps that can't be read: a text that isn't JSON, an entry that is no object once its text is read, no steps at all, a step key other than op, as and inputs, or inputs that aren't an object" });
-const BAD_LABEL = Object.freeze({ code: 'bad-label', status: 400, when: 'A label (as) an earlier step has, on a step that makes no node (add-relationship or remove-relationship), or not a letter then letters, digits, _ or -, at most 64 characters' });
+const BAD_LABEL = Object.freeze({ code: 'bad-label', status: 400, when: 'A label (as) an earlier step has, on a step that makes no node (add-relationship, remove-relationship, update-node or update-concept), or not a letter then letters, digits, _ or -, at most 64 characters' });
 const UNKNOWN_LABEL = Object.freeze({ code: 'unknown-label', status: 400, when: 'A reference (an object whose one key is ref) to a label no earlier step has: none, a later step\'s, or the step\'s own' });
 const TOO_MANY_STEPS = Object.freeze({ code: 'too-many-steps', status: 413, when: `More than ${count(MAX_STEPS)} steps; send the rest in another call` });
 const STEPS_TOO_LARGE = Object.freeze({ code: 'steps-too-large', status: 413, when: `Steps longer than ${count(MAX_CHARS)} characters as JSON text; send them in more than one call` });

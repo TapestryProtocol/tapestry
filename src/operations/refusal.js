@@ -38,9 +38,12 @@
  * And, for broken-end, the `brokenEnds` the write would make: a list, each { rule, says, tapestryKey, name, inGraph }:
  * what the rule asks in words, the node's key and name, each a string or null, and whether the node is in the graph once
  * the write is refused (ADR check-wire/0001, ADR fibercode-v2/0001).
+ * And, for format-in-use, value-missing, value-taken and value-in-use, the `property` whose values the write would break,
+ * a tapestryKey, and the `nodes` concerned; for value-in-use, those that hold the value, and `holders`, how many there are
+ * (ADR graph-operations-first-slice/0136 Decision 6 and Amendment 1).
  */
 
-const EXTRA_FIELDS = Object.freeze(['rule', 'input', 'holds', 'author', 'loadBearing']);
+const EXTRA_FIELDS = Object.freeze(['rule', 'input', 'holds', 'author', 'loadBearing', 'property']);
 
 /** The step a batch's refusal is about, of its shape, or null. */
 function stepOf(step) {
@@ -117,6 +120,7 @@ class Refusal extends Error {
     for (const k of EXTRA_FIELDS) if (extra && typeof extra[k] === 'string') this.extra[k] = extra[k];
     if (extra && Array.isArray(extra.candidates)) this.extra.candidates = extra.candidates;
     if (extra && typeof extra.more === 'boolean') this.extra.more = extra.more;
+    if (extra && Number.isInteger(extra.holders)) this.extra.holders = extra.holders;
     if (extra && Array.isArray(extra.concepts)) this.extra.concepts = extra.concepts;
     if (extra && Array.isArray(extra.problems)) this.extra.problems = extra.problems;
     if (extra && Array.isArray(extra.keywords)) this.extra.keywords = extra.keywords.filter((k) => typeof k === 'string');

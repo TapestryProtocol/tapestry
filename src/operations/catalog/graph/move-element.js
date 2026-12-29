@@ -30,6 +30,7 @@
 const { refusal } = require('../../refusal');
 const { CHANGE_ENTRY } = require('../../changes');
 const R = require('../../reads');
+const { REFUSALS: FORMATS } = require('../../formats');
 const K = require('./_concepts');
 const F = require('./_fields');
 const S = require('./_sets');
@@ -183,7 +184,7 @@ module.exports = {
       },
     },
   },
-  refusals: [SAME_SET, M.NOT_INSTALLED_REMOVE, UNKNOWN_NODE, M.TAG_NODE, M.MADE_ELSEWHERE_REMOVE, NOT_A_SET, S.PROPERTIES_SET, DIFFERENT_CONCEPTS, NOT_IN_FROM, M.FIRMWARE_MEMBERSHIP, FS.FIRMWARE_RECORD, M.AUTHOR_CLAIM, LEAVES_CONCEPT, JOINS_CONCEPT],
+  refusals: [SAME_SET, M.NOT_INSTALLED_REMOVE, UNKNOWN_NODE, M.TAG_NODE, M.MADE_ELSEWHERE_REMOVE, NOT_A_SET, S.PROPERTIES_SET, DIFFERENT_CONCEPTS, NOT_IN_FROM, M.FIRMWARE_MEMBERSHIP, FS.FIRMWARE_RECORD, M.AUTHOR_CLAIM, LEAVES_CONCEPT, JOINS_CONCEPT, ...FORMATS],
   // No guard (Decision 7): the node is in every shared concept before the move and after it, and AC4 keeps the rest, so
   // it can't be left in no concept but word (D9).
   guards: [],

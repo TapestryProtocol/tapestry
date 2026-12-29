@@ -19,6 +19,7 @@
  */
 
 const { CHANGE_ENTRY } = require('../../changes');
+const { REFUSALS: FORMATS } = require('../../formats');
 const K = require('./_concepts');
 const P = require('./_properties');
 const { CONCEPT, makeConcept, refreshMade } = require('./_makeConcept');
@@ -80,7 +81,7 @@ module.exports = {
       },
     },
   },
-  refusals: [K.BAD_NAME, K.BAD_DESCRIPTION, K.NOT_INSTALLED, K.NO_FREE_ADDRESS, K.KEY_IN_USE],
+  refusals: [K.BAD_NAME, K.BAD_DESCRIPTION, K.NOT_INSTALLED, K.NO_FREE_ADDRESS, K.KEY_IN_USE, ...FORMATS],
   guards: [],
   repeatKey: ['name'],
 

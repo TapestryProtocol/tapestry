@@ -14317,6 +14317,10 @@ test('OP6: every pairing and owner-page next step leads to a working page, every
     'unknown-property': 'that field was not found',
     'unreadable-json': 'saved note details could not be read',
     'unreadable-schema': 'category rules could not be read',
+    'format-in-use': 'other items name this one by a field this change would break',
+    'value-in-use': 'other items still use the old value',
+    'value-missing': 'a value other items may point to would be left empty',
+    'value-taken': 'another item already has this value',
     'value-not-allowed': 'that value is not allowed here',
     'wrong-content-type': 'unexpected request format',
   };
