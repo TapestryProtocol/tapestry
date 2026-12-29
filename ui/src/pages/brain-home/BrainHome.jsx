@@ -58,7 +58,7 @@ export default function BrainHome() {
     return () => { document.title = prev; };
   }, []);
 
-  // Re-read setup status every time Home opens (joining any read already in flight).
+  // Re-read setup status every time Home opens (sharing only within the same tick).
   // Once Home has drawn a state, keep it on screen while a later read is pending.
   useEffect(() => {
     if (authLoading || !roleAllowed) return undefined;
@@ -70,14 +70,33 @@ export default function BrainHome() {
     return () => { alive = false; };
   }, [authLoading, roleAllowed, refreshSetup]);
 
-  // Poll every few seconds while the graph database is starting.
+  // Poll every few seconds while the graph database is starting, without depending on
+  // the state object changing when consecutive starting answers are identical.
   useEffect(() => {
     if (!isStarting) return undefined;
-    const timer = setTimeout(() => {
-      if (refreshSetup) refreshSetup();
-    }, STARTING_POLL_MS);
-    return () => clearTimeout(timer);
-  }, [isStarting, setupData, refreshSetup]);
+    let alive = true;
+    let timer = null;
+
+    const scheduleNext = () => {
+      timer = setTimeout(async () => {
+        timer = null;
+        if (!alive) return;
+        const got = await Promise.resolve(refreshSetup ? refreshSetup() : undefined);
+        if (!alive) return;
+        if (got && got.data && got.data.graph === 'starting') {
+          scheduleNext();
+        } else if (!got || (!got.data && !got.error)) {
+          scheduleNext();
+        }
+      }, STARTING_POLL_MS);
+    };
+
+    scheduleNext();
+    return () => {
+      alive = false;
+      if (timer !== null) clearTimeout(timer);
+    };
+  }, [isStarting, refreshSetup]);
 
   // Read own count, history, and lookup-nodes once setup is complete.
   useEffect(() => {

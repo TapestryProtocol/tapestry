@@ -82,7 +82,7 @@ export function BrainModeProvider({ children }) {
 
   const mountedRef = useRef(true);
   const reqIdRef = useRef(0);
-  const inFlightRef = useRef(null);
+  const sameTickPromiseRef = useRef(null);
   const lastFailureRef = useRef(null);
   const firmwareRef = useRef(firmware);
   const authLoadingRef = useRef(authLoading);
@@ -99,12 +99,14 @@ export function BrainModeProvider({ children }) {
 
   const refreshSetup = useCallback(() => {
     if (authLoadingRef.current || !roleAllowedRef.current) return Promise.resolve({});
-    if (inFlightRef.current) return inFlightRef.current;
+    // Share one request only among callers in the same synchronous tick (for example
+    // provider mount and Home mount). Any later call starts a fresh read that supersedes
+    // earlier still-open reads.
+    if (sameTickPromiseRef.current) return sameTickPromiseRef.current;
 
     const mine = ++reqIdRef.current;
     const p = (async () => {
       const got = await fetchSetupStatus();
-      if (inFlightRef.current === p) inFlightRef.current = null;
       if (!mountedRef.current || mine !== reqIdRef.current) return got;
 
       if (got.data && typeof got.data.on === 'boolean') {
@@ -143,7 +145,10 @@ export function BrainModeProvider({ children }) {
       return got;
     })();
 
-    inFlightRef.current = p;
+    sameTickPromiseRef.current = p;
+    Promise.resolve().then(() => {
+      if (sameTickPromiseRef.current === p) sameTickPromiseRef.current = null;
+    });
     return p;
   }, []);
 
@@ -160,7 +165,7 @@ export function BrainModeProvider({ children }) {
     }
     if (!roleAllowed) {
       reqIdRef.current += 1;
-      inFlightRef.current = null;
+      sameTickPromiseRef.current = null;
       lastFailureRef.current = null;
       setState({ onBrain: false, cachedYes: false, settled: true, setupData: null, setupError: null });
       return;

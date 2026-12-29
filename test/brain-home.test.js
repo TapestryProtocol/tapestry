@@ -2137,9 +2137,9 @@ test('w: Added lately lists only additions and omits edits, deletes, links, and 
   }
 });
 
-// ── x. Late firmware does not suppress setup re-read or duplicate in-flight reads ──────────────────────────────────
+// ── x. Late firmware does not suppress setup re-read, and opening Home starts a fresh read that supersedes old ones ──
 
-test('x: late firmware still lets Home re-read after setup, and returning during an in-flight read waits for it', async () => {
+test('x: late firmware still lets Home re-read after setup, and an earlier slow read cannot overwrite a newer opening', async () => {
   // Part 1: firmware arrives after Home draws New; leaving and returning after setup must re-read and draw Empty.
   {
     let setupCalls = 0;
@@ -2212,15 +2212,21 @@ test('x: late firmware still lets Home re-read after setup, and returning during
     }
   }
 
-  // Part 2a: leaving / while the first read is still in flight and returning waits for that same read.
-  {
-    const first = deferred();
+  // Part 2a: opening Home starts a fresh read even if an earlier read is still open; the earlier answer is dropped in both orders (including stale failures).
+  for (const [label, resolveOrder, firstAnswer] of [
+    ['newer ready finishes before older new', 'B-then-A', jsonResp({ success: true, data: setupBlank({ mayInstall: true, graph: 'blank' }) })],
+    ['newer ready finishes before older failure', 'B-then-A', jsonResp({ success: false, error: 'stale failure' }, 500)],
+    ['older new finishes before newer ready', 'A-then-B', jsonResp({ success: true, data: setupBlank({ mayInstall: true, graph: 'blank' }) })],
+    ['older failure finishes before newer ready', 'A-then-B', jsonResp({ success: false, error: 'stale failure' }, 500)],
+  ]) {
+    const readA = deferred();
+    const readB = deferred();
     let setupCalls = 0;
     const g = setupGlobals({
       fetchImpl: async (url) => {
         if (url === '/api/tapestry/lifecycle/setup-status') {
           setupCalls += 1;
-          return first.promise;
+          return setupCalls === 1 ? readA.promise : readB.promise;
         }
         if (url === '/api/tapestry/lifecycle/list-wefts') {
           return jsonResp({ success: true, data: { on: true, wefts: [] } });
@@ -2254,18 +2260,37 @@ test('x: late firmware still lets Home re-read after setup, and returning during
       function App() {
         const [onHome, updateRoute] = env.React.useState(true);
         setRoute = updateRoute;
-        return env.h(Bm.BrainModeProvider, null, onHome ? env.h(Home, null) : env.h('div', null, 'AWAY'));
+        return env.h(Bm.BrainModeProvider, null, onHome ? env.h(Home, null) : env.h('div', null, 'SETUP'));
       }
+      // Initial mount of provider + Home in the same tick still shares one read.
       await env.mount(env.h(App, null));
-      assert(setupCalls === 1, `expected 1 in-flight read, got ${setupCalls}`);
+      assert(setupCalls === 1, `${label}: initial mount in one tick must share 1 read, got ${setupCalls}`);
+
+      // Leave Home (to setup) while read A is still open, then return to Home.
       setRoute(false);
       await env.settle();
       setRoute(true);
       await env.settle();
-      assert(setupCalls === 1, `returning while first read is in flight must wait for it instead of starting a second (got ${setupCalls})`);
-      first.resolve(jsonResp({ success: true, data: setupReady(true) }));
-      await env.settle();
-      assert(text(env.tree).includes('Connect your assistant'), 'resolving the shared in-flight read must render Empty');
+      assert(setupCalls === 2, `${label}: returning to Home while an earlier read is open must start a fresh read (got ${setupCalls})`);
+
+      if (resolveOrder === 'B-then-A') {
+        readB.resolve(jsonResp({ success: true, data: setupReady(true) }));
+        await env.settle();
+        assert(text(env.tree).includes('Connect your assistant'), `${label}: newer ready answer must draw Empty`);
+        readA.resolve(firstAnswer);
+        await env.settle();
+        assert(text(env.tree).includes('Connect your assistant'), `${label}: late older answer must not overwrite newer Empty state`);
+        assert(!text(env.tree).includes('Set up your brain'), `${label}: late older new answer must not show New`);
+        assert(!text(env.tree).includes('Could not read your brain.'), `${label}: late older failure must not overwrite newer Empty state`);
+      } else {
+        readA.resolve(firstAnswer);
+        await env.settle();
+        assert(!text(env.tree).includes('Set up your brain'), `${label}: superseded older answer must be dropped before newer read arrives`);
+        assert(!text(env.tree).includes('Could not read your brain.'), `${label}: superseded older failure must be dropped before newer read arrives`);
+        readB.resolve(jsonResp({ success: true, data: setupReady(true) }));
+        await env.settle();
+        assert(text(env.tree).includes('Connect your assistant'), `${label}: newer ready answer must draw Empty`);
+      }
     } finally {
       g.restore();
     }
@@ -2516,6 +2541,125 @@ test('z: failed setup-status read for owner or admin on firmware v2 draws read e
       await env.settle();
       assert(text(env.tree).includes('Could not read your brain.'), `late firmware v2 after failed read must draw error even with stored no, got ${show(text(env.tree))}`);
       assert(all(env.tree, (n) => n.props && n.props['data-stub'] === 'brainstorm-search').length === 0, 'late firmware v2 after failed read must not keep Brainstorm search');
+    } finally {
+      g.restore();
+    }
+  }
+});
+
+// ── Starting poll keeps looking across repeated identical starting answers and stops on unmount ───────────────────
+
+test('starting state polls repeatedly across identical starting answers until ready, and stops when Home leaves the screen', async () => {
+  // 1. Four identical starting answers followed by ready -> at least 5 setup-status reads, ends on Empty.
+  {
+    let setupCalls = 0;
+    const g = setupGlobals({
+      setTimeoutImpl: true,
+      fetchImpl: async (url) => {
+        if (url === '/api/tapestry/lifecycle/setup-status') {
+          setupCalls += 1;
+          if (setupCalls <= 4) {
+            return jsonResp({ success: true, data: setupBlank({ graph: 'starting' }) });
+          }
+          return jsonResp({ success: true, data: setupReady(true) });
+        }
+        if (url === '/api/tapestry/lifecycle/list-wefts') {
+          return jsonResp({ success: true, data: { on: true, wefts: [] } });
+        }
+        return jsonResp({ success: false }, 404);
+      },
+    });
+    try {
+      const env = jsxEnv({
+        stubs: (h) => ({
+          ...standardAliasStubs(),
+          'react-router-dom': routerStub(h, [], '/'),
+          'context/AuthContext': {
+            __esModule: true,
+            useAuth: () => ({ user: userOf('owner', OWNER_PK), loading: false, login: async () => {}, logout: async () => {} }),
+          },
+          'context/ConfigContext': {
+            __esModule: true,
+            useConfig: () => ({ firmware: 'v2', taPubkey: 'aa'.repeat(32) }),
+          },
+          'context/AdvancedToolsContext': {
+            __esModule: true,
+            useAdvancedTools: () => ({ showAdvanced: false, loading: false, saveError: false, setShowAdvanced: () => {} }),
+          },
+          'components/BrainTopBar': { __esModule: true, default: () => h('header', null) },
+        }),
+      });
+      const Bm = env.load(UI('context/BrainModeContext.jsx'));
+      const Home = env.load(UI('pages/brain-home/BrainHome.jsx')).default;
+      await env.mount(env.h(Bm.BrainModeProvider, null, env.h(Home, null)));
+      assert(text(env.tree).includes('Your brain is starting. This page looks again by itself.'), 'expected initial starting message');
+
+      const fired = new Set();
+      for (let i = 0; i < 10; i++) {
+        const next = g.timers.find((t) => !t.cleared && !fired.has(t.id));
+        if (!next) break;
+        fired.add(next.id);
+        await next.fn();
+        await env.settle();
+      }
+
+      assert(setupCalls >= 5, `Home must keep polling across repeated identical starting answers (expected at least 5 reads, got ${setupCalls})`);
+      assert(!text(env.tree).includes('Your brain is starting.'), 'Home must leave the starting message once setup-status reports ready');
+      assert(text(env.tree).includes('Connect your assistant'), `Home must show Empty after brain finishes starting, got ${show(text(env.tree))}`);
+    } finally {
+      g.restore();
+    }
+  }
+
+  // 2. Unmounting Home during starting clears the scheduled timer and prevents any later read.
+  {
+    let setupCalls = 0;
+    const g = setupGlobals({
+      setTimeoutImpl: true,
+      fetchImpl: async (url) => {
+        if (url === '/api/tapestry/lifecycle/setup-status') {
+          setupCalls += 1;
+          return jsonResp({ success: true, data: setupBlank({ graph: 'starting' }) });
+        }
+        return jsonResp({ success: false }, 404);
+      },
+    });
+    try {
+      let setRoute;
+      const env = jsxEnv({
+        stubs: (h) => ({
+          ...standardAliasStubs(),
+          'react-router-dom': routerStub(h, [], '/'),
+          'context/AuthContext': {
+            __esModule: true,
+            useAuth: () => ({ user: userOf('owner', OWNER_PK), loading: false, login: async () => {}, logout: async () => {} }),
+          },
+          'context/ConfigContext': {
+            __esModule: true,
+            useConfig: () => ({ firmware: 'v2', taPubkey: 'aa'.repeat(32) }),
+          },
+          'context/AdvancedToolsContext': {
+            __esModule: true,
+            useAdvancedTools: () => ({ showAdvanced: false, loading: false, saveError: false, setShowAdvanced: () => {} }),
+          },
+          'components/BrainTopBar': { __esModule: true, default: () => h('header', null) },
+        }),
+      });
+      const Bm = env.load(UI('context/BrainModeContext.jsx'));
+      const Home = env.load(UI('pages/brain-home/BrainHome.jsx')).default;
+      function App() {
+        const [onHome, updateRoute] = env.React.useState(true);
+        setRoute = updateRoute;
+        return env.h(Bm.BrainModeProvider, null, onHome ? env.h(Home, null) : env.h('div', null, 'AWAY'));
+      }
+      await env.mount(env.h(App, null));
+      assert(setupCalls === 1, `expected 1 initial read, got ${setupCalls}`);
+      assert(g.timers.length >= 1, 'starting must schedule a poll timer');
+
+      setRoute(false);
+      await env.settle();
+      assert(g.timers.every((t) => t.cleared), 'unmounting Home during starting must clear every pending poll timer');
+      assert(setupCalls === 1, `no follow-up read should run after Home unmounts (got ${setupCalls})`);
     } finally {
       g.restore();
     }
