@@ -829,6 +829,11 @@ const suites = [
   { file: 'tapestry-explorer-concept-pictures.test.js' },
   { file: 'concept-graphical-view-lib.test.js' },
   { file: 'concept-graphical-view.test.js' },
+  // concept-graphical-view #2 (ADR concept-graphical-view/0002): an element's Atoms on that view. What explorerWordAtoms.js
+  // gains, measured on made-up concepts as large as any on staging, and the panel's tab "Atomization", rendered in Node via
+  // test/helpers/jsxRender.js. The read graph describe-atoms has its own suite under test/operations/graph/. Stack-free.
+  { file: 'concept-atomization-lib.test.js' },
+  { file: 'concept-atomization.test.js' },
   // graph-graphical-view #1 (ADR graph-graphical-view/0001): a graph's picture "Graphical View". Its address and pure module
   // explorerIntegrationGraph.js, measured on the saved graph, and PicturePage rendered in Node via
   // test/helpers/jsxRender.js. Stack-free.

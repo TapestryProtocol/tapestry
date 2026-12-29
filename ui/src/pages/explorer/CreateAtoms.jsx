@@ -9,9 +9,10 @@ import failureOf from './relationshipFailure';
 import useChange from './useChange';
 
 /**
- * "Create its Atoms…" (CH360): the one control that makes a word's Atoms, on two tabs, Advanced's "Node reduction" (story
- * node-reduction-verdict #2; ADR node-reduction-verdict/0002 Decisions 8 and 9) and the word's "Graphical View" (story #5;
- * ADR node-reduction-verdict/0004). A change here reaches both, and each has a suite of its own.
+ * "Create its Atoms…" (CH360): the one control that makes a word's Atoms, in three places: Advanced's "Node reduction" (story
+ * node-reduction-verdict #2; ADR node-reduction-verdict/0002 Decisions 8 and 9), the word's "Graphical View" (story #5; ADR
+ * node-reduction-verdict/0004), and the tab "Atomization" on its concept's (story concept-graphical-view #2; ADR
+ * concept-graphical-view/0002). A change here reaches all three, and each has a suite of its own.
  *
  * Pressed, it sends graph create-atoms' dry run and a card takes its place: CH361, the dry run's three counts (CH362),
  * CH363, then the filled "Create its Atoms" (CH364), which can't be pressed before the counts are in or while the Atoms are

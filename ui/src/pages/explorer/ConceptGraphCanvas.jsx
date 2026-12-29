@@ -1,6 +1,6 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { fitView, groundOf, labelOf, linePoints as conceptLinePoints, openingView, seenWidth, sizeOf } from '@tapestry/explorerConceptGraph';
+import { fitView, groundOf, labelOf, linePoints as conceptLinePoints, openingView, revealView, seenWidth, sizeOf } from '@tapestry/explorerConceptGraph';
 
 /**
  * The drawing of a concept's tab "Graphical View" (story concept-graphical-view #1; ADR concept-graphical-view/0001
@@ -26,7 +26,8 @@ import { fitView, groundOf, labelOf, linePoints as conceptLinePoints, openingVie
  * Two fingers zoom about the point between them, in all three.
  *
  *   view   { zoom, x, y }: x and y are the point of the layout at the box's top left corner
- *   onControls  takes { zoom(by), fit() }, what the page's controls call, and null when the drawing goes
+ *   onControls  takes { zoom(by), fit(), view(), go(view), show(rects) }, what the page calls, and null when the drawing goes:
+ *               `view` is where the view stands, and `show` takes it to the first of the rectangles that fits (revealView)
  */
 
 const MIN_ZOOM = 0.2;
@@ -183,6 +184,9 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
     onControls({
       zoom: (by) => box && at.current && zoomTo(at.current.zoom * by, box.w / 2, box.h / 2),
       fit: () => box && setMine(fitView(layout, box)),
+      view: () => at.current,
+      go: (v) => setMine(v),
+      show: (rects) => box && setMine(revealView(rects, box)),
     });
     return () => onControls(null);
   }, [onControls, box, layout, zoomTo]);

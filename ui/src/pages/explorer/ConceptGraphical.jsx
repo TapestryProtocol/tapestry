@@ -1,8 +1,14 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation, useOutletContext } from 'react-router-dom';
 import { conceptPath, nodePath, setsPath } from '@tapestry/explorerAddress';
+import { canChange } from '@tapestry/explorerChange';
 import { GRAPHICAL_WORDS as OWN, buildConceptGraph, layoutConceptGraph } from '@tapestry/explorerConceptGraph';
+import { layoutShownAtoms, showWordAtoms } from '@tapestry/explorerWordAtoms';
 import { WORDS, fill } from '@tapestry/explorerWords';
+import { atomNote, atomRole, nameOf, previewOfAtom, previewOfAtomLine, proposedKinds, spokenName } from './AtomParts';
+import ConceptAtomization from './ConceptAtomization';
+import { usePanels } from './PanelsContext';
 import PictureCard from './PictureCard';
 import WholePicture, { WholeKey } from './WholePicture';
 import { Button } from './ds/Button';
@@ -21,7 +27,13 @@ import './explorer-graphical.css';
  * draw together. The elements join when their last page is in. A failure of the elements, or of what the superset supplies,
  * leaves the rest drawn and says so.
  *
- * WholePicture draws it and holds a reader's drags and what is selected. Nothing is written.
+ * WholePicture draws it and holds a reader's drags and what is selected.
+ *
+ * An element's panel has the tab "Atomization" (story concept-graphical-view #2; ADR concept-graphical-view/0002). Its button
+ * shows the element's Atoms in the concept's picture, or hides them, one element's at a time. They are drawn at the left of
+ * the sets, and nothing of the concept moves. The view holds which element's are shown, so they stay while the reader goes on
+ * to other nodes, and fills the tab through a portal, since the panel stands outside the page. ConceptAtomization reads them,
+ * and can create them: that is the one thing written from here.
  */
 
 const CORE = '/api/tapestry/graph/list-core-nodes';
@@ -31,21 +43,23 @@ const NODE_RELS = '/api/tapestry/graph/list-node-relationships';
 const count = (n) => Number(n).toLocaleString('en-US');
 const some = (pair, n) => (n === 1 ? pair[1] : fill(pair[0], { n: count(n) }));
 const pickOut = (data) => (data && data.out && Array.isArray(data.out.relationships) ? data.out : null);
-const nameOf = (n) => n.name || WORDS.X84;
 
-function roleOf(kind) {
+function roleOf(kind, proposed) {
   if (kind === 'header') return WORDS.X183[0];
   if (kind === 'superset') return WORDS.X183[1];
   if (kind === 'schema' || kind === 'empty') return WORDS.X183[5];
   if (kind === 'property') return WORDS.X183[3];
   if (kind === 'set') return WORDS.X183[4];
   if (kind === 'concept') return OWN.headerElement;
-  return OWN.kinds[kind];
+  return atomRole(kind, proposed) || OWN.kinds[kind];
 }
 
-/** What the preview panel opens for a node: the kinds it already has, in the wide panel, with the node's Tapestry JSON. */
+/** What the preview panel opens for a node: the kinds it already has, in the wide panel, with the node's Tapestry JSON. An
+ *  element that is a word has its Atoms too: list-elements gives a `kind` to one that is none. */
 function previewOf(n, concept, graph) {
+  if (n.kind === 'atom' || n.kind === 'value') return { ...previewOfAtom(n), wide: true };
   const base = { key: n.key, name: nameOf(n), wide: true, json: true };
+  if ((n.kind === 'element' || n.kind === 'concept') && !(n.row && n.row.kind)) base.atoms = true;
   if (n.kind === 'header' || n.kind === 'concept') return { kind: 'concept', ...base };
   if (n.kind === 'property' && !n.other) return { kind: 'property', ...base, conceptKey: concept.key, row: n.row };
   if ((n.kind === 'set' || n.kind === 'superset') && !n.other && n.row) {
@@ -56,7 +70,6 @@ function previewOf(n, concept, graph) {
   if (n.kind === 'element') return { kind: 'word', ...base, fromConceptKey: concept.key, fromConceptName: concept.name, row: n.row };
   return { kind: 'word', ...base, roleCaption: roleOf(n.kind) };
 }
-const previewOfLine = (e) => ({ kind: 'relationship', name: e.type, relationship: { type: e.type, from: e.from, to: e.to }, wide: true });
 
 export default function ConceptGraphical() {
   const { concept } = useOutletContext();
@@ -64,7 +77,7 @@ export default function ConceptGraphical() {
 }
 
 function WholeConcept() {
-  const { concept, onReadStatus } = useOutletContext();
+  const { concept, role, onReadStatus } = useOutletContext();
   const { search } = useLocation();
   const { tab } = useTrailLinks();
   const conceptName = concept.name || WORDS.X84;
@@ -81,7 +94,20 @@ function WholeConcept() {
   const elementRows = elements.state === IN ? elements.rows : null;
   const supplied = supplies.state === IN ? supplies.value : null;
 
-  const graph = useMemo(() => (ready ? buildConceptGraph({
+  // The element whose Atoms are shown, { key, name }, graph describe-atoms' answer for it, and whether they are being made.
+  const [shown, setShown] = useState(null);
+  const [answer, setAnswer] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const toggle = useRef(null);
+  const { preview, tabSlot } = usePanels();
+  const element = preview && preview.atoms ? preview : null;
+  const isShown = !!shown && !!element && shown.key === element.key;
+  const onToggle = () => {
+    setShown(isShown ? null : { key: element.key, name: element.name });
+    setAnswer(null);
+  };
+
+  const whole = useMemo(() => (ready ? buildConceptGraph({
     conceptKey: concept.key,
     conceptName: concept.name,
     coreNodes: core.rows,
@@ -92,15 +118,21 @@ function WholeConcept() {
     supplies: supplied && supplied.relationships,
     suppliesTotal: supplied ? supplied.matched : 0,
   }) : null), [ready, concept.key, concept.name, core.rows, sets.rows, links.rows, elementRows, properties.rows, supplied]);
-  const layout = useMemo(() => (graph ? layoutConceptGraph(graph) : null), [graph]);
+  const base = useMemo(() => (whole ? layoutConceptGraph(whole) : null), [whole]);
+  const graph = useMemo(() => (whole && shown && answer ? showWordAtoms(whole, { word: shown, concept, answer, properties: properties.rows }) : whole), [whole, shown, concept, answer, properties.rows]);
+  const layout = useMemo(() => (graph === whole ? base : layoutShownAtoms(graph, base)), [graph, whole, base]);
 
   const previewOfNode = useCallback((n) => previewOf(n, concept, graph), [concept, graph]);
+  const previewOfLine = useCallback((e) => (e.tree === 'atoms'
+    ? { ...previewOfAtomLine(e, graph, previewOfNode), wide: true }
+    : { kind: 'relationship', name: e.type, relationship: { type: e.type, from: e.from, to: e.to }, wide: true }), [graph, previewOfNode]);
 
   const words = useMemo(() => {
     const names = new Map((graph ? graph.nodes : []).map((n) => [n.key, nameOf(n)]));
     return {
-      label: (n) => nameOf(n),
-      name: (n) => fill(OWN.named, { name: nameOf(n), role: roleOf(n.kind) }),
+      note: atomNote,
+      label: nameOf,
+      name: (n) => spokenName(n, roleOf(n.kind, n.proposed)),
       more: (n) => {
         const said = n.links
           ? some(OWN.moreLinks, n.links)
@@ -116,6 +148,7 @@ function WholeConcept() {
   const tableName = WORDS.X177[5];
   const tablePath = tab('relationships', concept.key) || conceptPath(concept.key, 'relationships');
   const totals = graph ? graph.totals : null;
+  const proposed = graph ? proposedKinds(graph) : null;
   const title = fill(WORDS.L8, { name: conceptName });
   const again = () => needed.filter((r) => r.state === FAILED).forEach((r) => r.retry());
 
@@ -132,7 +165,7 @@ function WholeConcept() {
         foot={graph && !failed ? (
           <div className="explorer-picture-foot">
             <p className="body-small">{OWN.help}</p>
-            <WholeKey graph={graph} roleOf={roleOf} />
+            <WholeKey graph={graph} roleOf={(kind) => roleOf(kind, proposed.has(kind))} />
             <p className="body-small">
               {OWN.lines}
               {' '}
@@ -149,6 +182,7 @@ function WholeConcept() {
             words={words}
             previewOf={previewOfNode}
             previewOfLine={previewOfLine}
+            reveal={shown ? { key: shown.key, rects: answer ? layout.reveal : null } : null}
             status={(
               <p role="status" className="body-small explorer-whole-count">
                 {elements.state === READING ? OWN.readingElements : null}
@@ -164,6 +198,23 @@ function WholeConcept() {
           />
         )}
       </PictureCard>
+      {element && tabSlot && createPortal(
+        <div><Button ref={toggle} type="button" variant="secondary" disabled={busy} onClick={onToggle}>{isShown ? OWN.hideAtoms : OWN.showAtoms}</Button></div>,
+        tabSlot,
+      )}
+      {shown && (
+        <ConceptAtomization
+          key={shown.key}
+          word={shown}
+          concept={concept}
+          may={canChange('owner-and-admins', role)}
+          slot={isShown ? tabSlot : null}
+          toggle={toggle}
+          onAnswer={setAnswer}
+          onBusy={setBusy}
+          onReadStatus={onReadStatus}
+        />
+      )}
     </div>
   );
 }
