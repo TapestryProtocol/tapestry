@@ -105,6 +105,42 @@
     svg.innerHTML = `<path d="M${s + 1.5} 1.5H${w - 1.5}L${w - s - 1.5} ${h - 1.5}H1.5Z"/>`;
   }
 
+  /* ---- the drawing of skin 2, Linen: weave-2.js, with the same change: a thread stops at a row that is not there ---- */
+  /* Takes what weave takes. A thread is violet beside a row that belongs to it, and pale where it only runs past.
+     tone  'none' leaves the row to outlineLinen(), and any other draws nothing: in this look a thing in a list is a plain row
+     ends  a thread that has an end is being followed, so it stays violet, only lighter, between the rows it belongs to
+     part  how much of the row is tinted, 0 to 1. A very small part gives a tinted start: under way, amount unknown
+     size  above 1, the front door: the rows become white sheets and the threads run over and under them, as in the logo
+     head is taken and not used. */
+  function weaveLinen(svg, { rows, over, tone, ends = [], part = [], size = 1 }) {
+    const box = svg.parentElement, o = box.getBoundingClientRect(), W = o.width, small = innerWidth <= 860, front = size > 1;
+    const R = [...box.querySelectorAll(rows)].map(e => { const r = e.getBoundingClientRect(); return [r.top - o.top, r.bottom - o.top]; });
+    if (!R.length) return;
+    const n = R.length, X = front ? (small ? [19, 33] : [25, 43]).map(x => x * size) : small ? [11, 22] : [14, 25], sway = front ? 4 * size : 3, out = front ? (small ? 16 : 28) : 0;
+    const y = i => i === 0 ? R[0][0] - out : i === n ? R[n - 1][1] + out : (R[i - 1][1] + R[i][0]) / 2, at = (k, i) => X[k] + (i % 2 ? sway : -sway);
+    /* beside a row that is not there, a thread keeps to its own row, also when something is open between the two */
+    const there = i => tone[i] !== 'none', tail = small ? 9 : 12, top = i => i > 0 && !there(i - 1) ? Math.max(y(i), R[i][0] - tail) : y(i), end = i => i < n - 1 && !there(i + 1) ? Math.min(y(i + 1), R[i][1] + tail) : y(i + 1);
+    const seg = (k, i) => { const a = top(i), b = end(i), m = (a + b) / 2; return `C${at(k, i)} ${m} ${at(k, i + 1)} ${m} ${at(k, i + 1)} ${b}`; };
+    const last = k => ends[k] ?? n - 1, on = (k, i) => over[i].includes(k);
+    /* one line for each run of rows that touch */
+    const line = (k, has) => { let d = '', open = false; for (let i = 0; i <= last(k); i++) { const go = there(i) && has(i); if (go) d += (open ? '' : `M${at(k, i)} ${top(i)}`) + seg(k, i); open = go; } return d; };
+    const slab = (i, w, c, r) => `<rect class="slab ${c}" x="0" y="${R[i][0]}" width="${w}" height="${R[i][1] - R[i][0]}" rx="${r}"/>`;
+    const wd = front ? ` style="stroke-width:${3.4 * size}px"` : '';
+    svg.setAttribute('viewBox', `0 0 ${W} ${o.height}`);
+    const seen = [0, 1].filter(k => ends[k] !== -1);
+    const past = seen.map(k => `<path class="${front ? 't' + (k + 1) : 't0' + (ends[k] === undefined ? '' : ' way')}"${wd} d="${line(k, () => true)}"/>`).join('');
+    const slabs = R.map((_, i) => (front ? slab(i, W, 'sheet', 14) : '') + (part[i] ? slab(i, Math.max(small ? 34 : 40, part[i] * W), 'part', 6) : '')).join('');
+    const mine = seen.map(k => `<path class="t${k + 1}"${wd} d="${line(k, i => on(k, i))}"/>`).join('');
+    svg.innerHTML = front ? past + slabs + mine : slabs + past + mine;
+  }
+
+  /* Skin 2: the outline of a box, with round corners. The line comes from the stylesheet. */
+  function outlineLinen(svg) {
+    const { width: w, height: h } = svg.getBoundingClientRect();
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.innerHTML = `<rect x="1" y="1" width="${Math.max(0, w - 2)}" height="${Math.max(0, h - 2)}" rx="7"/>`;
+  }
+
   function element(tag, props = {}, ...children) {
     const el = Object.assign(document.createElement(tag), props);
     el.append(...children);
@@ -802,19 +838,20 @@
     return row;
   }
 
-  /* A white bar with a black start is under way: how much of it is done is not known, so the page gives the time instead. */
+  /* A white bar with a black start, in Linen a row with a tinted start, is under way: how much of it is done is not known, so the page gives the time instead. */
   function draw() {
+    const skin = document.documentElement.dataset.skin === '2' ? { weave: weaveLinen, outline: outlineLinen } : { weave, outline };
     const front = document.querySelector('.banner');
     if (front.offsetParent) {
       front.style.setProperty('--tp-slant', `${Math.round(Math.max(11, Math.min(24, front.offsetWidth / 60)))}px`);
-      weave(front.querySelector('.loom'), {
+      skin.weave(front.querySelector('.loom'), {
         rows: 'h1 span', over: [[0, 1], [0], [1]], tone: ['black', 'white', 'black'], head: 30, size: Math.max(1.1, Math.min(1.8, front.offsetWidth / 816)),
       });
     }
     const mine = brains.filter((b) => b.ownerPubkey === me);
     if (mine.length) {
       const there = mine.map((b) => !isGone(b));
-      weave($('yours').querySelector('.loom'), {
+      skin.weave($('yours').querySelector('.loom'), {
         rows: '.brain-bar',
         head: 22,
         size: 0.82,
@@ -824,7 +861,7 @@
         ends: [there.lastIndexOf(true), -1],
       });
     }
-    document.querySelectorAll('.edge').forEach(outline);
+    document.querySelectorAll('.edge').forEach(skin.outline);
   }
 
   /** A question belongs to the state it was asked in. */
