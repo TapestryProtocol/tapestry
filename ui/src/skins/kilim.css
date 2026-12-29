@@ -935,15 +935,16 @@
 }
 [data-skin="1"] .explorer .explorer-picture-node {
   border: 1px solid var(--tp-edge);
+  border-left-width: 3px;
   border-radius: var(--tp-round);
   background: var(--tp-bar);
-  box-shadow: 0 0 0 2px var(--tp-edge);
+  box-shadow: 0 -2px 0 0 var(--tp-edge), 2px 0 0 0 var(--tp-edge), 0 2px 0 0 var(--tp-edge), 2px -2px 0 0 var(--tp-edge), 2px 2px 0 0 var(--tp-edge);
   color: var(--tp-on-bar);
 }
 [data-skin="1"] .explorer .explorer-picture-node.explorer-headers-card.is-tinted {
   border-color: var(--tp-block);
   background: var(--tp-block);
-  box-shadow: 0 0 0 2px var(--tp-block);
+  box-shadow: 0 -2px 0 0 var(--tp-block), 2px 0 0 0 var(--tp-block), 0 2px 0 0 var(--tp-block), 2px -2px 0 0 var(--tp-block), 2px 2px 0 0 var(--tp-block);
   color: var(--tp-on-block);
 }
 [data-skin="1"] .explorer :is(.explorer-headers-card.is-tinted, .explorer-list-row-current, .explorer-search-row-marked) :focus-visible {
@@ -989,14 +990,11 @@
   background: var(--tp-block);
   color: var(--tp-on-block);
 }
-[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice[aria-pressed="true"][data-type="SUBSUMES"] {
-  --line: #075e45;
-}
-[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice[aria-pressed="true"][data-type="HAS_INSTANCE"] {
-  --line: #7a4700;
-}
-[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice[aria-pressed="true"][data-type="PROVIDES_VALUES_FOR"] {
-  --line: var(--tp-thread-1-on-block);
+[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice[aria-pressed="true"] svg {
+  box-sizing: content-box;
+  flex: none;
+  padding: 4px 6px;
+  background: var(--surface-card);
 }
 [data-skin="1"] .explorer .explorer-whole-node[data-kind="card"]:is([aria-pressed="true"], :focus-visible) {
   outline: 3px solid var(--tp-thread-1);
@@ -1094,7 +1092,9 @@
   outline: 3px solid var(--tp-thread-1);
   outline-offset: 2px;
 }
-/* When LoginErrorModal opens over the sign-in page, hide the card behind it so only one frame draws. */
-[data-skin="1"]:has(.bs-login-error-backdrop) .bsp-page > .bs-login-error-modal {
-  visibility: hidden;
+/* When LoginErrorModal opens centred over the sign-in page, hide the card behind it so only one frame draws. */
+@media (min-width: 601px) {
+  [data-skin="1"]:has(.bs-login-error-backdrop) .bsp-page > .bs-login-error-modal {
+    visibility: hidden;
+  }
 }

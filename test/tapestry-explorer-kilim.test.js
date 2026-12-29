@@ -118,12 +118,10 @@ const KILIM_OWN = new Map([
   ['[data-skin="1"] .explorer .explorer-search-row-marked :is(a, .caption, .body-small, p, .mono)', 'search row text inherits on-block ink when marked'],
   ['[data-skin="1"] .explorer .explorer-search-row-marked .explorer-search-hit', 'search hit flips to ground on marked row'],
   ['[data-skin="1"] .explorer :is(.explorer-headers-card.is-tinted, .explorer-list-row-current, .explorer-search-row-marked) :focus-visible', 'on-block focus ring inside tinted headers cards, current list rows, and marked search rows'],
-  ['[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice[aria-pressed="true"][data-type="SUBSUMES"]', 'high-contrast Dark SUBSUMES line sample on yellow active chip'],
-  ['[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice[aria-pressed="true"][data-type="HAS_INSTANCE"]', 'high-contrast Dark HAS_INSTANCE line sample on yellow active chip'],
-  ['[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice[aria-pressed="true"][data-type="PROVIDES_VALUES_FOR"]', 'high-contrast Dark PROVIDES_VALUES_FOR line sample on yellow active chip'],
+  ['[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice[aria-pressed="true"] svg', 'picture-ground patch behind Dark pressed line-kind samples so native line colours stay readable'],
   ['[data-skin="1"] .explorer .explorer-setup-fill', 'solid block progress fill in place of gradient'],
   ['@media (max-width: 699px) :: [data-skin="1"] h1.bs-login-error-title', '28px page heading on narrow screens per size scale'],
-  ['[data-skin="1"]:has(.bs-login-error-backdrop) .bsp-page > .bs-login-error-modal', 'hide sign-in card behind LoginErrorModal so only one frame draws'],
+  ['@media (min-width: 601px) :: [data-skin="1"]:has(.bs-login-error-backdrop) .bsp-page > .bs-login-error-modal', 'hide sign-in card behind centred LoginErrorModal above the 600px bottom-sheet width'],
 ]);
 
 const needKilim = () => {
@@ -924,16 +922,30 @@ test('KM11: disabled boxed controls share one visible, readable look on ground a
 
 // ── Round 1: Fault 5 — Sign-in error shows one frame only ─────────────────────────────────────────────────────────
 
-test('KM12: opening LoginErrorModal over the sign-in page hides the sign-in card frame behind it', () => {
+test('KM12: opening LoginErrorModal over the sign-in page hides the sign-in card only above the bottom-sheet width', () => {
   const { rules } = looks(KILIM_CSS, HERE, DARK);
-  const hides = rules.some((r) =>
-    !r.context
-    && r.selector.includes('.bs-login-error-backdrop')
+  const styleRules = parseCss(read('ui/src/styles.css'));
+  let sheetMax = null;
+  for (const r of styleRules) {
+    if (!r.context || r.selector !== '.bs-login-error-backdrop') continue;
+    if (!r.decls.some(([p, v]) => p === 'align-items' && stripImp(v) === 'flex-end')) continue;
+    const m = r.context.match(/max-width:\s*(\d+)px/i);
+    if (m) sheetMax = Number(m[1]);
+  }
+  assert(sheetMax === 600, `expected bottom-sheet max-width 600px in styles.css; got ${show(sheetMax)}`);
+
+  const hideRules = rules.filter((r) =>
+    r.selector.includes('.bs-login-error-backdrop')
     && r.selector.includes('.bsp-page')
     && r.selector.includes('.bs-login-error-modal')
     && r.decls.some(([p, v]) => (p === 'visibility' && stripImp(v) === 'hidden') || (p === 'display' && stripImp(v) === 'none'))
   );
-  assert(hides, 'kilim.css has no rule hiding .bsp-page > .bs-login-error-modal when .bs-login-error-backdrop is open');
+  assert(hideRules.length > 0, 'kilim.css has no rule hiding .bsp-page > .bs-login-error-modal when .bs-login-error-backdrop is open');
+  const bad = hideRules.filter((r) => {
+    const m = (r.context || '').match(/@media\s*\(\s*min-width:\s*(\d+)px\s*\)/i);
+    return !m || Number(m[1]) <= sheetMax;
+  });
+  assert(bad.length === 0, `hiding rule applies at or below ${sheetMax}px bottom-sheet width: ${bad.map(keyOf).join('; ')}`);
 });
 
 // ── Round 1: Fault 6 — Explicit strong / b weight <= heaviest named weight ────────────────────────────────────────
@@ -973,7 +985,32 @@ test('KM13: strong and b set an explicit weight no heavier than the heaviest wei
 
 // ── Round 1: Faults 7 & 8 — Sort header baseline and picture card room ────────────────────────────────────────────
 
-test('KM14: sort header controls keep symmetric top/bottom borders, and picture cards keep their vertical content room', () => {
+function parsePx(tok) {
+  if (!tok) return null;
+  if (tok === '0') return 0;
+  const m = tok.match(/^(-?[\d.]+)px$/i);
+  return m ? Number(m[1]) : null;
+}
+
+function parseBoxShadowLayers(value) {
+  const raw = stripImp(value);
+  if (!raw || raw === 'none') return [];
+  return splitTopLevel(raw, ',').map((layer) => {
+    const parts = splitTopLevel(layer, ' ');
+    let inset = false;
+    const nums = [];
+    let color = null;
+    for (const p of parts) {
+      if (p === 'inset') { inset = true; continue; }
+      const px = parsePx(p);
+      if (px !== null) { nums.push(px); continue; }
+      color = p;
+    }
+    return { inset, x: nums[0] ?? 0, y: nums[1] ?? 0, blur: nums[2] ?? 0, spread: nums[3] ?? 0, color };
+  });
+}
+
+test('KM14: sort header controls keep symmetric top/bottom borders, and picture cards keep their room and left edge clear', () => {
   const { rules } = looks(KILIM_CSS, HERE, DARK);
   const failures = [];
 
@@ -985,13 +1022,49 @@ test('KM14: sort header controls keep symmetric top/bottom borders, and picture 
   const bb = borderWidthFromValue(sortMap['border-bottom'] || sortMap['border-bottom-width'] || sortMap.border) ?? 0;
   if (bt !== bb) failures.push(`sort header border-top (${bt}px) !== border-bottom (${bb}px)`);
 
-  // Fault 8: .explorer-picture-node vertical border takes <= 1px each side so fixed 72px cards keep 70px room.
-  const picRule = rules.find((r) => !r.context && r.selector === `${HERE} .explorer .explorer-picture-node`);
-  assert(picRule, 'found .explorer-picture-node rule in kilim.css');
-  const picMap = Object.fromEntries(picRule.decls);
-  const bw = borderWidthFromValue(picMap['border-top'] || picMap['border-width'] || picMap.border);
-  if (bw === null || bw > 1) failures.push(`.explorer-picture-node border width is ${bw}px (must be <= 1px so 72px card keeps 70px room)`);
-  if (!picMap['box-shadow'] && !picMap.outline) failures.push('.explorer-picture-node must still draw a visible Kilim frame via box-shadow or outline');
+  // Fault 8 + Round 2 A1: picture cards keep 70px room inside 72px, 3px left border when untrusted,
+  // and box-shadow layers that never paint left of the border box while covering top, right, bottom, and both right corners to 3px.
+  const baseRule = rules.find((r) => !r.context && r.selector === `${HERE} .explorer .explorer-picture-node`);
+  const tintRule = rules.find((r) => !r.context && r.selector === `${HERE} .explorer .explorer-picture-node.explorer-headers-card.is-tinted`);
+  assert(baseRule, 'found .explorer-picture-node rule in kilim.css');
+  assert(tintRule, 'found tinted .explorer-headers-card rule in kilim.css');
+  const baseMap = Object.fromEntries(baseRule.decls);
+  for (const [label, rule] of [['.explorer-picture-node', baseRule], ['.explorer-headers-card.is-tinted', tintRule]]) {
+    const map = { ...baseMap, ...Object.fromEntries(rule.decls) };
+    const allB = borderWidthFromValue(map.border);
+    const bTop = borderWidthFromValue(map['border-top'] || map['border-top-width'] || map['border-width']) ?? allB ?? 0;
+    const bRight = borderWidthFromValue(map['border-right'] || map['border-right-width'] || map['border-width']) ?? allB ?? 0;
+    const bBottom = borderWidthFromValue(map['border-bottom'] || map['border-bottom-width'] || map['border-width']) ?? allB ?? 0;
+    const bLeft = borderWidthFromValue(map['border-left'] || map['border-left-width'] || map['border-width']) ?? allB ?? 0;
+    if (bTop > 1 || bBottom > 1) failures.push(`${label} vertical border (${bTop}px top, ${bBottom}px bottom) exceeds 1px`);
+    if (bLeft !== 3) failures.push(`${label} border-left is ${bLeft}px (expected 3px when untrusted)`);
+    const layers = parseBoxShadowLayers(map['box-shadow'] || '');
+    if (layers.length === 0) {
+      failures.push(`${label} must draw its extra frame edge with box-shadow`);
+      continue;
+    }
+    for (const l of layers) {
+      if (!l.inset && (l.spread > 0 || l.x < 0)) {
+        failures.push(`${label} shadow layer paints left of border box (x=${l.x}, y=${l.y}, spread=${l.spread})`);
+      }
+      if (l.inset && (l.spread > 0 || l.x > 0)) {
+        failures.push(`${label} inset shadow layer paints on left edge (x=${l.x}, y=${l.y}, spread=${l.spread})`);
+      }
+    }
+    const ext = layers.filter((l) => !l.inset);
+    const topExtra = Math.max(0, ...ext.filter((l) => l.y < 0 && l.x === 0).map((l) => -l.y + l.spread));
+    const rightExtra = Math.max(0, ...ext.filter((l) => l.x > 0 && l.y === 0).map((l) => l.x + l.spread));
+    const bottomExtra = Math.max(0, ...ext.filter((l) => l.y > 0 && l.x === 0).map((l) => l.y + l.spread));
+    if (bTop + topExtra < 3) failures.push(`${label} top frame coverage is ${bTop + topExtra}px (< 3px)`);
+    if (bRight + rightExtra < 3) failures.push(`${label} right frame coverage is ${bRight + rightExtra}px (< 3px)`);
+    if (bBottom + bottomExtra < 3) failures.push(`${label} bottom frame coverage is ${bBottom + bottomExtra}px (< 3px)`);
+    if (!ext.some((l) => l.x >= 3 - bRight && l.y <= -(3 - bTop))) {
+      failures.push(`${label} missing top-right corner shadow layer`);
+    }
+    if (!ext.some((l) => l.x >= 3 - bRight && l.y >= 3 - bBottom)) {
+      failures.push(`${label} missing bottom-right corner shadow layer`);
+    }
+  }
 
   assert(failures.length === 0, failures.join('; '));
 });
@@ -1014,12 +1087,25 @@ const RADIUS_LEFT_OUT = new Map([
   ['.explorer .explorer-whole-sample [data-shape-of="header"]', 'semantic diagram shape key sample (concept header), kept as-is'],
 ]);
 
-test('KM15: whole-picture on-chip line samples read at 3:1 in Light and Dark, and every Explorer border-radius is squared or listed', () => {
+test('KM15: kilim.css sets no --line or off-token colours, whole-picture chip samples read at 3:1, and every Explorer border-radius is squared or listed', () => {
   const { rules, light, dark } = looks(KILIM_CSS, HERE, DARK);
   const graphRules = parseCss(read('ui/src/pages/explorer/explorer-graphical.css'));
+  const expTokRules = parseCss(read('ui/src/pages/explorer/explorer-tokens.css'));
   const failures = [];
 
-  // 9A: line samples on pressed .explorer-whole-kinds .explorer-choice chips.
+  // Round 2 A2: no --line override anywhere in kilim.css, and no literal colour outside the two token rules.
+  const literalColorRe = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\s*\(/i;
+  for (const r of rules) {
+    const isTokenBlock = !r.context && (r.selector === HERE || r.selector === DARK);
+    for (const [p, v] of r.decls) {
+      if (p === '--line') failures.push(`kilim.css must not set --line (${keyOf(r)} => ${p}: ${v})`);
+      if (!isTokenBlock && literalColorRe.test(v)) failures.push(`literal colour outside token lines (${keyOf(r)} => ${p}: ${v})`);
+    }
+  }
+
+  // 9A + Round 2 A2: raw explorer-graphical.css line colours measured against the surface the sample actually sits on.
+  const expTokLight = Object.fromEntries(expTokRules.filter((r) => !r.context && r.selector === '.explorer').flatMap((r) => r.decls).filter(([p]) => p.startsWith('--')));
+  const expTokDark = { ...expTokLight, ...Object.fromEntries(expTokRules.filter((r) => !r.context && r.selector === ':root[data-appearance="dark"] .explorer').flatMap((r) => r.decls).filter(([p]) => p.startsWith('--'))) };
   const wholeLight = Object.fromEntries(graphRules.filter((r) => r.selector === '.explorer .explorer-whole').flatMap((r) => r.decls).filter(([p]) => p.startsWith('--')));
   const wholeDark = { ...wholeLight, ...Object.fromEntries(graphRules.filter((r) => r.selector === ':root[data-appearance="dark"] .explorer .explorer-whole').flatMap((r) => r.decls).filter(([p]) => p.startsWith('--'))) };
   const lineTypes = [
@@ -1027,23 +1113,31 @@ test('KM15: whole-picture on-chip line samples read at 3:1 in Light and Dark, an
     ['HAS_INSTANCE', '--whole-instance'],
     ['PROVIDES_VALUES_FOR', '--whole-supplies'],
   ];
-  for (const [look, theme, isDark, wholeVars] of [['light', light, false, wholeLight], ['dark', dark, true, wholeDark]]) {
-    const baseVars = { ...explorerTokens(rules, theme, isDark), ...wholeVars };
-    const blockRgb = resolveColor(theme['--tp-block'], theme, theme);
+  for (const [look, theme, isDark, expToks, wholeVars] of [['light', light, false, expTokLight, wholeLight], ['dark', dark, true, expTokDark, wholeDark]]) {
+    const baseVars = { ...expToks, ...explorerTokens(rules, theme, isDark), ...wholeVars };
+    let surfVal = theme['--tp-block'];
+    let patchRule = null;
+    for (const r of rules) {
+      if (r.context) continue;
+      const isDarkRule = r.selector.includes('[data-appearance="dark"]');
+      if (isDarkRule && !isDark) continue;
+      if (!r.selector.includes('explorer-whole-kinds') || !r.selector.includes('aria-pressed="true"') || !/\bsvg\b/.test(r.selector)) continue;
+      const bgDecl = r.decls.find(([p]) => p === 'background');
+      if (bgDecl) { surfVal = stripImp(bgDecl[1]); patchRule = r; }
+    }
+    if (patchRule) {
+      const pm = Object.fromEntries(patchRule.decls);
+      if (stripImp(pm['box-sizing'] || '') !== 'content-box') failures.push(`${look} sample patch must set box-sizing: content-box`);
+      const pad = stripImp(pm.padding || '');
+      if (!pad || pad === '0' || pad === '0px') failures.push(`${look} sample patch must set non-zero padding`);
+    }
+    const surfRgb = resolveColor(surfVal, baseVars, baseVars);
+    assert(Array.isArray(surfRgb), `${look}: resolved sample surface ${surfVal}`);
     for (const [dataType, origTok] of lineTypes) {
-      let lineVal = wholeVars[origTok];
-      // Check kilim.css override rules matching this pressed chip in this appearance.
-      for (const r of rules) {
-        if (r.context) continue;
-        const isDarkRule = r.selector.includes('[data-appearance="dark"]');
-        if (isDarkRule && !isDark) continue;
-        if (!r.selector.includes('explorer-whole-kinds') || !r.selector.includes(`data-type="${dataType}"`)) continue;
-        const lineDecl = r.decls.find(([p]) => p === '--line');
-        if (lineDecl) lineVal = stripImp(lineDecl[1]);
-      }
+      const lineVal = wholeVars[origTok];
       const lineRgb = resolveColor(lineVal, baseVars, baseVars);
-      const ratio = contrast(lineRgb, blockRgb);
-      if (ratio < 3) failures.push(`${look} whole-picture chip ${dataType}: sample ${lineVal} on --tp-block (${theme['--tp-block']}) is ${ratio.toFixed(2)}:1 (< 3)`);
+      const ratio = contrast(lineRgb, surfRgb);
+      if (ratio < 3) failures.push(`${look} whole-picture chip ${dataType}: sample ${origTok} (${lineVal}) on ${surfVal} is ${ratio.toFixed(2)}:1 (< 3)`);
     }
   }
 
