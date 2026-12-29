@@ -105,7 +105,7 @@ We chose **Option A**.
 
 - Changing any relationship; running `align-properties` on staging or david.tapestry.ninja; firmware's concepts; the lists of allowed values.
 
-## Amendment 1 (proposed, 2026-12-29, at Test Design)
+## Amendment 1 (accepted by the owner, 2026-12-29, at Test Design)
 
 Writing the tests, and running them against a throwaway build, settled three details.
 

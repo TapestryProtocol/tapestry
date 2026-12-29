@@ -62,7 +62,7 @@ const HEADER = 'concept-updated';
 // and primary property unnamed: each counts those two, found by the header its `concept` names (ADR 0001 Amendment 2
 // item 9). Firmware ships no other property node, so no other node of the tree can be firmware's.
 const REWRITTEN = new Set(['propertyTreeGraph', 'primaryProperty']);
-const PROPERTY_WRITES = new Set(['property-added', 'property-changed', 'property-removed', 'schema-changed', 'properties-set-aligned']);
+const PROPERTY_WRITES = new Set(['property-added', 'property-changed', 'property-removed', 'schema-changed', 'properties-set-aligned', 'definitions-aligned']);
 const OWN_SECTIONS = 'tapestryOwnSections';
 // size([…]) > 0 and not any(…), so the test graph's Cypher engine runs it as Neo4j does.
 const ENTRIES = `MATCH (c:GraphChange)

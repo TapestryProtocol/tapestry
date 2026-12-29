@@ -212,7 +212,7 @@ module.exports = {
   description: [
     "Changes the concept whose header's tapestryKey is `concept`: its `name` and `plural` (trimmed, each run of white space one space), its `slug` (kebab-case), and its `description` (an empty one removes it). Give any of them; one already held changes nothing.",
     "A rename changes the names, and the titles and core-node names made from them, wherever each still holds the value the old names made: one edited by hand stays. The concept's slugs, key, labels, address and tapestryKeys never change, so its elements, its schema and its field marks go on working. A header whose JSON holds no key has its singular name's key, and its slug too when it has no slug tag, so a rename moves them; such a rename is refused (`key-in-use`) when another of this instance's concepts holds the key the new name gives, and that refusal carries `holder`: the tapestryKey of the concept that holds the key, its singular name and its key. The answer gives the key and slug the concept holds after the write. A slug is checked for its shape, and one the firmware names one of its concepts by is refused (`firmware-slug`); a concept that already holds such a slug keeps it. Another of this instance's concepts may hold the same slug: `graph resolve` then lists both, and a read that takes one ref, such as graph describe-concept, refuses the slug as `ambiguous-ref` and takes either concept by its tapestryKey. create-concept doesn't find a concept by its slug.",
-    "A rename changes the concept's property nodes by the same rule: a description the old name made, such as `The name of the lamp`, follows wherever the node still holds it, and one written by hand stays, so the property tree stays in line with the JSON schema. Another author's property node stays as it is. After the commit, the JSON the Tapestry LMDB holds for each node this call changed is built again from the graph; `cacheNotRebuilt` names each one still behind, and why. A call that gives only values the concept holds changes none of these nodes, and builds it again for all of them.",
+    "A rename changes the concept's property nodes by the same rule: a description the old name made, such as `The name of the lamp`, follows wherever the node still holds it, and one written by hand stays, so the property tree stays in line with the JSON schema, and so do the definitions the primary property and each property with properties under it hold of them. Another author's property node stays as it is. After the commit, the JSON the Tapestry LMDB holds for each node this call changed is built again from the graph; `cacheNotRebuilt` names each one still behind, and why. A call that gives only values the concept holds changes none of these nodes, and builds it again for all of them.",
     "A new singular name reaches the concept's elements, in its sets too: an element made in the concept holds its name in its JSON's word block, such as `gadget: spoon`, and that name and title follow in the same transaction; `elementsRenamed` counts them. Only what the concept's name made changes: a name written another way, another author's element and an element made in another concept stay, and so do every element's own name, slug and address. An element that still holds a name the concept had before, by the change entries, follows too, also in a call that gives the name the concept holds; one that changes nothing else then answers `updated` with nothing in `changed`. The call answers once each element's stored JSON is built again, so a rename of a concept with many elements takes longer.",
     "Only this instance's own concepts change: its header's author is the instance's assistant, with or without a letter. A firmware concept, another author's, and a new singular name for a concept the server finds by its name, or onto such a name, are refused. For a concept with a letter, the graph then differs from it: `letterOutOfDate` says so, and export nostr is what sends a new one. Nothing is signed.",
   ].join('\n\n'),
@@ -336,6 +336,8 @@ module.exports = {
     const jsonByRole = {};
     let renamed = [];
     let properties = [];
+    let copied = [];
+    let aligned = [];
     if (renames) {
       const r = K.renameRows(facts, d, ta, oldNames, newNames);
       props.push(...r.props);
@@ -348,6 +350,8 @@ module.exports = {
         const t = P.renamedTree(tree, { was, now, rootJson: r.json.primaryProperty || primary.json });
         tagProps.push(...t.tags);
         properties = t.nodes;
+        copied = t.copied;
+        aligned = t.aligned;
         if (t.rootJson) {
           jsonByRole.primaryProperty = t.rootJson;
           if (!renamed.includes('primaryProperty')) renamed = K.ROLES.filter((role) => role === 'primaryProperty' || renamed.includes(role));
@@ -392,13 +396,14 @@ module.exports = {
       : { following: [], changes: [], late: [] };
 
     const touched = new Set([...renamed, ...(changed.some((f) => f === 'slug' || f === 'description') ? ['conceptHeader'] : [])]);
-    const letterOutOfDate = [...touched].some((role) => facts.nodes[role] && facts.nodes[role].hasLetter) || properties.some((p) => p.hasLetter) || following.some((e) => e.hasLetter);
+    const letterOutOfDate = [...touched].some((role) => facts.nodes[role] && facts.nodes[role].hasLetter) || [...properties, ...copied].some((p) => p.hasLetter) || following.some((e) => e.hasLetter);
     const changes = [];
     const was = { name: oldNames.singular, plural: oldNames.plural, slug: h.slug, description: oldDescription };
     const now = { name: newNames.singular, plural: newNames.plural, slug: newSlug, description: newDescription };
     for (const f of changed) changes.push({ change: 'concept-updated', concept: h.key, field: f, was: was[f] === undefined ? null : was[f], now: now[f] === undefined ? null : now[f] });
     const cores = renamed.filter((r) => r !== 'conceptHeader').map((r) => facts.nodes[r].key);
     if (cores.length) changes.push({ change: 'core-nodes-renamed', concept: h.key, nodes: cores, count: cores.length });
+    if (aligned.length) changes.push({ change: 'definitions-aligned', concept: h.key, nodes: aligned });
     for (const p of properties) changes.push({ change: 'property-changed', concept: h.key, node: p.key, field: p.field, path: p.path, was: p.was, now: p.now });
     changes.push(...followed);
     const description = newDescription || (json && json.conceptHeader && typeof json.conceptHeader.description === 'string' ? json.conceptHeader.description : null);
@@ -407,6 +412,6 @@ module.exports = {
     const slugTagged = headerTags.some((x) => x.type === 'slug') || changed.includes('slug');
     const after = K.derivedOf(json, newNames.singular, slugTagged ? newSlug : null);
     const concept = K.answerOf({ ...h, names: { ...newNames }, slug: after.slug, oKey: after.oKey, description }, facts.roles);
-    return { data: { outcome: 'updated', concept, changed, elementsRenamed: following.length, letterOutOfDate, ...toRefresh(facts, [...touched], [...named(properties), ...named(following), ...named(late)]) }, changes };
+    return { data: { outcome: 'updated', concept, changed, elementsRenamed: following.length, letterOutOfDate, ...toRefresh(facts, [...touched], [...named(properties), ...named(copied), ...named(following), ...named(late)]) }, changes };
   },
 };

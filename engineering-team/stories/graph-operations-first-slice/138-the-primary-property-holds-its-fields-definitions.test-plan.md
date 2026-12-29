@@ -1,7 +1,7 @@
 # Test Plan: Story 138 — the primary property holds its fields' full definitions
 
 **Story:** `engineering-team/stories/graph-operations-first-slice/138-the-primary-property-holds-its-fields-definitions.md`
-**ADR:** `engineering-team/decisions/graph-operations-first-slice/0138-a-parent-property-holds-its-properties-definitions.md` (with Amendment 1, proposed)
+**ADR:** `engineering-team/decisions/graph-operations-first-slice/0138-a-parent-property-holds-its-properties-definitions.md` (with Amendment 1)
 **Date:** 2026-12-29
 
 ## Coverage map
@@ -33,7 +33,7 @@ PD tests are in `test/operations/graph/parents-hold-definitions.test.js` (new). 
 
 ## Existing tests this changes
 
-Found by running 367 existing suites, every operations suite among them, against the throwaway build. Three pin what this story changes. None is changed until the owner agrees; each is changed at Implementation.
+Found by running 367 existing suites, every operations suite among them, against the throwaway build. Three pin what this story changes. The owner agreed to all three on 2026-12-29 ("Approve all and build").
 
 | Test | Today | After |
 |---|---|---|

@@ -27,6 +27,7 @@
  *                                      changes, and the nodes the Tapestry LMDB is behind on until the work after the
  *                                      commit (ADR word-property-nodes/0001 Decision 5)
  *   pieceOf, viewOf, definitionOf, sectionOf, documentOf, withFillIns   Decisions 1 to 3, in memory
+ *   listsBehind(tree)                  the parents whose list isn't what the properties under them say (ADR 0138), in memory
  *   planFor(tree, section)             the added, changed and removed of Decisions 6 and 7.4, by path, in memory
  *   schemaProblem(doc, oKey, o)        Decisions 3 and 4 on a document: null, or { code, message }; o.word for word's
  *   outsideChanged(doc0, given, oKey)  what a schema given for word would lose or change outside its section
@@ -136,6 +137,19 @@ const PROPERTY = Object.freeze({
   },
 });
 const PROPERTIES = (description) => ({ type: 'array', items: PROPERTY, description });
+const ALIGNED = Object.freeze({
+  type: 'array',
+  description: "The nodes whose copies of the definitions under them were behind before the write, and were brought in line: the concept's primary property first when it was one",
+  items: {
+    type: 'object',
+    required: ['node', 'field', 'fields'],
+    properties: {
+      node: { type: 'string', description: "The node's tapestryKey: the primary property, or a property with properties under it" },
+      field: { type: 'string', description: "Its key; the primary property's is the concept's" },
+      fields: { type: 'array', items: { type: 'string' }, description: 'The keys whose definition it lacked or held another of' },
+    },
+  },
+});
 const CAUGHT_UP = Object.freeze({
   type: 'object',
   required: ['added', 'changed', 'removed'],
@@ -323,14 +337,16 @@ function viewType(piece) {
 /**
  * The property concept's view of a piece (Decision 1), rebuilt on every write: key, type, title and description when
  * the piece has them as text, required when it has a required list, and, when it has children or an empty properties,
- * properties as { <key>: { type } } in their order. Firmware's property schema and the hygiene check read this shape.
+ * properties as { <key>: the child's full definition } in their order (ADR graph-operations-first-slice/0138 Decision 1):
+ * a copy, which decides nothing; each child's own piece does. `kids` is each child's { field, definition }. Firmware's
+ * property schema allows it, and the hygiene check compares its keys and types.
  */
 function viewOf(key, piece, kids) {
   const v = { key, type: viewType(piece) };
   if (typeof piece.title === 'string') v.title = piece.title;
   if (typeof piece.description === 'string') v.description = piece.description;
   if (Array.isArray(piece.required)) v.required = [...piece.required];
-  if (kids.length || isObject(piece.properties)) v.properties = Object.fromEntries(kids.map((k) => [k.field, { type: viewType(k.piece) }]));
+  if (kids.length || isObject(piece.properties)) v.properties = Object.fromEntries(kids.map((k) => [k.field, copy(k.definition)]));
   return v;
 }
 
@@ -479,6 +495,32 @@ function definitionOf(tree, ref) {
   return def;
 }
 const sectionOf = (tree) => definitionOf(tree, tree.root);
+/** How a parent lists a child (ADR 0138 Decision 1): its full definition, or its type alone when it has no piece. */
+function listedAs(tree, rec) {
+  if (!isObject(rec.piece)) return { type: viewType({ type: typeOfRec(rec) }) };
+  const def = copy(rec.piece);
+  const kids = childrenOf(tree, rec.ref);
+  if (kids.length || isObject(def.properties)) def.properties = Object.fromEntries(kids.map((k) => [k.field, listedAs(tree, k)]));
+  return def;
+}
+/** A parent's list of the properties under it, in order. */
+const listOf = (tree, rec) => Object.fromEntries(childrenOf(tree, rec.ref).map((k) => [k.field, listedAs(tree, k)]));
+/**
+ * The parents whose list isn't what the nodes under them say → [{ rec, fields }], fields those that differ, parents first
+ * (ADR 0138 Decisions 5 and 7). A node with none under it isn't judged, nor is a JSON schema node, which holds no list.
+ */
+function listsBehind(tree) {
+  const out = [];
+  for (const rec of [tree.recs.get(tree.root), ...below(tree)]) {
+    const kids = childrenOf(tree, rec.ref);
+    if (!kids.length || rec.said || rec.schemaNode) continue;
+    const held = isObject(rec.json) && isObject(rec.json.property) && isObject(rec.json.property.properties) ? rec.json.property.properties : {};
+    const want = listOf(tree, rec);
+    const fields = [...new Set([...Object.keys(want), ...Object.keys(held)])].filter((f) => !has(held, f) || !has(want, f) || !same(held[f], want[f]));
+    if (fields.length) out.push({ rec, fields });
+  }
+  return out;
+}
 /** Whether a rec's parent requires it: the parent's piece's required list, or, for a node in the old shape under a parent with no piece, its own flag. */
 function requiredIn(tree, rec) {
   const parent = tree.recs.get(rec.parent);
@@ -833,7 +875,7 @@ const sameTypes = (a, b) => same([...typesOf(a)].sort(), [...typesOf(b)].sort())
 
 /** The node's JSON as the write leaves it (Decisions 1 and 5): its word block, the view and the piece. */
 function jsonFor(tree, rec) {
-  const kids = childrenOf(tree, rec.ref);
+  const kids = childrenOf(tree, rec.ref).map((k) => ({ field: k.field, definition: listedAs(tree, k) }));
   const property = { ...viewOf(rec.field, rec.piece, kids), schema: copy(rec.piece) };
   const base = isObject(rec.json) ? rec.json : {};
   if (rec.ref === tree.root) return Object.fromEntries([...Object.entries(base).filter(([k]) => k !== 'property'), ['property', property]]);
@@ -944,6 +986,7 @@ const notYetRebuilt = (list) => list.map((n) => ({ key: n.key, name: n.name, out
  */
 async function commit(tx, read, st, { target, frame, dryRun = false }) {
   const { t0, t1, plan0, inst, header: h, oKey, word } = st;
+  const listsWere = listsBehind(t0);
   const plan1 = planFor(t1, target);
   const t2 = plan1.tree;
   // A node catching up would add and the write's own change takes out again changes nothing, so neither is recorded.
@@ -1146,6 +1189,8 @@ async function commit(tx, read, st, { target, frame, dryRun = false }) {
   };
   const now = (ref) => propertyIn(t2.recs.has(ref) ? t2 : t1, ref);
   const thenIn = (tree) => (ref) => propertyIn(tree.recs.has(ref) ? tree : t0, ref);
+  // The nodes whose lists were behind before the write, and are still in the tree (ADR 0138 Decision 7).
+  const aligned = listsWere.filter(({ rec }) => t2.recs.has(rec.ref)).map(({ rec, fields }) => ({ node: rec.key, field: rec.field, fields }));
   const changes = [];
   if (dryRun) return { t0, t1, t2, plan1, newDoc, filledIn, docChanged, elements, changes, propertiesSet: null, ...answerOf() };
   const entry = (name, x, extra, catchUp) => ({ change: name, concept: h.key, node: (ids.get(x.ref) || {}).key, field: x.path[x.path.length - 1], path: x.path, ...extra, ...(catchUp ? { catchUp: true } : {}) });
@@ -1157,6 +1202,7 @@ async function commit(tx, read, st, { target, frame, dryRun = false }) {
   for (const c of own.changed) changes.push(entry('property-changed', c, { was: shapeOf(c.was), now: shapeOf(c.now) }, false));
   for (const r of own.removed) changes.push(removedEntry(r, false));
   if (docChanged) changes.push({ change: 'schema-changed', concept: h.key, node: st.schemaNode.key, was: st.doc0 === null ? null : copy(st.doc0), now: copy(newDoc) });
+  if (aligned.length) changes.push({ change: 'definitions-aligned', concept: h.key, nodes: aligned.map((a) => a.node) });
   if (ps && (ps.labelled || ps.linked || ps.elementsAdded)) {
     changes.push({ change: 'properties-set-aligned', concept: h.key, node: ps.key, labelled: ps.labelled, linked: ps.linked, elementsAdded: ps.elementsAdded });
   }
@@ -1170,6 +1216,7 @@ async function commit(tx, read, st, { target, frame, dryRun = false }) {
       letterOutOfDate: touched.some((r) => r.hasLetter === true),
       cacheOutOfDate: behind.length > 0,
       cacheNotRebuilt: notYetRebuilt(behind),
+      aligned,
       caughtUp: { added: caught.added.map((a) => now(a.ref)), changed: caught.changed.map((c) => now(c.ref)), removed: caught.removed.map((r) => thenIn(t0)(r.ref)) },
       own: { added: own.added.map((a) => now(a.ref)), changed: own.changed.map((c) => now(c.ref)), removed: own.removed.map((r) => thenIn(t1)(r.ref)) },
       now,
@@ -1213,12 +1260,18 @@ async function commit(tx, read, st, { target, frame, dryRun = false }) {
  * a core node, which a rename changes whoever wrote it. `rootJson` is its JSON as the rest of the rename leaves it.
  * → { tags: [{ key, props }] to write; rootJson, the primary property's JSON when this changes it, else null;
  *     nodes: the property nodes changed, each { key, name, field, path, was, now, hasLetter }, was and now as a
- *     property-changed entry gives them, with the description too for a node in the older shape, whose schema is null }
+ *     property-changed entry gives them, with the description too for a node in the older shape, whose schema is null;
+ *     copied: the property nodes whose list alone changed, each { key, name, hasLetter };
+ *     aligned: the tapestryKeys of the parents whose list was behind before the rename and no longer is }
+ * Each parent's list of its properties' definitions follows the nodes under it (ADR 0138 Decision 4), but for another
+ * author's node.
  */
 function renamedTree(tree, { was, now, rootJson }) {
-  const out = { tags: [], rootJson: null, nodes: [] };
+  const out = { tags: [], rootJson: null, nodes: [], copied: [], aligned: [] };
+  const jsons = new Map();
   if (tree.tangled.length) return out;
-  for (const rec of [tree.recs.get(tree.root), ...below(tree)]) {
+  const all = [tree.recs.get(tree.root), ...below(tree)];
+  for (const rec of all) {
     const root = rec.ref === tree.root;
     if (!root && !rec.own) continue;
     const path = pathOf(tree, rec);
@@ -1243,6 +1296,7 @@ function renamedTree(tree, { was, now, rootJson }) {
     const described = !root && texts.includes('description') && rec.tags.find((t) => t.type === 'description' && t.value === before.description);
     if (described) tags.push({ key: described.key, props: { value: after.description } });
     if (tags.some((t) => typeof t.key !== 'string')) continue;
+    jsons.set(rec.ref, json);
     if (root) {
       out.rootJson = json;
       continue;
@@ -1251,6 +1305,28 @@ function renamedTree(tree, { was, now, rootJson }) {
     const required = requiredIn(tree, rec);
     const said = (schema, property) => ({ ...shapeOf({ schema, required }), ...(isObject(schema) ? {} : { description: property.description }) });
     out.nodes.push({ key: rec.key, name: nameOfNode(rec.node), field: rec.field, path, was: said(rec.piece, rec.json.property), now: said(json.property.schema, json.property), hasLetter: rec.hasLetter });
+  }
+  // Each parent's list, from the nodes as they now stand (ADR 0138 Decision 4). Those that were behind before the rename
+  // are named, as any property write names them (Amendment 1).
+  const wereBehind = new Set(listsBehind(tree).map(({ rec }) => rec.ref));
+  const jsonNow = (r) => jsons.get(r.ref) || (r.ref === tree.root ? rootJson : r.json);
+  const pieceIn = (j) => (isObject(j) && isObject(j.property) && isObject(j.property.schema) ? j.property.schema : null);
+  const after = { ...tree, recs: new Map(all.map((r) => [r.ref, { ...r, json: jsonNow(r), piece: pieceIn(jsonNow(r)) }])) };
+  delete after.kids;
+  for (const { rec } of listsBehind(after)) {
+    const root = rec.ref === tree.root;
+    const tag = rec.tags.find((t) => t.type === 'json');
+    if ((!root && !rec.own) || !isObject(rec.json) || !isObject(rec.json.property) || !tag || typeof tag.key !== 'string') continue;
+    const json = copy(rec.json);
+    json.property.properties = listOf(after, rec);
+    if (wereBehind.has(rec.ref)) out.aligned.push(rec.key);
+    if (root) { out.rootJson = json; continue; }
+    const row = out.tags.find((t) => t.key === tag.key);
+    if (row) row.props.value = JSON.stringify(json);
+    else {
+      out.tags.push({ key: tag.key, props: { value: JSON.stringify(json) } });
+      out.copied.push({ key: rec.key, name: nameOfNode(rec.node), hasLetter: rec.hasLetter });
+    }
   }
   return out;
 }
@@ -1396,9 +1472,9 @@ module.exports = {
   NOT_INSTALLED, UNKNOWN_CONCEPT, FIRMWARE_CONCEPT, NOT_OWN_CONCEPT, NO_PRIMARY_PROPERTY, NOT_WRAPPED_NOW, NOT_WRAPPED_GIVEN,
   GRAPH_CONTEXT_KEPT, UNREADABLE_SCHEMA, TANGLED_TREE, NOT_OWN_NODE, BAD_NAME, BAD_TYPE, BAD_DESCRIPTION, BAD_PARENT, BAD_SCHEMA, NAME_IN_USE,
   HAS_PROPERTIES, MARKED_FIELD, SCHEMA_TOO_LARGE, NO_FREE_ADDRESS, NOTHING_TO_CHANGE, UNKNOWN_PROPERTY, NOT_IN_SCHEMA,
-  PIECE_INPUT, PROPERTY, PROPERTIES, CAUGHT_UP, ELEMENTS, FILLED_IN, LETTER, CACHE, CACHE_NOT_REBUILT, PROPERTIES_SET,
+  PIECE_INPUT, PROPERTY, PROPERTIES, ALIGNED, CAUGHT_UP, ELEMENTS, FILLED_IN, LETTER, CACHE, CACHE_NOT_REBUILT, PROPERTIES_SET,
   isObject, has, copy, same, typesOf, show, cleanKey, cleanDescription, typeProblem, keyProblem, parseObject, pieceInput,
-  pieceOf, viewType, viewOf, documentOf, withFillIns, outsideChanged, schemaProblem, placeOf,
+  pieceOf, viewType, viewOf, documentOf, withFillIns, outsideChanged, schemaProblem, placeOf, listsBehind,
   childrenOf, below, pathOf, definitionOf, sectionOf, requiredIn, findRec, defAt, planFor, differences,
   requireInstalled, conceptOfProperty, conceptsOfProperty, load, commit, labelOfRec, conceptLabel,
   // graph create-concept makes a new concept's property tree with these (ADR graph-operations-first-slice/0132).
