@@ -77,3 +77,22 @@
 ## Verdict (round 2)
 
 **CHANGES_REQUESTED**
+
+# Round 3
+
+**Diff:** `git show 1404711e0`, by the same agent as round 2. Findings 9, 11, 12 and 13 are fixed; 10 is fixed at the top level only.
+
+- **Gate:** started as `review138d`, stopped unfinished once the finding below showed the code must change.
+
+### Blocking
+
+14. **`src/operations/catalog/graph/_properties.js`, `listedAs` and `listOf`.** Finding 10 one level down. A field the schema has and no node holds, inside a child, still made the parent's copy count as behind, and a rename wrote it into that copy although the child's own list lacked it, and recorded a repair. Asked change: judge a copy from the nodes alone at every depth; a rename keeps such a field only where the copy already has it.
+
+### Non-blocking, to fix in the same round
+
+15. **`describe-concept.js`.** The promise about `align-properties` should say that it is refused where it would have to change another author's node.
+16. **ADR 0138 Amendment 2, item 4.** Its last clause should say when a rename takes the schema's definition for such a field: when the list is rebuilt.
+
+## Verdict (round 3)
+
+**CHANGES_REQUESTED**

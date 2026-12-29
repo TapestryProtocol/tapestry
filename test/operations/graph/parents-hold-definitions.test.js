@@ -36,6 +36,7 @@
  *   PD20 [Amendments 1 and 2] a field with no node isn't reported here, and a rename keeps it
  *   PD21 [Amendment 2] a rename follows the schema's order; an order wrong further down counts; a foreign node's tags do
  *   PD22 [Decision 5] describe-concept promises align-properties only where it would be taken
+ *   PD23 [Amendment 2] a field with no node further down isn't reported either, and a rename never adds one to a copy
  */
 
 const fs = require('fs');
@@ -510,6 +511,31 @@ test("PD22 [Decision 5]: describe-concept promises align-properties only where i
   r.refused('a', 409, 'unreadable-schema');
   const said = behindIn(r.data('d'));
   assert(said.length === 1 && !/align-properties/.test(said[0]) && /set-schema/.test(said[0]), `PD22: it names graph set-schema instead; got ${show(said)}`);
+  // Another author's node in the older shape can't be brought in line, so align-properties is refused: it says so.
+  const t = W.run(await from('theirs-older', { edit: (st) => { outline(st, s.ferret); theirsIs(s.f.coat)(st); editJson(st, s.f.coat, (j) => { delete j.property.schema; }); } }), [get('d', 'describe-concept', { concept: c }), post('a', 'align-properties', { concept: c })], quick);
+  t.refused('a', 409, 'not-own-node');
+  assert(behindIn(t.data('d')).some((m) => /align-properties/.test(m) && /refused where it would have to change another author's node/.test(m)), `PD22: and it says when another author's node may stand in the way; got ${show(behindIn(t.data('d')))}`);
+});
+
+test("PD23 [Amendment 2]: a field with no node further down isn't reported either, and a rename never adds one to a copy", async () => {
+  const s = await scene();
+  const c = s.ferret.conceptHeader;
+  const gained = {
+    'a field gained under coat': [(p) => { p.coat.properties.sheen = { type: 'string' }; }, (list) => !('sheen' in list.coat.properties)],
+    'breed made an object': [(p) => { p.breed = { type: 'object', properties: { a: { type: 'string' } } }; }, (list) => list.breed.type === 'string' && !('properties' in list.breed)],
+  };
+  for (const [what, [edit, right]] of Object.entries(gained)) {
+    const r = W.run(await from('gained', { edit: (st) => editSection(st, s.ferret, edit) }), [get('d', 'describe-concept', { concept: c }), polecat(s)], quick);
+    assert(show(r.data('d').problems.map((p) => p.code)) === show(['tree-behind-schema']), `PD23: ${what}: the tree is behind, no copy is; got ${show(r.data('d').problems)}`);
+    assert(ofKind(r.data('n'), 'definitions-aligned').length === 0, `PD23: ${what}: a rename records no repair; got ${show(r.data('n').change)}`);
+    const list = listOf(r.state(), s.ferret.primaryProperty);
+    assert(right(list) && /polecat/.test(list.description.description), `PD23: ${what}: and adds nothing no node holds; got ${show(list)}`);
+  }
+  // One that a copy does hold, further down, stays, as the JSON Schema says it.
+  const r = W.run(await from('kept', { edit: (st) => drop(st, s.f.colour) }), [get('d', 'describe-concept', { concept: c }), polecat(s)], quick);
+  assert(behindIn(r.data('d')).length === 0, `PD23: colour's node missing leaves no copy behind; got ${show(r.data('d').problems)}`);
+  r.data('n');
+  assert(show(listOf(r.state(), s.ferret.primaryProperty)) === show(sectionOf(r.state(), s.ferret).properties), `PD23: a rename keeps colour in the primary property's copy of coat; got ${show(listOf(r.state(), s.ferret.primaryProperty))}`);
 });
 
 test('PD12 [Decisions 6 and 9]: the declaration, the catalog, the skill and BIBLE', () => {

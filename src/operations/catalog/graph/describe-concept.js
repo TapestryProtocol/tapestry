@@ -426,7 +426,8 @@ async function propertiesPart(read, key, label, oKey, schema, marked, report, D,
     // In the instance's own concept, another author's node keeps what it holds (ADR graph-operations-first-slice/0138 Amendment 2).
     const theirs = writable ? behind.filter(({ rec }) => !rec.own) : [];
     const ours = behind.filter((b) => !theirs.includes(b));
-    if (ours.length) report('definitions-behind', `In ${label}, these don't hold the definitions the properties under them do. ${said(ours)}.${!writable ? '' : schema.comparable ? ' The next property write brings them in line, and graph align-properties does only that.' : ' The property writes refuse this concept until graph set-schema replaces its schema, which brings them in line too.'}`);
+    const inTheWay = P.below(tree).some((r) => !r.own) ? " Either is refused where it would have to change another author's node." : '';
+    if (ours.length) report('definitions-behind', `In ${label}, these don't hold the definitions the properties under them do. ${said(ours)}.${!writable ? '' : schema.comparable ? ` The next property write brings them in line, and graph align-properties does only that.${inTheWay}` : ' The property writes refuse this concept until graph set-schema replaces its schema, which brings them in line too.'}`);
     if (theirs.length) report('definitions-behind', `In ${label}, these of another author's don't hold the definitions the properties under them do. ${said(theirs)}. No operation changes another author's node, so they stay as they are; the schema and what fits it are unaffected.`);
   }
   let inLine = null;

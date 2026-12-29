@@ -31,7 +31,7 @@ PD tests are in `test/operations/graph/parents-hold-definitions.test.js` (new). 
 - [x] The new change kind counts as an edit of the concept for the firmware lock (`KINDS` in `test/operations/lifecycle/firmware-edits.test.js`; FE17, FE18).
 - [x] The reduction checklist's verdict on an object property, and the time taken on 1,000 properties: checked while building, as the ADR asks. The results are in the ADR under "Found while building", with one row of the checklist that changes.
 
-## Added after the first and second reviews (Amendment 2)
+## Added after the first three reviews (Amendment 2)
 
 | Test | Holds |
 |---|---|
@@ -44,7 +44,8 @@ PD tests are in `test/operations/graph/parents-hold-definitions.test.js` (new). 
 | PD19 | nor does such a property stop a write when what is under it catches up to what its list already says |
 | PD20 | a field with no node isn't reported as `definitions-behind`; a rename keeps it in the list, and records no repair on a concept with no property nodes |
 | PD21 | a rename follows the schema's order, and names a list only out of order; an order wrong further down counts; a foreign node whose tags would change refuses the write |
-| PD22 | `describe-concept` names `set-schema`, not `align-properties`, where the schema can't be read |
+| PD22 | `describe-concept` names `set-schema`, not `align-properties`, where the schema can't be read, and says when another author's node may stand in the way |
+| PD23 | a field with no node further down isn't reported either; a rename never adds one to a copy, and keeps one a copy has |
 
 ## Existing tests this changes
 

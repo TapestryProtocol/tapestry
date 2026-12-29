@@ -495,22 +495,28 @@ function definitionOf(tree, ref) {
   return def;
 }
 const sectionOf = (tree) => definitionOf(tree, tree.root);
-/** How a parent lists a child (ADR 0138 Decision 1): its full definition, or its type alone when it has no piece. */
-function listedAs(tree, rec) {
+/**
+ * How a parent lists a child (ADR 0138 Decision 1): its full definition, or its type alone when it has no piece. `held`
+ * and `rebuild` are listOf's.
+ */
+function listedAs(tree, rec, held = null, rebuild = false) {
   if (!isObject(rec.piece)) return { type: viewType({ type: typeOfRec(rec) }) };
   const def = copy(rec.piece);
-  const list = listOf(tree, rec);
+  const list = listOf(tree, rec, held, rebuild);
   if (Object.keys(list).length || isObject(def.properties)) def.properties = list;
   return def;
 }
 /**
- * A parent's list of the properties under it, in order: each as its node says it, and, in a tree inOrderOf gave its
- * section, a field the section declares that has no node, as the section says it.
+ * A parent's list of the properties under it, in order, as their nodes say them. Given `held`, the list as it stands, in a
+ * tree inOrderOf gave its section: a field the section declares that has no node is kept where `held` has it, and never
+ * added; as `held` has it, or, with `rebuild`, as the section says it (ADR 0138 Amendment 2).
  */
-function listOf(tree, rec) {
+function listOf(tree, rec, held = null, rebuild = false) {
   const kids = new Map(childrenOf(tree, rec.ref).map((k) => [k.field, k]));
-  const declared = rec.declared || {};
-  return Object.fromEntries([...new Set([...Object.keys(declared), ...kids.keys()])].map((f) => [f, kids.has(f) ? listedAs(tree, kids.get(f)) : copy(declared[f])]));
+  const declared = held && rec.declared ? rec.declared : {};
+  const names = new Set([...Object.keys(declared).filter((f) => kids.has(f) || has(held, f)), ...kids.keys()]);
+  const under = (f) => held && (has(held, f) && isObject(held[f]) && isObject(held[f].properties) ? held[f].properties : {});
+  return Object.fromEntries([...names].map((f) => [f, kids.has(f) ? listedAs(tree, kids.get(f), under(f), rebuild) : copy(rebuild ? declared[f] : held[f])]));
 }
 /** The tree with each parent's children in the order `section`, a definition of the root, has them, and what it declares there. */
 function inOrderOf(tree, section) {
@@ -532,7 +538,7 @@ const heldList = (json) => (isObject(json) && isObject(json.property) && isObjec
 /**
  * The parents whose list isn't what the nodes under them say → [{ rec, fields }], fields those that differ or stand
  * elsewhere, parents first (ADR 0138 Decisions 5 and 7; Amendment 2). `section`, the concept's in its JSON Schema, gives
- * the order. A field the section declares that has no node isn't judged here: the tree is behind the schema, which is
+ * the order. A field the section declares that has no node isn't judged, at any depth: the tree is behind the schema, which is
  * another matter. One listed that neither has is left over, on a node with none under it too when there is a section to
  * tell by. A JSON schema node holds no list, so it isn't judged.
  */
@@ -542,7 +548,7 @@ function listsBehind(tree0, section = null) {
   for (const rec of [tree.recs.get(tree.root), ...below(tree)]) {
     if (rec.said || rec.schemaNode) continue;
     const held = heldList(rec.json);
-    const want = listOf(tree, rec);
+    const want = listOf(tree, rec, held);
     // The place of each field both have, among those both have, so that one missing doesn't put the rest out of place.
     const both = Object.keys(held).filter((f) => has(want, f));
     const place = new Map(Object.keys(want).filter((f) => has(held, f)).map((f, i) => [f, i]));
@@ -1364,7 +1370,8 @@ function renamedTree(tree, { was, now, rootJson }) {
     const tag = rec.tags.find((t) => t.type === 'json');
     if ((!root && !rec.own) || !isObject(rec.json) || !isObject(rec.json.property) || !tag || typeof tag.key !== 'string') continue;
     const json = copy(rec.json);
-    if (Object.keys(listOf(ordered, rec)).length || (isObject(rec.piece) && isObject(rec.piece.properties))) json.property.properties = listOf(ordered, rec);
+    const list = listOf(ordered, rec, heldList(rec.json), true);
+    if (Object.keys(list).length || (isObject(rec.piece) && isObject(rec.piece.properties))) json.property.properties = list;
     else delete json.property.properties;
     if (wereBehind.has(rec.ref)) out.aligned.push(rec.key);
     if (root) { out.rootJson = json; continue; }
