@@ -80,6 +80,7 @@ const K = {
   paperValues: uuid(10),
   paperText: uuid(11),
   paperPlain: uuid(12),
+  paperReadable: uuid(912),
   observer: uuid(20),
   outsideWord: uuid(21),
   unnamedWord: uuid(22),
@@ -197,6 +198,16 @@ function makeFetch(overrides = {}) {
           { concept: K.manuscript, field: 'outsideEnumerated', source: { tapestryKey: K.glossaryConcept, name: 'physics glossary entry' } },
           { concept: K.manuscript, field: 'plainEnumerated', source: { tapestryKey: K.glossaryConcept, name: 'physics glossary entry' } },
         ],
+      });
+    }
+    if (node === K.paperReadable) {
+      const readable = { concept: K.manuscript, source: { tapestryKey: K.glossaryConcept, name: 'physics glossary entry' }, format: 'glossary.slug', named: [{ value: 'observer', tapestryKey: K.observer, name: 'Observer' }] };
+      return ok({
+        node, pov: POV, header: false, json: 'held',
+        concepts: [{ tapestryKey: K.manuscript, name: 'physics manuscript', key: 'sec' }],
+        sections: { sec: { term: 'observer', terms: ['observer', 'gone'] } },
+        schemas: [{ schema: { tapestryKey: K.manuscriptSchema, name: 'Schema' }, concept: { tapestryKey: K.manuscript, name: 'physics manuscript', key: 'sec' }, fields: ['term', 'terms'] }],
+        enumerated: [{ ...readable, field: 'term' }, { ...readable, field: 'terms' }],
       });
     }
     if (node === K.paperText) {
@@ -599,6 +610,18 @@ test('LP8: 401 and 403 on list-node-links forward to onReadStatus', async () => 
   });
   await withPage({ at: `/explorer/node/${K.paperValues}`, answers: { 'list-node-links': R403 } }, async (p) => {
     assert(p.status.includes(403), 'LP8: 403 forwarded');
+  });
+});
+
+test('LP10 [graph-operations-first-slice #137]: a readable value that names an element shows its name as a link, with no caption; one that names none keeps X142', async () => {
+  await withPage({ at: `/explorer/node/${K.paperReadable}` }, async (p) => {
+    const card = fieldsCard(p.env.tree);
+    const links = all(card, (x) => isNode(x) && x.type === 'a');
+    const to = (name) => links.filter((a) => flat(text(a)) === name);
+    assert(to('Observer').length === 2 && to('Observer').every((a) => a.props.href.startsWith(`/explorer/node/${K.observer}`)), `LP10: the value alone and the one in the list link to Observer; got ${show(links.map((a) => [flat(text(a)), a.props.href]))}`);
+    const body = flat(text(card));
+    assert(body.split('Plain text. It links to no element').length === 2 && body.includes('gonePlain text. It links to no element of the concept physics glossary entry.'), `LP10: X142 under "gone" alone; got ${show(body)}`);
+    assert(readsOf(p, 'list-node-links').length === 0, 'LP10: nothing more is read');
   });
 });
 

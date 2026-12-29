@@ -33,6 +33,7 @@
  *   EF12 [Decision 5] a rename and a new rabbit can't pass each other
  *   EF13 [Decision 8] describe-concept and list-elements give the format and each value
  *   EF14 the declarations: the inputs, the outcome and the refusals
+ *   EF17 [story 137] list-node-fields says which elements a word's readable values name, for the owner's point of view
  */
 
 const fs = require('fs');
@@ -465,6 +466,25 @@ test('EF16 [AC4, Decision 6; review round 1, finding 3]: the holders of a value 
   const cut = await go({ limit: 2 });
   assert(!cut.rows.length && cut.more === true, `EF16: a read with a limit says it was cut; got ${show(cut)}`);
   assert(!/limit/.test((/holdersOf\([^;]*;/.exec(fs.readFileSync(path.join(ROOT, 'src/operations/formats.js'), 'utf8')) || [''])[0]), 'EF16: the end check gives no limit');
+});
+
+test('EF17 [story 137, AC1 to AC4]: list-node-fields names the elements a word\'s readable values name, from the owner\'s point of view, and none for a value no element has', async () => {
+  const { k, state } = await formatted();
+  // The store as the page's reader finds it: each rabbit's JSON as the graph holds it, Clover's breed a value no element has.
+  const held = (key, fn = () => {}) => { const j = JSON.parse(tagJson(state, key).props.value); fn(j); return [key, j]; };
+  const entries = [held(k.Thumper), held(k.Hazel, (j) => { j.rabbit.kin.push('angora'); }), held(k.Clover, (j) => { j.rabbit.breed = 'gone'; })];
+  const ask = (id, node, pov) => get(id, 'list-node-fields', { node, ...(pov ? { pov } : {}) });
+  const r = W.run(await fromSet('ef17', { entries }), [ask('thumper', k.Thumper), ask('everyone', k.Thumper, 'everyone'), ask('hazel', k.Hazel), ask('hazel-everyone', k.Hazel, 'everyone'), ask('clover', k.Clover)], quick);
+  const of = (id) => Object.fromEntries(r.data(id).enumerated.filter((e) => e.concept === k.rabbit.conceptHeader).map((e) => [e.field, e]));
+  const lop = { value: 'holland-lop', tapestryKey: k['Holland Lop'], name: 'Holland Lop' };
+  const dutch = { value: 'dutch', tapestryKey: k.Dutch, name: 'Dutch' };
+  for (const id of ['thumper', 'everyone']) assert(of(id).breed.format === SLUG && show(of(id).breed.named) === show([lop]), `EF17 ${id}: breed names Holland Lop; got ${show(of(id).breed)}`);
+  // By an author nobody trusts: Angora, whom only Hazel's last kin names, and Shadow, who has Dutch's code. Neither is
+  // named, from either point of view: the page asks for everyone's.
+  for (const hazel of [of('hazel'), of('hazel-everyone')]) assert(show(hazel.kin.named) === show([lop, dutch]) && show(hazel.tag.named) === show([{ ...dutch, value: 'DU' }]) && show(hazel.breed.named) === '[]', `EF17: a list's values in order, a code, and nothing for an empty field; got ${show(hazel)}`);
+  assert(show(of('clover').breed.named) === '[]', `EF17: a value no element has names none; got ${show(of('clover').breed)}`);
+  const plain = W.run(await from('ef17-none', { entries: [held(k.Pip)] }), [ask('pip', k.Pip)], quick).data('pip').enumerated;
+  assert(plain.length && plain.every((e) => show(Object.keys(e).sort()) === show(['concept', 'field', 'source'])), `EF17: with no format, the answer is as it was; got ${show(plain)}`);
 });
 
 test('EF14 [Decisions 2, 3, 6 and 8; Amendment 1]: the declarations, and the docs', () => {

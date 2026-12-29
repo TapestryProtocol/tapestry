@@ -872,6 +872,74 @@ test('sessions: every session a write opens is closed, however the write ends', 
   }
 });
 
+test('sessions: an error from session.close() is caught and logged, leaving the write outcome unchanged for saved, outcome-unknown, and failed', async () => {
+  const cases = [
+    {
+      label: 'saved',
+      planTransaction: () => 'confirm',
+      work: CREATE_ITEM,
+      verify(result, caught) {
+        assert.strictEqual(caught, null, `saved write must resolve unchanged, got ${caught && caught.message}`);
+        assert.strictEqual(result && result.rows && result.rows[0] && result.rows[0].x, 1, 'saved result must stay intact');
+      },
+    },
+    {
+      label: 'outcome-unknown',
+      planTransaction: () => 'close-at-commit',
+      work: CREATE_ITEM,
+      verify(_result, caught, graph) {
+        assert.ok(graph.isCommitOutcomeUnknown(caught), `outcome-unknown must propagate unchanged, got ${caught && caught.message}`);
+      },
+    },
+    {
+      label: 'failed',
+      planTransaction: () => 'refuse-on-commit',
+      work: CREATE_ITEM,
+      verify(_result, caught, graph) {
+        assert.ok(caught, 'failed write must reject');
+        assert.strictEqual(graph.isCommitOutcomeUnknown(caught), false, 'certain failure must not become outcome-unknown');
+        assert.strictEqual(caught.code, 'Neo.ClientError.Schema.ConstraintValidationFailed', `failed write must keep its Neo4j error, got ${caught && caught.message}`);
+      },
+    },
+  ];
+
+  for (const c of cases) {
+    await withStandIn({ planTransaction: c.planTransaction, onRun: ONE_ROW }, async ({ graph, driverMod }) => {
+      const driver = driverMod.getDriver();
+      const open = driver.session.bind(driver);
+      const closeError = new Error(`close boom (${c.label})`);
+      const logged = [];
+      const origErr = console.error;
+      console.error = (...args) => { logged.push(args.map(String).join(' ')); };
+      driver.session = (...a) => {
+        const s = open(...a);
+        const realClose = s.close.bind(s);
+        s.close = async () => {
+          await realClose();
+          throw closeError;
+        };
+        return s;
+      };
+      let result = null;
+      let caught = null;
+      try {
+        try {
+          result = await graph.writeTransaction(c.work);
+        } catch (err) {
+          caught = err;
+        }
+      } finally {
+        console.error = origErr;
+      }
+      c.verify(result, caught, graph);
+      assert.ok(
+        logged.some((line) => line.includes(`close boom (${c.label})`)),
+        `${c.label}: close() error must be logged; logged=${JSON.stringify(logged)}`,
+      );
+    });
+  }
+});
+
 test('sessions: a write that changes nothing is answered saved, though its commit brings the bookmark the last write brought', async () => {
   await withStandIn({ planTransaction: (i) => (i === 0 ? 'confirm' : 'confirm-wrote-nothing'), onRun: ONE_ROW }, async ({ standIn, graph }) => {
     const answers = [];
@@ -1354,48 +1422,65 @@ const countBolt = (standIn, sig) => standIn.log.filter((m) => m.sig === sig).len
  * uses the exact graph module whose _retryConfig and read the test configures.
  */
 async function withCommitErrorStandIn(initialState, opts, fn) {
-  const standIn = await startCypherBoltStandIn(initialState, opts);
-  const { dir, conf } = makeConf(standIn.uri);
   const prevConf = process.env.BRAINSTORM_CONF_PATH;
   const prevLmdb = process.env.TAPESTRY_LMDB_PATH;
   const prevLegacy = process.env.TAPESTRY_LMDB_LEGACY_PATH;
   const prevSettings = process.env.TAPESTRY_SETTINGS_PATH;
-  const env = scratchLmdbEnv(`ce-si-${Math.random().toString(36).slice(2, 8)}`);
-  const settingsPath = path.join(dir, 'settings.json');
-  fs.writeFileSync(settingsPath, JSON.stringify({ firmwareSafety: { on: false } }));
-  process.env.BRAINSTORM_CONF_PATH = conf;
-  process.env.TAPESTRY_LMDB_PATH = env.TAPESTRY_LMDB_PATH;
-  process.env.TAPESTRY_LMDB_LEGACY_PATH = env.TAPESTRY_LMDB_LEGACY_PATH;
-  process.env.TAPESTRY_SETTINGS_PATH = settingsPath;
-  for (const rel of [
-    'src/lib/neo4j-driver', 'src/operations/graph', 'src/operations/write',
-    'src/operations/index', 'src/operations/http', 'src/utils/config', 'src/lib/instance-paths',
-  ]) {
-    clearModule(rel);
-  }
-  const driverMod = require('../../src/lib/neo4j-driver');
-  const graph = require('../../src/operations/graph');
-  const ops = require('../../src/operations');
-  const opsHttp = require('../../src/operations/http');
-  const origRead = graph.read;
-  const origRetry = graph._retryConfig;
-  const keysMod = require(path.join(ROOT, 'src/utils/assistantKeys.js'));
-  const origPubkey = keysMod.getOwnerAssistantPubkey;
-  const installedFw = require(path.join(ROOT, 'src/lib/installedFirmware.js'));
-  keysMod.getOwnerAssistantPubkey = () => TA;
-  graph.read = async (cypher, params) => standIn.read(cypher, params);
-  graph._retryConfig = { maxRetryTimeMs: 120, initialRetryDelayMs: 10, multiplier: 1.5, jitterFactor: 0 };
-  installedFw.invalidate();
-  await installedFw.ensure((q, p) => graph.read(q, p));
+  let standIn = null;
+  let dir = null;
+  let driverMod = null;
+  let graph = null;
+  let origRead;
+  let origRetry;
+  let mutatedGraph = false;
+  let keysMod = null;
+  let origPubkey;
+  let mutatedKeys = false;
+  let installedFw = null;
   try {
+    standIn = await startCypherBoltStandIn(initialState, opts);
+    const made = makeConf(standIn.uri);
+    dir = made.dir;
+    const conf = made.conf;
+    const env = scratchLmdbEnv(`ce-si-${Math.random().toString(36).slice(2, 8)}`);
+    const settingsPath = path.join(dir, 'settings.json');
+    fs.writeFileSync(settingsPath, JSON.stringify({ firmwareSafety: { on: false } }));
+    process.env.BRAINSTORM_CONF_PATH = conf;
+    process.env.TAPESTRY_LMDB_PATH = env.TAPESTRY_LMDB_PATH;
+    process.env.TAPESTRY_LMDB_LEGACY_PATH = env.TAPESTRY_LMDB_LEGACY_PATH;
+    process.env.TAPESTRY_SETTINGS_PATH = settingsPath;
+    for (const rel of [
+      'src/lib/neo4j-driver', 'src/operations/graph', 'src/operations/write',
+      'src/operations/index', 'src/operations/http', 'src/utils/config', 'src/lib/instance-paths',
+    ]) {
+      clearModule(rel);
+    }
+    driverMod = require('../../src/lib/neo4j-driver');
+    graph = require('../../src/operations/graph');
+    const ops = require('../../src/operations');
+    const opsHttp = require('../../src/operations/http');
+    origRead = graph.read;
+    origRetry = graph._retryConfig;
+    keysMod = require(path.join(ROOT, 'src/utils/assistantKeys.js'));
+    origPubkey = keysMod.getOwnerAssistantPubkey;
+    installedFw = require(path.join(ROOT, 'src/lib/installedFirmware.js'));
+    keysMod.getOwnerAssistantPubkey = () => TA;
+    mutatedKeys = true;
+    graph.read = async (cypher, params) => standIn.read(cypher, params);
+    graph._retryConfig = { maxRetryTimeMs: 120, initialRetryDelayMs: 10, multiplier: 1.5, jitterFactor: 0 };
+    mutatedGraph = true;
+    installedFw.invalidate();
+    await installedFw.ensure((q, p) => graph.read(q, p));
     return await fn({ standIn, graph, driverMod, ops, opsHttp });
   } finally {
-    graph.read = origRead;
-    graph._retryConfig = origRetry;
-    keysMod.getOwnerAssistantPubkey = origPubkey;
-    installedFw.invalidate();
-    await driverMod.closeDriver().catch(() => {});
-    await standIn.close();
+    if (mutatedGraph && graph) {
+      graph.read = origRead;
+      graph._retryConfig = origRetry;
+    }
+    if (mutatedKeys && keysMod) keysMod.getOwnerAssistantPubkey = origPubkey;
+    if (installedFw) installedFw.invalidate();
+    if (driverMod) await driverMod.closeDriver().catch(() => {});
+    if (standIn) await standIn.close().catch(() => {});
     if (prevConf === undefined) delete process.env.BRAINSTORM_CONF_PATH;
     else process.env.BRAINSTORM_CONF_PATH = prevConf;
     if (prevLmdb === undefined) delete process.env.TAPESTRY_LMDB_PATH;
@@ -1404,17 +1489,18 @@ async function withCommitErrorStandIn(initialState, opts, fn) {
     else process.env.TAPESTRY_LMDB_LEGACY_PATH = prevLegacy;
     if (prevSettings === undefined) delete process.env.TAPESTRY_SETTINGS_PATH;
     else process.env.TAPESTRY_SETTINGS_PATH = prevSettings;
-    fs.rmSync(dir, { recursive: true, force: true });
+    if (dir) fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 
-test('COMMIT_ROLLED_BACK_CODES is exported, holds the sourced rollback codes, and excludes DatabaseUnavailable', () => {
+test('COMMIT_ROLLED_BACK_CODES is exported, frozen, and holds only the two sourced rollback codes', () => {
   const graph = require('../../src/operations/graph');
   assert.ok(Array.isArray(graph.COMMIT_ROLLED_BACK_CODES), 'COMMIT_ROLLED_BACK_CODES must be exported as an array');
   assert.ok(Object.isFrozen(graph.COMMIT_ROLLED_BACK_CODES), 'COMMIT_ROLLED_BACK_CODES must be frozen');
-  assert.ok(graph.COMMIT_ROLLED_BACK_CODES.includes('Neo.TransientError.Transaction.DeadlockDetected'));
-  assert.ok(graph.COMMIT_ROLLED_BACK_CODES.includes('Neo.ClientError.Schema.ConstraintValidationFailed'));
-  assert.strictEqual(graph.COMMIT_ROLLED_BACK_CODES.includes('Neo.TransientError.General.DatabaseUnavailable'), false);
+  assert.deepStrictEqual(graph.COMMIT_ROLLED_BACK_CODES, [
+    'Neo.TransientError.Transaction.DeadlockDetected',
+    'Neo.ClientError.Schema.ConstraintValidationFailed',
+  ]);
 });
 
 test('commit error: kept commit answered DatabaseUnavailable with later connections refused answers outcome-unknown once', async () => {

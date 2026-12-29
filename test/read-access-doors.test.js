@@ -536,6 +536,97 @@ test('every location that passes a request to the app adds the forwarding header
   }
 });
 
+function parseNginxTimeoutSeconds(body, directive) {
+  const matches = [...body.matchAll(new RegExp(`\\b${directive}\\s+([^;\\s]+)\\s*;`, 'g'))];
+  assert.ok(matches.length <= 1, `expected at most one ${directive}, found ${matches.length}`);
+  if (matches.length === 0) return null;
+  const raw = matches[0][1];
+  const m = /^(\d+)(s|m|h)?$/.exec(raw);
+  assert.ok(m, `unexpected ${directive} value ${JSON.stringify(raw)}`);
+  const n = Number(m[1]);
+  const unit = m[2] || 's';
+  return unit === 'h' ? n * 3600 : unit === 'm' ? n * 60 : n;
+}
+
+function stripLocationBlocks(strippedConf) {
+  let out = '';
+  const re = /^\s*location\s+[^{]+?\s*\{/gm;
+  let last = 0;
+  let m;
+  while ((m = re.exec(strippedConf)) !== null) {
+    out += strippedConf.slice(last, m.index);
+    let depth = 1;
+    let i = m.index + m[0].length;
+    while (i < strippedConf.length && depth > 0) {
+      if (strippedConf[i] === '{') depth++;
+      else if (strippedConf[i] === '}') depth--;
+      i++;
+    }
+    last = i;
+    re.lastIndex = i;
+  }
+  return out + strippedConf.slice(last);
+}
+
+test('graph and import locations wait longer than the CLI default timeout and forward headers cleanly', () => {
+  const { timeoutMs } = require(path.join(ROOT, 'clients/cli/src/instance.js'));
+  const cliDefaultSeconds = timeoutMs({}) / 1000;
+  assert.ok(Number.isFinite(cliDefaultSeconds) && cliDefaultSeconds > 0, `unexpected CLI default timeout: ${cliDefaultSeconds}`);
+
+  const stripped = stripComments(fs.readFileSync(NGINX_CONF, 'utf8'));
+  const locations = parseLocations(stripped);
+  const rootIdx = locations.findIndex((l) => l.target === '/');
+  assert.ok(rootIdx >= 0, 'missing location /');
+
+  for (const target of ['/api/tapestry/graph/', '/api/tapestry/import/']) {
+    const idx = locations.findIndex((l) => l.target === target);
+    assert.ok(idx >= 0, `missing location ${target}`);
+    assert.ok(idx < rootIdx, `location ${target} must sit above location /`);
+    const loc = locations[idx];
+    assert.match(loc.body, /\bproxy_set_header\s+X-Forwarded-For\s+\$proxy_add_x_forwarded_for\s*;/, `${target} must set X-Forwarded-For`);
+    assert.match(loc.body, /\bproxy_set_header\s+Host\s+\$host\s*;/, `${target} must set Host $host`);
+    assert.match(loc.body, /\bproxy_pass\s+http:\/\/127\.0\.0\.1:7778\s*;/, `${target} must use bare proxy_pass http://127.0.0.1:7778;`);
+    assert.match(loc.body, /\bproxy_http_version\s+1\.1\s*;/, `${target} must set proxy_http_version 1.1`);
+    const readS = parseNginxTimeoutSeconds(loc.body, 'proxy_read_timeout');
+    const sendS = parseNginxTimeoutSeconds(loc.body, 'proxy_send_timeout');
+    assert.ok(readS !== null && readS > cliDefaultSeconds, `${target} proxy_read_timeout (${readS}s) must exceed CLI default (${cliDefaultSeconds}s)`);
+    assert.ok(sendS !== null && sendS > cliDefaultSeconds, `${target} proxy_send_timeout (${sendS}s) must exceed CLI default (${cliDefaultSeconds}s)`);
+  }
+});
+
+test('every other location keeps its exact proxy time limits and server sets none', () => {
+  const stripped = stripComments(fs.readFileSync(NGINX_CONF, 'utf8'));
+  const serverOutsideLocations = stripLocationBlocks(stripped);
+  assert.doesNotMatch(serverOutsideLocations, /\bproxy_read_timeout\b/, 'server level must not set proxy_read_timeout');
+  assert.doesNotMatch(serverOutsideLocations, /\bproxy_send_timeout\b/, 'server level must not set proxy_send_timeout');
+
+  const locations = parseLocations(stripped);
+  const expectedOtherLimits = {
+    '/api/firmware/install': { read: 600, send: 600 },
+    '/api/neo4j/wipe': { read: 600, send: 600 },
+    '/api/strfry/scan/count': { read: 600, send: 600 },
+    '/api/strfry/scan/stream': { read: 600, send: 600 },
+    '/api/tapestry/lifecycle/': { read: 900, send: 900 },
+    '= /api/tapestry/lifecycle/upload-backup': { read: 900, send: 900 },
+    '/': { read: null, send: null },
+    '= /_read_access_check': { read: 10, send: null },
+    '@read_access_denied': { read: null, send: null },
+    '/relay': { read: null, send: null },
+    '/neo4j/': { read: null, send: null },
+    '/browser/': { read: null, send: null },
+    '/bolt': { read: 3600, send: 3600 },
+  };
+  const actualOtherLimits = {};
+  for (const loc of locations) {
+    if (loc.target === '/api/tapestry/graph/' || loc.target === '/api/tapestry/import/') continue;
+    actualOtherLimits[loc.target] = {
+      read: parseNginxTimeoutSeconds(loc.body, 'proxy_read_timeout'),
+      send: parseNginxTimeoutSeconds(loc.body, 'proxy_send_timeout'),
+    };
+  }
+  assert.deepEqual(actualOtherLimits, expectedOtherLimits);
+});
+
 test('the app in the same tree has the check route', () => {
   const src = fs.readFileSync(ROUTE_ACCESS, 'utf8');
   assert.ok(src.includes("'GET /api/read-access/check'"), "src/middleware/routeAccess.js is missing 'GET /api/read-access/check'");

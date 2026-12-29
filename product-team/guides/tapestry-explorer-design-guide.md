@@ -2074,7 +2074,8 @@ A link by key is the text "tapestry:" followed by a tapestryKey, inside a word's
 |---|---|
 | a link by key, as a value | the target's name, as a link |
 | a link by key, in text | the link's own words, as a link. The target's name shows in a hint on pointing or focus. The accessible name is the link's words and then the target's name (AN9). Where the two are equal, capitals aside, the accessible name is the words alone |
-| plain text, in a field whose property takes its values from a concept | the text, with the caption "Plain text. It links to no element of the concept **{concept}**." (X142) |
+| a readable value, such as "dutch", that names an element of the source concept, in a field whose property names a format for its values | the element's name, as a link |
+| any other plain text, in a field whose property takes its values from a concept | the text, with the caption "Plain text. It links to no element of the concept **{concept}**." (X142) |
 | a link that names a node outside the source concept | the target's name, as a link, with the caption "This node is not an element of the concept **{concept}**." (X143) |
 | a link by key whose target sits outside the tapestry in view | the link as the rows above give it, with the caption "outside {tapestry}" (X241). Opening it follows B28 |
 | a link whose target the graph does not hold | the link's words, or the key cut to 8 characters for a value, as plain text, with the caption "Names a node this graph does not hold." (X144) |
