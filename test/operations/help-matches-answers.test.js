@@ -80,6 +80,14 @@
  *   HM22 neither section names a board id or something still to come; its examples are pet, pet dog, pet cat [AC10]
  *   HM24 word's link (story graph-operations-first-slice #104, review finding 12): link-set's firmware-prunes, migrate's
  *        run-tapestry-keys-first and delete-concept's description each say what R10's link does there
+ *
+ * The skill's guidance on reading and building with few calls: every number, input and key it gives is the catalog's.
+ *   HM25 Answering: search's limit, concept and passage; walk's from, depth, types and direction; list-relationships'
+ *        page; describe-node's one node and lean view; lookup-nodes' cap, and that it gives no fields. Its bullets are
+ *        what the MCP server copies, so none shows a flag of the command's
+ *   HM26 the shape of list-relationships' answer, key for key, and the list's name in each other read it names
+ *   HM27 Make opens with how to build from a source: find first, one writer, about 15 entries a batch, read back
+ *   HM28 Check says how to check your own entries by searches and lists, before the paragraph on violations
  */
 
 const fs = require('fs');
@@ -952,6 +960,117 @@ test('HM24: link-set\'s firmware-prunes says word\'s link for R10 never counts; 
   assert(holdsWord(first, 'word-over-concepts'), `run-tapestry-keys-first's when; got ${first}`);
   const dc = helpOf(opOf('graph', 'delete-concept'));
   assert(/the link from word's superset to its superset among them/.test(dc), 'delete-concept\'s description says the link from word\'s superset goes with it');
+});
+
+/** An input's schema in the loaded catalog. */
+function inputOf(group, name, input) {
+  const i = (opOf(group, name).inputs || {})[input];
+  assert(i && i.schema, `${group} ${name} takes the input ${input}`);
+  return i.schema;
+}
+/** The one line of a section that begins with `opening`. */
+function lineOf(title, opening) {
+  const lines = sectionOf(title).split('\n').filter((l) => l.startsWith(opening));
+  assert(lines.length === 1, `"${title}" has one line that begins ${show(opening)}; found ${lines.length}`);
+  return lines[0];
+}
+const holdsAll = (line, phrases) => { for (const p of phrases) assert(line.includes(p), `the line says ${show(p)}; got ${show(line)}`); };
+
+test('HM25: the Answering rules give the cheap path, and each number, input and key they name is the operation\'s own', () => {
+  const searched = lineOf('Answering', "- Read the search's answer before you open any node");
+  holdsAll(searched, ['its name, its concepts and a passage, at most 200 characters', '`limit` takes up to 200 matches a page', '`concept`']);
+  assert(inputOf('graph', 'search', 'limit').maximum === 200, "search's limit goes to 200");
+  inputOf('graph', 'search', 'concept');
+  const lean = resultAt(opOf('graph', 'search'), 'matches').schema.items.oneOf;
+  for (const match of lean) for (const k of ['name', 'concepts', 'passage']) assert(match.properties[k], `each view of a match has ${k}`);
+  assert(lean.every((m) => /at most 200 characters/.test(m.properties.passage.description)), 'a passage is at most 200 characters');
+
+  const walked = lineOf('Answering', '- Before you answer, follow the links');
+  holdsAll(walked, ['`graph walk`', 'up to 100 keys as `from`', 'one step away', '`depth`', '`types`', '`direction`']);
+  assert(inputOf('graph', 'walk', 'from').maxItems === 100, 'walk takes 100 start nodes');
+  assert(inputOf('graph', 'walk', 'depth').default === 1, 'walk goes one step by default');
+  for (const i of ['types', 'direction']) inputOf('graph', 'walk', i);
+  const reached = resultAt(opOf('graph', 'walk'), 'nodes').schema.items;
+  for (const k of ['name', 'path']) assert(reached.required.includes(k), `a node a walk reaches has ${k}`);
+
+  const linked = lineOf('Answering', '- When the question is how one node connects to others');
+  holdsAll(linked, ['`graph list-relationships`', 'up to 200', 'its type, its direction and the other node\'s name and key']);
+  assert(inputOf('graph', 'list-relationships', 'limit').maximum === 200, "list-relationships' limit goes to 200");
+
+  const opened = lineOf('Answering', "- When you need a node's fields");
+  holdsAll(opened, ['`graph describe-node`', '`view` as `lean`', 'one node a call', 'the slow way']);
+  assert(inputOf('graph', 'describe-node', 'node').type === 'string', 'describe-node takes one node');
+  assert(inputOf('graph', 'describe-node', 'view').enum.includes('lean'), 'describe-node has a lean view');
+  assert(resultAt(opOf('graph', 'describe-node'), 'json'), "describe-node's lean view gives the node's fields, as json");
+
+  const looked = lineOf('Answering', '- Prefer one call that answers many nodes');
+  holdsAll(looked, ['`graph lookup-nodes`', 'up to 100 as `nodes`', 'name and kind, but not its fields']);
+  assert(inputOf('graph', 'lookup-nodes', 'nodes').maxItems === 100, 'lookup-nodes takes 100 keys');
+  assert(show(Object.keys(resultAt(opOf('graph', 'lookup-nodes'), 'nodes').schema.items.properties)) === show(['tapestryKey', 'exists', 'name', 'workedOutName', 'kind']),
+    'lookup-nodes gives names and kinds alone; when it gives fields too, this rule and the one on describe-node change');
+
+  const flags = sectionOf('Answering').split('\n').filter((l) => l.startsWith('- ') && /`--|\btapestry --/.test(l));
+  assert(flags.length === 0, `no rule shows a flag of the command's, since the MCP server copies the rules; got ${show(flags)}`);
+});
+
+test('HM26: the skill gives the shape of graph list-relationships\' answer key for key, and the name of the list in the other reads it names', () => {
+  const section = sectionOf('Answers, refusals and exit codes');
+  const lr = opOf('graph', 'list-relationships');
+  const outer = /`graph list-relationships` answers `(\{ "success": true, "data": \{([^{}]*)\} \})`/.exec(section);
+  assert(outer, `the section gives the answer's keys; got ${show(section)}`);
+  const keys = [...outer[2].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert(show(keys) === show(lr.result.schema.required), `they are the answer's own, in order: ${show(lr.result.schema.required)}; got ${show(keys)}`);
+  const block = /```\n([\s\S]*?)```/.exec(section.slice(outer.index));
+  const item = JSON.parse(block[1]);
+  const want = lr.result.schema.properties.relationships.items;
+  assert(show(Object.keys(item)) === show(want.required), `an item's keys are ${show(want.required)}; got ${show(Object.keys(item))}`);
+  assert(show(Object.keys(item.node)) === show(want.properties.node.required), `its node's keys are ${show(want.properties.node.required)}; got ${show(Object.keys(item.node))}`);
+  assert(want.properties.direction.enum.includes(item.direction), 'its direction is one the answer gives');
+  const names = section.split('\n').find((l) => l.startsWith('`data.node` is the node you asked about'));
+  assert(names && names.includes('With `--all-pages`, `data` is a list'), `a line says which node is which, and what --all-pages changes; got ${show(names)}`);
+  for (const [list, ops, said] of [
+    ['matches', ['search'], '`matches` in `graph search`'],
+    ['nodes', ['walk', 'lookup-nodes'], '`nodes` in `graph walk` and `graph lookup-nodes`'],
+    ['elements', ['list-elements'], '`elements` in `graph list-elements`'],
+  ]) {
+    holdsAll(names, [said]);
+    for (const n of ops) { const at = resultAt(opOf('graph', n), list); assert(at && isList(at.schema), `graph ${n} answers its list as ${list}`); }
+  }
+});
+
+test('HM27: Make opens with how to build from a source, and what it says of each operation holds', () => {
+  const section = sectionOf('Make');
+  assert(section.startsWith('When you build from a source'), `Make opens with building from a source; got ${show(section.slice(0, 200))}`);
+  const find = lineOf('Make', '- Before the first write, find what is already there');
+  holdsAll(find, ['`graph search`', '`q`, up to 300 characters', 'any of their words', '`graph lookup-name`', '`graph walk`', 'up to 100 a call', "Don't read the whole graph"]);
+  assert(inputOf('graph', 'search', 'q').maxLength === 300, "search's q holds 300 characters");
+  const S2 = require(path.join(ROOT, 'src/operations/catalog/graph/_search.js'));
+  const { words, forms } = S2.words('Rover Beagle');
+  assert(S2.holds({ name: 'Rover' }, words, forms).held.size === 1 && / OR /.test(S2.luceneOf(words, forms)), 'a node that holds one of the words is a match');
+  const one = lineOf('Make', '- Have one writer at a time');
+  holdsAll(one, ['never run two writing commands at once', 'little spare memory']);
+  const batch = lineOf('Make', '- Put about 15 entries in each `graph batch`');
+  holdsAll(batch, ['On firmware v2', 'before and after']);
+  const back = lineOf('Make', '- A write that times out');
+  holdsAll(back, ['`outcome-unknown`', 'Read back before you send it again', '`graph history`', 'newest changes first', '`graph lookup-name`', 'saved whole or not at all']);
+  assert(/newest first/.test(opOf('graph', 'history').description), 'history answers the newest first');
+  assert(/all or nothing/.test(opOf('graph', 'batch').summary), 'a batch is all or nothing');
+  const order = [find, one, batch, back].map((l) => section.indexOf(l));
+  assert(order.every((x, i) => i === 0 || x > order[i - 1]) && section.indexOf('- A concept: `graph create-concept`') > order[3], 'they come in that order, before the operations');
+});
+
+test('HM28: Check says how to check your own entries by searches and lists, and each read it names takes what it says', () => {
+  const paras = paragraphsOf(sectionOf('Check'));
+  const at = paras.findIndex((p) => p.startsWith('To check your own entries, use searches and lists.'));
+  assert(at >= 0 && at === paras.length - 3, `it comes with its list right before the last paragraph, on violations; got ${show(paras.map((p) => p.slice(0, 60)))}`);
+  const doubles = lineOf('Check', '- Doubles:');
+  holdsAll(doubles, ['`graph list-elements`', 'up to 200 a page', 'name and key', '`graph search`', '`concept`', '`graph describe-node` only when']);
+  assert(inputOf('graph', 'list-elements', 'limit').maximum === 200, "list-elements' limit goes to 200");
+  for (const k of ['name', 'tapestryKey']) assert(resultAt(opOf('graph', 'list-elements'), 'elements').schema.items.required.includes(k), `an element has ${k}`);
+  const none = lineOf('Check', '- Entries with no source');
+  holdsAll(none, ['`graph walk`', 'up to 100 keys as `from`', '`types`', 'to the last page', '`complete` is false', '`graph list-elements`', '`graph list-misfits`']);
+  assert(resultAt(opOf('graph', 'walk'), 'complete').schema.type === 'boolean', 'a walk says whether it finished');
+  inputOf('graph', 'list-misfits', 'concept');
 });
 
 module.exports = { run };
