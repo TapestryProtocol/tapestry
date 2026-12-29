@@ -7,6 +7,7 @@ import { useConfig } from '../context/ConfigContext';
 import { useBrainMode } from '../context/BrainModeContext';
 import { useAdvancedTools } from '../context/AdvancedToolsContext';
 import { WORDS } from '@tapestry/brainHomeWords';
+import { usePageSkin } from '../skins/skin';
 import BrainTopBar from '../components/BrainTopBar';
 import AdvancedToolsSection from '../components/AdvancedToolsSection';
 import BrainstormUserMenu, { useHouseProfile } from '../components/BrainstormUserMenu';
@@ -37,6 +38,7 @@ export default function BrainstormSettings() {
   const { showAdvanced, loading: advancedLoading } = useAdvancedTools();
   const brainLoading = (cachedYes && (authLoading || !brainSettled)) || (onBrain && advancedLoading);
   const shortBrainSettings = onBrain && !advancedLoading && !showAdvanced;
+  usePageSkin(brainLoading || onBrain);
   // The owner before the ask hears that the SBA acts for them (ADR owner-assistant/0005 decision 5).
   const assistantState = ownerAssistantState(user);
 

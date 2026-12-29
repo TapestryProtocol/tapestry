@@ -984,6 +984,7 @@ const suites = [
   { file: 'api-routes-firmware-locks-relationships-and-retirements.test.js' },
   // Brain front page, shared top bar, menu trimming, Advanced switch/page, and Connect page. Stack-free.
   { file: 'brain-home.test.js' },
+  { file: 'brain-bar-and-linen.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

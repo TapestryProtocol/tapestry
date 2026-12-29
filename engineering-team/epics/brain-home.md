@@ -9,3 +9,4 @@ Give a firmware v2 brain viewed by its owner or an admin a focused front page ca
 ## Stories
 
 1. Brain front page and advanced menu (`engineering-team/stories/brain-home/1-brain-front-page-and-advanced-menu.md`), draft awaiting owner approval.
+2. One bar and Linen on a brain (`engineering-team/stories/brain-home/2-one-bar-and-linen-on-a-brain.md`), built, awaiting owner approval.

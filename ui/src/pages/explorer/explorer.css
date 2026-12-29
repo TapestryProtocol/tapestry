@@ -278,6 +278,16 @@
   }
 }
 
+/* A brain's bar keeps the Explorer's place for a bar: at the top of the window while the page scrolls, with the page
+   blurred behind it (ADR brain-home/0001 Decision 1). Its own look is brain.css's and linen-brain.css's. */
+.explorer .brain-top-bar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-top-bar);
+  -webkit-backdrop-filter: blur(var(--top-bar-blur));
+  backdrop-filter: blur(var(--top-bar-blur));
+}
+
 /* The main area: --container-app wide and no wider, its blocks --space-4 apart. */
 .explorer .explorer-main {
   display: flex;

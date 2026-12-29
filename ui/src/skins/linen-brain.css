@@ -1,0 +1,527 @@
+/* Linen on a brain's own pages: its top bar everywhere, and Home, Connect, Advanced and Settings (story brain-home #2,
+   ADR brain-home/0001).
+
+   linen.css declares Linen's values, its fonts and the ground of a page, and holds the Explorer's and the sign-in page's
+   rules. Every rule here needs the same attribute, [data-skin="2"], and names a part of the brain's pages, so without the
+   attribute brain.css and styles.css draw them alone. Nothing here has a colour, a font, a shadow or a corner of its own.
+
+   Settings has the older cards of styles.css. They read --bsp-* tokens, so section 1 gives those Linen's values and
+   section 5 holds what no token reaches.
+
+   Order: 1 values, 2 the top bar, 3 its account menu, 4 the pages' own parts, 5 the cards of Settings. */
+
+/* ── 1. The pages' tokens, with Linen's values ────────────────────────────────────────────────────────────────────── */
+[data-skin="2"] :is(.brain-page, .bss-page) {
+  --bsp-canvas: var(--tp-bar);              /* the ground of a field; the page's own ground is set below */
+  --bsp-surface: var(--tp-bar);
+  --bsp-ink: var(--tp-text);
+  --bsp-ink-2: var(--tp-text-soft);
+  --bsp-ink-primary: var(--tp-text);
+  --bsp-accent: var(--tp-text);
+  --bsp-accent-hover: var(--tp-text);
+  --bsp-accent-ink: var(--tp-text);
+  --bsp-on-accent: var(--tp-on-solid);
+  --bsp-accent-tint-1: var(--tp-block);
+  --bsp-accent-tint-2: var(--tp-block);
+  --bsp-accent-tint-3: var(--tp-block);
+  --bsp-accent-tint-4: var(--tp-line);
+  --bsp-border: var(--tp-line);
+  --bsp-line-1: var(--tp-line);
+  --bsp-line-2: var(--tp-line);
+  --bsp-wash-1: var(--tp-bar);
+  --bsp-wash-2: var(--tp-block);
+  --bsp-opacity-dim: 1;                     /* quiet text is a colour here, not a see-through one */
+  --bsp-opacity-soft: 1;
+  background: var(--tp-ground) linear-gradient(180deg, var(--tp-ground-top), var(--tp-ground) 620px) no-repeat;
+  color: var(--tp-text);
+  font: 400 15.5px/1.5 var(--tp-sans);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+[data-skin="2"][data-appearance]:root body:has(:is(.brain-page, .bss-page)) {
+  background: var(--tp-ground);
+}
+/* A checkbox and a list of choices are the browser's own, and follow this. */
+[data-skin="2"][data-appearance="dark"] :is(.brain-page, .bss-page) {
+  color-scheme: dark;
+}
+[data-skin="2"] :is(.brain-page, .bss-page) ::selection {
+  background: var(--tp-thread-1);
+  color: var(--tp-bar);
+}
+[data-skin="2"] :is(.brain-page, .bss-page) :is(button, input, select) {
+  font-family: var(--tp-sans);
+}
+[data-skin="2"] :is(.brain-page, .bss-page, .brain-top-bar) :focus-visible {
+  outline: 2px solid var(--tp-thread-1);
+  outline-offset: 3px;
+}
+[data-skin="2"] :is(.brain-page, .bss-page) a:focus-visible {
+  border-radius: var(--tp-round);
+}
+
+/* ── 2. The top bar ───────────────────────────────────────────────────────────────────────────────────────────────── */
+/* The Explorer's: no line under it, its ground let through, and the Explorer's 1280 px column on every page, so nothing
+   in it moves from one page to the next. */
+[data-skin="2"] .brain-top-bar {
+  border-bottom: 0;
+  background: color-mix(in srgb, var(--tp-ground-top) 78%, transparent);
+  color: var(--tp-text);
+  font: 400 15.5px/1.5 var(--tp-sans);
+}
+[data-skin="2"] .brain-top-bar .brain-top-bar-inner {
+  gap: 16px;
+  max-width: 1280px;
+  padding: 0 24px;
+}
+[data-skin="2"] .brain-top-bar .brain-top-bar-logo {
+  text-decoration: none;
+}
+[data-skin="2"] .brain-top-bar .brain-top-bar-host {
+  color: var(--tp-text-soft);
+  font: 500 13px/18px var(--tp-mono);
+}
+[data-skin="2"] .brain-top-bar .brain-top-bar-nav {
+  gap: 4px;
+}
+/* The page in view is a small sheet, as an open tab is. */
+[data-skin="2"] .brain-top-bar .brain-top-bar-link {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--tp-round);
+  color: var(--tp-text-soft);
+  font-size: 14.5px;
+  font-weight: 500;
+  text-decoration: none;
+}
+[data-skin="2"] .brain-top-bar .brain-top-bar-link:hover {
+  background: color-mix(in srgb, var(--tp-text) 5%, transparent);
+  color: var(--tp-text);
+}
+[data-skin="2"] .brain-top-bar .brain-top-bar-link.is-current:is(*, :hover) {
+  background: var(--tp-bar);
+  box-shadow: var(--tp-lift);
+  color: var(--tp-text);
+}
+[data-skin="2"] .brain-top-bar .brain-top-bar-link:focus-visible {
+  outline-offset: -4px;
+}
+[data-skin="2"] .brain-top-bar .brain-top-bar-note {
+  color: var(--tp-text-soft);
+  font-size: 14px;
+}
+/* On a phone the mark stands for the logo, and the address gives way first. */
+@media (max-width: 699px) {
+  [data-skin="2"] .brain-top-bar .brain-top-bar-inner {
+    gap: 8px;
+    padding: 0 12px;
+  }
+  [data-skin="2"] .brain-top-bar .brain-top-bar-nav {
+    gap: 0;
+  }
+  [data-skin="2"] .brain-top-bar .brain-top-bar-link {
+    padding: 0 8px;
+    font-size: 14px;
+  }
+}
+
+/* ── 3. The account menu ──────────────────────────────────────────────────────────────────────────────────────────── */
+/* As the Explorer draws it. In the Explorer it takes explorer.css's and linen.css's rules, so these are for the pages
+   outside it. */
+[data-skin="2"] :is(.brain-page, .bss-page) .bs-usermenu-avatar-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--tp-edge);
+  background: var(--tp-bar);
+  overflow: hidden;
+  transition: none;
+}
+[data-skin="2"] :is(.brain-page, .bss-page) .bs-usermenu-avatar-btn:is(:focus-visible, [aria-expanded="true"]) {
+  outline: 2px solid var(--tp-thread-1);
+  outline-offset: 3px;
+}
+[data-skin="2"] :is(.brain-page, .bss-page) .bs-usermenu-avatar {
+  width: 100%;
+  height: 100%;
+}
+[data-skin="2"] :is(.brain-page, .bss-page) .bs-usermenu-avatar-placeholder {
+  background: none;
+  color: var(--tp-text);
+}
+[data-skin="2"] :is(.brain-page, .bss-page) .bs-usermenu-dropdown {
+  top: 48px;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 64px);
+  overflow-y: auto;
+  border: 1px solid var(--tp-line);
+  border-radius: var(--tp-round);
+  background: var(--tp-bar);
+  box-shadow: var(--tp-lift);
+  color: var(--tp-text);
+}
+[data-skin="2"] :is(.brain-page, .bss-page) .bs-usermenu-dropdown-pubkey {
+  font-family: var(--tp-mono);
+  font-size: 13px;
+}
+[data-skin="2"] :is(.brain-page, .bss-page) .bs-usermenu-role-badge {
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tp-text);
+  font: 600 13px/18px var(--tp-sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+[data-skin="2"] :is(.brain-page, .bss-page) :is(.bs-usermenu-pov-switch, .bs-usermenu-appearance) {
+  align-items: flex-start;
+  gap: 8px;
+}
+[data-skin="2"] :is(.brain-page, .bss-page) .bs-usermenu-pov-switch-label {
+  color: var(--tp-text);
+  font: 600 14px/20px var(--tp-sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+[data-skin="2"] :is(.brain-page, .bss-page) :is(.bs-usermenu-pov-switch-btns, .bs-appearance) {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+[data-skin="2"] :is(.brain-page, .bss-page) :is(.bs-usermenu-links, .bs-usermenu-footer) {
+  gap: 0;
+  padding: 8px;
+}
+[data-skin="2"] :is(.brain-page, .bss-page) :is(.bs-usermenu-link, .bs-usermenu-pins-btn, .bs-usermenu-settings-btn, .bs-usermenu-signout) {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--tp-round);
+  background: none;
+  color: var(--tp-text);
+  font: 400 14px/20px var(--tp-sans);
+  text-align: left;
+  transition: none;
+}
+[data-skin="2"] :is(.brain-page, .bss-page) :is(.bs-usermenu-link:not(.is-disabled), .bs-usermenu-pins-btn, .bs-usermenu-settings-btn, .bs-usermenu-signout):hover {
+  background: var(--tp-block);
+}
+[data-skin="2"] :is(.brain-page, .bss-page) .bs-usermenu-link.is-disabled {
+  color: var(--tp-text-soft);
+  opacity: 1;
+}
+[data-skin="2"] :is(.brain-page, .bss-page) .bs-usermenu [aria-current="page"] {
+  font-weight: 600;
+}
+/* Settings is narrower than its rows on a phone, so they wrap. */
+[data-skin="2"] .bss-page :is(.bss-filter-row, .bss-sort-row, .bss-metric-chip) {
+  flex-wrap: wrap;
+}
+[data-skin="2"] .bss-page :is(.bss-filter-name, .bss-metric-name, .bss-metric-field) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* A choice, on or off: in the menu, and Appearance on Settings. */
+[data-skin="2"] :is(.brain-page, .bss-page) :is(.bs-usermenu-pov-btn, .bs-appearance-option) {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--tp-edge);
+  border-radius: var(--tp-round);
+  background: var(--tp-bar);
+  color: var(--tp-text);
+  font: 400 14px/20px var(--tp-sans);
+  white-space: nowrap;
+  opacity: 1;
+  transition: none;
+}
+[data-skin="2"] :is(.brain-page, .bss-page) :is(.bs-usermenu-pov-btn, .bs-appearance-option):hover:not(:disabled) {
+  border-color: var(--tp-text);
+}
+[data-skin="2"] :is(.brain-page, .bss-page) :is(.bs-usermenu-pov-btn, .bs-appearance-option).is-active:is(*, :hover) {
+  border-color: var(--tp-text);
+  background: var(--tp-block);
+  box-shadow: inset 0 0 0 1px var(--tp-text);
+  font-weight: 600;
+}
+[data-skin="2"] :is(.brain-page, .bss-page) .bs-usermenu-pov-btn:disabled {
+  border-color: var(--tp-line);
+  color: var(--tp-text-soft);
+}
+
+/* ── 4. The parts of Home, Connect, Advanced and Settings ─────────────────────────────────────────────────────────── */
+/* The page's name is the one loud thing; the rest steps down from it. */
+[data-skin="2"] :is(.brain-heading, .bss-page .bss-title) {
+  margin-bottom: 16px;
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 36px;
+  letter-spacing: -0.03em;
+}
+[data-skin="2"] :is(.brain-lately-heading, .brain-advanced-group-heading, .brain-page .bss-card-header, .bss-page .bss-card-header) {
+  margin-bottom: 8px;
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-size: 20px;
+  font-weight: 530;
+  line-height: 28px;
+  letter-spacing: -0.012em;
+}
+[data-skin="2"] :is(.brain-lead, .brain-status, .brain-check, .brain-connect-body, .brain-connect-step, .brain-connect-note, .brain-advanced-tools-label) {
+  font-size: 15.5px;
+}
+[data-skin="2"] :is(.brain-lead, .brain-status, .brain-check) {
+  color: var(--tp-text-soft);
+}
+[data-skin="2"] :is(.brain-check-link, .brain-connect-link, .brain-advanced-link) {
+  color: var(--tp-text);
+  text-decoration: underline 1px var(--tp-edge);
+  text-underline-offset: 4px;
+}
+[data-skin="2"] :is(.brain-check-link, .brain-connect-link, .brain-advanced-link):hover {
+  text-decoration-color: currentColor;
+}
+/* The main button of a page: filled, 44 px. */
+[data-skin="2"] .brain-action {
+  min-height: 44px;
+  padding: 4px 20px;
+  border-color: var(--tp-solid);
+  border-radius: var(--tp-round);
+  background: var(--tp-solid);
+  color: var(--tp-on-solid);
+  font-size: 14.5px;
+  font-weight: 500;
+}
+[data-skin="2"] .brain-action:hover {
+  border-color: var(--tp-thread-1);
+  background: var(--tp-thread-1);
+  color: var(--tp-bar);
+}
+/* A second button: an edge round the sheet's colour. The edge alone is under 3:1 on the pale ground. */
+[data-skin="2"] :is(.brain-search-submit, .brain-connect-copy) {
+  min-height: 40px;
+  padding: 4px 16px;
+  border: 1px solid var(--tp-edge);
+  border-radius: var(--tp-round);
+  background: var(--tp-bar);
+  color: var(--tp-text);
+  font-size: 14.5px;
+  font-weight: 500;
+}
+[data-skin="2"] :is(.brain-search-submit, .brain-connect-copy):hover {
+  border-color: var(--tp-text);
+}
+[data-skin="2"] .brain-search-label {
+  font-size: 15.5px;
+  font-weight: 500;
+}
+[data-skin="2"] .brain-search-input {
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1px solid var(--tp-edge);
+  border-radius: var(--tp-round);
+  background: var(--tp-bar);
+  color: var(--tp-text);
+  font-size: 15.5px;
+}
+[data-skin="2"] .brain-search-input:hover {
+  border-color: var(--tp-text);
+}
+[data-skin="2"] .brain-search-input:focus-visible {
+  border-color: transparent;
+  outline-offset: 0;
+}
+[data-skin="2"] .brain-search-submit {
+  min-height: 48px;
+  padding: 4px 20px;
+}
+[data-skin="2"] .brain-figure-label {
+  color: var(--tp-text-soft);
+  font-size: 14px;
+}
+[data-skin="2"] .brain-figure-value {
+  font-weight: 530;
+  letter-spacing: -0.012em;
+}
+[data-skin="2"] .brain-lately-name {
+  font-weight: 560;
+}
+[data-skin="2"] :is(.brain-lately-who, .brain-lately-when) {
+  color: var(--tp-text-soft);
+  font-size: 14px;
+}
+[data-skin="2"] .brain-connect-address {
+  font: 500 14px/20px var(--tp-mono);
+}
+[data-skin="2"] .brain-inline-error {
+  color: var(--tp-fail);
+  font-size: 14px;
+}
+[data-skin="2"] :is(.brain-page, .bss-page) input:is([type="checkbox"], [type="radio"]) {
+  accent-color: var(--tp-solid);
+}
+
+/* ── 5. The cards of Settings ─────────────────────────────────────────────────────────────────────────────────────── */
+[data-skin="2"] :is(.brain-page, .bss-page) .bss-card {
+  margin-bottom: 16px;
+  padding: 20px 24px;
+  border: 0;
+  border-radius: var(--tp-round-sheet);
+  background: var(--tp-bar);
+  box-shadow: var(--tp-lift);
+}
+[data-skin="2"] :is(.brain-page, .bss-page) :is(.bss-card-body, .bss-card-desc) {
+  color: var(--tp-text-soft);
+  font-size: 15.5px;
+}
+[data-skin="2"] .bss-page .bss-subtitle {
+  margin-bottom: 24px;
+  color: var(--tp-text-soft);
+  font-size: 15.5px;
+}
+[data-skin="2"] :is(.brain-page, .bss-page) .bss-avatar-placeholder {
+  background: var(--tp-block);
+  color: var(--tp-text);
+}
+[data-skin="2"] :is(.brain-page, .bss-page) .bss-profile-name {
+  overflow-wrap: anywhere;
+  font-size: 15.5px;
+  font-weight: 560;
+}
+[data-skin="2"] :is(.brain-page, .bss-page) .bss-profile-pubkey {
+  color: var(--tp-text-soft);
+  font: 500 13px/18px var(--tp-mono);
+}
+[data-skin="2"] .bss-page .bss-dashboard-link {
+  min-height: 40px;
+  border-radius: var(--tp-round);
+  font-size: 14px;
+}
+[data-skin="2"] .bss-page :is(.bss-link-btn, .bss-brainstorm-btn, .bss-action-btn, .bss-save-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 4px 16px;
+  border: 1px solid var(--tp-edge);
+  border-radius: var(--tp-round);
+  background: var(--tp-bar);
+  color: var(--tp-text);
+  font-size: 14.5px;
+  font-weight: 500;
+}
+[data-skin="2"] .bss-page :is(.bss-link-btn, .bss-brainstorm-btn, .bss-action-btn, .bss-save-btn):hover:not(:disabled) {
+  border-color: var(--tp-text);
+  background: var(--tp-bar);
+}
+[data-skin="2"] .bss-page .bss-save-btn:not(:disabled):is(*, :hover) {
+  min-height: 44px;
+  border-color: var(--tp-solid);
+  background: var(--tp-solid);
+  color: var(--tp-on-solid);
+}
+[data-skin="2"] .bss-page .bss-save-btn:hover:not(:disabled) {
+  border-color: var(--tp-thread-1);
+  background: var(--tp-thread-1);
+  color: var(--tp-bar);
+}
+[data-skin="2"] .bss-page .bss-action-btn {
+  white-space: nowrap;
+}
+/* A button with nothing to do now. One of them writes its opacity inline. */
+[data-skin="2"] .bss-page :is(.bss-brainstorm-btn, .bss-action-btn, .bss-save-btn):disabled {
+  border-color: var(--tp-line);
+  background: none;
+  color: var(--tp-text-soft);
+  opacity: 1 !important;
+}
+[data-skin="2"] .bss-page :is(.bss-loading, .bss-substatus, .bss-metric-field, .bss-filter-op, .bss-filter-hint, .bss-pov-btn-desc) {
+  color: var(--tp-text-soft);
+  font-size: 13px;
+}
+[data-skin="2"] .bss-page .bss-metric-field {
+  overflow-wrap: anywhere;
+  font-family: var(--tp-mono);
+}
+[data-skin="2"] .bss-page :is(.bss-loading, .bss-status-row, .bss-metric-name, .bss-filter-row, .bss-filter-section h4, .bss-brainstorm-cta p) {
+  font-size: 14px;
+}
+[data-skin="2"] .bss-page .bss-brainstorm-cta {
+  border: 0;
+  border-radius: var(--tp-round);
+}
+[data-skin="2"] .bss-page :is(.bss-metric-chip, .bss-filter-row) {
+  border-radius: var(--tp-round);
+}
+[data-skin="2"] .bss-page :is(.bss-metric-chip, .bss-filter-row).active {
+  border-color: transparent;
+}
+[data-skin="2"] .bss-page :is(.bss-filter-input, .bss-select) {
+  min-height: 40px;
+  padding: 4px 10px;
+  border: 1px solid var(--tp-edge);
+  border-radius: var(--tp-round);
+  background: var(--tp-bar);
+  color: var(--tp-text);
+  font-size: 14px;
+}
+[data-skin="2"] .bss-page .bss-filter-input {
+  width: 80px;
+}
+[data-skin="2"] .bss-page .bss-filter-input:disabled {
+  border-color: var(--tp-line);
+  background: var(--tp-wash);
+  color: var(--tp-text-soft);
+  opacity: 1;
+}
+[data-skin="2"] .bss-page .bss-pov-btn {
+  border: 1px solid var(--tp-edge);
+  border-radius: var(--tp-round);
+  background: var(--tp-bar);
+}
+[data-skin="2"] .bss-page .bss-pov-btn:hover:not(:disabled) {
+  border-color: var(--tp-text);
+  background: var(--tp-bar);
+}
+[data-skin="2"] .bss-page .bss-pov-btn.active:is(*, :hover) {
+  border-color: var(--tp-text);
+  background: var(--tp-block);
+  box-shadow: inset 0 0 0 1px var(--tp-text);
+}
+[data-skin="2"] .bss-page .bss-pov-btn:disabled {
+  border-color: var(--tp-line);
+  color: var(--tp-text-soft);
+  opacity: 1;
+}
+[data-skin="2"] .bss-page .bss-pov-btn-title {
+  font-size: 14.5px;
+}
+[data-skin="2"] .bss-page .bss-pov-profile-link {
+  color: var(--tp-text);
+  font-size: 13px;
+  text-decoration: underline 1px var(--tp-edge);
+  text-underline-offset: 4px;
+}
+
+@media (max-width: 699px) {
+  [data-skin="2"] :is(.brain-heading, .bss-page .bss-title) {
+    font-size: 28px;
+    line-height: 32px;
+  }
+  [data-skin="2"] :is(.brain-search-submit, .brain-connect-copy) {
+    min-height: 44px;
+  }
+  [data-skin="2"] :is(.brain-page, .bss-page) .bss-card {
+    padding: 16px;
+  }
+}
