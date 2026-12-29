@@ -20,3 +20,4 @@ boot, and an idle first-boot router config.
 8. `engineering-team/stories/brains-launcher/8-the-words-say-a-new-brain-is-private.md`
 9. `engineering-team/stories/brains-launcher/9-a-brain-is-given-time-to-stop-cleanly.md`
 10. `engineering-team/stories/brains-launcher/10-a-new-brain-on-firmware-v2.md`
+11. `engineering-team/stories/brains-launcher/11-the-launch-page-in-skin-1.md`
