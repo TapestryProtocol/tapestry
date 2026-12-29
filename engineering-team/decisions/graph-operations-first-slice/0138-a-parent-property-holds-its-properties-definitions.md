@@ -104,3 +104,11 @@ We chose **Option A**.
 ## Out of scope
 
 - Changing any relationship; running `align-properties` on staging or david.tapestry.ninja; firmware's concepts; the lists of allowed values.
+
+## Amendment 1 (proposed, 2026-12-29, at Test Design)
+
+Writing the tests, and running them against a throwaway build, settled three details.
+
+1. **A rename also records what it brought along.** Decision 7 has `commit` record `definitions-aligned`, and a rename doesn't go through `commit`. A rename of a concept made before this story rebuilds every parent's list, so without an entry that change would go unnamed. It records the same entry, on the same terms: only the nodes that were behind before the rename began.
+2. **A child in the older shape no longer holds its parent's list back.** Decision 4 says that a rename leaves such a parent's list alone. That would keep the old name in the copies of the child's siblings, against AC5. The rename rebuilds the list, with the older child listed by its type, as Decision 1 says for every other write. Another author's node and a tangled tree are still left alone.
+3. **What firmware's concepts report.** "Consequences" says they go on reporting `definitions-behind`. Those with no property nodes have no copies to be behind, so they report `tree-behind-schema`, as today.
