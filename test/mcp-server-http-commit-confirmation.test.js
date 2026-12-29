@@ -169,98 +169,114 @@ test('MCP factory end-to-end: saved commit with lost reply answers outcome-unkno
   const { Client, InMemoryTransport } = require(require.resolve('@modelcontextprotocol/client', { paths: [path.join(ROOT, 'clients/mcp')] }));
 
   const dir = tmp('mcp-cc-e2e-');
-  const auditFile = path.join(dir, 'mcp.writes.jsonl');
-  const auditLog = new auditMod.FileWriteAuditLog(auditFile);
-  const lmdbDir = path.join(dir, 'lmdb');
-  const legacyDir = path.join(dir, 'lmdb-legacy');
-  fs.mkdirSync(lmdbDir, { recursive: true });
-  fs.mkdirSync(legacyDir, { recursive: true });
-  const settingsPath = path.join(dir, 'settings.json');
-  fs.writeFileSync(settingsPath, JSON.stringify({ firmwareSafety: { on: false } }));
-
-  const seed = await E.seedCreateElement();
-  const state = JSON.parse(JSON.stringify(seed.state));
-  addSeedList(state);
-  const beforeChanges = state.nodes.filter((n) => n.labels.includes('GraphChange') && n.props.operation === 'graph create-element').length;
-
-  const standIn = await startCypherBoltStandIn(state, {
-    planTransaction: (i) => (i === 0 ? 'save-then-close-at-commit' : 'confirm'),
-  });
-  const conf = path.join(dir, 'brainstorm.conf');
-  fs.writeFileSync(conf, `NEO4J_URI="${standIn.uri}"\nNEO4J_USER="neo4j"\nNEO4J_PASSWORD="test-password"\n`);
-
   const prevConf = process.env.BRAINSTORM_CONF_PATH;
   const prevLmdb = process.env.TAPESTRY_LMDB_PATH;
   const prevLegacy = process.env.TAPESTRY_LMDB_LEGACY_PATH;
   const prevSettings = process.env.TAPESTRY_SETTINGS_PATH;
-  process.env.BRAINSTORM_CONF_PATH = conf;
-  process.env.TAPESTRY_LMDB_PATH = lmdbDir;
-  process.env.TAPESTRY_LMDB_LEGACY_PATH = legacyDir;
-  process.env.TAPESTRY_SETTINGS_PATH = settingsPath;
-
-  for (const rel of ['src/lib/neo4j-driver', 'src/operations/graph', 'src/utils/config', 'src/lib/instance-paths']) {
-    delete require.cache[require.resolve(path.join(ROOT, rel))];
-  }
-  const driverMod = require(path.join(ROOT, 'src/lib/neo4j-driver'));
-  const graph = require(path.join(ROOT, 'src/operations/graph'));
-  const keysMod = require(path.join(ROOT, 'src/utils/assistantKeys'));
-  const installedFw = require(path.join(ROOT, 'src/lib/installedFirmware'));
-  const { loadOperations, callOperation, findOperation } = require(path.join(ROOT, 'src/operations'));
-
-  const origRead = graph.read;
-  const origPubkey = keysMod.getOwnerAssistantPubkey;
-  const origRetry = graph._retryConfig;
-  graph.read = async (cypher, params) => standIn.read(cypher, params);
-  keysMod.getOwnerAssistantPubkey = () => TA;
-  if (Object.prototype.hasOwnProperty.call(graph, '_retryConfig')) {
-    graph._retryConfig = { maxRetryTimeMs: 2000, initialRetryDelayMs: 5, multiplier: 1.5, jitterFactor: 0 };
-  }
-  installedFw.invalidate();
-  await installedFw.ensure((q, p) => graph.read(q, p));
-
-  const { operations: ops } = loadOperations();
-  const createElOp = findOperation('graph', 'create-element');
-  const client = {
-    origin: 'http://127.0.0.1:1',
-    identity: { pubkey: 'b'.repeat(64) },
-    fetchOperations: async () => ({ operations: ops }),
-    callOperation: async (_op, args) => {
-      const r = await callOperation(createElOp, args, { via: 'http', caller: { role: 'owner', pubkey: null } }, { source: 'body' });
-      return { status: r.status, json: r.body };
-    },
-  };
-
-  const factory = serverMod.createTapestryMcpFactory({
-    client,
-    config: {
-      policy: {
-        writes: 'phase-1',
-        allowedWrites: phasesMod.httpAllowedWritesForPhase('phase-1'),
-        disallowedInputs: phasesMod.httpDisallowedInputsForPhase('phase-1'),
-        defaults: { enabled: false },
-      },
-    },
-    requireAuth: true,
-    writeAudit: auditLog,
-    firmwareGuard: { checkWrite: async () => ({ allow: true }), checkNoFirmwareInstall: async () => ({ allow: true }) },
-    verifyWriteCallerRole: async () => ({ ok: true, role: 'admin', pubkey: 'a'.repeat(64) }),
-    getAuth: () => ({
-      scopes: ['mcp:write:phase-1'],
-      clientId: 'client-test',
-      extra: {
-        grantId: 'grant_test_cc_e2e',
-        writes: 'phase-1',
-        clientName: 'Test Client',
-        pubkey: 'c'.repeat(64),
-      },
-    }),
-    onError: () => {},
-  });
-
-  const server = await factory();
-  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  const mcpClient = new Client({ name: 'test-client', version: '1.0.0' });
+  let standIn = null;
+  let driverMod = null;
+  let graph = null;
+  let origRead;
+  let origRetry;
+  let hasRetry = false;
+  let mutatedGraph = false;
+  let keysMod = null;
+  let origPubkey;
+  let mutatedKeys = false;
+  let installedFw = null;
+  let server = null;
+  let mcpClient = null;
   try {
+    const auditFile = path.join(dir, 'mcp.writes.jsonl');
+    const auditLog = new auditMod.FileWriteAuditLog(auditFile);
+    const lmdbDir = path.join(dir, 'lmdb');
+    const legacyDir = path.join(dir, 'lmdb-legacy');
+    fs.mkdirSync(lmdbDir, { recursive: true });
+    fs.mkdirSync(legacyDir, { recursive: true });
+    const settingsPath = path.join(dir, 'settings.json');
+    fs.writeFileSync(settingsPath, JSON.stringify({ firmwareSafety: { on: false } }));
+
+    const seed = await E.seedCreateElement();
+    const state = JSON.parse(JSON.stringify(seed.state));
+    addSeedList(state);
+    const beforeChanges = state.nodes.filter((n) => n.labels.includes('GraphChange') && n.props.operation === 'graph create-element').length;
+
+    standIn = await startCypherBoltStandIn(state, {
+      planTransaction: (i) => (i === 0 ? 'save-then-close-at-commit' : 'confirm'),
+    });
+    const conf = path.join(dir, 'brainstorm.conf');
+    fs.writeFileSync(conf, `NEO4J_URI="${standIn.uri}"\nNEO4J_USER="neo4j"\nNEO4J_PASSWORD="test-password"\n`);
+
+    process.env.BRAINSTORM_CONF_PATH = conf;
+    process.env.TAPESTRY_LMDB_PATH = lmdbDir;
+    process.env.TAPESTRY_LMDB_LEGACY_PATH = legacyDir;
+    process.env.TAPESTRY_SETTINGS_PATH = settingsPath;
+
+    for (const rel of ['src/lib/neo4j-driver', 'src/operations/graph', 'src/utils/config', 'src/lib/instance-paths']) {
+      delete require.cache[require.resolve(path.join(ROOT, rel))];
+    }
+    driverMod = require(path.join(ROOT, 'src/lib/neo4j-driver'));
+    graph = require(path.join(ROOT, 'src/operations/graph'));
+    keysMod = require(path.join(ROOT, 'src/utils/assistantKeys'));
+    installedFw = require(path.join(ROOT, 'src/lib/installedFirmware'));
+    const { loadOperations, callOperation, findOperation } = require(path.join(ROOT, 'src/operations'));
+
+    origRead = graph.read;
+    origPubkey = keysMod.getOwnerAssistantPubkey;
+    hasRetry = Object.prototype.hasOwnProperty.call(graph, '_retryConfig');
+    origRetry = graph._retryConfig;
+    graph.read = async (cypher, params) => standIn.read(cypher, params);
+    if (hasRetry) {
+      graph._retryConfig = { maxRetryTimeMs: 2000, initialRetryDelayMs: 5, multiplier: 1.5, jitterFactor: 0 };
+    }
+    mutatedGraph = true;
+    keysMod.getOwnerAssistantPubkey = () => TA;
+    mutatedKeys = true;
+    installedFw.invalidate();
+    await installedFw.ensure((q, p) => graph.read(q, p));
+
+    const { operations: ops } = loadOperations();
+    const createElOp = findOperation('graph', 'create-element');
+    const client = {
+      origin: 'http://127.0.0.1:1',
+      identity: { pubkey: 'b'.repeat(64) },
+      fetchOperations: async () => ({ operations: ops }),
+      callOperation: async (_op, args) => {
+        const r = await callOperation(createElOp, args, { via: 'http', caller: { role: 'owner', pubkey: null } }, { source: 'body' });
+        return { status: r.status, json: r.body };
+      },
+    };
+
+    const factory = serverMod.createTapestryMcpFactory({
+      client,
+      config: {
+        policy: {
+          writes: 'phase-1',
+          allowedWrites: phasesMod.httpAllowedWritesForPhase('phase-1'),
+          disallowedInputs: phasesMod.httpDisallowedInputsForPhase('phase-1'),
+          defaults: { enabled: false },
+        },
+      },
+      requireAuth: true,
+      writeAudit: auditLog,
+      firmwareGuard: { checkWrite: async () => ({ allow: true }), checkNoFirmwareInstall: async () => ({ allow: true }) },
+      verifyWriteCallerRole: async () => ({ ok: true, role: 'admin', pubkey: 'a'.repeat(64) }),
+      getAuth: () => ({
+        scopes: ['mcp:write:phase-1'],
+        clientId: 'client-test',
+        extra: {
+          grantId: 'grant_test_cc_e2e',
+          writes: 'phase-1',
+          clientName: 'Test Client',
+          pubkey: 'c'.repeat(64),
+        },
+      }),
+      onError: () => {},
+    });
+
+    server = await factory();
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    mcpClient = new Client({ name: 'test-client', version: '1.0.0' });
     await Promise.all([server.connect(serverTransport), mcpClient.connect(clientTransport)]);
     const res = await mcpClient.callTool({
       name: 'graph_create_element',
@@ -282,14 +298,16 @@ test('MCP factory end-to-end: saved commit with lost reply answers outcome-unkno
     const afterChanges = after.nodes.filter((n) => n.labels.includes('GraphChange') && n.props.operation === 'graph create-element').length;
     assert.strictEqual(afterChanges - beforeChanges, 1);
   } finally {
-    await mcpClient.close().catch(() => {});
-    await server.close().catch(() => {});
-    graph.read = origRead;
-    if (Object.prototype.hasOwnProperty.call(graph, '_retryConfig')) graph._retryConfig = origRetry;
-    keysMod.getOwnerAssistantPubkey = origPubkey;
-    installedFw.invalidate();
-    await driverMod.closeDriver().catch(() => {});
-    await standIn.close();
+    if (mcpClient) await mcpClient.close().catch(() => {});
+    if (server) await server.close().catch(() => {});
+    if (mutatedGraph && graph) {
+      graph.read = origRead;
+      if (hasRetry) graph._retryConfig = origRetry;
+    }
+    if (mutatedKeys && keysMod) keysMod.getOwnerAssistantPubkey = origPubkey;
+    if (installedFw) installedFw.invalidate();
+    if (driverMod) await driverMod.closeDriver().catch(() => {});
+    if (standIn) await standIn.close().catch(() => {});
     if (prevConf === undefined) delete process.env.BRAINSTORM_CONF_PATH;
     else process.env.BRAINSTORM_CONF_PATH = prevConf;
     if (prevLmdb === undefined) delete process.env.TAPESTRY_LMDB_PATH;
@@ -313,103 +331,119 @@ test('MCP factory end-to-end: kept commit answered DatabaseUnavailable with late
   const { Client, InMemoryTransport } = require(require.resolve('@modelcontextprotocol/client', { paths: [path.join(ROOT, 'clients/mcp')] }));
 
   const dir = tmp('mcp-cc-dbu-');
-  const auditFile = path.join(dir, 'mcp.writes.jsonl');
-  const auditLog = new auditMod.FileWriteAuditLog(auditFile);
-  const lmdbDir = path.join(dir, 'lmdb');
-  const legacyDir = path.join(dir, 'lmdb-legacy');
-  fs.mkdirSync(lmdbDir, { recursive: true });
-  fs.mkdirSync(legacyDir, { recursive: true });
-  const settingsPath = path.join(dir, 'settings.json');
-  fs.writeFileSync(settingsPath, JSON.stringify({ firmwareSafety: { on: false } }));
-
-  const seed = await E.seedCreateElement();
-  const state = JSON.parse(JSON.stringify(seed.state));
-  addSeedList(state);
-  const beforeChanges = state.nodes.filter((n) => n.labels.includes('GraphChange') && n.props.operation === 'graph create-element').length;
-
-  const standIn = await startCypherBoltStandIn(state, {
-    planTransaction: () => ({
-      mode: 'save-then-fail-on-commit',
-      errorCode: 'Neo.TransientError.General.DatabaseUnavailable',
-      errorMessage: 'Database is shutting down',
-      refuseLaterConnections: true,
-    }),
-  });
-  const conf = path.join(dir, 'brainstorm.conf');
-  fs.writeFileSync(conf, `NEO4J_URI="${standIn.uri}"\nNEO4J_USER="neo4j"\nNEO4J_PASSWORD="test-password"\n`);
-
   const prevConf = process.env.BRAINSTORM_CONF_PATH;
   const prevLmdb = process.env.TAPESTRY_LMDB_PATH;
   const prevLegacy = process.env.TAPESTRY_LMDB_LEGACY_PATH;
   const prevSettings = process.env.TAPESTRY_SETTINGS_PATH;
-  process.env.BRAINSTORM_CONF_PATH = conf;
-  process.env.TAPESTRY_LMDB_PATH = lmdbDir;
-  process.env.TAPESTRY_LMDB_LEGACY_PATH = legacyDir;
-  process.env.TAPESTRY_SETTINGS_PATH = settingsPath;
-
-  for (const rel of ['src/lib/neo4j-driver', 'src/operations/graph', 'src/operations/write', 'src/operations/index', 'src/utils/config', 'src/lib/instance-paths']) {
-    delete require.cache[require.resolve(path.join(ROOT, rel))];
-  }
-  const driverMod = require(path.join(ROOT, 'src/lib/neo4j-driver'));
-  const graph = require(path.join(ROOT, 'src/operations/graph'));
-  const keysMod = require(path.join(ROOT, 'src/utils/assistantKeys'));
-  const installedFw = require(path.join(ROOT, 'src/lib/installedFirmware'));
-  const { loadOperations, callOperation, findOperation } = require(path.join(ROOT, 'src/operations'));
-
-  const origRead = graph.read;
-  const origPubkey = keysMod.getOwnerAssistantPubkey;
-  const origRetry = graph._retryConfig;
-  graph.read = async (cypher, params) => standIn.read(cypher, params);
-  keysMod.getOwnerAssistantPubkey = () => TA;
-  if (Object.prototype.hasOwnProperty.call(graph, '_retryConfig')) {
-    graph._retryConfig = { maxRetryTimeMs: 120, initialRetryDelayMs: 10, multiplier: 1.5, jitterFactor: 0 };
-  }
-  installedFw.invalidate();
-  await installedFw.ensure((q, p) => graph.read(q, p));
-
-  const { operations: ops } = loadOperations();
-  const createElOp = findOperation('graph', 'create-element');
-  const client = {
-    origin: 'http://127.0.0.1:1',
-    identity: { pubkey: 'b'.repeat(64) },
-    fetchOperations: async () => ({ operations: ops }),
-    callOperation: async (_op, args) => {
-      const r = await callOperation(createElOp, args, { via: 'http', caller: { role: 'owner', pubkey: null } }, { source: 'body' });
-      return { status: r.status, json: r.body };
-    },
-  };
-
-  const factory = serverMod.createTapestryMcpFactory({
-    client,
-    config: {
-      policy: {
-        writes: 'phase-1',
-        allowedWrites: phasesMod.httpAllowedWritesForPhase('phase-1'),
-        disallowedInputs: phasesMod.httpDisallowedInputsForPhase('phase-1'),
-        defaults: { enabled: false },
-      },
-    },
-    requireAuth: true,
-    writeAudit: auditLog,
-    firmwareGuard: { checkWrite: async () => ({ allow: true }), checkNoFirmwareInstall: async () => ({ allow: true }) },
-    verifyWriteCallerRole: async () => ({ ok: true, role: 'admin', pubkey: 'a'.repeat(64) }),
-    getAuth: () => ({
-      scopes: ['mcp:write:phase-1'],
-      clientId: 'client-test',
-      extra: {
-        grantId: 'grant_test_cc_dbu',
-        writes: 'phase-1',
-        clientName: 'Test Client',
-        pubkey: 'c'.repeat(64),
-      },
-    }),
-    onError: () => {},
-  });
-
-  const server = await factory();
-  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  const mcpClient = new Client({ name: 'test-client', version: '1.0.0' });
+  let standIn = null;
+  let driverMod = null;
+  let graph = null;
+  let origRead;
+  let origRetry;
+  let hasRetry = false;
+  let mutatedGraph = false;
+  let keysMod = null;
+  let origPubkey;
+  let mutatedKeys = false;
+  let installedFw = null;
+  let server = null;
+  let mcpClient = null;
   try {
+    const auditFile = path.join(dir, 'mcp.writes.jsonl');
+    const auditLog = new auditMod.FileWriteAuditLog(auditFile);
+    const lmdbDir = path.join(dir, 'lmdb');
+    const legacyDir = path.join(dir, 'lmdb-legacy');
+    fs.mkdirSync(lmdbDir, { recursive: true });
+    fs.mkdirSync(legacyDir, { recursive: true });
+    const settingsPath = path.join(dir, 'settings.json');
+    fs.writeFileSync(settingsPath, JSON.stringify({ firmwareSafety: { on: false } }));
+
+    const seed = await E.seedCreateElement();
+    const state = JSON.parse(JSON.stringify(seed.state));
+    addSeedList(state);
+    const beforeChanges = state.nodes.filter((n) => n.labels.includes('GraphChange') && n.props.operation === 'graph create-element').length;
+
+    standIn = await startCypherBoltStandIn(state, {
+      planTransaction: () => ({
+        mode: 'save-then-fail-on-commit',
+        errorCode: 'Neo.TransientError.General.DatabaseUnavailable',
+        errorMessage: 'Database is shutting down',
+        refuseLaterConnections: true,
+      }),
+    });
+    const conf = path.join(dir, 'brainstorm.conf');
+    fs.writeFileSync(conf, `NEO4J_URI="${standIn.uri}"\nNEO4J_USER="neo4j"\nNEO4J_PASSWORD="test-password"\n`);
+
+    process.env.BRAINSTORM_CONF_PATH = conf;
+    process.env.TAPESTRY_LMDB_PATH = lmdbDir;
+    process.env.TAPESTRY_LMDB_LEGACY_PATH = legacyDir;
+    process.env.TAPESTRY_SETTINGS_PATH = settingsPath;
+
+    for (const rel of ['src/lib/neo4j-driver', 'src/operations/graph', 'src/operations/write', 'src/operations/index', 'src/utils/config', 'src/lib/instance-paths']) {
+      delete require.cache[require.resolve(path.join(ROOT, rel))];
+    }
+    driverMod = require(path.join(ROOT, 'src/lib/neo4j-driver'));
+    graph = require(path.join(ROOT, 'src/operations/graph'));
+    keysMod = require(path.join(ROOT, 'src/utils/assistantKeys'));
+    installedFw = require(path.join(ROOT, 'src/lib/installedFirmware'));
+    const { loadOperations, callOperation, findOperation } = require(path.join(ROOT, 'src/operations'));
+
+    origRead = graph.read;
+    origPubkey = keysMod.getOwnerAssistantPubkey;
+    hasRetry = Object.prototype.hasOwnProperty.call(graph, '_retryConfig');
+    origRetry = graph._retryConfig;
+    graph.read = async (cypher, params) => standIn.read(cypher, params);
+    if (hasRetry) {
+      graph._retryConfig = { maxRetryTimeMs: 120, initialRetryDelayMs: 10, multiplier: 1.5, jitterFactor: 0 };
+    }
+    mutatedGraph = true;
+    keysMod.getOwnerAssistantPubkey = () => TA;
+    mutatedKeys = true;
+    installedFw.invalidate();
+    await installedFw.ensure((q, p) => graph.read(q, p));
+
+    const { operations: ops } = loadOperations();
+    const createElOp = findOperation('graph', 'create-element');
+    const client = {
+      origin: 'http://127.0.0.1:1',
+      identity: { pubkey: 'b'.repeat(64) },
+      fetchOperations: async () => ({ operations: ops }),
+      callOperation: async (_op, args) => {
+        const r = await callOperation(createElOp, args, { via: 'http', caller: { role: 'owner', pubkey: null } }, { source: 'body' });
+        return { status: r.status, json: r.body };
+      },
+    };
+
+    const factory = serverMod.createTapestryMcpFactory({
+      client,
+      config: {
+        policy: {
+          writes: 'phase-1',
+          allowedWrites: phasesMod.httpAllowedWritesForPhase('phase-1'),
+          disallowedInputs: phasesMod.httpDisallowedInputsForPhase('phase-1'),
+          defaults: { enabled: false },
+        },
+      },
+      requireAuth: true,
+      writeAudit: auditLog,
+      firmwareGuard: { checkWrite: async () => ({ allow: true }), checkNoFirmwareInstall: async () => ({ allow: true }) },
+      verifyWriteCallerRole: async () => ({ ok: true, role: 'admin', pubkey: 'a'.repeat(64) }),
+      getAuth: () => ({
+        scopes: ['mcp:write:phase-1'],
+        clientId: 'client-test',
+        extra: {
+          grantId: 'grant_test_cc_dbu',
+          writes: 'phase-1',
+          clientName: 'Test Client',
+          pubkey: 'c'.repeat(64),
+        },
+      }),
+      onError: () => {},
+    });
+
+    server = await factory();
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    mcpClient = new Client({ name: 'test-client', version: '1.0.0' });
     await Promise.all([server.connect(serverTransport), mcpClient.connect(clientTransport)]);
     const res = await mcpClient.callTool({
       name: 'graph_create_element',
@@ -437,14 +471,16 @@ test('MCP factory end-to-end: kept commit answered DatabaseUnavailable with late
     const afterChanges = after.nodes.filter((n) => n.labels.includes('GraphChange') && n.props.operation === 'graph create-element').length;
     assert.strictEqual(afterChanges - beforeChanges, 1);
   } finally {
-    await mcpClient.close().catch(() => {});
-    await server.close().catch(() => {});
-    graph.read = origRead;
-    if (Object.prototype.hasOwnProperty.call(graph, '_retryConfig')) graph._retryConfig = origRetry;
-    keysMod.getOwnerAssistantPubkey = origPubkey;
-    installedFw.invalidate();
-    await driverMod.closeDriver().catch(() => {});
-    await standIn.close();
+    if (mcpClient) await mcpClient.close().catch(() => {});
+    if (server) await server.close().catch(() => {});
+    if (mutatedGraph && graph) {
+      graph.read = origRead;
+      if (hasRetry) graph._retryConfig = origRetry;
+    }
+    if (mutatedKeys && keysMod) keysMod.getOwnerAssistantPubkey = origPubkey;
+    if (installedFw) installedFw.invalidate();
+    if (driverMod) await driverMod.closeDriver().catch(() => {});
+    if (standIn) await standIn.close().catch(() => {});
     if (prevConf === undefined) delete process.env.BRAINSTORM_CONF_PATH;
     else process.env.BRAINSTORM_CONF_PATH = prevConf;
     if (prevLmdb === undefined) delete process.env.TAPESTRY_LMDB_PATH;

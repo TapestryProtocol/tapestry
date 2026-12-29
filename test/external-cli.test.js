@@ -688,6 +688,335 @@ test('K9: a call slower than TAPESTRY_TIMEOUT seconds fails with exit 3 and says
   assert(r.code === 3 && /time/i.test(r.stderr) && r.ms < 5000, `exit 3 within about a second, saying it timed out; ${said(r)} after ${r.ms} ms`);
 });
 
+/** Small controllable stand-in that signs in and lists operations cleanly, then injects faults on operation routes. */
+async function startUnclearStandIn() {
+  let writeMode = 'ok';
+  let readMode = 'ok';
+  let verifyMode = 'ok';
+  const calls = { write: 0, read: 0, verify: 0 };
+  const openSockets = new Set();
+  const operations = [
+    {
+      group: 'graph', name: 'read-thing', kind: 'read', access: 'owner-and-admins',
+      method: 'GET', route: '/api/tapestry/graph/read-thing', command: 'tapestry graph read-thing',
+      summary: 'Read a thing', description: 'Read a thing', inputs: {},
+      result: { description: 'JSON', schema: { type: 'object' } },
+      refusals: [],
+    },
+    {
+      group: 'graph', name: 'write-thing', kind: 'write', access: 'owner-and-admins',
+      method: 'POST', route: '/api/tapestry/graph/write-thing', command: 'tapestry graph write-thing',
+      summary: 'Write a thing', description: 'Write a thing',
+      inputs: { n: { schema: { type: 'integer' }, required: true, description: 'Number' } },
+      result: { description: 'JSON', schema: { type: 'object' } },
+      refusals: [{ status: 503, code: 'instance-busy', when: 'The instance is temporarily busy' }],
+    },
+  ];
+  const server = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (c) => { raw += c; });
+    req.on('end', () => {
+      const u = new URL(req.url, 'http://127.0.0.1');
+      const sendJson = (status, obj, extra = {}) => {
+        const body = JSON.stringify(obj);
+        res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Length': String(Buffer.byteLength(body)), ...extra });
+        res.end(body);
+      };
+      if (req.method === 'POST' && u.pathname === '/api/auth/verify-user') {
+        calls.verify++;
+        if (verifyMode === 'html-504') {
+          res.writeHead(504, { 'Content-Type': 'text/html' });
+          res.end('<html><body>504 Gateway Time-out during sign-in</body></html>');
+          return;
+        }
+        sendJson(200, { authorized: true, challenge: 'bb'.repeat(32) }, { 'Set-Cookie': 'connect.sid=uc-pending; Path=/; HttpOnly' });
+        return;
+      }
+      if (req.method === 'POST' && u.pathname === '/api/auth/login-user') {
+        sendJson(200, { success: true }, { 'Set-Cookie': 'connect.sid=uc-ok; Path=/; HttpOnly' });
+        return;
+      }
+      if (req.method === 'GET' && u.pathname === '/api/tapestry/operations') {
+        sendJson(200, { success: true, data: { caller: { role: 'admin', pubkey: ADMIN.pubkey }, operations, problems: [] } });
+        return;
+      }
+      if (req.method === 'GET' && u.pathname === '/api/tapestry/graph/read-thing') {
+        calls.read++;
+        if (readMode === 'html-504') {
+          res.writeHead(504, { 'Content-Type': 'text/html' });
+          res.end('<html><body>504 Gateway Time-out on read</body></html>');
+          return;
+        }
+        if (readMode === 'timeout') {
+          const t = setTimeout(() => { if (!res.writableEnded) sendJson(200, { success: true, data: { late: true } }); }, 6000);
+          t.unref();
+          return;
+        }
+        sendJson(200, { success: true, data: { ok: true } });
+        return;
+      }
+      if (req.method === 'POST' && u.pathname === '/api/tapestry/graph/write-thing') {
+        calls.write++;
+        if (typeof writeMode === 'object' && writeMode.kind === 'html') {
+          res.writeHead(writeMode.status, { 'Content-Type': 'text/html' });
+          res.end(writeMode.body);
+          return;
+        }
+        if (writeMode === 'json-504-undeclared') {
+          sendJson(504, { success: false, error: 'Upstream gateway timed out' });
+          return;
+        }
+        if (writeMode === 'json-502-undeclared') {
+          sendJson(502, { success: false, error: 'Upstream bad gateway' });
+          return;
+        }
+        if (writeMode === 'json-503-undeclared') {
+          sendJson(503, { success: false, code: 'proxy-overloaded', error: 'Proxy overloaded' });
+          return;
+        }
+        if (writeMode === 'json-503-declared') {
+          sendJson(503, { success: false, code: 'instance-busy', error: 'The instance is busy right now.' });
+          return;
+        }
+        if (writeMode === 'json-500-failed') {
+          sendJson(500, { success: false, code: 'failed', error: 'The database failed before commit.' });
+          return;
+        }
+        if (writeMode === 'json-500-unknown') {
+          sendJson(500, { success: false, code: 'outcome-unknown', error: 'The write commit could not be confirmed, so the change may or may not be saved.' });
+          return;
+        }
+        if (writeMode === 'timeout') {
+          const t = setTimeout(() => { if (!res.writableEnded) sendJson(200, { success: true, data: { late: true } }); }, 6000);
+          t.unref();
+          return;
+        }
+        if (writeMode === 'close-after-read') {
+          req.socket.destroy();
+          return;
+        }
+        if (writeMode === 'reauth-504') {
+          verifyMode = 'html-504';
+          sendJson(401, { success: false, code: 'sign-in-required', error: 'Sign in again.' });
+          return;
+        }
+        sendJson(200, { success: true, data: { ok: true, raw } });
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+  });
+  server.on('connection', (sock) => {
+    openSockets.add(sock);
+    sock.on('close', () => openSockets.delete(sock));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  return {
+    url: `http://127.0.0.1:${server.address().port}`,
+    calls,
+    setWriteMode(m) { writeMode = m; },
+    setReadMode(m) { readMode = m; },
+    setVerifyMode(m) { verifyMode = m; },
+    async close() {
+      for (const s of openSockets) s.destroy();
+      openSockets.clear();
+      server.closeAllConnections();
+      await new Promise((r) => server.close(r));
+    },
+  };
+}
+
+function assertOutcomeUnknownWrite(r, { origin, op = 'graph write-thing', httpStatus = null, stderrMustContain = [] }) {
+  assert(r.code === 3, `expected exit 3; ${said(r)}`);
+  const j = json(r.stdout);
+  assert(
+    j && j.success === false && j.code === 'outcome-unknown' && typeof j.error === 'string',
+    `expected outcome-unknown JSON on stdout; ${said(r)}`,
+  );
+  assert(
+    /may have been saved/i.test(j.error) && /graph history/i.test(j.error) && !/Is it a Tapestry instance/i.test(j.error),
+    `stdout error must say may have been saved and mention graph history, without "Is it a Tapestry instance"; got ${show(j.error)}`,
+  );
+  const stderrLines = r.stderr.trim().split(NL);
+  assert(stderrLines.length === 1, `expected one stderr line; got ${show(r.stderr)}`);
+  const prefix = httpStatus !== null
+    ? `${op} outcome unknown on ${origin} (HTTP ${httpStatus}): `
+    : `${op} outcome unknown on ${origin}: `;
+  assert(stderrLines[0].startsWith(prefix), `stderr must start with ${show(prefix)}; got ${show(stderrLines[0])}`);
+  assert(
+    /may have been saved/i.test(stderrLines[0]) && /graph history/i.test(stderrLines[0]) && !/Is it a Tapestry instance/i.test(stderrLines[0]),
+    `stderr must say may have been saved and mention graph history, without "Is it a Tapestry instance"; got ${show(stderrLines[0])}`,
+  );
+  for (const needle of stderrMustContain) {
+    assert(stderrLines[0].includes(needle), `stderr must contain ${show(needle)}; got ${show(stderrLines[0])}`);
+  }
+}
+
+test('K14: a write answered 502, 503, 504 or 200 with an HTML page exits 3 with outcome-unknown, once, without asking if it is a Tapestry instance', async () => {
+  const si = await startUnclearStandIn();
+  const agent = { home: newHome(), env: { TAPESTRY_INSTANCE: si.url, TAPESTRY_KEY_FILE: keyFile(ADMIN) } };
+  try {
+    for (const status of [502, 503, 504, 200]) {
+      const html = `<html><head><title>${status} Gateway Page</title></head><body><h1>Proxy ${status} error page with extra detail past eighty chars</h1></body></html>`;
+      const snippet = JSON.stringify(html.slice(0, 80));
+      si.setWriteMode({ kind: 'html', status, body: html });
+      const before = si.calls.write;
+      const r = await cli(['graph', 'write-thing', '--n', '1'], agent);
+      assertOutcomeUnknownWrite(r, { origin: si.url, httpStatus: status, stderrMustContain: [snippet] });
+      assert(si.calls.write === before + 1, `HTTP ${status} HTML: write must be sent once; got ${si.calls.write - before}`);
+    }
+  } finally {
+    await si.close();
+  }
+});
+
+test('K15: a write answered 502, 503 or 504 with a JSON body that has no declared code exits 3 with outcome-unknown, once', async () => {
+  const si = await startUnclearStandIn();
+  const agent = { home: newHome(), env: { TAPESTRY_INSTANCE: si.url, TAPESTRY_KEY_FILE: keyFile(ADMIN) } };
+  try {
+    for (const [mode, status, needle] of [
+      ['json-504-undeclared', 504, 'Upstream gateway timed out'],
+      ['json-502-undeclared', 502, 'Upstream bad gateway'],
+      ['json-503-undeclared', 503, 'Proxy overloaded'],
+    ]) {
+      si.setWriteMode(mode);
+      const before = si.calls.write;
+      const r = await cli(['graph', 'write-thing', '--n', '2'], agent);
+      assertOutcomeUnknownWrite(r, { origin: si.url, httpStatus: status, stderrMustContain: [needle] });
+      assert(si.calls.write === before + 1, `${status} JSON: write must be sent once; got ${si.calls.write - before}`);
+    }
+  } finally {
+    await si.close();
+  }
+});
+
+test('K16: a write that times out or whose connection closes after sending exits 3 with outcome-unknown, once, keeping the wait or cause on stderr', async () => {
+  const si = await startUnclearStandIn();
+  const agent = { home: newHome(), env: { TAPESTRY_INSTANCE: si.url, TAPESTRY_KEY_FILE: keyFile(ADMIN) } };
+  try {
+    si.setWriteMode('timeout');
+    const beforeTo = si.calls.write;
+    const rTo = await cli(['graph', 'write-thing', '--n', '3'], { ...agent, env: { ...agent.env, TAPESTRY_TIMEOUT: '1' }, timeoutMs: 20000 });
+    assertOutcomeUnknownWrite(rTo, { origin: si.url, httpStatus: null, stderrMustContain: ['1 seconds'] });
+    assert(si.calls.write === beforeTo + 1, `timeout: write must be sent once; got ${si.calls.write - beforeTo}`);
+
+    si.setWriteMode('close-after-read');
+    const beforeClose = si.calls.write;
+    const rClose = await cli(['graph', 'write-thing', '--n', '4'], agent);
+    assertOutcomeUnknownWrite(rClose, { origin: si.url, httpStatus: null });
+    assert(
+      /connection failed after the write was sent \(([^)]+)\)/i.test(rClose.stderr)
+        && !/connection failed after the write was sent \(\/\//i.test(rClose.stderr),
+      `closed connection stderr must keep clean cause without URL fragment; got ${show(rClose.stderr)}`,
+    );
+    assert(si.calls.write === beforeClose + 1, `close-after-read: write must be sent once; got ${si.calls.write - beforeClose}`);
+  } finally {
+    await si.close();
+  }
+});
+
+test('K17: reads, sign-in errors, connect failures, declared 503 refusals, 413 pages and HTTP 500 answers keep their exact output', async () => {
+  const si = await startUnclearStandIn();
+  const adminKey = keyFile(ADMIN);
+  const agent = { home: newHome(), env: { TAPESTRY_INSTANCE: si.url, TAPESTRY_KEY_FILE: adminKey } };
+  try {
+    // 1. Read answered 504 with HTML page
+    si.setReadMode('html-504');
+    const rReadHtml = await cli(['graph', 'read-thing'], agent);
+    assert(
+      rReadHtml.code === 3 && rReadHtml.stdout.trim() === ''
+        && rReadHtml.stderr.includes("that isn't JSON") && rReadHtml.stderr.includes('Is it a Tapestry instance?')
+        && !rReadHtml.stderr.includes('outcome unknown'),
+      `read 504 HTML keeps original output; ${said(rReadHtml)}`,
+    );
+
+    // 2. Read that times out
+    si.setReadMode('timeout');
+    const rReadTo = await cli(['graph', 'read-thing'], { ...agent, env: { ...agent.env, TAPESTRY_TIMEOUT: '1' }, timeoutMs: 20000 });
+    assert(
+      rReadTo.code === 3 && rReadTo.stdout.trim() === ''
+        && /timed out after 1 seconds/i.test(rReadTo.stderr)
+        && !rReadTo.stderr.includes('outcome unknown'),
+      `read timeout keeps original output; ${said(rReadTo)}`,
+    );
+
+    // 3a. Write whose initial sign-in is answered 504 with HTML page
+    si.setVerifyMode('html-504');
+    const beforeSignIn = si.calls.write;
+    const rSignIn = await cli(['graph', 'write-thing', '--n', '1'], { home: newHome(), env: { TAPESTRY_INSTANCE: si.url, TAPESTRY_KEY_FILE: adminKey } });
+    assert(
+      rSignIn.code === 3 && rSignIn.stdout.trim() === ''
+        && rSignIn.stderr.includes("that isn't JSON") && !rSignIn.stderr.includes('outcome unknown'),
+      `write initial sign-in 504 HTML keeps original output; ${said(rSignIn)}`,
+    );
+    assert(si.calls.write === beforeSignIn, 'write route was not called when initial sign-in failed');
+
+    // 3b. Write whose re-sign-in (after 401 sign-in-required) is answered 504 with HTML page
+    si.setVerifyMode('ok');
+    si.setWriteMode('reauth-504');
+    const rReauth = await cli(['graph', 'write-thing', '--n', '1'], agent);
+    assert(
+      rReauth.code === 3 && rReauth.stdout.trim() === ''
+        && rReauth.stderr.includes("that isn't JSON") && !rReauth.stderr.includes('outcome unknown'),
+      `write re-sign-in 504 HTML keeps original output; ${said(rReauth)}`,
+    );
+    si.setVerifyMode('ok');
+
+    // 4. Write to an address nothing listens on
+    const dead = await deadUrl();
+    const rDead = await cli(['--instance', dead, 'graph', 'write-thing', '--n', '1'], { home: newHome(), env: { TAPESTRY_KEY_FILE: adminKey } });
+    assert(
+      rDead.code === 3 && rDead.stdout.trim() === ''
+        && rDead.stderr.includes("Couldn't reach") && !rDead.stderr.includes('outcome unknown'),
+      `write to dead address keeps original output; ${said(rDead)}`,
+    );
+
+    // 5. Write refused with a declared 503
+    si.setWriteMode('json-503-declared');
+    const r503 = await cli(['graph', 'write-thing', '--n', '1'], agent);
+    const j503 = json(r503.stdout);
+    assert(
+      r503.code === 3 && j503 && j503.code === 'instance-busy'
+        && r503.stderr.startsWith(`graph write-thing failed on ${si.url} (HTTP 503): `)
+        && !r503.stderr.includes('outcome unknown'),
+      `write declared 503 keeps original output; ${said(r503)}`,
+    );
+
+    // 6. Write answered 413 with an HTML page
+    si.setWriteMode({ kind: 'html', status: 413, body: '<html><body>413 Request Entity Too Large</body></html>' });
+    const r413 = await cli(['graph', 'write-thing', '--n', '1'], agent);
+    assert(
+      r413.code === 3 && r413.stdout.trim() === ''
+        && r413.stderr.includes('HTTP 413') && /too large/i.test(r413.stderr)
+        && !r413.stderr.includes('outcome unknown'),
+      `write 413 HTML keeps original output; ${said(r413)}`,
+    );
+
+    // 7. Brain's own HTTP 500 (both failed and outcome-unknown)
+    si.setWriteMode('json-500-failed');
+    const r500f = await cli(['graph', 'write-thing', '--n', '1'], agent);
+    const j500f = json(r500f.stdout);
+    assert(
+      r500f.code === 3 && j500f && j500f.code === 'failed'
+        && r500f.stderr.startsWith(`graph write-thing failed on ${si.url} (HTTP 500): `),
+      `write 500 failed keeps original output; ${said(r500f)}`,
+    );
+
+    si.setWriteMode('json-500-unknown');
+    const r500u = await cli(['graph', 'write-thing', '--n', '1'], agent);
+    const j500u = json(r500u.stdout);
+    assert(
+      r500u.code === 3 && j500u && j500u.code === 'outcome-unknown'
+        && j500u.error === 'The write commit could not be confirmed, so the change may or may not be saved.'
+        && r500u.stderr.startsWith(`graph write-thing outcome unknown on ${si.url} (HTTP 500): `),
+      `write 500 outcome-unknown keeps original output; ${said(r500u)}`,
+    );
+  } finally {
+    await si.close();
+  }
+});
+
 test('K10: the CLI\'s flag rules are the internal command\'s: the same argument lists give the same inputs, help and usage errors (ADR 0006 Decision 1)', () => {
   mustExist(FLAGS, `${ADR} Decision 1`);
   const ext = require(FLAGS);

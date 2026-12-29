@@ -93,21 +93,21 @@ const DEFAULT_RETRY = Object.freeze({
 });
 
 /**
- * Neo4j status codes that prove the database rolled the transaction back when returned on COMMIT.
+ * Neo4j status codes treated as rolled back when returned on COMMIT.
  * Once `commit()` is entered, only an error whose `code` is on this list counts as "not saved";
  * every other error at COMMIT — with or without a `Neo.` code, including
  * `Neo.TransientError.General.DatabaseUnavailable` — throws `CommitOutcomeUnknown` immediately
  * with no second try.
  *
- * Sources showing rollback on COMMIT:
+ * Sources:
  * - `Neo.TransientError.Transaction.DeadlockDetected`: Neo4j 5 Status Codes Reference
- *   (errors/all-errors) states the database aborted the transaction; Neo4j 5 Operations Manual
+ *   (errors/all-errors) states the database aborted the transaction, and Neo4j 5 Operations Manual
  *   (database-internals/concurrent-data-access, Deadlocks) states the transaction is rolled back
- *   and terminated.
+ *   and terminated. Both pages speak of the transaction rather than COMMIT specifically.
  * - `Neo.ClientError.Schema.ConstraintValidationFailed`: Neo4j 5 Status Codes Reference
- *   (errors, ClientError -> Rollback; errors/all-errors), Neo4j 5 Operations Manual
- *   (concurrent-data-access), and Neo4j 5 Cypher Manual (constraints) state constraints are
- *   enforced on commit and a violation fails and rolls the transaction back.
+ *   (errors/all-errors), Neo4j 5 Operations Manual (concurrent-data-access), and Neo4j 5 Cypher
+ *   Manual (constraints) state constraints are enforced on commit and a violation fails and rolls
+ *   the transaction back.
  */
 const COMMIT_ROLLED_BACK_CODES = Object.freeze([
   'Neo.TransientError.Transaction.DeadlockDetected',
@@ -201,7 +201,11 @@ const graph = {
           return result;
         }
       } finally {
-        await session.close();
+        try {
+          await session.close();
+        } catch (closeErr) {
+          console.error('[graph] session.close() failed after writeTransaction attempt:', (closeErr && closeErr.message) || closeErr);
+        }
       }
 
       await sleepMs(jitteredDelayMs(delay, cfg.jitterFactor));

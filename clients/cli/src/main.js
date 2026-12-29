@@ -39,6 +39,7 @@ const { resolveInstance, originOf, timeoutMs } = require('./instance');
 const { signIn, signOut, isSignInRefusal, isNotAllowed } = require('./signin');
 const sessions = require('./sessions');
 const ops = require('./operations');
+const { unclearWriteError } = require('./writeOutcome');
 const { version } = require('../package.json');
 
 const BANNER = `tapestry ${version} — the external CLI for a Tapestry instance's operations (/api/tapestry/)`;
@@ -336,6 +337,21 @@ function answer(io, ctx, op, r) {
   return EXIT.FAILED;
 }
 
+/** Call an operation and convert an unclear write failure or gateway response into outcome-unknown. */
+async function callOp(ctx, op, inputs, transfer) {
+  let r;
+  try {
+    r = await ops.callOperation(ctx, op, inputs, transfer);
+  } catch (err) {
+    const unclear = unclearWriteError(ctx, op, { error: err });
+    if (unclear) throw unclear;
+    throw err;
+  }
+  const unclear = unclearWriteError(ctx, op, { response: r });
+  if (unclear) throw unclear;
+  return r;
+}
+
 /**
  * --all-pages (ADR graph-operations-first-slice/0129 Decisions 3 to 7): call the operation with the inputs given, then
  * again with cursor set to each answer's data.cursor while that is a non-empty string, one page after another; print
@@ -355,7 +371,7 @@ async function allPages(io, ctx, op, inputs, maxPages) {
     const page = pages.length + 1;
     let r;
     try {
-      r = await ops.callOperation(ctx, op, cursor === undefined ? inputs : { ...inputs, cursor });
+      r = await callOp(ctx, op, cursor === undefined ? inputs : { ...inputs, cursor });
     } catch (e) {
       if (e instanceof CliError) e.message = `${e.message}\n${PAGING.all}: that was page ${page} of ${what}; ${before()}.`;
       throw e;
@@ -432,12 +448,12 @@ async function operation(io, env, home, g, group, rest) {
       throw new Usage(`${group} ${name} takes a file as its body. Give ${FILES.body} <${FILES.bodyValue}> (or ${FILES.body} ${FILES.stdin} for standard input) before the command.`);
     }
     const upload = await prepareUpload(io, op, g, { home, env, words });
-    return answer(io, ctx, op, await ops.callOperation(ctx, op, resolved.inputs, { upload }));
+    return answer(io, ctx, op, await callOp(ctx, op, resolved.inputs, { upload }));
   }
 
   if (isFileResult) {
     const download = prepareDownload(io, op, g, { words });
-    const r = await ops.callOperation(ctx, op, resolved.inputs, { download });
+    const r = await callOp(ctx, op, resolved.inputs, { download });
     if (r.file) {
       if (r.file.path !== null) {
         const summary = { success: true, file: r.file.path, bytes: r.file.bytes, contentType: r.file.contentType };
@@ -450,7 +466,7 @@ async function operation(io, env, home, g, group, rest) {
   }
 
   if (g.allPages) return allPages(io, ctx, op, resolved.inputs, g.maxPages);
-  return answer(io, ctx, op, await ops.callOperation(ctx, op, resolved.inputs));
+  return answer(io, ctx, op, await callOp(ctx, op, resolved.inputs));
 }
 
 async function run(argv, io, env) {
