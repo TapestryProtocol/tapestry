@@ -1,6 +1,6 @@
 # ADR 0138: a parent's JSON holds the full definitions of the properties under it, and IS_THE_PRIMARY_PROPERTY_FOR will point to the JSON Schema
 
-**Status:** Proposed
+**Status:** Accepted (the owner, 2026-12-29)
 **Date:** 2026-12-29
 **Story:** `engineering-team/stories/graph-operations-first-slice/138-the-primary-property-holds-its-fields-definitions.md`
 **Amends:** ADR graph-operations-first-slice/0018 Decision 1 (what `property.properties` holds) and ADR graph-operations-first-slice/0133 (what a rename changes on the property tree).

@@ -87,6 +87,6 @@ Handles are per instance; the Architect resolves them.
 None. The owner approved the story on 2026-12-29 ("Approve story 138") with both recommendations: the new relationship shape is a follow-up story, and object properties hold full definitions too.
 
 ## Linked artifacts
-- ADR: `engineering-team/decisions/graph-operations-first-slice/0138-a-parent-property-holds-its-properties-definitions.md` (proposed)
+- ADR: `engineering-team/decisions/graph-operations-first-slice/0138-a-parent-property-holds-its-properties-definitions.md` (accepted)
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
