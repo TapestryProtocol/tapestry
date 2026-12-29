@@ -38,7 +38,7 @@
  *   P21..P26  reads that answer 401 or 403, the menu's three reads, and the frame's own "Sign out"
  *   P28..P31  checks of every state, run inside each state's test and once more over a walk through every state:
  *             no alert outside the main area and no "Show details" (P28); one main and one h1 (P29); the class
- *             `explorer` on the frame's root and an untouched document element (P30); at most one primary Button, X28
+ *             `explorer` on the frame's root and only data-skin on the document element (P30); at most one primary Button, X28
  *             where it shows, and "Try again" and every other Button secondary (P31)
  *   P32       from X29, "Sign in" as the same owner opens the table again
  *   P33       a graph read's answer that arrives after the page left the owner's or admin's state is dropped
@@ -1919,12 +1919,13 @@ test('P29: every state has exactly one main region and exactly one h1: "Whole gr
   overWalk(await walk(), (s) => p29Problems(s.tree, s.where, s.h1));
 });
 
-test('P30: in every state the frame\'s root element carries the class explorer, and nothing sets a class or an attribute on the document element (ADR Decision 7: the Explorer follows <html data-appearance> through CSS alone)', async () => {
+test('P30: in every state the frame\'s root element carries the class explorer, and the one thing the page sets on the document element is its skin (ADR Decision 7: the Explorer follows <html data-appearance> through CSS alone; data-skin="2" is ADR tapestry-explorer-finish/0004 Decision 1)', async () => {
   overWalk(await walk(), (s) => {
     const out = [];
     const roots = (s.tree.children || []).filter((c) => typeof c !== 'string');
     if (roots.length !== 1 || !hasClass(roots[0], 'explorer')) out.push(`P30 (${s.where}): the page renders one root element carrying the class explorer; got ${show(roots.map((r) => ({ type: r.type, className: r.props.className })))}`);
-    if (s.touched.length) out.push(`P30 (${s.where}): nothing sets a class or an attribute on the document element; got ${show(s.touched)}`);
+    const skin = ['setAttribute', 'data-skin', '2'];
+    if (!s.touched.length || s.touched.some((t) => show(t) !== show(skin))) out.push(`P30 (${s.where}): the page sets ${show(skin)} on the document element, and nothing else; got ${show(s.touched)}`);
     return out;
   });
 });

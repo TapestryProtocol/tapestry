@@ -23,6 +23,7 @@ import GraphPicker from './GraphPicker';
 import NoticeLine from './NoticeLine';
 import { ToastProvider } from './ToastContext';
 import { FirmwareSafetyProvider } from './FirmwareSafetyContext';
+import { usePageSkin } from '../../skins/skin';
 
 /**
  * /explorer and every page under it: the Explorer, the whole graph in Neo4j for the instance's owner and its admins
@@ -46,6 +47,9 @@ import { FirmwareSafetyProvider } from './FirmwareSafetyContext';
  * FirmwareSafetyProvider, inside GraphProvider, reads firmware safety once the gate opens and as each page opens, for
  * the frame's switch and every page's firmware controls; a 401 or a 403 from it goes to the gate as any read's does
  * (story firmware-safety-switch #3; ADR firmware-safety-switch/0003 § 1).
+ *
+ * usePageSkin puts the page's look on <html> while the page stands (tapestry-explorer-finish #6; ADR
+ * tapestry-explorer-finish/0004 Decision 1).
  */
 
 const CHECK = '/api/auth/user-classification';
@@ -224,5 +228,6 @@ function ExplorerPageWithGraph({ gate, opened, authUser, signIn, signedOut, tryA
 }
 
 export default function ExplorerPage() {
+  usePageSkin();
   return <ExplorerPageBody />;
 }

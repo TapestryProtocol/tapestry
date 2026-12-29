@@ -171,6 +171,8 @@ function jsxEnv({ stubs = () => ({}), onCommit = null } = {}) {
     },
   };
   React.useLayoutEffect = React.useEffect;
+  // What a page puts on <html> before anything is laid out (tapestry-explorer-finish #6, ui/src/skins/skin.js).
+  React.useInsertionEffect = React.useEffect;
   // As React's, for a component that reads a store outside React: the snapshot is read on every render, and a change
   // the store reports renders again (tapestry-explorer-read #1, test plan "Harness changes").
   React.useSyncExternalStore = (subscribe, getSnapshot) => {

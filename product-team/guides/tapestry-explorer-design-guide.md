@@ -148,6 +148,8 @@ The product team made each call below, and the owner kept each one at the review
 
 ## Visual identity
 
+> **Proposed on 2026-12-29, not decided: an exception for Linen.** Where the page wears Linen (`data-skin="2"` on `<html>`), the Explorer would take its colors, corners, shadow, type and control sizes from the Tapestry design system, in place of the values in this section, and principles 12 and 13 would hold for that system's tokens. Every other rule of this guide would stand. The owners decide it with [ADR tapestry-explorer-finish/0004](../../engineering-team/decisions/tapestry-explorer-finish/0004-a-skin-on-the-page-and-linen.md), Decision 7. Until they do, this section and both principles are the rule.
+
 Every color, space, radius and shadow of the Explorer is a value of the Brainstorm design system, and so is every type size but one. The Explorer adds a few tokens of its own for sizes that the design system does not name, such as the height of a control and the type size of the label on a line in a picture.
 
 This guide names a color by its role: `--surface-page`, `--surface-card`, `--surface-muted`, `--text-body`, `--text-muted`, `--text-link` and `--border-hairline`. The section "Design tokens" gives the token and the value behind each role, and says how a builder writes it.

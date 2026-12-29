@@ -1,7 +1,7 @@
 # Epic: Tapestry Explorer, Panels, terms and the finish
 
 **Created:** 2026-12-09
-**Status:** Done (stories 1, 3, 4 Done 2026-12-13; queue story 26 deferred per PRD D58; book closed `engineering-team/audits/tapestry-explorer-first-version/book.md`)
+**Status:** Done, with story 6 added on 2026-12-29 and waiting for approval (stories 1, 3, 4 Done 2026-12-13; queue story 26 deferred per PRD D58; book closed `engineering-team/audits/tapestry-explorer-first-version/book.md`)
 **Book:** `engineering-team/audits/tapestry-explorer-first-version/book.md` (PRD-backed)
 **Source PRD:** `product-team/prd/tapestry-explorer.md`
 **Guides:** `product-team/guides/tapestry-explorer-design-guide.md` with its words file `tapestry-explorer-design-words.md`, and `tapestry-explorer-style-guide.md`. Binding at review.
@@ -19,6 +19,8 @@ The fifth block finishes the frame and checks the whole Explorer: the list panel
 2. **The terms panel and hints** (queue story 26). Deferred to a later phase on 2026-12-11 (PRD D58), so this epic ships three stories. When it comes, the terms live in each instance's graph.
 3. **The page that cannot read the graph, and every part's three states** (queue story 27). Done 2026-12-13.
 4. **Appearance, a narrow window, keyboard and accessibility** (queue story 28). Done 2026-12-13 ([`4-appearance-narrow-window-keyboard-and-accessibility.md`](../stories/tapestry-explorer-finish/4-appearance-narrow-window-keyboard-and-accessibility.md), [ADR 0003](../decisions/tapestry-explorer-finish/0003-appearance-narrow-window-keyboard-and-accessibility.md), [test plan](../stories/tapestry-explorer-finish/4-appearance-narrow-window-keyboard-and-accessibility.test-plan.md)).
+5. **A set's preview counts what the set holds.** Done 2026-12-24 ([`5-a-sets-preview-counts-what-it-holds.md`](../stories/tapestry-explorer-finish/5-a-sets-preview-counts-what-it-holds.md), a bug, no ADR).
+6. **The Explorer and the sign-in page in Linen.** Built 2026-12-29, waiting for the owners' approval ([`6-the-explorer-and-the-sign-in-page-in-linen.md`](../stories/tapestry-explorer-finish/6-the-explorer-and-the-sign-in-page-in-linen.md), [ADR 0004](../decisions/tapestry-explorer-finish/0004-a-skin-on-the-page-and-linen.md), proposed, [test plan](../stories/tapestry-explorer-finish/6-the-explorer-and-the-sign-in-page-in-linen.test-plan.md)).
 
 ## ADRs
 

@@ -293,7 +293,7 @@ async function mountFullExplorer({ start = '/explorer/concepts', narrow = false,
   const docListeners = {};
   const mqlListeners = new Set();
   const doc = {
-    documentElement: { clientWidth: narrow ? 760 : 1280, clientHeight: 900, classList: { add() {}, remove() {}, contains: () => false }, style: {} },
+    documentElement: { clientWidth: narrow ? 760 : 1280, clientHeight: 900, classList: { add() {}, remove() {}, contains: () => false }, style: {}, setAttribute() {}, removeAttribute() {} },
     body: { style: {}, classList: { add() {}, remove() {}, contains: () => false }, appendChild() {}, removeChild() {} },
     activeElement: null,
     addEventListener(ev, fn) { (docListeners[ev] || (docListeners[ev] = new Set())).add(fn); },

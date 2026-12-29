@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { safeNext } from '@tapestry/signInReturn';
 import { useAuth } from '../context/AuthContext';
+import { usePageSkin } from '../skins/skin';
+import '../skins/linen.css';
 
 /** The page a visitor of a private brain signs in on (ADR security-auth-exposure/0012), and then goes back from.
  * It asks whether this browser may read before it shows anything. One that may, signed in or not, goes straight on, so
  * the page says that a brain is private only when it is. It wears LoginErrorModal's classes, so it follows the Appearance
- * setting with them. */
+ * setting with them, and its own look, Linen, comes from skins/linen.css (ADR tapestry-explorer-finish/0004). */
 
 // Whether the server lets this browser read: 204 or 401. Anything else is no answer.
 async function askMayRead() {
@@ -18,6 +20,7 @@ async function askMayRead() {
 }
 
 export default function SignIn() {
+  usePageSkin();
   const { user, loading, login, logout } = useAuth();
   const [answer, setAnswer] = useState(null);
   const [busy, setBusy] = useState(false);
