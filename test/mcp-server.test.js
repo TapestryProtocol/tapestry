@@ -1570,6 +1570,11 @@ test('N1: MCP instructions carry answering rules and match SKILL.md jobs table m
       'instructions must prefer one call returning many nodes to many calls returning one');
     assert(/cursor.*not null.*more pages/i.test(instructions),
       `instructions must state that a cursor that is not null means more pages exist; got ${show(instructions)}`);
+    const answeringRules = (instructions.split('## Answering rules')[1] || '').split(`${NL}## `)[0];
+    assert(
+      answeringRules.includes('`graph_list_relationships`') && answeringRules.includes('`leftOut`') && /second link/i.test(answeringRules),
+      `instructions' Answering rules must carry \`graph_list_relationships\` with \`leftOut\` and the walk second-link warning; got ${show(answeringRules)}`,
+    );
 
     // Every offered tool in SKILL.md's jobs table must appear in instructions under its job
     let checkedOffered = 0;

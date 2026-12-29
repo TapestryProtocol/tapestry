@@ -1761,6 +1761,49 @@ test('SK5: the README and the skill say how to give a value from a file and from
   assert(batch.group === 'graph' && batch.name === 'batch' && batch.inputs && batch.inputs.steps, 'the real catalog has graph batch, and it declares steps');
 });
 
+test('SK6: the skill says an element made later under a narrower concept gets each broader concept\'s section with name and slug alone and fills it with graph update-node, and Change notes concept for multi-concept nodes', () => {
+  const { body } = skill();
+  const multi = body.split('## A node in more than one concept')[1].split(`${NL}## `)[0];
+  const later = multi.split(/\n\s*\n/).map((p) => p.trim()).find((p) => /made later/.test(p));
+  assert(later, `expected a paragraph about elements made later in "A node in more than one concept"; got ${show(multi)}`);
+  assert(later.includes('`graph create-element`'), `made-later paragraph must name \`graph create-element\`; got ${show(later)}`);
+  assert(later.includes('`graph update-node`') && later.includes('`concept`') && later.includes('`node`') && later.includes('`fields`'),
+    `made-later paragraph must name \`graph update-node\`, \`node\`, \`concept\`, and \`fields\`; got ${show(later)}`);
+  assert(later.includes('name and slug alone') && later.includes('`concepts`') && later.includes('`fits`'),
+    `made-later paragraph must say it gets each broader section with name and slug alone and point to \`concepts\` / \`fits\`; got ${show(later)}`);
+  assert(!later.includes("that concept's section only"), `made-later paragraph must no longer say "that concept's section only"; got ${show(later)}`);
+  assert(!later.includes('`graph add-to-concept`'), `made-later paragraph must not tell callers to use \`graph add-to-concept\`; got ${show(later)}`);
+
+  const change = body.split(`${NL}## Change${NL}`)[1].split(`${NL}## `)[0];
+  const updateLine = change.split(NL).find((l) => l.includes('`graph update-node`'));
+  assert(updateLine && /more than one concept/.test(updateLine) && updateLine.includes('`concept`'),
+    `## Change's \`graph update-node\` bullet must say a node in more than one concept needs \`concept\`; got ${show(updateLine)}`);
+});
+
+test('SK7: the misfits step splits missing sections (graph add-to-concept) from present ones (graph update-node) and names already-element', () => {
+  const { body } = skill();
+  const multi = body.split('## A node in more than one concept')[1].split(`${NL}## `)[0];
+  const step2 = multi.split(NL).find((l) => /^2\. /.test(l));
+  assert(step2, `expected numbered step 2 in "A node in more than one concept"; got ${show(multi)}`);
+  for (const token of ['`graph add-to-concept`', '`graph update-node`', '`already-element`', '`node`', '`concept`', '`fields`']) {
+    assert(step2.includes(token), `step 2 must name ${token}; got ${show(step2)}`);
+  }
+  assert(/changed nothing/.test(step2), `step 2 must say \`graph add-to-concept\` changed nothing on \`already-element\`; got ${show(step2)}`);
+  const example = multi.split(/\n\s*\n/).map((p) => p.trim()).find((p) => p.includes('`pet dog`') && p.includes('`pet cat`'));
+  assert(example && example.includes('`graph add-to-concept`') && example.includes('`graph update-node`'),
+    `the pet dog / pet cat example must agree with both operations; got ${show(example)}`);
+});
+
+test('SK8: ## Answering has a single-line bullet naming `graph list-relationships` alone in backticks, `node`, and `leftOut`', () => {
+  const { body } = skill();
+  const answering = body.split(`${NL}## Answering${NL}`)[1].split(`${NL}## `)[0];
+  const bullets = answering.split(NL).filter((l) => l.startsWith('- '));
+  const relBullet = bullets.find((l) => l.includes('`graph list-relationships`'));
+  assert(relBullet, `## Answering must have a bullet with \`graph list-relationships\` alone in backticks; got ${show(bullets)}`);
+  assert(relBullet.includes('`node`') && relBullet.includes('`leftOut`') && /walk/i.test(relBullet) && /second link/i.test(relBullet),
+    `the \`graph list-relationships\` bullet must name \`node\`, \`leftOut\`, and explain that a walk can miss a second link; got ${show(relBullet)}`);
+});
+
 // ── P: the package, the banner, the README and the image (ADR 0006 Decisions 1, 2, 9, 10) ────────────────────────
 
 test('P1: clients/cli is its own package — tapestry-operations-cli, private, the tapestry bin, Node 20 or later, and only nostr-tools and ajv at the root\'s versions, with its own lockfile (ADR 0006 Decision 1)', () => {
