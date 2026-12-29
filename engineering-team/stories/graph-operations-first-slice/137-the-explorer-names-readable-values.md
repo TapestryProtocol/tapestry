@@ -1,6 +1,6 @@
 # Story 137: the Explorer names the element a readable value stands for
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-29
 **Type:** Bug. The owner approved it as described in the session, "Fix the sentence" (2026-12-29). Architecture is skipped, as the fix is plain.
 **Builds on:** `graph-operations-first-slice` #136 (a property names the format of its values) and `tapestry-explorer-connections` #4 (links by key in a word).

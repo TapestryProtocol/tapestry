@@ -79,7 +79,11 @@ The code does what the story asks, and no fault was found in it. Finding 1 is a 
 
 ## Quality gates
 
-**Gate: pending.** `20261229T050132Z-20698-63cd [review137b]`, on 7e3f81bc, was running with 2 of 873 suites done when this was written.
+**Gate:** `20261229T050132Z-20698-63cd [review137b] started 2026-12-29T05:01:32.978Z on 7e3f81bc — FAIL, exit 1, 15735 passed, 1 failed, 683 skipped, 873/873 suites; failed: brains-launcher-service`
+
+The tree was clean when it ran, and the only commit since is this review.
+
+The one failure is not from this change. In `brains-launcher-service`, "with a registry it can't write, the launcher exits and answers nothing" needs a file the user can't write, and this container runs as root. The reviewer ran the suite three ways: as root on `origin/staging`, 271 passed and 1 failed; as root on this change, the same; as another user on this change, 272 passed and none failed. The change touches no launcher file.
 
 Run by the reviewer, in a copy of the commit outside this checkout:
 
@@ -106,6 +110,6 @@ None.
 None.
 
 ## Verdict
-**No verdict yet**
+**PASS**
 
-Round 1's blocking finding is closed and this round found no new one. Nothing but the gate's result is outstanding.
+Round 1's blocking finding is closed and this round found no new one. The gate's one failure comes from running as root, and staging has it too.
