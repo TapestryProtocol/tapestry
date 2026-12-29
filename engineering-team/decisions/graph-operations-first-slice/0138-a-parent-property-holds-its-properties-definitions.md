@@ -101,6 +101,12 @@ We chose **Option A**.
 - Concept handles, to be checked on a live graph: *property*, *primary property*, *json schema*, each `39998:<SBA>:<slug>`.
 - To check while building: that the reduction checklist's verdict on an object property is the same before and after, since that property's own data grows; and the time `commit` takes on a schema of 1,000 properties.
 
+### Found while building (2026-12-29)
+
+- **Time.** Working out which copies are behind took 2.6 ms for 999 properties side by side, and 23.7 ms for 992 properties nested 30 levels deep. This is that step alone, without the reads and writes of the graph around it.
+- **The reduction checklist.** `graph check-reduction-readiness` gave the same overall answer, "fails", for a primary property and an object property, before and after. One row changed: on an object property with a child that has a list of allowed values, `data.noLists` passed before and fails now, since the copy holds that list (`property.properties.colour.enum`). That is 7 of 18 rows not passing, from 6. The primary property's count stayed at 8 of 24.
+- **Another author's object property.** A change to a field is now written to every property above it. So where an object property above it belongs to another author, the write is refused `not-own-node`, and nothing changes. Before, changing only a field's description under such a property went through, and adding a field was refused already. A change elsewhere in the concept still goes through. Checked by running both versions; no test holds it.
+
 ## Out of scope
 
 - Changing any relationship; running `align-properties` on staging or david.tapestry.ninja; firmware's concepts; the lists of allowed values.

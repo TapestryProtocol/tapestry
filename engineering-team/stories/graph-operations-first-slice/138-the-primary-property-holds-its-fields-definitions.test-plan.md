@@ -29,7 +29,7 @@ PD tests are in `test/operations/graph/parents-hold-definitions.test.js` (new). 
 - [x] A list of types, such as `["string", "null"]`, stays a list in the copy (PD1).
 - [x] Each changed node's stored JSON is refreshed (PD3, PD5, PD9).
 - [x] The new change kind counts as an edit of the concept for the firmware lock (`KINDS` in `test/operations/lifecycle/firmware-edits.test.js`; FE17, FE18).
-- [ ] The reduction checklist's verdict on an object property, and the time `commit` takes on 1,000 properties: checked while building, as the ADR asks, and reported in the review.
+- [x] The reduction checklist's verdict on an object property, and the time taken on 1,000 properties: checked while building, as the ADR asks. The results are in the ADR under "Found while building", with one row of the checklist that changes.
 
 ## Existing tests this changes
 
@@ -66,3 +66,5 @@ The new tests fail with the current code. Confirmed on 2026-12-29 at commit 84e1
 - `firmware-edits`: FE17 and FE18 fail, since nothing records `definitions-aligned` yet; the other 20 pass.
 
 They can pass: a throwaway build of the ADR's design, not kept, passes all of them.
+
+After the build, at commit 320b2e988 (2026-12-29): `parents-hold-definitions` passes 12 of 12, and the whole of `npm test` gave 15,744 passed, 1 failed, 683 skipped, over 874 of 874 suites (run `20261229T125807Z-20383-b94f`). The one failure is `brains-launcher-service`, "with a registry it can't write": it needs a user that file modes bind, and this container runs as root.
