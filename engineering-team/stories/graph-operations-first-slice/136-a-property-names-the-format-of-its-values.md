@@ -1,6 +1,6 @@
 # Story 136: a property names the format of its enumerated values
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-28
 **Type:** Feature
 **Loom:** no task of its own, and no earlier decision on a readable format (searched 2026-12-28). Nearby: P-8 (horizontal integration) and A10.81/P-209 (firmware's five enumerated fields), which stage 4 of the design touches and this story does not.
@@ -62,4 +62,4 @@ None for the owner. For the Architect, not blocking approval:
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0136-a-property-names-the-format-of-its-values.md` (its Amendment 1, approved by the owner on 2026-12-28, corrects its two amendments to this story, and is written in above)
 - Test plan: `engineering-team/stories/graph-operations-first-slice/136-a-property-names-the-format-of-its-values.test-plan.md`
-- Review: `engineering-team/reviews/graph-operations-first-slice/136-a-property-names-the-format-of-its-values.md` (rounds 1 and 2)
+- Review: `engineering-team/reviews/graph-operations-first-slice/136-a-property-names-the-format-of-its-values.md` (three rounds)

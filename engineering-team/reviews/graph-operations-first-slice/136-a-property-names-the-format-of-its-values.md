@@ -136,7 +136,10 @@ Run by the reviewer:
 
 ## Quality gates
 
-**Gate: pending.** The full `npm test` run `20261228T231923Z-13688-939f [review136c]`, on 1e77384e, was RUNNING at 2 of 871 suites when this was last read. Its final `gate:status` line goes here. The verdict below depends on it: `brains-launcher-service` may fail one test in this container, which runs as root, and any other failure has to be looked at first.
+**Gate: finished, with two failures, neither from this story.** `20261228T231923Z-13688-939f [review136c]`, on 1e77384e: FAIL, exit 1, 15,685 passed, 2 failed, 683 skipped, 871 of 871 suites. The commits since change this file alone.
+
+- **`brains-launcher-service`**, "with a registry it can't write, the launcher exits and answers nothing": it fails here because the container runs as root, which can write any file. It passes as another user.
+- **`sign-in-handshake`**, "the first step asks the settings reader for nothing": a race in the test, already recorded in `ledger/2026-12-27-sign-in-suite-log-race.md`. It reads lines an earlier test caused, when they arrive late. On plain staging (c1accac4), eight copies at a time, it failed 3 runs of 24. With a second's wait before the test clears the log, it passed 24 of 24. This story changes nothing in the suite or in signing in.
 
 Run by the reviewer:
 
@@ -171,4 +174,6 @@ None.
 None new. Those of rounds 1 and 2 that were left stand as written.
 
 ## Verdict
-**No verdict yet.** The reviewer found nothing that blocks. The verdict is written here once the gate above has finished clean; until then the story isn't Done.
+**PASS**
+
+The reviewer found nothing that blocks. The gate's two failures were looked at afterwards, as above, and neither comes from this story.
