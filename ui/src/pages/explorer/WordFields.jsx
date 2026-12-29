@@ -9,6 +9,7 @@ import {
   enumeratedSource,
   keysInFields,
   linksOutcome,
+  namedElement,
   parseTextLinks,
   parseValueLink,
 } from '@tapestry/explorerLinks';
@@ -126,7 +127,22 @@ function TextLink({ seg, linksState, link }) {
   );
 }
 
-function StringValue({ text, linksState, source, link, tapestryEdge = null }) {
+function StringValue({ text, linksState, source, nameOf = null, link, tapestryEdge = null }) {
+  // A readable value (ADR graph-operations-first-slice/0136) that names an element reads as a tapestry: value does.
+  const element = nameOf && nameOf(text);
+  if (element) {
+    const outside = tapestryEdge && isOutsideTapestry(tapestryEdge.heldNodeKeys, element.tapestryKey);
+    return (
+      <div>
+        <div>
+          <Link {...link({ node: element.tapestryKey }, element.name ? { name: element.name } : {})} className="explorer-link">
+            {element.name || text}
+          </Link>
+        </div>
+        {outside && <div className="caption explorer-field-caption">{fill(WORDS.X241, { tapestry: tapestryEdge.tapestryName })}</div>}
+      </div>
+    );
+  }
   const whole = parseValueLink(text);
   if (whole) {
     const target = linksState.byKey.get(whole.key);
@@ -198,28 +214,29 @@ function StringValue({ text, linksState, source, link, tapestryEdge = null }) {
   return text;
 }
 
-export function Value({ value, linksState, source, link, tapestryEdge }) {
+export function Value({ value, linksState, source, nameOf = null, link, tapestryEdge }) {
   if (!value) return <span className="explorer-not-set">{WORDS.X83}</span>;
   if (value.items) {
     return (
       <ul className="explorer-field-items">
         {value.items.map((item, i) => (
-          <li key={i}><Value value={item} linksState={linksState} source={source} link={link} tapestryEdge={tapestryEdge} /></li>
+          <li key={i}><Value value={item} linksState={linksState} source={source} nameOf={nameOf} link={link} tapestryEdge={tapestryEdge} /></li>
         ))}
       </ul>
     );
   }
   if (value.json !== undefined) return <code className="mono">{value.json}</code>;
-  return <StringValue text={value.text} linksState={linksState} source={source} link={link} tapestryEdge={tapestryEdge} />;
+  return <StringValue text={value.text} linksState={linksState} source={source} nameOf={nameOf} link={link} tapestryEdge={tapestryEdge} />;
 }
 
 function Row({ row, linksState, enumerated, seen, link, tapestryEdge }) {
   if (row.field !== undefined) {
     const source = enumeratedSource(enumerated, seen, row.field);
+    const nameOf = (text) => namedElement(enumerated, seen, row.field, text);
     return (
       <tr>
         <th scope="row" className="mono">{row.field}</th>
-        <td className="body-small"><Value value={row.value} linksState={linksState} source={source} link={link} tapestryEdge={tapestryEdge} /></td>
+        <td className="body-small"><Value value={row.value} linksState={linksState} source={source} nameOf={nameOf} link={link} tapestryEdge={tapestryEdge} /></td>
       </tr>
     );
   }
