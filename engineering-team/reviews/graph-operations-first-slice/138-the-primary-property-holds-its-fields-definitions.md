@@ -55,3 +55,25 @@
 ## Verdict (round 1)
 
 **CHANGES_REQUESTED**
+
+# Round 2
+
+**Diff:** `git diff origin/staging HEAD` (commit 0b1f2e8a1; the fixes are 4979008de). Reviewed by a second independent agent; both blocking findings were reproduced again by the Reviewer.
+
+- **Gate:** started as `review138c`, stopped unfinished once the findings below showed the code must change.
+- **Round 1:** findings 1 to 6 are fixed for the scenes they describe. Finding 1's fix left finding 9 open.
+
+### Blocking
+
+9. **`src/operations/catalog/graph/_properties.js`, `leftAlone` in `commit`.** Where the tree right under another author's object property is behind the schema, every property write was still refused, `align-properties` too, although that node's own list already agreed with the schema; staging lets the write through. Asked change: also let the write through when the list that node holds already says the fields and types wanted, and test it.
+10. **`_properties.js`, `listsBehind` and `renamedTree`.** A field the schema has and no node holds was taken for a leftover. So a rename emptied the primary property's list on a concept with no property nodes, and recorded that as a repair; and 40 of the 41 concepts in the firmware fixture reported `definitions-behind`, against Amendment 1 item 3. Asked change: a leftover is a field that neither the nodes nor the schema has; a rename keeps the rest.
+
+### Non-blocking, to fix in the same round
+
+11. **`describe-concept.js`.** It promised that `align-properties` would bring a concept in line where its schema can't be read, and `align-properties` refuses such a concept. Asked change: name `set-schema` there.
+12. **Tests.** Four parts of the round 1 fixes could be broken with PD13 to PD18 still passing: the order a rename follows, a rename naming a list that was only out of order, an order wrong further down, and a foreign node whose tags disagree with its JSON.
+13. **ADR 0138 Amendment 2, item 1.** The rule for a field right under another author's property was called a clarification. It is an exception to what the owner accepted, and needs the owner's yes.
+
+## Verdict (round 2)
+
+**CHANGES_REQUESTED**

@@ -32,6 +32,10 @@
  *   PD16 [Amendment 2] another order, and fields left where none are under the property, are behind
  *   PD17 [Amendment 2] align-properties declares the format refusals
  *   PD18 [Decision 6] align-properties takes the header's lock first
+ *   PD19 [Amendment 2] nor does one stop a write when the tree right under it is behind a schema its list agrees with
+ *   PD20 [Amendments 1 and 2] a field with no node isn't reported here, and a rename keeps it
+ *   PD21 [Amendment 2] a rename follows the schema's order; an order wrong further down counts; a foreign node's tags do
+ *   PD22 [Decision 5] describe-concept promises align-properties only where it would be taken
  */
 
 const fs = require('fs');
@@ -434,6 +438,78 @@ test("PD18 [Decision 6]: align-properties takes the lock on the concept's header
   const writes = r.state().log.filter((l) => l.call === 'tx.run');
   const locks = writes.slice(0, 2);
   assert(locks.length === 2 && locks.every((l) => show(l).includes(s.ferret.conceptHeader)), `PD18: its first two statements that write set and clear the header's lock; got ${show(writes.slice(0, 3))}`);
+});
+
+/** Take a property node out by hand, its tags too. */
+function drop(state, key) {
+  const { eid } = W.nodeByKey(state, key);
+  const gone = new Set([eid, ...state.rels.filter((r) => r.type === 'HAS_TAG' && r.from === eid).map((r) => r.to)]);
+  state.nodes = state.nodes.filter((n) => !gone.has(n.eid));
+  state.rels = state.rels.filter((r) => !gone.has(r.from) && !gone.has(r.to));
+}
+const editSection = (st, nodes, fn) => editJson(st, nodes.jsonSchema, (j) => fn(Object.values(j.jsonSchema.properties)[0].properties));
+const polecat = (s) => post('n', 'update-concept', { concept: s.ferret.conceptHeader, name: 'polecat', plural: 'polecats' });
+
+test("PD19 [AC9; Amendment 2]: another author's object property stops no write when what is under it catches up to what it lists", async () => {
+  const s = await scene();
+  const c = s.ferret.conceptHeader;
+  const scenes = {
+    'a field with no node': (st) => { outline(st, s.ferret); theirsIs(s.f.coat)(st); drop(st, s.f.colour); },
+    'a node the schema lost': (st) => { outline(st, s.ferret); theirsIs(s.f.coat)(st); editSection(st, s.ferret, (p) => { delete p.coat.properties.colour; }); editJson(st, s.f.coat, (j) => { delete j.property.properties.colour; }); },
+  };
+  for (const [what, edit] of Object.entries(scenes)) {
+    for (const call of [post('x', 'update-property', { property: s.f.breed, description: 'Which breed' }), post('x', 'align-properties', { concept: c })]) {
+      const w = await from('theirs-catch-up', { edit });
+      const was = jsonTag(W.stateOf(w), s.f.coat).props.value;
+      const r = W.run(w, [call, post('again', 'align-properties', { concept: c })], quick);
+      r.data('x');
+      assert(jsonTag(r.state(), s.f.coat).props.value === was, `PD19: ${what}: coat is as it was`);
+      assert(show(listOf(r.state(), s.ferret.primaryProperty)) === show(sectionOf(r.state(), s.ferret).properties), `PD19: ${what}: the primary property is right; got ${show(listOf(r.state(), s.ferret.primaryProperty))}`);
+      assert(r.data('again').outcome === 'unchanged', `PD19: ${what}: then nothing is left to do; got ${show(r.data('again')).slice(0, 300)}`);
+    }
+  }
+});
+
+test("PD20 [Amendments 1 and 2]: a field with no node of its own isn't definitions-behind, and a rename keeps it in the list", async () => {
+  const s = await scene();
+  const c = s.ferret.conceptHeader;
+  const none = await from('no-nodes', { edit: (st) => { outline(st, s.ferret); for (const k of [s.f.length, s.f.under, s.f.colour, ...Object.values(W.childrenOf(st, s.ferret.primaryProperty))]) drop(st, k); } });
+  const was = show(listOf(W.stateOf(none), s.ferret.primaryProperty));
+  const r = W.run(none, [get('d', 'describe-concept', { concept: c }), polecat(s)], quick);
+  assert(show(r.data('d').problems.map((p) => p.code)) === show(['tree-behind-schema']), `PD20: with no property nodes it reports tree-behind-schema alone, as before; got ${show(r.data('d').problems)}`);
+  assert(ofKind(r.data('n'), 'definitions-aligned').length === 0 && show(listOf(r.state(), s.ferret.primaryProperty)) === was, `PD20: a rename leaves its list as it was, and records no repair; got ${show(listOf(r.state(), s.ferret.primaryProperty))}`);
+  for (const older of [true, false]) {
+    const one = W.run(await from('one-missing', { edit: (st) => { if (older) outline(st, s.ferret); drop(st, s.f.breed); } }), [get('d', 'describe-concept', { concept: c }), polecat(s)], quick);
+    if (!older) assert(behindIn(one.data('d')).length === 0, `PD20: with breed's node missing and full lists, only the tree is behind; got ${show(one.data('d').problems)}`);
+    one.data('n');
+    const def = sectionOf(one.state(), s.ferret).properties;
+    assert(show(listOf(one.state(), s.ferret.primaryProperty)) === show(def), `PD20: the rename keeps breed, as the JSON Schema says it; got ${show(listOf(one.state(), s.ferret.primaryProperty))}`);
+  }
+});
+
+test("PD21 [Amendment 2]: a rename follows the schema's order, an order wrong further down counts, and so do a foreign node's tags", async () => {
+  const s = await scene();
+  const reversed = (o) => Object.fromEntries(Object.entries(o).reverse());
+  const r = W.run(await from('rename-order', { edit: (st) => editJson(st, s.f.coat, (j) => { j.property.properties = reversed(j.property.properties); }) }), [polecat(s)], quick);
+  const c = ofKind(r.data('n'), 'definitions-aligned');
+  assert(c.length === 1 && c[0].nodes.includes(s.f.coat), `PD21: a list only out of order is brought in line, and named; got ${show(c)}`);
+  holds('PD21: a rename', r.state(), s.ferret, 3);
+  const deep = W.run(await from('deep-order', { edit: (st) => editJson(st, s.ferret.primaryProperty, (j) => { const coat = j.property.properties.coat; coat.properties = reversed(coat.properties); }) }), [post('a', 'align-properties', { concept: s.ferret.conceptHeader })], quick);
+  assert(show(deep.data('a').aligned) === show([{ node: s.ferret.primaryProperty, field: 'ferret', fields: ['coat'] }]), `PD21: the primary property's copy of coat has its fields out of order; got ${show(deep.data('a').aligned)}`);
+  holds('PD21: further down', deep.state(), s.ferret, 3);
+  const tagged = await from('theirs-tags', { edit: (st) => { outline(st, s.ferret); theirsIs(s.f.coat)(st); W.relsOf(st, { type: 'HAS_TAG', from: s.f.coat }).map((q) => q.toNode).find((n) => n.props.type === 'description').props.value = 'Another text'; } });
+  const t = W.run(tagged, [post('u', 'update-property', { property: s.f.breed, description: 'Which breed' })], quick);
+  t.refused('u', 409, 'not-own-node');
+});
+
+test("PD22 [Decision 5]: describe-concept promises align-properties only where it would be taken", async () => {
+  const s = await scene();
+  const c = s.ferret.conceptHeader;
+  const w = await from('no-type', { edit: (st) => { outline(st, s.ferret); editSection(st, s.ferret, (p) => { delete p.breed.type; }); } });
+  const r = W.run(w, [get('d', 'describe-concept', { concept: c }), post('a', 'align-properties', { concept: c })], quick);
+  r.refused('a', 409, 'unreadable-schema');
+  const said = behindIn(r.data('d'));
+  assert(said.length === 1 && !/align-properties/.test(said[0]) && /set-schema/.test(said[0]), `PD22: it names graph set-schema instead; got ${show(said)}`);
 });
 
 test('PD12 [Decisions 6 and 9]: the declaration, the catalog, the skill and BIBLE', () => {
