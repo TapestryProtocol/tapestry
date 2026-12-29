@@ -91,25 +91,27 @@ const inside = (p) => JSON.parse(cp.execFileSync('docker', ['exec', 'tapestry-se
     await page.reload();
     await bar('Foundation').waitFor();
     check(`opened again halfway, the page shows the running step (${at}%)`, Number(await bar('Foundation').getAttribute('aria-valuenow')) >= at);
-    await button('Open the Explorer').waitFor({ timeout: 180000 });
-    check('the foundation is in, and the way on is open', await button('Open the Explorer').isEnabled());
+    await button('Go to Home').waitFor({ timeout: 180000 });
+    check('the foundation is in, and the way on is open', await button('Go to Home').isEnabled());
 
     await button('Install Dogs').click();
     await page.getByText('11 nodes', { exact: true }).waitFor();
     await shot('5-ready.png');
     await page.evaluate(() => localStorage.setItem('tapestry_appearance', 'dark'));
-    await page.reload(); await button('Open the Explorer').waitFor(); await page.waitForLoadState('networkidle');
+    await page.reload(); await button('Go to Home').waitFor(); await page.waitForLoadState('networkidle');
     await shot('6-ready-dark.png');
     await page.evaluate(() => localStorage.setItem('tapestry_appearance', 'light'));
-    await page.reload(); await button('Open the Explorer').waitFor();
+    await page.reload(); await button('Go to Home').waitFor();
 
-    await button('Open the Explorer').click();
+    await button('Go to Home').click();
+    await page.waitForURL((u) => u.pathname === '/');
+    await page.waitForLoadState('networkidle');
+    await shot('7-home.png');
+    await page.goto(`${BASE}/explorer`);
     await page.waitForURL('**/explorer/concepts');
     await page.getByRole('link', { name: 'concept', exact: true }).first().waitFor();
     await page.waitForLoadState('networkidle');
-    await shot('7-explorer.png');
-    await page.goto(`${BASE}/explorer`);
-    await page.waitForURL('**/explorer/concepts');
+    await shot('8-explorer.png');
     check('after that /explorer opens the Concepts table', true);
 
     const wire = inside('/api/tapestry/rules/check-wire');

@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { usePov } from '../context/PovContext';
-import { personalLinks, destinationLinksFor, accountLinks } from '../config/avatarMenuLinks';
+import { useBrainMode } from '../context/BrainModeContext';
+import { useAdvancedTools } from '../context/AdvancedToolsContext';
+import { personalLinks, destinationLinksFor, accountLinks, accountMenuPlan } from '../config/avatarMenuLinks';
 import AvatarMenuLink from './AvatarMenuLink';
 import SetupAlert from './SetupAlert';
 import TopBarAlert from './TopBarAlert';
@@ -174,6 +176,11 @@ export default function BrainstormUserMenu({
   const displayName = user.profile?.name || user.pubkey.slice(0, 8) + '…';
   const picture = user.profile?.picture;
   const isOwnerOrAdmin = user.classification === 'owner' || user.classification === 'admin';
+  const { onBrain } = useBrainMode();
+  const { showAdvanced } = useAdvancedTools();
+  const plan = accountMenuPlan({ onBrain, showAdvanced });
+  const effectiveShowIcons = plan.showIcons !== null ? plan.showIcons : showIcons;
+  const destLinks = destinationLinksFor(user.classification, { onBrain, showAdvanced });
 
   const houseName = houseProfile?.name || 'House';
 
@@ -209,94 +216,116 @@ export default function BrainstormUserMenu({
 
       {open && (
         <div className="bs-usermenu-dropdown">
-          {showHeadNote && <div className="bs-usermenu-head-note">{headNote}</div>}
-          <div className="bs-usermenu-welcome">
-            {picture && <img src={picture} alt="" className="bs-usermenu-dropdown-pic" onError={e => { e.target.style.display = 'none'; }} />}
-            <div>
-              <div className="bs-usermenu-dropdown-name">
-                {displayName}
-                {/* The Owner/Admin indicator used to live on the admin panel at the
-                    bottom, alongside the two dashboard links. Those links are now in
-                    the destinations section for everyone, so the badge moves up here
-                    rather than being lost with the panel. */}
-                {isOwnerOrAdmin && (
-                  <span className="bs-usermenu-role-badge">
-                    {user.classification === 'owner' ? 'Owner' : 'Admin'}
-                  </span>
-                )}
-              </div>
-              <div className="bs-usermenu-dropdown-pubkey">{user.pubkey.slice(0, 12)}…{user.pubkey.slice(-6)}</div>
-            </div>
-          </div>
-
-          <div className="bs-usermenu-section">
-            <div className="bs-usermenu-pov-switch" role="group" aria-label="Point of view">
-              <span className="bs-usermenu-pov-switch-label">Searching as</span>
-              <div className="bs-usermenu-pov-switch-btns">
-                <button
-                  type="button"
-                  className={`bs-usermenu-pov-btn${pov !== 'user' ? ' is-active' : ''}`}
-                  onClick={() => setSelectedPov && setSelectedPov('nosfabrica')}
-                >
-                  {houseProfile?.picture && (
-                    <img src={houseProfile.picture} alt="" className="bs-usermenu-pov-avatar" onError={e => { e.target.style.display = 'none'; }} />
+          {!plan.trimmed && showHeadNote && <div className="bs-usermenu-head-note">{headNote}</div>}
+          {!plan.trimmed && (
+            <div className="bs-usermenu-welcome">
+              {picture && <img src={picture} alt="" className="bs-usermenu-dropdown-pic" onError={e => { e.target.style.display = 'none'; }} />}
+              <div>
+                <div className="bs-usermenu-dropdown-name">
+                  {displayName}
+                  {/* The Owner/Admin indicator used to live on the admin panel at the
+                      bottom, alongside the two dashboard links. Those links are now in
+                      the destinations section for everyone, so the badge moves up here
+                      rather than being lost with the panel. */}
+                  {isOwnerOrAdmin && (
+                    <span className="bs-usermenu-role-badge">
+                      {user.classification === 'owner' ? 'Owner' : 'Admin'}
+                    </span>
                   )}
-                  {houseName}
-                </button>
-                <button
-                  type="button"
-                  className={`bs-usermenu-pov-btn${pov === 'user' ? ' is-active' : ''}`}
-                  disabled={!hasDelegate}
-                  title={hasDelegate ? 'Use your personal Web of Trust' : 'Set up your Web of Trust in Settings to use My WoT'}
-                  onClick={() => hasDelegate && setSelectedPov && setSelectedPov('user')}
-                >
-                  My WoT
-                </button>
+                </div>
+                <div className="bs-usermenu-dropdown-pubkey">{user.pubkey.slice(0, 12)}…{user.pubkey.slice(-6)}</div>
               </div>
             </div>
-            {searchingAsNote && <div className="bs-usermenu-pov-note">{searchingAsNote}</div>}
-          </div>
+          )}
 
-          {extraSection && <div className="bs-usermenu-section">{extraSection}</div>}
+          {plan.brainLinks.length > 0 && (
+            <div className="bs-usermenu-section bs-usermenu-links">
+              {plan.brainLinks.map(link => (
+                <AvatarMenuLink key={link.key} link={link} showIcon={false} current={link.key === currentKey} onNavigate={() => setOpen(false)} />
+              ))}
+            </div>
+          )}
 
-          <div className="bs-usermenu-section bs-usermenu-links">
-            {myLinks.map(link => (
-              <AvatarMenuLink key={link.key} link={link} showIcon={showIcons} current={link.key === currentKey} onNavigate={() => setOpen(false)} />
-            ))}
-          </div>
+          {plan.showPov && (
+            <div className="bs-usermenu-section">
+              <div className="bs-usermenu-pov-switch" role="group" aria-label="Point of view">
+                <span className="bs-usermenu-pov-switch-label">Searching as</span>
+                <div className="bs-usermenu-pov-switch-btns">
+                  <button
+                    type="button"
+                    className={`bs-usermenu-pov-btn${pov !== 'user' ? ' is-active' : ''}`}
+                    onClick={() => setSelectedPov && setSelectedPov('nosfabrica')}
+                  >
+                    {houseProfile?.picture && (
+                      <img src={houseProfile.picture} alt="" className="bs-usermenu-pov-avatar" onError={e => { e.target.style.display = 'none'; }} />
+                    )}
+                    {houseName}
+                  </button>
+                  <button
+                    type="button"
+                    className={`bs-usermenu-pov-btn${pov === 'user' ? ' is-active' : ''}`}
+                    disabled={!hasDelegate}
+                    title={hasDelegate ? 'Use your personal Web of Trust' : 'Set up your Web of Trust in Settings to use My WoT'}
+                    onClick={() => hasDelegate && setSelectedPov && setSelectedPov('user')}
+                  >
+                    My WoT
+                  </button>
+                </div>
+              </div>
+              {searchingAsNote && <div className="bs-usermenu-pov-note">{searchingAsNote}</div>}
+            </div>
+          )}
 
-          <div className="bs-usermenu-section bs-usermenu-links">
-            {destinationLinksFor(user.classification).map(link => (
-              <AvatarMenuLink key={link.key} link={link} showIcon={showIcons} current={link.key === currentKey} onNavigate={() => setOpen(false)} />
-            ))}
-          </div>
+          {plan.showExtra && extraSection && <div className="bs-usermenu-section">{extraSection}</div>}
 
-          <div className="bs-usermenu-section bs-usermenu-links">
-            {accountLinks.map(link => (
-              <AvatarMenuLink key={link.key} link={link} showIcon={showIcons} current={link.key === currentKey} onNavigate={() => setOpen(false)} />
-            ))}
-          </div>
+          {plan.showPersonal && (
+            <div className="bs-usermenu-section bs-usermenu-links">
+              {myLinks.map(link => (
+                <AvatarMenuLink key={link.key} link={link} showIcon={effectiveShowIcons} current={link.key === currentKey} onNavigate={() => setOpen(false)} />
+              ))}
+            </div>
+          )}
+
+          {plan.showDestinations && (
+            <div className="bs-usermenu-section bs-usermenu-links">
+              {destLinks.map(link => (
+                <AvatarMenuLink key={link.key} link={link} showIcon={effectiveShowIcons} current={link.key === currentKey} onNavigate={() => setOpen(false)} />
+              ))}
+            </div>
+          )}
+
+          {plan.showAccount && (
+            <div className="bs-usermenu-section bs-usermenu-links">
+              {accountLinks.map(link => (
+                <AvatarMenuLink key={link.key} link={link} showIcon={effectiveShowIcons} current={link.key === currentKey} onNavigate={() => setOpen(false)} />
+              ))}
+            </div>
+          )}
 
           <div className="bs-usermenu-section bs-usermenu-appearance">
             <span className="bs-usermenu-pov-switch-label">Appearance</span>
-            <AppearanceControl variant="menu" showIcons={showIcons} />
+            <AppearanceControl variant="menu" showIcons={effectiveShowIcons} />
           </div>
 
           <div className="bs-usermenu-footer">
-            <a
-              href="/pins"
-              className="bs-usermenu-pins-btn"
-              onClick={() => setOpen(false)}
-            >
-              {showIcons ? '📌 Your pins' : 'Your pins'}
-            </a>
-            <a
-              href="/settings"
-              className="bs-usermenu-settings-btn"
-              onClick={() => setOpen(false)}
-            >
-              {showIcons ? '⚙️ Settings' : 'Settings'}
-            </a>
+            {plan.showPins && (
+              <a
+                href="/pins"
+                className="bs-usermenu-pins-btn"
+                onClick={() => setOpen(false)}
+              >
+                {effectiveShowIcons ? '📌 Your pins' : 'Your pins'}
+              </a>
+            )}
+            {plan.showFooterSettings && (
+              <a
+                href="/settings"
+                className="bs-usermenu-settings-btn"
+                onClick={() => setOpen(false)}
+              >
+                {effectiveShowIcons ? '⚙️ Settings' : 'Settings'}
+              </a>
+            )}
             <button className="bs-usermenu-signout" onClick={() => { setOpen(false); logout(); }}>
               Sign out
             </button>
@@ -311,8 +340,8 @@ export default function BrainstormUserMenu({
   // shared setup answer (ADR assistant-management/0002, Amendment 1).
   return (
     <>
-      {showAlerts && <SetupAlert />}
-      {showAlerts && <TopBarAlert />}
+      {showAlerts && plan.showAlerts && <SetupAlert />}
+      {showAlerts && plan.showAlerts && <TopBarAlert />}
       {menu}
     </>
   );

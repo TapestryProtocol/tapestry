@@ -1,14 +1,16 @@
 import { useAuth } from '../context/AuthContext';
+import { useSearchHref } from '../context/BrainModeContext';
 import BrainstormUserMenu from '../components/BrainstormUserMenu';
 
 export default function BrainstormHowSearchWorks() {
   const { user, login, logout } = useAuth();
+  const searchHref = useSearchHref();
 
   return (
     <div className="bsp-page">
       {/* Top bar */}
       <div className="bsp-top-bar">
-        <a href="/" className="bsp-logo">
+        <a href={searchHref} className="bsp-logo">
           <img src="/brainstorm.svg" alt="" className="bsp-logo-img" />
         </a>
         <div className="bsp-auth">

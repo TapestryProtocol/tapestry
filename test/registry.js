@@ -982,6 +982,8 @@ const suites = [
   { file: 'tapestry-explorer-unreached.test.js' },
   // Relationship, fork, reconcile, primary-property migration locks, and 410 route closures (ADR firmware-safety-switch/0006). Stack-free.
   { file: 'api-routes-firmware-locks-relationships-and-retirements.test.js' },
+  // Brain front page, shared top bar, menu trimming, Advanced switch/page, and Connect page. Stack-free.
+  { file: 'brain-home.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

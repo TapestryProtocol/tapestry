@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { nip19 } from 'nostr-tools';
 import { useAuth } from '../context/AuthContext';
+import { useSearchHref } from '../context/BrainModeContext';
 import BrainstormUserMenu from '../components/BrainstormUserMenu';
 import DataTable from '../components/DataTable';
 import useGrapevineFollows from '../hooks/useGrapevineFollows';
@@ -77,6 +78,7 @@ export default function BrainstormFollows() {
   const { pubkey } = useParams();
   const navigate = useNavigate();
   const { user, login, logout } = useAuth();
+  const searchHref = useSearchHref();
 
   const { data: follows, loading, error } = useGrapevineFollows(pubkey);
 
@@ -151,7 +153,7 @@ export default function BrainstormFollows() {
     <div className="bsp-page">
       {/* Top bar */}
       <div className="bsp-top-bar">
-        <a href="/" className="bsp-logo">
+        <a href={searchHref} className="bsp-logo">
           <img src="/brainstorm.svg" alt="" className="bsp-logo-img" />
         </a>
         <div className="bsp-auth">

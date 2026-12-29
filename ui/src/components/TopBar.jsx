@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useSearchHref } from '../context/BrainModeContext';
 import BrainstormUserMenu from './BrainstormUserMenu';
 
 /**
@@ -26,10 +27,11 @@ export default function TopBar({
   authMenu,
 }) {
   const { user, login, logout } = useAuth();
+  const searchHref = useSearchHref();
   return (
     <div className="bsp-top-bar">
       {showLogo && (
-        <Link to="/" className="bsp-logo">
+        <Link to={searchHref} className="bsp-logo">
           <img src="/brainstorm.svg" alt="" className="bsp-logo-img" />
           <span>Brainstorm</span>
         </Link>

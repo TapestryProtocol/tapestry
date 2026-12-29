@@ -34,6 +34,8 @@ const READING_PATH_PREFIXES = ['/about', '/about-brainstorm-search', '/how-searc
 const WORKING_PATH_PREFIXES = ['/tags', '/tag', '/pins', '/pin', '/assistant', '/setup', '/developers', '/information-for-agents', '/sign-in'];
 // The search home (story appearance-setting/4): an exact path, since every path starts with it.
 const SEARCH_HOME_PATH = '/';
+// Brain front-page routes (search, connect, advanced).
+const BRAIN_PATH_PREFIXES = ['/search', '/connect', '/advanced'];
 
 function normalizeChoice(value) {
   return CHOICES.includes(value) ? value : DEFAULT_CHOICE;
@@ -86,10 +88,14 @@ function isSearchHomePath(pathname) {
   return pathname === SEARCH_HOME_PATH;
 }
 
+function isBrainPath(pathname) {
+  return underAny(BRAIN_PATH_PREFIXES, pathname);
+}
+
 // The pre-render hint a path gets: 'design', 'profile' or null.
 function preloadFamily(pathname) {
   if (isDesignShellPath(pathname)) return 'design';
-  if (isReadingPath(pathname) || isWorkingPath(pathname) || isSearchHomePath(pathname)) return 'profile';
+  if (isReadingPath(pathname) || isWorkingPath(pathname) || isSearchHomePath(pathname) || isBrainPath(pathname)) return 'profile';
   return null;
 }
 
@@ -101,6 +107,7 @@ module.exports = {
   READING_PATH_PREFIXES,
   WORKING_PATH_PREFIXES,
   SEARCH_HOME_PATH,
+  BRAIN_PATH_PREFIXES,
   normalizeChoice,
   resolveAppearance,
   readStoredChoice,
@@ -109,5 +116,6 @@ module.exports = {
   isReadingPath,
   isWorkingPath,
   isSearchHomePath,
+  isBrainPath,
   preloadFamily,
 };

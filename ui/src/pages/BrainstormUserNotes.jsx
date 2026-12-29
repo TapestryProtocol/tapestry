@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { nip19 } from 'nostr-tools';
 import { Virtuoso } from 'react-virtuoso';
 import { useAuth } from '../context/AuthContext';
+import { useSearchHref } from '../context/BrainModeContext';
 import BrainstormUserMenu from '../components/BrainstormUserMenu';
 import NoteCard from '../components/NoteCard';
 import SortToggle from '../components/SortToggle';
@@ -47,6 +48,7 @@ function shortNpub(pubkey) {
 export default function BrainstormUserNotes() {
   const { pubkey } = useParams();
   const { user, login, logout } = useAuth();
+  const searchHref = useSearchHref();
   const { data, loading, error, loadingMore, exhausted, loadMore } = useUserNotes(pubkey, 50);
   // Client-only toggle state — switching re-filters the already-delivered items;
   // no refetch, no navigation. Not persisted (story: out of scope).
@@ -77,7 +79,7 @@ export default function BrainstormUserNotes() {
     <div className="bsp-page">
       {/* Top bar */}
       <div className="bsp-top-bar">
-        <a href="/" className="bsp-logo">
+        <a href={searchHref} className="bsp-logo">
           <img src="/brainstorm.svg" alt="" className="bsp-logo-img" />
         </a>
         <div className="bsp-auth">

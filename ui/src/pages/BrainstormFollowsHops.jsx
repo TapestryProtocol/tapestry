@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { nip19 } from 'nostr-tools';
 import { useAuth } from '../context/AuthContext';
+import { useSearchHref } from '../context/BrainModeContext';
 import { useConfig } from '../context/ConfigContext';
 import BrainstormUserMenu from '../components/BrainstormUserMenu';
 import useFollowsHopsPaths from '../hooks/useFollowsHopsPaths';
@@ -23,6 +24,7 @@ const PROFILE_CHUNK = 50;
 export default function BrainstormFollowsHops() {
   const { pubkey } = useParams();
   const { user, login, logout } = useAuth();
+  const searchHref = useSearchHref();
   const { ownerPubkey } = useConfig();
 
   // Source = the logged-in viewer, else the instance Owner (same rule as #38).
@@ -87,7 +89,7 @@ export default function BrainstormFollowsHops() {
     <div className="bsp-page">
       {/* Top bar */}
       <div className="bsp-top-bar">
-        <a href="/" className="bsp-logo">
+        <a href={searchHref} className="bsp-logo">
           <img src="/brainstorm.svg" alt="" className="bsp-logo-img" />
         </a>
         <div className="bsp-auth">
