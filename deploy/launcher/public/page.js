@@ -806,9 +806,9 @@
   function draw() {
     const front = document.querySelector('.banner');
     if (front.offsetParent) {
-      front.style.setProperty('--tp-slant', `${Math.round(Math.max(13, Math.min(40, front.offsetWidth / 36)))}px`);
+      front.style.setProperty('--tp-slant', `${Math.round(Math.max(11, Math.min(24, front.offsetWidth / 60)))}px`);
       weave(front.querySelector('.loom'), {
-        rows: 'h1 span', over: [[0, 1], [0], [1]], tone: ['black', 'white', 'black'], head: 30, size: Math.max(1.4, Math.min(3, front.offsetWidth / 480)),
+        rows: 'h1 span', over: [[0, 1], [0], [1]], tone: ['black', 'white', 'black'], head: 30, size: Math.max(1.1, Math.min(1.8, front.offsetWidth / 816)),
       });
     }
     const mine = brains.filter((b) => b.ownerPubkey === me);
@@ -816,7 +816,8 @@
       const there = mine.map((b) => !isGone(b));
       weave($('yours').querySelector('.loom'), {
         rows: '.brain-bar',
-        head: 26,
+        head: 22,
+        size: 0.82,
         over: there.map((t) => (t ? [0] : [])),
         tone: there.map((t) => (t ? 'white' : 'none')),
         part: mine.map((b, i) => (there[i] && isBusy(b) ? 0.001 : 0)),
