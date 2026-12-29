@@ -115,7 +115,7 @@
 
 ### Blocking
 
-None in the code. **Open:** ADR 0138 Amendment 2 item 1 has an exception that the owner hasn't accepted yet (finding 13).
+None. The owner accepted the exception in ADR 0138 Amendment 2 item 1 on 2026-12-29, which settles finding 13.
 
 ### Non-blocking, recorded for later in ledger row `2026-12-29-small-gaps-in-definition-copies`
 
@@ -125,4 +125,8 @@ None in the code. **Open:** ADR 0138 Amendment 2 item 1 has an exception that th
 
 ## Verdict (round 4)
 
-Waiting for the owner's answer on the exception.
+**PASS**
+
+## On PASS (same commit)
+- [x] Story `**Status:**` flipped to `Done` in place.
+- [x] Completion detection performed.

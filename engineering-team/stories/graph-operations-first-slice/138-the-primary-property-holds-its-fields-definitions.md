@@ -1,6 +1,6 @@
 # Story 138: the primary property holds its fields' full definitions
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-29
 **Type:** Feature
 **Asked for by:** the owner, in the session, 2026-12-29: "Let's write the story for fleshing out the primary property."
@@ -49,23 +49,23 @@ As the owner or an admin looking at a concept, I want its primary property to ho
 
 **What the nodes hold**
 
-- [ ] **AC1.** Given a concept whose property nodes have definitions, when any property operation changes it, then its primary property holds each top-level field's full definition, the same as the JSON Schema holds for that field.
-- [ ] **AC2.** Given an object property with properties under it, when a property operation changes the concept, then that object property holds the full definitions of those under it, at every depth.
-- [ ] **AC3.** Given a new concept, when it is made, or an element is promoted to one, then its primary property holds the full definitions from the start.
-- [ ] **AC4.** Given a change to one property node made by an operation, when it is done, then the property, every property above it, the primary property and the JSON Schema all show the change together. If any part can't be written, none is.
-- [ ] **AC5.** Given a field that is renamed, removed or added, or whose source or format is changed, then no node above it still holds the old definition.
-- [ ] **AC6.** A concept's JSON Schema, and which of its elements fit it, are the same before and after this story.
+- [x] **AC1.** Given a concept whose property nodes have definitions, when any property operation changes it, then its primary property holds each top-level field's full definition, the same as the JSON Schema holds for that field.
+- [x] **AC2.** Given an object property with properties under it, when a property operation changes the concept, then that object property holds the full definitions of those under it, at every depth.
+- [x] **AC3.** Given a new concept, when it is made, or an element is promoted to one, then its primary property holds the full definitions from the start.
+- [x] **AC4.** Given a change to one property node made by an operation, when it is done, then the property, every property above it, the primary property and the JSON Schema all show the change together. If any part can't be written, none is.
+- [x] **AC5.** Given a field that is renamed, removed or added, or whose source or format is changed, then no node above it still holds the old definition.
+- [x] **AC6.** A concept's JSON Schema, and which of its elements fit it, are the same before and after this story.
 
 **Concepts that already exist**
 
-- [ ] **AC7.** Given a concept made before this story, when an admin asks, then they are told whether its primary property and its object properties hold what the properties under them say, with each field that differs named. Asking changes nothing.
-- [ ] **AC8.** Given such a concept, when an admin brings it into line, then its nodes hold the full definitions, its JSON Schema is unchanged, the change is recorded, and nothing is signed or published. Doing it again changes nothing.
-- [ ] **AC9.** Firmware's concepts, and concepts by other authors, are refused or reported as the property operations do today.
+- [x] **AC7.** Given a concept made before this story, when an admin asks, then they are told whether its primary property and its object properties hold what the properties under them say, with each field that differs named. Asking changes nothing.
+- [x] **AC8.** Given such a concept, when an admin brings it into line, then its nodes hold the full definitions, its JSON Schema is unchanged, the change is recorded, and nothing is signed or published. Doing it again changes nothing.
+- [x] **AC9.** Firmware's concepts, and concepts by other authors, are refused or reported as the property operations do today.
 
 **The relationship**
 
-- [ ] **AC10.** The design record for this story decides whether `IS_THE_PRIMARY_PROPERTY_FOR` should point to the JSON Schema and the primary property's `IS_A_PROPERTY_OF` go. It answers each point under "Against it, or to be settled", and says how existing graphs, firmware and published concepts would move. No relationship changes in this story.
-- [ ] **AC11.** The protocol reference (BIBLE §9) says what the primary property and an object property now hold.
+- [x] **AC10.** The design record for this story decides whether `IS_THE_PRIMARY_PROPERTY_FOR` should point to the JSON Schema and the primary property's `IS_A_PROPERTY_OF` go. It answers each point under "Against it, or to be settled", and says how existing graphs, firmware and published concepts would move. No relationship changes in this story.
+- [x] **AC11.** The protocol reference (BIBLE §9) says what the primary property and an object property now hold.
 
 ## Concepts touched
 
@@ -89,4 +89,4 @@ None. The owner approved the story on 2026-12-29 ("Approve story 138") with both
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0138-a-parent-property-holds-its-properties-definitions.md` (accepted)
 - Test plan: `engineering-team/stories/graph-operations-first-slice/138-the-primary-property-holds-its-fields-definitions.test-plan.md`
-- Review: `engineering-team/reviews/graph-operations-first-slice/138-the-primary-property-holds-its-fields-definitions.md` (rounds 1 to 3: changes asked for)
+- Review: `engineering-team/reviews/graph-operations-first-slice/138-the-primary-property-holds-its-fields-definitions.md` (passed in round 4)
