@@ -366,8 +366,10 @@ test('#11 AC-7: an address breaks before a dot or after a hyphen, and nowhere el
 });
 
 test('#11 AC-7: no text on the page is set under 14px', () => {
-  const small = [...read('page.css').matchAll(/font(?:-size)?:[^;}]*?\b(\d+(?:\.\d+)?)px/g)].filter((m) => Number(m[1]) < 14);
-  assert.deepEqual(small.map((m) => m[0]), []);
+  // Linen, the second look, has small text from 13px (story 13). Every other rule keeps to 14px.
+  const small = [...read('page.css').matchAll(/([^{}]*)\{([^{}]*)\}/g)].flatMap(([, selector, body]) => [...body.matchAll(/font(?:-size)?:[^;}]*?\b(\d+(?:\.\d+)?)px/g)]
+    .filter((m) => Number(m[1]) < (selector.includes('[data-skin="2"]') ? 13 : 14)).map((m) => `${selector.trim()} { ${m[0]} }`));
+  assert.deepEqual(small, []);
 });
 
 test('#11 AC-7: the name field takes the whole of a long name, on more lines if it has to, and Enter still launches', async () => {

@@ -117,6 +117,7 @@ for (const [prop, attr] of Object.entries(FLAGS)) {
 
 function parse(doc, html) {
   const root = new Element(doc, 'html'); let at = root;
+  for (const [, name, value] of html.match(/<html([^>]*)>/)[1].matchAll(/data-([\w-]+)="([^"]*)"/g)) root.dataset[name] = value;
   const body = html.slice(html.indexOf('<body>') + 6, html.indexOf('</body>'));
   for (const [, close, tag, attrs, text] of body.matchAll(/<(\/?)([a-zA-Z][\w-]*)((?:\s+[\w:-]+(?:="[^"]*")?)*)\s*\/?>|([^<]+)/g)) {
     if (text !== undefined) { if (text.trim()) at.append(text); continue; }
@@ -155,6 +156,7 @@ function openPage({ launcher, now = Date.parse('2026-12-28T12:00:00Z'), storage 
     querySelectorAll: (s) => doc.root.querySelectorAll(s),
     get activeElement() { return doc.active ?? doc.root; },
     body: doc.root,
+    documentElement: doc.root,
   };
   const window = { LAUNCHER_HOST: 'launcher.test', nostr: { getPublicKey: async () => ME, signEvent: async (e) => {
     world.signatures += 1;

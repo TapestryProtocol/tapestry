@@ -97,7 +97,7 @@ test('#12 AC-1: no type on the page can get larger than 56px', () => {
 
 test('#12 AC-1: only the statement of the front door is larger than the name of the page', () => {
   const large = rules().filter(({ selector, body }) => onThePage(selector) && /px/.test(value(body, 'font-size') ?? '') && most(value(body, 'font-size'), selector) > 32);
-  assert.deepEqual(large.map((r) => r.selector), ['[data-skin="1"] .banner h1']);
+  assert.deepEqual([...new Set(large.map((r) => r.selector))], ['[data-skin="1"] .banner h1', '[data-skin="2"] .banner h1']);
 });
 
 test('#12 AC-1: a section is at most 22px, and the name of a brain, a figure and a typed name at most 20px', () => {
@@ -126,4 +126,25 @@ test('#12 AC-2: the name field is at most 56px tall and the top bar at most 64px
 
 test('#12 AC-3: the bar of a brain does not start out taller than its words', () => {
   atMost('.brain-bar', 72);
+});
+
+/* ── Story 13: the page has a second look, Linen. The tests above read every rule, whichever look it is for. ── */
+
+test('#13 AC-4: the size limits of story 12 are read from Linen\'s rules too', () => {
+  const linen = rules().filter(({ selector }) => selector.startsWith('[data-skin="2"]') && onThePage(selector));
+  for (const part of ['.banner h1', 'h1', 'h2', '.brain-name', '.brain-now .pct', '.namebar']) {
+    const sizes = linen.filter((r) => r.selector === `[data-skin="2"] ${part}`).map((r) => value(r.body, 'font-size')).filter(Boolean);
+    assert.ok(sizes.length > 0, `Linen sets no type size for ${part}`);
+  }
+  // A height that Linen set for itself would win over the shared one, on a narrow page too.
+  const tall = linen.filter((r) => /\.btn(?![\w-])|\.namebar$|\.top$|\.brain-bar$/.test(r.selector.replace(/:[\w-]+(?:\([^)]*\))?/g, '')) && (value(r.body, 'min-height') ?? value(r.body, 'height')));
+  assert.deepEqual(tall.map((r) => r.selector), [], 'buttons, fields, rows and the top bar take their height from the shared rules');
+});
+
+test('#13 AC-4: Linen sets sentences at 15.5px and nothing under 13px', () => {
+  const linen = rules().filter(({ selector }) => selector.startsWith('[data-skin="2"]'));
+  assert.match(value(linen.find((r) => r.selector === '[data-skin="2"] body')?.body ?? '', 'font') ?? '', /^400 15\.5px\//);
+  const sizes = linen.flatMap((r) => [...r.body.matchAll(/font(?:-size)?:[^;}]*?(\d+(?:\.\d+)?)px/g)].map((m) => ({ selector: r.selector, px: Number(m[1]) })));
+  assert.ok(sizes.length > 10, 'Linen has its own type sizes');
+  assert.deepEqual(sizes.filter((s) => s.px < 13), []);
 });
