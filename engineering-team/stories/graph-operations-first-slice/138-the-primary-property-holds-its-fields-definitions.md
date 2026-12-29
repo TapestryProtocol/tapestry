@@ -89,4 +89,4 @@ None. The owner approved the story on 2026-12-29 ("Approve story 138") with both
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0138-a-parent-property-holds-its-properties-definitions.md` (accepted)
 - Test plan: `engineering-team/stories/graph-operations-first-slice/138-the-primary-property-holds-its-fields-definitions.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/graph-operations-first-slice/138-the-primary-property-holds-its-fields-definitions.md` (round 1: changes asked for)
