@@ -973,6 +973,8 @@ const suites = [
   { file: 'firmware-install-callers.test.js' },
   // Dedicated POST /api/neo4j/wipe route: access, firmware safety, single transaction, outcome-unknown, cache invalidation. Stack-free.
   { file: 'neo4j-wipe-route.test.js' },
+  // Explorer Set up page: installed-with-error notice, unread-after-install check, and SETUP brain wording. Stack-free.
+  { file: 'tapestry-explorer-setup.test.js' },
   // Relationship, fork, reconcile, primary-property migration locks, and 410 route closures (ADR firmware-safety-switch/0006). Stack-free.
   { file: 'api-routes-firmware-locks-relationships-and-retirements.test.js' },
 ];

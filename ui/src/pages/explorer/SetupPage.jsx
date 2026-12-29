@@ -32,7 +32,7 @@ function Done({ nodes }) {
 }
 
 /** One thing to install: its words beside its button or its tick, then its bar while it runs or why it failed. */
-function Item({ heading: Heading, look, name, says, state, nodes, action, onInstall, job, failure }) {
+function Item({ heading: Heading, look, name, says, state, nodes, action, onInstall, onCheckAgain, job, failure }) {
   return (
     <>
       <div className="explorer-setup-row">
@@ -46,7 +46,18 @@ function Item({ heading: Heading, look, name, says, state, nodes, action, onInst
         )}
       </div>
       {job && <SetupProgress name={name} phase={job.phase} percent={job.percent} />}
-      {failure && !job && state !== 'installed' && (
+      {failure && failure.detail && !job && state === 'installed' && (
+        <div role="alert" className="explorer-failure">
+          <p className="explorer-failure-title body">{fill(SETUP.installedError, { name, why: failure.detail })}</p>
+        </div>
+      )}
+      {failure && failure.unread && !job && state !== 'installed' && (
+        <div role="alert" className="explorer-failure">
+          <p className="explorer-failure-title body">{fill(SETUP.unreadAfter, { name })}</p>
+          <Button variant="secondary" onClick={onCheckAgain}>{SETUP.checkAgain}</Button>
+        </div>
+      )}
+      {failure && !failure.unread && !job && state !== 'installed' && (
         <FailurePanel title={fill(SETUP.failed, { name, why: failure.detail || SETUP.noAnswer })} onTryAgain={onInstall} />
       )}
     </>
@@ -79,8 +90,8 @@ export default function SetupPage() {
   const now = running || (busy && { ...busy, phase: 'download', percent: 0 });
   const jobOf = (step, pack = null) => (now && now.step === step && now.pack === pack ? now : null);
   const failureOf = (step, pack = null) => {
-    if (refused && refused.step === step && refused.pack === pack) return { detail: null };
-    return job && !job.running && job.error && job.step === step && job.pack === pack ? { detail: job.error } : null;
+    if (refused && refused.step === step && refused.pack === pack) return { detail: null, unread: !!refused.unread };
+    return job && !job.running && job.error && job.step === step && job.pack === pack ? { detail: job.error, unread: false } : null;
   };
   const stateOf = ({ installed, open, step, pack }) => {
     if (jobOf(step, pack)) return 'running';
@@ -128,6 +139,7 @@ export default function SetupPage() {
                       nodes={s.nodes}
                       action={s.action || SETUP.install}
                       onInstall={() => install(s.step)}
+                      onCheckAgain={refresh}
                       job={jobOf(s.step)}
                       failure={failureOf(s.step)}
                     />
@@ -157,6 +169,7 @@ export default function SetupPage() {
                             nodes={p.nodes}
                             action={SETUP.install}
                             onInstall={() => install('pack', p.name)}
+                            onCheckAgain={refresh}
                             job={jobOf('pack', p.name)}
                             failure={failureOf('pack', p.name)}
                           />
