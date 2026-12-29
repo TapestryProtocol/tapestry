@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useSearchHref } from '../../context/BrainModeContext';
 import SetupAlert from '../../components/SetupAlert';
 import TopBarAlert from '../../components/TopBarAlert';
 
@@ -38,10 +39,11 @@ export function CopyBlock({ children, style }) {
 
 // Shared page chrome: top bar + centered content + optional "← Developers" back-link.
 export default function DevPage({ title, intro, back = true, children }) {
+  const searchHref = useSearchHref();
   return (
     <div className="bsp-page">
       <div className="bsp-top-bar">
-        <a href="/" className="bsp-logo">
+        <a href={searchHref} className="bsp-logo">
           <img src="/brainstorm.svg" alt="" className="bsp-logo-img" />
         </a>
         {/* No avatar menu here: the top bar's alerts take its place — at most one shows (setup-status-and-alert #2;

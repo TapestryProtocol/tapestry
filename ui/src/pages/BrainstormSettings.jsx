@@ -4,6 +4,9 @@ import { publishToLocalStrfry } from '../utils/nostrPublish';
 import { searchIndexIsUp } from '../utils/searchIndex';
 import { usePov } from '../context/PovContext';
 import { useConfig } from '../context/ConfigContext';
+import { useBrainMode } from '../context/BrainModeContext';
+import BrainTopBar from '../components/BrainTopBar';
+import AdvancedToolsSection from '../components/AdvancedToolsSection';
 import BrainstormUserMenu, { useHouseProfile } from '../components/BrainstormUserMenu';
 import AppearanceControl from '../components/AppearanceControl';
 import { MY_ASSISTANT_PATH, ownerAssistantState } from '../config/avatarMenuLinks';
@@ -28,6 +31,7 @@ function timeAgoShort(unixSeconds) {
 export default function BrainstormSettings() {
   const { user, login, logout } = useAuth();
   const { aRelays } = useConfig();
+  const { onBrain } = useBrainMode();
   // The owner before the ask hears that the SBA acts for them (ADR owner-assistant/0005 decision 5).
   const assistantState = ownerAssistantState(user);
 
@@ -418,14 +422,18 @@ export default function BrainstormSettings() {
   return (
     <div className="bss-page">
       {/* Top bar */}
-      <div className="bss-top-bar">
-        <a href="/" className="bsp-logo">
-          <img src="/brainstorm.svg" alt="" className="bsp-logo-img" />
-        </a>
-        <div className="bss-auth">
-          <BrainstormUserMenu user={user} login={login} logout={logout} />
+      {onBrain ? (
+        <BrainTopBar current="settings" />
+      ) : (
+        <div className="bss-top-bar">
+          <a href="/" className="bsp-logo">
+            <img src="/brainstorm.svg" alt="" className="bsp-logo-img" />
+          </a>
+          <div className="bss-auth">
+            <BrainstormUserMenu user={user} login={login} logout={logout} />
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="bss-content">
         {/* Dashboard link for owner/admin */}
@@ -468,6 +476,8 @@ export default function BrainstormSettings() {
         </div>
 
         <AppearanceCard />
+
+        {onBrain && <AdvancedToolsSection />}
 
         {/* Pinned tags */}
         <div className="bss-card">

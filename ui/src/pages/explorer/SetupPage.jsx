@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
-import { CONCEPTS_PATH } from '@tapestry/explorerAddress';
 import { SETUP, fill } from '@tapestry/explorerWords';
 import { Button } from './ds/Button';
 import { Card } from './ds/Card';
@@ -184,7 +183,7 @@ export default function SetupPage() {
           </ol>
           {ready && (
             <div className="explorer-setup-end">
-              <Button size="lg" onClick={() => navigate(CONCEPTS_PATH)}>{SETUP.open}</Button>
+              <Button size="lg" onClick={() => navigate('/')}>{SETUP.open}</Button>
             </div>
           )}
         </>

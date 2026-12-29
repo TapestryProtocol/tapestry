@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useSearchHref } from '../context/BrainModeContext';
 import BrainstormUserMenu from './BrainstormUserMenu';
 
 /**
@@ -18,11 +19,12 @@ import BrainstormUserMenu from './BrainstormUserMenu';
  */
 export default function BrainstormDesignShell({ children, wide = false }) {
   const { user, login, logout } = useAuth();
+  const searchHref = useSearchHref();
   return (
     <div className="bsd-page">
       <header className="bsd-nav">
         <div className="bsd-nav-inner">
-          <Link to="/" className="bsd-logo" aria-label="Brainstorm home">
+          <Link to={searchHref} className="bsd-logo" aria-label="Brainstorm home">
             <img src="/brainstorm-wordmark.svg" alt="" draggable="false" />
           </Link>
           <div className="bsd-nav-auth">

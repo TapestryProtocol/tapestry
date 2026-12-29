@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useSearchHref } from '../context/BrainModeContext';
 import BrainstormUserMenu from '../components/BrainstormUserMenu';
 import NoteCard from '../components/NoteCard';
 import useEventResolve from '../hooks/useEventResolve';
@@ -35,6 +36,7 @@ const RENDER_STATUSES = ['OK', 'UNSUPPORTED_KIND', 'INVALID_EVENT', 'NOT_FOUND',
 
 export default function BrainstormEvent() {
   const { user, login, logout } = useAuth();
+  const searchHref = useSearchHref();
   const [params] = useSearchParams();
   const { target, invalidParams } = resolveEventParams(params);
 
@@ -63,7 +65,7 @@ export default function BrainstormEvent() {
     <div className="bsp-page">
       {/* Top bar */}
       <div className="bsp-top-bar">
-        <a href="/" className="bsp-logo">
+        <a href={searchHref} className="bsp-logo">
           <img src="/brainstorm.svg" alt="" className="bsp-logo-img" />
         </a>
         <div className="bsp-auth">

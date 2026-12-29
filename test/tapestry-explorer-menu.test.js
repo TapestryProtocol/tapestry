@@ -62,7 +62,7 @@ const SEARCH = UI('pages/BrainstormSearch.jsx');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
 
 const HOST = 'graph.example.test';
-const EXPLORER_PATH = '/explorer/concepts';
+const EXPLORER_PATH = '/explorer';
 const TELESCOPE = String.fromCodePoint(0x1F52D);
 const BAR_CHART = String.fromCodePoint(0x1F4CA);
 /** A glyph, as test/tapestry-explorer-page.test.js defines it: a string holds one when it matches this. It takes in
@@ -716,7 +716,7 @@ async function pressKey(env, key) {
 
 // ── M: the menu module (Decision 6) ─────────────────────────────────────────────────────────────────────────────────
 
-test('M1: the menu module keeps no imports, exports EXPLORER_PATH as /explorer/concepts and lists the Explorer entry, for the owner and admins, right after "Tapestry Dashboard"', async () => {
+test('M1: the menu module keeps no imports, exports EXPLORER_PATH as /explorer and lists the Explorer entry, for the owner and admins, right after "Tapestry Dashboard"', async () => {
   const W = words();
   assert(fs.existsSync(MENU_MOD), `${rel(MENU_MOD)} does not exist`);
   const imports = importsIn(MENU_MOD);
@@ -1103,7 +1103,7 @@ test('A1: AppearanceControl with showIcons false draws its menu and card choices
 
 // ── H: the Tapestry menu, Header.jsx (Decision 6) ───────────────────────────────────────────────────────────────────
 
-test('H1: the Tapestry menu shows the Explorer entry after the Tapestry Dashboard entry for an owner and an admin and goes to /explorer/concepts; a guest sees no such entry', async () => {
+test('H1: the Tapestry menu shows the Explorer entry after the Tapestry Dashboard entry for an owner and an admin and goes to /explorer; a guest sees no such entry', async () => {
   const W = words();
   const wantDash = `${BAR_CHART} ${W.dashboard}`;
   const wantExplorer = `${TELESCOPE} ${W.explorer}`;

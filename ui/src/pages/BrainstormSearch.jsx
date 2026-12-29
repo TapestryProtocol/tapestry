@@ -4,10 +4,12 @@ import { useAuth } from '../context/AuthContext';
 import { usePov } from '../context/PovContext';
 import { resolvePovReadParams } from '../utils/povReadParams';
 import { useConfig } from '../context/ConfigContext';
+import { useBrainMode, useSearchHref } from '../context/BrainModeContext';
+import { useAdvancedTools } from '../context/AdvancedToolsContext';
 import { useHouseProfile } from '../components/BrainstormUserMenu';
 import AvatarMenuLink from '../components/AvatarMenuLink';
 import SetupAlert from '../components/SetupAlert';
-import { personalLinks, destinationLinksFor, accountLinks } from '../config/avatarMenuLinks';
+import { personalLinks, destinationLinksFor, accountLinks, accountMenuPlan } from '../config/avatarMenuLinks';
 import TopBar from '../components/TopBar';
 import TopBarAlert from '../components/TopBarAlert';
 import AppearanceControl from '../components/AppearanceControl';
@@ -103,6 +105,9 @@ const POV_STORAGE_PREFIX = 'bs_pov_';
 
 function UserMenu({ user, login, logout, pov, setPov, filters, setFilters, sortConfig, setSortConfig, onWotReady }) {
   const { aRelays } = useConfig();
+  const { onBrain } = useBrainMode();
+  const { showAdvanced } = useAdvancedTools();
+  const plan = accountMenuPlan({ onBrain, showAdvanced });
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
 
@@ -539,70 +544,85 @@ function UserMenu({ user, login, logout, pov, setPov, filters, setFilters, sortC
 
       {open && (
         <div className="bs-usermenu-dropdown">
-          {/* Welcome */}
-          <div className="bs-usermenu-welcome">
-            {picture && <img src={picture} alt="" className="bs-usermenu-dropdown-pic" onError={e => { e.target.style.display = 'none'; }} />}
-            <div>
-              <div className="bs-usermenu-dropdown-name">
-                {displayName}
-                {/* Moved up from the admin panel, which the destinations section
-                    below replaced (navigation-scaffolding #2). */}
-                {isOwnerOrAdmin && (
-                  <span className="bs-usermenu-role-badge">
-                    {user.classification === 'owner' ? 'Owner' : 'Admin'}
-                  </span>
+          {!plan.trimmed && (
+            <div className="bs-usermenu-welcome">
+              {picture && <img src={picture} alt="" className="bs-usermenu-dropdown-pic" onError={e => { e.target.style.display = 'none'; }} />}
+              <div>
+                <div className="bs-usermenu-dropdown-name">
+                  {displayName}
+                  {/* Moved up from the admin panel, which the destinations section
+                      below replaced (navigation-scaffolding #2). */}
+                  {isOwnerOrAdmin && (
+                    <span className="bs-usermenu-role-badge">
+                      {user.classification === 'owner' ? 'Owner' : 'Admin'}
+                    </span>
+                  )}
+                </div>
+                <div className="bs-usermenu-dropdown-pubkey">{user.pubkey.slice(0, 12)}…{user.pubkey.slice(-6)}</div>
+              </div>
+            </div>
+          )}
+
+          {plan.brainLinks.length > 0 && (
+            <div className="bs-usermenu-section bs-usermenu-links">
+              {plan.brainLinks.map(link => (
+                <AvatarMenuLink key={link.key} link={link} showIcon={false} onNavigate={() => setOpen(false)} />
+              ))}
+            </div>
+          )}
+
+          {plan.showPov && (
+            <div className="bs-usermenu-section">
+              <div className="bs-usermenu-pov-indicator">
+                Searching as:{' '}
+                {pov === 'user' && myWotReady ? (
+                  <MyPovLabel user={user} />
+                ) : (
+                  <HousePovLabel />
                 )}
               </div>
-              <div className="bs-usermenu-dropdown-pubkey">{user.pubkey.slice(0, 12)}…{user.pubkey.slice(-6)}</div>
             </div>
-          </div>
+          )}
 
-          {/* Compact POV indicator */}
-          <div className="bs-usermenu-section">
-            <div className="bs-usermenu-pov-indicator">
-              Searching as:{' '}
-              {pov === 'user' && myWotReady ? (
-                <MyPovLabel user={user} />
-              ) : (
-                <HousePovLabel />
-              )}
+          {plan.showPersonal && (
+            <div className="bs-usermenu-section bs-usermenu-links">
+              {myLinks.map(link => (
+                <AvatarMenuLink key={link.key} link={link} onNavigate={() => setOpen(false)} />
+              ))}
             </div>
-          </div>
+          )}
 
-          {/* My things, then the three front doors (navigation-scaffolding #2) */}
-          <div className="bs-usermenu-section bs-usermenu-links">
-            {myLinks.map(link => (
-              <AvatarMenuLink key={link.key} link={link} onNavigate={() => setOpen(false)} />
-            ))}
-          </div>
+          {plan.showDestinations && (
+            <div className="bs-usermenu-section bs-usermenu-links">
+              {destinationLinksFor(user.classification, { onBrain, showAdvanced }).map(link => (
+                <AvatarMenuLink key={link.key} link={link} onNavigate={() => setOpen(false)} />
+              ))}
+            </div>
+          )}
 
-          <div className="bs-usermenu-section bs-usermenu-links">
-            {destinationLinksFor(user.classification).map(link => (
-              <AvatarMenuLink key={link.key} link={link} onNavigate={() => setOpen(false)} />
-            ))}
-          </div>
+          {plan.showAccount && (
+            <div className="bs-usermenu-section bs-usermenu-links">
+              {accountLinks.map(link => (
+                <AvatarMenuLink key={link.key} link={link} onNavigate={() => setOpen(false)} />
+              ))}
+            </div>
+          )}
 
-          {/* Account setup + assistant management */}
-          <div className="bs-usermenu-section bs-usermenu-links">
-            {accountLinks.map(link => (
-              <AvatarMenuLink key={link.key} link={link} onNavigate={() => setOpen(false)} />
-            ))}
-          </div>
-
-          {/* Settings + Sign out */}
           <div className="bs-usermenu-section bs-usermenu-appearance">
             <span className="bs-usermenu-pov-switch-label">Appearance</span>
-            <AppearanceControl variant="menu" />
+            <AppearanceControl variant="menu" showIcons={plan.showIcons !== null ? plan.showIcons : true} />
           </div>
 
           <div className="bs-usermenu-footer">
-            <a
-              href="/settings"
-              className="bs-usermenu-settings-btn"
-              onClick={() => setOpen(false)}
-            >
-              ⚙️ Settings
-            </a>
+            {plan.showFooterSettings && (
+              <a
+                href="/settings"
+                className="bs-usermenu-settings-btn"
+                onClick={() => setOpen(false)}
+              >
+                ⚙️ Settings
+              </a>
+            )}
             <button className="bs-usermenu-signout" onClick={() => { setOpen(false); logout(); }}>
               Sign out
             </button>
@@ -618,8 +638,8 @@ function UserMenu({ user, login, logout, pov, setPov, filters, setFilters, sortC
   // in the results view, so these mounts cover both.
   return (
     <>
-      <SetupAlert />
-      <TopBarAlert />
+      {plan.showAlerts && <SetupAlert />}
+      {plan.showAlerts && <TopBarAlert />}
       {menu}
     </>
   );
@@ -792,6 +812,7 @@ const SUGGEST_LIMIT = 6;
 
 export default function BrainstormSearch() {
   const { user, login, logout } = useAuth();
+  const searchHref = useSearchHref();
   const houseProfile = useHouseProfile();
   // Story 9 / ADR-0008: URL is the source of truth for the committed
   // query and POV. `useSearchParams` exposes URL search params; pushes
@@ -1365,7 +1386,7 @@ export default function BrainstormSearch() {
       <div className="bs-results-header">
         <div className="bs-results-header-left">
           <a
-            href="/"
+            href={searchHref}
             className="bs-results-logo"
             onClick={e => {
               e.preventDefault();
