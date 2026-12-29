@@ -33,7 +33,17 @@ PD tests are in `test/operations/graph/parents-hold-definitions.test.js` (new). 
 
 ## Existing tests this changes
 
-Being collected: about 290 suites that touch property nodes are running against the throwaway build.
+Found by running 367 existing suites, every operations suite among them, against the throwaway build. Three pin what this story changes. None is changed until the owner agrees; each is changed at Implementation.
+
+| Test | Today | After |
+|---|---|---|
+| CC2, `test/operations/graph/create-concept.test.js:244` | a new concept's primary property lists its fields by type | it holds their full definitions |
+| DC1, `test/operations/graph/describe-concept.test.js:58` | the problem codes `describe-concept` may report | the same and `definitions-behind` |
+| PC18, `test/operations/graph/protected-concepts.test.js:424` | 31 writes go through the protected-concepts path | 32, with `align-properties` |
+
+`add-property.test.js:254`, which the ADR expected to change, stays as it is: its one field has only a type.
+
+The catalog's counts and the skill's jobs table, checked by about 40 suites, must be updated with the new operation. That changes documents, not tests.
 
 ## Test infrastructure
 
