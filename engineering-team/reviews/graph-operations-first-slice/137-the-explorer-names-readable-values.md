@@ -71,3 +71,41 @@ None.
 **CHANGES_REQUESTED**
 
 The code does what the story asks, and no fault was found in it. Finding 1 is a missing check on AC3, and it blocks whatever the gate says. The gate's result is still to be added.
+
+# Round 2
+
+**Date:** 2026-12-29
+**Diff:** commit 7e3f81bc0, the answer to round 1; then `git diff origin/staging...HEAD` once more, for blocking faults only.
+
+## Quality gates
+
+**Gate: pending.** `20261229T050132Z-20698-63cd [review137b]`, on 7e3f81bc, was running with 2 of 873 suites done when this was written.
+
+Run by the reviewer, in a copy of the commit outside this checkout:
+
+- [x] EF17: passed. `operations/graph/list-node-fields`: 11 passed. `tapestry-explorer-edge`: 5 passed. `tapestry-explorer-links`: 11 passed. `tapestry-explorer-links-lib`: 9 passed.
+- [ ] `npm run test:playwright`: not run. No browser was used.
+
+## Round 1's findings
+
+- [x] **Blocking 1, EF17: closed.** With `nameValues` changed to use the asked point of view, EF17 failed 5 times of 5. With everyone's, it failed 5 of 5 too. Each run makes new random keys. `angora` is what makes this certain: only an uncounted element has it, so no order of the keys can hide it. The change round 1 asked for, Hazel from `pov=everyone` alone, was not enough: Shadow and Dutch share `DU`, so which was named hung on the order of random keys. Round 1's "Tried" sentence saw that fail, but it would not have failed every time.
+- [x] **Note 1, reads: closed.** A probe gave `nameValues` five fields, with the reads stubbed. Two fields of one source cost one read of it, from the owner's point of view, and a third field of another source cost one more. There was no read for the field with no format or for the one with no value.
+- [x] **Note 2, the catalog's row: closed.** It gives `{ concept, field, source, format?, named? }`, which matches the declared answer.
+- [x] **Note 3, the caption: closed.** EDGE-UI-1b fails when the caption's line is taken out of `WordFields.jsx`, and it is the only test of the suite that does.
+- [x] **Note 4, two elements with one text: closed.** In the same probe three counted elements shared a text, given in four orders. The first by `tapestryKey` was named each time. An uncounted element with a lower key never was. The sort is of a filtered copy, so the list other readers share keeps its order.
+
+## Findings
+
+### Blocking
+None.
+
+### Non-blocking
+1. **`src/operations/catalog/graph/list-node-fields.js:98-102`** — no test holds the order or the single read; the probe above is their only check. Neither is an acceptance criterion.
+
+### Harness friction
+None.
+
+## Verdict
+**No verdict yet**
+
+Round 1's blocking finding is closed and this round found no new one. Nothing but the gate's result is outstanding.
