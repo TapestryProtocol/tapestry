@@ -130,3 +130,9 @@ Over Streamable HTTP (`--http`), Proposed ADR `mcp-server/0007` adds a separate 
 - Deletes, `lifecycle`, `import`, `export` writes, or `owner-only` operations.
 - Streamable HTTP and OAuth (Story 3).
 - Instance-side role or scope changes (Story 4).
+
+## Amendment 2 (2026-12-29, Proposed — stdio phase-1 adds two writes)
+
+**Status:** Proposed. Merging the pull request that holds this amendment does not accept it; the maintainers accept it in a change of its own. One owner decided it on 2026-12-29. The second maintainer has not been asked yet.
+
+Stdio `phase-1` also offers `graph create-concept` and `graph create-set`, and so does stdio `phase-2`, which includes it. Both only add: neither changes or removes what is already there. This answers, for stdio, the question Amendment 1 left open. HTTP's lists don't change: `graph create-set` over HTTP needs a rule in the firmware guard first.

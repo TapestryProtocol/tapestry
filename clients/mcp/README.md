@@ -162,7 +162,7 @@ Writes are off by default. Set `TAPESTRY_MCP_WRITES` to enable a named phase (AD
 | Value | Offered write operations |
 |---|---|
 | `off` (default, or unset) | None (reads only) |
-| `phase-1` (stdio) | `graph create-element`, `graph add-relationship` |
+| `phase-1` (stdio) | `graph create-element`, `graph add-relationship`, `graph create-concept`, `graph create-set` |
 | `phase-1` (HTTP) | `graph create-element` (without `tolerate` or `ruling`, outside firmware-made sets), `graph add-relationship` (without `ruling`), `graph create-concept` (without `ruling`); every input's JSON type is checked against the operation's declaration before the firmware guard runs, the installed-firmware record and firmware-made sets stay locked, and HTTP writes pause while a firmware install is running (requires separate per-grant approval) |
 | `phase-2` (stdio) | Stdio phase 1 plus `graph update-node`, `graph add-to-concept`, `graph add-property`, `graph update-property` |
 | `phase-2` (HTTP, requires `TAPESTRY_MCP_HTTP_PHASE_2=on`) | HTTP phase 1 plus `graph update-node` (without `acceptBreaking`, `tolerate`, or `ruling`), `graph add-to-concept` (without `tolerate` or `ruling`), `graph add-property` (without `ruling`), `graph update-property` (without `ruling`); every input's JSON type is checked against the operation's declaration before the firmware guard runs, firmware's own core, firmware-made sets, and the installed-firmware record stay locked over HTTP regardless of instance firmware safety, and HTTP writes pause while a firmware install is running (requires separate per-grant approval) |

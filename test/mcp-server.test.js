@@ -325,6 +325,38 @@ const ADDED_LATER = {
 };
 
 const PHASE_WRITES_FIXTURE = {
+  'graph/create-concept.js': declSource({
+    ...BASE,
+    group: 'graph',
+    name: 'create-concept',
+    kind: 'write',
+    summary: 'Create a fixture concept',
+    description: 'Fixture phase-1 write creating a concept.',
+    inputs: {
+      name: { schema: { type: 'string' }, required: true, description: 'Concept singular name' },
+      plural: { schema: { type: 'string' }, required: false, description: 'Concept plural name' },
+      description: { schema: { type: 'string' }, required: false, description: 'Description' },
+    },
+    repeatKey: ['name'],
+  }, {
+    run: `async run(inputs) { ${COUNT('graph create-concept')} return { outcome: 'created', inputs }; }`,
+  }),
+  'graph/create-set.js': declSource({
+    ...BASE,
+    group: 'graph',
+    name: 'create-set',
+    kind: 'write',
+    summary: 'Create a fixture set',
+    description: 'Fixture phase-1 write creating a set under a superset or set.',
+    inputs: {
+      parent: { schema: { type: 'string' }, required: true, description: 'Parent superset or set key' },
+      name: { schema: { type: 'string' }, required: true, description: 'Set name' },
+      description: { schema: { type: 'string' }, required: false, description: 'Description' },
+    },
+    repeatKey: ['parent', 'name'],
+  }, {
+    run: `async run(inputs) { ${COUNT('graph create-set')} return { outcome: 'created', inputs }; }`,
+  }),
   'graph/create-element.js': declSource({
     ...BASE,
     group: 'graph',
@@ -1631,12 +1663,14 @@ function realAllowedReads() {
 
 // ── W: Gated write phases (Story 2, ADR mcp-server/0002) ────────────────────────────────────────────────────────
 
-const PHASE_1_TOOLS = ['graph_add_relationship', 'graph_create_element'];
+const PHASE_1_TOOLS = ['graph_add_relationship', 'graph_create_concept', 'graph_create_element', 'graph_create_set'];
 const PHASE_2_TOOLS = [
   'graph_add_property',
   'graph_add_relationship',
   'graph_add_to_concept',
+  'graph_create_concept',
   'graph_create_element',
+  'graph_create_set',
   'graph_update_node',
   'graph_update_property',
 ];
@@ -1706,7 +1740,7 @@ test('W3: TAPESTRY_MCP_WRITES=phase-1 on the real catalog offers every allowed r
   }
 });
 
-test('W4: TAPESTRY_MCP_WRITES=phase-2 on the real catalog offers every allowed read plus all 6 phase-1 and phase-2 writes (Story 2 AC2; ADR 0002)', async () => {
+test('W4: TAPESTRY_MCP_WRITES=phase-2 on the real catalog offers every allowed read plus all 8 phase-1 and phase-2 writes (Story 2 AC2; ADR 0002)', async () => {
   const mcp = await connectMcp({
     TAPESTRY_INSTANCE: REAL.url,
     TAPESTRY_HOME: newHome(),
@@ -1722,7 +1756,7 @@ test('W4: TAPESTRY_MCP_WRITES=phase-2 on the real catalog offers every allowed r
       assert(tool, `phase-2 must offer ${w}`);
       assert(tool.annotations && tool.annotations.readOnlyHint === false, `${w} must have readOnlyHint: false`);
     }
-    for (const excludedWrite of ['graph_create_concept', 'graph_batch', 'graph_set_schema', 'export_nostr', 'import_nostr', 'rules_repair']) {
+    for (const excludedWrite of ['graph_batch', 'graph_set_schema', 'export_nostr', 'import_nostr', 'rules_repair']) {
       assert(!names.includes(excludedWrite), `phase-2 must NOT offer ${excludedWrite}`);
     }
   } finally {
@@ -1742,8 +1776,8 @@ test('W5: every operation named in clients/mcp/src/phases.js is a non-excluded w
   assert(same(Object.keys(mod.WRITE_PHASES).sort(), ['off', 'phase-1', 'phase-2']),
     `WRITE_PHASES keys must be off, phase-1, phase-2; got ${show(Object.keys(mod.WRITE_PHASES))}`);
   assert(mod.WRITE_PHASES.off.length === 0, 'off phase must be empty');
-  assert(mod.WRITE_PHASES['phase-1'].length === 2, `phase-1 must have 2 writes; got ${show(mod.WRITE_PHASES['phase-1'])}`);
-  assert(mod.WRITE_PHASES['phase-2'].length === 6, `phase-2 must have 6 writes; got ${show(mod.WRITE_PHASES['phase-2'])}`);
+  assert(mod.WRITE_PHASES['phase-1'].length === 4, `phase-1 must have 4 writes; got ${show(mod.WRITE_PHASES['phase-1'])}`);
+  assert(mod.WRITE_PHASES['phase-2'].length === 8, `phase-2 must have 8 writes; got ${show(mod.WRITE_PHASES['phase-2'])}`);
 
   for (const [phase, entries] of Object.entries(mod.WRITE_PHASES)) {
     for (const full of entries) {
@@ -1812,7 +1846,7 @@ test('W6: calling enabled phase-1 and phase-2 writes sends POST with typed JSON 
 });
 
 test('W7: a write named in a phase that the instance does not list is omitted and warned once on stderr (Story 2 AC5; ADR 0002)', async () => {
-  // INST does not declare graph create-element or graph add-relationship.
+  // INST does not declare any of the four phase-1 writes.
   const mcp = await connectMcp({
     TAPESTRY_INSTANCE: INST.url,
     TAPESTRY_HOME: newHome(),
@@ -1822,17 +1856,22 @@ test('W7: a write named in a phase that the instance does not list is omitted an
   try {
     const r1 = await mcp.client.listTools();
     const names = r1.tools.map((t) => t.name);
-    assert(!names.includes('graph_create_element') && !names.includes('graph_add_relationship'),
-      'missing phase writes must not appear in tools/list');
+    assert(
+      !names.includes('graph_create_element')
+      && !names.includes('graph_add_relationship')
+      && !names.includes('graph_create_concept')
+      && !names.includes('graph_create_set'),
+      'missing phase writes must not appear in tools/list',
+    );
     // Call tools/list a second time to verify warning is emitted only once per missing write.
     await mcp.client.listTools();
     // Give stderr pipe a brief tick to flush
     await new Promise((r) => setTimeout(r, 100));
     const err = mcp.stderr();
-    const ceMatches = (err.match(/graph create-element/g) || []).length;
-    const arMatches = (err.match(/graph add-relationship/g) || []).length;
-    assert(ceMatches === 1, `expected 'graph create-element' warned exactly once on stderr; got ${ceMatches} in ${show(err)}`);
-    assert(arMatches === 1, `expected 'graph add-relationship' warned exactly once on stderr; got ${arMatches} in ${show(err)}`);
+    for (const opName of ['graph create-element', 'graph add-relationship', 'graph create-concept', 'graph create-set']) {
+      const matches = (err.match(new RegExp(opName, 'g')) || []).length;
+      assert(matches === 1, `expected '${opName}' warned exactly once on stderr; got ${matches} in ${show(err)}`);
+    }
   } finally {
     await mcp.close();
   }
@@ -1920,8 +1959,9 @@ test('W10: instructions and README state which writes are on for each phase (Sto
   try {
     const ins1 = mcp1.client.getInstructions();
     assert(/phase-1/.test(ins1), `phase-1 instructions must name phase-1; got ${show(ins1.slice(0, 300))}`);
-    assert(ins1.includes('`graph_create_element`') && ins1.includes('`graph_add_relationship`'),
-      'phase-1 instructions must name phase-1 write tools');
+    for (const w of PHASE_1_TOOLS) {
+      assert(ins1.includes(`\`${w}\``), `phase-1 instructions must name ${w}`);
+    }
     assert(!ins1.includes('`graph_update_node`'), 'phase-1 instructions must NOT list phase-2-only writes');
   } finally {
     await mcp1.close();
@@ -1945,8 +1985,77 @@ test('W10: instructions and README state which writes are on for each phase (Sto
   }
 
   const readme = fs.readFileSync(README, 'utf8');
-  for (const re of [/TAPESTRY_MCP_WRITES/, /phase-1/, /phase-2/, /create-element/, /add-relationship/, /update-node/, /add-to-concept/, /add-property/, /update-property/]) {
+  for (const re of [/TAPESTRY_MCP_WRITES/, /phase-1/, /phase-2/, /create-element/, /add-relationship/, /create-concept/, /create-set/, /update-node/, /add-to-concept/, /add-property/, /update-property/]) {
     assert(re.test(readme), `clients/mcp/README.md must cover ${re}`);
+  }
+  const stdioP1Row = readme.split(NL).find((line) => line.startsWith('| `phase-1` (stdio) |')) || '';
+  for (const opName of ['graph create-element', 'graph add-relationship', 'graph create-concept', 'graph create-set']) {
+    assert(stdioP1Row.includes(`\`${opName}\``), `clients/mcp/README.md phase-1 (stdio) row must name ${opName}; got ${show(stdioP1Row)}`);
+  }
+});
+
+test('W11: graph_create_concept and graph_create_set stay refused when writes are off and send one POST each in phase-1 and phase-2 (ADR 0002 Amendment 2)', async () => {
+  const conceptArgs = { name: 'coffee house', plural: 'coffee houses', description: 'Places serving coffee' };
+  const setArgs = { parent: 'sup-1', name: 'roasters', description: 'Local roasters' };
+
+  const mcpOff = await connectMcp({
+    TAPESTRY_INSTANCE: WRITES_INST.url,
+    TAPESTRY_HOME: newHome(),
+    TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+    TAPESTRY_MCP_WRITES: 'off',
+  });
+  try {
+    const names = (await mcpOff.client.listTools()).tools.map((t) => t.name);
+    assert(!names.includes('graph_create_concept') && !names.includes('graph_create_set'),
+      `writes off must omit graph_create_concept and graph_create_set; got ${show(names)}`);
+    const mark = WRITES_INST.mark();
+    const ccBefore = await runsOf(WRITES_INST, 'graph create-concept');
+    const csBefore = await runsOf(WRITES_INST, 'graph create-set');
+    for (const [tool, args] of [['graph_create_concept', conceptArgs], ['graph_create_set', setArgs]]) {
+      const res = await mcpOff.client.callTool({ name: tool, arguments: args });
+      assert(res.isError === true, `writes off must refuse ${tool} as isError: true; got ${show(res)}`);
+      const body = json(textOf(res));
+      assert(body && body.code === 'tool-not-offered', `writes off must refuse ${tool} as tool-not-offered; got ${show(body)}`);
+    }
+    assert(WRITES_INST.since(mark).length === 0, 'writes off must send zero requests for refused create-concept/create-set calls');
+    assert((await runsOf(WRITES_INST, 'graph create-concept')) === ccBefore, 'create-concept must not run when writes are off');
+    assert((await runsOf(WRITES_INST, 'graph create-set')) === csBefore, 'create-set must not run when writes are off');
+  } finally {
+    await mcpOff.close();
+  }
+
+  for (const phase of ['phase-1', 'phase-2']) {
+    const mcp = await connectMcp({
+      TAPESTRY_INSTANCE: WRITES_INST.url,
+      TAPESTRY_HOME: newHome(),
+      TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+      TAPESTRY_MCP_WRITES: phase,
+    });
+    try {
+      const names = (await mcp.client.listTools()).tools.map((t) => t.name);
+      assert(names.includes('graph_create_concept') && names.includes('graph_create_set'),
+        `${phase} must offer graph_create_concept and graph_create_set; got ${show(names)}`);
+
+      const markConcept = WRITES_INST.mark();
+      const ccRes = await mcp.client.callTool({ name: 'graph_create_concept', arguments: conceptArgs });
+      assert(!ccRes.isError, `${phase} graph_create_concept must succeed; got ${show(ccRes)}`);
+      const ccBody = json(textOf(ccRes));
+      assert(ccBody && ccBody.success === true && ccBody.data.outcome === 'created', `${phase} expected created concept; got ${show(ccBody)}`);
+      assert(same(ccBody.data.inputs, conceptArgs), `${phase} create-concept inputs mismatch; got ${show(ccBody.data.inputs)}`);
+      const ccSent = WRITES_INST.since(markConcept).filter((r) => r.path === '/api/tapestry/graph/create-concept');
+      assert(ccSent.length === 1 && ccSent[0].method === 'POST', `${phase} expected one POST to create-concept; got ${show(ccSent)}`);
+
+      const markSet = WRITES_INST.mark();
+      const csRes = await mcp.client.callTool({ name: 'graph_create_set', arguments: setArgs });
+      assert(!csRes.isError, `${phase} graph_create_set must succeed; got ${show(csRes)}`);
+      const csBody = json(textOf(csRes));
+      assert(csBody && csBody.success === true && csBody.data.outcome === 'created', `${phase} expected created set; got ${show(csBody)}`);
+      assert(same(csBody.data.inputs, setArgs), `${phase} create-set inputs mismatch; got ${show(csBody.data.inputs)}`);
+      const csSent = WRITES_INST.since(markSet).filter((r) => r.path === '/api/tapestry/graph/create-set');
+      assert(csSent.length === 1 && csSent[0].method === 'POST', `${phase} expected one POST to create-set; got ${show(csSent)}`);
+    } finally {
+      await mcp.close();
+    }
   }
 });
 
