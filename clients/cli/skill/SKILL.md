@@ -135,7 +135,7 @@ When your person asks something the graph may hold:
 
 ## Answers, refusals and exit codes
 
-stdout carries the instance's JSON answer: `{ "success": true, "data": … }`, or a refusal, `{ "success": false, "error", "code", "input" }`, where `input` names the input at fault, if one is. When a write gets no clear answer after it was sent (a non-JSON page, an undeclared 502, 503 or 504, a time-out, or a lost connection), stdout carries the CLI's own `{ "success": false, "code": "outcome-unknown", "error": … }` JSON instead. Everything else goes to stderr.
+stdout holds the instance's JSON answer: `{ "success": true, "data": … }`, or a refusal, `{ "success": false, "error", "code", "input" }`, where `input` names the input at fault, if one is. When a write gets no clear answer after it was sent (a non-JSON page, an undeclared 502, 503 or 504, a time-out, or a lost connection), stdout prints the CLI's own `{ "success": false, "code": "outcome-unknown", "error": … }` JSON instead. Everything else goes to stderr.
 
 | Exit | Meaning | What to do |
 |---|---|---|
