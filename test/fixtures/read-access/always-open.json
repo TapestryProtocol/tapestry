@@ -32,12 +32,14 @@
     },
     {
       "method": "GET",
-      "pattern": "^\\/fonts\\/(?:figtree-latin|figtree-latin-ext|ibm-plex-mono-500-latin|ibm-plex-mono-600-latin)\\.woff2$",
+      "pattern": "^\\/fonts\\/(?:figtree-latin|figtree-latin-ext|ibm-plex-mono-500-latin|ibm-plex-mono-600-latin|instrument-sans-latin|red-hat-mono-500-latin)\\.woff2$",
       "samples": [
         "/fonts/figtree-latin.woff2",
         "/fonts/figtree-latin-ext.woff2",
         "/fonts/ibm-plex-mono-500-latin.woff2",
-        "/fonts/ibm-plex-mono-600-latin.woff2"
+        "/fonts/ibm-plex-mono-600-latin.woff2",
+        "/fonts/instrument-sans-latin.woff2",
+        "/fonts/red-hat-mono-500-latin.woff2"
       ],
       "doors": [
         "folder / (dist)"

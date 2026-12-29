@@ -405,7 +405,7 @@ function install(vals) {
 
 function fakeWindow(fetchFn, width = 1280) {
   const doc = {
-    documentElement: { clientWidth: width, clientHeight: 900, classList: { add() {}, remove() {}, contains: () => false }, style: {} },
+    documentElement: { clientWidth: width, clientHeight: 900, classList: { add() {}, remove() {}, contains: () => false }, style: {}, setAttribute() {}, removeAttribute() {} },
     body: { style: {}, classList: { add() {}, remove() {}, contains: () => false }, appendChild() {}, removeChild() {} },
     activeElement: null, addEventListener() {}, removeEventListener() {}, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null,
   };

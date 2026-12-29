@@ -164,7 +164,7 @@ test('a request that is refused says nothing of the brain', async () => {
 
 const OPEN = [
   ['GET', '/sign-in'], ['GET', '/assets/index-Ab_1.js'], ['GET', '/assets/index-Ab_1.css'], ['GET', '/brainstorm.svg'],
-  ...['figtree-latin', 'figtree-latin-ext', 'ibm-plex-mono-500-latin', 'ibm-plex-mono-600-latin'].map((f) => ['GET', `/fonts/${f}.woff2`]),
+  ...['figtree-latin', 'figtree-latin-ext', 'ibm-plex-mono-500-latin', 'ibm-plex-mono-600-latin', 'instrument-sans-latin', 'red-hat-mono-500-latin'].map((f) => ['GET', `/fonts/${f}.woff2`]),
   ['GET', '/api/auth/status'], ['POST', '/api/auth/verify'], ['POST', '/api/auth/verify-user'], ['POST', '/api/auth/login'], ['POST', '/api/auth/login-user'],
   ['POST', '/api/auth/logout'], ['GET', '/api/ready'], ['GET', '/robots.txt'],
 ];

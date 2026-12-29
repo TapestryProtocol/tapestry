@@ -35,7 +35,7 @@ const STRANGER = 'b'.repeat(64);
 /** The page at /sign-in<search>, for as long as `fn` runs. `signer`: whose key signs. `session`: who is signed in already.
  * `refuses`: a request the server answers 400, with this body. */
 async function page({ search = '', signer = OWNER, session = null, check = null, refuses = {} }, fn) {
-  const saved = { fetch: globalThis.fetch, window: globalThis.window, error: console.error };
+  const saved = { fetch: globalThis.fetch, window: globalThis.window, document: globalThis.document, error: console.error };
   const state = { signer, session, requests: [], went: [], logged: [] };
   const answer = (status, body) => ({ status, ok: status < 400, json: async () => { if (body === undefined) throw new SyntaxError('no body'); return body; } });
   const closed = () => answer(401, { success: false, code: 'sign-in-required', error: 'Sign in as the owner or an admin to open this.' });
@@ -59,6 +59,8 @@ async function page({ search = '', signer = OWNER, session = null, check = null,
     location: { origin: ORIGIN, pathname: '/sign-in', search, replace: (to) => state.went.push(to) },
     nostr: { getPublicKey: async () => state.signer, signEvent: async (event) => ({ ...event, id: 'i', sig: 's' }) },
   };
+  // The page wears a skin on <html> (ADR tapestry-explorer-finish/0004; test/tapestry-explorer-linen.test.js).
+  globalThis.document = { documentElement: { setAttribute() {}, removeAttribute() {} } };
   console.error = (...a) => state.logged.push(a.join(' '));
   try {
     const env = jsxEnv();
@@ -84,6 +86,8 @@ async function page({ search = '', signer = OWNER, session = null, check = null,
   } finally {
     Object.assign(globalThis, { fetch: saved.fetch, window: saved.window });
     if (saved.window === undefined) delete globalThis.window;
+    if (saved.document === undefined) delete globalThis.document;
+    else globalThis.document = saved.document;
     console.error = saved.error;
   }
 }
