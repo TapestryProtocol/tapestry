@@ -1337,23 +1337,18 @@ test('DN11: the other refusals stand in the card\'s place under CH50\'s title: C
       if (reloads !== 1 || deletes(p).length !== 1) wrong.push(`${what}: Reload calls reload once with no second delete; reloads=${reloads} deletes=${deletes(p).length}`);
     });
   }
-  // A 500 on the press's dry run: Reload instead of Try again.
+  // A 500 on the press's dry run: CH509 under CH50 with Try again, which sends the dry run again.
   await withPage({ answers: { dry: [null, R500, null] } }, async (p) => {
     await openCard(p, 'Rover', 'DN11');
-    const f = failure(p.env.tree, W().CH52);
+    const f = failure(p.env.tree, words('CH509')[0]);
     const panel = panelOf(p.env.tree);
-    if (!f.alert || !panel || panel.title !== words('CH506')[0] || f.retry) { wrong.push('a dry run\'s 500: CH506 + CH52 with no "Try again"'); return; }
-    const reloadBtn = buttonNamed(panel.alert, words('CH507')[0]);
-    if (!reloadBtn) { wrong.push('a dry run\'s 500: "Reload"'); return; }
-    let reloads = 0;
-    const prevReload = global.window.location.reload;
-    global.window.location.reload = () => { reloads += 1; };
-    try {
-      await press(p, reloadBtn, `"${words('CH507')[0]}"`);
-    } finally {
-      global.window.location.reload = prevReload;
-    }
-    if (reloads !== 1 || dries(p).length !== 2) wrong.push(`a dry run's 500: Reload calls reload once with no extra dry run; reloads=${reloads} dries=${dries(p).length}`);
+    if (!f.alert || !panel || panel.title !== title) { wrong.push(`a dry run's 500: CH509 under "${title}"; got ${show(panel && panel.words)}`); return; }
+    if (buttonNamed(panel.alert, words('CH507')[0])) { wrong.push('a dry run\'s 500: no "Reload"'); return; }
+    if (!f.retry) { wrong.push('a dry run\'s 500: CH509 with "Try again"'); return; }
+    await press(p, f.retry, '"Try again"');
+    if (dries(p).length !== 3) wrong.push(`a dry run's 500: Try again sends the dry run again; got ${dries(p).length} dry runs`);
+    const card = confirmCard(p.env.tree);
+    if (!card || rowsOf(card).length !== 4) wrong.push('a dry run\'s 500: then the card lists');
   });
   // Any other: CH54, and CH53 opening its code alone.
   for (const [what, answers, code] of [['holds-elements on the delete', { delete: refused(409, 'holds-elements', { input: 'node' }) }, 'holds-elements'], ['too-many-relationships on the press\'s dry run', { dry: [null, refused(409, 'too-many-relationships', { input: 'node' })] }, 'too-many-relationships']]) {
@@ -1783,7 +1778,7 @@ test('DS8: Fido\'s card, showing the 500 its dry run met, closes when safety com
       await openCard(p, name, 'DS8');
       await until(p, () => !!panelOf(p.env.tree), 4);
       const panel = panelOf(p.env.tree);
-      assert(panel && panel.title === words('CH506')[0] && panel.words.includes(W().CH52) && buttonNamed(panel.alert, words('CH507')[0]) && !buttonNamed(panel.alert, W().X33[0]) && !!controlOf(p.env.tree, name), `DS8: guard: the card's dry run meets a 500, so the card shows CH506 + CH52 with "${words('CH507')[0]}", the control drawn; got ${show(panel && panel.words)}`);
+      assert(panel && panel.title === fill(W().CH50[0], { name }) && panel.words.includes(words('CH509')[0]) && buttonNamed(panel.alert, W().X33[0]) && !buttonNamed(panel.alert, words('CH507')[0]) && !!controlOf(p.env.tree, name), `DS8: guard: the card's dry run meets a 500, so the card shows CH50 + CH509 with "${W().X33[0]}", the control drawn; got ${show(panel && panel.words)}`);
       const before = p.focused.length;
       state.on = true;
       await resafe(p, { role: 'owner', locked: true, on: true, version: 2, recheck });

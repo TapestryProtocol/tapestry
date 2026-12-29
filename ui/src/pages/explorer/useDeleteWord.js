@@ -117,6 +117,7 @@ export default function useDeleteWord({ nodeKey, data, role, name, onReadStatus 
     keep: card.keep,
     phase: card.phase,
     outcome,
+    dryRun: card.dryRun,
     retry: card.retry,
     confirm: card.confirm,
     titleRef: card.titleRef,

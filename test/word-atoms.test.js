@@ -663,38 +663,44 @@ test('WA-U30 (#5 AC4): a word that can\'t be reduced any more says so with the l
 
 test('WA-U31 (#5 AC4): no answer shows the same title with "Try again", which sends that call again; a refused sign-in goes to the gate', async () => {
   const lost = { status: 500, body: { success: false, error: SECRET } };
-  for (const [when, create, sent] of [['the dry run', [lost, null], [DRY]], ['the change', [null, lost, null], [DRY, GO]]]) {
-    await onCard({ create }, async (p) => {
-      if (when === 'the change') await pressOn(p, makeButton(p), WORDS.CH364);
-      const words = alertsIn(p).map((n) => flat(text(n)));
-      assert(words.length === 1 && words[0].includes(WORDS.CH506) && words[0].includes(WORDS.CH52[0]), `${when}: "${WORDS.CH506}" with "${WORDS.CH52[0]}"; got ${show(words)}`);
-      assert(!buttonOf(p, WORDS.X33), `${when}: no "${WORDS.X33}"`);
-      const reloadBtn = buttonOf(p, WORDS.CH507);
-      assert(reloadBtn, `${when}: "${WORDS.CH507}"`);
-      let reloads = 0;
-      const hadWindow = 'window' in globalThis;
-      const prevWindow = globalThis.window;
-      if (!globalThis.window) globalThis.window = { location: { reload: () => { reloads += 1; } } };
+  await onCard({ create: [lost, null] }, async (p) => {
+    const words = alertsIn(p).map((n) => flat(text(n)));
+    assert(words.length === 1 && words[0].includes(NOT_CREATED) && words[0].includes(WORDS.CH509), `the dry run: "${NOT_CREATED}" with "${WORDS.CH509}"; got ${show(words)}`);
+    assert(!buttonOf(p, WORDS.CH507), `the dry run: no "${WORDS.CH507}"`);
+    await pressOn(p, buttonOf(p, WORDS.X33), WORDS.X33);
+    assert(show(p.posts) === show([DRY, DRY]) && alertsIn(p).length === 0, `the dry run: that call again, ${show([DRY, DRY])}; sent ${show(p.posts)}`);
+    assert(said(p).includes(TITLE) && dashed(p) === 6, 'the dry run: and it goes on from there');
+  });
+  await onCard({ create: [null, lost, null] }, async (p) => {
+    await pressOn(p, makeButton(p), WORDS.CH364);
+    const words = alertsIn(p).map((n) => flat(text(n)));
+    assert(words.length === 1 && words[0].includes(WORDS.CH506) && words[0].includes(WORDS.CH52[0]), `the change: "${WORDS.CH506}" with "${WORDS.CH52[0]}"; got ${show(words)}`);
+    assert(!buttonOf(p, WORDS.X33), `the change: no "${WORDS.X33}"`);
+    const reloadBtn = buttonOf(p, WORDS.CH507);
+    assert(reloadBtn, `the change: "${WORDS.CH507}"`);
+    let reloads = 0;
+    const hadWindow = 'window' in globalThis;
+    const prevWindow = globalThis.window;
+    if (!globalThis.window) globalThis.window = { location: { reload: () => { reloads += 1; } } };
+    else {
+      const prevLoc = globalThis.window.location;
+      if (!prevLoc) globalThis.window.location = { reload: () => { reloads += 1; } };
       else {
-        const prevLoc = globalThis.window.location;
-        if (!prevLoc) globalThis.window.location = { reload: () => { reloads += 1; } };
-        else {
-          const prevReload = prevLoc.reload;
-          prevLoc.reload = () => { reloads += 1; };
-          try { await pressOn(p, reloadBtn, WORDS.CH507); } finally { prevLoc.reload = prevReload; }
-          assert(reloads === 1 && show(p.posts) === show(sent), `${when}: Reload reloads with no extra POST; reloads=${reloads} sent=${show(p.posts)}`);
-          return;
-        }
+        const prevReload = prevLoc.reload;
+        prevLoc.reload = () => { reloads += 1; };
+        try { await pressOn(p, reloadBtn, WORDS.CH507); } finally { prevLoc.reload = prevReload; }
+        assert(reloads === 1 && show(p.posts) === show([DRY, GO]), `the change: Reload reloads with no extra POST; reloads=${reloads} sent=${show(p.posts)}`);
+        return;
       }
-      try {
-        await pressOn(p, reloadBtn, WORDS.CH507);
-      } finally {
-        if (!hadWindow) delete globalThis.window;
-        else globalThis.window = prevWindow;
-      }
-      assert(reloads === 1 && show(p.posts) === show(sent), `${when}: Reload reloads with no extra POST; reloads=${reloads} sent=${show(p.posts)}`);
-    });
-  }
+    }
+    try {
+      await pressOn(p, reloadBtn, WORDS.CH507);
+    } finally {
+      if (!hadWindow) delete globalThis.window;
+      else globalThis.window = prevWindow;
+    }
+    assert(reloads === 1 && show(p.posts) === show([DRY, GO]), `the change: Reload reloads with no extra POST; reloads=${reloads} sent=${show(p.posts)}`);
+  });
   await onCard({ create: [no(401, 'sign-in-required')] }, async (p) => assert(p.statusSeen.includes(401), `a 401 goes to the gate; got ${show(p.statusSeen)}`));
 });
 

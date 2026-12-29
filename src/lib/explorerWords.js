@@ -1056,6 +1056,7 @@ const WORDS = {
   CH506: "Not known if saved",
   CH507: "Reload",
   CH508: "Not known if firmware safety changed",
+  CH509: "The Explorer got no clear answer when it checked this change. Nothing was changed.",
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.

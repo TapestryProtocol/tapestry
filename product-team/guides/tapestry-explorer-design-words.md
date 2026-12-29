@@ -643,6 +643,7 @@ Every rule of section 2 holds. Three more hold here:
 | CH506 | title of a failure panel when no clear answer came (CH52), replacing CH43 and every caller title | "Not known if saved" | none |
 | CH507 | control on a failure panel when no clear answer came (CH52, CH328), reloading the page without sending a write | "Reload" | none |
 | CH508 | title of the firmware safety failure panel when no clear answer came (CH328) | "Not known if firmware safety changed" | none |
+| CH509 | sentence on a failure panel when a dry run got no clear answer (no status, 408, 5xx other than `outcome-unknown`, network error, or 2xx with a body that is not a JSON object), under the caller's title with "Try again" (X33) | "The Explorer got no clear answer when it checked this change. Nothing was changed." | none |
 
 **Saving and saved**
 

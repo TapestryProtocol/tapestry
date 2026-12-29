@@ -127,6 +127,7 @@ export default function SetsTable() {
   const del = useChange(DELETE);
   const [phase, setPhase] = useState('reading');
   const [outcome, setOutcomeState] = useState(null);
+  const [failedDry, setFailedDry] = useState(false);
   const [held, setHeld] = useState(null);
   const run = useRef(0);
   const last = useRef(null);
@@ -141,7 +142,7 @@ export default function SetsTable() {
     return () => { mounted.current = false; };
   }, []);
   const known = useMemo(() => [{ tapestryKey: concept.key, name }], [concept.key, name]);
-  const closeCard = () => { run.current += 1; setOpen(CLOSED); setOutcomeState(null); setPhase('reading'); };
+  const closeCard = () => { run.current += 1; setOpen(CLOSED); setOutcomeState(null); setFailedDry(false); setPhase('reading'); };
   const deleted = (row, o) => {
     closeCard();
     setStrays((s) => s.filter((x) => x.row.tapestryKey !== row.tapestryKey));
@@ -151,20 +152,22 @@ export default function SetsTable() {
     refresh();
     setFocus('head');
   };
-  const settle = async (row, a, mine) => {
+  const settle = async (row, a, mine, wasDry = false) => {
     if (a === null || mine !== run.current) return;
     const o = setOutcome(a);
     if (o.kind === 'gate') { onReadStatus(o.status); return; }
     if (o.kind === 'deleted' || o.kind === 'gone') { deleted(row, o); return; }
     if (o.kind === 'confirm') {
       breaking.current = !!o.data && loadBearingBlock(o.data.loadBearing, {}, WORDS) !== null;
+      setFailedDry(false);
       setOutcomeState(o);
       setPhase('confirm');
       return;
     }
-    if (o.kind === 'blocked') { setOutcomeState(o); setPhase('failed'); setFocus('place'); return; }
+    if (o.kind === 'blocked') { setFailedDry(false); setOutcomeState(o); setPhase('failed'); setFocus('place'); return; }
     const shown = await failureOf(o, known);
     if (mine !== run.current) return;
+    setFailedDry(!!wasDry);
     setOutcomeState(shown.answer);
     setHeld(shown.concept);
     setPhase('failed');
@@ -201,13 +204,14 @@ export default function SetsTable() {
     breaking.current = false;
     toast.clear();
     setPhase('reading');
+    setFailedDry(false);
     setOutcomeState(null);
     while (dryOut.current) await dryOut.current; // eslint-disable-line no-await-in-loop
     if (mine !== run.current || !mounted.current) return;
     const out = dry.send({ set: row.tapestryKey, dryRun: true, acceptBreaking: true });
     dryOut.current = out;
     out.then(() => { if (dryOut.current === out) dryOut.current = null; });
-    settle(row, await out, mine);
+    settle(row, await out, mine, true);
   };
   const confirmDelete = async (row) => {
     if (del.sending) return;
@@ -215,8 +219,9 @@ export default function SetsTable() {
     const mine = run.current;
     sendFor(row);
     last.current = 'delete';
+    setFailedDry(false);
     setPhase('sending');
-    settle(row, await del.send(breaking.current ? { set: row.tapestryKey, acceptBreaking: true } : { set: row.tapestryKey }), mine);
+    settle(row, await del.send(breaking.current ? { set: row.tapestryKey, acceptBreaking: true } : { set: row.tapestryKey }), mine, false);
   };
   const keep = (row) => {
     if (phase === 'sending') return;
@@ -387,6 +392,7 @@ export default function SetsTable() {
               name={shown}
               phase={phase}
               outcome={outcome}
+              dryRun={failedDry}
               heldConcept={held || name}
               titleRef={titleRef}
               placeRef={placeRef}

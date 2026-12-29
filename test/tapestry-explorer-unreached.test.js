@@ -34,6 +34,7 @@ const FIRMWARE_SAFETY_GROUP = path.join(ROOT, 'ui/src/pages/explorer/FirmwareSaf
 
 const WANT_TITLE = 'Not known if saved';
 const WANT_SENTENCE = 'The Explorer got no clear answer, so this change may or may not be saved. Reload and look before you try again.';
+const WANT_DRY_SENTENCE = 'The Explorer got no clear answer when it checked this change. Nothing was changed.';
 const WANT_SAFETY_TITLE = 'Not known if firmware safety changed';
 const WANT_SAFETY_SENTENCE = 'The Explorer got no clear answer, so firmware safety may or may not have changed. Reload to see.';
 const FORBIDDEN = ['Nothing changed', 'Not saved', 'is not deleted', 'did not change'];
@@ -93,6 +94,73 @@ function checkUnreachedSurface(label, tree, { title = WANT_TITLE, sentence = WAN
   if (!reloadBtn) wrong.push('missing "Reload" button');
   if (wrong.length) throw new Error(`${label}: ${wrong.join('; ')}; got text ${show(out)}`);
   return reloadBtn;
+}
+
+function checkDryUnreached(label, tree, wantTitle) {
+  const out = flat(text(tree));
+  const wrong = [];
+  if (!out.includes(wantTitle)) wrong.push(`missing title ${show(wantTitle)}`);
+  if (!out.includes(WANT_DRY_SENTENCE)) wrong.push(`missing dry-run sentence ${show(WANT_DRY_SENTENCE)}`);
+  for (const bad of ['may or may not be saved', 'Not known if saved', 'Reload']) {
+    if (out.includes(bad)) wrong.push(`must not hold ${show(bad)}`);
+  }
+  if (buttonNamed(tree, 'Reload')) wrong.push('must not show "Reload"');
+  const retryBtn = buttonNamed(tree, 'Try again');
+  if (!retryBtn) wrong.push('missing "Try again" button');
+  if (wrong.length) throw new Error(`${label}: ${wrong.join('; ')}; got text ${show(out)}`);
+  return retryBtn;
+}
+
+function makeChangeStub(routeHandler) {
+  const calls = [];
+  const sends = new Map();
+  const stub = (p) => {
+    if (!sends.has(p)) {
+      sends.set(p, async (body) => {
+        calls.push({ path: p, body });
+        return routeHandler(p, body, calls.length);
+      });
+    }
+    return { state: 'idle', sending: false, send: sends.get(p) };
+  };
+  return { calls, stub };
+}
+
+function makeDryEnv(hReload, extraStubs = () => ({}), contextOverrides = {}) {
+  return makeEnv((h) => ({
+    'pages/explorer/ToastContext': {
+      useToast: () => ({ show: () => {}, clear: () => {} }),
+    },
+    'pages/explorer/FirmwareSafetyContext': {
+      useFirmwareSafety: () => ({ locked: false, on: false, status: 'in', role: 'owner', version: 1, recheck: () => {} }),
+      useSafetyFollow: () => {},
+    },
+    'pages/explorer/GraphContext': {
+      useGraph: () => ({ graphKey: null }),
+    },
+    'pages/explorer/Reading': {
+      Bars: () => h('div', { 'data-bars': true }),
+    },
+    'pages/explorer/Skeleton': {
+      __esModule: true,
+      default: () => h('div', { 'data-skeleton': true }),
+    },
+    'pages/explorer/relationshipFailure': {
+      __esModule: true,
+      default: async (outcome) => ({ answer: outcome, concept: null }),
+    },
+    'react-router-dom': {
+      Link: ({ children, to, ...rest }) => h('a', { href: typeof to === 'string' ? to : '#', ...rest }, children),
+      useLocation: () => ({ pathname: '/explorer/node/tk-rover', search: '' }),
+      useNavigate: () => () => {},
+      useOutletContext: () => contextOverrides.outlet || {},
+    },
+    ...extraStubs(h),
+  }));
+}
+
+function withReload(env, ReloadContext, reloadsRef, el) {
+  return env.h(ReloadContext.Provider, { value: () => { reloadsRef.count += 1; } }, el);
 }
 
 function listFiles(dir) {
@@ -534,12 +602,387 @@ test('J2-f: PLACE_WORDS copies in explorerChange.js equal WORDS, and explorerSet
   assert(placeWords.CH52 === WORDS.CH52[0], `PLACE_WORDS.CH52 ${show(placeWords.CH52)} !== WORDS.CH52[0] ${show(WORDS.CH52[0])}`);
   assert(placeWords.CH54 === WORDS.CH54, `PLACE_WORDS.CH54 ${show(placeWords.CH54)} !== WORDS.CH54 ${show(WORDS.CH54)}`);
   assert(placeWords.CH506 === WORDS.CH506, `PLACE_WORDS.CH506 ${show(placeWords.CH506)} !== WORDS.CH506 ${show(WORDS.CH506)}`);
+  assert(WORDS.CH509 === WANT_DRY_SENTENCE, `WORDS.CH509 ${show(WORDS.CH509)} !== ${show(WANT_DRY_SENTENCE)}`);
+  assert(placeWords.CH509 === WORDS.CH509, `PLACE_WORDS.CH509 ${show(placeWords.CH509)} !== WORDS.CH509 ${show(WORDS.CH509)}`);
 
   const setsSrc = fs.readFileSync(SETS_JS, 'utf8');
   assert(/require\(['"]\.\/explorerWords['"]\)/.test(setsSrc), 'explorerSetsWorkspace.js must read WORDS from explorerWords.js');
   assert(!setsSrc.includes(WANT_TITLE), 'explorerSetsWorkspace.js must not copy CH506 literal');
   assert(!setsSrc.includes(WANT_SENTENCE), 'explorerSetsWorkspace.js must not copy CH52 literal');
+  assert(!setsSrc.includes(WANT_DRY_SENTENCE), 'explorerSetsWorkspace.js must not copy CH509 literal');
   assert(!setsSrc.includes('The graph refused this change'), 'explorerSetsWorkspace.js must not copy CH54 literal');
+});
+
+test('J2-g: all six dry-run files show caller title, CH509 and Try again on dry-run unreached, and J2 with Reload on real-change unreached', async () => {
+  const { WORDS } = fresh(WORDS_JS);
+  const CREATE_ATOMS = path.join(ROOT, 'ui/src/pages/explorer/CreateAtoms.jsx');
+  const CONFIRM_PROP_DELETE = path.join(ROOT, 'ui/src/pages/explorer/ConfirmPropertyDelete.jsx');
+  const SETS_TABLE = path.join(ROOT, 'ui/src/pages/explorer/SetsTable.jsx');
+  const CONCEPT_HEAD = path.join(ROOT, 'ui/src/pages/explorer/ConceptHead.jsx');
+  const USE_DELETE_WORD = path.join(ROOT, 'ui/src/pages/explorer/useDeleteWord.js');
+  const USE_WORKSPACE_CHANGE = path.join(ROOT, 'ui/src/pages/explorer/useWorkspaceChange.js');
+  const WORD_PAGE = path.join(ROOT, 'ui/src/pages/explorer/WordPage.jsx');
+  const failures = [];
+  const check = async (name, fn) => {
+    try { await fn(); } catch (err) { failures.push(`[${name}] ${err.message}`); }
+  };
+
+  // (1) CreateAtoms.jsx
+  await check('CreateAtoms', async () => {
+    const queue = [
+      { kind: 'unreached' },
+      { kind: 'done', data: { outcome: 'would-create', atoms: 3, values: { made: 2, shared: 1 } } },
+      { kind: 'unreached' },
+    ];
+    const ch = makeChangeStub(() => queue.shift());
+    const reloads = { count: 0 };
+    const env = makeDryEnv(null, () => ({
+      'pages/explorer/useChange': { __esModule: true, default: ch.stub },
+    }));
+    const { ReloadContext } = env.load(CHANGE_FAILURE);
+    const { useCreateAtoms, CreateAtoms } = env.load(CREATE_ATOMS);
+    function Harness() {
+      const making = useCreateAtoms({
+        nodeKey: 'tk-rover',
+        name: 'Rover',
+        known: [{ tapestryKey: 'tk-dog', name: 'dog' }],
+        onReadStatus: () => {},
+        again: () => {},
+        answer: null,
+      });
+      return env.h(CreateAtoms, { making, name: 'Rover', offered: true });
+    }
+    await env.mount(withReload(env, ReloadContext, reloads, env.h(Harness, {})));
+    await press(env, buttonNamed(env.tree, WORDS.CH360));
+    const retryBtn = checkDryUnreached('CreateAtoms dry run', env.tree, 'The Atoms of Rover are not created');
+    assert(ch.calls.length === 1 && ch.calls[0].body.dryRun === true, `expected 1 dry run; got ${show(ch.calls)}`);
+    await press(env, retryBtn);
+    assert(ch.calls.length === 2 && ch.calls.every((c) => c.body.dryRun === true), `Try again must send one more dry run and no change; got ${show(ch.calls)}`);
+    const makeBtn = buttonNamed(env.tree, WORDS.CH364);
+    assert(makeBtn, `expected confirm card with "${WORDS.CH364}"; got ${show(flat(text(env.tree)))}`);
+    await press(env, makeBtn);
+    assert(ch.calls.length === 3 && !ch.calls[2].body.dryRun, `expected real change without dryRun; got ${show(ch.calls)}`);
+    const reloadBtn = checkUnreachedSurface('CreateAtoms real change', env.tree);
+    await press(env, reloadBtn);
+    assert(reloads.count === 1 && ch.calls.length === 3, `Reload must call reload once with zero extra requests; reloads=${reloads.count} calls=${ch.calls.length}`);
+  });
+
+  // (2) ConfirmPropertyDelete.jsx
+  await check('ConfirmPropertyDelete', async () => {
+    const queue = [
+      { kind: 'unreached' },
+      { kind: 'done', data: { outcome: 'would-remove', removed: [{ property: 'tk-breed', field: 'breed', path: ['breed'], parent: null, type: 'string' }], elements: { stillHold: { count: 0, elements: [] } } } },
+      { kind: 'unreached' },
+    ];
+    const ch = makeChangeStub(() => queue.shift());
+    const reloads = { count: 0 };
+    const env = makeDryEnv(null, () => ({
+      'pages/explorer/useChange': { __esModule: true, default: ch.stub },
+    }));
+    const { ReloadContext } = env.load(CHANGE_FAILURE);
+    const ConfirmPropertyDelete = env.load(CONFIRM_PROP_DELETE).default;
+    await env.mount(withReload(env, ReloadContext, reloads, env.h(ConfirmPropertyDelete, {
+      property: 'breed',
+      propertyKey: 'tk-breed',
+      concept: { tapestryKey: 'tk-dog', name: 'dog' },
+      onDone: () => {},
+      onKeep: () => {},
+      onReadStatus: () => {},
+      onReread: () => {},
+      onPhase: () => {},
+    })));
+    const retryBtn = checkDryUnreached('ConfirmPropertyDelete dry run', env.tree, 'breed is not deleted');
+    assert(ch.calls.length === 1 && ch.calls[0].body.dryRun === true, `expected 1 dry run; got ${show(ch.calls)}`);
+    await press(env, retryBtn);
+    assert(ch.calls.length === 2 && ch.calls.every((c) => c.body.dryRun === true), `Try again must send one more dry run and no change; got ${show(ch.calls)}`);
+    const delBtn = buttonNamed(env.tree, 'Delete breed');
+    assert(delBtn, `expected confirm card with "Delete breed"; got ${show(flat(text(env.tree)))}`);
+    await press(env, delBtn);
+    assert(ch.calls.length === 3 && !ch.calls[2].body.dryRun, `expected real delete without dryRun; got ${show(ch.calls)}`);
+    const reloadBtn = checkUnreachedSurface('ConfirmPropertyDelete real change', env.tree);
+    await press(env, reloadBtn);
+    assert(reloads.count === 1 && ch.calls.length === 3, `Reload must call reload once with zero extra requests; reloads=${reloads.count} calls=${ch.calls.length}`);
+  });
+
+  // (3) SetsTable.jsx
+  await check('SetsTable', async () => {
+    const queue = [
+      { kind: 'unreached' },
+      { kind: 'done', data: { outcome: 'would-delete', relationships: [], counts: { tags: 0 } } },
+      { kind: 'unreached' },
+    ];
+    const ch = makeChangeStub(() => queue.shift());
+    const reloads = { count: 0 };
+    const setRows = [
+      { tapestryKey: 'tk-dogs', name: 'dogs', superset: true, inside: [], elements: 2 },
+      { tapestryKey: 'tk-herding', name: 'herding dogs', superset: false, inside: [{ tapestryKey: 'tk-dogs', name: 'dogs' }], elements: 1 },
+    ];
+    const linkRows = [
+      { tapestryKey: 'tk-dogs', kind: 'superset', core: false, deleteRefused: 'superset', links: [] },
+      { tapestryKey: 'tk-herding', kind: 'set', core: false, deleteRefused: null, links: [{ parent: 'tk-dogs', firmware: false, peer: false, parentRefused: null }] },
+    ];
+    const env = makeDryEnv(null, (h) => ({
+      'pages/explorer/useChange': { __esModule: true, default: ch.stub },
+      'pages/explorer/readAll': {
+        IN: 'in',
+        FAILED: 'failed',
+        useReadAll: () => ({ state: 'in', rows: setRows, retry: () => {}, refresh: () => {} }),
+      },
+      'pages/explorer/useSetLinks': {
+        __esModule: true,
+        default: () => ({ state: 'in', links: linkRows, refresh: () => {} }),
+      },
+      'pages/explorer/PanelsContext': {
+        buildTableListSnapshot: (x) => x,
+        usePanels: () => ({ openListFromTable: () => {}, openPreview: () => {}, selectedPreviewKey: null }),
+      },
+      'pages/explorer/useTableView': {
+        __esModule: true,
+        default: () => ({ view: { choice: 'all', sort: 'name', dir: 'asc', filter: '' }, onView: () => {}, address: () => '#' }),
+      },
+      'pages/explorer/ExplorerTable': {
+        __esModule: true,
+        default: ({ rows, rowEnd, rowAfter }) => h('div', {}, rows.map((r) => h('div', { key: r.tapestryKey },
+          h('span', {}, r.name),
+          rowEnd ? rowEnd.cell(r) : null,
+          rowAfter ? rowAfter(r, 4) : null,
+        ))),
+      },
+    }), { outlet: { concept: { key: 'tk-dog', name: 'dog' }, onReadStatus: () => {}, role: 'owner' } });
+    const { ReloadContext } = env.load(CHANGE_FAILURE);
+    const SetsTable = env.load(SETS_TABLE).default;
+    await env.mount(withReload(env, ReloadContext, reloads, env.h(SetsTable, {})));
+    const openBtn = buttonNamed(env.tree, 'Delete herding dogs…');
+    assert(openBtn, `expected "Delete herding dogs…" control; got ${show(flat(text(env.tree)))}`);
+    await press(env, openBtn);
+    const retryBtn = checkDryUnreached('SetsTable dry run', env.tree, 'herding dogs is not deleted');
+    assert(ch.calls.length === 1 && ch.calls[0].body.dryRun === true, `expected 1 dry run; got ${show(ch.calls)}`);
+    await press(env, retryBtn);
+    assert(ch.calls.length === 2 && ch.calls.every((c) => c.body.dryRun === true), `Try again must send one more dry run and no change; got ${show(ch.calls)}`);
+    const delBtn = buttonNamed(env.tree, 'Delete herding dogs');
+    assert(delBtn, `expected confirm card with "Delete herding dogs"; got ${show(flat(text(env.tree)))}`);
+    await press(env, delBtn);
+    assert(ch.calls.length === 3 && !ch.calls[2].body.dryRun, `expected real delete without dryRun; got ${show(ch.calls)}`);
+    const reloadBtn = checkUnreachedSurface('SetsTable real change', env.tree);
+    await press(env, reloadBtn);
+    assert(reloads.count === 1 && ch.calls.length === 3, `Reload must call reload once with zero extra requests; reloads=${reloads.count} calls=${ch.calls.length}`);
+  });
+
+  // (4) useConfirmDelete.js (via real ConceptHead + useDeleteConcept + ConfirmDelete)
+  await check('useConfirmDelete (ConceptHead)', async () => {
+    const queue = [
+      { kind: 'unreached' },
+      { kind: 'done', data: { outcome: 'would-delete', nodes: [], relationships: [], tags: 0 } },
+      { kind: 'unreached' },
+    ];
+    const ch = makeChangeStub(() => queue.shift());
+    const reloads = { count: 0 };
+    const env = makeDryEnv(null, () => ({
+      'pages/explorer/useChange': { __esModule: true, default: ch.stub },
+    }));
+    const { ReloadContext } = env.load(CHANGE_FAILURE);
+    const ConceptHead = env.load(CONCEPT_HEAD).default;
+    await env.mount(withReload(env, ReloadContext, reloads, env.h(ConceptHead, {
+      row: { tapestryKey: 'tk-cat', name: 'cat', authorAs: 'assistant', firmware: false, nameKeyed: false, names: { singular: 'cat', plural: 'cats' } },
+      conceptKey: 'tk-cat',
+      role: 'owner',
+      onReadStatus: () => {},
+      onRenamed: () => {},
+    })));
+    const openBtn = buttonNamed(env.tree, 'Delete cat…');
+    assert(openBtn, `expected "Delete cat…" control; got ${show(flat(text(env.tree)))}`);
+    await press(env, openBtn);
+    const retryBtn = checkDryUnreached('useConfirmDelete dry run', env.tree, 'cat is not deleted');
+    assert(ch.calls.length === 1 && ch.calls[0].body.dryRun === true, `expected 1 dry run; got ${show(ch.calls)}`);
+    await press(env, retryBtn);
+    assert(ch.calls.length === 2 && ch.calls.every((c) => c.body.dryRun === true), `Try again must send one more dry run and no change; got ${show(ch.calls)}`);
+    const delBtn = buttonNamed(env.tree, 'Delete cat');
+    assert(delBtn, `expected confirm card with "Delete cat"; got ${show(flat(text(env.tree)))}`);
+    await press(env, delBtn);
+    assert(ch.calls.length === 3 && !ch.calls[2].body.dryRun, `expected real delete without dryRun; got ${show(ch.calls)}`);
+    const reloadBtn = checkUnreachedSurface('useConfirmDelete real change', env.tree);
+    await press(env, reloadBtn);
+    assert(reloads.count === 1 && ch.calls.length === 3, `Reload must call reload once with zero extra requests; reloads=${reloads.count} calls=${ch.calls.length}`);
+  });
+
+  // (5) useDeleteWord.js (mount check + card dry run + real delete + WordPage prop check)
+  await check('useDeleteWord', async () => {
+    const wordData = { node: { tapestryKey: 'tk-rover', name: 'Rover', own: true }, place: { as: 'element' }, concepts: [{ tapestryKey: 'tk-dog', name: 'dog' }] };
+    // 5a: mount visibility check returns unreached -> hidden, no failure alert
+    {
+      const ch = makeChangeStub(() => ({ kind: 'unreached' }));
+      const env = makeDryEnv(null, () => ({ 'pages/explorer/useChange': { __esModule: true, default: ch.stub } }));
+      const useDeleteWord = env.load(USE_DELETE_WORD).default;
+      let latest = null;
+      const noop = () => {};
+      function Harness() {
+        latest = useDeleteWord({ nodeKey: 'tk-rover', data: wordData, role: 'owner', name: 'Rover', onReadStatus: noop });
+        return env.h('div', {}, latest.shown ? 'SHOWN' : 'HIDDEN');
+      }
+      await env.mount(env.h(Harness, {}));
+      assert(latest.shown === false && flat(text(env.tree)) === 'HIDDEN', `mount check unreached must hide control with no alert; got ${show(flat(text(env.tree)))}`);
+      assert(ch.calls.length === 1 && ch.calls[0].body.dryRun === true, `mount check must be one dry run; got ${show(ch.calls)}`);
+    }
+    // 5b: card dry run unreached -> Try again -> confirm -> real delete unreached -> Reload
+    {
+      const queue = [
+        { kind: 'done', data: { outcome: 'would-delete', relationships: [], tags: 0 } },
+        { kind: 'unreached' },
+        { kind: 'done', data: { outcome: 'would-delete', relationships: [], tags: 0 } },
+        { kind: 'unreached' },
+      ];
+      const ch = makeChangeStub(() => queue.shift());
+      const reloads = { count: 0 };
+      const env = makeDryEnv(null, () => ({ 'pages/explorer/useChange': { __esModule: true, default: ch.stub } }));
+      const { ReloadContext } = env.load(CHANGE_FAILURE);
+      const ConfirmDelete = env.load(CONFIRM_DELETE).default;
+      const { DeleteControl } = env.load(CONFIRM_DELETE);
+      const useDeleteWord = env.load(USE_DELETE_WORD).default;
+      const noop = () => {};
+      function Harness() {
+        const del = useDeleteWord({ nodeKey: 'tk-rover', data: wordData, role: 'owner', name: 'Rover', onReadStatus: noop });
+        return env.h('div', {},
+          del.shown ? env.h(DeleteControl, { name: 'Rover', open: del.open, onPress: del.press, controlRef: del.controlRef }) : null,
+          del.open ? env.h(ConfirmDelete, {
+            name: 'Rover',
+            phase: del.phase,
+            outcome: del.outcome,
+            dryRun: del.dryRun,
+            heldConcept: del.heldConcept,
+            titleRef: del.titleRef,
+            placeRef: del.placeRef,
+            onDelete: del.confirm,
+            onKeep: del.keep,
+            onTryAgain: del.retry,
+          }) : null,
+        );
+      }
+      await env.mount(withReload(env, ReloadContext, reloads, env.h(Harness, {})));
+      const openBtn = buttonNamed(env.tree, 'Delete Rover…');
+      assert(openBtn, `expected "Delete Rover…" after mount check; got ${show(flat(text(env.tree)))}`);
+      await press(env, openBtn);
+      const retryBtn = checkDryUnreached('useDeleteWord dry run', env.tree, 'Rover is not deleted');
+      assert(ch.calls.length === 2 && ch.calls.every((c) => c.body.dryRun === true), `expected 2 dry runs (mount + card); got ${show(ch.calls)}`);
+      await press(env, retryBtn);
+      assert(ch.calls.length === 3 && ch.calls.every((c) => c.body.dryRun === true), `Try again must send one more dry run and no change; got ${show(ch.calls)}`);
+      const delBtn = buttonNamed(env.tree, 'Delete Rover');
+      assert(delBtn, `expected confirm card with "Delete Rover"; got ${show(flat(text(env.tree)))}`);
+      await press(env, delBtn);
+      assert(ch.calls.length === 4 && !ch.calls[3].body.dryRun, `expected real delete without dryRun; got ${show(ch.calls)}`);
+      const reloadBtn = checkUnreachedSurface('useDeleteWord real change', env.tree);
+      await press(env, reloadBtn);
+      assert(reloads.count === 1 && ch.calls.length === 4, `Reload must call reload once with zero extra requests; reloads=${reloads.count} calls=${ch.calls.length}`);
+    }
+    const wordPageSrc = fs.readFileSync(WORD_PAGE, 'utf8');
+    assert(/dryRun=\{del\.dryRun\}/.test(wordPageSrc), 'WordPage.jsx must pass dryRun={del.dryRun} to ConfirmDelete');
+  });
+
+  // (6) useWorkspaceChange.js (via real SetsList + explorerSetsWorkspace)
+  await check('useWorkspaceChange', async () => {
+    const el = { tapestryKey: 'tk-rover', name: 'Rover', sets: [{ tapestryKey: 'tk-puppies', name: 'Puppies', removeRefused: null }] };
+    const sup = { tapestryKey: 'tk-sup', name: 'dogs', superset: true, inside: [] };
+    const pup = { tapestryKey: 'tk-puppies', name: 'Puppies', superset: false, inside: [{ tapestryKey: 'tk-sup', name: 'dogs' }] };
+    const other = { tapestryKey: 'tk-other', name: 'Other', superset: false, inside: [{ tapestryKey: 'tk-sup', name: 'dogs' }] };
+    const index = {
+      superset: sup,
+      byKey: new Map([[sup.tapestryKey, sup], [pup.tapestryKey, pup], [other.tapestryKey, other]]),
+      kids: new Map([[sup.tapestryKey, ['tk-puppies', 'tk-other']]]),
+      others: new Map(),
+    };
+    const ctx = {
+      writes: true,
+      role: 'owner',
+      addRefused: null,
+      conceptName: 'dog',
+      index,
+      places: {
+        'tk-puppies': { mine: true, change: true, remove: true, outOf: ['tk-sup'] },
+        'tk-other': { mine: true, change: true, remove: true, outOf: ['tk-sup'] },
+      },
+      gone: new Map(),
+      selection: { kind: 'superset', keys: [] },
+    };
+    const makeWsHarness = (env, SetsList, useWorkspaceChange, ReloadContext, reloads) => function Harness() {
+      const chState = useWorkspaceChange({
+        conceptKey: 'tk-dog',
+        conceptName: 'dog',
+        index,
+        refreshAll: async () => {},
+        onReadStatus: () => {},
+        focusTarget: () => 'title',
+      });
+      return withReload(env, ReloadContext, reloads, env.h(SetsList, {
+        selection: { kind: 'superset', keys: [] },
+        names: ['Puppies'],
+        conceptName: 'dog',
+        conceptKey: 'tk-dog',
+        elements: { state: 'in', rows: [el], retrying: false },
+        tally: { total: () => 1, direct: () => 1, all: 1, none: 0, closureOf: () => new Set(['tk-puppies']), isNone: () => false },
+        supersetKey: 'tk-sup',
+        onSelectAlone: () => {},
+        onToggleSet: () => {},
+        onClear: () => {},
+        link: (t) => ({ to: `/explorer/node/${t.node || 'x'}` }),
+        narrow: false,
+        openPreview: () => {},
+        selectedPreviewKey: null,
+        ctx,
+        change: chState,
+        onReadStatus: () => {},
+      }));
+    };
+    // 6a: dry run unreached -> Try again -> confirm card -> real take-out unreached -> Reload
+    {
+      const queue = [
+        { kind: 'unreached' },
+        { kind: 'done', data: { outcome: 'would-remove', links: [{ from: 'tk-puppies' }, { from: 'tk-other' }], left: [], sections: [] } },
+        { kind: 'unreached' },
+      ];
+      const ch = makeChangeStub(() => queue.shift());
+      const reloads = { count: 0 };
+      const env = makeDryEnv(null, () => ({ 'pages/explorer/useChange': { __esModule: true, default: ch.stub } }));
+      const { ReloadContext } = env.load(CHANGE_FAILURE);
+      const SetsList = env.load(SETS_LIST).default;
+      const useWorkspaceChange = env.load(USE_WORKSPACE_CHANGE).default;
+      await env.mount(env.h(makeWsHarness(env, SetsList, useWorkspaceChange, ReloadContext, reloads), {}));
+      const xBtn = buttonNamed(env.tree, 'Take Rover out of Puppies');
+      assert(xBtn, `expected take-out × control; got ${show(flat(text(env.tree)))}`);
+      await press(env, xBtn);
+      const retryBtn = checkDryUnreached('useWorkspaceChange dry run', env.tree, 'Rover is still an element of Puppies');
+      assert(ch.calls.length === 1 && ch.calls[0].body.dryRun === true, `expected 1 dry run; got ${show(ch.calls)}`);
+      await press(env, retryBtn);
+      assert(ch.calls.length === 2 && ch.calls.every((c) => c.body.dryRun === true), `Try again must send one more dry run and no change; got ${show(ch.calls)}`);
+      const confirmBtn = all(env.tree, (n) => n.type === 'button' && flat(text(n)) === 'Take Rover out of Puppies')[0] || null;
+      assert(confirmBtn, `expected TakeOutCard confirm button; got ${show(flat(text(env.tree)))}`);
+      await press(env, confirmBtn);
+      assert(ch.calls.length === 3 && !ch.calls[2].body.dryRun, `expected real take-out without dryRun; got ${show(ch.calls)}`);
+      const reloadBtn = checkUnreachedSurface('useWorkspaceChange real take-out', env.tree);
+      await press(env, reloadBtn);
+      assert(reloads.count === 1 && ch.calls.length === 3, `Reload must call reload once with zero extra requests; reloads=${reloads.count} calls=${ch.calls.length}`);
+    }
+    // 6b: direct take-out (plan.step === 'send') -> real change unreached must show J2, not dry-run sentence
+    {
+      const queue = [
+        { kind: 'done', data: { outcome: 'would-remove', links: [{ from: 'tk-puppies' }], left: [], sections: [] } },
+        { kind: 'unreached' },
+      ];
+      const ch = makeChangeStub(() => queue.shift());
+      const reloads = { count: 0 };
+      const env = makeDryEnv(null, () => ({ 'pages/explorer/useChange': { __esModule: true, default: ch.stub } }));
+      const { ReloadContext } = env.load(CHANGE_FAILURE);
+      const SetsList = env.load(SETS_LIST).default;
+      const useWorkspaceChange = env.load(USE_WORKSPACE_CHANGE).default;
+      await env.mount(env.h(makeWsHarness(env, SetsList, useWorkspaceChange, ReloadContext, reloads), {}));
+      const xBtn = buttonNamed(env.tree, 'Take Rover out of Puppies');
+      await press(env, xBtn);
+      assert(ch.calls.length === 2 && ch.calls[0].body.dryRun === true && !ch.calls[1].body.dryRun, `expected dry run then direct take-out; got ${show(ch.calls)}`);
+      const reloadBtn = checkUnreachedSurface('useWorkspaceChange direct take-out', env.tree);
+      await press(env, reloadBtn);
+      assert(reloads.count === 1 && ch.calls.length === 2, `Reload must call reload once with zero extra requests; reloads=${reloads.count} calls=${ch.calls.length}`);
+    }
+  });
+
+  assert(failures.length === 0, failures.join('\n'));
 });
 
 async function run() {

@@ -2609,7 +2609,7 @@ test('PS-P10: a confirm card never kept closes with its control and moves no foc
   const states = [
     ['reading', { dry: h }, (p) => !!confirmCardOf(p.env.tree, 'alias') && !buttonNamed(confirmCardOf(p.env.tree, 'alias'), fill(W().CH59, { name: 'alias' }))],
     ['confirm', {}, (p) => !!buttonNamed(confirmCardOf(p.env.tree, 'alias'), fill(W().CH59, { name: 'alias' }))],
-    ['500', { dry: R500 }, (p) => { const pan = panelOf(rowCardIn(p.env.tree)); return !!pan && pan.words.includes(W().CH52); }],
+    ['500', { dry: R500 }, (p) => { const pan = panelOf(rowCardIn(p.env.tree)); return !!pan && pan.words.includes(words('CH509')[0]); }],
   ];
   for (const [what, answers, ready] of states) {
     await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }), answers }, async (p) => {

@@ -186,7 +186,7 @@ function W() {
   const one = (id) => words(id)[0];
   wCache = {
     L4: one('L4'), W3: words('W3'), X33: words('X33'), X43: one('X43'), X49: one('X49'), X84: one('X84'), X104: words('X104'),
-    X196: one('X196'), X198: words('X198'), X199: words('X199'), CH27: one('CH27'), CH47: one('CH47'), CH52: one('CH52'), CH53: words('CH53'), CH54: one('CH54'), CH506: one('CH506'), CH507: one('CH507'),
+    X196: one('X196'), X198: words('X198'), X199: words('X199'), CH27: one('CH27'), CH47: one('CH47'), CH52: one('CH52'), CH53: words('CH53'), CH54: one('CH54'), CH506: one('CH506'), CH507: one('CH507'), CH509: one('CH509'),
   };
   return wCache;
 }
@@ -1235,25 +1235,30 @@ test('RP27 [Atoms AC8, AC11]: refused, by the dry run or by the change, a panel 
 
 test('RP28 [Atoms AC1]: a dry run or a change that gets no answer shows the same title with "Try again", which sends that call again; a 401 goes to the gate', async () => {
   const w = W();
-  for (const [when, answers, sent] of [['the dry run', [R500, null], [DRY]], ['the change', [null, R500, null], [DRY, GO]]]) {
-    await onCard({ answers: { [CREATE]: answers } }, 'RP28', async (p) => {
-      if (when === 'the change') await press(p, buttonsNamed(p.env.tree, T.CH364)[0], `"${T.CH364}"`);
-      const [a] = alerts(p.env.tree);
-      assert(a && a.words.includes(w.CH506) && a.words.includes(w.CH52), `RP28 (${when}): "${w.CH506}" with "${w.CH52}"; got ${show(a && a.words)}`);
-      assert(!buttonsNamed(a.node, w.X33[0]).length, `RP28 (${when}): no "${w.X33[0]}" (X33)`);
-      const reloadBtn = buttonsNamed(a.node, w.CH507)[0];
-      assert(reloadBtn, `RP28 (${when}): "${w.CH507}" (CH507)`);
-      let reloads = 0;
-      const prevReload = global.window.location.reload;
-      global.window.location.reload = () => { reloads += 1; };
-      try {
-        await press(p, reloadBtn, `"${w.CH507}"`);
-      } finally {
-        global.window.location.reload = prevReload;
-      }
-      assert(reloads === 1 && show(sentTo(p)) === show(sent), `RP28 (${when}): "${w.CH507}" reloads with no extra request; reloads=${reloads} sent=${show(sentTo(p))}`);
-    });
-  }
+  await onCard({ answers: { [CREATE]: [R500, null] } }, 'RP28', async (p) => {
+    const [a] = alerts(p.env.tree);
+    assert(a && a.words.includes(fill(T.CH366, { name: 'Rover' })) && a.words.includes(w.CH509), `RP28 (the dry run): "${fill(T.CH366, { name: 'Rover' })}" with "${w.CH509}"; got ${show(a && a.words)}`);
+    assert(!buttonsNamed(a.node, w.CH507).length, `RP28 (the dry run): no "${w.CH507}" (CH507)`);
+    await press(p, buttonsNamed(a.node, w.X33[0])[0], `"${w.X33[0]}"`);
+    assert(show(sentTo(p)) === show([DRY, DRY]), `RP28 (the dry run): "${w.X33[0]}" sends the dry run again; sent ${show(sentTo(p))}`);
+  });
+  await onCard({ answers: { [CREATE]: [null, R500, null] } }, 'RP28', async (p) => {
+    await press(p, buttonsNamed(p.env.tree, T.CH364)[0], `"${T.CH364}"`);
+    const [a] = alerts(p.env.tree);
+    assert(a && a.words.includes(w.CH506) && a.words.includes(w.CH52), `RP28 (the change): "${w.CH506}" with "${w.CH52}"; got ${show(a && a.words)}`);
+    assert(!buttonsNamed(a.node, w.X33[0]).length, `RP28 (the change): no "${w.X33[0]}" (X33)`);
+    const reloadBtn = buttonsNamed(a.node, w.CH507)[0];
+    assert(reloadBtn, `RP28 (the change): "${w.CH507}" (CH507)`);
+    let reloads = 0;
+    const prevReload = global.window.location.reload;
+    global.window.location.reload = () => { reloads += 1; };
+    try {
+      await press(p, reloadBtn, `"${w.CH507}"`);
+    } finally {
+      global.window.location.reload = prevReload;
+    }
+    assert(reloads === 1 && show(sentTo(p)) === show([DRY, GO]), `RP28 (the change): "${w.CH507}" reloads with no extra request; reloads=${reloads} sent=${show(sentTo(p))}`);
+  });
   await onCard({ answers: { [CREATE]: [refused(401, 'sign-in-required', 'sign in')] } }, 'RP28', async (p) => { assert(p.status.includes(401), `RP28: a 401 goes to the gate; got ${show(p.status)}`); });
 });
 

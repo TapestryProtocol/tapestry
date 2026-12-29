@@ -144,6 +144,7 @@ export default function SetsList({
         titleRef={change.panelTitleRef}
         ways={ways(panel, e, name)}
         onReload={onReload}
+        dryRun={!!panel.dryRun}
       />
     );
   };

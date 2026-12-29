@@ -104,7 +104,7 @@ export function ProblemLines({ id, lines, tail = null }) {
 // The codes ADR firmware-safety-switch/0003 § 5's table gives ChangeFailure: CH339's two forms.
 const LOCKS = ['firmware-node', 'firmware-concept'];
 
-export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, onReload = null, fieldsWords = null, title = WORDS.CH43, sentence: given = null, action = null, ways = null, titleRef = null, children = null, onSaveAnyway = null, off = false }) {
+export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, onReload = null, fieldsWords = null, title = WORDS.CH43, sentence: given = null, action = null, ways = null, titleRef = null, children = null, onSaveAnyway = null, off = false, dryRun = false }) {
   const reload = useReload(onReload);
   if (!answer) return null;
   let effectiveTitle = title;
@@ -115,9 +115,14 @@ export default function ChangeFailure({ answer, concept, name, count, panelLines
     sentence = answer.message || 'The write commit could not be confirmed, so the change may or may not be saved. Look in graph history before you try again.';
     more = <TechnicalDetails detail={answer.code || 'outcome-unknown'} />;
   } else if (answer.kind === 'unreached') {
-    effectiveTitle = WORDS.CH506;
-    sentence = WORDS.CH52[0];
-    more = ways && ways.length ? null : <Button variant="secondary" type="button" onClick={reload}>{WORDS.CH507}</Button>;
+    if (dryRun) {
+      sentence = WORDS.CH509;
+      more = ways && ways.length ? null : (onTryAgain ? <Button variant="secondary" type="button" aria-disabled={off || undefined} onClick={onTryAgain}>{WORDS.X33}</Button> : null);
+    } else {
+      effectiveTitle = WORDS.CH506;
+      sentence = WORDS.CH52[0];
+      more = ways && ways.length ? null : <Button variant="secondary" type="button" onClick={reload}>{WORDS.CH507}</Button>;
+    }
   } else if (answer.code === 'broken-end') {
     const ends = answer.brokenEnds || [];
     sentence = ends.length
