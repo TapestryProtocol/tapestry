@@ -74,6 +74,7 @@ function setupGlobals({ storage = makeStorage(), host = HOST, pathname = '/', fe
 
   const listeners = {};
   const doc = {
+    title: 'Brainstorm Search',
     body: { contains: () => false },
     activeElement: null,
     documentElement: { attrs: {}, setAttribute() {}, removeAttribute() {}, getAttribute: () => null },
@@ -226,10 +227,15 @@ function mountWithBrain(file, {
   pathname = '/',
   onBrain = true,
   checking = false,
+  cachedYes = false,
+  settled = !checking,
   setupData = null,
   setupError = null,
   refreshSetup = async () => ({}),
+  consumeFreshSetup = () => false,
   showAdvanced = false,
+  advancedLoading = false,
+  saveError = false,
   setShowAdvanced = () => {},
   navigated = [],
   extraStubs = () => ({}),
@@ -263,14 +269,14 @@ function mountWithBrain(file, {
       ...(!useRealBrainProvider ? {
         'context/BrainModeContext': {
           __esModule: true,
-          useBrainMode: () => ({ onBrain, checking, setupData, setupError, refreshSetup }),
+          useBrainMode: () => ({ onBrain, checking, cachedYes, settled, setupData, setupError, refreshSetup, consumeFreshSetup }),
           useSearchHref: () => (onBrain ? '/search' : '/'),
         },
       } : {}),
       ...(!useRealAdvancedProvider ? {
         'context/AdvancedToolsContext': {
           __esModule: true,
-          useAdvancedTools: () => ({ showAdvanced, setShowAdvanced }),
+          useAdvancedTools: () => ({ showAdvanced, loading: advancedLoading, saveError, setShowAdvanced }),
         },
       } : {}),
       ...extraStubs(h),
@@ -414,8 +420,8 @@ test('a: v1, signed-out, guest, and customer see search at /, today\'s menu, and
 
 // ── b. Brain / is Home, /search is search, search links move ───────────────────────────────────────────────────────
 
-test('b: on a brain / shows only Looking at your brain… while checking, then Home; /search routes to BrainstormSearch; search links move to /search', async () => {
-  // 1. Unknown host shows ONLY "Looking at your brain…"
+test('b: on a brain / shows search with no wait when uncached, shows top bar + Your brain + Looking at your brain… when cached yes, /search routes to BrainstormSearch, and search links move', async () => {
+  // 1. Unknown host shows search immediately (no wait that staging does not have), then switches to Home when on:true arrives.
   const d = deferred();
   const g = setupGlobals({
     fetchImpl: async (url) => {
@@ -432,8 +438,8 @@ test('b: on a brain / shows only Looking at your brain… while checking, then H
       useRealBrainProvider: true,
     });
     await env.mount(elem);
-    assert(norm(text(env.tree)) === 'Looking at your brain…', `while checking, expected only 'Looking at your brain…', got ${show(norm(text(env.tree)))}`);
-    assert(all(env.tree, (n) => n.props && n.props['data-stub'] === 'brainstorm-search').length === 0, 'must not flash search while checking');
+    assert(all(env.tree, (n) => n.props && n.props['data-stub'] === 'brainstorm-search').length === 1, 'uncached host must draw search immediately without waiting');
+    assert(!text(env.tree).includes('Looking at your brain…'), 'uncached host must not show loading line');
 
     d.resolve(jsonResp({ success: true, data: setupReady(true) }));
     await env.settle();
@@ -443,12 +449,43 @@ test('b: on a brain / shows only Looking at your brain… while checking, then H
     g.restore();
   }
 
-  // 2. App.jsx routes / to HomeRoute and /search to BrainstormSearch
+  // 1b. Cached 'yes' host shows shared top bar + h1 Your brain + Looking at your brain… in content area while checking.
+  const dCached = deferred();
+  const gCached = setupGlobals({
+    storage: makeStorage({ [`tapestry_brain_v2_${HOST}`]: 'yes' }),
+    fetchImpl: async (url) => {
+      if (url === '/api/tapestry/lifecycle/setup-status') return dCached.promise;
+      if (url === '/api/tapestry/lifecycle/list-wefts') return jsonResp({ success: true, data: { on: true, wefts: [] } });
+      return jsonResp({ success: false }, 404);
+    },
+  });
+  try {
+    const { env, elem } = mountWithBrain(UI('pages/brain-home/HomeRoute.jsx'), {
+      user: userOf('owner', OWNER_PK),
+      authLoading: false,
+      firmware: null,
+      useRealBrainProvider: true,
+      extraStubs: (h) => ({
+        'components/BrainTopBar': { __esModule: true, default: () => h('header', { 'data-stub': 'brain-top-bar' }) },
+      }),
+    });
+    await env.mount(elem);
+    assert(all(env.tree, (n) => n.props && n.props['data-stub'] === 'brain-top-bar').length === 1, 'cached yes host must show shared top bar while checking');
+    assert(text(all(env.tree, (n) => n.type === 'h1')[0]) === 'Your brain', 'cached yes checking state must show h1 Your brain');
+    assert(text(all(env.tree, (n) => n.type === 'main')[0]).includes('Looking at your brain…'), 'cached yes checking state must show loading line in main');
+    dCached.resolve(jsonResp({ success: true, data: setupReady(true) }));
+    await env.settle();
+    assert(text(env.tree).includes('Connect your assistant'), 'expected Home after cached yes check settles');
+  } finally {
+    gCached.restore();
+  }
+
+  // 2. App.jsx routes / to HomeRoute, /search to BrainstormSearch, and passes notFound={<NotFound />} to /connect and /advanced
   const appSrc = fs.readFileSync(UI('App.jsx'), 'utf8');
   assert(/path:\s*'\/'\s*,\s*element:\s*<HomeRoute\s*\/>/.test(appSrc), 'App.jsx must route / to <HomeRoute />');
   assert(/path:\s*'\/search'\s*,\s*element:\s*<BrainstormSearch\s*\/>/.test(appSrc), 'App.jsx must route /search to <BrainstormSearch />');
-  assert(/path:\s*'\/connect'\s*,\s*element:\s*<ConnectPage\s*\/>/.test(appSrc), 'App.jsx must route /connect to <ConnectPage />');
-  assert(/path:\s*'\/advanced'\s*,\s*element:\s*<AdvancedPage\s*\/>/.test(appSrc), 'App.jsx must route /advanced to <AdvancedPage />');
+  assert(/path:\s*'\/connect'\s*,\s*element:\s*<ConnectPage\s+notFound=\{<NotFound\s*\/>\}\s*\/>/.test(appSrc), 'App.jsx must route /connect to <ConnectPage notFound={<NotFound />} />');
+  assert(/path:\s*'\/advanced'\s*,\s*element:\s*<AdvancedPage\s+notFound=\{<NotFound\s*\/>\}\s*\/>/.test(appSrc), 'App.jsx must route /advanced to <AdvancedPage notFound={<NotFound />} />');
 
   // 3. Search links point to /search on a brain, / elsewhere
   const menu = await importMenuModule();
@@ -556,7 +593,7 @@ test('c: Home draws New, Empty, and In use from reads with exact words, button t
             success: true,
             data: {
               entries: [
-                { id: 'c1', at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph add', keys: ['local#10000001'], changes: [{ node: 'local#10000001' }] },
+                { id: 'c1', at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph create-element', keys: ['local#10000001'], changes: [{ change: 'element-created', node: 'local#10000001' }] },
               ],
               cursor: null,
             },
@@ -718,13 +755,13 @@ test('d: starting polls, admin sees no setup button, own count ignores other wef
 test('e: Added lately shows by you / by another key, short npub, relative time with title, skips unnameable, hides when none named', async () => {
   const nowIso = (minsAgo) => new Date(Date.now() - minsAgo * 60 * 1000).toISOString();
   const entries = [
-    { id: '1', at: nowIso(120), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph add', keys: ['local#1'], changes: [{ node: 'local#1' }] },
-    { id: '2', at: nowIso(180), by: { role: 'admin', pubkey: OTHER_PK }, operation: 'graph add', keys: ['local#2'], changes: [{ node: 'local#2' }] },
-    { id: '3', at: nowIso(240), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph delete', keys: ['local#3'], changes: [{ node: 'local#3' }] },
-    { id: '4', at: nowIso(300), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph add', keys: ['local#4'], changes: [{ node: 'local#4' }] },
-    { id: '5', at: nowIso(360), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph add', keys: ['local#5'], changes: [{ node: 'local#5' }] },
-    { id: '6', at: nowIso(420), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph add', keys: ['local#6'], changes: [{ node: 'local#6' }] },
-    { id: '7', at: nowIso(480), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph add', keys: ['local#7'], changes: [{ node: 'local#7' }] },
+    { id: '1', at: nowIso(120), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph create-element', keys: ['local#1'], changes: [{ change: 'element-created', node: 'local#1' }] },
+    { id: '2', at: nowIso(180), by: { role: 'admin', pubkey: OTHER_PK }, operation: 'graph create-element', keys: ['local#2'], changes: [{ change: 'element-created', node: 'local#2' }] },
+    { id: '3', at: nowIso(240), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph create-element', keys: ['local#3'], changes: [{ change: 'element-created', node: 'local#3' }] },
+    { id: '4', at: nowIso(300), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph create-element', keys: ['local#4'], changes: [{ change: 'element-created', node: 'local#4' }] },
+    { id: '5', at: nowIso(360), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph create-element', keys: ['local#5'], changes: [{ change: 'element-created', node: 'local#5' }] },
+    { id: '6', at: nowIso(420), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph create-element', keys: ['local#6'], changes: [{ change: 'element-created', node: 'local#6' }] },
+    { id: '7', at: nowIso(480), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph create-element', keys: ['local#7'], changes: [{ change: 'element-created', node: 'local#7' }] },
   ];
   const nodes = [
     { tapestryKey: 'local#1', exists: true, name: 'Item One', workedOutName: null },
@@ -910,7 +947,7 @@ test('h: account menu trims to Home, Settings, Appearance, Sign out when Advance
         login: async () => {},
         logout: async () => {},
         buttonLabel: 'Account menu',
-        extraSection: { type: 'div', props: { 'data-stub': 'firmware-safety', children: 'Firmware safety' }, key: null },
+        extraSection: { $el: true, type: 'div', props: { 'data-stub': 'firmware-safety', children: 'Firmware safety' }, key: null },
       },
       extraStubs: (h) => ({
         'components/AppearanceControl': { __esModule: true, default: () => h('div', { 'data-stub': 'appearance' }, 'AppearanceControl') },
@@ -1271,7 +1308,8 @@ test('l: no forbidden words on Home, Connect, top bar, or Advanced tools; every 
     }
     return out;
   }
-  const files = [...listFiles(UI('')), ...listFiles(LIB(''))].filter((f) => f !== wordsFile);
+  const explorerWordsFile = LIB('explorerWords.js');
+  const files = [...listFiles(UI('')), ...listFiles(LIB(''))].filter((f) => f !== wordsFile && f !== explorerWordsFile);
   const dupes = [];
   for (const f of files) {
     const src = fs.readFileSync(f, 'utf8');
@@ -1280,6 +1318,768 @@ test('l: no forbidden words on Home, Connect, top bar, or Advanced tools; every 
     }
   }
   assert(dupes.length === 0, `fixed sentences duplicated outside brainHomeWords.js: ${dupes.join('; ')}`);
+});
+
+// ── m. Home re-reads setup status on re-open without reload (Item 1) ───────────────────────────────────────────────
+
+test('m: Home re-reads setup status when opened again without a page reload', async () => {
+  let setupCalls = 0;
+  const g = setupGlobals({
+    fetchImpl: async (url) => {
+      if (url === '/api/tapestry/lifecycle/setup-status') {
+        setupCalls += 1;
+        return jsonResp({ success: true, data: setupCalls === 1 ? setupBlank({ mayInstall: true, graph: 'blank' }) : setupReady(true) });
+      }
+      if (url === '/api/tapestry/lifecycle/list-wefts') {
+        return jsonResp({ success: true, data: { on: true, wefts: [] } });
+      }
+      return jsonResp({ success: false }, 404);
+    },
+  });
+  try {
+    const env = jsxEnv({
+      stubs: (h) => ({
+        ...standardAliasStubs(),
+        'react-router-dom': routerStub(h, [], '/'),
+        'context/AuthContext': {
+          __esModule: true,
+          useAuth: () => ({ user: userOf('owner', OWNER_PK), loading: false, login: async () => {}, logout: async () => {} }),
+        },
+        'context/ConfigContext': {
+          __esModule: true,
+          useConfig: () => ({ firmware: 'v2', taPubkey: 'aa'.repeat(32) }),
+        },
+        'context/AdvancedToolsContext': {
+          __esModule: true,
+          useAdvancedTools: () => ({ showAdvanced: false, loading: false, saveError: false, setShowAdvanced: () => {} }),
+        },
+        'components/BrainTopBar': { __esModule: true, default: () => h('header', null) },
+      }),
+    });
+    const Bm = env.load(UI('context/BrainModeContext.jsx'));
+    const Home = env.load(UI('pages/brain-home/BrainHome.jsx')).default;
+    let showHome = true;
+    let toggle;
+    function Harness() {
+      const [on, setOn] = env.React.useState(showHome);
+      toggle = setOn;
+      return on ? env.h(Home, null) : env.h('div', { 'data-stub': 'setup-page' }, 'SETUP');
+    }
+    await env.mount(env.h(Bm.BrainModeProvider, null, env.h(Harness, null)));
+    assert(text(env.tree).includes('Your brain is new. Install its two pieces and it is ready to use.'), `first visit should show New, got ${show(text(env.tree))}`);
+    const callsAfterFirst = setupCalls;
+
+    // Leave Home (to /explorer/setup) and come back without reload.
+    toggle(false);
+    await env.settle();
+    toggle(true);
+    await env.settle();
+
+    assert(setupCalls > callsAfterFirst, `Home must re-read setup-status on remount (calls stayed ${setupCalls})`);
+    assert(!text(env.tree).includes('Your brain is new. Install its two pieces and it is ready to use.'), 'Home must not show stale New state after setup completes');
+    assert(text(env.tree).includes('Connect your assistant'), `Home should show Empty state after setup completes, got ${show(text(env.tree))}`);
+  } finally {
+    g.restore();
+  }
+});
+
+// ── n. Non-owner / non-admin / non-brain never see loading line; stores 'no' (Item 2) ──────────────────────────────
+
+test('n: signed-out, guest, customer, and uncached hosts never show Looking at your brain… and store no', async () => {
+  // 1. Uncached host while authLoading is pending -> search immediately, no loading line.
+  {
+    const storage = makeStorage();
+    const g = setupGlobals({ storage });
+    try {
+      const { env, elem } = mountWithBrain(UI('pages/brain-home/HomeRoute.jsx'), {
+        user: null,
+        authLoading: true,
+        firmware: null,
+        useRealBrainProvider: true,
+      });
+      await env.mount(elem);
+      assert(all(env.tree, (n) => n.props && n.props['data-stub'] === 'brainstorm-search').length === 1, 'uncached host while authLoading must render search immediately');
+      assert(!text(env.tree).includes('Looking at your brain…'), 'uncached host while authLoading must never show loading line');
+    } finally {
+      g.restore();
+    }
+  }
+
+  // 2. Signed-out, guest, customer -> search immediately, no loading line, stores 'no'.
+  for (const [cls, pk] of [[null, null], ['guest', GUEST_PK], ['customer', CUSTOMER_PK]]) {
+    const storage = makeStorage();
+    const g = setupGlobals({ storage });
+    try {
+      const { env, elem } = mountWithBrain(UI('pages/brain-home/HomeRoute.jsx'), {
+        user: userOf(cls, pk),
+        authLoading: false,
+        firmware: 'v2',
+        useRealBrainProvider: true,
+      });
+      await env.mount(elem);
+      assert(all(env.tree, (n) => n.props && n.props['data-stub'] === 'brainstorm-search').length === 1, `${cls} must see search`);
+      assert(!text(env.tree).includes('Looking at your brain…'), `${cls} must never see loading line`);
+      assert(storage.getItem(`tapestry_brain_v2_${HOST}`) === 'no', `${cls} must store 'no' in host cache, got ${show(storage.dump())}`);
+    } finally {
+      g.restore();
+    }
+  }
+
+  // 3. Uncached host with signed-in owner and pending setup-status -> search immediately, then Home and 'yes' on resolve.
+  {
+    const storage = makeStorage();
+    const d = deferred();
+    const g = setupGlobals({
+      storage,
+      fetchImpl: async (url) => {
+        if (url === '/api/tapestry/lifecycle/setup-status') return d.promise;
+        if (url === '/api/tapestry/lifecycle/list-wefts') return jsonResp({ success: true, data: { on: true, wefts: [] } });
+        return jsonResp({ success: false }, 404);
+      },
+    });
+    try {
+      const { env, elem } = mountWithBrain(UI('pages/brain-home/HomeRoute.jsx'), {
+        user: userOf('owner', OWNER_PK),
+        authLoading: false,
+        firmware: null,
+        useRealBrainProvider: true,
+      });
+      await env.mount(elem);
+      assert(all(env.tree, (n) => n.props && n.props['data-stub'] === 'brainstorm-search').length === 1, 'uncached owner while setup-status pending must draw search');
+      assert(!text(env.tree).includes('Looking at your brain…'), 'uncached owner must not see loading line');
+      d.resolve(jsonResp({ success: true, data: setupReady(true) }));
+      await env.settle();
+      assert(text(env.tree).includes('Connect your assistant'), 'resolving on:true must switch to Home');
+      assert(storage.getItem(`tapestry_brain_v2_${HOST}`) === 'yes', 'resolving on:true must store yes');
+    } finally {
+      g.restore();
+    }
+  }
+});
+
+// ── o. Nothing drawn from an answer that has not arrived on a cached 'yes' host (Item 3) ───────────────────────────
+
+test('o: on a host whose stored answer is yes, all four pages show shared top bar and loading line until answers arrive', async () => {
+  const yesStorage = () => makeStorage({ [`tapestry_brain_v2_${HOST}`]: 'yes' });
+
+  // 1. HomeRoute while authLoading
+  {
+    const g = setupGlobals({ storage: yesStorage() });
+    try {
+      const { env, elem } = mountWithBrain(UI('pages/brain-home/HomeRoute.jsx'), {
+        user: null,
+        authLoading: true,
+        firmware: null,
+        useRealBrainProvider: true,
+        extraStubs: (h) => ({
+          'components/BrainTopBar': { __esModule: true, default: () => h('header', { 'data-stub': 'brain-top-bar' }) },
+        }),
+      });
+      await env.mount(elem);
+      assert(all(env.tree, (n) => n.props && n.props['data-stub'] === 'brain-top-bar').length === 1, 'HomeRoute loading must show BrainTopBar');
+      assert(all(env.tree, (n) => hasClass(n, 'brain-loading')).length === 0, 'HomeRoute must not use centered .brain-loading without top bar');
+      assert(text(all(env.tree, (n) => n.type === 'h1')[0]) === 'Your brain', 'HomeRoute loading must show h1 Your brain');
+      assert(text(all(env.tree, (n) => n.type === 'main')[0]).includes('Looking at your brain…'), 'HomeRoute loading must show loading line in main');
+    } finally {
+      g.restore();
+    }
+  }
+
+  // 2. ConnectPage while authLoading
+  {
+    const g = setupGlobals({ storage: yesStorage() });
+    try {
+      const { env, elem } = mountWithBrain(UI('pages/brain-home/ConnectPage.jsx'), {
+        user: null,
+        authLoading: true,
+        firmware: null,
+        useRealBrainProvider: true,
+        props: { notFound: { $el: true, type: 'div', props: { children: 'Page not found' }, key: null } },
+        extraStubs: (h) => ({
+          'components/BrainTopBar': { __esModule: true, default: () => h('header', { 'data-stub': 'brain-top-bar' }) },
+        }),
+      });
+      await env.mount(elem);
+      assert(all(env.tree, (n) => n.props && n.props['data-stub'] === 'brain-top-bar').length === 1, 'ConnectPage loading must show BrainTopBar');
+      assert(text(env.tree).includes('Looking at your brain…'), 'ConnectPage loading must show loading line');
+      assert(!text(env.tree).includes("Only the brain's owner can add a key."), 'ConnectPage must not show owner-only message while authLoading');
+    } finally {
+      g.restore();
+    }
+  }
+
+  // 3. AdvancedPage while GET /api/user-prefs is pending (returns true)
+  {
+    const prefsD = deferred();
+    const g = setupGlobals({
+      storage: yesStorage(),
+      fetchImpl: async (url) => {
+        if (url === '/api/tapestry/lifecycle/setup-status') return jsonResp({ success: true, data: setupReady(true) });
+        if (url === '/api/user-prefs') return prefsD.promise;
+        return jsonResp({ success: false }, 404);
+      },
+    });
+    try {
+      const { env, elem } = mountWithBrain(UI('pages/brain-home/AdvancedPage.jsx'), {
+        user: userOf('owner', OWNER_PK),
+        authLoading: false,
+        firmware: 'v2',
+        useRealBrainProvider: true,
+        useRealAdvancedProvider: true,
+        props: { notFound: { $el: true, type: 'div', props: { children: 'Page not found' }, key: null } },
+        extraStubs: (h) => ({
+          'components/BrainTopBar': { __esModule: true, default: () => h('header', { 'data-stub': 'brain-top-bar' }) },
+        }),
+      });
+      await env.mount(elem);
+      assert(all(env.tree, (n) => n.props && n.props['data-stub'] === 'brain-top-bar').length === 1, 'AdvancedPage loading must show BrainTopBar');
+      assert(text(env.tree).includes('Looking at your brain…'), 'AdvancedPage must show loading line while user-prefs pending');
+      assert(!text(env.tree).includes('Advanced tools are off. Turn them on in Settings.'), 'AdvancedPage must not say off while user-prefs pending');
+
+      prefsD.resolve(jsonResp({ success: true, preferences: { showAdvancedTools: true } }));
+      await env.settle();
+      assert(all(env.tree, (n) => n.type === 'h2').length === 7, 'AdvancedPage must render 7 groups once user-prefs resolves true');
+    } finally {
+      g.restore();
+    }
+  }
+
+  // 4. BrainstormSettings while authLoading
+  {
+    const g = setupGlobals({ storage: yesStorage() });
+    try {
+      const { env, elem } = mountWithBrain(UI('pages/BrainstormSettings.jsx'), {
+        user: null,
+        authLoading: true,
+        firmware: null,
+        useRealBrainProvider: true,
+        extraStubs: (h) => ({
+          'components/BrainTopBar': { __esModule: true, default: () => h('header', { 'data-stub': 'brain-top-bar' }) },
+          'components/BrainstormUserMenu': { __esModule: true, default: () => h('span', null), useHouseProfile: () => null },
+          'components/AppearanceControl': { __esModule: true, default: () => h('div', null) },
+          'components/AdvancedToolsSection': { __esModule: true, default: () => h('div', null) },
+          'utils/nostrPublish': { __esModule: true, publishToLocalStrfry: async () => ({ success: false }) },
+          'utils/searchIndex': { __esModule: true, searchIndexIsUp: async () => false },
+          'utils/whichAssistant': { __esModule: true, WHICH_ASSISTANT_COPY: { settingsBeforeAsk: '', unreadable: '' } },
+        }),
+      });
+      await env.mount(elem);
+      assert(all(env.tree, (n) => n.props && n.props['data-stub'] === 'brain-top-bar').length === 1, 'Settings loading must show BrainTopBar');
+      assert(text(env.tree).includes('Looking at your brain…'), 'Settings loading must show loading line');
+      assert(!text(env.tree).includes('Sign in with nostr'), 'Settings loading must not flash signed-out page');
+    } finally {
+      g.restore();
+    }
+  }
+});
+
+// ── p. /connect and /advanced show NotFound off a brain or for non-owner/non-admin (Item 4) ────────────────────────
+
+test('p: /connect and /advanced render NotFound off a brain or for signed-out, guest, and customer', async () => {
+  const notFoundNode = { $el: true, type: 'div', props: { 'data-stub': 'not-found', children: 'Page not found' }, key: null };
+  for (const page of ['pages/brain-home/ConnectPage.jsx', 'pages/brain-home/AdvancedPage.jsx']) {
+    for (const [label, user, onFlag] of [
+      ['signed-out', null, true],
+      ['guest', userOf('guest', GUEST_PK), true],
+      ['customer', userOf('customer', CUSTOMER_PK), true],
+      ['owner-on-v1', userOf('owner', OWNER_PK), false],
+    ]) {
+      const g = setupGlobals({
+        fetchImpl: async (url) => {
+          if (url === '/api/tapestry/lifecycle/setup-status') return jsonResp({ success: true, data: { on: onFlag, graph: 'other' } });
+          return jsonResp({ success: false }, 404);
+        },
+      });
+      try {
+        const { env, elem } = mountWithBrain(UI(page), {
+          user,
+          authLoading: false,
+          firmware: onFlag ? 'v2' : 'v1',
+          useRealBrainProvider: true,
+          props: { notFound: notFoundNode },
+          extraStubs: (h) => ({
+            'components/BrainTopBar': { __esModule: true, default: () => h('header', { 'data-stub': 'brain-top-bar' }) },
+          }),
+        });
+        await env.mount(elem);
+        assert(text(env.tree).includes('Page not found'), `${page} (${label}) must render NotFound, got ${show(text(env.tree))}`);
+        assert(!text(env.tree).includes('Looking at your brain…'), `${page} (${label}) must not show loading line`);
+        assert(all(env.tree, (n) => n.props && n.props['data-stub'] === 'brain-top-bar').length === 0, `${page} (${label}) must not show BrainTopBar`);
+      } finally {
+        g.restore();
+      }
+    }
+  }
+});
+
+// ── q. Long unbroken names wrap in Added lately (Item 5) ───────────────────────────────────────────────────────────
+
+test('q: long URL and 64-character id wrap inside Added lately without breaking short words into letters', async () => {
+  const longUrl = 'https://example.org/very/long/unbroken/path/without/any/spaces/at/all/1234567890';
+  const hexId = 'a'.repeat(64);
+  const nowIso = (m) => new Date(Date.now() - m * 60 * 1000).toISOString();
+  const g = setupGlobals({
+    fetchImpl: async (url) => {
+      if (url === '/api/tapestry/lifecycle/list-wefts') return jsonResp({ success: true, data: { on: true, wefts: [{ name: 'local', own: true, inGraph: 3 }] } });
+      if (url.startsWith('/api/tapestry/graph/history')) {
+        return jsonResp({
+          success: true,
+          data: {
+            entries: [
+              { id: '1', at: nowIso(10), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph create-element', keys: ['local#1'], changes: [{ change: 'element-created', node: 'local#1' }] },
+              { id: '2', at: nowIso(20), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph create-element', keys: ['local#2'], changes: [{ change: 'element-created', node: 'local#2' }] },
+              { id: '3', at: nowIso(30), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph create-element', keys: ['local#3'], changes: [{ change: 'element-created', node: 'local#3' }] },
+            ],
+            cursor: null,
+          },
+        });
+      }
+      if (url.startsWith('/api/tapestry/graph/lookup-nodes')) {
+        return jsonResp({
+          success: true,
+          data: {
+            pov: 'everyone',
+            nodes: [
+              { tapestryKey: 'local#1', exists: true, name: longUrl, workedOutName: null },
+              { tapestryKey: 'local#2', exists: true, name: hexId, workedOutName: null },
+              { tapestryKey: 'local#3', exists: true, name: 'Coffee Notes', workedOutName: null },
+            ],
+          },
+        });
+      }
+      if (url === '/api/tapestry/rules/check-wire') return jsonResp({ success: true, data: { tight: true, missing: [], brokenEnds: [], rules: [] } });
+      return jsonResp({ success: false }, 404);
+    },
+  });
+  try {
+    const { env, elem } = mountWithBrain(UI('pages/brain-home/BrainHome.jsx'), {
+      user: userOf('owner', OWNER_PK),
+      onBrain: true,
+      setupData: setupReady(true),
+      extraStubs: (h) => ({
+        'components/BrainTopBar': { __esModule: true, default: () => h('header', null) },
+      }),
+    });
+    await env.mount(elem);
+    const names = all(env.tree, (n) => hasClass(n, 'brain-lately-name')).map((n) => text(n));
+    assert(names.includes(longUrl) && names.includes(hexId) && names.includes('Coffee Notes'), `expected all three names, got ${show(names)}`);
+  } finally {
+    g.restore();
+  }
+
+  const css = fs.readFileSync(UI('pages/brain-home/brain.css'), 'utf8');
+  const itemRule = css.match(/\.brain-lately-item\s*\{[^}]*\}/);
+  const nameRule = css.match(/\.brain-lately-name\s*\{[^}]*\}/);
+  assert(itemRule && /min-width:\s*0/.test(itemRule[0]) && /max-width:\s*100%/.test(itemRule[0]), '.brain-lately-item must set min-width: 0 and max-width: 100%');
+  assert(nameRule && /overflow-wrap:\s*anywhere/.test(nameRule[0]) && !/word-break:\s*break-all/.test(nameRule[0]), '.brain-lately-name must use overflow-wrap: anywhere and not word-break: break-all');
+  assert(/min-width:\s*0/.test(nameRule[0]) && /max-width:\s*100%/.test(nameRule[0]), '.brain-lately-name must set min-width: 0 and max-width: 100%');
+});
+
+// ── r. Copy failure and Advanced save failure show words and revert (Item 6) ───────────────────────────────────────
+
+test('r: copy failure shows error with selectable address; failed Advanced save reverts switch and shows error', async () => {
+  // 1a. Missing clipboard API
+  {
+    const g = setupGlobals();
+    Object.defineProperty(global, 'navigator', { value: {}, configurable: true, writable: true });
+    try {
+      const { env, elem } = mountWithBrain(UI('pages/brain-home/ConnectPage.jsx'), {
+        user: userOf('owner', OWNER_PK),
+        onBrain: true,
+        extraStubs: (h) => ({
+          'components/BrainTopBar': { __esModule: true, default: () => h('header', null) },
+        }),
+      });
+      await env.mount(elem);
+      const copyBtn = all(env.tree, (n) => n.type === 'button' && norm(text(n)) === 'Copy')[0];
+      await press(env, copyBtn);
+      assert(text(env.tree).includes('Could not copy. Select the address and copy it.'), 'missing clipboard must show copy error');
+      assert(all(env.tree, (n) => n.type === 'button' && norm(text(n)) === 'Copy').length === 1, 'button must stay Copy on failure');
+    } finally {
+      g.restore();
+    }
+  }
+
+  // 1b. writeText rejects
+  {
+    const g = setupGlobals({ clipboardWrite: async () => { throw new Error('denied'); } });
+    try {
+      const { env, elem } = mountWithBrain(UI('pages/brain-home/ConnectPage.jsx'), {
+        user: userOf('owner', OWNER_PK),
+        onBrain: true,
+        extraStubs: (h) => ({
+          'components/BrainTopBar': { __esModule: true, default: () => h('header', null) },
+        }),
+      });
+      await env.mount(elem);
+      const copyBtn = all(env.tree, (n) => n.type === 'button' && norm(text(n)) === 'Copy')[0];
+      await press(env, copyBtn);
+      assert(text(env.tree).includes('Could not copy. Select the address and copy it.'), 'rejected clipboard must show copy error');
+    } finally {
+      g.restore();
+    }
+  }
+
+  const css = fs.readFileSync(UI('pages/brain-home/brain.css'), 'utf8');
+  const addrRule = css.match(/\.brain-connect-address\s*\{[^}]*\}/);
+  assert(addrRule && /user-select:\s*all/.test(addrRule[0]), '.brain-connect-address must be selectable with user-select: all');
+
+  // 2. Advanced save failure reverts switch and localStorage and shows error (both off->on and on->off)
+  for (const [label, initialVal, nextVal] of [['off->on', false, true], ['on->off', true, false]]) {
+    const storage = makeStorage({ [`tapestry_show_advanced_${OWNER_PK}`]: String(initialVal) });
+    const g = setupGlobals({
+      storage,
+      fetchImpl: async (url, init = {}) => {
+        if (url === '/api/user-prefs' && (!init.method || init.method === 'GET')) {
+          return jsonResp({ success: true, preferences: { showAdvancedTools: initialVal } });
+        }
+        if (url === '/api/user-prefs' && init.method === 'PUT') {
+          return jsonResp({ success: false, error: 'boom' }, 500);
+        }
+        return jsonResp({ success: false }, 404);
+      },
+    });
+    try {
+      const a = mountWithBrain(UI('components/AdvancedToolsSection.jsx'), {
+        user: userOf('owner', OWNER_PK),
+        onBrain: true,
+        useRealAdvancedProvider: true,
+      });
+      await a.env.mount(a.elem);
+      const sw = all(a.env.tree, (n) => n.type === 'input' && n.props.role === 'switch')[0];
+      assert(sw.props.checked === initialVal, `${label}: unexpected initial switch state`);
+      await sw.props.onChange({ target: { checked: nextVal } });
+      await a.env.settle();
+      const swAfter = all(a.env.tree, (n) => n.type === 'input' && n.props.role === 'switch')[0];
+      assert(swAfter.props.checked === initialVal, `${label}: failed PUT must revert switch to ${initialVal}`);
+      assert(storage.getItem(`tapestry_show_advanced_${OWNER_PK}`) === String(initialVal), `${label}: failed PUT must revert localStorage to ${initialVal}`);
+      assert(text(a.env.tree).includes('Could not save. Try again.'), `${label}: failed PUT must show save error`);
+    } finally {
+      g.restore();
+    }
+  }
+});
+
+// ── s. Focus ring, single-row top bar, contrast token, sizes & accent button (Items 7, 8, 9, 10) ──────────────────
+
+test('s: BrainTopBar carries host title; brain.css sets focus ring, 320px single row, >=4.5:1 grey token, sizes, and accent button', async () => {
+  const g = setupGlobals();
+  try {
+    const { env, elem } = mountWithBrain(UI('components/BrainTopBar.jsx'), {
+      user: userOf('owner', OWNER_PK),
+      onBrain: true,
+      showAdvanced: true,
+      props: { current: 'home' },
+      extraStubs: (h) => ({
+        'components/BrainstormUserMenu': { __esModule: true, default: () => h('span', null) },
+      }),
+    });
+    await env.mount(elem);
+    const hostEl = all(env.tree, (n) => hasClass(n, 'brain-top-bar-host'))[0];
+    assert(hostEl && hostEl.props.title === HOST, `host span must carry title=${HOST}`);
+  } finally {
+    g.restore();
+  }
+
+  const css = fs.readFileSync(UI('pages/brain-home/brain.css'), 'utf8');
+  // Item 7: focus ring scoped to .brain-top-bar
+  assert(/\.brain-top-bar\s+\.bs-usermenu-avatar-btn:focus-visible\s*\{[^}]*outline:\s*2px\s+solid\s+var\(--bsp-accent,\s*var\(--accent\)\)/.test(css), 'Item 7: missing :focus-visible outline scoped to .brain-top-bar');
+  // Item 8: single row down to 320px
+  const barInner = css.match(/\.brain-top-bar-inner\s*\{[^}]*\}/);
+  const hostRule = css.match(/\.brain-top-bar-host\s*\{[^}]*\}/);
+  assert(barInner && /flex-wrap:\s*nowrap/.test(barInner[0]), 'Item 8: .brain-top-bar-inner must use flex-wrap: nowrap');
+  assert(hostRule && /overflow:\s*hidden/.test(hostRule[0]) && /text-overflow:\s*ellipsis/.test(hostRule[0]) && /white-space:\s*nowrap/.test(hostRule[0]) && /min-width:\s*0/.test(hostRule[0]), 'Item 8: .brain-top-bar-host must truncate with ellipsis');
+  // Item 9: no --bsp-muted in brain.css; use --bsp-ink-2
+  assert(!/--bsp-muted/.test(css), 'Item 9: brain.css must not use --bsp-muted (4.25:1 in light)');
+  assert(/--bsp-ink-2/.test(css), 'Item 9: brain.css must use --bsp-ink-2 for muted grey text');
+  // Item 10: sizes and accent button
+  assert(/\.brain-top-bar\s*\{[^}]*height:\s*4rem/.test(css), 'Item 10: top bar must be 4rem (64px) tall');
+  assert(/\.brain-main\s*\{[^}]*max-width:\s*38rem/.test(css) && !/max-width:\s*75ch/.test(css), 'Item 10: column must use max-width: 38rem instead of 75ch');
+  assert(/\.brain-heading\s*\{[^}]*font-size:\s*2rem/.test(css), 'Item 10: .brain-heading must be 2rem (32px)');
+  assert(/@media\s*\(max-width:\s*699px\)[\s\S]*\.brain-heading\s*\{[^}]*font-size:\s*1\.75rem/.test(css), 'Item 10: .brain-heading must be 1.75rem (28px) below 700px');
+  assert(/font-size:\s*1\.375rem/.test(css), 'Item 10: section headings must be 1.375rem (22px)');
+  assert(/\.brain-figure-value\s*\{[^}]*font-size:\s*1\.25rem/.test(css) && /\.brain-figure-value\s*\{[^}]*font-weight:\s*600/.test(css), 'Item 10: figure value must be 1.25rem (20px) weight 600');
+  const actionRule = css.match(/\.brain-action\s*\{[^}]*\}/);
+  assert(actionRule && /min-height:\s*2\.75rem/.test(actionRule[0]) && /background:\s*var\(--bsp-accent,\s*var\(--accent\)\)/.test(actionRule[0]) && /color:\s*var\(--bsp-on-accent,\s*var\(--bg\)\)/.test(actionRule[0]), 'Item 10: .brain-action must be 2.75rem tall filled with accent token');
+});
+
+// ── t. Tab titles & Home h1 Your brain (Items 11 & 15) ─────────────────────────────────────────────────────────────
+
+test('t: Home has h1 Your brain in checking, starting, failed-read, and in-use states; tab titles match each brain page', async () => {
+  // Home states with h1 Your brain
+  for (const [label, setupData, setupError, wefts, expectedH1] of [
+    ['checking', null, null, null, 'Your brain'],
+    ['starting', setupBlank({ graph: 'starting' }), null, null, 'Your brain'],
+    ['setup-error', null, 'HTTP 500', null, 'Your brain'],
+    ['wefts-error', setupReady(true), null, 'fail', 'Your brain'],
+    ['in-use', setupReady(true), null, [{ name: 'local', own: true, inGraph: 2 }], 'Your brain'],
+    ['new', setupBlank({ mayInstall: true }), null, null, 'Set up your brain'],
+    ['empty', setupReady(true), null, [], 'Connect your assistant'],
+  ]) {
+    const g = setupGlobals({
+      fetchImpl: async (url) => {
+        if (url === '/api/tapestry/lifecycle/list-wefts') {
+          if (wefts === 'fail') return jsonResp({ success: false, error: 'boom' }, 500);
+          return jsonResp({ success: true, data: { on: true, wefts: wefts || [] } });
+        }
+        if (url.startsWith('/api/tapestry/graph/history')) return jsonResp({ success: true, data: { entries: [], cursor: null } });
+        if (url === '/api/tapestry/rules/check-wire') return jsonResp({ success: true, data: { tight: true, missing: [], brokenEnds: [], rules: [] } });
+        return jsonResp({ success: false }, 404);
+      },
+    });
+    try {
+      const { env, elem } = mountWithBrain(UI('pages/brain-home/BrainHome.jsx'), {
+        user: userOf('owner', OWNER_PK),
+        onBrain: true,
+        setupData,
+        setupError,
+        extraStubs: (h) => ({
+          'components/BrainTopBar': { __esModule: true, default: () => h('header', null) },
+        }),
+      });
+      await env.mount(elem);
+      const h1s = all(env.tree, (n) => n.type === 'h1');
+      assert(h1s.length === 1 && norm(text(h1s[0])) === expectedH1, `Home (${label}): expected single h1 ${show(expectedH1)}, got ${show(h1s.map((h) => norm(text(h))))}`);
+      assert(global.document.title === 'Your brain', `Home (${label}): expected document.title 'Your brain', got ${show(global.document.title)}`);
+    } finally {
+      g.restore();
+    }
+  }
+
+  // Connect, Advanced, Settings titles on a brain; Settings off a brain unchanged.
+  for (const [label, file, onBrain, wantTitle] of [
+    ['Connect', 'pages/brain-home/ConnectPage.jsx', true, 'Connect your assistant'],
+    ['Advanced', 'pages/brain-home/AdvancedPage.jsx', true, 'Advanced'],
+    ['Settings-on', 'pages/BrainstormSettings.jsx', true, 'Settings'],
+    ['Settings-off', 'pages/BrainstormSettings.jsx', false, 'Brainstorm Search'],
+  ]) {
+    const g = setupGlobals();
+    try {
+      const { env, elem } = mountWithBrain(UI(file), {
+        user: userOf('owner', OWNER_PK),
+        onBrain,
+        showAdvanced: false,
+        extraStubs: (h) => ({
+          'components/BrainTopBar': { __esModule: true, default: () => h('header', null) },
+          'components/BrainstormUserMenu': { __esModule: true, default: () => h('span', null), useHouseProfile: () => null },
+          'components/AppearanceControl': { __esModule: true, default: () => h('div', null) },
+          'components/AdvancedToolsSection': { __esModule: true, default: () => h('div', null) },
+          'utils/nostrPublish': { __esModule: true, publishToLocalStrfry: async () => ({ success: false }) },
+          'utils/searchIndex': { __esModule: true, searchIndexIsUp: async () => false },
+          'utils/whichAssistant': { __esModule: true, WHICH_ASSISTANT_COPY: { settingsBeforeAsk: '', unreadable: '' } },
+        }),
+      });
+      await env.mount(elem);
+      assert(global.document.title === wantTitle, `${label}: expected document.title ${show(wantTitle)}, got ${show(global.document.title)}`);
+    } finally {
+      g.restore();
+    }
+  }
+});
+
+// ── u. No placement labels, Docker e2e updated, plain prose in docs (Items 12, 13, 14) ─────────────────────────────
+
+test('u: brainAdvancedLinks drops placement, setup.ui.e2e uses Go to Home and /, and docs use plain sentences', async () => {
+  const advSrc = fs.readFileSync(LIB('brainAdvancedLinks.js'), 'utf8');
+  assert(!/placement/.test(advSrc), 'Item 12: brainAdvancedLinks.js must not contain placement field');
+  const advMod = requireFresh(LIB('brainAdvancedLinks.js'));
+  const wordsMod = requireFresh(LIB('brainHomeWords.js'));
+  const groups = advMod.advancedGroupsFor({ pubkey: OWNER_PK, words: wordsMod.WORDS.advancedPage, assistantManagementPath: '/assistants/manage' });
+  for (const grp of groups) {
+    for (const item of grp.items) {
+      assert(!('placement' in item), `Item 12: item ${item.to} still carries placement`);
+    }
+  }
+
+  const e2eSrc = fs.readFileSync(path.join(REPO, 'test/fiber/setup.ui.e2e.js'), 'utf8');
+  assert(!e2eSrc.includes('Open the Explorer'), 'Item 13: setup.ui.e2e.js still references Open the Explorer');
+  assert(e2eSrc.includes('Go to Home'), 'Item 13: setup.ui.e2e.js must reference Go to Home');
+  assert(/button\('Go to Home'\)\.click\(\)[\s\S]*pathname\s*===\s*'\/'/.test(e2eSrc), 'Item 13: after clicking Go to Home, setup.ui.e2e.js must wait for /');
+
+  for (const rel of [
+    'engineering-team/epics/brain-home.md',
+    'engineering-team/stories/brain-home/1-brain-front-page-and-advanced-menu.md',
+    'engineering-team/stories/brain-home/1-brain-front-page-and-advanced-menu.test-plan.md',
+  ]) {
+    const doc = fs.readFileSync(path.join(REPO, rel), 'utf8');
+    assert(!/[—–]/.test(doc), `Item 14: ${rel} contains em-dash or en-dash`);
+    assert(!/ - /.test(doc), `Item 14: ${rel} contains spaced hyphen as punctuation`);
+    assert(!/^\s*-\s+\*\*/m.test(doc), `Item 14: ${rel} has bold lead-in on a bullet`);
+    assert(!/\btrivial\b/i.test(doc), `Item 14: ${rel} contains the word trivial`);
+  }
+});
+
+// ── v. Short Settings when Advanced is off on a brain (Item 16) ────────────────────────────────────────────────────
+
+test('v: Settings shows only Your Profile, Appearance, and Advanced tools when Advanced is off on a brain', async () => {
+  const settingsStubs = (h) => ({
+    'components/BrainTopBar': { __esModule: true, default: () => h('header', { 'data-stub': 'brain-top-bar' }) },
+    'components/BrainstormUserMenu': { __esModule: true, default: () => h('span', null), useHouseProfile: () => null },
+    'components/AppearanceControl': { __esModule: true, default: () => h('div', { 'data-stub': 'appearance' }) },
+    'components/AdvancedToolsSection': { __esModule: true, default: () => h('section', { 'data-stub': 'advanced-tools' }, 'Advanced tools') },
+    'utils/nostrPublish': { __esModule: true, publishToLocalStrfry: async () => ({ success: false }) },
+    'utils/searchIndex': { __esModule: true, searchIndexIsUp: async () => false },
+    'utils/whichAssistant': { __esModule: true, WHICH_ASSISTANT_COPY: { settingsBeforeAsk: '', unreadable: '' } },
+  });
+
+  // 1. On a brain, Advanced OFF
+  {
+    const g = setupGlobals();
+    try {
+      const { env, elem } = mountWithBrain(UI('pages/BrainstormSettings.jsx'), {
+        user: userOf('owner', OWNER_PK),
+        onBrain: true,
+        showAdvanced: false,
+        extraStubs: settingsStubs,
+      });
+      await env.mount(elem);
+      const t = text(env.tree);
+      assert(all(env.tree, (n) => n.props && n.props['data-stub'] === 'brain-top-bar').length === 1, 'short Settings must show BrainTopBar');
+      assert(text(all(env.tree, (n) => n.type === 'h1')[0]) === 'Settings', 'short Settings must have h1 Settings');
+      for (const keep of ['Your Profile', 'Appearance', 'Advanced tools']) {
+        assert(t.includes(keep), `short Settings must include ${keep}`);
+      }
+      for (const hide of ['Dashboard', 'Personalize your Experience', 'Your pinned tags', 'Your Tapestry Assistant', 'Web of Trust Pipeline', 'Available Trust Metrics', 'Filter & Sort', 'Point of View']) {
+        assert(!t.includes(hide), `short Settings must hide ${hide}`);
+      }
+    } finally {
+      g.restore();
+    }
+  }
+
+  // 2. On a brain, Advanced ON
+  {
+    const g = setupGlobals();
+    try {
+      const { env, elem } = mountWithBrain(UI('pages/BrainstormSettings.jsx'), {
+        user: userOf('owner', OWNER_PK),
+        onBrain: true,
+        showAdvanced: true,
+        extraStubs: settingsStubs,
+      });
+      await env.mount(elem);
+      const t = text(env.tree);
+      for (const showItem of ['Dashboard', 'Your Profile', 'Appearance', 'Advanced tools', 'Your pinned tags', 'Your Tapestry Assistant', 'Web of Trust Pipeline', 'Point of View']) {
+        assert(t.includes(showItem), `full brain Settings must include ${showItem}`);
+      }
+    } finally {
+      g.restore();
+    }
+  }
+
+  // 3. Off a brain
+  {
+    const g = setupGlobals();
+    try {
+      const { env, elem } = mountWithBrain(UI('pages/BrainstormSettings.jsx'), {
+        user: userOf('owner', OWNER_PK),
+        onBrain: false,
+        showAdvanced: false,
+        extraStubs: settingsStubs,
+      });
+      await env.mount(elem);
+      const t = text(env.tree);
+      assert(all(env.tree, (n) => hasClass(n, 'bss-top-bar')).length === 1, 'non-brain Settings must keep .bss-top-bar');
+      assert(!t.includes('Advanced tools'), 'non-brain Settings must omit Advanced tools');
+      for (const showItem of ['Dashboard', 'Your Profile', 'Appearance', 'Your pinned tags', 'Your Tapestry Assistant', 'Web of Trust Pipeline', 'Point of View']) {
+        assert(t.includes(showItem), `non-brain Settings must keep ${showItem}`);
+      }
+    } finally {
+      g.restore();
+    }
+  }
+});
+
+// ── w. Added lately lists additions only (Item 17) ─────────────────────────────────────────────────────────────────
+
+test('w: Added lately lists only additions and omits edits, deletes, links, and exports', async () => {
+  const nowIso = (m) => new Date(Date.now() - m * 60 * 1000).toISOString();
+  const entries = [
+    { id: '1', at: nowIso(10), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph create-element', keys: ['local#e1', 'local#parent'], changes: [{ change: 'element-created', node: 'local#e1', from: 'local#parent' }] },
+    { id: '2', at: nowIso(20), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph update-node', keys: ['local#edit'], changes: [{ change: 'field-changed', node: 'local#edit' }] },
+    { id: '3', at: nowIso(30), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph delete-node', keys: ['local#del'], changes: [{ change: 'node-deleted', node: 'local#del' }] },
+    { id: '4', at: nowIso(40), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph create-concept', keys: ['local#c1'], changes: [{ change: 'concept-created', concept: 'local#c1', nodes: ['local#c1', 'local#c1core'] }] },
+    { id: '5', at: nowIso(50), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph adopt', keys: ['local#ad1'], changes: [{ change: 'item-adopted', element: 'local#ad1', concept: 'local#parent' }] },
+    { id: '6', at: nowIso(60), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph add-relationship', keys: ['local#rel1'], changes: [{ change: 'relationship-added', from: 'local#rel1', to: 'local#parent' }] },
+    { id: '7', at: nowIso(70), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'export send', keys: ['local#exp1'], changes: [{ change: 'letter-sent', node: 'local#exp1' }] },
+    { id: '8', at: nowIso(80), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph create-set', keys: ['local#s1'], changes: [{ change: 'set-created', node: 'local#s1', from: 'local#parent' }] },
+    { id: '9', at: nowIso(90), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'import file', keys: ['local#imp1'], changes: [{ change: 'nodes-added', nodes: ['local#imp1'] }] },
+    { id: '10', at: nowIso(100), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph create-element', keys: ['local#gone', 'local#parent'], changes: [{ change: 'element-created', node: 'local#gone', from: 'local#parent' }] },
+  ];
+  const nodes = [
+    { tapestryKey: 'local#e1', exists: true, name: 'New Element' },
+    { tapestryKey: 'local#parent', exists: true, name: 'Parent Set' },
+    { tapestryKey: 'local#edit', exists: true, name: 'Edited Thing' },
+    { tapestryKey: 'local#del', exists: true, name: 'Deleted Thing' },
+    { tapestryKey: 'local#c1', exists: true, name: 'New Concept' },
+    { tapestryKey: 'local#ad1', exists: true, name: 'Adopted Item' },
+    { tapestryKey: 'local#rel1', exists: true, name: 'Linked Thing' },
+    { tapestryKey: 'local#exp1', exists: true, name: 'Exported Thing' },
+    { tapestryKey: 'local#s1', exists: true, name: 'New Set' },
+    { tapestryKey: 'local#imp1', exists: true, name: 'Imported Thing' },
+    { tapestryKey: 'local#gone', exists: false, name: null },
+  ];
+
+  const g = setupGlobals({
+    fetchImpl: async (url) => {
+      if (url === '/api/tapestry/lifecycle/list-wefts') return jsonResp({ success: true, data: { on: true, wefts: [{ name: 'local', own: true, inGraph: 10 }] } });
+      if (url.startsWith('/api/tapestry/graph/history')) return jsonResp({ success: true, data: { entries, cursor: null } });
+      if (url.startsWith('/api/tapestry/graph/lookup-nodes')) return jsonResp({ success: true, data: { pov: 'everyone', nodes } });
+      if (url === '/api/tapestry/rules/check-wire') return jsonResp({ success: true, data: { tight: true, missing: [], brokenEnds: [], rules: [] } });
+      return jsonResp({ success: false }, 404);
+    },
+  });
+  try {
+    const { env, elem } = mountWithBrain(UI('pages/brain-home/BrainHome.jsx'), {
+      user: userOf('owner', OWNER_PK),
+      onBrain: true,
+      setupData: setupReady(true),
+      extraStubs: (h) => ({
+        'components/BrainTopBar': { __esModule: true, default: () => h('header', null) },
+      }),
+    });
+    await env.mount(elem);
+    const names = all(env.tree, (n) => hasClass(n, 'brain-lately-name')).map((n) => text(n));
+    assert(show(names) === show(['New Element', 'New Concept', 'Adopted Item', 'New Set', 'Imported Thing']), `expected only additions in order, got ${show(names)}`);
+    assert(!names.includes('Parent Set'), 'deleted created element must not fall back to parent set name');
+  } finally {
+    g.restore();
+  }
+
+  // Only edits/deletes/links -> Added lately omitted.
+  const g2 = setupGlobals({
+    fetchImpl: async (url) => {
+      if (url === '/api/tapestry/lifecycle/list-wefts') return jsonResp({ success: true, data: { on: true, wefts: [{ name: 'local', own: true, inGraph: 2 }] } });
+      if (url.startsWith('/api/tapestry/graph/history')) {
+        return jsonResp({
+          success: true,
+          data: {
+            entries: [
+              { id: 'u1', at: nowIso(10), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph update-node', keys: ['local#edit'], changes: [{ change: 'field-changed', node: 'local#edit' }] },
+            ],
+            cursor: null,
+          },
+        });
+      }
+      if (url.startsWith('/api/tapestry/graph/lookup-nodes')) return jsonResp({ success: true, data: { pov: 'everyone', nodes: [{ tapestryKey: 'local#edit', exists: true, name: 'Edited Thing' }] } });
+      if (url === '/api/tapestry/rules/check-wire') return jsonResp({ success: true, data: { tight: true, missing: [], brokenEnds: [], rules: [] } });
+      return jsonResp({ success: false }, 404);
+    },
+  });
+  try {
+    const { env, elem } = mountWithBrain(UI('pages/brain-home/BrainHome.jsx'), {
+      user: userOf('owner', OWNER_PK),
+      onBrain: true,
+      setupData: setupReady(true),
+      extraStubs: (h) => ({
+        'components/BrainTopBar': { __esModule: true, default: () => h('header', null) },
+      }),
+    });
+    await env.mount(elem);
+    assert(!text(env.tree).includes('Added lately'), 'Added lately must hide when history holds only edits/deletes/links');
+  } finally {
+    g2.restore();
+  }
 });
 
 // ── runner ─────────────────────────────────────────────────────────────────────────────────────────────────────────

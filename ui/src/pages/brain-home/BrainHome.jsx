@@ -33,17 +33,39 @@ async function readJson(url) {
 
 export default function BrainHome() {
   const { user } = useAuth() || {};
-  const { setupData, setupError, refreshSetup } = useBrainMode();
+  const { setupData, setupError, refreshSetup, consumeFreshSetup } = useBrainMode();
   const navigate = useNavigate();
 
   const [query, setQuery] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
+  const [setupChecked, setSetupChecked] = useState(false);
   const [content, setContent] = useState({ status: 'idle', ownCount: null, recent: [], error: null });
   const [check, setCheck] = useState({ status: 'idle', tight: null });
 
-  const isStarting = Boolean(setupData && setupData.graph === 'starting');
-  const isNew = Boolean(setupData && needsSetup(setupData) && !isStarting);
-  const isSetUp = Boolean(setupData && !needsSetup(setupData) && !setupError);
+  const isStarting = Boolean(setupChecked && setupData && setupData.graph === 'starting');
+  const isNew = Boolean(setupChecked && setupData && needsSetup(setupData) && !isStarting);
+  const isSetUp = Boolean(setupChecked && setupData && !needsSetup(setupData) && !setupError);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const prev = document.title;
+    document.title = WORDS.homeHeading;
+    return () => { document.title = prev; };
+  }, []);
+
+  // Re-read setup status whenever Home opens (unless BrainModeProvider just fetched it for this load).
+  useEffect(() => {
+    if (consumeFreshSetup && consumeFreshSetup()) {
+      setSetupChecked(true);
+      return undefined;
+    }
+    let alive = true;
+    setSetupChecked(false);
+    Promise.resolve(refreshSetup ? refreshSetup() : undefined).finally(() => {
+      if (alive) setSetupChecked(true);
+    });
+    return () => { alive = false; };
+  }, [consumeFreshSetup, refreshSetup]);
 
   // Poll every few seconds while the graph database is starting.
   useEffect(() => {
@@ -142,17 +164,28 @@ export default function BrainHome() {
   }, [query, navigate]);
 
   let body;
-  if (setupError) {
+  if (setupChecked && setupError) {
     body = (
       <section className="brain-error">
+        <h1 className="brain-heading">{WORDS.homeHeading}</h1>
         <p className="brain-status" role="alert">{WORDS.readError}</p>
         <button type="button" className="brain-action" onClick={retryAll}>{WORDS.lookAgain}</button>
       </section>
     );
-  } else if (!setupData) {
-    body = <p className="brain-status" role="status">{WORDS.loading}</p>;
+  } else if (!setupChecked || !setupData) {
+    body = (
+      <>
+        <h1 className="brain-heading">{WORDS.homeHeading}</h1>
+        <p className="brain-status" role="status">{WORDS.loading}</p>
+      </>
+    );
   } else if (isStarting) {
-    body = <p className="brain-status" role="status">{WORDS.starting}</p>;
+    body = (
+      <>
+        <h1 className="brain-heading">{WORDS.homeHeading}</h1>
+        <p className="brain-status" role="status">{WORDS.starting}</p>
+      </>
+    );
   } else if (isNew) {
     body = (
       <section className="brain-state brain-state-new">
@@ -168,10 +201,16 @@ export default function BrainHome() {
       </section>
     );
   } else if (content.status === 'idle' || content.status === 'loading') {
-    body = <p className="brain-status" role="status">{WORDS.loading}</p>;
+    body = (
+      <>
+        <h1 className="brain-heading">{WORDS.homeHeading}</h1>
+        <p className="brain-status" role="status">{WORDS.loading}</p>
+      </>
+    );
   } else if (content.status === 'error') {
     body = (
       <section className="brain-error">
+        <h1 className="brain-heading">{WORDS.homeHeading}</h1>
         <p className="brain-status" role="alert">{WORDS.readError}</p>
         <button type="button" className="brain-action" onClick={retryAll}>{WORDS.lookAgain}</button>
       </section>
@@ -187,6 +226,7 @@ export default function BrainHome() {
   } else {
     body = (
       <div className="brain-state brain-state-in-use">
+        <h1 className="brain-heading">{WORDS.homeHeading}</h1>
         <form className="brain-search-form" onSubmit={onSearchSubmit}>
           <label htmlFor="brain-home-search" className="brain-search-label">{WORDS.inUse.searchLabel}</label>
           <div className="brain-search-row">

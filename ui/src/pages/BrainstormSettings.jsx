@@ -5,6 +5,8 @@ import { searchIndexIsUp } from '../utils/searchIndex';
 import { usePov } from '../context/PovContext';
 import { useConfig } from '../context/ConfigContext';
 import { useBrainMode } from '../context/BrainModeContext';
+import { useAdvancedTools } from '../context/AdvancedToolsContext';
+import { WORDS } from '@tapestry/brainHomeWords';
 import BrainTopBar from '../components/BrainTopBar';
 import AdvancedToolsSection from '../components/AdvancedToolsSection';
 import BrainstormUserMenu, { useHouseProfile } from '../components/BrainstormUserMenu';
@@ -29,11 +31,21 @@ function timeAgoShort(unixSeconds) {
 /* ── Main Component ──────────────────────────────────── */
 
 export default function BrainstormSettings() {
-  const { user, login, logout } = useAuth();
+  const { user, loading: authLoading, login, logout } = useAuth();
   const { aRelays } = useConfig();
-  const { onBrain } = useBrainMode();
+  const { onBrain, cachedYes, settled: brainSettled } = useBrainMode();
+  const { showAdvanced, loading: advancedLoading } = useAdvancedTools();
+  const brainLoading = (cachedYes && (authLoading || !brainSettled)) || (onBrain && advancedLoading);
+  const shortBrainSettings = onBrain && !advancedLoading && !showAdvanced;
   // The owner before the ask hears that the SBA acts for them (ADR owner-assistant/0005 decision 5).
   const assistantState = ownerAssistantState(user);
+
+  useEffect(() => {
+    if (!(brainLoading || onBrain) || typeof document === 'undefined') return undefined;
+    const prev = document.title;
+    document.title = WORDS.nav.settings;
+    return () => { document.title = prev; };
+  }, [brainLoading, onBrain]);
 
   // WoT pipeline state.
   // has10040 strictly means "10040 is in the local strfry relay" — that's the
@@ -211,7 +223,7 @@ export default function BrainstormSettings() {
 
   // ── Main pipeline ──
   useEffect(() => {
-    if (!user) return;
+    if (!user || brainLoading || shortBrainSettings) return;
     let cancelled = false;
 
     (async () => {
@@ -369,7 +381,7 @@ export default function BrainstormSettings() {
     })();
 
     return () => { cancelled = true; };
-  }, [user, refreshKey]);
+  }, [user, refreshKey, brainLoading, shortBrainSettings]);
 
   // Publish the externally-found 10040 to local strfry, then re-run the pipeline.
   async function importLocal10040() {
@@ -399,6 +411,19 @@ export default function BrainstormSettings() {
   const displayName = user?.profile?.name || user?.pubkey?.slice(0, 12) + '…';
   const picture = user?.profile?.picture;
 
+  // Waiting on session, brain mode, or Advanced switch on a brain
+  if (brainLoading) {
+    return (
+      <div className="bsp-page brain-page">
+        <BrainTopBar current="settings" />
+        <main className="brain-main">
+          <h1 className="brain-heading">{WORDS.nav.settings}</h1>
+          <p className="brain-status" role="status">{WORDS.loading}</p>
+        </main>
+      </div>
+    );
+  }
+
   // Not signed in
   if (!user) {
     return (
@@ -415,6 +440,37 @@ export default function BrainstormSettings() {
             <p>Sign in with nostr to personalize your search experience.</p>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  // Short Settings on a brain when Advanced tools is off
+  if (shortBrainSettings) {
+    return (
+      <div className="bsp-page brain-page">
+        <BrainTopBar current="settings" />
+        <main className="brain-main">
+          <h1 className="brain-heading">{WORDS.nav.settings}</h1>
+
+          <div className="bss-card">
+            <div className="bss-card-header">Your Profile</div>
+            <div className="bss-profile-row">
+              {picture ? (
+                <img src={picture} alt="" className="bss-avatar" onError={e => { e.target.style.display = 'none'; }} />
+              ) : (
+                <div className="bss-avatar bss-avatar-placeholder">{(displayName || '?')[0].toUpperCase()}</div>
+              )}
+              <div>
+                <div className="bss-profile-name">{displayName}</div>
+                <div className="bss-profile-pubkey">{user.pubkey.slice(0, 16)}…{user.pubkey.slice(-8)}</div>
+              </div>
+            </div>
+          </div>
+
+          <AppearanceCard />
+
+          <AdvancedToolsSection />
+        </main>
       </div>
     );
   }

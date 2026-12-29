@@ -180,11 +180,11 @@ const router = createBrowserRouter([
   },
   {
     path: '/connect',
-    element: <ConnectPage />,
+    element: <ConnectPage notFound={<NotFound />} />,
   },
   {
     path: '/advanced',
-    element: <AdvancedPage />,
+    element: <AdvancedPage notFound={<NotFound />} />,
   },
   {
     path: '/user/:pubkey',

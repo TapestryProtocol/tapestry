@@ -14,8 +14,8 @@ function currentHost() {
 }
 
 export default function BrainTopBar({ current = 'home' }) {
-  const { user, login, logout } = useAuth() || {};
-  const { showAdvanced } = useAdvancedTools();
+  const { user, loading: authLoading, login, logout } = useAuth() || {};
+  const { showAdvanced, loading: advancedLoading } = useAdvancedTools();
   const host = currentHost();
   const currentKey = current === 'home' ? 'brain-home'
     : current === 'settings' ? 'brain-settings'
@@ -25,7 +25,7 @@ export default function BrainTopBar({ current = 'home' }) {
   return (
     <header className="brain-top-bar">
       <div className="brain-top-bar-inner">
-        <span className="brain-top-bar-host">{host}</span>
+        <span className="brain-top-bar-host" title={host}>{host}</span>
         <nav className="brain-top-bar-nav" aria-label="Primary">
           <Link
             to="/"
@@ -41,7 +41,7 @@ export default function BrainTopBar({ current = 'home' }) {
           >
             {WORDS.nav.settings}
           </Link>
-          {showAdvanced && (
+          {!advancedLoading && showAdvanced && (
             <Link
               to="/advanced"
               className={`brain-top-bar-link${current === 'advanced' ? ' is-current' : ''}`}
@@ -52,15 +52,17 @@ export default function BrainTopBar({ current = 'home' }) {
           )}
         </nav>
         <div className="brain-top-bar-account">
-          <BrainstormUserMenu
-            user={user}
-            login={login}
-            logout={logout}
-            showAlerts={false}
-            showIcons={false}
-            buttonLabel={WORDS.nav.accountMenu}
-            currentKey={currentKey}
-          />
+          {!authLoading && (
+            <BrainstormUserMenu
+              user={user}
+              login={login}
+              logout={logout}
+              showAlerts={false}
+              showIcons={false}
+              buttonLabel={WORDS.nav.accountMenu}
+              currentKey={currentKey}
+            />
+          )}
         </div>
       </div>
     </header>

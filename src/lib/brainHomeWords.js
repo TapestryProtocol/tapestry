@@ -1,6 +1,7 @@
 'use strict';
 
 const WORDS = Object.freeze({
+  homeHeading: 'Your brain',
   loading: 'Looking at your brain…',
   starting: 'Your brain is starting. This page looks again by itself.',
   readError: 'Could not read your brain.',
@@ -39,6 +40,7 @@ const WORDS = Object.freeze({
     heading: 'Advanced tools',
     switchLabel: 'Show advanced tools',
     sentence: 'Shows the Explorer and the older dashboards in the menu. Only you see this change.',
+    saveFailed: 'Could not save. Try again.',
   }),
   advancedPage: Object.freeze({
     heading: 'Advanced',
@@ -61,6 +63,7 @@ const WORDS = Object.freeze({
     step1Label: "1. Your brain's address:",
     copy: 'Copy',
     copied: 'Copied',
+    copyFailed: 'Could not copy. Select the address and copy it.',
     step2Label: '2. The key it makes for your assistant, added here as an admin:',
     addKey: 'Add the key',
     ownerOnly: "Only the brain's owner can add a key.",

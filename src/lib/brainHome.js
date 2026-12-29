@@ -94,12 +94,62 @@ function candidateKeysForEntry(entry) {
   return keys;
 }
 
+const ADDITION_CHANGE_KINDS = Object.freeze(new Set([
+  'element-created',
+  'concept-created',
+  'set-created',
+  'item-adopted',
+  'nodes-added',
+  'atom-created',
+  'value-node-created',
+  'property-added',
+]));
+
+function additionKeysForEntry(entry) {
+  const seen = new Set();
+  const keys = [];
+  const add = (k) => {
+    if (typeof k === 'string' && k && !seen.has(k)) {
+      seen.add(k);
+      keys.push(k);
+    }
+  };
+  if (entry && Array.isArray(entry.changes)) {
+    for (const c of entry.changes) {
+      if (!c || typeof c !== 'object' || !ADDITION_CHANGE_KINDS.has(c.change)) continue;
+      if (c.change === 'item-adopted') {
+        add(c.element);
+      } else if (c.change === 'concept-created') {
+        add(c.concept);
+        if (Array.isArray(c.nodes)) {
+          for (const k of c.nodes) add(k);
+        }
+      } else if (c.change === 'nodes-added') {
+        if (Array.isArray(c.nodes)) {
+          for (const k of c.nodes) add(k);
+        }
+      } else {
+        add(c.node);
+      }
+    }
+  }
+  return keys;
+}
+
+function isAdditionEntry(entry) {
+  return Boolean(
+    entry && Array.isArray(entry.changes) && entry.changes.some(
+      (c) => c && typeof c === 'object' && ADDITION_CHANGE_KINDS.has(c.change)
+    )
+  );
+}
+
 function allHistoryLookupKeys(entries, maxKeys = 100) {
   const seen = new Set();
   const keys = [];
   if (!Array.isArray(entries)) return keys;
   for (const entry of entries) {
-    for (const k of candidateKeysForEntry(entry)) {
+    for (const k of additionKeysForEntry(entry)) {
       if (!seen.has(k)) {
         seen.add(k);
         keys.push(k);
@@ -188,9 +238,9 @@ function recentAddedFromHistory(entries, resolvedNodes, { viewerPubkey, words, e
   }
   const out = [];
   for (const entry of entries) {
-    if (!entry || typeof entry !== 'object') continue;
+    if (!entry || typeof entry !== 'object' || !isAdditionEntry(entry)) continue;
     let name = null;
-    for (const k of candidateKeysForEntry(entry)) {
+    for (const k of additionKeysForEntry(entry)) {
       const hit = byKey.get(k);
       if (!hit) continue;
       const own = typeof hit.name === 'string' && hit.name.trim() ? hit.name.trim() : null;
@@ -224,6 +274,9 @@ module.exports = {
   isOwnerOrAdmin,
   needsSetup,
   ownCountFromWefts,
+  ADDITION_CHANGE_KINDS,
+  additionKeysForEntry,
+  isAdditionEntry,
   candidateKeysForEntry,
   allHistoryLookupKeys,
   shortNpubOf,
