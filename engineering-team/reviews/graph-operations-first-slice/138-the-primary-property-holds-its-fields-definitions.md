@@ -96,3 +96,33 @@
 ## Verdict (round 3)
 
 **CHANGES_REQUESTED**
+
+# Round 4
+
+**Diff:** `git diff origin/staging HEAD` (commit 5ba03eef1). The fixes since round 3 were checked by the same agent as rounds 2 and 3, which found nothing blocking.
+
+## Quality gates
+
+- [x] `npm test`: `20261229T200628Z-16781-cc10 [review138e]` on 5ba03eef: 15,918 passed, 2 failed, 683 skipped, 877 of 877 suites. Neither failure comes from this story:
+  - `brains-launcher-service`, "with a registry it can't write": it needs a user that file modes bind, and this container runs as root.
+  - `sign-in-handshake`, "the first step asks the settings reader for nothing": it now and then reads another request's log lines (ledger row `2026-12-27-sign-in-suite-log-race`). Run alone three times on the same commit, it passed 15 of 15 each time.
+- [ ] `npm run test:playwright`: not run. The story changes no page.
+
+## Findings
+
+- **Rounds 1 to 3:** findings 1 to 6 and 9 to 16 are fixed. PD13 to PD23 hold them, and the parts broken on purpose made them fail, but for the one in finding 19.
+- **AC1 to AC9 and AC11** have passing tests. **AC10** is answered in the ADR, under "The relationship".
+
+### Blocking
+
+None in the code. **Open:** ADR 0138 Amendment 2 item 1 has an exception that the owner hasn't accepted yet (finding 13).
+
+### Non-blocking, recorded for later in ledger row `2026-12-29-small-gaps-in-definition-copies`
+
+17. **`describe-concept.js`.** The warning about another author's node is missing when that node is the primary property.
+18. **`_properties.js`, `listOf`.** A rename can keep a field inside the copy of a property whose node isn't an object, where the copy was edited by hand.
+19. **PD23.** Nothing fails if a copy is judged against the schema's text for a field with no node.
+
+## Verdict (round 4)
+
+Waiting for the owner's answer on the exception.
