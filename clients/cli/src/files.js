@@ -104,7 +104,9 @@ function parseJsonBody(origin, what, status, text, cookies, bytesSent) {
     const size = typeof bytesSent === 'number' ? ` (${commas(bytesSent)} bytes)` : '';
     throw new Failed(`${origin} answered ${what} with HTTP 413: the instance, or a proxy in front of it, refused the request's body${size} as too large.`);
   }
-  throw new Failed(`${origin} answered ${what} with HTTP ${status} that isn't JSON (${JSON.stringify(String(text).slice(0, 80))}). Is it a Tapestry instance?`);
+  const err = new Failed(`${origin} answered ${what} with HTTP ${status} that isn't JSON (${JSON.stringify(String(text).slice(0, 80))}). Is it a Tapestry instance?`);
+  err.transport = { kind: 'non-json', httpStatus: status, requestSent: true };
+  throw err;
 }
 
 /** Read a bounded text response from `res`, bumping `timer` on each chunk and checking `res.complete`. */

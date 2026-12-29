@@ -135,14 +135,14 @@ When your person asks something the graph may hold:
 
 ## Answers, refusals and exit codes
 
-stdout carries only the instance's JSON answer: `{ "success": true, "data": … }`, or a refusal, `{ "success": false, "error", "code", "input" }`, where `input` names the input at fault, if one is. Everything else goes to stderr.
+stdout carries the instance's JSON answer: `{ "success": true, "data": … }`, or a refusal, `{ "success": false, "error", "code", "input" }`, where `input` names the input at fault, if one is. When a write gets no clear answer after it was sent (a non-JSON page, an undeclared 502, 503 or 504, a time-out, or a lost connection), stdout carries the CLI's own `{ "success": false, "code": "outcome-unknown", "error": … }` JSON instead. Everything else goes to stderr.
 
 | Exit | Meaning | What to do |
 |---|---|---|
 | 0 | answered | use `data` |
 | 1 | refused | read `code`, `error` and `input`, then fix the call, or stop and say why |
 | 2 | usage | the command line is wrong, or something isn't set up: read stderr |
-| 3 | failed | the instance failed, couldn't be reached, timed out (`TAPESTRY_TIMEOUT`, in seconds, 300 by default) or answered something that isn't its JSON: read stderr. A read may be tried once more. A write may have run before it failed, so read back what it would have changed before you try it again |
+| 3 | failed | the instance failed, couldn't be reached, timed out (`TAPESTRY_TIMEOUT`, in seconds, 300 by default) or answered something that isn't its JSON: read stderr. A read may be tried once more. A write that got no clear answer prints `outcome-unknown` on stdout and `outcome unknown` on stderr: the change may have been saved, so read back what it would have changed, for instance with `graph history`, before sending it again |
 
 An operation that takes `cursor` answers one page a call, with `data.cursor` for the next page, null on the last. `tapestry --all-pages <group> <operation> …` follows it to the last page and answers `{ "success": true, "pages": <n>, "data": [ … ] }`, each page's `data` in order, so the last element holds any totals. A page that is refused or fails ends the call with that page's answer and its exit code. A page that gets no answer, because the instance couldn't be reached or timed out, ends it with exit 3 and nothing on stdout. Either way the pages before it are not printed, and stderr says which page it was. A cursor the instance repeats, or more pages than `--max-pages <n>` allows (1000 by default), fails the call, exit 3, with nothing on stdout: read stderr.
 

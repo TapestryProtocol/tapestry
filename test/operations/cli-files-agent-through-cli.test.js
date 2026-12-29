@@ -590,6 +590,15 @@ async function startFaultServer(trapUrl) {
         refuseUpload(req, res, 413, { 'Content-Type': 'text/html' }, '<html><body>413 Request Entity Too Large</body></html>');
         return;
       }
+      if (mode === 'proxy-504-html') {
+        req.resume();
+        req.on('end', () => {
+          const html = '<html><head><title>504 Gateway Time-out</title></head><body><h1>504 Gateway Time-out from proxy</h1></body></html>';
+          res.writeHead(504, { 'Content-Type': 'text/html', 'Content-Length': String(Buffer.byteLength(html)) });
+          res.end(html);
+        });
+        return;
+      }
       if (mode === 'forbidden-403') {
         refuseUpload(req, res, 403, JSON_TYPE, JSON.stringify({ success: false, error: 'Only the owner can do this.', code: 'not-allowed' }));
         return;
@@ -1590,6 +1599,35 @@ test('CF20: each fault-server upload mode that answers early reads the whole bod
   }
 
   assert(problems.length === 0, `the fault server must refuse an upload as an instance does:${NL}        ${problems.join(`${NL}        `)}`);
+});
+
+// ── CF21: upload answered 504 with an HTML page ───────────────────────────────────────────────────────────────────
+
+test('CF21: an upload answered 504 with an HTML page exits 3 with outcome-unknown, once, without asking if it is a Tapestry instance', async () => {
+  await ready();
+  const d = tmp('cf21-');
+  const f = path.join(d, 'upload.tar');
+  fs.writeFileSync(f, Buffer.from('upload-payload'));
+  const fa = { home: newHome(), env: { TAPESTRY_INSTANCE: FAULT.url, TAPESTRY_KEY_FILE: OWNER_AGENT.keyFile } };
+  const before = FAULT.requests().filter((x) => x.path === '/api/tapestry/fault/ul' && x.url.includes('mode=proxy-504-html')).length;
+  const r = await cli(['--file-body', f, 'fault', 'ul', '--mode', 'proxy-504-html'], { agent: fa });
+  const after = FAULT.requests().filter((x) => x.path === '/api/tapestry/fault/ul' && x.url.includes('mode=proxy-504-html')).length;
+  assert(r.code === 3, `upload 504 HTML must exit 3; ${said(r)}`);
+  const j = json(r.stdout);
+  assert(
+    j && j.success === false && j.code === 'outcome-unknown' && typeof j.error === 'string'
+      && /may have been saved/i.test(j.error) && /graph history/i.test(j.error) && !/Is it a Tapestry instance/i.test(j.error),
+    `upload 504 HTML must print outcome-unknown JSON on stdout; ${said(r)}`,
+  );
+  const lines = r.stderr.trim().split(NL);
+  assert(lines.length === 1, `expected one stderr line; got ${show(r.stderr)}`);
+  assert(
+    lines[0].startsWith(`fault ul outcome unknown on ${FAULT.url} (HTTP 504): `)
+      && /may have been saved/i.test(lines[0]) && /graph history/i.test(lines[0])
+      && lines[0].includes('504 Gateway Time-out') && !/Is it a Tapestry instance/i.test(lines[0]),
+    `stderr must start with fault ul outcome unknown and keep the HTML snippet; got ${show(lines[0])}`,
+  );
+  assert(after === before + 1, `upload must be sent once; got ${after - before}`);
 });
 
 async function runAll() {
