@@ -114,7 +114,7 @@ const routesOfApp = () => {
   return [...app.slice(app.indexOf('createBrowserRouter([')).matchAll(/^ {4}path: '([^']+)'/gm)].map((m) => m[1]);
 };
 
-test('LN4: the Explorer and the sign-in page wear Linen, and no other page of the app does', async () => {
+test('LN4: the Explorer and the sign-in page wear Linen, and on an install that is not a brain no other page of the app does', async () => {
   const { skinFor, LINEN } = jsxEnv().load(SKIN);
   assert(LINEN === '2', `Linen is skin 2; got ${show(LINEN)}`);
   for (const p of ['/explorer', '/explorer/', '/explorer/setup', '/explorer/concepts', '/explorer/node/local%231', '/Explorer/Setup', '/sign-in', '/sign-in/']) {
@@ -153,14 +153,16 @@ test('LN5: a page wears its skin before the app first draws, keeps it while it s
   });
 });
 
-test("LN6: only the Explorer's page and the sign-in page wear a skin and bring linen.css, and nothing else sets data-skin", () => {
+test("LN6: only the Explorer's page and the sign-in page wear a skin on every install, only a brain's own four pages ask whether to, and nothing else sets data-skin", () => {
   const code = filesUnder('ui/src', /\.(jsx|js|css)$/);
   const having = (re, not) => code.filter((f) => f !== not && re.test(read(f))).sort();
   const wears = having(/usePageSkin\(\);/, SKIN);
   assert(show(wears) === show(['ui/src/pages/SignIn.jsx', 'ui/src/pages/explorer/ExplorerPage.jsx']), `the two pages; got ${show(wears)}`);
+  const asks = having(/usePageSkin\([^)]/, SKIN);
+  assert(show(asks) === show(['ui/src/pages/BrainstormSettings.jsx', 'ui/src/pages/brain-home/AdvancedPage.jsx', 'ui/src/pages/brain-home/ConnectPage.jsx', 'ui/src/pages/brain-home/HomeRoute.jsx']), `the four that say whether the install is a brain (brain-home #2); got ${show(asks)}`);
   const brings = having(/import '[^']*skins\/linen\.css'/);
   assert(show(brings) === show(['ui/src/pages/SignIn.jsx', 'ui/src/pages/explorer/ExplorerFrame.jsx']), `the two that need it; got ${show(brings)}`);
-  const sets = code.filter((f) => ![SKIN, LINEN_CSS].includes(f) && /data-skin|dataset\.skin/.test(read(f)));
+  const sets = code.filter((f) => ![SKIN, LINEN_CSS, 'ui/src/skins/linen-brain.css'].includes(f) && /data-skin|dataset\.skin/.test(read(f)));
   assert(sets.length === 0 && !/data-skin/.test(read('ui/index.html')), `skin.js alone sets the attribute; also named in ${show(sets)}`);
 });
 

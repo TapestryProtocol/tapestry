@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useBrainMode } from '../../context/BrainModeContext';
 import BrainstormUserMenu from '../../components/BrainstormUserMenu';
+import BrainTopBar from '../../components/BrainTopBar';
 import { announceFloatingOpen, onOtherFloatingOpen } from '@tapestry/explorerFloating';
 import { menuUser } from '@tapestry/explorerGate';
 import { WORDS } from '@tapestry/explorerWords';
@@ -27,6 +29,10 @@ import '../../skins/linen.css';
  * The bar takes the design shell's look (ADR 0009 Decision 3): explorer.css draws it, and an inner column holds its
  * items, as wide as the Explorer's own content.
  *
+ * On a brain the bar is the brain's own, BrainTopBar, with this page's menu and an admin's role line in it (ADR
+ * brain-home/0001). The brain's logo and links say whose it is, so the owner's line and the wordmark stay off it. While
+ * the install's answer is on its way, the one this browser kept decides; with none kept, the bar below stands.
+ *
  * `contextRow`, when given, stands between the top bar and main: the trail and "Copy link" (tapestry-explorer-connections
  * #1; ADR tapestry-explorer-connections/0001 Decision 5). ExplorerPage gives it only while the gate is open.
  *
@@ -45,6 +51,7 @@ export default function ExplorerFrame({ gate, onSignedOut, contextRow = null, le
   const { user: authUser, login, logout } = useAuth();
   const { state, pubkey, classification } = gate;
   const { openRequest } = useFirmwareSafety();
+  const { onBrain, checking } = useBrainMode();
   const user = useMemo(() => menuUser({ pubkey, classification }, authUser), [authUser, pubkey, classification]);
 
   const [menuCloseSignal, setMenuCloseSignal] = useState(0);
@@ -61,8 +68,25 @@ export default function ExplorerFrame({ gate, onSignedOut, contextRow = null, le
   const roleLine = ROLE_LINE[state];
   const safetyGroup = state === 'owner' || state === 'admin' ? <FirmwareSafetyGroup /> : null;
 
-  return (
-    <div className="explorer">
+  const menu = {
+    user,
+    login,
+    logout: signOut,
+    showAlerts: false,
+    buttonLabel: WORDS.X5,
+    searchingAsNote: WORDS.X6,
+    currentKey: 'explorer',
+    headNote: host,
+    showIcons: false,
+    onMenuOpen,
+    closeSignal: menuCloseSignal,
+    extraSection: safetyGroup,
+    openSignal: openRequest,
+  };
+
+  const bar = checking || onBrain
+    ? <BrainTopBar current="explorer" note={state === 'admin' ? WORDS.X3 : null} menu={user ? menu : null} />
+    : (
       <header className="explorer-top-bar">
         <div className="explorer-top-bar-inner">
           <div className="explorer-brand">
@@ -75,25 +99,16 @@ export default function ExplorerFrame({ gate, onSignedOut, contextRow = null, le
           {roleLine && <span className="explorer-role body-small">{roleLine}</span>}
           <div className="explorer-account">
             {user && (
-              <BrainstormUserMenu
-                user={user}
-                login={login}
-                logout={signOut}
-                showAlerts={false}
-                buttonLabel={WORDS.X5}
-                searchingAsNote={WORDS.X6}
-                currentKey="explorer"
-                headNote={host}
-                showIcons={false}
-                onMenuOpen={onMenuOpen}
-                closeSignal={menuCloseSignal}
-                extraSection={safetyGroup}
-                openSignal={openRequest}
-              />
+              <BrainstormUserMenu {...menu} />
             )}
           </div>
         </div>
       </header>
+    );
+
+  return (
+    <div className="explorer">
+      {bar}
       {contextRow && <div className="explorer-context-row">{contextRow}</div>}
       <div className="explorer-body">
         {leftPanel}

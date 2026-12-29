@@ -28,6 +28,35 @@
   padding: 0 1.5rem;
 }
 
+/* The logo keeps its file's shape and margin, at the launch page's heights: 36 px, then 32. The mark is 32. */
+.brain-top-bar-logo {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.brain-top-bar-logo img {
+  display: block;
+  height: 2.25rem;
+  width: auto;
+}
+
+@media (max-width: 860px) {
+  .brain-top-bar-logo img {
+    height: 2rem;
+  }
+}
+
+.brain-top-bar-logo:focus-visible {
+  outline: 2px solid var(--bsp-accent, var(--accent));
+  outline-offset: 2px;
+}
+
+.brain-top-bar-note {
+  flex: 0 0 auto;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
 .brain-top-bar-host {
   color: var(--bsp-ink-2, var(--text-muted));
   font-size: 0.875rem;

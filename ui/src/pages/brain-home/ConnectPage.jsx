@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { WORDS } from '@tapestry/brainHomeWords';
 import { useAuth } from '../../context/AuthContext';
 import { useBrainMode } from '../../context/BrainModeContext';
+import { usePageSkin } from '../../skins/skin';
 import BrainTopBar from '../../components/BrainTopBar';
 import './brain.css';
 
@@ -22,6 +23,8 @@ export default function ConnectPage({ notFound = null }) {
   const isOwner = Boolean(user && user.classification === 'owner');
   const waiting = authLoading || !settled;
   const showTitle = (waiting && cachedYes) || (!waiting && onBrain);
+
+  usePageSkin(showTitle);
 
   useEffect(() => {
     if (!showTitle || typeof document === 'undefined') return undefined;
