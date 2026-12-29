@@ -998,6 +998,8 @@ const suites = [
   { file: 'brain-first-visit.test.js' },
   // Story brain-home #8: the threads beside the concepts list and Home's "Added lately".
   { file: 'brain-threads.test.js' },
+  // Where an operation's time went: timing.js and the Server-Timing header. Stack-free.
+  { file: 'operation-timing.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

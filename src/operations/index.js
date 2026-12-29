@@ -142,7 +142,7 @@ const READS_FIRMWARE = Object.freeze(new Set(['graph', 'rules', 'import', 'expor
 async function loadReader(op) {
   const graph = require('./graph');
   try {
-    await require('../lib/installedFirmware').ensure((cypher, params) => graph.read(cypher, params), { current: true });
+    await require('./timing').span('firmware', () => require('../lib/installedFirmware').ensure((cypher, params) => graph.read(cypher, params), { current: true }));
   } catch (err) {
     console.warn(`[installed firmware] ${op.group} ${op.name}: the load failed (${failureMessage(err)}); it runs on the last snapshot, or the kernel table before any`);
   }

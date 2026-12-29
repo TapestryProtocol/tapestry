@@ -17,6 +17,7 @@
 const { loadOperations, callOperation, runAfterAnswer, listEntry, failureMessage, LIST_ROUTE } = require('./index');
 const { getConfigFromFile, getAdminPubkeys } = require('../utils/config');
 const { hasFileBody, mediaType, limitStream, safeFileName } = require('./files');
+const T = require('./timing');
 
 /**
  * Bounds for reading and discarding an unread request body before closing the connection after an early JSON answer
@@ -254,7 +255,8 @@ function operationHandler(op, drainOpts = {}) {
         return await answerJson(req, res, 415, { success: false, error: `${op.group} ${op.name} takes a JSON body, sent with Content-Type: application/json, not ${type || 'no Content-Type'}. Send {} when it takes no inputs.`, code: 'wrong-content-type' }, { ...drainOpts, body });
       }
       const raw = source === 'query' ? req.query : req.body;
-      const answer = await callOperation(op, raw, { via: 'http', caller, body }, { source });
+      const { result: answer, header } = await T.measure(`${op.group} ${op.name}`, () => callOperation(op, raw, { via: 'http', caller, body }, { source }));
+      res.set('Server-Timing', header);
       afterResponse(res, answer.after, op, () => closed);
       if (answer.file) return sendFile(res, answer.file);
       return await answerJson(req, res, answer.status, answer.body, { ...drainOpts, body });

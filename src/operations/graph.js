@@ -23,6 +23,8 @@
  * never at load (ADR graph-operations-foundation/0001 Decision 10).
  */
 
+const T = require('./timing');
+
 function rowsOf(result, toJS) {
   return result.records.map((record) => {
     const obj = {};
@@ -160,11 +162,11 @@ const graph = {
           ntx = await session.beginTransaction();
           const tx = {
             async run(cypher, params) {
-              const r = await ntx.run(cypher, params || {});
+              const r = await T.statement(cypher, async (seen) => seen(await ntx.run(cypher, params || {})));
               return { rows: rowsOf(r, toJS), counters: countersOf(r) };
             },
             async read(cypher, params) {
-              const r = await ntx.run(cypher, params || {});
+              const r = await T.statement(cypher, async (seen) => seen(await ntx.run(cypher, params || {})));
               return rowsOf(r, toJS);
             },
           };
@@ -182,7 +184,7 @@ const graph = {
 
         if (!shouldRetry) {
           try {
-            await ntx.commit();
+            await T.span('commit', () => ntx.commit());
           } catch (err) {
             if (isCommitRolledBack(err)) {
               if (mayRetry(err)) {
@@ -215,7 +217,7 @@ const graph = {
 
   async read(cypher, params) {
     const { runCypher } = require('../lib/neo4j-driver');
-    return runCypher(cypher, params || {});
+    return T.statement(cypher, (seen) => runCypher(cypher, params || {}, undefined, seen));
   },
 
   OUTCOME_UNKNOWN_CODE,
