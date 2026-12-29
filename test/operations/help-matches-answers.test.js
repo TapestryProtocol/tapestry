@@ -1051,14 +1051,14 @@ test('HM27: Make opens with how to build from a source, and what it says of each
   const one = lineOf('Make', '- Have one writer at a time');
   holdsAll(one, ['never run two writing commands at once', 'little spare memory']);
   const batch = lineOf('Make', '- Put about 15 entries in each `graph batch`');
-  holdsAll(batch, ['on firmware v2', 'before and after', 'fewer, fuller calls', "Don't go above 15 on a hosted instance"]);
+  holdsAll(batch, ['costs seconds however many entries are in it', 'more as the graph grows', 'fewer, fuller calls', 'About 15 is the size that has been tried']);
   const searchInputs = Object.keys(opOf('graph', 'search').inputs);
   assert(searchInputs.includes('concept') && !searchInputs.some((i) => /field/i.test(i)), `search narrows by concept and has no input for a field; got ${show(searchInputs)}`);
 
   // One call writes a fact with its source: update-node's node takes a reference to the step that made the fact.
   const B2 = require(path.join(ROOT, 'src/operations/catalog/graph/_batch.js'));
   const fact = lineOf('Make', '- Write a fact and its source in one call');
-  holdsAll(fact, ["`graph create-element`'s `fields`", '`create-element` step with a label in `as`', '`update-node` step with `{ "ref": "<label>" }` as its `node`']);
+  holdsAll(fact, ["`graph create-element`'s `fields`", '`create-element` step with a label in `as`', '`update-node` step with `{ "ref": "<label>" }` as its `node`', 'two steps and still counts as one of the 15']);
   assert(B2.keyInputsOf(B2.KINDS['update-node'].declaration).includes('node'), "a batch reads a reference in update-node's node");
 
   // A taken name: the step's label names the element that was there, so a later step would change it.
