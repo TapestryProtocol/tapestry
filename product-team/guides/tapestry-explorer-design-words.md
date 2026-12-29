@@ -640,6 +640,9 @@ Every rule of section 2 holds. Three more hold here:
 | CH503 | the caption under a list field's name in the edit of a word's fields | "elements of {concept}, in order" | as CH31 |
 | CH504 | under the name of a concept that a newer version of its weft retired | "{weft} retired this concept. What is in it stays, and nothing new goes in it." | {weft}: the weft and the version that retired it, such as dogs 2, or the weft alone when an update skipped versions |
 | CH505 | beside a retired concept's name in the table of concepts | "retired" | |
+| CH506 | title of a failure panel when no clear answer came (CH52), replacing CH43 and every caller title | "Not known if saved" | none |
+| CH507 | control on a failure panel when no clear answer came (CH52, CH328), reloading the page without sending a write | "Reload" | none |
+| CH508 | title of the firmware safety failure panel when no clear answer came (CH328) | "Not known if firmware safety changed" | none |
 
 **Saving and saved**
 
@@ -679,7 +682,7 @@ Every rule of section 2 holds. Three more hold here:
 | CH455 | `value-in-use`, for a new name | title "{name} keeps its name" · "{n} words still use the name it has now: {names}. One graph batch can rename it and change them together." · for one word: "1 word still uses the name it has now: {names}. One graph batch can rename it and change that word together." | {name}: the word's name before the edit; {n}: how many words hold the value; {names}: at most three of their names, then "and {m} more" |
 | CH50 | a dry run answers `blocked` | title "{name} is not deleted" · "Each item below blocks deleting {name}, and says how to clear that block." | as above |
 | CH51 | `not-own-node` | title CH43 · "{name} was made by {public key}. Only {public key} can change {name}." | as above |
-| CH52 | the Explorer could not reach the graph, or the graph answered with an error | title CH43 · "The Explorer could not reach the graph. Nothing changed." · X33 | none |
+| CH52 | the Explorer got no clear answer (no status, 408, 5xx other than `outcome-unknown`, network error, or 2xx with a body that is not a JSON object) | title CH506 · "The Explorer got no clear answer, so this change may or may not be saved. Reload and look before you try again." · CH507 | none |
 | CH53 | the disclosure in a refusal with no words of its own (CH54) | "Show the technical details" · "Hide the technical details". It opens the refusal's code only, such as `protected-concept` | none |
 | CH54 | a refusal with no words of its own | "The graph refused this change. Nothing changed. An admin of this graph can see why in its change log." | none |
 
@@ -704,7 +707,7 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 | CH66 | the toast after the description is made optional, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** The JSON Schema of the concept **{concept}** no longer requires a description. Each element of **{concept}** may leave its description empty." | as above |
 | CH67 | the accessible name of "Close" (CH64) in the toasts CH66 and CH68 | "Close the notice about the JSON Schema of {concept}" | as above |
 | CH68 | the toast when the description was already optional (`unchanged`), followed by "Close" (CH64) alone | "Nothing changed. The JSON Schema of the concept **{concept}** already lets each element leave its description empty." | as above |
-| CH69 | the title of the failure panel at the top of the form when the offer is refused. The sentence under it: CH47 for `protected-concept`, CH52 when the Explorer could not reach the graph, CH54 for any other | "The JSON Schema of the concept **{concept}** still requires a description" | as above |
+| CH69 | the title of the failure panel at the top of the form when the offer is refused. The sentence under it: CH47 for `protected-concept`, CH52 (titled CH506) when no clear answer came, CH54 for any other | "The JSON Schema of the concept **{concept}** still requires a description" | as above |
 | CH70 | in CH19's place, for a concept this instance did not make | "{author} made the concept **{concept}**, so the Explorer cannot change what the JSON Schema of the concept **{concept}** requires." | {author}: who made the concept, in the words of the concept's kind line: its public key cut to 8 characters and "…", or "The instance's owner" (X201) |
 | CH71 | retired 2026-12-20 | no string. Where it stood: in CH19's place, for a concept that comes with the firmware. CH332 stands there now, for the same reader, since the owner can turn firmware safety off (story 3 of the epic `firmware-safety-switch`, Loom A12.15.c; ADR firmware-safety-switch/0003 § 7) | as above |
 
@@ -981,7 +984,7 @@ The seven sentences that say only reinstalling firmware, or a change to the firm
 | CH325 | the confirm's filled button; then while the change is sent | "Turn safety off" · "Turning safety off…" | none |
 | CH326 | after CH325 | "Keep safety on" | none |
 | CH327 | the switch's words while the change to on is sent; turning safety on asks nothing first | "Turning safety on…" | none |
-| CH328 | a failure panel in its strip form under the switch, when a change of the switch was not made: its title; when the Explorer could not reach the graph, with "Try again" (X33); when the graph could not read its settings, with "Try again"; any other refusal, with no "Try again" | "Firmware safety did not change" · "The Explorer could not reach the graph. Firmware safety is still {state}." · "The graph could not read its own settings, so it changed nothing. Firmware safety is still {state}." · "The graph refused the change. Firmware safety is still {state}." | {state}: "on" · "off", as the graph holds it |
+| CH328 | a failure panel in its strip form under the switch, when a change of the switch did not answer cleanly or was refused: its title for a refusal (CH508 when no clear answer came); when no clear answer came, with CH507; when the graph could not read its settings, with "Try again" (X33); any other refusal, with no "Try again" | "Firmware safety did not change" · "The Explorer got no clear answer, so firmware safety may or may not have changed. Reload to see." · "The graph could not read its own settings, so it changed nothing. Firmware safety is still {state}." · "The graph refused the change. Firmware safety is still {state}." | {state}: "on" · "off", as the graph holds it |
 | CH329 | in the switch's place, in the strip form of the failure panel, when the Explorer could not read the switch: its title, then its sentence, with "Try again" (X33) | "The Explorer could not read firmware safety" · "Until it can, the Explorer keeps firmware's own items locked." | none |
 | CH330 | after a lock sentence (CH332 to CH339), for the owner: a text control that opens the account menu with focus on the switch | "Open firmware safety" | none |
 | CH331 | after a lock sentence (CH332 to CH339), for an admin | "Only the owner can turn firmware safety off." | none |

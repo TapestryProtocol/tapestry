@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { groupView } from '@tapestry/explorerSafety';
 import { WORDS } from '@tapestry/explorerWords';
 import { Button } from './ds/Button';
+import { useReload } from './ChangeFailure';
 import { useFirmwareSafety } from './FirmwareSafetyContext';
 
 /**
@@ -25,7 +26,8 @@ import { useFirmwareSafety } from './FirmwareSafetyContext';
  * (openSwitch(), LockLine's CH330), the switch takes focus and the request is recorded, so a later open by the account
  * button moves no focus.
  */
-export default function FirmwareSafetyGroup() {
+export default function FirmwareSafetyGroup({ onReload = null } = {}) {
+  const reload = useReload(onReload);
   const safety = useFirmwareSafety();
   const { role, ask, keep, confirm, tryAgain, openRequest, focusHandled } = safety;
   const view = groupView(safety, role, WORDS);
@@ -119,6 +121,7 @@ export default function FirmwareSafetyGroup() {
           <p className="explorer-failure-title body-small">{view.failure.title}</p>
           <p className="body-small">{view.failure.sentence}</p>
           {view.failure.tryAgain && <Button variant="secondary" onClick={() => tryAgain()}>{view.failure.tryAgain}</Button>}
+          {view.failure.reload && <Button variant="secondary" onClick={reload}>{view.failure.reload}</Button>}
         </div>
       )}
       {view.line && <p className="body-small">{view.line}</p>}

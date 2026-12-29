@@ -9,7 +9,7 @@ import {
 import { LOCK_CODES } from '@tapestry/explorerSafety';
 import { Card } from './ds/Card';
 import { Button } from './ds/Button';
-import ChangeFailure, { Runs, TechnicalDetails, boldWords } from './ChangeFailure';
+import ChangeFailure, { Runs, TechnicalDetails, boldWords, useReload } from './ChangeFailure';
 import FailurePanel from './FailurePanel';
 import { useSafetyFollow } from './FirmwareSafetyContext';
 import LockLine from './LockLine';
@@ -153,7 +153,8 @@ function Rows({ data, rows, states = null, control = null, moves = null, back = 
   );
 }
 
-export default function WordConcepts({ nodeKey, name, author = null, order, onReadStatus, role = null, place = null, node = null, placing = null, refreshPage = null, deleteWord = null, firmwareEdits = null, refreshEdits = null }) {
+export default function WordConcepts({ nodeKey, name, author = null, order, onReadStatus, role = null, place = null, node = null, placing = null, refreshPage = null, deleteWord = null, firmwareEdits = null, refreshEdits = null, onReload = null }) {
+  const reload = useReload(onReload);
   const read = useReadOne(CONCEPTS, { node: nodeKey, pov: 'everyone' }, (data) => (Array.isArray(data.concepts) ? data : null), onReadStatus);
   const data = read.state === IN ? read.value : null;
   const title = fill(WORDS.X134, { name: named(name) });
@@ -406,6 +407,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
             title={fill(WORDS.CH134, { name: word, set: movePanel.ctx.fromName })}
             sentence={movePanel.lock ? <LockLine sentence={movePanel.sentence} sentOff={movePanel.lock.sentOff} /> : movePanel.sentence}
             onTryAgain={() => { if (lastMove.current) go(lastMove.current); }}
+            onReload={onReload}
             off={busy}
           />
         </div>
@@ -512,6 +514,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
       }
       if (w.do === 'add') return <span key="add">{addControl('panel', null)}</span>;
       if (w.do === 'delete') return <span key="delete">{deleteControl()}</span>;
+      if (w.do === 'reload') return <Button key="reload" variant="secondary" type="button" onClick={reload}>{WORDS.CH507}</Button>;
       if (w.do === 'try-again') return <Button key="retry" variant="secondary" type="button" aria-disabled={off} onClick={() => { takeOut(panel.line); }}>{WORDS.X33}</Button>;
       return <TechnicalDetails key="details" detail={w.code} />;
     });
@@ -525,6 +528,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
             : <Runs of={fillRuns(panel.sentence)} />}
           ways={ways}
           titleRef={panelRef}
+          onReload={onReload}
         />
       </div>
     );
@@ -553,6 +557,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
           onUnknown={readAgain}
           onCancel={() => toggle(openBy)}
           onReadStatus={onReadStatus}
+          onReload={onReload}
         />
       ) : null}
       {body}

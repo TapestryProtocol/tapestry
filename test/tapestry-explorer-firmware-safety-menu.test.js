@@ -166,7 +166,7 @@ function words() {
   const personal = item(3, 7);
   const ch320 = exact('CH320', 3);
   const ch328 = exact('CH328', 4);
-  for (const s of ch328.slice(1)) assert(s.includes('{state}'), `the words file's CH328 sentence ${show(s)} holds no {state} slot`);
+  for (const s of ch328.slice(2)) assert(s.includes('{state}'), `the words file's CH328 sentence ${show(s)} holds no {state} slot`);
   WORDS = {
     X6: exact('X6', 1)[0],
     tryAgain: exact('X33', 2)[0],
@@ -184,6 +184,8 @@ function words() {
     CH327: exact('CH327', 1)[0],
     CH328: ch328,
     CH329: exact('CH329', 2),
+    CH507: exact('CH507', 1)[0],
+    CH508: exact('CH508', 1)[0],
   };
   return WORDS;
 }
@@ -1133,13 +1135,19 @@ test('SG7 [AC-4]: a change not made keeps the switch as the graph holds it under
   /** CH328's panel in the group, its sentence k with {state}, and whether it carries "Try again". */
   const checkPanel = (env, k, state, withTryAgain, what) => {
     const group = groupIn(env, 'SG7');
-    const sentence = stillSentence(W, k, state);
-    const panel = alertsOf(group).find((n) => holds(n, W.CH328[0]) && holds(n, sentence));
+    const unreached = k === 1;
+    const title = unreached ? W.CH508 : W.CH328[0];
+    const sentence = unreached ? W.CH328[1] : stillSentence(W, k, state);
+    const panel = alertsOf(group).find((n) => holds(n, title) && holds(n, sentence));
     assert(panel,
-      `${what}: CH328's panel stands under the switch with role="alert", "${W.CH328[0]}" and "${sentence}"; the group reads ${show(norm(text(group)).slice(0, 200))} (guide, "Not changed"; plan SG7)`);
-    const again = buttonReading(panel, W.tryAgain);
-    assert(withTryAgain ? !!again : !buttonReading(group, W.tryAgain),
-      `${what}: the panel ${withTryAgain ? 'holds' : 'holds no'} "${W.tryAgain}" (X33) (guide; plan SG7)`);
+      `${what}: CH328's panel stands under the switch with role="alert", "${title}" and "${sentence}"; the group reads ${show(norm(text(group)).slice(0, 200))} (guide, "Not changed"; plan SG7)`);
+    const again = unreached ? buttonReading(panel, W.CH507) : buttonReading(panel, W.tryAgain);
+    if (unreached) {
+      assert(!!again && !buttonReading(group, W.tryAgain), `${what}: the panel holds "${W.CH507}" (CH507) and no "${W.tryAgain}" (X33)`);
+    } else {
+      assert(withTryAgain ? !!again : !buttonReading(group, W.tryAgain),
+        `${what}: the panel ${withTryAgain ? 'holds' : 'holds no'} "${W.tryAgain}" (X33) (guide; plan SG7)`);
+    }
     const sw = switchIn(group, 'SG7');
     assert(attrOf(sw, 'aria-checked') === String(state === 'on'), `${what}: the switch still reads what the graph holds, safety ${state}; aria-checked ${show(attrOf(sw, 'aria-checked'))} (AC-4; plan SG7)`);
     assert(!holds(group, W.CH323), `${what}: the panel stands in the confirm's place, and the confirm is gone (guide; plan SG7)`);
@@ -1151,26 +1159,41 @@ test('SG7 [AC-4]: a change not made keeps the switch as the graph holds it under
   };
 
   await onStage({}, async (stage) => {
+    let reloads = 0;
+    const prevReload = global.window.location.reload;
+    global.window.location.reload = () => { reloads += 1; };
+    try {
+      stage.f.script.get.push(READ_ON);
+      stage.f.script.put.push(THROWS);
+      const { env } = await mountSafety(stage, { id: 'SG7' });
+      await openMenu(env, 'SG7, the owner\'s menu');
+      await pressAsKey(env, switchIn(groupIn(env, 'SG7'), 'SG7'), 'SG7, the switch');
+      await pressAsKey(env, buttonReading(groupIn(env, 'SG7'), W.CH325[0]), `SG7, "${W.CH325[0]}"`);
+      assert(putsOf(stage.f).length === 1, `"${W.CH325[0]}" sent one PUT (plan SG7)`);
+      const reloadBtn = checkPanel(env, 1, 'on', false, 'a thrown fetch on turning off');
+      await pressAsKey(env, reloadBtn, `SG7, "${W.CH507}" after a thrown fetch`);
+      assert(reloads === 1 && putsOf(stage.f).length === 1, `"${W.CH507}" reloads without sending a second PUT; reloads=${reloads} puts=${putsOf(stage.f).length}`);
+      cleanRun(env, stage, 'SG7, thrown fetch');
+    } finally {
+      global.window.location.reload = prevReload;
+    }
+  });
+
+  await onStage({}, async (stage) => {
     stage.f.script.get.push(READ_ON);
-    stage.f.script.put.push(THROWS, UNREADABLE, BAD_REQUEST);
+    stage.f.script.put.push(UNREADABLE, BAD_REQUEST);
     const { env } = await mountSafety(stage, { id: 'SG7' });
     await openMenu(env, 'SG7, the owner\'s menu');
     await pressAsKey(env, switchIn(groupIn(env, 'SG7'), 'SG7'), 'SG7, the switch');
     await pressAsKey(env, buttonReading(groupIn(env, 'SG7'), W.CH325[0]), `SG7, "${W.CH325[0]}"`);
     assert(putsOf(stage.f).length === 1, `"${W.CH325[0]}" sent one PUT (plan SG7)`);
-    let again = checkPanel(env, 1, 'on', true, 'a thrown fetch on turning off');
-    await pressAsKey(env, again, `SG7, "${W.tryAgain}" after a thrown fetch`);
-    let puts = putsOf(stage.f);
-    assert(puts.length === 2, `"${W.tryAgain}" sends the change again at once, with no confirm; ${puts.length} PUT(s) went in all (guide, "Try again sends the same change again, with no second confirm"; plan SG7)`);
-    let wrongPut = putWrongs(puts[1], false);
-    assert(wrongPut.length === 0, `the PUT "${W.tryAgain}" sends: ${wrongPut.join('; ')} (plan SG7)`);
-    again = checkPanel(env, 2, 'on', true, 'a 500 settings-unreadable');
+    const again = checkPanel(env, 2, 'on', true, 'a 500 settings-unreadable');
     await pressAsKey(env, again, `SG7, "${W.tryAgain}" after settings-unreadable`);
-    puts = putsOf(stage.f);
-    assert(puts.length === 3 && putWrongs(puts[2], false).length === 0, `the second "${W.tryAgain}" sends {"on":false} again; ${puts.length} PUT(s) went (plan SG7)`);
+    const puts = putsOf(stage.f);
+    assert(puts.length === 2 && putWrongs(puts[1], false).length === 0, `"${W.tryAgain}" after settings-unreadable sends {"on":false} again; ${puts.length} PUT(s) went (plan SG7)`);
     checkPanel(env, 3, 'on', false, 'a 400 bad-request');
     await pressAsKey(env, switchIn(groupIn(env, 'SG7'), 'SG7'), 'SG7, the switch after a refusal');
-    let group = groupIn(env, 'SG7');
+    const group = groupIn(env, 'SG7');
     assert(!holds(group, W.CH328[0]) && alertsOf(group).length === 0, `the next press of the switch clears CH328's panel (guide; plan SG7)`);
     assert(holds(group, W.CH323), `with safety on, that press opens the confirm (plan SG7)`);
     cleanRun(env, stage, 'SG7, turning off');
@@ -1184,10 +1207,10 @@ test('SG7 [AC-4]: a change not made keeps the switch as the graph holds it under
     await pressAsKey(env, switchIn(groupIn(env, 'SG7'), 'SG7'), 'SG7, the switch with safety off');
     const puts = putsOf(stage.f);
     assert(puts.length === 1 && putWrongs(puts[0], true).length === 0, `with safety off, the press sends {"on":true}; ${show(puts.map((c) => c.body))} (plan SG7)`);
-    checkPanel(env, 1, 'off', true, 'a thrown fetch on turning on');
+    checkPanel(env, 1, 'off', false, 'a thrown fetch on turning on');
     await pressAsKey(env, switchIn(groupIn(env, 'SG7'), 'SG7'), 'SG7, the switch after a failed turn-on');
     const group = groupIn(env, 'SG7');
-    assert(!holds(group, W.CH328[0]) && alertsOf(group).length === 0, `the next press of the switch clears CH328's panel (guide; plan SG7)`);
+    assert(!holds(group, W.CH508) && !holds(group, W.CH328[0]) && alertsOf(group).length === 0, `the next press of the switch clears CH328's panel (guide; plan SG7)`);
     assert(putsOf(stage.f).length === 2, `with safety off, that press sends the change again; ${putsOf(stage.f).length} PUT(s) went (plan SG7)`);
     cleanRun(env, stage, 'SG7, turning on');
   });

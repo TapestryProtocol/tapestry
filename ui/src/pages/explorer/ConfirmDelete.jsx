@@ -90,7 +90,7 @@ function Row({ row, name }) {
   );
 }
 
-export default function ConfirmDelete({ name, phase, outcome, heldConcept, titleRef, placeRef, onDelete, onKeep, onTryAgain, titleTag = 'h2', listRows = deleteRows, blockedLines = null, refusedSentence = null, firmwareWords = WORDS.CH341[0] }) {
+export default function ConfirmDelete({ name, phase, outcome, heldConcept, titleRef, placeRef, onDelete, onKeep, onTryAgain, onReload = null, titleTag = 'h2', listRows = deleteRows, blockedLines = null, refusedSentence = null, firmwareWords = WORDS.CH341[0] }) {
   const onKeyDown = (e) => {
     if (e.key !== 'Escape') return;
     e.stopPropagation();
@@ -131,7 +131,7 @@ export default function ConfirmDelete({ name, phase, outcome, heldConcept, title
   if (phase === 'failed' && outcome) {
     return (
       <div ref={placeRef} tabIndex={-1} className="explorer-confirm-place" onKeyDown={onKeyDown}>
-        <ChangeFailure answer={outcome} concept={heldConcept} name={name} onTryAgain={onTryAgain} title={fill(WORDS.CH50[0], { name })} sentence={refusedSentence} />
+        <ChangeFailure answer={outcome} concept={heldConcept} name={name} onTryAgain={onTryAgain} onReload={onReload} title={fill(WORDS.CH50[0], { name })} sentence={refusedSentence} />
       </div>
     );
   }

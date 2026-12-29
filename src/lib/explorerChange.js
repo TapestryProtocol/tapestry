@@ -334,6 +334,7 @@ function answerOf(status, body, networkError) {
   const b = isObject(body) ? body : null;
   const code = b && typeof b.code === 'string' ? b.code : null;
   if (status >= 200 && status <= 299 && b && b.success === true) return { kind: 'done', data: b.data === undefined ? null : b.data };
+  if (status >= 200 && status <= 299 && !b) return { kind: 'unreached' };
   // A write whose commit could not be confirmed: keep the brain's sentence and never report it as unchanged.
   if (code === 'outcome-unknown') {
     const message = b && typeof b.error === 'string' && b.error.trim() ? b.error.trim() : UNKNOWN_FALLBACK;
@@ -1342,7 +1343,8 @@ const PLACE_WORDS = {
   CH43: 'Not saved',
   CH47: "The owner protects the concept **{concept}**, so an admin's change to it waits for the owner. Ask the owner to make it, or to make a ruling that opens it.",
   CH48: ['{name} is still an element of {concept}', '{concept} is the only concept {name} is an element of, and every {kind} must be an element of at least one concept. Add {name} to another concept first, or delete {name}.'],
-  CH52: 'The Explorer could not reach the graph. Nothing changed.',
+  CH52: 'The Explorer got no clear answer, so this change may or may not be saved. Reload and look before you try again.',
+  CH506: 'Not known if saved',
   CH54: 'The graph refused this change. Nothing changed. An admin of this graph can see why in its change log.',
   CH64: 'Close the notice that {name} was saved',
   CH72: '**Saved.** {name} is now an element of **{concept}**.',
@@ -1441,7 +1443,7 @@ function sharedPanel(a, concept) {
   if (a.kind === 'unknown') {
     return { title: 'Outcome unknown', sentence: a.message || UNKNOWN_FALLBACK, ways: [{ do: 'details', code: a.code || 'outcome-unknown' }], hide: false, reread: true };
   }
-  if (a.kind === 'unreached') return panel(PLACE_WORDS.CH52, [{ do: 'try-again' }]);
+  if (a.kind === 'unreached') return { title: PLACE_WORDS.CH506, sentence: PLACE_WORDS.CH52, ways: [{ do: 'reload' }], hide: false, reread: false };
   return panel(PLACE_WORDS.CH54, [{ do: 'details', code: typeof a.code === 'string' ? a.code : 'unknown' }]);
 }
 
@@ -1962,7 +1964,7 @@ function propertyFailure(answer, place, ctx, WORDS) {
   const under = (field, line) => ({ ...out, title: null, field, line });
   if (a.kind === 'held') return { ...out, sentence: fill(WORDS.CH47[0], { concept }) };
   if (a.kind === 'unknown') return { ...out, title: 'Outcome unknown', sentence: a.message || UNKNOWN_FALLBACK, details: a.code || 'outcome-unknown', reread: true };
-  if (a.kind === 'unreached') return { ...out, tryAgain: true };
+  if (a.kind === 'unreached') return { ...out, title: WORDS.CH506, reload: true };
   if (a.kind !== 'refused') return { ...out, title: place === 'delete' ? title : WORDS.CH43, sentence: WORDS.CH54 };
   if (a.code === 'bad-name' && place === 'add') return under('name', WORDS.CH193);
   if (a.code === 'name-in-use' && place === 'add') return under('name', fill(WORDS.CH194, { concept, property, place: c.place || '' }));

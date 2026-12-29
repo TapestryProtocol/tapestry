@@ -1322,23 +1322,38 @@ test('DN11: the other refusals stand in the card\'s place under CH50\'s title: C
       await confirm(p, 'Rover', 'DN11');
       const f = failure(p.env.tree, W().CH52);
       const panel = panelOf(p.env.tree);
-      if (!f.alert || !panel || panel.title !== title) { wrong.push(`${what}: CH52 under "${title}"; got ${show(panel && panel.words)}`); return; }
-      if (!f.retry) { wrong.push(`${what}: "Try again"`); return; }
-      await press(p, f.retry, '"Try again"');
-      const d = deletes(p);
-      if (d.length !== 2 || show(d[1].body) !== show(d[0].body)) wrong.push(`${what}: Try again sends the same delete; got ${show(d.map((x) => x.body))}`);
-      if (p.router.location().pathname !== DOG) wrong.push(`${what}: once deleted, dog's page`);
+      if (!f.alert || !panel || panel.title !== words('CH506')[0]) { wrong.push(`${what}: CH52 under "${words('CH506')[0]}"; got ${show(panel && panel.words)}`); return; }
+      if (f.retry) { wrong.push(`${what}: no "Try again"`); return; }
+      const reloadBtn = buttonNamed(panel.alert, words('CH507')[0]);
+      if (!reloadBtn) { wrong.push(`${what}: "${words('CH507')[0]}"`); return; }
+      let reloads = 0;
+      const prevReload = global.window.location.reload;
+      global.window.location.reload = () => { reloads += 1; };
+      try {
+        await press(p, reloadBtn, `"${words('CH507')[0]}"`);
+      } finally {
+        global.window.location.reload = prevReload;
+      }
+      if (reloads !== 1 || deletes(p).length !== 1) wrong.push(`${what}: Reload calls reload once with no second delete; reloads=${reloads} deletes=${deletes(p).length}`);
     });
   }
-  // A 500 on the press's dry run: Try again sends the dry run again.
+  // A 500 on the press's dry run: Reload instead of Try again.
   await withPage({ answers: { dry: [null, R500, null] } }, async (p) => {
     await openCard(p, 'Rover', 'DN11');
     const f = failure(p.env.tree, W().CH52);
-    if (!f.retry) { wrong.push('a dry run\'s 500: CH52 with "Try again"'); return; }
-    await press(p, f.retry, '"Try again"');
-    if (dries(p).length !== 3) wrong.push(`a dry run's 500: Try again sends the dry run again; got ${dries(p).length} dry runs`);
-    const card = confirmCard(p.env.tree);
-    if (!card || rowsOf(card).length !== 4) wrong.push('a dry run\'s 500: then the card lists');
+    const panel = panelOf(p.env.tree);
+    if (!f.alert || !panel || panel.title !== words('CH506')[0] || f.retry) { wrong.push('a dry run\'s 500: CH506 + CH52 with no "Try again"'); return; }
+    const reloadBtn = buttonNamed(panel.alert, words('CH507')[0]);
+    if (!reloadBtn) { wrong.push('a dry run\'s 500: "Reload"'); return; }
+    let reloads = 0;
+    const prevReload = global.window.location.reload;
+    global.window.location.reload = () => { reloads += 1; };
+    try {
+      await press(p, reloadBtn, `"${words('CH507')[0]}"`);
+    } finally {
+      global.window.location.reload = prevReload;
+    }
+    if (reloads !== 1 || dries(p).length !== 2) wrong.push(`a dry run's 500: Reload calls reload once with no extra dry run; reloads=${reloads} dries=${dries(p).length}`);
   });
   // Any other: CH54, and CH53 opening its code alone.
   for (const [what, answers, code] of [['holds-elements on the delete', { delete: refused(409, 'holds-elements', { input: 'node' }) }, 'holds-elements'], ['too-many-relationships on the press\'s dry run', { dry: [null, refused(409, 'too-many-relationships', { input: 'node' })] }, 'too-many-relationships']]) {
@@ -1704,11 +1719,11 @@ test('DS6: Fido\'s delete, sent while the page read safety off, is out when safe
         await until(p, () => !!panelOf(p.env.tree), 4);
         const panel = panelOf(p.env.tree);
         if (!panel) { wrong.push(`${v.what}: the delete's answer decides, and its panel stands in the card's place, with the control gone (${SAFETY_ADR} Amendment 2, items 1 and 2); the page reads ${show(flat(vtext(p.env.tree)).slice(0, 300))}`); return; }
-        if (panel.title !== fill(W().CH50[0], { name })) wrong.push(`${v.what}: under the card's title, "${fill(W().CH50[0], { name })}" (CH50); got ${show(panel.title)}`);
+        if (panel.title !== (v.answer === lock ? fill(W().CH50[0], { name }) : words('CH506')[0])) wrong.push(`${v.what}: under expected title; got ${show(panel.title)}`);
         if (v.answer === lock) {
           const lw = lockPanelWrong(panel.alert, fill(words('CH339')[0], { name }), { role: 'owner', ch340: true });
           if (lw) wrong.push(`${v.what}: CH339's first form, then CH340, then CH330: ${lw}`);
-        } else if (!panel.words.includes(W().CH52) || !buttonNamed(panel.alert, W().X33[0])) wrong.push(`${v.what}: CH52 with "${W().X33[0]}"; got ${show(panel.words)}`);
+        } else if (!panel.words.includes(W().CH52) || !buttonNamed(panel.alert, words('CH507')[0]) || buttonNamed(panel.alert, W().X33[0])) wrong.push(`${v.what}: CH52 with "${words('CH507')[0]}" and no "${W().X33[0]}"; got ${show(panel.words)}`);
         const ew = await escToTitle(p, name, panel);
         if (ew) wrong.push(`${v.what}: ${ew}`);
         if (deletes(p).length !== 1) wrong.push(`${v.what}: one delete in all; got ${deletes(p).length}`);
@@ -1768,7 +1783,7 @@ test('DS8: Fido\'s card, showing the 500 its dry run met, closes when safety com
       await openCard(p, name, 'DS8');
       await until(p, () => !!panelOf(p.env.tree), 4);
       const panel = panelOf(p.env.tree);
-      assert(panel && panel.words.includes(W().CH52) && buttonNamed(panel.alert, W().X33[0]) && !!controlOf(p.env.tree, name), `DS8: guard: the card's dry run meets a 500, so the card shows CH52 with "${W().X33[0]}", the control drawn; got ${show(panel && panel.words)}`);
+      assert(panel && panel.title === words('CH506')[0] && panel.words.includes(W().CH52) && buttonNamed(panel.alert, words('CH507')[0]) && !buttonNamed(panel.alert, W().X33[0]) && !!controlOf(p.env.tree, name), `DS8: guard: the card's dry run meets a 500, so the card shows CH506 + CH52 with "${words('CH507')[0]}", the control drawn; got ${show(panel && panel.words)}`);
       const before = p.focused.length;
       state.on = true;
       await resafe(p, { role: 'owner', locked: true, on: true, version: 2, recheck });
@@ -2200,17 +2215,24 @@ test('DNL6: after "Delete Fido anyway", a lock refusal shows story 3\'s lock pan
         if (!b) { wrong.push(`${what}: the card holds "${anyway}" (CH344); its buttons: ${show(card ? buttonsIn(card).map(nameOf) : null)}`); return; }
         await press(p, b, `"${anyway}"`);
         const panel = panelOf(p.env.tree);
-        if (!panel || panel.title !== fill(W().CH50[0], { name })) { wrong.push(`${what}: a panel in the card's place, titled "${fill(W().CH50[0], { name })}" (CH50); got ${show(panel && panel.words)}`); return; }
+        if (!panel || panel.title !== (answer === lock ? fill(W().CH50[0], { name }) : words('CH506')[0])) { wrong.push(`${what}: a panel in the card's place under expected title; got ${show(panel && panel.words)}`); return; }
         if (answer === lock) {
           const lw = lockPanelWrong(panel.alert, fill(words('CH339')[0], { name }), { role: 'owner', ch340: true });
           if (lw) wrong.push(`${what}: CH339's first form, then CH340, then CH330 (story 3's lock panel): ${lw}`);
           if (deletes(p).length !== 1) wrong.push(`${what}: one delete in all; got ${deletes(p).length}`);
         } else {
           const f = failure(p.env.tree, W().CH52);
-          if (!f.alert || !f.retry) { wrong.push(`${what}: CH52 with "${W().X33[0]}"; got ${show(panel.words)}`); return; }
-          await press(p, f.retry, `"${W().X33[0]}"`);
-          const d = deletes(p);
-          if (d.length !== 2 || canon(d[1].body) !== canon({ node: 'tk-fido', acceptBreaking: true })) wrong.push(`${what}: "${W().X33[0]}" resends { node, acceptBreaking: true }; got ${show(d.map((x) => x.body))}`);
+          const reloadBtn = buttonNamed(panel.alert, words('CH507')[0]);
+          if (!f.alert || f.retry || !reloadBtn) { wrong.push(`${what}: CH52 with "${words('CH507')[0]}" and no "${W().X33[0]}"; got ${show(panel.words)}`); return; }
+          let reloads = 0;
+          const prevReload = global.window.location.reload;
+          global.window.location.reload = () => { reloads += 1; };
+          try {
+            await press(p, reloadBtn, `"${words('CH507')[0]}"`);
+          } finally {
+            global.window.location.reload = prevReload;
+          }
+          if (reloads !== 1 || deletes(p).length !== 1) wrong.push(`${what}: Reload calls reload once with no second delete; reloads=${reloads} deletes=${deletes(p).length}`);
         }
       });
     } catch (err) { wrong.push(`${what}: ${firstLine(err.message)}`); }

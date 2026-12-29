@@ -1512,8 +1512,8 @@ test('PL13: the add\'s other refusals: name-in-use names the other element and o
     { what: 'name-in-use with holder [story 15: holder]', answer: refused(409, 'name-in-use', { input: 'node', holder }), title: R(W().CH232, { concept: 'cat' }), sentence: plain(R(W().CH233, { concept: 'cat', key: cut8(holder.tapestryKey) })), link: R(W().CH234) },
     { what: 'name-in-use without holder', answer: refused(409, 'name-in-use', { input: 'node' }), title: W().CH43, sentence: W().CH54, code: 'name-in-use' },
     { what: 'protected-concept', answer: refused(403, 'protected-concept', { concepts: ['tk-cat'] }), title: W().CH43, sentence: plain(fill(W().CH47, { concept: 'cat' })) },
-    { what: 'a 500', answer: R500, title: W().CH43, sentence: W().CH52, retry: true },
-    { what: 'a failed fetch', answer: THROW, title: W().CH43, sentence: W().CH52, retry: true },
+    { what: 'a 500', answer: R500, title: words('CH506')[0], sentence: W().CH52, retry: true },
+    { what: 'a failed fetch', answer: THROW, title: words('CH506')[0], sentence: W().CH52, retry: true },
     { what: 'made-elsewhere', answer: refused(409, 'made-elsewhere', { input: 'concept' }), title: W().CH43, sentence: W().CH54, code: 'made-elsewhere' },
   ];
   for (const c of cases) {
@@ -1539,9 +1539,20 @@ test('PL13: the add\'s other refusals: name-in-use names the other element and o
         else { await press(p, det, 'CH53'); const a2 = formAlert(p.env.tree); if (!a2 || !monoTexts(a2).includes(c.code)) wrong.push(`${c.what}: CH53 opens the code alone, ${c.code}`); }
       }
       if (c.retry) {
-        const r = buttonNamed(a, W().X33[0]);
-        if (!r) wrong.push(`${c.what}: "${W().X33[0]}" (X33)`);
-        else { await press(p, r, 'Try again'); const s = adds(p); if (s.length !== 2 || show(s[1].body) !== show(s[0].body)) wrong.push(`${c.what}: Try again sends the same add; got ${show(s.map((x) => x.body))}`); }
+        if (buttonNamed(a, W().X33[0])) wrong.push(`${c.what}: no "${W().X33[0]}"`);
+        const reloadBtn = buttonNamed(a, words('CH507')[0]);
+        if (!reloadBtn) wrong.push(`${c.what}: "${words('CH507')[0]}" (CH507)`);
+        else {
+          let reloads = 0;
+          const prevReload = global.window.location.reload;
+          global.window.location.reload = () => { reloads += 1; };
+          try {
+            await press(p, reloadBtn, 'Reload');
+          } finally {
+            global.window.location.reload = prevReload;
+          }
+          if (reloads !== 1 || adds(p).length !== 1) wrong.push(`${c.what}: Reload reloads with no second add; reloads=${reloads} adds=${adds(p).length}`);
+        }
       }
       if (secretShown(p.env.tree)) wrong.push(`${c.what}: no page shows the operation's words or its name`);
     });
@@ -1722,8 +1733,8 @@ test('PL18: other-concept, last-concept, held, unreached and any other code each
   });
   const shared = [
     ['protected-concept', refused(403, 'protected-concept', { concepts: ['tk-cat'] }), W().CH43, plain(fill(W().CH47, { concept: 'cat' })), null],
-    ['a 500', R500, W().CH43, W().CH52, 'retry'],
-    ['a failed fetch', THROW, W().CH43, W().CH52, 'retry'],
+    ['a 500', R500, words('CH506')[0], W().CH52, 'retry'],
+    ['a failed fetch', THROW, words('CH506')[0], W().CH52, 'retry'],
     ['reserved-key', refused(409, 'reserved-key', { input: 'concept' }), W().CH43, W().CH54, 'code'],
     ['other-concept without other', refused(409, 'other-concept', { input: 'concept' }), W().CH43, W().CH54, 'code'],
   ];
@@ -1734,9 +1745,20 @@ test('PL18: other-concept, last-concept, held, unreached and any other code each
       if (!a || panelTitle(a) !== title || !flat(vtext(a)).includes(sentence)) { wrong.push(`${what}: titled ${show(title)}, reading ${show(sentence)}; got ${show(a && flat(vtext(a)))}`); return; }
       if (!removeOf(p.env.tree, 'cat')) wrong.push(`${what}: cat keeps its CH6`);
       if (way === 'retry') {
-        const r = buttonNamed(a, W().X33[0]);
-        if (!r) wrong.push(`${what}: "Try again"`);
-        else { await press(p, r, 'Try again'); const s = removes(p); if (s.length !== 2 || show(s[1].body) !== show(s[0].body)) wrong.push(`${what}: Try again sends the same take-out`); }
+        if (buttonNamed(a, W().X33[0])) wrong.push(`${what}: no "Try again"`);
+        const reloadBtn = buttonNamed(a, words('CH507')[0]);
+        if (!reloadBtn) wrong.push(`${what}: "Reload"`);
+        else {
+          let reloads = 0;
+          const prevReload = global.window.location.reload;
+          global.window.location.reload = () => { reloads += 1; };
+          try {
+            await press(p, reloadBtn, 'Reload');
+          } finally {
+            global.window.location.reload = prevReload;
+          }
+          if (reloads !== 1 || removes(p).length !== 1) wrong.push(`${what}: Reload reloads with no second take-out; reloads=${reloads} removes=${removes(p).length}`);
+        }
       }
       if (way === 'code') {
         const det = buttonNamed(a, W().CH53[0]);
@@ -1894,57 +1916,63 @@ test('PL21: one busy state: while a move goes the add card is off and sends no a
     await calm(p);
     if (formOf(p.env.tree) && isOff(filledOf(formOf(p.env.tree)))) wrong.push('add card: once the move is in, its filled button is live again');
   });
-  // 2. The add refusal's Try again (unreached, CH52), while a move goes.
+  // 2. The add refusal (unreached, CH52) shows Reload and no Try again while a move goes.
   const h2 = hold();
   await withPage(withMoves({ move: h2, add: [R500, null] }), async (p) => {
     await openAdd(p, 'PL21 (add refusal)');
     await choose(p, 'farm', 'PL21 (add refusal)');
     await press(p, filledOf(formOf(p.env.tree)), 'the add card\'s filled button');
-    assert(formAlert(p.env.tree) && buttonNamed(formAlert(p.env.tree), W().X33[0]), `PL21 (add refusal): a 500 shows CH52 with "${W().X33[0]}" in the add card`);
+    assert(formAlert(p.env.tree) && buttonNamed(formAlert(p.env.tree), words('CH507')[0]) && !buttonNamed(formAlert(p.env.tree), W().X33[0]), `PL21 (add refusal): a 500 shows "${words('CH507')[0]}" and no "${W().X33[0]}"`);
     await moveTo(p, 'house cats', 'barn cats', 'PL21 (add refusal)');
-    const r = formAlert(p.env.tree) && buttonNamed(formAlert(p.env.tree), W().X33[0]);
-    if (!r) wrong.push('add refusal: its Try again stays while a move goes');
+    const r = formAlert(p.env.tree) && buttonNamed(formAlert(p.env.tree), words('CH507')[0]);
+    if (!r || buttonNamed(formAlert(p.env.tree), W().X33[0])) wrong.push('add refusal: shows Reload and no Try again while a move goes');
     else {
-      if (!ariaOff(r)) wrong.push('add refusal: its Try again is aria-disabled while a move goes');
-      await press(p, r, 'the add refusal\'s Try again while a move goes');
-      if (adds(p).length !== 1) wrong.push(`add refusal: its Try again pressed while a move goes sends no add-to-concept; got ${adds(p).length - 1} more`);
+      let reloads = 0;
+      const prevReload = global.window.location.reload;
+      global.window.location.reload = () => { reloads += 1; };
+      try { await press(p, r, 'Reload'); } finally { global.window.location.reload = prevReload; }
+      if (reloads !== 1 || adds(p).length !== 1) wrong.push(`add refusal: Reload sends no extra add; reloads=${reloads} adds=${adds(p).length}`);
     }
     h2.release(null);
     await calm(p);
   });
-  // 3. The take-out panel's Try again (unreached, CH52), while a move goes (R2.1).
+  // 3. The take-out panel (unreached, CH52) shows Reload and no Try again while a move goes.
   const h3 = hold();
   await withPage(withMoves({ move: h3, remove: [R500, null] }), async (p) => {
     await takeOut(p, 'dog', 'PL21 (take-out panel)');
-    assert(cardAlert(p.env.tree) && buttonNamed(cardAlert(p.env.tree), W().X33[0]), `PL21 (take-out panel): a 500 shows CH52 with "${W().X33[0]}" under the lines`);
+    assert(cardAlert(p.env.tree) && buttonNamed(cardAlert(p.env.tree), words('CH507')[0]) && !buttonNamed(cardAlert(p.env.tree), W().X33[0]), `PL21 (take-out panel): a 500 shows "${words('CH507')[0]}" and no "${W().X33[0]}"`);
     await moveTo(p, 'house cats', 'barn cats', 'PL21 (take-out panel)');
-    const r = cardAlert(p.env.tree) && buttonNamed(cardAlert(p.env.tree), W().X33[0]);
-    if (!r) wrong.push('take-out panel: its Try again stays while a move goes');
+    const r = cardAlert(p.env.tree) && buttonNamed(cardAlert(p.env.tree), words('CH507')[0]);
+    if (!r || buttonNamed(cardAlert(p.env.tree), W().X33[0])) wrong.push('take-out panel: shows Reload and no Try again while a move goes');
     else {
-      if (!ariaOff(r)) wrong.push('take-out panel: its Try again is aria-disabled while a move goes');
-      await press(p, r, 'the take-out panel\'s Try again while a move goes');
-      if (removes(p).length !== 1) wrong.push(`take-out panel: its Try again pressed while a move goes sends no remove-from-concept; got ${removes(p).length - 1} more`);
+      let reloads = 0;
+      const prevReload = global.window.location.reload;
+      global.window.location.reload = () => { reloads += 1; };
+      try { await press(p, r, 'Reload'); } finally { global.window.location.reload = prevReload; }
+      if (reloads !== 1 || removes(p).length !== 1) wrong.push(`take-out panel: Reload sends no extra remove; reloads=${reloads} removes=${removes(p).length}`);
     }
     h3.release(null);
     await calm(p);
   });
-  // 4. The move panel's Try again (unreached, CH52), while a take-out goes and while an add goes (R2.1).
+  // 4. The move panel (unreached, CH52) shows Reload and no Try again while a take-out or add goes.
   for (const by of ['take-out', 'add']) {
     const h4 = hold();
     const answers = { move: [R500, null], ...(by === 'take-out' ? { remove: h4 } : { add: h4 }) };
     await withPage(withMoves(answers), async (p) => {
       if (by === 'add') { await openAdd(p, 'PL21 (move panel)'); await choose(p, 'farm', 'PL21 (move panel)'); }
       await moveTo(p, 'house cats', 'barn cats', `PL21 (move panel, ${by})`);
-      assert(movePanelOf(p.env.tree) && buttonNamed(movePanelOf(p.env.tree), W().X33[0]), `PL21 (move panel, ${by}): a 500 shows the move panel with "${W().X33[0]}"`);
+      assert(movePanelOf(p.env.tree) && buttonNamed(movePanelOf(p.env.tree), words('CH507')[0]) && !buttonNamed(movePanelOf(p.env.tree), W().X33[0]), `PL21 (move panel, ${by}): a 500 shows "${words('CH507')[0]}" and no "${W().X33[0]}"`);
       if (by === 'take-out') await takeOut(p, 'dog', 'PL21 (move panel)');
       else await press(p, filledOf(formOf(p.env.tree)), 'the add card\'s filled button');
       assert((by === 'take-out' ? removes(p) : adds(p)).length === 1, `PL21 (move panel, ${by}): the ${by} is out`);
-      const r = movePanelOf(p.env.tree) && buttonNamed(movePanelOf(p.env.tree), W().X33[0]);
-      if (!r) wrong.push(`move panel: its Try again stays while ${by === 'add' ? 'an' : 'a'} ${by} goes`);
+      const r = movePanelOf(p.env.tree) && buttonNamed(movePanelOf(p.env.tree), words('CH507')[0]);
+      if (!r || buttonNamed(movePanelOf(p.env.tree), W().X33[0])) wrong.push(`move panel: shows Reload and no Try again while ${by === 'add' ? 'an' : 'a'} ${by} goes`);
       else {
-        if (!ariaOff(r)) wrong.push(`move panel: its Try again is aria-disabled while ${by === 'add' ? 'an' : 'a'} ${by} goes`);
-        await press(p, r, `the move panel's Try again while ${by === 'add' ? 'an' : 'a'} ${by} goes`);
-        if (moves(p).length !== 1) wrong.push(`move panel: its Try again pressed while ${by === 'add' ? 'an' : 'a'} ${by} goes sends no move-element; got ${moves(p).length - 1} more`);
+        let reloads = 0;
+        const prevReload = global.window.location.reload;
+        global.window.location.reload = () => { reloads += 1; };
+        try { await press(p, r, 'Reload'); } finally { global.window.location.reload = prevReload; }
+        if (reloads !== 1 || moves(p).length !== 1) wrong.push(`move panel: Reload sends no extra move; reloads=${reloads} moves=${moves(p).length}`);
       }
       h4.release(null);
       await calm(p);

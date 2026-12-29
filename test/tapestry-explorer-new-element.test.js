@@ -130,7 +130,7 @@ function W() {
     CH1: one('CH1'), CH15: words('CH15'), CH16: one('CH16'), CH17: words('CH17'), CH26: words('CH26'), CH27: one('CH27'),
     CH28: one('CH28'), CH30: one('CH30'), CH31: one('CH31'), CH32: words('CH32'), CH34: one('CH34'), CH35: one('CH35'),
     CH36: one('CH36'), CH37: one('CH37'), CH43: one('CH43'), CH44: ch44, CH45: one('CH45'), CH47: one('CH47'),
-    CH52: one('CH52'), CH53: words('CH53'), CH54: one('CH54'), CH63: one('CH63'), CH64: words('CH64'), CH500: one('CH500'), CH501: words('CH501'), CH502: words('CH502'),
+    CH52: one('CH52'), CH53: words('CH53'), CH54: one('CH54'), CH63: one('CH63'), CH64: words('CH64'), CH500: one('CH500'), CH501: words('CH501'), CH502: words('CH502'), CH506: one('CH506'), CH507: one('CH507'),
     CH44one: ch44.replace('{n} fields do not fit', '1 field does not fit').replace('Under each of those fields is', 'Under that field is').replace('Change the {n} fields', 'Change the field'),
     X33: words('X33'), X76: one('X76'), X107: one('X107'), X108: one('X108'), X118: words('X118'), X127: words('X127'), X177: words('X177'),
   };
@@ -1190,13 +1190,19 @@ test('NE12: protected-concept reads CH47; an unreachable graph CH52 with "Try ag
   for (const first of [R500, THROW]) {
     await withPage({ answers: { create: [first, null] } }, async (p) => {
       const a = alertOf(await send(p));
-      assert(a && flat(vtext(a)).includes(w.CH52), `NE12 (${first === THROW ? 'no answer' : '500'}): "${w.CH52}" (CH52); got ${show(a && flat(vtext(a)))}`);
-      const again = buttonNamed(a, w.X33[0]);
-      assert(again, `NE12: "${w.X33[0]}" (X33) stands where trying again could work`);
-      await press(p, again, `"${w.X33[0]}"`);
-      const sent = posts(p);
-      assert(sent.length === 2 && show(sent[1].body) === show(sent[0].body), `NE12: "Try again" sends the same change again; got ${show(sent.map((c) => c.body))}`);
-      assert(toastOf(p.env.tree), 'NE12: and its answer lands as any other');
+      assert(a && hasText(a, w.CH506) && flat(vtext(a)).includes(w.CH52), `NE12 (${first === THROW ? 'no answer' : '500'}): "${w.CH506}" and "${w.CH52}" (CH52); got ${show(a && flat(vtext(a)))}`);
+      assert(!buttonNamed(a, w.X33[0]), `NE12: no "${w.X33[0]}" (X33)`);
+      const reloadBtn = buttonNamed(a, w.CH507);
+      assert(reloadBtn, `NE12: "${w.CH507}" (CH507) stands where no clear answer came`);
+      let reloads = 0;
+      const prevReload = global.window.location.reload;
+      global.window.location.reload = () => { reloads += 1; };
+      try {
+        await press(p, reloadBtn, `"${w.CH507}"`);
+      } finally {
+        global.window.location.reload = prevReload;
+      }
+      assert(reloads === 1 && posts(p).length === 1, `NE12: "${w.CH507}" reloads with no second create; reloads=${reloads} posts=${posts(p).length}`);
     });
   }
   await withPage({ answers: { create: refused(409, 'no-superset') } }, async (p) => {

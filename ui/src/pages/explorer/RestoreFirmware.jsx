@@ -29,7 +29,7 @@ export function RestoreControl({ open, onPress, controlRef }) {
   );
 }
 
-export default function RestoreCard({ name, card, phase, failure, titleRef, placeRef, onRestore, onKeep, onTryAgain }) {
+export default function RestoreCard({ name, card, phase, failure, titleRef, placeRef, onRestore, onKeep, onTryAgain, onReload = null }) {
   const onKeyDown = (e) => {
     if (e.key !== 'Escape') return;
     e.stopPropagation();
@@ -38,7 +38,7 @@ export default function RestoreCard({ name, card, phase, failure, titleRef, plac
   if (phase === 'failed' && failure) {
     return (
       <div ref={placeRef} tabIndex={-1} className="explorer-confirm-place" onKeyDown={onKeyDown}>
-        <ChangeFailure answer={failure} name={name} onTryAgain={onTryAgain} />
+        <ChangeFailure answer={failure} name={name} onTryAgain={onTryAgain} onReload={onReload} />
       </div>
     );
   }

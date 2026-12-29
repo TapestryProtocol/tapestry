@@ -715,12 +715,20 @@ test('WD11 (AC7; ADR Decision 5): a refused drop shows its panel under the row; 
       const d = await dragRow(p, D, c.el, `WD11 (${c.what})`);
       await d.over(on(p, 'Birds'), { alt: c.alt });
       await d.drop();
-      const x = panelFor(p, w.CH52[0], c.title, c.el, `${c.what}, the graph not reached`);
+      const x = panelFor(p, w.CH52[0], w.CH506[0], c.el, `${c.what}, no clear answer`);
       if (!x) return;
-      await press(p, worded(p, w.X33[0], x.box), `${c.what}: "Try again"`);
-      const sent = posts(p);
-      if (sent.length !== 2 || sent[1].kind !== c.kind || show(sent[1].body) !== show(sent[0].body)) wrong.push(`${c.what}: "Try again" sends the same call; got ${show(sent.map((y) => [y.op, y.body]))}`);
-      if (!toastWith(p, c.toast)) wrong.push(`${c.what}: then the drop's own toast, "${c.toast}"; the toasts read ${show(toastTexts(p))}`);
+      if (worded(p, w.X33[0], x.box)) wrong.push(`${c.what}: no "${w.X33[0]}"`);
+      const reloadBtn = worded(p, w.CH507[0], x.box);
+      if (!reloadBtn) { wrong.push(`${c.what}: "${w.CH507[0]}"`); return; }
+      let reloads = 0;
+      const prevReload = global.window.location.reload;
+      global.window.location.reload = () => { reloads += 1; };
+      try {
+        await press(p, reloadBtn, `${c.what}: "${w.CH507[0]}"`);
+      } finally {
+        global.window.location.reload = prevReload;
+      }
+      if (reloads !== 1 || posts(p).length !== 1) wrong.push(`${c.what}: Reload reloads with no second request; reloads=${reloads} posts=${posts(p).length}`);
     });
   }
   await dragPage({ select: ['Cats'], answers: { move: refusedWith(422, 'author-claim', { input: 'node' }) } }, 'WD11 (a lock)', async (p, D) => {

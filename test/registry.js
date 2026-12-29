@@ -975,6 +975,8 @@ const suites = [
   { file: 'neo4j-wipe-route.test.js' },
   // Explorer Set up page: installed-with-error notice, unread-after-install check, and SETUP brain wording. Stack-free.
   { file: 'tapestry-explorer-setup.test.js' },
+  // Explorer unreached write answers: unreadable 2xx, uncertain title/sentence, Reload instead of Try again. Stack-free.
+  { file: 'tapestry-explorer-unreached.test.js' },
   // Relationship, fork, reconcile, primary-property migration locks, and 410 route closures (ADR firmware-safety-switch/0006). Stack-free.
   { file: 'api-routes-firmware-locks-relationships-and-retirements.test.js' },
 ];

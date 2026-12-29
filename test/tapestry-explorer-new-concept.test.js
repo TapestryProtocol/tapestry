@@ -133,7 +133,7 @@ function W() {
   const one = (id) => words(id)[0];
   wCache = {
     CH1: one('CH1'), CH2: one('CH2'), CH15: words('CH15'), CH16: one('CH16'), CH17: words('CH17'), CH26: words('CH26'), CH27: one('CH27'),
-    CH32: words('CH32'), CH34: one('CH34'), CH35: one('CH35'), CH36: one('CH36'), CH43: one('CH43'), CH47: one('CH47'), CH52: one('CH52'),
+    CH32: words('CH32'), CH34: one('CH34'), CH35: one('CH35'), CH36: one('CH36'), CH43: one('CH43'), CH47: one('CH47'), CH52: one('CH52'), CH506: one('CH506'), CH507: one('CH507'),
     CH53: words('CH53'), CH54: one('CH54'), CH63: one('CH63'), CH64: words('CH64'),
     CH144: one('CH144'), CH145: one('CH145'), CH146: one('CH146'), CH147: words('CH147'), CH148: words('CH148'), CH149: one('CH149'), CH150: words('CH150'),
     CH151: words('CH151'), CH152: words('CH152'), CH153: one('CH153'), CH154: words('CH154'), CH155: one('CH155'), CH156: words('CH156'), CH157: one('CH157'),
@@ -1210,13 +1210,20 @@ test('NC16: the other refusals: CH47 for a held change; CH52 with "Try again" fo
       await fillIn(p);
       const a = alertOf(formOf(p.env.tree));
       const t = a ? flat(vtext(a)) : '';
-      assert(t.startsWith(w.CH43) && t.includes(w.CH52), `NC16 (${what}): "${w.CH43}" then "${w.CH52}" (CH52); got ${show(t)}`);
+      assert(t.startsWith(w.CH506) && t.includes(w.CH52), `NC16 (${what}): "${w.CH506}" then "${w.CH52}" (CH52); got ${show(t)}`);
       kept(p, what);
-      const retry = buttonNamed(a, w.X33[0]);
-      assert(retry, `NC16 (${what}): "${w.X33[0]}" (X33)`);
-      await press(p, retry, `"${w.X33[0]}"`);
-      const [first, second] = makes(p);
-      assert(second && show(second.body) === show(first.body), `NC16 (${what}): "${w.X33[0]}" sends the same inputs again; got ${show(makes(p).map((c) => c.body))}`);
+      assert(!buttonNamed(a, w.X33[0]), `NC16 (${what}): no "${w.X33[0]}" (X33)`);
+      const reloadBtn = buttonNamed(a, w.CH507);
+      assert(reloadBtn, `NC16 (${what}): "${w.CH507}" (CH507)`);
+      let reloads = 0;
+      const prevReload = global.window.location.reload;
+      global.window.location.reload = () => { reloads += 1; };
+      try {
+        await press(p, reloadBtn, `"${w.CH507}"`);
+      } finally {
+        global.window.location.reload = prevReload;
+      }
+      assert(reloads === 1 && makes(p).length === 1, `NC16 (${what}): "${w.CH507}" reloads with no second make; reloads=${reloads} makes=${makes(p).length}`);
     });
   }
   await withPage({ answers: { make: refused(409, 'no-free-address') } }, async (p) => {

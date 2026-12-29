@@ -1230,20 +1230,28 @@ test('MV6: a refusal turns the card into the panel, titled CH134 and focused: CH
       assert(wrong.length === 0, `MV6 ${what} (${ADR} Decision 6): ${wrong.join('; ')}`);
     }); } catch (err) { failed.push(`MV6 ${what}: ${firstLine(err.message)}`); }
   }
-  await withPage({ answers: { move: [R500, THROW, null] } }, async (p) => {
-    const wrong = [];
-    await moveTo(p, 'show dogs', 'dogs', 'MV6 unreached');
-    let f = failure(p.env.tree, W().CH52);
-    if (!f.alert || panelOf(p.env.tree).title !== title || !f.retry) wrong.push(`a 500: CH52 under CH134's title, with "${W().X33[0]}"`);
-    await press(p, f.retry, 'Try again');
-    f = failure(p.env.tree, W().CH52);
-    if (!f.alert || !f.retry) wrong.push('a failed fetch: CH52 with Try again');
-    await press(p, f.retry, 'Try again');
-    const calls = moveCalls(p);
-    if (calls.length !== 3 || !calls.every((c) => show(c.body) === show(calls[0].body))) wrong.push(`Try again sends the same body each time; got ${show(calls.map((c) => c.body))}`);
-    if (alertOf(conceptsCard(p.env.tree)) || !toastOf(p.env.tree)) wrong.push('the third goes: the panel goes and the toast shows');
-    assert(wrong.length === 0, `MV6 unreached: ${wrong.join('; ')}`);
-  });
+  for (const [what, bad] of [['a 500', R500], ['a failed fetch', THROW]]) {
+    await withPage({ answers: { move: [bad, null] } }, async (p) => {
+      const wrong = [];
+      await moveTo(p, 'show dogs', 'dogs', `MV6 unreached ${what}`);
+      const f = failure(p.env.tree, W().CH52);
+      const reloadBtn = f.alert && buttonNamed(f.alert, words('CH507')[0]);
+      if (!f.alert || panelOf(p.env.tree).title !== words('CH506')[0] || f.retry || !reloadBtn) {
+        wrong.push(`${what}: CH52 under CH506, with "${words('CH507')[0]}" and no "${W().X33[0]}"`);
+      } else {
+        let reloads = 0;
+        const prevReload = global.window.location.reload;
+        global.window.location.reload = () => { reloads += 1; };
+        try {
+          await press(p, reloadBtn, 'Reload');
+        } finally {
+          global.window.location.reload = prevReload;
+        }
+        if (reloads !== 1 || moveCalls(p).length !== 1) wrong.push(`${what}: Reload calls reload once with no second move; reloads=${reloads} moves=${moveCalls(p).length}`);
+      }
+      assert(wrong.length === 0, `MV6 unreached (${what}): ${wrong.join('; ')}`);
+    });
+  }
   await withPage({ answers: { move: R401 } }, async (p) => {
     await moveTo(p, 'show dogs', 'dogs', 'MV6 401');
     assert(p.status.includes(401), `MV6: a 401 goes to the gate (onReadStatus); got ${show(p.status)}`);
@@ -1273,26 +1281,26 @@ test('MV7: while a move is out, pressing the filled button, Try again or another
     if (!moveCard(p.env.tree) || !titleIn(moveCard(p.env.tree), fill(W().CH128, { name: R, set: 'working dogs' }))) wrong.push('once the answer is in, working dogs\' control opens its card');
     assert(wrong.length === 0, `MV7 (${ADR} Decision 5; the trap of stories 7 and 9): ${wrong.join('; ')}`);
   });
-  const second = hold();
-  await withPage({ answers: { move: [R500, second, null] } }, async (p) => {
+  await withPage({ answers: { move: [R500, null] } }, async (p) => {
     const wrong = [];
-    await moveTo(p, 'show dogs', 'dogs', 'MV7 retry');
+    await moveTo(p, 'show dogs', 'dogs', 'MV7 unreached');
     const f = failure(p.env.tree, W().CH52);
-    assert(f.retry, 'MV7 guard: a 500 gives CH52 with Try again');
-    await press(p, f.retry, 'Try again');
-    const again = failure(p.env.tree, W().CH52).retry;
-    if (again) {
-      if (again.props.disabled === true) wrong.push('Try again never carries disabled while it goes, so focus stays');
-      if (String(again.props['aria-disabled']) !== 'true') wrong.push(`Try again carries aria-disabled="true" while its retry is out; got ${show(again.props['aria-disabled'])}`);
-      await press(p, again, 'Try again, second');
+    const panel = panelOf(p.env.tree);
+    const reloadBtn = f.alert && buttonNamed(f.alert, words('CH507')[0]);
+    if (!f.alert || !panel || panel.title !== words('CH506')[0] || f.retry || !reloadBtn) {
+      wrong.push(`a 500 gives CH506 + CH52 with "${words('CH507')[0]}" and no "${W().X33[0]}"`);
+    } else {
+      let reloads = 0;
+      const prevReload = global.window.location.reload;
+      global.window.location.reload = () => { reloads += 1; };
+      try {
+        await press(p, reloadBtn, 'Reload');
+      } finally {
+        global.window.location.reload = prevReload;
+      }
+      if (reloads !== 1 || moveCalls(p).length !== 1) wrong.push(`Reload reloads without sending a second move; reloads=${reloads} moves=${moveCalls(p).length}`);
     }
-    if (moveCalls(p).length !== 2) wrong.push(`Try again pressed twice while its call is out sends one; got ${moveCalls(p).length} in all`);
-    second.release(null);
-    await calm(p);
-    if (failure(p.env.tree, W().CH52).alert) wrong.push('the held answer is moved: the panel goes, not CH52');
-    if (!toastOf(p.env.tree)) wrong.push('and the toast shows');
-    if (moveCalls(p).length !== 2) wrong.push(`and nothing more is sent after it; got ${moveCalls(p).length}`);
-    assert(wrong.length === 0, `MV7 retry: ${wrong.join('; ')}`);
+    assert(wrong.length === 0, `MV7 unreached: ${wrong.join('; ')}`);
   });
 });
 
