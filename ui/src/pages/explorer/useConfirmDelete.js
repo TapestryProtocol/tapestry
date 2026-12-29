@@ -56,6 +56,7 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState('reading');
   const [outcome, setOutcome] = useState(null);
+  const [failedDry, setFailedDry] = useState(false);
   const outcomeNow = useRef(null);
   // Whether the outcome is the answer of a delete, or a lock refusal, that came once the control had gone: it stays.
   const [lateAnswer, setLateAnswer] = useState(false);
@@ -84,11 +85,12 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
     return () => { mounted.current = false; };
   }, []);
   const toPhase = useCallback((to) => { phaseNow.current = to; setPhase(to); }, []);
-  const toOutcome = useCallback((o, late = false) => {
+  const toOutcome = useCallback((o, late = false, dryRun = false) => {
     outcomeNow.current = o;
     lateNow.current = late;
     setOutcome(o);
     setLateAnswer(late);
+    setFailedDry(!!dryRun);
   }, []);
   const staysNow = useCallback(() => phaseNow.current === 'sending'
     || (phaseNow.current === 'failed' && (lateNow.current || (!!outcomeNow.current && !!outcomeNow.current.lock))), []);
@@ -122,7 +124,7 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
   // An answer of the press's dry run or of the delete: the card's list, the blocked panel, a failure, or the move.
   // null is no answer (a send made while a call was out), and a later press or a close has made an answer stale.
   const sendDry = dry.send;
-  const settle = useCallback(async (a, mine) => {
+  const settle = useCallback(async (a, mine, wasDry = false) => {
     if (a === null || mine !== run.current) return;
     const o = outcomeOf(a);
     if (!mounted.current) {
@@ -135,7 +137,7 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
     // refusal stay until the reader closes it (items 1 and 2).
     const controlGone = !shownNow.current;
     if (controlGone && last.current !== 'delete' && !o.lock) { closeCard(); return; }
-    toOutcome(o, controlGone);
+    toOutcome(o, controlGone, wasDry);
     if (o.kind === 'confirm') {
       breaking.current = !!o.data && loadBearingBlock(o.data.loadBearing, {}, WORDS) !== null;
       toPhase('confirm');
@@ -172,7 +174,7 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
     const out = sendDry({ ...inputNow.current, dryRun: true, acceptBreaking: true });
     dryOut.current = out;
     out.then(() => { if (dryOut.current === out) dryOut.current = null; });
-    settle(await out, mine);
+    settle(await out, mine, true);
   }, [sendDry, settle, toPhase, toOutcome, clearToast]);
 
   const sendDelete = del.send;
@@ -186,7 +188,7 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
     delOut.current = out;
     const a = await out;
     delOut.current = null;
-    settle(a, mine);
+    settle(a, mine, false);
   }, [sendDelete, settle, toPhase]);
 
   const keep = useCallback(() => {
@@ -209,5 +211,5 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
     else runDry();
   }, [confirm, runDry]);
 
-  return { open, press, keep, phase, outcome, retry, confirm, titleRef, controlRef, placeRef, closeCard, phaseNow, stays, staysNow };
+  return { open, press, keep, phase, outcome, dryRun: failedDry, retry, confirm, titleRef, controlRef, placeRef, closeCard, phaseNow, stays, staysNow };
 }

@@ -326,7 +326,7 @@ test('VL6: propertyFailure\'s choose and stop: CH212 or CH213, then by code CH47
     const monoRuns = Array.isArray(rr.sentence) ? rr.sentence.filter((r) => r && r.mono).map((r) => r.text) : null;
     if (show(monoRuns) !== show(keywords)) wrong.push(`${place}, refuses-references: the sentence comes as fillRuns' runs, each keyword a mono run of its own, joined by a plain "and" (Decision 9); got ${show(monoRuns || rr.sentence)}`);
     const u = pf({ kind: 'unreached' }, place, CTX, W) || {};
-    if (textOf(u.title) !== title[place] || u.tryAgain !== true || u.reread) wrong.push(`${place}, unreached: the place's title, Try again (CH52 is ChangeFailure's own), no re-read; got ${show(u)}`);
+    if (textOf(u.title) !== one('CH506') || u.tryAgain !== false || u.reload !== true || u.reread) wrong.push(`${place}, unreached: CH506 title, reload true, tryAgain false, no re-read; got ${show(u)}`);
     for (const [what, answer, code] of [
       ['another code', { kind: 'refused', code: 'tangled-tree' }, 'tangled-tree'],
       ['refuses-references without keywords', { kind: 'refused', code: 'refuses-references' }, 'refuses-references'],

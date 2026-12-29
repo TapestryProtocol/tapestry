@@ -160,7 +160,7 @@ function W() {
     CH1: one('CH1'), CH15: words('CH15'), CH16: one('CH16'), CH17: words('CH17'), CH26: words('CH26'), CH27: one('CH27'),
     CH28: one('CH28'), CH30: one('CH30'), CH31: one('CH31'), CH32: words('CH32'), CH34: one('CH34'), CH35: one('CH35'),
     CH36: one('CH36'), CH37: one('CH37'), CH43: one('CH43'), CH44: ch44, CH45: one('CH45'), CH47: one('CH47'),
-    CH52: one('CH52'), CH53: words('CH53'), CH54: one('CH54'), CH63: one('CH63'), CH64: words('CH64'),
+    CH52: one('CH52'), CH53: words('CH53'), CH54: one('CH54'), CH63: one('CH63'), CH64: words('CH64'), CH506: one('CH506'), CH507: one('CH507'),
     CH44one: ch44.replace('{n} fields do not fit', '1 field does not fit').replace('Under each of those fields is', 'Under that field is').replace('Change the {n} fields', 'Change the field'),
     X33: words('X33'), X76: one('X76'), X107: one('X107'), X108: one('X108'), X118: words('X118'), X127: words('X127'), X177: words('X177'),
     // Story 6's words. CH18 is its row's first quoted string, the wording of 2026-12-15 (the second is the wording it
@@ -1459,16 +1459,21 @@ test('DO12: when the Explorer could not reach the graph, the panel reads CH69 ov
       await openRover(p);
       await pressOffer(p);
       const a = alertOf(formOf(p.env.tree));
-      assert(a && hasText(a, ch('CH69')) && flat(vtext(a)).includes(w.CH52), `DO12 (${what}): CH69 over CH52; got ${show(a && flat(vtext(a)))}`);
+      assert(a && hasText(a, w.CH506) && flat(vtext(a)).includes(w.CH52), `DO12 (${what}): CH506 over CH52; got ${show(a && flat(vtext(a)))}`);
       const c = offerControl(p);
-      assert(c && flat(vtext(c)) === fill(w.CH19, { concept: 'dog' }) && String(c.props['aria-disabled']) !== 'true', `DO12 (${what}): the control stays, reading CH19 again, since trying again could work; got ${show(c && flat(vtext(c)))}`);
-      const again = buttonNamed(a, w.X33[0]);
-      assert(again, `DO12 (${what}): with "${w.X33[0]}" (X33)`);
-      await press(p, again, `"${w.X33[0]}"`);
-      const u = updates(p);
-      assert(u.length === 2 && show(u[1].body) === show(u[0].body), `DO12 (${what}): "${w.X33[0]}" sends the same change again; got ${show(u.map((c2) => c2.body))}`);
-      const t = toastOf(p.env.tree);
-      assert(t && flat(vtext(t)).startsWith(ch('CH66')) && !alertOf(formOf(p.env.tree)), `DO12 (${what}): and on updated the panel goes and the toast reads CH66; got ${show(t && flat(vtext(t)))}`);
+      assert(c && flat(vtext(c)) === fill(w.CH19, { concept: 'dog' }) && String(c.props['aria-disabled']) !== 'true', `DO12 (${what}): the control stays, reading CH19 again; got ${show(c && flat(vtext(c)))}`);
+      assert(!buttonNamed(a, w.X33[0]), `DO12 (${what}): no "${w.X33[0]}" (X33)`);
+      const reloadBtn = buttonNamed(a, w.CH507);
+      assert(reloadBtn, `DO12 (${what}): with "${w.CH507}" (CH507)`);
+      let reloads = 0;
+      const prevReload = global.window.location.reload;
+      global.window.location.reload = () => { reloads += 1; };
+      try {
+        await press(p, reloadBtn, `"${w.CH507}"`);
+      } finally {
+        global.window.location.reload = prevReload;
+      }
+      assert(reloads === 1 && updates(p).length === 1, `DO12 (${what}): "${w.CH507}" reloads with no second update; reloads=${reloads} updates=${updates(p).length}`);
     });
   }
   await withPage({ answers: { update: R401 } }, async (p) => {

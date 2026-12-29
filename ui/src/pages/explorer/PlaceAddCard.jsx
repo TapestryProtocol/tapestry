@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
 import { addChoices, addLine, addRefusal, fieldsOf, fillRuns, placeSetChoices } from '@tapestry/explorerChange';
-import ChangeFailure, { Runs, TechnicalDetails, boldWords } from './ChangeFailure';
+import ChangeFailure, { Runs, TechnicalDetails, boldWords, useReload } from './ChangeFailure';
 import ChangeForm from './ChangeForm';
 import ConceptFieldInputs from './ConceptFieldInputs';
 import PickButton from './PickButton';
@@ -76,7 +76,8 @@ function ChosenConcept({ concept, name, current, set, onSet, disabled, onReadSta
   );
 }
 
-export default function PlaceAddCard({ nodeKey, name, node, lineKeys, current, send, sending, locked, onAdded, onUnknown, onCancel, onReadStatus }) {
+export default function PlaceAddCard({ nodeKey, name, node, lineKeys, current, send, sending, locked, onAdded, onUnknown, onCancel, onReadStatus, onReload = null }) {
+  const reload = useReload(onReload);
   const read = useReadAll(CONCEPTS, CONCEPTS_QUERY, 'concepts', onReadStatus);
   const choices = addChoices(read.rows, lineKeys);
   const none = read.state === IN && choices.length === 0;
@@ -143,10 +144,11 @@ export default function PlaceAddCard({ nodeKey, name, node, lineKeys, current, s
     const p = addRefusal(answer, { name, concept: conceptName });
     const ways = p.ways.map((w) => {
       if (w.do === 'open') return <Link key="open" {...link({ node: w.node }, { name })} className="explorer-text-control body-small">{fill(WORDS.CH234, { name })}</Link>;
+      if (w.do === 'reload') return <Button key="reload" variant="secondary" type="button" onClick={reload}>{WORDS.CH507}</Button>;
       if (w.do === 'try-again') return <Button key="retry" variant="secondary" type="button" aria-disabled={off || undefined} onClick={() => { go(last.current); }}>{WORDS.X33}</Button>;
       return <TechnicalDetails key="details" detail={w.code} />;
     });
-    failure = <ChangeFailure answer={answer} title={p.title} sentence={<Runs of={fillRuns(p.sentence)} />} ways={ways} titleRef={panelRef} />;
+    failure = <ChangeFailure answer={answer} title={p.title} sentence={<Runs of={fillRuns(p.sentence)} />} ways={ways} titleRef={panelRef} onReload={onReload} />;
   }
 
   const own = node && node.own === true;

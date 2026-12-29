@@ -317,8 +317,8 @@ test('PC10: takeOutRefusal gives each refusal\'s title, sentence, ways, and whet
     ['other-concept without other', answerOf(409, body('other-concept', { input: 'concept' })), { title: ONE('CH43'), sentence: ONE('CH54'), ways: 1, hide: false, reread: false }],
     ['last-concept', answerOf(409, body('last-concept', { rule: 'node-has-a-concept' })), { title: T48, sentence: fill(words('CH48')[1], { name: 'Rover', concept: 'dog', kind: 'word' }), ways: 'some', hide: false, reread: true }],
     ['protected-concept', answerOf(403, body('protected-concept', { concepts: ['tk-dog'] })), { title: ONE('CH43'), sentence: fill(ONE('CH47'), { concept: 'dog' }), ways: 0, hide: false, reread: false }],
-    ['a 500', answerOf(500, body('failed')), { title: ONE('CH43'), sentence: ONE('CH52'), ways: 1, hide: false, reread: false }],
-    ['a failed fetch', answerOf(0, null, 'Failed to fetch'), { title: ONE('CH43'), sentence: ONE('CH52'), ways: 1, hide: false, reread: false }],
+    ['a 500', answerOf(500, body('failed')), { title: ONE('CH506'), sentence: ONE('CH52'), ways: 1, hide: false, reread: false }],
+    ['a failed fetch', answerOf(0, null, 'Failed to fetch'), { title: ONE('CH506'), sentence: ONE('CH52'), ways: 1, hide: false, reread: false }],
     ['reserved-key', answerOf(409, body('reserved-key', { input: 'concept' })), { title: ONE('CH43'), sentence: ONE('CH54'), ways: 1, hide: false, reread: false }],
   ];
   const wrong = [];
@@ -356,7 +356,7 @@ test('PC11: addRefusal gives name-in-use its own panel with the holder, and the 
   const cases = [
     ['name-in-use without holder', answerOf(409, body('name-in-use', { input: 'node' })), ONE('CH43'), ONE('CH54'), 1],
     ['protected-concept', answerOf(403, body('protected-concept')), ONE('CH43'), fill(ONE('CH47'), { concept: 'cat' }), 0],
-    ['a 500', answerOf(500, body('failed')), ONE('CH43'), ONE('CH52'), 1],
+    ['a 500', answerOf(500, body('failed')), ONE('CH506'), ONE('CH52'), 1],
     ['made-elsewhere', answerOf(409, body('made-elsewhere', { input: 'concept' })), ONE('CH43'), ONE('CH54'), 1],
   ];
   for (const [what, answer, title, sentence, n] of cases) {

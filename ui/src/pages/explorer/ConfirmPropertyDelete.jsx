@@ -40,7 +40,7 @@ export default function ConfirmPropertyDelete({ property, propertyKey, concept, 
 
   // `back` is the phase the card goes back to when the answer is a gate: still reading for the dry run, the confirm for
   // the delete.
-  function answer(a, back = 'reading') {
+  function answer(a, back = 'reading', dryRun = false) {
     if (!a) return;
     if (a.kind === 'done') {
       const outcome = a.data && a.data.outcome;
@@ -49,8 +49,8 @@ export default function ConfirmPropertyDelete({ property, propertyKey, concept, 
       return;
     }
     if (a.kind === 'gate') { tell(back); onReadStatus(a.status); return; }
-    const f = propertyFailure(a, 'delete', { property, concept: concept.name }, WORDS);
-    setFailure({ ...f, answer: a });
+    const f = propertyFailure(a, 'delete', { property, concept: concept.name }, WORDS, { dryRun });
+    setFailure({ ...f, answer: a, dryRun: !!dryRun });
     tell('failed', !!a.lock);
     if (f.reread) onReread();
   }
@@ -62,7 +62,7 @@ export default function ConfirmPropertyDelete({ property, propertyKey, concept, 
       last.current = { deleting: false, inputs: { property: propertyKey, dryRun: true } };
       asked.current = dry.send(last.current.inputs);
     }
-    asked.current.then((a) => { if (live) answer(a); });
+    asked.current.then((a) => { if (live) answer(a, 'reading', true); });
     return () => { live = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (titleRef.current) titleRef.current.focus(); }, []);
@@ -74,7 +74,7 @@ export default function ConfirmPropertyDelete({ property, propertyKey, concept, 
     last.current = { deleting, inputs };
     setFailure(null);
     tell(deleting ? 'deleting' : 'reading');
-    answer(await (deleting ? del : dry).send(inputs), deleting ? 'confirm' : 'reading');
+    answer(await (deleting ? del : dry).send(inputs), deleting ? 'confirm' : 'reading', !deleting);
   }
 
   const onKeyDown = (e) => {
@@ -91,6 +91,7 @@ export default function ConfirmPropertyDelete({ property, propertyKey, concept, 
           concept={concept.name}
           title={failure.title}
           sentence={failure.sentence ? boldWords(failure.sentence) : null}
+          dryRun={!!failure.dryRun}
           onTryAgain={() => { if (last.current) send(last.current.deleting, last.current.inputs); }}
         />
       </section>

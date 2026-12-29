@@ -10,7 +10,7 @@ import {
   takeOutRows, valuesLine,
 } from '@tapestry/explorerSetsWorkspace';
 import AddToSetChooser from './AddToSetChooser';
-import ChangeFailure, { TechnicalDetails } from './ChangeFailure';
+import ChangeFailure, { TechnicalDetails, useReload } from './ChangeFailure';
 import { Button } from './ds/Button';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
@@ -69,8 +69,9 @@ function ChangingLine({ words }) {
 
 export default function SetsList({
   selection, names, conceptName, conceptKey, elements, tally, supersetKey, onSelectAlone, onToggleSet, onClear, link,
-  narrow, openPreview, selectedPreviewKey, ctx = null, change = null, onReadStatus, dragProps = () => ({}),
+  narrow, openPreview, selectedPreviewKey, ctx = null, change = null, onReadStatus, dragProps = () => ({}), onReload = null,
 }) {
+  const reload = useReload(onReload);
   const id = useId();
   const tagHint = useTagHint();
   const off = !!(change && change.busy);
@@ -108,6 +109,7 @@ export default function SetsList({
     if (w.way === 'open') return <Link key={i} className="explorer-text-control body-small" {...link({ node: e.tapestryKey, from: conceptKey }, { table: 'sets', name })}>{w.label}</Link>;
     if (w.way === 'other') return <Link key={i} className="explorer-text-control body-small" {...link({ concept: w.concept.tapestryKey, tab: 'sets' }, { table: 'sets', name: w.concept.name || WORDS.X84 })}>{w.label}</Link>;
     if (w.way === 'add-to') return <button key={i} type="button" className="explorer-text-control body-small" aria-disabled={off || undefined} onClick={change.addTo}>{w.label}</button>;
+    if (w.way === 'reload') return <Button key={i} variant="secondary" type="button" onClick={reload}>{w.label}</Button>;
     if (w.way === 'retry') return <Button key={i} variant="secondary" type="button" aria-disabled={off || undefined} onClick={change.tryAgain}>{w.label}</Button>;
     return <TechnicalDetails key={i} detail={(panel.answer && panel.answer.code) || 'unknown'} />;
   });
@@ -141,6 +143,8 @@ export default function SetsList({
         sentence={panel.lock ? <LockLine sentence={panel.runs} sentOff={!!panel.lock.cameOn} /> : <Runs of={panel.runs} />}
         titleRef={change.panelTitleRef}
         ways={ways(panel, e, name)}
+        onReload={onReload}
+        dryRun={!!panel.dryRun}
       />
     );
   };

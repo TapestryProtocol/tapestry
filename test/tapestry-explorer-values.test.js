@@ -156,7 +156,7 @@ function W() {
   const one = (id) => words(id)[0];
   wCache = {
     CH7: one('CH7'), CH16: one('CH16'), CH26: words('CH26'), CH27: one('CH27'), CH32: words('CH32'), CH34: one('CH34'),
-    CH43: one('CH43'), CH47: one('CH47'), CH50: words('CH50'), CH51: one('CH51'), CH52: one('CH52'), CH53: words('CH53'),
+    CH43: one('CH43'), CH47: one('CH47'), CH50: words('CH50'), CH51: one('CH51'), CH52: one('CH52'), CH53: words('CH53'), CH506: one('CH506'), CH507: one('CH507'),
     CH54: one('CH54'), CH55: one('CH55'), CH56: one('CH56'), CH57: one('CH57'), CH58: one('CH58'), CH59: one('CH59'),
     CH60: one('CH60'), CH64: words('CH64'), CH109: one('CH109'),
     // CH162 retires with firmware-safety-switch #3 (ADR firmware-safety-switch/0003 § 7): CH335 stands in its place.
@@ -1501,13 +1501,21 @@ test('VP10: a refused stop is titled CH213; unreached reads CH52 with Try again 
   await withPage({ answers: { unenumerate: [R500, null] } }, async (p) => {
     await stopOn(p, 'breed', 'dog breed', 'VP10 (unreached)');
     const box = topFailure(p.env.tree);
-    const f = box ? failure(box, W().CH52) : { alert: null, retry: null };
-    if (!f.alert || !f.retry) wrong.push(`unreached reads CH52 with "${W().X33[0]}" in the top panel`);
-    else {
-      await press(p, f.retry, 'Try again');
+    const pan = box && panelOf(box);
+    const reloadBtn = box && buttonNamed(box, W().CH507);
+    if (!pan || pan.title !== W().CH506 || !pan.words.includes(W().CH52) || !reloadBtn || buttonNamed(box, W().X33[0])) {
+      wrong.push(`unreached reads CH506 and CH52 with "${W().CH507}" and no "${W().X33[0]}" in the top panel; got ${show(pan)}`);
+    } else {
+      let reloads = 0;
+      const prevReload = global.window.location.reload;
+      global.window.location.reload = () => { reloads += 1; };
+      try {
+        await press(p, reloadBtn, 'Reload');
+      } finally {
+        global.window.location.reload = prevReload;
+      }
       const sent = posts(p, 'unenumerate');
-      if (sent.length !== 2 || show(sent[1].body) !== show(sent[0].body)) wrong.push(`Try again resends the same call; got ${show(sent.map((c) => c.body))}`);
-      if (topFailure(p.env.tree) && alertOf(topFailure(p.env.tree))) wrong.push('the panel goes on the next send');
+      if (reloads !== 1 || sent.length !== 1) wrong.push(`Reload calls reload once with no second request; reloads=${reloads} sent=${sent.length}`);
     }
   });
   await withPage({ answers: { enumerate: refused(409, 'tangled-tree') } }, async (p) => {

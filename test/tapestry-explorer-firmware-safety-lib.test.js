@@ -474,7 +474,7 @@ test('FL6: changeDone: a 200 with a boolean on takes it, version rising only whe
     ['no status', { body: null }, 'unreached'],
     ['a 500 settings-unreadable', res(500, { success: false, code: 'settings-unreadable', error: 'x' }), 'settings'],
     ['a 400 bad-request', res(400, { success: false, code: 'bad-request', error: 'x' }), 'other'],
-    ['a 502 with no code', res(502, null), 'other'],
+    ['a 502 with no code', res(502, null), 'unreached'],
     ['a 200 with no boolean on', res(200, { success: true }), 'other'],
   ]) {
     done(`turning off, ${what}: on kept, the change closed, failure ${failure}`, turningOff, answer, failed(failure, turningOff));
@@ -490,7 +490,7 @@ test('FL6: changeDone: a 200 with a boolean on takes it, version rising only whe
 
 const SWITCH_KEYS = ['name', 'checked', 'halves', 'pressed', 'disabled', 'label'];
 const CONFIRM_KEYS = ['title', 'sentence', 'confirm', 'keep', 'sending'];
-const PANEL_KEYS = ['title', 'sentence', 'tryAgain'];
+const PANEL_KEYS = ['title', 'sentence', 'tryAgain', 'reload'];
 
 test('FL7: groupView for the owner: the head; reading draws no switch; a failed read draws CH329 with "Try again"; on and off draw the switch, its pressed half and CH321\'s form; no CH322', () => {
   const { safetyStart, groupView } = safety('FL7', 'safetyStart', 'groupView');
@@ -564,17 +564,19 @@ test('FL9: groupView with a failure: CH328\'s title and its sentence for the fai
   const { groupView } = safety('FL9', 'groupView');
   const W = wordsIn();
   const [TITLE, UNREACHED, SETTINGS, OTHER] = words('CH328');
+  const UNREACHED_TITLE = ONE('CH508');
+  const RELOAD = ONE('CH507');
   const states = words('CH328', 'Fill slots');
   assert(states.length === 2, `FL9: the words file's CH328 names {state}'s two values in its "Fill slots" cell; it quotes ${show(states)}`);
   const [S_ON, S_OFF] = states;
   const X33 = ONE('X33');
   const wrong = [];
   const cases = [
-    ['unreached, on', st({ on: true, failure: 'unreached' }), { title: TITLE, sentence: fill(UNREACHED, { state: S_ON }), tryAgain: X33 }],
-    ['unreached, off', st({ on: false, failure: 'unreached' }), { title: TITLE, sentence: fill(UNREACHED, { state: S_OFF }), tryAgain: X33 }],
-    ['settings, off', st({ on: false, failure: 'settings' }), { title: TITLE, sentence: fill(SETTINGS, { state: S_OFF }), tryAgain: X33 }],
-    ['other, on', st({ on: true, failure: 'other' }), { title: TITLE, sentence: fill(OTHER, { state: S_ON }), tryAgain: null }],
-    ['other, off', st({ on: false, failure: 'other' }), { title: TITLE, sentence: fill(OTHER, { state: S_OFF }), tryAgain: null }],
+    ['unreached, on', st({ on: true, failure: 'unreached' }), { title: UNREACHED_TITLE, sentence: UNREACHED, tryAgain: null, reload: RELOAD }],
+    ['unreached, off', st({ on: false, failure: 'unreached' }), { title: UNREACHED_TITLE, sentence: UNREACHED, tryAgain: null, reload: RELOAD }],
+    ['settings, off', st({ on: false, failure: 'settings' }), { title: TITLE, sentence: fill(SETTINGS, { state: S_OFF }), tryAgain: X33, reload: null }],
+    ['other, on', st({ on: true, failure: 'other' }), { title: TITLE, sentence: fill(OTHER, { state: S_ON }), tryAgain: null, reload: null }],
+    ['other, off', st({ on: false, failure: 'other' }), { title: TITLE, sentence: fill(OTHER, { state: S_OFF }), tryAgain: null, reload: null }],
   ];
   for (const [what, s, want] of cases) {
     const v = groupView(s, 'owner', W);

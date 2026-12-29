@@ -159,7 +159,7 @@ function W() {
   if (wCache) return wCache;
   const w = {};
   for (let n = 400; n <= 453; n++) w[`CH${n}`] = words(`CH${n}`);
-  for (const id of ['CH10', 'CH16', 'CH30', 'CH34', 'CH36', 'CH47', 'CH52', 'CH53', 'CH54', 'CH57', 'CH64', 'CH103', 'CH104', 'CH105', 'CH106', 'CH107', 'CH108', 'CH109', 'CH127', 'CH132', 'CH133', 'CH134', 'CH238', 'CH240', 'CH330', 'CH331', 'CH340', 'X127', 'X33', 'X40', 'X43', 'X69', 'X79', 'X80', 'X84', 'X85', 'X107', 'X108', 'X121', 'X177', 'X183']) w[id] = words(id);
+  for (const id of ['CH10', 'CH16', 'CH30', 'CH34', 'CH36', 'CH47', 'CH52', 'CH53', 'CH54', 'CH57', 'CH64', 'CH103', 'CH104', 'CH105', 'CH106', 'CH107', 'CH108', 'CH109', 'CH127', 'CH132', 'CH133', 'CH134', 'CH238', 'CH240', 'CH330', 'CH331', 'CH340', 'CH506', 'CH507', 'X127', 'X33', 'X40', 'X43', 'X69', 'X79', 'X80', 'X84', 'X85', 'X107', 'X108', 'X121', 'X177', 'X183']) w[id] = words(id);
   w.CP4 = words('CP4', 'Caption');
   w.W6 = words('W6', 'Words');
   w.B34 = words('B34', 'Words');
@@ -2202,7 +2202,7 @@ const panelCases = () => {
     { what: 'add invalid-fields, two problems', act: 'add', el: 'Milo', set: 'Indoor', answers: { add: refusedWith(422, 'invalid-fields', { problems: [{ path: '/pets/breed', keyword: 'type' }, { path: '/pets/size', keyword: 'type' }] }) }, ...ad('Milo', 'Indoor'), sentence: fill(w.CH448[0], { name: 'Milo', concept: 'pets', n: 2, set: 'Indoor' }), ways: [fill(w.CH36[0], { name: 'Milo' })] },
     { what: 'add no-schema', act: 'add', el: 'Milo', set: 'Indoor', answers: { add: refusedWith(422, 'no-schema') }, ...ad('Milo', 'Indoor'), sentence: fill(w.CH449[0], { name: 'Milo', concept: 'pets' }), ways: [] },
     { what: 'add protected-concept', act: 'add', el: 'Milo', set: 'Indoor', answers: { add: refusedWith(409, 'protected-concept') }, ...ad('Milo', 'Indoor'), sentence: fill(w.CH47[0], { concept: 'pets' }), ways: [] },
-    { what: 'add, the graph not reached', act: 'add', el: 'Milo', set: 'Indoor', answers: { add: [R500, null] }, ...ad('Milo', 'Indoor'), sentence: w.CH52[0], ways: [w.X33[0]], retries: true },
+    { what: 'add, the graph not reached', act: 'add', el: 'Milo', set: 'Indoor', answers: { add: [R500, null] }, ...ad('Milo', 'Indoor'), title: w.CH506[0], sentence: w.CH52[0], ways: [w.CH507[0]], reloads: true },
   ];
 };
 /** Start a change through the page: the × of a tag, a move to a set, or an add to a set. */
@@ -2243,6 +2243,19 @@ test('WC9 (AC6, AC7; ADR Decision 7, Amendment 1): each refusal opens the panel 
       if (c.hides) {
         const gone = c.act === 'x' ? named(p, XN(c.el, c.set), rowBox(p, c.el)) : named(p, MOVE(c.el, c.set), rowBox(p, c.el));
         if (gone) wrong.push(`${c.what}: after the refusal that ${c.act === 'x' ? '×' : 'move'} no longer shows`);
+      }
+      if (c.reloads) {
+        if (worded(p, W().X33[0], panel.box)) wrong.push(`${c.what}: no "${W().X33[0]}"`);
+        const n0 = posts(p).length;
+        let reloads = 0;
+        const prevReload = global.window.location.reload;
+        global.window.location.reload = () => { reloads += 1; };
+        try {
+          await press(p, worded(p, plain(c.ways[0]), panel.box), `${c.what}: "${c.ways[0]}"`);
+        } finally {
+          global.window.location.reload = prevReload;
+        }
+        if (reloads !== 1 || posts(p).length !== n0) wrong.push(`${c.what}: "${c.ways[0]}" reloads with no second request; reloads=${reloads} extra=${posts(p).length - n0}`);
       }
       if (c.retries) {
         const n0 = posts(p).length;

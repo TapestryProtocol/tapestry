@@ -1498,13 +1498,19 @@ test('RD18: protected-concept reads CH47; a 500 and a failed fetch CH52 with Try
     await withPage({ answers: { update: [bad, null] } }, async (p) => {
       await rename(p, 'barn cat', 'barn cats', 'RD18');
       const panel = panelOf(renameForm(p.env.tree));
-      if (!panel || !panel.words.includes(one('CH52'))) { wrong.push(`${what}: CH52; got ${show(panel && panel.words)}`); return; }
-      const r = retryIn(panel.alert);
-      if (!r) { wrong.push(`${what}: Try again`); return; }
-      await press(p, r, 'Try again');
-      const u = calls(p, 'update');
-      if (u.length !== 2 || show(u[1].body) !== show(u[0].body)) wrong.push(`${what}: Try again sends the same inputs; got ${show(u.map((c) => c.body))}`);
-      if (!nameInput(p) && !toastOf(p.env.tree)) wrong.push(`${what}: then renamed`);
+      if (!panel || panel.title !== one('CH506') || !panel.words.includes(one('CH52'))) { wrong.push(`${what}: CH506 and CH52; got ${show(panel && panel.words)}`); return; }
+      if (retryIn(panel.alert)) wrong.push(`${what}: no Try again`);
+      const reloadBtn = buttonNamed(panel.alert, one('CH507'));
+      if (!reloadBtn) { wrong.push(`${what}: Reload`); return; }
+      let reloads = 0;
+      const prevReload = global.window.location.reload;
+      global.window.location.reload = () => { reloads += 1; };
+      try {
+        await press(p, reloadBtn, 'Reload');
+      } finally {
+        global.window.location.reload = prevReload;
+      }
+      if (reloads !== 1 || calls(p, 'update').length !== 1) wrong.push(`${what}: Reload reloads with no second update; reloads=${reloads} updates=${calls(p, 'update').length}`);
     });
   }
   // Not a firmware lock: since firmware-safety-switch #3's review round 1, a lock refusal reads its lock sentence (RS5).
@@ -1760,12 +1766,19 @@ test('RD26: the refusals stand in the card\'s place under CH50\'s title: CH300, 
       await openCard(p, 'cat', 'RD26');
       await confirm(p, 'cat', 'RD26');
       const panel = panelOf(p.env.tree);
-      if (!panel || panel.title !== title || !panel.words.includes(one('CH52'))) { wrong.push(`${what}: CH52 under "${title}"; got ${show(panel && panel.words)}`); return; }
-      const r = retryIn(panel.alert);
-      if (!r) { wrong.push(`${what}: Try again`); return; }
-      await press(p, r, 'Try again');
-      const d = calls(p, 'delete');
-      if (d.length !== 2 || show(d[1].body) !== show(d[0].body)) wrong.push(`${what}: Try again sends the same delete; got ${show(d.map((c) => c.body))}`);
+      if (!panel || panel.title !== one('CH506') || !panel.words.includes(one('CH52'))) { wrong.push(`${what}: CH52 under "${one('CH506')}"; got ${show(panel && panel.words)}`); return; }
+      if (retryIn(panel.alert)) wrong.push(`${what}: no Try again`);
+      const reloadBtn = buttonNamed(panel.alert, one('CH507'));
+      if (!reloadBtn) { wrong.push(`${what}: Reload`); return; }
+      let reloads = 0;
+      const prevReload = global.window.location.reload;
+      global.window.location.reload = () => { reloads += 1; };
+      try {
+        await press(p, reloadBtn, 'Reload');
+      } finally {
+        global.window.location.reload = prevReload;
+      }
+      if (reloads !== 1 || calls(p, 'delete').length !== 1) wrong.push(`${what}: Reload reloads with no second delete; reloads=${reloads} deletes=${calls(p, 'delete').length}`);
     });
   }
   await withPage({ answers: { delete: refused(409, 'not-empty', { input: 'concept' }) } }, async (p) => {
@@ -2190,11 +2203,11 @@ test('RS9: set\'s delete, sent while the page read safety off, is out when safet
       await calm(p);
       const panel = panelOf(p.env.tree);
       if (!panel) { wrong.push(`${v.what}: the delete's answer decides, and its panel stands in the card's place, with the control gone (${SAFETY_ADR} Amendment 2, items 1 and 2); the page reads ${show(flat(vtext(p.env.tree)).slice(0, 300))}`); return; }
-      if (panel.title !== fill(one('CH50'), { name: 'set' })) wrong.push(`${v.what}: under the card's title, "${fill(one('CH50'), { name: 'set' })}" (CH50); got ${show(panel.title)}`);
+      if (!panel || panel.title !== (v.answer === LOCK_CONCEPT ? fill(one('CH50'), { name: 'set' }) : one('CH506'))) wrong.push(`${v.what}: under expected title; got ${show(panel && panel.title)}`);
       if (v.answer === LOCK_CONCEPT) {
         const lw = lockPanelWrong(panel.alert, words('CH339')[1], { concept: 'set' }, { role: 'owner', ch340: true });
         if (lw) wrong.push(`${v.what}: CH339's second form, then CH340, then CH330: ${lw}`);
-      } else if (!panel.words.includes(one('CH52')) || !retryIn(panel.alert)) wrong.push(`${v.what}: CH52 with "${words('X33')[0]}"; got ${show(panel.words)}`);
+      } else if (!panel.words.includes(one('CH52')) || !buttonNamed(panel.alert, one('CH507')) || retryIn(panel.alert)) wrong.push(`${v.what}: CH52 with "${one('CH507')}" and no "${words('X33')[0]}"; got ${show(panel.words)}`);
       const ew = await escToTitle(p, 'set', panel);
       if (ew) wrong.push(`${v.what}: ${ew}`);
       if (calls(p, 'delete').length !== 1) wrong.push(`${v.what}: one delete in all; got ${calls(p, 'delete').length}`);

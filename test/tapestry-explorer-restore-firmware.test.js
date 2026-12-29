@@ -147,7 +147,7 @@ function W() {
   if (wCache) return wCache;
   const one = (id) => words(id)[0];
   wCache = {
-    CH14: one('CH14'), CH34: one('CH34'), CH47: one('CH47'), CH50: words('CH50'), CH52: one('CH52'), CH53: words('CH53'),
+    CH14: one('CH14'), CH34: one('CH34'), CH47: one('CH47'), CH50: words('CH50'), CH52: one('CH52'), CH53: words('CH53'), CH506: one('CH506'), CH507: one('CH507'),
     CH54: one('CH54'), CH55: one('CH55'), CH56: one('CH56'), CH57: one('CH57'), CH58: one('CH58'), CH59: one('CH59'),
     CH60: one('CH60'), CH64: words('CH64'), CH137: words('CH137'), CH138: one('CH138'), CH139: one('CH139'), CH140: one('CH140'),
     CH142: words('CH142'), CH341: words('CH341'),
@@ -1325,7 +1325,7 @@ test('RF9: a refused restore stands as a failure panel in the card\'s place, tit
         await calm(p);
         const panel = panelOf(p.env.tree);
         if (!panel) { wrong.push(`${v.what}: a failure panel, role alert, in the card's place; the page reads ${show(flat(vtext(p.env.tree)).slice(0, 200))}`); return; }
-        if (panel.title !== W().CH43) wrong.push(`${v.what}: titled "${W().CH43}" (CH43); got ${show(panel.title)}`);
+        if (panel.title !== (v.retry ? W().CH506 : W().CH43)) wrong.push(`${v.what}: titled "${v.retry ? W().CH506 : W().CH43}"; got ${show(panel.title)}`);
         const row = titleRow(p.env.tree);
         const tabs = tabsOf(p.env.tree);
         if (!row || !tabs || !(order(p.env.tree, row) < order(p.env.tree, panel.alert) && order(p.env.tree, panel.alert) < order(p.env.tree, tabs))) wrong.push(`${v.what}: the panel stands in the card's place, under the title row`);
@@ -1334,11 +1334,18 @@ test('RF9: a refused restore stands as a failure panel in the card\'s place, tit
         if (secretShown(p.env.tree)) wrong.push(`${v.what}: none of the operation's words`);
         if (v.retry) {
           if (!panel.words.includes(W().CH52)) wrong.push(`${v.what}: "${W().CH52}" (CH52); got ${show(panel.words)}`);
-          const retry = buttonNamed(panel.alert, W().X33[0]);
-          if (!retry) { wrong.push(`${v.what}: "${W().X33[0]}" (X33)`); return; }
-          await press(p, retry, '"Try again"');
-          const s = seeds(p);
-          if (s.length !== 2 || !sameBody(s[1].body, s[0].body)) wrong.push(`${v.what}: Try again sends the same body again; got ${show(s.map((x) => x.body))}`);
+          if (buttonNamed(panel.alert, W().X33[0])) wrong.push(`${v.what}: no "${W().X33[0]}" (X33)`);
+          const reloadBtn = buttonNamed(panel.alert, W().CH507);
+          if (!reloadBtn) { wrong.push(`${v.what}: "${W().CH507}" (CH507)`); return; }
+          let reloads = 0;
+          const prevReload = global.window.location.reload;
+          global.window.location.reload = () => { reloads += 1; };
+          try {
+            await press(p, reloadBtn, `"${W().CH507}"`);
+          } finally {
+            global.window.location.reload = prevReload;
+          }
+          if (reloads !== 1 || seeds(p).length !== 1) wrong.push(`${v.what}: Reload calls reload once with no second restore; reloads=${reloads} seeds=${seeds(p).length}`);
         } else {
           if (!panel.words.includes(W().CH54)) wrong.push(`${v.what}: "${W().CH54}" (CH54); got ${show(panel.words)}`);
           const more = buttonNamed(panel.alert, W().CH53[0]);

@@ -1287,19 +1287,26 @@ test('RC9: a refused add stands at the form\'s top, titled CH43: CH90, CH54, CH4
       if (!panel) { wrong.push(`${check.what}: a failure panel in the form; got ${show(flat(vtext(f)))}`); return; }
       const kids = (f.children || []).filter((x) => x && typeof x === 'object');
       if (!contains(kids[1], panel.alert) && kids[1] !== panel.alert) wrong.push(`${check.what}: the panel stands at the form's top, under its title`);
-      if (panel.title !== W().CH43) wrong.push(`${check.what}: titled "${W().CH43}" (CH43); got ${show(panel.title)}`);
+      const wantTitle = check.retry ? words('CH506')[0] : W().CH43;
+      if (panel.title !== wantTitle) wrong.push(`${check.what}: titled "${wantTitle}"; got ${show(panel.title)}`);
       if (!panel.words.includes(check.sentence)) wrong.push(`${check.what}: reads "${check.sentence}"; got ${show(panel.words)}`);
       if (check.noDetails && buttonNamed(panel.alert, W().CH53[0])) wrong.push(`${check.what}: no "${W().CH53[0]}"`);
       if (check.details && !buttonNamed(panel.alert, W().CH53[0])) wrong.push(`${check.what}: "${W().CH53[0]}" (CH53) opens the code`);
       if (!monoTexts(chooserButtons(f)[0]).includes('LIVES_ON') || flat(vtext(chooserButtons(f)[1])) !== 'the barn') wrong.push(`${check.what}: the form keeps its choices`);
       if (check.retry) {
-        const retry = buttonNamed(panel.alert, W().X33[0]);
-        if (!retry) wrong.push(`${check.what}: "${W().X33[0]}"`);
+        if (buttonNamed(panel.alert, W().X33[0])) wrong.push(`${check.what}: no "${W().X33[0]}"`);
+        const reloadBtn = buttonNamed(panel.alert, words('CH507')[0]);
+        if (!reloadBtn) wrong.push(`${check.what}: "${words('CH507')[0]}"`);
         else {
-          await press(p, retry, '"Try again"');
-          const a = kinds(p, 'add');
-          if (a.length !== 2 || show(a[1].body) !== show(a[0].body)) wrong.push(`${check.what}: Try again sends the same body; got ${show(a.map((c) => c.body))}`);
-          if (formOf(p.env.tree) || !toastOf(p.env.tree)) wrong.push(`${check.what}: and then adds it`);
+          let reloads = 0;
+          const prevReload = global.window.location.reload;
+          global.window.location.reload = () => { reloads += 1; };
+          try {
+            await press(p, reloadBtn, '"Reload"');
+          } finally {
+            global.window.location.reload = prevReload;
+          }
+          if (reloads !== 1 || kinds(p, 'add').length !== 1) wrong.push(`${check.what}: Reload reloads with no second add; reloads=${reloads} adds=${kinds(p, 'add').length}`);
         }
       }
       if (check.lookup !== undefined && kinds(p, 'lookup').length !== check.lookup) wrong.push(`${check.what}: ${check.lookup} lookup-nodes read(s); got ${kinds(p, 'lookup').length}`);
@@ -1376,17 +1383,27 @@ test('RC11: already gone reads CH93 with "Close" alone; a refused removal stands
       await press(p, removeOf(p.env.tree, E.lives), '"Remove"');
       const card = dirCard(p.env.tree, 0);
       const panel = card && panelOf(card);
-      const title = fill(W().CH94, ends(E.lives));
+      const title = retry ? words('CH506')[0] : fill(W().CH94, ends(E.lives));
       if (!panel) { wrong.push(`${what}: a failure panel in the card "${W().X138[0]}"`); return; }
-      if (panel.title !== title) wrong.push(`${what}: titled "${title}" (CH94); got ${show(panel.title)}`);
+      if (panel.title !== title) wrong.push(`${what}: titled "${title}"; got ${show(panel.title)}`);
       if (!panel.words.includes(sentence)) wrong.push(`${what}: reads "${sentence}"; got ${show(panel.words)}`);
       if (order(p.env.tree, panel.alert) > order(p.env.tree, visibleAll(card, (x) => x.type === 'table')[0])) wrong.push(`${what}: the panel stands above the table`);
       if (!rowOf(p.env.tree, E.lives)) wrong.push(`${what}: the row stays`);
       if (retry) {
-        await press(p, buttonNamed(panel.alert, W().X33[0]), '"Try again"');
-        const r = kinds(p, 'remove');
-        if (r.length !== 2 || show(r[1].body) !== show(r[0].body)) wrong.push(`${what}: Try again sends the same body`);
-        if (rowOf(p.env.tree, E.lives) || alertOf(dirCard(p.env.tree, 0))) wrong.push(`${what}: and then removes it, the panel gone`);
+        if (buttonNamed(panel.alert, W().X33[0])) wrong.push(`${what}: no "${W().X33[0]}"`);
+        const reloadBtn = buttonNamed(panel.alert, words('CH507')[0]);
+        if (!reloadBtn) wrong.push(`${what}: "${words('CH507')[0]}"`);
+        else {
+          let reloads = 0;
+          const prevReload = global.window.location.reload;
+          global.window.location.reload = () => { reloads += 1; };
+          try {
+            await press(p, reloadBtn, '"Reload"');
+          } finally {
+            global.window.location.reload = prevReload;
+          }
+          if (reloads !== 1 || kinds(p, 'remove').length !== 1) wrong.push(`${what}: Reload reloads with no second remove; reloads=${reloads} removes=${kinds(p, 'remove').length}`);
+        }
       }
       if (secretShown(p.env.tree)) wrong.push(`${what}: no operation's words`);
     });
@@ -1534,7 +1551,8 @@ test('RC15: a refused move turns the card into the panel alone: CH101 over CH90 
       const card = moveCard(p.env.tree);
       const panel = card && panelOf(card);
       if (!panel) { wrong.push(`${what}: the card holds a failure panel`); return; }
-      if (panel.title !== title) wrong.push(`${what}: titled "${title}" (CH101); got ${show(panel.title)}`);
+      const wantTitle = retry ? words('CH506')[0] : title;
+      if (panel.title !== wantTitle) wrong.push(`${what}: titled "${wantTitle}"; got ${show(panel.title)}`);
       if (!panel.words.includes(sentence)) wrong.push(`${what}: reads "${sentence}"; got ${show(panel.words)}`);
       if (!rowOf(p.env.tree, E.lives)) wrong.push(`${what}: the row stays where it is`);
       // Review 1, Blocking 3 (AC6; Decision 8; the drawing's "Move refused"): the card's body is the panel alone.
@@ -1555,10 +1573,20 @@ test('RC15: a refused move turns the card into the panel alone: CH101 over CH90 
         }
       } else if (kept.length) wrong.push(`${what}: no chooser in the panel`);
       if (retry) {
-        await press(p, buttonNamed(panel.alert, W().X33[0]), '"Try again"');
-        const b = kinds(p, 'batch');
-        if (b.length !== 2 || show(b[1].body) !== show(b[0].body)) wrong.push(`${what}: Try again sends the same steps`);
-        if (moveCard(p.env.tree) || rowOf(p.env.tree, E.lives)) wrong.push(`${what}: and then moves it`);
+        if (buttonNamed(panel.alert, W().X33[0])) wrong.push(`${what}: no "${W().X33[0]}"`);
+        const reloadBtn = buttonNamed(panel.alert, words('CH507')[0]);
+        if (!reloadBtn) wrong.push(`${what}: "${words('CH507')[0]}"`);
+        else {
+          let reloads = 0;
+          const prevReload = global.window.location.reload;
+          global.window.location.reload = () => { reloads += 1; };
+          try {
+            await press(p, reloadBtn, '"Reload"');
+          } finally {
+            global.window.location.reload = prevReload;
+          }
+          if (reloads !== 1 || kinds(p, 'batch').length !== 1) wrong.push(`${what}: Reload reloads with no second batch; reloads=${reloads} batches=${kinds(p, 'batch').length}`);
+        }
       } else {
         await press(p, moveOf(p.env.tree, E.lives), '"Move" again');
         if (moveCard(p.env.tree)) wrong.push(`${what}: "Move" again closes the card`);

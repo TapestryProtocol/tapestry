@@ -710,7 +710,7 @@ test('CEA-U25 (AC6): refused, by the dry run or by the change, the tab says why 
   }
   await with_({ create: [{ status: 500, body: { success: false, error: SECRET } }, null] }, async (p) => {
     await toCard(p);
-    assert(alertsIn(tabOf(p)).length === 1 && tabSays(p).includes(WORDS.CH52[0]), `no answer: "${WORDS.CH52[0]}"; the tab reads "${tabSays(p)}"`);
+    assert(alertsIn(tabOf(p)).length === 1 && tabSays(p).includes(WORDS.CH509), `no answer: "${WORDS.CH509}"; the tab reads "${tabSays(p)}"`);
     await press(p, inTab(p, WORDS.X33), WORDS.X33);
     assert(same(p.posts, [DRY, DRY]) && tabSays(p).includes(TITLE), 'and "Try again" asks again');
   });
