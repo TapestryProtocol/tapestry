@@ -86,7 +86,8 @@
  *        page; describe-node's one node and lean view; lookup-nodes' cap, and that it gives no fields. Its bullets are
  *        what the MCP server copies, so none shows a flag of the command's
  *   HM26 the shape of list-relationships' answer, key for key, and the list's name in each other read it names
- *   HM27 Make opens with how to build from a source: find first, one writer, about 15 entries a batch, read back
+ *   HM27 Make opens with how to build from a source: find first, one writer, about 15 entries a batch, a fact
+ *        with its source in one call, look a name up and stop at already-exists, read back
  *   HM28 Check says how to check your own entries by searches and lists, before the paragraph on violations
  */
 
@@ -1042,7 +1043,7 @@ test('HM27: Make opens with how to build from a source, and what it says of each
   const section = sectionOf('Make');
   assert(section.startsWith('When you build from a source'), `Make opens with building from a source; got ${show(section.slice(0, 200))}`);
   const find = lineOf('Make', '- Before the first write, find what is already there');
-  holdsAll(find, ['`graph search`', '`q`, up to 300 characters', 'any of their words', '`graph lookup-name`', '`graph walk`', 'up to 100 a call', "Don't read the whole graph"]);
+  holdsAll(find, ['`graph search`', '`q`, up to 300 characters', 'any of their words', 'give `concept`', 'no input narrows it by field', '`field` it matched in', '`graph lookup-name`', '`graph walk`', 'up to 100 a call', "Don't read the whole graph"]);
   assert(inputOf('graph', 'search', 'q').maxLength === 300, "search's q holds 300 characters");
   const S2 = require(path.join(ROOT, 'src/operations/catalog/graph/_search.js'));
   const { words, forms } = S2.words('Rover Beagle');
@@ -1050,13 +1051,31 @@ test('HM27: Make opens with how to build from a source, and what it says of each
   const one = lineOf('Make', '- Have one writer at a time');
   holdsAll(one, ['never run two writing commands at once', 'little spare memory']);
   const batch = lineOf('Make', '- Put about 15 entries in each `graph batch`');
-  holdsAll(batch, ['On firmware v2', 'before and after']);
+  holdsAll(batch, ['on firmware v2', 'before and after', 'fewer, fuller calls', "Don't go above 15 on a hosted instance"]);
+  const searchInputs = Object.keys(opOf('graph', 'search').inputs);
+  assert(searchInputs.includes('concept') && !searchInputs.some((i) => /field/i.test(i)), `search narrows by concept and has no input for a field; got ${show(searchInputs)}`);
+
+  // One call writes a fact with its source: update-node's node takes a reference to the step that made the fact.
+  const B2 = require(path.join(ROOT, 'src/operations/catalog/graph/_batch.js'));
+  const fact = lineOf('Make', '- Write a fact and its source in one call');
+  holdsAll(fact, ["`graph create-element`'s `fields`", '`create-element` step with a label in `as`', '`update-node` step with `{ "ref": "<label>" }` as its `node`']);
+  assert(B2.keyInputsOf(B2.KINDS['update-node'].declaration).includes('node'), "a batch reads a reference in update-node's node");
+
+  // A taken name: the step's label names the element that was there, so a later step would change it.
+  const taken = lineOf('Make', '- Look up every name before you use it');
+  holdsAll(taken, ['a name you have changed to avoid a clash included', '`graph lookup-name` with `concept`', '`repeat`', '`already-exists`', 'changes that element']);
+  assert(resultAt(opOf('graph', 'lookup-name'), 'repeat'), 'lookup-name answers repeat');
+  assert(B2.KINDS['create-element'].made({ outcome: 'already-exists', element: { tapestryKey: 'k' } }) === 'k', 'on already-exists the label names the element that was there');
+  const stop = lineOf('Make', '- When a write answers `already-exists`, stop');
+  holdsAll(stop, ['read that element', '`graph history` with its key as `node`', '`was`', '`now`']);
+  inputOf('graph', 'history', 'node');
+  assert(/change: 'field-changed',[^\n]*was: c\.was, now: c\.now/.test(fs.readFileSync(path.join(ROOT, 'src/operations/catalog/graph/update-node.js'), 'utf8')), "update-node's entry holds each field's old and new value");
   const back = lineOf('Make', '- A write that times out');
   holdsAll(back, ['`outcome-unknown`', 'Read back before you send it again', '`graph history`', 'newest changes first', '`graph lookup-name`', 'saved whole or not at all']);
   assert(/newest first/.test(opOf('graph', 'history').description), 'history answers the newest first');
   assert(/all or nothing/.test(opOf('graph', 'batch').summary), 'a batch is all or nothing');
-  const order = [find, one, batch, back].map((l) => section.indexOf(l));
-  assert(order.every((x, i) => i === 0 || x > order[i - 1]) && section.indexOf('- A concept: `graph create-concept`') > order[3], 'they come in that order, before the operations');
+  const order = [find, one, batch, fact, taken, stop, back].map((l) => section.indexOf(l));
+  assert(order.every((x, i) => i === 0 || x > order[i - 1]) && section.indexOf('- A concept: `graph create-concept`') > order[6], 'they come in that order, before the operations');
 });
 
 test('HM28: Check says how to check your own entries by searches and lists, and each read it names takes what it says', () => {
