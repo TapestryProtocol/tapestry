@@ -654,7 +654,7 @@ test('c: Home draws New, Empty, and In use from reads with exact words, button t
   }
 });
 
-// ── d. Four edges of Requirement 4 ─────────────────────────────────────────────────────────────────────────────────
+// ── d. Starting, admin setup view, own count, and failed reads ─────────────────────────────────────────────────────
 
 test('d: starting polls, admin sees no setup button, own count ignores other wefts, and failed reads never draw a state or zero', async () => {
   // 1. graph: 'starting' polls every few seconds
@@ -1097,7 +1097,7 @@ test('i: Advanced page shows off notice when off, exact 7 groups when on, and in
   }
 });
 
-// ── j. Two links (Req 9) ───────────────────────────────────────────────────────────────────────────────────────────
+// ── j. Explorer link and Go to Home ────────────────────────────────────────────────────────────────────────────────
 
 test('j: EXPLORER_PATH is /explorer; SETUP.open is Go to Home and SetupPage navigates to /', async () => {
   const menu = await importMenuModule();
@@ -1320,7 +1320,7 @@ test('l: no forbidden words on Home, Connect, top bar, or Advanced tools; every 
   assert(dupes.length === 0, `fixed sentences duplicated outside brainHomeWords.js: ${dupes.join('; ')}`);
 });
 
-// ── m. Home re-reads setup status on re-open without reload (Item 1) ───────────────────────────────────────────────
+// ── m. Home re-reads setup status on re-open without reload ────────────────────────────────────────────────────────
 
 test('m: Home re-reads setup status when opened again without a page reload', async () => {
   let setupCalls = 0;
@@ -1383,7 +1383,7 @@ test('m: Home re-reads setup status when opened again without a page reload', as
   }
 });
 
-// ── n. Non-owner / non-admin / non-brain never see loading line; stores 'no' (Item 2) ──────────────────────────────
+// ── n. Non-owner / non-admin / non-brain never see loading line; stores 'no' ───────────────────────────────────────
 
 test('n: signed-out, guest, customer, and uncached hosts never show Looking at your brain… and store no', async () => {
   // 1. Uncached host while authLoading is pending -> search immediately, no loading line.
@@ -1457,7 +1457,7 @@ test('n: signed-out, guest, customer, and uncached hosts never show Looking at y
   }
 });
 
-// ── o. Nothing drawn from an answer that has not arrived on a cached 'yes' host (Item 3) ───────────────────────────
+// ── o. Nothing drawn from an answer that has not arrived on a cached 'yes' host ────────────────────────────────────
 
 test('o: on a host whose stored answer is yes, all four pages show shared top bar and loading line until answers arrive', async () => {
   const yesStorage = () => makeStorage({ [`tapestry_brain_v2_${HOST}`]: 'yes' });
@@ -1573,7 +1573,7 @@ test('o: on a host whose stored answer is yes, all four pages show shared top ba
   }
 });
 
-// ── p. /connect and /advanced show NotFound off a brain or for non-owner/non-admin (Item 4) ────────────────────────
+// ── p. /connect and /advanced show NotFound off a brain or for non-owner/non-admin ─────────────────────────────────
 
 test('p: /connect and /advanced render NotFound off a brain or for signed-out, guest, and customer', async () => {
   const notFoundNode = { $el: true, type: 'div', props: { 'data-stub': 'not-found', children: 'Page not found' }, key: null };
@@ -1612,7 +1612,7 @@ test('p: /connect and /advanced render NotFound off a brain or for signed-out, g
   }
 });
 
-// ── q. Long unbroken names wrap in Added lately (Item 5) ───────────────────────────────────────────────────────────
+// ── q. Long unbroken names wrap in Added lately ────────────────────────────────────────────────────────────────────
 
 test('q: long URL and 64-character id wrap inside Added lately without breaking short words into letters', async () => {
   const longUrl = 'https://example.org/very/long/unbroken/path/without/any/spaces/at/all/1234567890';
@@ -1675,7 +1675,7 @@ test('q: long URL and 64-character id wrap inside Added lately without breaking 
   assert(/min-width:\s*0/.test(nameRule[0]) && /max-width:\s*100%/.test(nameRule[0]), '.brain-lately-name must set min-width: 0 and max-width: 100%');
 });
 
-// ── r. Copy failure and Advanced save failure show words and revert (Item 6) ───────────────────────────────────────
+// ── r. Copy failure and Advanced save failure show words and revert ────────────────────────────────────────────────
 
 test('r: copy failure shows error with selectable address; failed Advanced save reverts switch and shows error', async () => {
   // 1a. Missing clipboard API
@@ -1760,7 +1760,7 @@ test('r: copy failure shows error with selectable address; failed Advanced save 
   }
 });
 
-// ── s. Focus ring, single-row top bar, contrast token, sizes & accent button (Items 7, 8, 9, 10) ──────────────────
+// ── s. Focus ring, single-row top bar, contrast token, sizes & accent button ───────────────────────────────────────
 
 test('s: BrainTopBar carries host title; brain.css sets focus ring, 320px single row, >=4.5:1 grey token, sizes, and accent button', async () => {
   const g = setupGlobals();
@@ -1782,28 +1782,28 @@ test('s: BrainTopBar carries host title; brain.css sets focus ring, 320px single
   }
 
   const css = fs.readFileSync(UI('pages/brain-home/brain.css'), 'utf8');
-  // Item 7: focus ring scoped to .brain-top-bar
-  assert(/\.brain-top-bar\s+\.bs-usermenu-avatar-btn:focus-visible\s*\{[^}]*outline:\s*2px\s+solid\s+var\(--bsp-accent,\s*var\(--accent\)\)/.test(css), 'Item 7: missing :focus-visible outline scoped to .brain-top-bar');
-  // Item 8: single row down to 320px
+  // Focus ring scoped to .brain-top-bar
+  assert(/\.brain-top-bar\s+\.bs-usermenu-avatar-btn:focus-visible\s*\{[^}]*outline:\s*2px\s+solid\s+var\(--bsp-accent,\s*var\(--accent\)\)/.test(css), 'account button is missing a :focus-visible outline scoped to .brain-top-bar');
+  // Single row down to 320px
   const barInner = css.match(/\.brain-top-bar-inner\s*\{[^}]*\}/);
   const hostRule = css.match(/\.brain-top-bar-host\s*\{[^}]*\}/);
-  assert(barInner && /flex-wrap:\s*nowrap/.test(barInner[0]), 'Item 8: .brain-top-bar-inner must use flex-wrap: nowrap');
-  assert(hostRule && /overflow:\s*hidden/.test(hostRule[0]) && /text-overflow:\s*ellipsis/.test(hostRule[0]) && /white-space:\s*nowrap/.test(hostRule[0]) && /min-width:\s*0/.test(hostRule[0]), 'Item 8: .brain-top-bar-host must truncate with ellipsis');
-  // Item 9: no --bsp-muted in brain.css; use --bsp-ink-2
-  assert(!/--bsp-muted/.test(css), 'Item 9: brain.css must not use --bsp-muted (4.25:1 in light)');
-  assert(/--bsp-ink-2/.test(css), 'Item 9: brain.css must use --bsp-ink-2 for muted grey text');
-  // Item 10: sizes and accent button
-  assert(/\.brain-top-bar\s*\{[^}]*height:\s*4rem/.test(css), 'Item 10: top bar must be 4rem (64px) tall');
-  assert(/\.brain-main\s*\{[^}]*max-width:\s*38rem/.test(css) && !/max-width:\s*75ch/.test(css), 'Item 10: column must use max-width: 38rem instead of 75ch');
-  assert(/\.brain-heading\s*\{[^}]*font-size:\s*2rem/.test(css), 'Item 10: .brain-heading must be 2rem (32px)');
-  assert(/@media\s*\(max-width:\s*699px\)[\s\S]*\.brain-heading\s*\{[^}]*font-size:\s*1\.75rem/.test(css), 'Item 10: .brain-heading must be 1.75rem (28px) below 700px');
-  assert(/font-size:\s*1\.375rem/.test(css), 'Item 10: section headings must be 1.375rem (22px)');
-  assert(/\.brain-figure-value\s*\{[^}]*font-size:\s*1\.25rem/.test(css) && /\.brain-figure-value\s*\{[^}]*font-weight:\s*600/.test(css), 'Item 10: figure value must be 1.25rem (20px) weight 600');
+  assert(barInner && /flex-wrap:\s*nowrap/.test(barInner[0]), '.brain-top-bar-inner must use flex-wrap: nowrap so the top bar stays on one row');
+  assert(hostRule && /overflow:\s*hidden/.test(hostRule[0]) && /text-overflow:\s*ellipsis/.test(hostRule[0]) && /white-space:\s*nowrap/.test(hostRule[0]) && /min-width:\s*0/.test(hostRule[0]), '.brain-top-bar-host must truncate with ellipsis');
+  // No --bsp-muted in brain.css; use --bsp-ink-2
+  assert(!/--bsp-muted/.test(css), 'brain.css must not use --bsp-muted (4.25:1 in light)');
+  assert(/--bsp-ink-2/.test(css), 'brain.css must use --bsp-ink-2 for muted grey text');
+  // Sizes and accent button
+  assert(/\.brain-top-bar\s*\{[^}]*height:\s*4rem/.test(css), 'top bar must be 4rem (64px) tall');
+  assert(/\.brain-main\s*\{[^}]*max-width:\s*38rem/.test(css) && !/max-width:\s*75ch/.test(css), 'column must use max-width: 38rem instead of 75ch');
+  assert(/\.brain-heading\s*\{[^}]*font-size:\s*2rem/.test(css), '.brain-heading must be 2rem (32px)');
+  assert(/@media\s*\(max-width:\s*699px\)[\s\S]*\.brain-heading\s*\{[^}]*font-size:\s*1\.75rem/.test(css), '.brain-heading must be 1.75rem (28px) below 700px');
+  assert(/font-size:\s*1\.375rem/.test(css), 'section headings must be 1.375rem (22px)');
+  assert(/\.brain-figure-value\s*\{[^}]*font-size:\s*1\.25rem/.test(css) && /\.brain-figure-value\s*\{[^}]*font-weight:\s*600/.test(css), 'figure value must be 1.25rem (20px) weight 600');
   const actionRule = css.match(/\.brain-action\s*\{[^}]*\}/);
-  assert(actionRule && /min-height:\s*2\.75rem/.test(actionRule[0]) && /background:\s*var\(--bsp-accent,\s*var\(--accent\)\)/.test(actionRule[0]) && /color:\s*var\(--bsp-on-accent,\s*var\(--bg\)\)/.test(actionRule[0]), 'Item 10: .brain-action must be 2.75rem tall filled with accent token');
+  assert(actionRule && /min-height:\s*2\.75rem/.test(actionRule[0]) && /background:\s*var\(--bsp-accent,\s*var\(--accent\)\)/.test(actionRule[0]) && /color:\s*var\(--bsp-on-accent,\s*var\(--bg\)\)/.test(actionRule[0]), '.brain-action must be 2.75rem tall filled with accent token');
 });
 
-// ── t. Tab titles & Home h1 Your brain (Items 11 & 15) ─────────────────────────────────────────────────────────────
+// ── t. Tab titles & Home h1 Your brain ─────────────────────────────────────────────────────────────────────────────
 
 test('t: Home has h1 Your brain in checking, starting, failed-read, and in-use states; tab titles match each brain page', async () => {
   // Home states with h1 Your brain
@@ -1877,24 +1877,24 @@ test('t: Home has h1 Your brain in checking, starting, failed-read, and in-use s
   }
 });
 
-// ── u. No placement labels, Docker e2e updated, plain prose in docs (Items 12, 13, 14) ─────────────────────────────
+// ── u. No placement labels, Docker e2e updated, plain prose in docs ────────────────────────────────────────────────
 
 test('u: brainAdvancedLinks drops placement, setup.ui.e2e uses Go to Home and /, and docs use plain sentences', async () => {
   const advSrc = fs.readFileSync(LIB('brainAdvancedLinks.js'), 'utf8');
-  assert(!/placement/.test(advSrc), 'Item 12: brainAdvancedLinks.js must not contain placement field');
+  assert(!/placement/.test(advSrc), 'brainAdvancedLinks.js must not contain placement field');
   const advMod = requireFresh(LIB('brainAdvancedLinks.js'));
   const wordsMod = requireFresh(LIB('brainHomeWords.js'));
   const groups = advMod.advancedGroupsFor({ pubkey: OWNER_PK, words: wordsMod.WORDS.advancedPage, assistantManagementPath: '/assistants/manage' });
   for (const grp of groups) {
     for (const item of grp.items) {
-      assert(!('placement' in item), `Item 12: item ${item.to} still carries placement`);
+      assert(!('placement' in item), `link ${item.to} still carries placement`);
     }
   }
 
   const e2eSrc = fs.readFileSync(path.join(REPO, 'test/fiber/setup.ui.e2e.js'), 'utf8');
-  assert(!e2eSrc.includes('Open the Explorer'), 'Item 13: setup.ui.e2e.js still references Open the Explorer');
-  assert(e2eSrc.includes('Go to Home'), 'Item 13: setup.ui.e2e.js must reference Go to Home');
-  assert(/button\('Go to Home'\)\.click\(\)[\s\S]*pathname\s*===\s*'\/'/.test(e2eSrc), 'Item 13: after clicking Go to Home, setup.ui.e2e.js must wait for /');
+  assert(!e2eSrc.includes('Open the Explorer'), 'setup.ui.e2e.js still references Open the Explorer');
+  assert(e2eSrc.includes('Go to Home'), 'setup.ui.e2e.js must reference Go to Home');
+  assert(/button\('Go to Home'\)\.click\(\)[\s\S]*pathname\s*===\s*'\/'/.test(e2eSrc), 'after clicking Go to Home, setup.ui.e2e.js must wait for /');
 
   for (const rel of [
     'engineering-team/epics/brain-home.md',
@@ -1902,14 +1902,14 @@ test('u: brainAdvancedLinks drops placement, setup.ui.e2e uses Go to Home and /,
     'engineering-team/stories/brain-home/1-brain-front-page-and-advanced-menu.test-plan.md',
   ]) {
     const doc = fs.readFileSync(path.join(REPO, rel), 'utf8');
-    assert(!/[—–]/.test(doc), `Item 14: ${rel} contains em-dash or en-dash`);
-    assert(!/ - /.test(doc), `Item 14: ${rel} contains spaced hyphen as punctuation`);
-    assert(!/^\s*-\s+\*\*/m.test(doc), `Item 14: ${rel} has bold lead-in on a bullet`);
-    assert(!/\btrivial\b/i.test(doc), `Item 14: ${rel} contains the word trivial`);
+    assert(!/[—–]/.test(doc), `${rel} contains em-dash or en-dash`);
+    assert(!/ - /.test(doc), `${rel} contains spaced hyphen as punctuation`);
+    assert(!/^\s*-\s+\*\*/m.test(doc), `${rel} has bold lead-in on a bullet`);
+    assert(!/\btrivial\b/i.test(doc), `${rel} contains the word trivial`);
   }
 });
 
-// ── v. Short Settings when Advanced is off on a brain (Item 16) ────────────────────────────────────────────────────
+// ── v. Short Settings when Advanced is off on a brain ──────────────────────────────────────────────────────────────
 
 test('v: Settings shows only Your Profile, Appearance, and Advanced tools when Advanced is off on a brain', async () => {
   const settingsStubs = (h) => ({
@@ -1990,7 +1990,7 @@ test('v: Settings shows only Your Profile, Appearance, and Advanced tools when A
   }
 });
 
-// ── w. Added lately lists additions only (Item 17) ─────────────────────────────────────────────────────────────────
+// ── w. Added lately lists additions only ───────────────────────────────────────────────────────────────────────────
 
 test('w: Added lately lists only additions and omits edits, deletes, links, and exports', async () => {
   const nowIso = (m) => new Date(Date.now() - m * 60 * 1000).toISOString();
