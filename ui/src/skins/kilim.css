@@ -53,8 +53,11 @@
   --tp-fail-on-block: #ff97a0;
   --tp-on-fail: #fffdf6;
   --tp-fail-wash: #efe6cb;         /* quiet wash for parity; failure panels fill solid with --tp-fail */
-  --tp-off: #dba70f;               /* disabled control fill */
-  --tp-on-off: #2b2204;
+  --tp-off: #efe6cb;               /* disabled control fill: quiet wash on both card and ground */
+  --tp-on-off: #5b543d;            /* disabled control ink and edge */
+  --tp-on-bar-hsl: 222.86 41.18% 6.67%;
+  --tp-on-block-hsl: 228 26.32% 96.27%;
+  --tp-on-fail-hsl: 46.67 100% 98.24%;
   --tp-wash: #efe6cb;              /* quiet patch inside a bar or table row hover */
   --tp-hit: #ffc814;               /* letters a search found */
   --tp-on-hit: #0a0e18;
@@ -88,8 +91,11 @@
   --tp-fail-on-block: #9c0f22;
   --tp-on-fail: #0a0e18;
   --tp-fail-wash: #323d58;
-  --tp-off: #1d2436;
+  --tp-off: #323d58;
   --tp-on-off: #a9afbf;
+  --tp-on-bar-hsl: 228 26.32% 96.27%;
+  --tp-on-block-hsl: 222.86 41.18% 6.67%;
+  --tp-on-fail-hsl: 222.86 41.18% 6.67%;
   --tp-wash: #323d58;
   --tp-hit: #ffc814;
   --tp-on-hit: #0a0e18;
@@ -148,6 +154,10 @@
   --radius-lg: var(--tp-round);
   --radius-xl: var(--tp-round);
   --radius-2xl: var(--tp-round-sheet);
+  --radius: var(--tp-round);
+  --radius-3xl: var(--tp-round);
+  --radius-pill: var(--tp-round);
+  --radius-full: var(--tp-round);
 
   --shadow-sm: var(--tp-lift);
   --shadow-md: var(--tp-lift);
@@ -162,6 +172,7 @@
 
   /* Kilim has no green or amber: a pass keeps text ink, a failure uses --tp-fail. */
   --tone-brand-bg: var(--tp-wash);
+  --tone-brand-text: var(--tp-text);
   --tone-brand-border: var(--tp-line);
   --tone-emerald-bg: var(--tp-wash);
   --tone-emerald-text: var(--tp-text);
@@ -243,6 +254,9 @@
   line-height: 1.15;
   letter-spacing: -0.015em;
 }
+[data-skin="1"] :is(.explorer, .bsp-page, .bs-login-error-modal) :is(strong, b) {
+  font-weight: 760;
+}
 [data-skin="1"] .explorer :is(.explorer-change-title, .explorer-compared-pair-title, .explorer-picker-heading, .explorer-picture-types-head, .explorer-reduction-label, .explorer-reduction-words, .explorer-field-label, .explorer-nothing-title, .explorer-setup-pack-name, .explorer-failure-title, .explorer-tight-title, .explorer-trail-current, .explorer-name-taken-first, .explorer-name-taken-name, .explorer-safety-confirm-title, .explorer-set-takeout-title, .explorer-headers-band-head, .explorer-list-head-title, .explorer-kind-word, .explorer-chooser-label, .explorer-health-rows h3, .explorer-whole-key h3) {
   font-weight: 700;
 }
@@ -257,8 +271,7 @@
   text-decoration-color: currentColor;
 }
 [data-skin="1"] .explorer :focus-visible,
-[data-skin="1"] .explorer .bs-usermenu :focus-visible,
-[data-skin="1"] .explorer .bs-usermenu-avatar-btn[aria-expanded="true"] {
+[data-skin="1"] .explorer .bs-usermenu :focus-visible {
   outline: 3px solid var(--tp-thread-1);
   outline-offset: 2px;
 }
@@ -298,22 +311,20 @@
   background: var(--tp-thread-1) !important;
   color: var(--tp-ground) !important;
 }
-[data-skin="1"] .explorer button:is([style*="220, 38, 38"], [style*="185, 28, 28"]):disabled {
-  border: 3px solid var(--tp-off) !important;
+[data-skin="1"] .explorer button[style*="--brand-"]:disabled,
+[data-skin="1"] .explorer button[style*="--font-sans"]:is(:disabled, [aria-disabled="true"]):is(*, :hover) {
+  border: 2px solid var(--tp-on-off) !important;
   background: var(--tp-off) !important;
   color: var(--tp-on-off) !important;
-  opacity: 1 !important;
-}
-[data-skin="1"] .explorer button[style*="--brand-"]:disabled {
-  border: 3px solid var(--tp-off) !important;
-  background: var(--tp-off) !important;
-  color: var(--tp-on-off) !important;
+  box-shadow: none !important;
+  font-weight: 500 !important;
   opacity: 1 !important;
 }
 /* The two filled links and buttons that are not the design system's. */
 [data-skin="1"] .explorer a.explorer-open-link,
 [data-skin="1"] .explorer .btn-primary {
   border: 3px solid var(--tp-solid);
+  border-radius: var(--tp-round);
   background: var(--tp-solid);
   color: var(--tp-on-solid);
   font-weight: 700;
@@ -328,6 +339,7 @@
 }
 [data-skin="1"] .explorer .btn-secondary {
   border: 3px solid var(--tp-edge);
+  border-radius: var(--tp-round);
   background: none;
   color: var(--tp-text);
   font-weight: 700;
@@ -338,9 +350,10 @@
   color: var(--tp-thread-1);
 }
 [data-skin="1"] .explorer .btn:disabled {
-  border-color: var(--tp-off);
+  border: 2px solid var(--tp-on-off);
   background: var(--tp-off);
   color: var(--tp-on-off);
+  font-weight: 500;
   opacity: 1;
 }
 
@@ -391,13 +404,11 @@
   color: var(--tp-on-block);
   font-weight: 700;
 }
-[data-skin="1"] .explorer :is(.explorer-choice[aria-pressed="true"], .explorer-choice[aria-current="page"], .explorer-set-also[aria-pressed="true"], .bs-usermenu-pov-btn.is-active, .bs-appearance-option.is-active):focus-visible {
-  outline-color: var(--tp-thread-2-on-block);
-}
 [data-skin="1"] .explorer :is(.explorer-choice, .explorer-chooser-button, .explorer-set-also, .bs-usermenu-pov-btn, .bs-appearance-option):is(:disabled, [aria-disabled="true"]) {
-  border-color: var(--tp-off);
+  border: 2px solid var(--tp-on-off);
   background: var(--tp-off);
   color: var(--tp-on-off);
+  font-weight: 500;
 }
 /* The one switch: the side that is on flips to the inverted block. */
 [data-skin="1"] .explorer .explorer-safety-switch > span {
@@ -414,9 +425,10 @@
   font-weight: 700;
 }
 [data-skin="1"] .explorer .explorer-safety-switch:is(:disabled, [aria-disabled="true"]) > span {
-  border-color: var(--tp-off);
+  border: 2px solid var(--tp-on-off);
   background: var(--tp-off);
   color: var(--tp-on-off);
+  font-weight: 500;
 }
 
 /* A field: 3 px edge, square corners, 600 weight. */
@@ -435,9 +447,10 @@
   outline-offset: 2px;
 }
 [data-skin="1"] .explorer .explorer-input:disabled {
-  border-color: var(--tp-off);
+  border: 2px solid var(--tp-on-off);
   background: var(--tp-off);
   color: var(--tp-on-off);
+  font-weight: 500;
 }
 [data-skin="1"] .explorer .explorer-edit-form :is(.explorer-input, .explorer-chooser-button)[aria-invalid="true"],
 [data-skin="1"] .explorer .explorer-chooser-button.explorer-input-invalid,
@@ -478,9 +491,6 @@
   font-weight: 700;
   text-decoration: none;
 }
-[data-skin="1"] .explorer .explorer-tab.explorer-tab-current:focus-visible {
-  outline-color: var(--tp-thread-2-on-block);
-}
 [data-skin="1"] .explorer .explorer-preview-panel .explorer-tab {
   border-color: var(--tp-block-line);
   background: transparent;
@@ -496,25 +506,54 @@
   background: var(--tp-ground);
   color: var(--tp-text);
 }
-[data-skin="1"] .explorer .explorer-preview-panel .explorer-tab.explorer-tab-current:focus-visible {
-  outline-color: var(--tp-text);
-}
 
 /* ── 7. Cards and lists ───────────────────────────────────────────────────────────────────────────────────────────── */
+/* Every inverted block flips all Explorer role and tone tokens together so marks, icons, and links stay readable. */
+[data-skin="1"] .explorer .explorer-preview-panel,
+[data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-selected,
+[data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-selected > :is(th, td),
+[data-skin="1"] .explorer .explorer-set-row-selected,
+[data-skin="1"] .explorer .explorer-picture-node.explorer-headers-card.is-tinted,
+[data-skin="1"] .explorer .explorer-list-row-current,
+[data-skin="1"] .explorer .explorer-search-row-marked,
+[data-skin="1"] .explorer .explorer-toast,
+[data-skin="1"] .explorer .explorer-top-bar,
+[data-skin="1"] .explorer :is(.explorer-picker-kind.explorer-picker-kind-active, .explorer-chooser-row.explorer-chooser-row-current),
+[data-skin="1"] .explorer .explorer-set-drag-on,
+[data-skin="1"] .explorer .explorer-whole-node[data-kind="card"]:is([aria-pressed="true"], [data-counted="true"]),
+[data-skin="1"] .explorer :is(.explorer-choice[aria-pressed="true"], .explorer-choice[aria-current="page"], .explorer-set-also[aria-pressed="true"], .bs-usermenu-pov-btn.is-active, .bs-appearance-option.is-active):is(*, :hover),
+[data-skin="1"] .explorer .explorer-tab.explorer-tab-current:is(*, :hover),
+[data-skin="1"] .explorer .explorer-safety-switch > span.is-active,
+[data-skin="1"] .explorer .explorer-set-tag button:hover,
+[data-skin="1"] .explorer :is(.bs-usermenu-link:not(.is-disabled), .bs-usermenu-pins-btn, .bs-usermenu-settings-btn, .bs-usermenu-signout, .explorer-seen-item, .explorer-chooser-row, .explorer-picker-kind, a.explorer-picker-item):hover:not(:disabled) {
+  --foreground: var(--tp-on-block-hsl);
+  --text-body: var(--tp-on-block);
+  --text-muted: var(--tp-on-block-soft);
+  --text-link: var(--tp-on-block);
+  --tone-brand-bg: var(--tp-block-line);
+  --tone-brand-text: var(--tp-on-block);
+  --tone-brand-border: var(--tp-on-block-soft);
+  --tone-emerald-bg: var(--tp-block-line);
+  --tone-emerald-text: var(--tp-on-block);
+  --tone-emerald-border: var(--tp-on-block-soft);
+  --tone-emerald-icon: var(--tp-on-block);
+  --tone-indigo-text: var(--tp-thread-1-on-block);
+  --tone-slate-text: var(--tp-on-block-soft);
+  --tone-red-bg: var(--tp-block-line);
+  --tone-red-text: var(--tp-fail-on-block);
+  --tone-red-border: var(--tp-fail-on-block);
+}
 [data-skin="1"] .explorer :is(.explorer-list-panel, .explorer-preview-panel) {
   box-shadow: var(--tp-lift);
 }
 [data-skin="1"] .explorer .explorer-list-panel {
   border: 3px solid var(--tp-edge);
 }
-/* The preview panel is an inverted block whose Explorer role tokens flip with it. */
+/* The preview panel is an inverted block whose Explorer surface tokens flip with it. */
 [data-skin="1"] .explorer .explorer-preview-panel {
   --surface-page: var(--tp-block);
   --surface-card: var(--tp-block);
   --surface-muted: var(--tp-block-line);
-  --text-body: var(--tp-on-block);
-  --text-muted: var(--tp-on-block-soft);
-  --text-link: var(--tp-on-block);
   --border-hairline: var(--tp-block-line);
   border: 0;
   border-radius: var(--tp-round);
@@ -539,12 +578,6 @@
 [data-skin="1"] .explorer .explorer-preview-panel .explorer-bar {
   background: var(--tp-block-line);
 }
-[data-skin="1"] .explorer .explorer-preview-panel .explorer-mark-fails {
-  color: var(--tp-fail-on-block);
-}
-[data-skin="1"] .explorer .explorer-preview-panel .explorer-mark-unchecked {
-  color: var(--tp-on-block-soft);
-}
 [data-skin="1"] .explorer .explorer-preview-panel a.explorer-open-link {
   border-color: var(--tp-ground);
   background: var(--tp-ground);
@@ -561,6 +594,7 @@
   font-weight: 600;
 }
 [data-skin="1"] .explorer .explorer-table thead th .explorer-text-control {
+  border-top: 3px solid transparent;
   border-bottom: 3px solid transparent;
   color: var(--tp-text);
   font-size: 15px;
@@ -587,11 +621,6 @@
 [data-skin="1"] .explorer .explorer-table tbody tr:hover > :is(th, td) {
   background: var(--tp-wash);
 }
-[data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-selected {
-  --text-body: var(--tp-on-block);
-  --text-muted: var(--tp-on-block-soft);
-  --text-link: var(--tp-on-block);
-}
 [data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-selected > :is(th, td) {
   background: var(--tp-block);
   color: var(--tp-on-block);
@@ -599,12 +628,6 @@
 [data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-selected :is(a, .explorer-text-control):is(*, :hover) {
   color: var(--tp-on-block);
   text-decoration-color: var(--tp-thread-2-on-block);
-}
-[data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-selected .explorer-mark-fails {
-  color: var(--tp-fail-on-block);
-}
-[data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-selected .explorer-mark-unchecked {
-  color: var(--tp-on-block-soft);
 }
 [data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-selected :focus-visible {
   outline-color: var(--tp-thread-2-on-block);
@@ -614,9 +637,6 @@
   font-weight: 760;
 }
 [data-skin="1"] .explorer .explorer-set-row-selected {
-  --text-body: var(--tp-on-block);
-  --text-muted: var(--tp-on-block-soft);
-  --text-link: var(--tp-on-block);
   background: var(--tp-block);
   color: var(--tp-on-block);
 }
@@ -695,11 +715,11 @@
   font-weight: 700;
 }
 [data-skin="1"] .explorer .explorer-mark-fails {
-  color: var(--tp-fail);
+  color: var(--tone-red-text);
   font-weight: 700;
 }
 [data-skin="1"] .explorer .explorer-mark-unchecked {
-  color: var(--tp-text-soft);
+  color: var(--text-muted);
   font-weight: 400;
 }
 [data-skin="1"] .explorer .explorer-tight {
@@ -717,6 +737,22 @@
 }
 /* In Kilim, a failure panel fills solid with --tp-fail and --tp-on-fail. */
 [data-skin="1"] .explorer .explorer-failure {
+  --foreground: var(--tp-on-fail-hsl);
+  --text-body: var(--tp-on-fail);
+  --text-muted: var(--tp-on-fail);
+  --text-link: var(--tp-on-fail);
+  --tone-brand-bg: var(--tp-fail);
+  --tone-brand-text: var(--tp-on-fail);
+  --tone-brand-border: var(--tp-on-fail);
+  --tone-emerald-bg: var(--tp-fail);
+  --tone-emerald-text: var(--tp-on-fail);
+  --tone-emerald-border: var(--tp-on-fail);
+  --tone-emerald-icon: var(--tp-on-fail);
+  --tone-indigo-text: var(--tp-on-fail);
+  --tone-slate-text: var(--tp-on-fail);
+  --tone-red-bg: var(--tp-fail);
+  --tone-red-text: var(--tp-on-fail);
+  --tone-red-border: var(--tp-on-fail);
   border: 0;
   background: var(--tp-fail);
   color: var(--tp-on-fail);
@@ -775,6 +811,28 @@
 [data-skin="1"] .explorer .explorer-top-bar :focus-visible {
   outline-color: var(--tp-thread-2-on-block);
 }
+[data-skin="1"] .explorer .explorer-top-bar :is(.bs-usermenu-dropdown, .bs-usermenu-avatar-btn) {
+  --foreground: var(--tp-on-bar-hsl);
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  --text-link: var(--tp-on-bar);
+  --tone-brand-bg: var(--tp-wash);
+  --tone-brand-text: var(--tp-on-bar);
+  --tone-brand-border: var(--tp-line);
+  --tone-emerald-bg: var(--tp-wash);
+  --tone-emerald-text: var(--tp-on-bar);
+  --tone-emerald-border: var(--tp-line);
+  --tone-emerald-icon: var(--tp-on-bar);
+  --tone-indigo-text: var(--tp-thread-1);
+  --tone-slate-text: var(--tp-on-bar-soft);
+  --tone-red-bg: var(--tp-fail-wash);
+  --tone-red-text: var(--tp-fail);
+  --tone-red-border: var(--tp-fail);
+}
+[data-skin="1"] .explorer .bs-usermenu-avatar-btn[aria-expanded="true"] {
+  outline: 3px solid var(--tp-thread-2-on-block);
+  outline-offset: 2px;
+}
 [data-skin="1"] .explorer .explorer-top-bar ::selection {
   background: var(--tp-thread-1-on-block);
   color: var(--tp-block);
@@ -826,13 +884,13 @@
   color: var(--tp-on-bar-soft);
   font-weight: 400;
 }
-[data-skin="1"] .explorer :is(.explorer-picker-kind-active, .explorer-chooser-row-current) {
+[data-skin="1"] .explorer :is(.explorer-picker-kind.explorer-picker-kind-active, .explorer-chooser-row.explorer-chooser-row-current) {
   border-color: transparent;
   background: var(--tp-block);
   color: var(--tp-on-block);
   font-weight: 760;
 }
-[data-skin="1"] .explorer :is(.explorer-picker-kind-active, .explorer-chooser-row-current) :is(.explorer-chooser-key, .explorer-picker-inview, .explorer-picker-count, .caption) {
+[data-skin="1"] .explorer :is(.explorer-picker-kind.explorer-picker-kind-active, .explorer-chooser-row.explorer-chooser-row-current) :is(.explorer-chooser-key, .explorer-picker-inview, .explorer-picker-count, .caption) {
   color: inherit;
 }
 [data-skin="1"] .explorer .explorer-search-row-marked {
@@ -876,21 +934,24 @@
   color: var(--tp-line);
 }
 [data-skin="1"] .explorer .explorer-picture-node {
-  border: 3px solid var(--tp-edge);
+  border: 1px solid var(--tp-edge);
   border-radius: var(--tp-round);
   background: var(--tp-bar);
+  box-shadow: 0 0 0 2px var(--tp-edge);
   color: var(--tp-on-bar);
 }
 [data-skin="1"] .explorer .explorer-picture-node.explorer-headers-card.is-tinted {
-  --text-body: var(--tp-on-block);
-  --text-muted: var(--tp-on-block-soft);
-  --text-link: var(--tp-on-block);
   border-color: var(--tp-block);
   background: var(--tp-block);
+  box-shadow: 0 0 0 2px var(--tp-block);
   color: var(--tp-on-block);
+}
+[data-skin="1"] .explorer :is(.explorer-headers-card.is-tinted, .explorer-list-row-current, .explorer-search-row-marked) :focus-visible {
+  outline-color: var(--tp-thread-2-on-block);
 }
 [data-skin="1"] .explorer :is(.explorer-picture-node-selected, .explorer-headers-card.is-selected) {
   outline: 3px solid var(--tp-thread-1);
+  outline-offset: 4px;
 }
 [data-skin="1"] .explorer :is(.explorer-picture-node-btn, .explorer-picture-own-btn) {
   font-weight: 660;
@@ -924,8 +985,18 @@
 }
 [data-skin="1"] .explorer .explorer-whole-node[data-kind="card"]:is([aria-pressed="true"], [data-counted="true"]) {
   border-color: var(--tp-block);
+  border-radius: var(--tp-round);
   background: var(--tp-block);
   color: var(--tp-on-block);
+}
+[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice[aria-pressed="true"][data-type="SUBSUMES"] {
+  --line: #075e45;
+}
+[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice[aria-pressed="true"][data-type="HAS_INSTANCE"] {
+  --line: #7a4700;
+}
+[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice[aria-pressed="true"][data-type="PROVIDES_VALUES_FOR"] {
+  --line: var(--tp-thread-1-on-block);
 }
 [data-skin="1"] .explorer .explorer-whole-node[data-kind="card"]:is([aria-pressed="true"], :focus-visible) {
   outline: 3px solid var(--tp-thread-1);
@@ -1013,12 +1084,17 @@
   color: var(--tp-ground);
 }
 [data-skin="1"] .bs-login-error-btn:disabled {
-  border-color: var(--tp-off);
+  border: 2px solid var(--tp-on-off);
   background: var(--tp-off);
   color: var(--tp-on-off);
+  font-weight: 500;
   cursor: default;
 }
 [data-skin="1"] .bs-login-error-btn:focus-visible {
   outline: 3px solid var(--tp-thread-1);
   outline-offset: 2px;
+}
+/* When LoginErrorModal opens over the sign-in page, hide the card behind it so only one frame draws. */
+[data-skin="1"]:has(.bs-login-error-backdrop) .bsp-page > .bs-login-error-modal {
+  visibility: hidden;
 }

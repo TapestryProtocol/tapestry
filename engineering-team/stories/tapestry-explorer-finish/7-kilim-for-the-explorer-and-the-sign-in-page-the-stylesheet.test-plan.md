@@ -7,7 +7,7 @@
 
 ## Coverage map
 
-All seven tests are in `test/tapestry-explorer-kilim.test.js`. Before implementation, KM1–KM6 fail because `ui/src/skins/kilim.css` and `ui/public/fonts/commissioner-latin.woff2` do not exist yet, while KM7 holds as the pre-wiring guard.
+All fifteen tests are in `test/tapestry-explorer-kilim.test.js`. Before implementation, KM1–KM6 failed because `ui/src/skins/kilim.css` and `ui/public/fonts/commissioner-latin.woff2` did not exist yet, while KM7 holds as the pre-wiring guard. Round 1 added KM8–KM15, which each failed against the first draft before the stylesheet fixes were applied.
 
 | Criterion | Test | Pre-implementation |
 |---|---|---|
@@ -18,6 +18,14 @@ All seven tests are in `test/tapestry-explorer-kilim.test.js`. Before implementa
 | Self-hosted Commissioner font | **KM5**: every `url()` is one of the two instance font files, no external host, both are whole woff2 files listed in `ALWAYS_OPEN` and `ui/public/fonts/README.md`, and `"Commissioner"` appears in no other file under `ui/src` | Fails |
 | Readable contrast | **KM6**: 4.5:1 or more for text on every Kilim ground and 3:1 or more for control edges and focus indicators, in Light and in Dark (37 pairs × 2 looks = 74 checks) | Fails |
 | Unused in this slice | **KM7**: nothing under `ui/src` or `ui/index.html` imports or references `kilim.css`, and nothing outside `kilim.css` mentions `data-skin="1"` or `kilim` (removed by the slice that wires it) | Holds |
+| Block tone and role tokens | **KM8**: every `--tone-*`, `--text-*`, and `--foreground` token read by Explorer stylesheets resolves to at least 4.5:1 for words and 3:1 for edges/icons inside every inverted block and failure panel in Light and Dark; marks follow `--tone-red-text` and `--text-muted` | Fails (Round 1) |
+| State-vs-rest specificity | **KM9**: every state-filled element beats rest colour rules by specificity and source order without `!important` (including `.explorer-picker-kind-active` and `.explorer-chooser-row-current`) and keeps at least 4.5:1 contrast in Light and Dark | Fails (Round 1) |
+| Focus rings against surroundings | **KM10**: every `:focus-visible` and `[aria-expanded="true"]` outline rule is mapped to the surface(s) it stands on and keeps at least 3:1 contrast in Light and Dark, including the preview panel's current tab, current page tab, pressed choice, and open account button | Fails (Round 1) |
+| Unified disabled look | **KM11**: disabled boxed controls share one visible, quiet look (at least 3:1 edge or fill against card and ground, 4.5:1 words against fill) in Light and Dark, and match Set up's real mounted `variant="outline"` disabled button markup | Fails (Round 1) |
+| Single sign-in error frame | **KM12**: opening `LoginErrorModal` over the sign-in page hides the sign-in card frame behind it | Fails (Round 1) |
+| Capped bold weight | **KM13**: `strong` and `b` inside `.explorer`, `.bsp-page`, and `.bs-login-error-modal` set an explicit weight between 601 and the heaviest weight `kilim.css` sets by name (`760`) | Fails (Round 1) |
+| Sort baseline and card room | **KM14**: sortable table header controls keep symmetric top and bottom borders (`3px`), and `.explorer-picture-node` keeps a `1px` vertical border plus a `box-shadow` frame so `72px` headers cards preserve `70px` inside | Fails (Round 1) |
+| Whole-picture samples and square radii | **KM15**: line samples on pressed whole-picture chips keep at least 3:1 contrast against `--tp-block` in Light and Dark, and every non-zero `border-radius` in Explorer stylesheets is either squared to `0` or listed in `RADIUS_LEFT_OUT` with a reason | Fails (Round 1) |
 
 ## Changed tests
 - **`test/read-access-gate.test.js` and `test/fixtures/read-access/always-open.json`**: list `commissioner-latin.woff2` among the font files a private brain serves before sign-in.

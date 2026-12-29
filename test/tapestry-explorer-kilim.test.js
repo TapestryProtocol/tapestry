@@ -13,11 +13,17 @@
 const fs = require('fs');
 const path = require('path');
 const { parseCss, hexToRgb, contrast } = require('./appearance-setting.test.js').helpers;
+const { jsxEnv } = require('./helpers/jsxRender');
 
 const ROOT = path.resolve(__dirname, '..');
 const NL = String.fromCharCode(10);
 const LINEN_CSS = 'ui/src/skins/linen.css';
 const KILIM_CSS = 'ui/src/skins/kilim.css';
+const EXPLORER_STYLESHEETS = [
+  'ui/src/pages/explorer/explorer.css',
+  'ui/src/pages/explorer/explorer-graphical.css',
+  'ui/src/pages/explorer/explorer-trust.css',
+];
 const FONTS = ['commissioner-latin.woff2', 'red-hat-mono-500-latin.woff2'];
 const HERE = '[data-skin="1"]';
 const DARK = `${HERE}[data-appearance="dark"]`;
@@ -64,18 +70,17 @@ const LEFT_OUT = new Map([
   ['[data-skin="1"] .explorer .explorer-input:hover:not(:disabled)', 'Kilim inputs already carry a 3px text-colour edge at rest'],
   ['[data-skin="1"] .explorer :is(.explorer-preview-panel, .explorer-health-audit-tabs) .explorer-tab.explorer-tab-current:is(*, :hover)', 'Health-audit tabs keep the block active tab on a card; preview-panel tabs get inverted block rules of their own'],
   ['[data-skin="1"] .explorer :is(.bs-usermenu-dropdown, .explorer-seen-menu)', 'Kilim has square corners (0px), already set by the shared floating-panel rule'],
+  ['[data-skin="1"] .explorer :is(.explorer-picker-kind-active, .explorer-chooser-row-current)', 'replaced by higher-specificity compound classes so active rows beat the rest-state link rule without !important'],
 ]);
 
 /** Selectors unique to kilim.css that linen.css lacks. */
 const KILIM_OWN = new Map([
+  ['[data-skin="1"] :is(.explorer, .bsp-page, .bs-login-error-modal) :is(strong, b)', 'explicit bold weight capped at 760 so strong/b do not jump to 900'],
   ['[data-skin="1"] .explorer button:is([style*="185, 28, 28"]):not(:disabled)', 'hover fill and ink for destructive button override'],
-  ['[data-skin="1"] .explorer button:is([style*="220, 38, 38"], [style*="185, 28, 28"]):disabled', 'disabled destructive button uses Kilim off fill and ink'],
-  ['[data-skin="1"] .explorer :is(.explorer-choice[aria-pressed="true"], .explorer-choice[aria-current="page"], .explorer-set-also[aria-pressed="true"], .bs-usermenu-pov-btn.is-active, .bs-appearance-option.is-active):focus-visible', 'on-block focus ring on active block choices'],
-  ['[data-skin="1"] .explorer .explorer-tab.explorer-tab-current:focus-visible', 'on-block focus ring on active block tab'],
+  ['[data-skin="1"] .explorer button[style*="--font-sans"]:is(:disabled, [aria-disabled="true"]):is(*, :hover)', 'unified Kilim disabled look for every design-system Button variant including outline'],
   ['[data-skin="1"] .explorer .explorer-preview-panel .explorer-tab', 'preview-panel tab rests on inverted block surface'],
   ['[data-skin="1"] .explorer .explorer-preview-panel .explorer-tab:hover', 'preview-panel tab hover on inverted block surface'],
   ['[data-skin="1"] .explorer .explorer-preview-panel .explorer-tab.explorer-tab-current:is(*, :hover)', 'active preview-panel tab inverts to ground fill'],
-  ['[data-skin="1"] .explorer .explorer-preview-panel .explorer-tab.explorer-tab-current:focus-visible', 'text-colour focus ring on ground-filled preview tab'],
   ['[data-skin="1"] .explorer .explorer-list-panel', '3px edge frame on list panel'],
   ['[data-skin="1"] .explorer .explorer-preview-panel', 'inverted block surface and role tokens for preview panel'],
   ['[data-skin="1"] .explorer .explorer-preview-panel :focus-visible', 'ground-colour focus ring inside preview block'],
@@ -83,14 +88,10 @@ const KILIM_OWN = new Map([
   ['[data-skin="1"] .explorer .explorer-preview-panel :is(a:not(.explorer-open-link), .explorer-text-control):is(*, :hover)', 'readable links and text controls inside preview block'],
   ['[data-skin="1"] .explorer .explorer-preview-panel .explorer-preview-label', 'bold label ink inside preview block'],
   ['[data-skin="1"] .explorer .explorer-preview-panel .explorer-bar', 'loading bar colour inside preview block'],
-  ['[data-skin="1"] .explorer .explorer-preview-panel .explorer-mark-fails', 'failure mark ink inside preview block'],
-  ['[data-skin="1"] .explorer .explorer-preview-panel .explorer-mark-unchecked', 'unchecked mark ink inside preview block'],
   ['[data-skin="1"] .explorer .explorer-preview-panel a.explorer-open-link', 'ground-filled action link in preview block'],
   ['[data-skin="1"] .explorer .explorer-preview-panel a.explorer-open-link:hover', 'hover fill and ink for preview action link'],
-  ['[data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-selected', 'selected table row flips role tokens to block'],
+  ['[data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-selected', 'selected table row flips role and tone tokens to block'],
   ['[data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-selected :is(a, .explorer-text-control):is(*, :hover)', 'readable links and text controls on selected row block'],
-  ['[data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-selected .explorer-mark-fails', 'failure mark ink on selected row block'],
-  ['[data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-selected .explorer-mark-unchecked', 'unchecked mark ink on selected row block'],
   ['[data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-selected :focus-visible', 'on-block focus ring on selected row'],
   ['[data-skin="1"] .explorer .explorer-set-row-selected', 'selected set row flips to inverted block'],
   ['[data-skin="1"] .explorer .explorer-set-row-selected :is(a, .explorer-text-control):is(*, :hover)', 'readable links and controls on selected set row'],
@@ -105,17 +106,24 @@ const KILIM_OWN = new Map([
   ['[data-skin="1"] .explorer .explorer-failure :focus-visible', 'on-fail focus ring inside failure panel'],
   ['[data-skin="1"] .explorer .explorer-toast', 'inverted block toast with ground outline'],
   ['[data-skin="1"] .explorer .explorer-top-bar :focus-visible', 'on-block focus ring in top bar'],
+  ['[data-skin="1"] .explorer .explorer-top-bar :is(.bs-usermenu-dropdown, .bs-usermenu-avatar-btn)', 'reset role and tone tokens to bar values inside account button and dropdown'],
   ['[data-skin="1"] .explorer .explorer-top-bar ::selection', 'selection highlight in top bar'],
   ['[data-skin="1"] .explorer .explorer-top-bar .explorer-role', 'soft on-block role line in top bar'],
   ['[data-skin="1"] .explorer .explorer-top-bar .explorer-name', 'bold product name in top bar'],
   ['[data-skin="1"] .explorer .explorer-top-bar .bs-usermenu-dropdown :focus-visible', 'reset focus ring inside account dropdown on bar ground'],
   ['[data-skin="1"] .explorer .explorer-chooser.explorer-chooser-inline', 'inline chooser stays frameless without shadow ring'],
   ['[data-skin="1"] .explorer :is(.bs-usermenu-link:not(.is-disabled), .bs-usermenu-pins-btn, .bs-usermenu-settings-btn, .bs-usermenu-signout, .explorer-seen-item, .explorer-chooser-row, .explorer-picker-kind, a.explorer-picker-item):hover:not(:disabled) :is(.explorer-chooser-key, .explorer-picker-inview, .explorer-picker-count, .caption)', 'secondary labels inherit on-block ink on hover'],
-  ['[data-skin="1"] .explorer :is(.explorer-picker-kind-active, .explorer-chooser-row-current) :is(.explorer-chooser-key, .explorer-picker-inview, .explorer-picker-count, .caption)', 'secondary labels inherit on-block ink on active row'],
+  ['[data-skin="1"] .explorer :is(.explorer-picker-kind.explorer-picker-kind-active, .explorer-chooser-row.explorer-chooser-row-current)', 'higher-specificity active row rule beats rest-state link rule without !important'],
+  ['[data-skin="1"] .explorer :is(.explorer-picker-kind.explorer-picker-kind-active, .explorer-chooser-row.explorer-chooser-row-current) :is(.explorer-chooser-key, .explorer-picker-inview, .explorer-picker-count, .caption)', 'secondary labels inherit on-block ink on active row'],
   ['[data-skin="1"] .explorer .explorer-search-row-marked :is(a, .caption, .body-small, p, .mono)', 'search row text inherits on-block ink when marked'],
   ['[data-skin="1"] .explorer .explorer-search-row-marked .explorer-search-hit', 'search hit flips to ground on marked row'],
+  ['[data-skin="1"] .explorer :is(.explorer-headers-card.is-tinted, .explorer-list-row-current, .explorer-search-row-marked) :focus-visible', 'on-block focus ring inside tinted headers cards, current list rows, and marked search rows'],
+  ['[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice[aria-pressed="true"][data-type="SUBSUMES"]', 'high-contrast Dark SUBSUMES line sample on yellow active chip'],
+  ['[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice[aria-pressed="true"][data-type="HAS_INSTANCE"]', 'high-contrast Dark HAS_INSTANCE line sample on yellow active chip'],
+  ['[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice[aria-pressed="true"][data-type="PROVIDES_VALUES_FOR"]', 'high-contrast Dark PROVIDES_VALUES_FOR line sample on yellow active chip'],
   ['[data-skin="1"] .explorer .explorer-setup-fill', 'solid block progress fill in place of gradient'],
   ['@media (max-width: 699px) :: [data-skin="1"] h1.bs-login-error-title', '28px page heading on narrow screens per size scale'],
+  ['[data-skin="1"]:has(.bs-login-error-backdrop) .bsp-page > .bs-login-error-modal', 'hide sign-in card behind LoginErrorModal so only one frame draws'],
 ]);
 
 const needKilim = () => {
@@ -300,6 +308,805 @@ test('KM7: nothing imports kilim.css yet, and nothing outside kilim.css sets or 
   assert(mentions.length === 0, `nothing outside kilim.css names data-skin="1" or kilim; named in ${show(mentions)}`);
   const html = read('ui/index.html');
   assert(!/kilim|data-skin=["']?1["']?/i.test(html), 'ui/index.html does not reference kilim or data-skin="1"');
+});
+
+// ── Round 1 helpers: specificity, colour resolution, and structural selector matching ─────────────────────────────
+
+function splitTopLevel(str, sep) {
+  const out = [];
+  let depth = 0;
+  let quote = null;
+  let start = 0;
+  for (let i = 0; i < str.length; i += 1) {
+    const ch = str[i];
+    if (quote) {
+      if (ch === '\\') { i += 1; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") { quote = ch; continue; }
+    if (ch === '(' || ch === '[') depth += 1;
+    else if (ch === ')' || ch === ']') depth -= 1;
+    else if (depth === 0 && ch === sep) {
+      out.push(str.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  const tail = str.slice(start).trim();
+  if (tail) out.push(tail);
+  return out;
+}
+
+function tokenizeParts(sel) {
+  const parts = [];
+  let i = 0;
+  while (i < sel.length) {
+    while (i < sel.length && /\s/.test(sel[i])) i += 1;
+    if (i >= sel.length) break;
+    if (sel[i] === '>' || sel[i] === '+' || sel[i] === '~') {
+      parts.push({ combinator: sel[i] });
+      i += 1;
+      continue;
+    }
+    let start = i;
+    let depth = 0;
+    let quote = null;
+    while (i < sel.length) {
+      const ch = sel[i];
+      if (quote) {
+        if (ch === '\\') { i += 2; continue; }
+        if (ch === quote) quote = null;
+        i += 1;
+        continue;
+      }
+      if (ch === '"' || ch === "'") { quote = ch; i += 1; continue; }
+      if (ch === '(' || ch === '[') { depth += 1; i += 1; continue; }
+      if (ch === ')' || ch === ']') { depth -= 1; i += 1; continue; }
+      if (depth === 0 && /[\s>+~]/.test(ch)) break;
+      i += 1;
+    }
+    parts.push({ compound: sel.slice(start, i) });
+  }
+  return parts;
+}
+
+function parseCompound(compound) {
+  const tokens = [];
+  let i = 0;
+  while (i < compound.length) {
+    const ch = compound[i];
+    if (ch === '#') {
+      const m = compound.slice(i).match(/^#([a-zA-Z0-9_-]+)/);
+      if (!m) throw new Error(`bad id in ${compound}`);
+      tokens.push({ kind: 'id', name: m[1] });
+      i += m[0].length;
+    } else if (ch === '.') {
+      const m = compound.slice(i).match(/^\.([a-zA-Z0-9_-]+)/);
+      if (!m) throw new Error(`bad class in ${compound}`);
+      tokens.push({ kind: 'class', name: m[1] });
+      i += m[0].length;
+    } else if (ch === '[') {
+      let j = i + 1;
+      let quote = null;
+      while (j < compound.length) {
+        const c = compound[j];
+        if (quote) {
+          if (c === '\\') { j += 2; continue; }
+          if (c === quote) quote = null;
+        } else if (c === '"' || c === "'") {
+          quote = c;
+        } else if (c === ']') {
+          break;
+        }
+        j += 1;
+      }
+      tokens.push({ kind: 'attr', raw: compound.slice(i + 1, j).trim() });
+      i = j + 1;
+    } else if (ch === ':') {
+      if (compound[i + 1] === ':') {
+        const m = compound.slice(i).match(/^::([a-zA-Z0-9_-]+)/);
+        if (!m) throw new Error(`bad pseudo-element in ${compound}`);
+        tokens.push({ kind: 'pseudo-el', name: m[1] });
+        i += m[0].length;
+      } else {
+        const m = compound.slice(i).match(/^:([a-zA-Z0-9_-]+)/);
+        if (!m) throw new Error(`bad pseudo-class in ${compound}`);
+        const name = m[1];
+        i += m[0].length;
+        if (compound[i] === '(') {
+          let j = i + 1;
+          let depth = 1;
+          let quote = null;
+          while (j < compound.length && depth > 0) {
+            const c = compound[j];
+            if (quote) {
+              if (c === '\\') { j += 2; continue; }
+              if (c === quote) quote = null;
+            } else if (c === '"' || c === "'") {
+              quote = c;
+            } else if (c === '(') depth += 1;
+            else if (c === ')') depth -= 1;
+            j += 1;
+          }
+          tokens.push({ kind: 'pseudo-fn', name, arg: compound.slice(i + 1, j - 1) });
+          i = j;
+        } else {
+          tokens.push({ kind: 'pseudo', name });
+        }
+      }
+    } else if (ch === '*') {
+      tokens.push({ kind: 'star' });
+      i += 1;
+    } else {
+      const m = compound.slice(i).match(/^([a-zA-Z0-9_-]+)/);
+      if (!m) throw new Error(`unexpected token at ${i} in ${compound}`);
+      tokens.push({ kind: 'tag', name: m[1].toLowerCase() });
+      i += m[0].length;
+    }
+  }
+  return tokens;
+}
+
+const addSpec = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const cmpSpec = (a, b) => (a[0] - b[0]) || (a[1] - b[1]) || (a[2] - b[2]);
+
+function specificity(selector) {
+  let spec = [0, 0, 0];
+  for (const part of tokenizeParts(selector)) {
+    if (!part.compound) continue;
+    for (const tok of parseCompound(part.compound)) {
+      if (tok.kind === 'id') spec = addSpec(spec, [1, 0, 0]);
+      else if (tok.kind === 'class' || tok.kind === 'attr' || tok.kind === 'pseudo') spec = addSpec(spec, [0, 1, 0]);
+      else if (tok.kind === 'pseudo-el' || tok.kind === 'tag') spec = addSpec(spec, [0, 0, 1]);
+      else if (tok.kind === 'pseudo-fn') {
+        if (tok.name === 'where') continue;
+        if (['is', 'not', 'has'].includes(tok.name)) {
+          let best = [0, 0, 0];
+          for (const a of splitTopLevel(tok.arg, ',')) {
+            const s = specificity(a);
+            if (cmpSpec(s, best) > 0) best = s;
+          }
+          spec = addSpec(spec, best);
+        } else {
+          spec = addSpec(spec, [0, 1, 0]);
+        }
+      }
+    }
+  }
+  return spec;
+}
+
+function matchAttr(raw, el) {
+  const m = raw.match(/^([a-zA-Z0-9_-]+)(?:(\*|\^|\$)?=\s*("([^"]*)"|'([^']*)'|([^\s]+)))?$/);
+  if (!m) return false;
+  const [, name, op, , dq, sq, bareVal] = m;
+  const attrs = el.attrs || {};
+  if (!(name in attrs)) return false;
+  if (!op && dq === undefined && sq === undefined && bareVal === undefined) return attrs[name] !== false && attrs[name] !== undefined;
+  const expected = dq ?? sq ?? bareVal ?? '';
+  const actual = String(attrs[name]);
+  if (op === '*') return actual.includes(expected);
+  if (op === '^') return actual.startsWith(expected);
+  if (op === '$') return actual.endsWith(expected);
+  return actual === expected;
+}
+
+function matchCompound(compound, el, chain = null, ci = 0) {
+  const classes = el.classes || [];
+  const pseudos = el.pseudos || [];
+  for (const tok of parseCompound(compound)) {
+    if (tok.kind === 'star') continue;
+    if (tok.kind === 'tag' && (el.tag || '').toLowerCase() !== tok.name) return false;
+    if (tok.kind === 'id' && el.id !== tok.name) return false;
+    if (tok.kind === 'class' && !classes.includes(tok.name)) return false;
+    if (tok.kind === 'attr' && !matchAttr(tok.raw, el)) return false;
+    if (tok.kind === 'pseudo' && !pseudos.includes(tok.name)) return false;
+    if (tok.kind === 'pseudo-el') return false;
+    if (tok.kind === 'pseudo-fn') {
+      const subChain = chain ? chain.slice(0, ci + 1) : [el];
+      if (tok.name === 'is' || tok.name === 'where') {
+        if (!splitTopLevel(tok.arg, ',').some((a) => matchesChain(a, subChain))) return false;
+      } else if (tok.name === 'not') {
+        if (splitTopLevel(tok.arg, ',').some((a) => matchesChain(a, subChain))) return false;
+      } else {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/** Matches a selector against a chain of elements [root, ..., target]. */
+function matchesChain(selector, chain) {
+  const raw = tokenizeParts(selector);
+  const steps = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    if (raw[i].compound) {
+      const comb = i > 0 && raw[i - 1].combinator ? raw[i - 1].combinator : (steps.length ? ' ' : null);
+      steps.push({ comb, compound: raw[i].compound });
+    }
+  }
+  function go(si, ci) {
+    if (si < 0) return true;
+    if (ci < 0) return false;
+    if (!matchCompound(steps[si].compound, chain[ci], chain, ci)) return false;
+    if (si === 0) return true;
+    if (steps[si].comb === '>') return go(si - 1, ci - 1);
+    for (let k = ci - 1; k >= 0; k -= 1) {
+      if (go(si - 1, k)) return true;
+    }
+    return false;
+  }
+  return go(steps.length - 1, chain.length - 1);
+}
+
+/** Resolves CSS colour expressions (var(), #hex, hsl(), rgb()) to [r, g, b]. */
+function resolveColor(val, scopeTokens, themeTokens, depth = 0) {
+  if (!val || depth > 12) return null;
+  let v = val.replace(/\s*!important\s*$/i, '').trim();
+  if (v === 'none' || v === 'transparent' || v === 'inherit' || v === 'currentColor') return v;
+  const varMatch = v.match(/^var\(\s*(--[a-zA-Z0-9-]+)(?:\s*,\s*([^)]+))?\s*\)$/);
+  if (varMatch) {
+    const [, name, fallback] = varMatch;
+    const next = Object.prototype.hasOwnProperty.call(scopeTokens, name)
+      ? scopeTokens[name]
+      : Object.prototype.hasOwnProperty.call(themeTokens, name)
+        ? themeTokens[name]
+        : fallback;
+    return resolveColor(next, scopeTokens, themeTokens, depth + 1);
+  }
+  // Substitute any inline var(...) inside hsl()/rgb()/shorthands.
+  v = v.replace(/var\(\s*(--[a-zA-Z0-9-]+)(?:\s*,\s*([^)]+))?\s*\)/g, (_, name, fallback) => {
+    if (Object.prototype.hasOwnProperty.call(scopeTokens, name)) return scopeTokens[name];
+    if (Object.prototype.hasOwnProperty.call(themeTokens, name)) return themeTokens[name];
+    return fallback || '';
+  }).trim();
+  if (/^#[0-9a-f]{3,8}$/i.test(v)) return hexToRgb(v).slice(0, 3);
+  const hsl = v.match(/^hsl\(\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%/i);
+  if (hsl) return hslToRgb(+hsl[1], +hsl[2] / 100, +hsl[3] / 100);
+  const rgb = v.match(/^rgb\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i);
+  if (rgb) return [+rgb[1], +rgb[2], +rgb[3]];
+  if (/^[\d.]+\s+[\d.]+%\s+[\d.]+%$/.test(v)) {
+    const [h, s, l] = v.split(/\s+/);
+    return hslToRgb(+h, parseFloat(s) / 100, parseFloat(l) / 100);
+  }
+  return null;
+}
+
+const stripImp = (v) => (v || '').replace(/\s*!important\s*$/i, '').trim();
+const isImp = (v) => /!important\s*$/i.test(v || '');
+
+function borderColorFromDecls(decls) {
+  const map = Object.fromEntries(decls);
+  if (map['border-color']) return stripImp(map['border-color']);
+  if (map.border) {
+    const parts = stripImp(map.border).split(/\s+/);
+    const col = parts.find((p) => /^(#|var\(|rgb|hsl)/.test(p));
+    if (col) return col;
+  }
+  return null;
+}
+
+function borderWidthFromValue(v) {
+  if (!v) return null;
+  const s = stripImp(v);
+  if (s === '0' || s === 'none') return 0;
+  const m = s.match(/([\d.]+)px/);
+  return m ? +m[1] : null;
+}
+
+function outlineColorFromDecls(decls) {
+  const map = Object.fromEntries(decls);
+  if (map['outline-color']) return stripImp(map['outline-color']);
+  if (map.outline) {
+    const s = stripImp(map.outline);
+    if (s === '0' || s === 'none') return 'none';
+    const col = s.match(/(#[0-9a-f]{3,8}|var\([^)]+\)|rgb\([^)]+\)|hsl\([^)]+\))/i);
+    if (col) return col[1];
+  }
+  return null;
+}
+
+/** Collects winning declarations (and resolved custom properties) for an element chain across non-@media rules. */
+function cascade(rules, chain, outerTokens) {
+  const winners = new Map();
+  const vars = { ...outerTokens };
+  const matches = [];
+  rules.forEach((r, idx) => {
+    if (r.context) return;
+    if (matchesChain(r.selector, chain)) {
+      matches.push({ idx, spec: specificity(r.selector), decls: r.decls, selector: r.selector });
+    }
+  });
+  matches.sort((a, b) => cmpSpec(a.spec, b.spec) || (a.idx - b.idx));
+  for (const m of matches) {
+    for (const [p, v] of m.decls) {
+      if (p.startsWith('--')) vars[p] = stripImp(v);
+      const prev = winners.get(p);
+      const imp = isImp(v);
+      if (!prev || imp || !prev.imp) {
+        winners.set(p, { value: stripImp(v), imp, spec: m.spec, idx: m.idx, selector: m.selector });
+      }
+    }
+  }
+  return { winners, vars, matches };
+}
+
+/** Builds Light and Dark Explorer scope token maps from kilim.css. */
+function explorerTokens(rules, theme, dark) {
+  const outerSel = dark ? `${DARK}:root .explorer` : `${HERE} .explorer`;
+  const baseExplorer = tokensOf(rules, `${HERE} .explorer`);
+  const sharedExplorer = Object.fromEntries(
+    rules.filter((r) => !r.context && r.selector === `${HERE} .explorer`).flatMap((r) => r.decls).filter(([p]) => p.startsWith('--'))
+  );
+  const darkExplorer = dark ? tokensOf(rules, outerSel) : {};
+  return { ...theme, ...sharedExplorer, ...baseExplorer, ...darkExplorer };
+}
+
+// ── Round 1: Fault 1 — Block tone and role tokens ─────────────────────────────────────────────────────────────────
+
+test('KM8: every tone and role token used by Explorer stylesheets reads against every block fill in Light and in Dark', () => {
+  const css = needKilim();
+  const { rules, light, dark } = looks(KILIM_CSS, HERE, DARK);
+
+  // Discover every --tone-*, --text-*, and --foreground token used for words, icons, or edges in Explorer CSS.
+  const colorProps = new Set(['color', 'fill', 'stroke', 'border-color', 'outline-color', 'border', 'border-top', 'border-bottom', 'border-left', 'border-right', 'outline']);
+  const tokenNeed = new Map();
+  for (const f of EXPLORER_STYLESHEETS) {
+    for (const r of parseCss(read(f))) {
+      for (const [p, v] of r.decls) {
+        if (!colorProps.has(p)) continue;
+        for (const m of v.matchAll(/var\((--(?:tone-[a-z-]+|text-[a-z-]+|foreground))(?:,\s*[^)]+)?\)/gi)) {
+          const tok = m[1];
+          const min = p === 'color' ? 4.5 : 3;
+          tokenNeed.set(tok, Math.max(tokenNeed.get(tok) || 0, min));
+        }
+      }
+    }
+  }
+  assert(tokenNeed.has('--tone-emerald-text'), 'discovered --tone-emerald-text from Explorer stylesheets');
+  assert(tokenNeed.has('--tone-red-text'), 'discovered --tone-red-text from Explorer stylesheets');
+
+  // Collect every block selector in kilim.css that paints a block fill (--tp-block or --tp-fail) or --surface-card: var(--tp-block).
+  const bySel = new Map();
+  for (const r of rules) {
+    if (r.context) continue;
+    if (!bySel.has(r.selector)) bySel.set(r.selector, []);
+    bySel.get(r.selector).push(...r.decls);
+  }
+  const blockSels = [];
+  for (const [sel, decls] of bySel) {
+    if (sel.includes('explorer-setup-fill')) continue; // pure graphic bar, holds no text/icons
+    const map = Object.fromEntries(decls);
+    const bg = stripImp(map.background || map['background-color'] || '');
+    const sc = stripImp(map['--surface-card'] || '');
+    if (bg === 'var(--tp-block)' || bg === 'var(--tp-fail)' || sc === 'var(--tp-block)') {
+      blockSels.push({ sel, bg: bg || sc, decls });
+    }
+  }
+  assert(blockSels.length >= 6, `found block rules in kilim.css; got ${blockSels.length}`);
+
+  const failures = [];
+  for (const [look, theme, isDark] of [['light', light, false], ['dark', dark, true]]) {
+    const outer = explorerTokens(rules, theme, isDark);
+    for (const { sel, bg, decls } of blockSels) {
+      const localVars = Object.fromEntries(decls.filter(([p]) => p.startsWith('--')).map(([p, v]) => [p, stripImp(v)]));
+      // Inherit row-level tokens for `tr.explorer-row-selected > :is(th, td)`.
+      if (sel.includes('explorer-row-selected > ')) {
+        const parentDecls = bySel.get(`${HERE} .explorer .explorer-table tbody tr.explorer-row-selected`) || [];
+        const parentVars = Object.fromEntries(parentDecls.filter(([p]) => p.startsWith('--')).map(([p, v]) => [p, stripImp(v)]));
+        Object.assign(parentVars, localVars);
+        Object.assign(localVars, parentVars);
+      }
+      const bgRgb = resolveColor(bg, localVars, outer);
+      assert(Array.isArray(bgRgb), `${look}: resolved background for ${sel} (${bg})`);
+      for (const [tok, min] of tokenNeed) {
+        const raw = Object.prototype.hasOwnProperty.call(localVars, tok) ? localVars[tok] : outer[tok];
+        if (!raw) continue;
+        // Skip pure background tone tokens (*-bg) since they are surfaces, not ink or edges.
+        if (tok.endsWith('-bg')) continue;
+        const rgb = resolveColor(raw, localVars, outer);
+        if (!Array.isArray(rgb)) continue;
+        const ratio = contrast(rgb, bgRgb);
+        if (ratio < min) failures.push(`${look} ${sel}: ${tok} (${raw}) on ${bg} is ${ratio.toFixed(2)}:1 (< ${min})`);
+      }
+    }
+  }
+
+  // Marks should follow tone/role tokens rather than hardcoding outer colours.
+  const markFails = bySel.get(`${HERE} .explorer .explorer-mark-fails`) || [];
+  const markUnchecked = bySel.get(`${HERE} .explorer .explorer-mark-unchecked`) || [];
+  if (stripImp(Object.fromEntries(markFails).color) !== 'var(--tone-red-text)') {
+    failures.push(`.explorer-mark-fails color should be var(--tone-red-text); got ${show(Object.fromEntries(markFails).color)}`);
+  }
+  if (stripImp(Object.fromEntries(markUnchecked).color) !== 'var(--text-muted)') {
+    failures.push(`.explorer-mark-unchecked color should be var(--text-muted); got ${show(Object.fromEntries(markUnchecked).color)}`);
+  }
+  assert(failures.length === 0, failures.slice(0, 12).join('; ') + (failures.length > 12 ? ` (+${failures.length - 12} more)` : ''));
+});
+
+// ── Round 1: Fault 2 — State-vs-rest specificity and contrast ─────────────────────────────────────────────────────
+
+test('KM9: every state-filled element beats rest colour rules without !important and keeps 4.5:1 contrast in Light and Dark', () => {
+  needKilim();
+  const { rules, light, dark } = looks(KILIM_CSS, HERE, DARK);
+  const root = { tag: 'html', attrs: { 'data-skin': '1' } };
+  const exp = { tag: 'div', classes: ['explorer'] };
+  const cases = [
+    ['picker-kind-active', [root, exp, { tag: 'button', classes: ['explorer-picker-kind', 'explorer-picker-kind-active'] }], false],
+    ['chooser-row-current', [root, exp, { tag: 'button', classes: ['explorer-chooser-row', 'explorer-chooser-row-current'] }], false],
+    ['picker-item-hover', [root, exp, { tag: 'a', classes: ['explorer-picker-item'], pseudos: ['hover'] }], false],
+    ['choice-pressed', [root, exp, { tag: 'button', classes: ['explorer-choice'], attrs: { 'aria-pressed': 'true' } }], false],
+    ['choice-current', [root, exp, { tag: 'a', classes: ['explorer-choice'], attrs: { 'aria-current': 'page' } }], false],
+    ['tab-current', [root, exp, { tag: 'a', classes: ['explorer-tab', 'explorer-tab-current'] }], false],
+    ['preview-tab-current', [root, exp, { tag: 'div', classes: ['explorer-preview-panel'] }, { tag: 'a', classes: ['explorer-tab', 'explorer-tab-current'] }], false],
+    ['list-row-current', [root, exp, { tag: 'div', classes: ['explorer-list-row-current'] }], false],
+    ['search-row-marked', [root, exp, { tag: 'div', classes: ['explorer-search-row', 'explorer-search-row-marked'] }], false],
+    ['headers-card-tinted', [root, exp, { tag: 'div', classes: ['explorer-picture-node', 'explorer-headers-card', 'is-tinted'] }], false],
+    ['whole-card-counted', [root, exp, { tag: 'button', classes: ['explorer-whole-node'], attrs: { 'data-kind': 'card', 'data-counted': 'true' } }], false],
+    ['whole-card-pressed', [root, exp, { tag: 'button', classes: ['explorer-whole-node'], attrs: { 'data-kind': 'card', 'aria-pressed': 'true' } }], false],
+    ['row-selected-cell', [root, exp, { tag: 'table', classes: ['explorer-table'] }, { tag: 'tbody' }, { tag: 'tr', classes: ['explorer-row-selected'] }, { tag: 'td' }], false],
+    ['set-row-selected', [root, exp, { tag: 'div', classes: ['explorer-set-row-selected'] }], false],
+    ['safety-switch-active', [root, exp, { tag: 'div', classes: ['explorer-safety-switch'] }, { tag: 'span', classes: ['is-active'] }], false],
+  ];
+
+  const failures = [];
+  for (const [label, chain] of cases) {
+    for (const [look, theme, isDark] of [['light', light, false], ['dark', dark, true]]) {
+      const outer = explorerTokens(rules, theme, isDark);
+      const { winners, vars } = cascade(rules, chain, outer);
+      const bg = winners.get('background');
+      const col = winners.get('color');
+      if (!bg || !col) {
+        failures.push(`${look} ${label}: missing background (${show(bg)}) or color (${show(col)})`);
+        continue;
+      }
+      if ((label === 'picker-kind-active' || label === 'chooser-row-current') && (col.imp || bg.imp)) {
+        failures.push(`${look} ${label}: must win without !important`);
+      }
+      const bgRgb = resolveColor(bg.value, vars, outer);
+      const colRgb = resolveColor(col.value, vars, outer);
+      if (!Array.isArray(bgRgb) || !Array.isArray(colRgb)) {
+        failures.push(`${look} ${label}: unresolvable color ${col.value} on ${bg.value}`);
+        continue;
+      }
+      const ratio = contrast(colRgb, bgRgb);
+      if (ratio < 4.5) {
+        failures.push(`${look} ${label}: winning color ${col.value} (${col.selector}) on ${bg.value} (${bg.selector}) is ${ratio.toFixed(2)}:1 (< 4.5)`);
+      }
+    }
+  }
+  assert(failures.length === 0, failures.join('; '));
+});
+
+// ── Round 1: Fault 3 — Focus rings against surrounding surface ────────────────────────────────────────────────────
+
+const FOCUS_SURFACES = new Map([
+  [`${HERE} .explorer :focus-visible`, ['--tp-ground', '--tp-bar']],
+  [`${HERE} .explorer .bs-usermenu :focus-visible`, ['--tp-bar']],
+  [`${HERE} .explorer .bs-usermenu-avatar-btn[aria-expanded="true"]`, ['--tp-block']],
+  [`${HERE} .explorer .explorer-input:focus-visible`, ['--tp-bar', '--tp-ground']],
+  [`${HERE} .explorer :is(.explorer-choice[aria-pressed="true"], .explorer-choice[aria-current="page"], .explorer-set-also[aria-pressed="true"], .bs-usermenu-pov-btn.is-active, .bs-appearance-option.is-active):focus-visible`, ['--tp-bar', '--tp-ground']],
+  [`${HERE} .explorer .explorer-tab.explorer-tab-current:focus-visible`, ['--tp-ground', '--tp-bar']],
+  [`${HERE} .explorer .explorer-preview-panel .explorer-tab.explorer-tab-current:focus-visible`, ['--tp-block']],
+  [`${HERE} .explorer .explorer-preview-panel :focus-visible`, ['--tp-block']],
+  [`${HERE} .explorer .explorer-table tbody tr.explorer-row-selected :focus-visible`, ['--tp-block']],
+  [`${HERE} .explorer .explorer-set-row-selected :focus-visible`, ['--tp-block']],
+  [`${HERE} .explorer :is(.explorer-headers-card.is-tinted, .explorer-list-row-current, .explorer-search-row-marked) :focus-visible`, ['--tp-block']],
+  [`${HERE} .explorer .explorer-failure :focus-visible`, ['--tp-fail']],
+  [`${HERE} .explorer .explorer-toast .explorer-toast-link:focus-visible`, ['--tp-block']],
+  [`${HERE} .explorer .explorer-top-bar :focus-visible`, ['--tp-block']],
+  [`${HERE} .explorer .explorer-top-bar .bs-usermenu-dropdown :focus-visible`, ['--tp-bar']],
+  [`${HERE} .explorer .explorer-whole-node:focus-visible .explorer-whole-shape`, ['--tp-bar']],
+  [`${HERE} .explorer .explorer-whole-node[data-kind="card"]:is([aria-pressed="true"], :focus-visible)`, ['--tp-bar']],
+  [`${HERE} .bs-login-error-btn:focus-visible`, ['--tp-bar']],
+]);
+
+test('KM10: every focus ring has at least 3:1 contrast against the surface it stands on, including all four named controls', () => {
+  needKilim();
+  const { rules, light, dark } = looks(KILIM_CSS, HERE, DARK);
+  const failures = [];
+
+  for (const r of rules) {
+    if (r.context) continue;
+    if (!/:focus-visible|aria-expanded="true"/.test(r.selector)) continue;
+    if (/:not\(:focus-visible\)/.test(r.selector)) continue;
+    const oc = outlineColorFromDecls(r.decls);
+    if (oc === 'none' || (oc === null && r.decls.every(([p]) => !p.startsWith('outline')))) continue;
+    const surfaces = FOCUS_SURFACES.get(r.selector);
+    if (!surfaces) {
+      failures.push(`unmapped focus rule (add to FOCUS_SURFACES): ${r.selector}`);
+      continue;
+    }
+    const ringTok = oc || 'var(--tp-thread-1)';
+    for (const [look, theme] of [['light', light], ['dark', dark]]) {
+      const ringRgb = resolveColor(ringTok, theme, theme);
+      for (const surf of surfaces) {
+        const surfRgb = resolveColor(theme[surf], theme, theme);
+        const ratio = contrast(ringRgb, surfRgb);
+        if (ratio < 3) failures.push(`${look} ${r.selector}: ring ${ringTok} on ${surf} (${theme[surf]}) is ${ratio.toFixed(2)}:1 (< 3)`);
+      }
+    }
+  }
+
+  // Explicitly cascade the four named controls from the rendered audit.
+  const root = { tag: 'html', attrs: { 'data-skin': '1' } };
+  const exp = { tag: 'div', classes: ['explorer'] };
+  const named = [
+    ['current tab inside preview panel', [root, exp, { tag: 'div', classes: ['explorer-preview-panel'] }, { tag: 'a', classes: ['explorer-tab', 'explorer-tab-current'], pseudos: ['focus-visible'] }], ['--tp-block']],
+    ['current page tab', [root, exp, { tag: 'a', classes: ['explorer-tab', 'explorer-tab-current'], pseudos: ['focus-visible'] }], ['--tp-ground', '--tp-bar']],
+    ['pressed choice', [root, exp, { tag: 'button', classes: ['explorer-choice'], attrs: { 'aria-pressed': 'true' }, pseudos: ['focus-visible'] }], ['--tp-bar', '--tp-ground']],
+    ['account button with menu open', [root, exp, { tag: 'header', classes: ['explorer-top-bar'] }, { tag: 'button', classes: ['bs-usermenu-avatar-btn'], attrs: { 'aria-expanded': 'true' } }], ['--tp-block']],
+  ];
+  for (const [label, chain, surfaces] of named) {
+    for (const [look, theme, isDark] of [['light', light, false], ['dark', dark, true]]) {
+      const outer = explorerTokens(rules, theme, isDark);
+      const { winners, vars } = cascade(rules, chain, outer);
+      const oc = winners.get('outline-color')?.value || outlineColorFromDecls([...winners.entries()].map(([p, w]) => [p, w.value]));
+      const ringRgb = resolveColor(oc, vars, outer);
+      if (!Array.isArray(ringRgb)) {
+        failures.push(`${look} ${label}: unresolvable ring colour ${show(oc)}`);
+        continue;
+      }
+      for (const surf of surfaces) {
+        const surfRgb = resolveColor(theme[surf], vars, outer);
+        const ratio = contrast(ringRgb, surfRgb);
+        if (ratio < 3) failures.push(`${look} ${label}: ring ${oc} on ${surf} is ${ratio.toFixed(2)}:1 (< 3)`);
+      }
+    }
+  }
+  assert(failures.length === 0, failures.join('; '));
+});
+
+// ── Round 1: Fault 4 — Unified disabled controls and Set up's Install button ──────────────────────────────────────
+
+test('KM11: disabled boxed controls share one visible, readable look on ground and card, and match Set up\'s real Install button', async () => {
+  needKilim();
+  const { rules, light, dark } = looks(KILIM_CSS, HERE, DARK);
+  const failures = [];
+
+  const boxedDisabled = rules.filter((r) => {
+    if (r.context) return false;
+    if (!/:disabled/.test(r.selector) || /:not\(:disabled|:hover:not\(/.test(r.selector)) return false;
+    if (/explorer-text-control/.test(r.selector)) return false;
+    return true;
+  });
+  assert(boxedDisabled.length >= 5, `expected boxed disabled rules; got ${boxedDisabled.length}`);
+
+  const looksSeen = { light: new Set(), dark: new Set() };
+  for (const r of boxedDisabled) {
+    const map = Object.fromEntries(r.decls);
+    const bgRaw = stripImp(map.background || '');
+    const colRaw = stripImp(map.color || '');
+    const edgeRaw = borderColorFromDecls(r.decls) || '';
+    for (const [look, theme] of [['light', light], ['dark', dark]]) {
+      const bgRgb = resolveColor(bgRaw, theme, theme);
+      const colRgb = resolveColor(colRaw, theme, theme);
+      const edgeRgb = resolveColor(edgeRaw, theme, theme);
+      if (!Array.isArray(bgRgb) || !Array.isArray(colRgb) || !Array.isArray(edgeRgb)) {
+        failures.push(`${look} ${r.selector}: missing fill (${bgRaw}), edge (${edgeRaw}), or ink (${colRaw})`);
+        continue;
+      }
+      looksSeen[look].add(`${bgRgb}|${edgeRgb}|${colRgb}`);
+      const textRatio = contrast(colRgb, bgRgb);
+      if (textRatio < 4.5) failures.push(`${look} ${r.selector}: words ${colRaw} on ${bgRaw} is ${textRatio.toFixed(2)}:1 (< 4.5)`);
+      for (const surf of ['--tp-bar', '--tp-ground']) {
+        const surfRgb = resolveColor(theme[surf], theme, theme);
+        const boxRatio = Math.max(contrast(bgRgb, surfRgb), contrast(edgeRgb, surfRgb));
+        if (boxRatio < 3) failures.push(`${look} ${r.selector}: box on ${surf} is ${boxRatio.toFixed(2)}:1 (< 3)`);
+      }
+    }
+  }
+  for (const look of ['light', 'dark']) {
+    if (looksSeen[look].size !== 1) failures.push(`${look}: disabled boxed controls have ${looksSeen[look].size} different looks (${[...looksSeen[look]].join(' vs ')})`);
+  }
+
+  // Inspect real Set up markup and mount ds/Button with variant="outline" disabled={true}.
+  const setupSrc = read('ui/src/pages/explorer/SetupPage.jsx');
+  assert(/<Button\s+variant=\{state === 'ready' \? 'primary' : 'outline'\}\s+disabled=\{state === 'waiting'\}/.test(setupSrc), 'SetupPage still renders variant="outline" disabled button');
+  const env = jsxEnv();
+  const { Button } = env.load('ui/src/pages/explorer/ds/Button.jsx');
+  const mounted = await env.mount(env.h(Button, { variant: 'outline', disabled: true }, 'Install'));
+  const btn = mounted.children[0];
+  assert(btn && btn.type === 'button' && btn.props.disabled === true, 'mounted real disabled outline Button');
+  const styleText = Object.entries(btn.props.style || {}).map(([k, v]) => `${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}: ${v}`).join('; ');
+  const chain = [
+    { tag: 'html', attrs: { 'data-skin': '1' } },
+    { tag: 'div', classes: ['explorer'] },
+    { tag: 'button', classes: (btn.props.className || '').split(/\s+/).filter(Boolean), attrs: { type: 'button', disabled: true, style: styleText }, pseudos: ['disabled'] },
+  ];
+  const matchedDisabled = boxedDisabled.some((r) => matchesChain(r.selector, chain));
+  if (!matchedDisabled) {
+    failures.push(`Set up's disabled outline Install button matches NO disabled rule in kilim.css (style="${styleText}")`);
+  }
+  assert(failures.length === 0, failures.join('; '));
+});
+
+// ── Round 1: Fault 5 — Sign-in error shows one frame only ─────────────────────────────────────────────────────────
+
+test('KM12: opening LoginErrorModal over the sign-in page hides the sign-in card frame behind it', () => {
+  const { rules } = looks(KILIM_CSS, HERE, DARK);
+  const hides = rules.some((r) =>
+    !r.context
+    && r.selector.includes('.bs-login-error-backdrop')
+    && r.selector.includes('.bsp-page')
+    && r.selector.includes('.bs-login-error-modal')
+    && r.decls.some(([p, v]) => (p === 'visibility' && stripImp(v) === 'hidden') || (p === 'display' && stripImp(v) === 'none'))
+  );
+  assert(hides, 'kilim.css has no rule hiding .bsp-page > .bs-login-error-modal when .bs-login-error-backdrop is open');
+});
+
+// ── Round 1: Fault 6 — Explicit strong / b weight <= heaviest named weight ────────────────────────────────────────
+
+test('KM13: strong and b set an explicit weight no heavier than the heaviest weight kilim.css sets by name', () => {
+  const { rules } = looks(KILIM_CSS, HERE, DARK);
+  let maxNamed = 0;
+  for (const r of rules) {
+    for (const [p, v] of r.decls) {
+      if (p === 'font-weight') {
+        const n = Number(stripImp(v));
+        if (Number.isFinite(n) && n > maxNamed) maxNamed = n;
+      }
+    }
+  }
+  assert(maxNamed === 760, `expected heaviest named weight in kilim.css to be 760; got ${maxNamed}`);
+  const root = { tag: 'html', attrs: { 'data-skin': '1' } };
+  const scopes = [
+    ['explorer strong', [root, { tag: 'div', classes: ['explorer'] }, { tag: 'strong' }]],
+    ['explorer b', [root, { tag: 'div', classes: ['explorer'] }, { tag: 'b' }]],
+    ['sign-in strong', [root, { tag: 'main', classes: ['bsp-page'] }, { tag: 'strong' }]],
+    ['sign-in b', [root, { tag: 'main', classes: ['bsp-page'] }, { tag: 'b' }]],
+    ['login-error strong', [root, { tag: 'div', classes: ['bs-login-error-modal'] }, { tag: 'strong' }]],
+    ['login-error b', [root, { tag: 'div', classes: ['bs-login-error-modal'] }, { tag: 'b' }]],
+  ];
+  const failures = [];
+  for (const [label, chain] of scopes) {
+    const { winners } = cascade(rules, chain, {});
+    const fw = winners.get('font-weight');
+    const n = fw ? Number(fw.value) : NaN;
+    if (!Number.isFinite(n) || n <= 600 || n > maxNamed) {
+      failures.push(`${label} resolves font-weight to ${show(fw ? fw.value : 'unset')} (expected 601..${maxNamed})`);
+    }
+  }
+  assert(failures.length === 0, failures.join('; '));
+});
+
+// ── Round 1: Faults 7 & 8 — Sort header baseline and picture card room ────────────────────────────────────────────
+
+test('KM14: sort header controls keep symmetric top/bottom borders, and picture cards keep their vertical content room', () => {
+  const { rules } = looks(KILIM_CSS, HERE, DARK);
+  const failures = [];
+
+  // Fault 7: symmetric top & bottom border on sortable table header controls.
+  const sortRule = rules.find((r) => !r.context && r.selector === `${HERE} .explorer .explorer-table thead th .explorer-text-control`);
+  assert(sortRule, 'found sort header rule in kilim.css');
+  const sortMap = Object.fromEntries(sortRule.decls);
+  const bt = borderWidthFromValue(sortMap['border-top'] || sortMap['border-top-width'] || sortMap.border) ?? 0;
+  const bb = borderWidthFromValue(sortMap['border-bottom'] || sortMap['border-bottom-width'] || sortMap.border) ?? 0;
+  if (bt !== bb) failures.push(`sort header border-top (${bt}px) !== border-bottom (${bb}px)`);
+
+  // Fault 8: .explorer-picture-node vertical border takes <= 1px each side so fixed 72px cards keep 70px room.
+  const picRule = rules.find((r) => !r.context && r.selector === `${HERE} .explorer .explorer-picture-node`);
+  assert(picRule, 'found .explorer-picture-node rule in kilim.css');
+  const picMap = Object.fromEntries(picRule.decls);
+  const bw = borderWidthFromValue(picMap['border-top'] || picMap['border-width'] || picMap.border);
+  if (bw === null || bw > 1) failures.push(`.explorer-picture-node border width is ${bw}px (must be <= 1px so 72px card keeps 70px room)`);
+  if (!picMap['box-shadow'] && !picMap.outline) failures.push('.explorer-picture-node must still draw a visible Kilim frame via box-shadow or outline');
+
+  assert(failures.length === 0, failures.join('; '));
+});
+
+// ── Round 1: Faults 9 & 10 — Whole picture Dark chip samples and full Explorer border-radius audit ────────────────
+
+const RADIUS_LEFT_OUT = new Map([
+  ['.explorer .explorer-whole-shape[data-shape-of="header"]', 'semantic diagram shape (concept header), kept as-is'],
+  ['.explorer .explorer-whole-shape[data-shape-of="concept"]', 'semantic diagram shape (concept), kept as-is'],
+  ['.explorer .explorer-whole-shape[data-shape-of="superset"]', 'semantic diagram shape (circle), kept as-is'],
+  ['.explorer .explorer-whole-shape[data-shape-of="set"]', 'semantic diagram shape (circle), kept as-is'],
+  ['.explorer .explorer-whole-shape[data-shape-of="element"]', 'semantic diagram shape (circle), kept as-is'],
+  ['.explorer .explorer-whole-shape[data-shape-of="primary"]', 'semantic diagram shape (primary property), kept as-is'],
+  ['.explorer .explorer-whole-shape[data-shape-of="property"]', 'semantic diagram shape (property), kept as-is'],
+  ['.explorer .explorer-whole-shape[data-shape-of="schema"]::before', 'semantic diagram shape (diamond), kept as-is'],
+  ['.explorer .explorer-whole-shape[data-shape-of="empty"]::before', 'semantic diagram shape (diamond), kept as-is'],
+  ['.explorer .explorer-whole-shape[data-shape-of="atom"]', 'semantic diagram shape (atom), kept as-is'],
+  ['.explorer .explorer-whole-shape[data-shape-of="value"]', 'semantic diagram shape (circle), kept as-is'],
+  ['.explorer .explorer-whole-shape[data-shape-of="place"]', 'semantic diagram shape (stored place), kept as-is'],
+  ['.explorer .explorer-whole-sample [data-shape-of="header"]', 'semantic diagram shape key sample (concept header), kept as-is'],
+]);
+
+test('KM15: whole-picture on-chip line samples read at 3:1 in Light and Dark, and every Explorer border-radius is squared or listed', () => {
+  const { rules, light, dark } = looks(KILIM_CSS, HERE, DARK);
+  const graphRules = parseCss(read('ui/src/pages/explorer/explorer-graphical.css'));
+  const failures = [];
+
+  // 9A: line samples on pressed .explorer-whole-kinds .explorer-choice chips.
+  const wholeLight = Object.fromEntries(graphRules.filter((r) => r.selector === '.explorer .explorer-whole').flatMap((r) => r.decls).filter(([p]) => p.startsWith('--')));
+  const wholeDark = { ...wholeLight, ...Object.fromEntries(graphRules.filter((r) => r.selector === ':root[data-appearance="dark"] .explorer .explorer-whole').flatMap((r) => r.decls).filter(([p]) => p.startsWith('--'))) };
+  const lineTypes = [
+    ['SUBSUMES', '--whole-subsumes'],
+    ['HAS_INSTANCE', '--whole-instance'],
+    ['PROVIDES_VALUES_FOR', '--whole-supplies'],
+  ];
+  for (const [look, theme, isDark, wholeVars] of [['light', light, false, wholeLight], ['dark', dark, true, wholeDark]]) {
+    const baseVars = { ...explorerTokens(rules, theme, isDark), ...wholeVars };
+    const blockRgb = resolveColor(theme['--tp-block'], theme, theme);
+    for (const [dataType, origTok] of lineTypes) {
+      let lineVal = wholeVars[origTok];
+      // Check kilim.css override rules matching this pressed chip in this appearance.
+      for (const r of rules) {
+        if (r.context) continue;
+        const isDarkRule = r.selector.includes('[data-appearance="dark"]');
+        if (isDarkRule && !isDark) continue;
+        if (!r.selector.includes('explorer-whole-kinds') || !r.selector.includes(`data-type="${dataType}"`)) continue;
+        const lineDecl = r.decls.find(([p]) => p === '--line');
+        if (lineDecl) lineVal = stripImp(lineDecl[1]);
+      }
+      const lineRgb = resolveColor(lineVal, baseVars, baseVars);
+      const ratio = contrast(lineRgb, blockRgb);
+      if (ratio < 3) failures.push(`${look} whole-picture chip ${dataType}: sample ${lineVal} on --tp-block (${theme['--tp-block']}) is ${ratio.toFixed(2)}:1 (< 3)`);
+    }
+  }
+
+  // 9B & 10: audit EVERY border-radius across all Explorer stylesheets.
+  const kilimExplorerTokens = { ...light, ...Object.fromEntries(rules.filter((r) => !r.context && r.selector === `${HERE} .explorer`).flatMap((r) => r.decls).filter(([p]) => p.startsWith('--'))) };
+  const foundRadii = new Map();
+  for (const f of EXPLORER_STYLESHEETS) {
+    for (const r of parseCss(read(f))) {
+      for (const [p, v] of r.decls) {
+        if (p !== 'border-radius') continue;
+        const val = stripImp(v);
+        if (val === '0' || val === '0px') continue;
+        foundRadii.set(r.selector, val);
+      }
+    }
+  }
+
+  for (const [sel, val] of foundRadii) {
+    const varNames = [...val.matchAll(/var\(\s*(--[a-zA-Z0-9-]+)(?:\s*,[^)]+)?\)/g)].map((m) => m[1]);
+    const isZeroViaTokens = varNames.length > 0 && varNames.every((name) => {
+      const resolved = kilimExplorerTokens[name];
+      if (!resolved) return false;
+      const expanded = resolved.replace(/var\(\s*(--[a-zA-Z0-9-]+)\s*\)/g, (_, n2) => kilimExplorerTokens[n2] || '');
+      return expanded === '0' || expanded === '0px';
+    }) && !/[1-9]\d*(px|%)/.test(val.replace(/var\([^)]+\)/g, ''));
+
+    if (isZeroViaTokens) {
+      if (RADIUS_LEFT_OUT.has(sel)) failures.push(`stale RADIUS_LEFT_OUT entry (squared via tokens): ${sel}`);
+      continue;
+    }
+
+    // Otherwise, kilim.css must override it with a strictly higher-specificity rule setting radius to 0.
+    const origSpec = specificity(sel);
+    const squaredByRule = rules.some((r) => {
+      if (r.context) return false;
+      const rDecl = r.decls.find(([p]) => p === 'border-radius');
+      if (!rDecl) return false;
+      const rv = stripImp(rDecl[1]);
+      if (!['0', '0px', 'var(--tp-round)', 'var(--tp-round-sheet)'].includes(rv)) return false;
+      if (cmpSpec(specificity(r.selector), origSpec) <= 0) return false;
+      // Match simple selector equality or data-kind="card" override for counted cards.
+      const bareSel = sel.replace(/^\.explorer\s+/, '');
+      if (r.selector.includes(bareSel)) return true;
+      if (sel === '.explorer .explorer-whole-node[data-kind="card"][data-counted="true"]'
+          && r.selector.includes('.explorer-whole-node[data-kind="card"]')
+          && r.selector.includes('[data-counted="true"]')) return true;
+      return false;
+    });
+
+    if (squaredByRule) {
+      if (RADIUS_LEFT_OUT.has(sel)) failures.push(`stale RADIUS_LEFT_OUT entry (squared by rule): ${sel}`);
+      continue;
+    }
+
+    if (!RADIUS_LEFT_OUT.has(sel)) {
+      failures.push(`unsquared border-radius (${val}) not in RADIUS_LEFT_OUT: ${sel}`);
+    }
+  }
+  for (const [sel, reason] of RADIUS_LEFT_OUT) {
+    if (!reason || !String(reason).trim()) failures.push(`RADIUS_LEFT_OUT entry lacks a reason: ${sel}`);
+    if (!foundRadii.has(sel)) failures.push(`stale RADIUS_LEFT_OUT entry (not in Explorer CSS): ${sel}`);
+  }
+  assert(failures.length === 0, failures.join('; '));
 });
 
 async function run() {
