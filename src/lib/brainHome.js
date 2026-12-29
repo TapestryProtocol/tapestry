@@ -99,10 +99,6 @@ const ADDITION_CHANGE_KINDS = Object.freeze(new Set([
   'concept-created',
   'set-created',
   'item-adopted',
-  'nodes-added',
-  'atom-created',
-  'value-node-created',
-  'property-added',
 ]));
 
 function additionKeysForEntry(entry) {
@@ -121,13 +117,6 @@ function additionKeysForEntry(entry) {
         add(c.element);
       } else if (c.change === 'concept-created') {
         add(c.concept);
-        if (Array.isArray(c.nodes)) {
-          for (const k of c.nodes) add(k);
-        }
-      } else if (c.change === 'nodes-added') {
-        if (Array.isArray(c.nodes)) {
-          for (const k of c.nodes) add(k);
-        }
       } else {
         add(c.node);
       }

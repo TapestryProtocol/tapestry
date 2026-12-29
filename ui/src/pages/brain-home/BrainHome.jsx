@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { nip19 } from 'nostr-tools';
 import { WORDS } from '@tapestry/brainHomeWords';
 import {
   allHistoryLookupKeys,
+  isOwnerOrAdmin,
   needsSetup,
   ownCountFromWefts,
   recentAddedFromHistory,
@@ -32,15 +33,19 @@ async function readJson(url) {
 }
 
 export default function BrainHome() {
-  const { user } = useAuth() || {};
-  const { setupData, setupError, refreshSetup, consumeFreshSetup } = useBrainMode();
+  const { user, loading: authLoading } = useAuth() || {};
+  const { setupData, setupError, refreshSetup } = useBrainMode();
   const navigate = useNavigate();
+  const roleAllowed = isOwnerOrAdmin(user);
 
   const [query, setQuery] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
   const [setupChecked, setSetupChecked] = useState(false);
   const [content, setContent] = useState({ status: 'idle', ownCount: null, recent: [], error: null });
   const [check, setCheck] = useState({ status: 'idle', tight: null });
+  const hasDrawnRef = useRef(false);
+  const contentRef = useRef(content);
+  contentRef.current = content;
 
   const isStarting = Boolean(setupChecked && setupData && setupData.graph === 'starting');
   const isNew = Boolean(setupChecked && setupData && needsSetup(setupData) && !isStarting);
@@ -53,19 +58,17 @@ export default function BrainHome() {
     return () => { document.title = prev; };
   }, []);
 
-  // Re-read setup status whenever Home opens (unless BrainModeProvider just fetched it for this load).
+  // Re-read setup status every time Home opens (joining any read already in flight).
+  // Once Home has drawn a state, keep it on screen while a later read is pending.
   useEffect(() => {
-    if (consumeFreshSetup && consumeFreshSetup()) {
-      setSetupChecked(true);
-      return undefined;
-    }
+    if (authLoading || !roleAllowed) return undefined;
     let alive = true;
-    setSetupChecked(false);
+    if (!hasDrawnRef.current) setSetupChecked(false);
     Promise.resolve(refreshSetup ? refreshSetup() : undefined).finally(() => {
       if (alive) setSetupChecked(true);
     });
     return () => { alive = false; };
-  }, [consumeFreshSetup, refreshSetup]);
+  }, [authLoading, roleAllowed, refreshSetup]);
 
   // Poll every few seconds while the graph database is starting.
   useEffect(() => {
@@ -80,8 +83,11 @@ export default function BrainHome() {
   useEffect(() => {
     if (!isSetUp) return undefined;
     let alive = true;
-    setContent({ status: 'loading', ownCount: null, recent: [], error: null });
-    setCheck({ status: 'idle', tight: null });
+    const cur = contentRef.current;
+    if (!hasDrawnRef.current || cur.status === 'idle' || cur.status === 'error') {
+      setContent({ status: 'loading', ownCount: null, recent: [], error: null });
+      setCheck({ status: 'idle', tight: null });
+    }
 
     (async () => {
       const wefts = await readJson(LIST_WEFTS_URL);
@@ -96,7 +102,7 @@ export default function BrainHome() {
         return;
       }
       if (ownCount === 0) {
-        setContent({ status: 'empty', ownCount: 0, recent: [], error: null });
+        setContent((prev) => (prev.status === 'empty' && prev.ownCount === 0 ? prev : { status: 'empty', ownCount: 0, recent: [], error: null }));
         return;
       }
 
@@ -128,7 +134,16 @@ export default function BrainHome() {
         encodeNpub: (pk) => nip19.npubEncode(pk),
         limit: 5,
       });
-      setContent({ status: 'in-use', ownCount, recent, error: null });
+      setContent((prev) => {
+        if (
+          prev.status === 'in-use' &&
+          prev.ownCount === ownCount &&
+          JSON.stringify(prev.recent) === JSON.stringify(recent)
+        ) {
+          return prev;
+        }
+        return { status: 'in-use', ownCount, recent, error: null };
+      });
     })();
 
     return () => { alive = false; };
@@ -165,8 +180,9 @@ export default function BrainHome() {
 
   let body;
   if (setupChecked && setupError) {
+    hasDrawnRef.current = false;
     body = (
-      <section className="brain-error">
+      <section className="brain-read-error">
         <h1 className="brain-heading">{WORDS.homeHeading}</h1>
         <p className="brain-status" role="alert">{WORDS.readError}</p>
         <button type="button" className="brain-action" onClick={retryAll}>{WORDS.lookAgain}</button>
@@ -180,6 +196,7 @@ export default function BrainHome() {
       </>
     );
   } else if (isStarting) {
+    hasDrawnRef.current = true;
     body = (
       <>
         <h1 className="brain-heading">{WORDS.homeHeading}</h1>
@@ -187,6 +204,7 @@ export default function BrainHome() {
       </>
     );
   } else if (isNew) {
+    hasDrawnRef.current = true;
     body = (
       <section className="brain-state brain-state-new">
         <h1 className="brain-heading">{WORDS.newBrain.heading}</h1>
@@ -208,14 +226,16 @@ export default function BrainHome() {
       </>
     );
   } else if (content.status === 'error') {
+    hasDrawnRef.current = false;
     body = (
-      <section className="brain-error">
+      <section className="brain-read-error">
         <h1 className="brain-heading">{WORDS.homeHeading}</h1>
         <p className="brain-status" role="alert">{WORDS.readError}</p>
         <button type="button" className="brain-action" onClick={retryAll}>{WORDS.lookAgain}</button>
       </section>
     );
   } else if (content.status === 'empty') {
+    hasDrawnRef.current = true;
     body = (
       <section className="brain-state brain-state-empty">
         <h1 className="brain-heading">{WORDS.empty.heading}</h1>
@@ -224,6 +244,7 @@ export default function BrainHome() {
       </section>
     );
   } else {
+    hasDrawnRef.current = true;
     body = (
       <div className="brain-state brain-state-in-use">
         <h1 className="brain-heading">{WORDS.homeHeading}</h1>

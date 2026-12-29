@@ -232,7 +232,6 @@ function mountWithBrain(file, {
   setupData = null,
   setupError = null,
   refreshSetup = async () => ({}),
-  consumeFreshSetup = () => false,
   showAdvanced = false,
   advancedLoading = false,
   saveError = false,
@@ -269,7 +268,7 @@ function mountWithBrain(file, {
       ...(!useRealBrainProvider ? {
         'context/BrainModeContext': {
           __esModule: true,
-          useBrainMode: () => ({ onBrain, checking, cachedYes, settled, setupData, setupError, refreshSetup, consumeFreshSetup }),
+          useBrainMode: () => ({ onBrain, checking, cachedYes, settled, setupData, setupError, refreshSetup }),
           useSearchHref: () => (onBrain ? '/search' : '/'),
         },
       } : {}),
@@ -1383,9 +1382,9 @@ test('m: Home re-reads setup status when opened again without a page reload', as
   }
 });
 
-// ── n. Non-owner / non-admin / non-brain never see loading line; stores 'no' ───────────────────────────────────────
+// ── n. Non-owner / non-admin / non-brain never see loading line and write nothing to the host cache ──────────────
 
-test('n: signed-out, guest, customer, and uncached hosts never show Looking at your brain… and store no', async () => {
+test('n: signed-out, guest, customer, and uncached hosts never show Looking at your brain… and write nothing to host cache', async () => {
   // 1. Uncached host while authLoading is pending -> search immediately, no loading line.
   {
     const storage = makeStorage();
@@ -1405,7 +1404,7 @@ test('n: signed-out, guest, customer, and uncached hosts never show Looking at y
     }
   }
 
-  // 2. Signed-out, guest, customer -> search immediately, no loading line, stores 'no'.
+  // 2. Signed-out, guest, customer -> search immediately, no loading line, writes nothing to host cache.
   for (const [cls, pk] of [[null, null], ['guest', GUEST_PK], ['customer', CUSTOMER_PK]]) {
     const storage = makeStorage();
     const g = setupGlobals({ storage });
@@ -1419,7 +1418,45 @@ test('n: signed-out, guest, customer, and uncached hosts never show Looking at y
       await env.mount(elem);
       assert(all(env.tree, (n) => n.props && n.props['data-stub'] === 'brainstorm-search').length === 1, `${cls} must see search`);
       assert(!text(env.tree).includes('Looking at your brain…'), `${cls} must never see loading line`);
-      assert(storage.getItem(`tapestry_brain_v2_${HOST}`) === 'no', `${cls} must store 'no' in host cache, got ${show(storage.dump())}`);
+      assert(storage.getItem(`tapestry_brain_v2_${HOST}`) === null, `${cls} must write nothing to host cache, got ${show(storage.dump())}`);
+    } finally {
+      g.restore();
+    }
+  }
+
+  // 2b. Signed-out visitor on a host whose browser previously stored 'yes' leaves 'yes' intact.
+  {
+    const storage = makeStorage({ [`tapestry_brain_v2_${HOST}`]: 'yes' });
+    const g = setupGlobals({ storage });
+    try {
+      const { env, elem } = mountWithBrain(UI('pages/brain-home/HomeRoute.jsx'), {
+        user: null,
+        authLoading: false,
+        firmware: 'v2',
+        useRealBrainProvider: true,
+      });
+      await env.mount(elem);
+      assert(all(env.tree, (n) => n.props && n.props['data-stub'] === 'brainstorm-search').length === 1, 'signed-out visitor must see search once auth settles');
+      assert(storage.getItem(`tapestry_brain_v2_${HOST}`) === 'yes', 'signed-out visitor must not overwrite stored yes with no');
+    } finally {
+      g.restore();
+    }
+  }
+
+  // 2c. Guest or customer on a host holding 'no' never shows the loading line and leaves 'no' untouched.
+  for (const [cls, pk] of [['guest', GUEST_PK], ['customer', CUSTOMER_PK]]) {
+    const storage = makeStorage({ [`tapestry_brain_v2_${HOST}`]: 'no' });
+    const g = setupGlobals({ storage });
+    try {
+      const { env, elem } = mountWithBrain(UI('pages/brain-home/HomeRoute.jsx'), {
+        user: userOf(cls, pk),
+        authLoading: false,
+        firmware: 'v2',
+        useRealBrainProvider: true,
+      });
+      await env.mount(elem);
+      assert(!text(env.tree).includes('Looking at your brain…'), `${cls} on cached-no host must never see loading line`);
+      assert(storage.getItem(`tapestry_brain_v2_${HOST}`) === 'no', `${cls} must leave existing host cache value intact`);
     } finally {
       g.restore();
     }
@@ -1801,6 +1838,13 @@ test('s: BrainTopBar carries host title; brain.css sets focus ring, 320px single
   assert(/\.brain-figure-value\s*\{[^}]*font-size:\s*1\.25rem/.test(css) && /\.brain-figure-value\s*\{[^}]*font-weight:\s*600/.test(css), 'figure value must be 1.25rem (20px) weight 600');
   const actionRule = css.match(/\.brain-action\s*\{[^}]*\}/);
   assert(actionRule && /min-height:\s*2\.75rem/.test(actionRule[0]) && /background:\s*var\(--bsp-accent,\s*var\(--accent\)\)/.test(actionRule[0]) && /color:\s*var\(--bsp-on-accent,\s*var\(--bg\)\)/.test(actionRule[0]), '.brain-action must be 2.75rem tall filled with accent token');
+  // Advanced tools card heading on /settings matches sibling .bss-card-header size and weight
+  assert(!/\.brain-advanced-tools\s+\.bss-card-header/.test(css), 'brain.css must not override .brain-advanced-tools .bss-card-header size on /settings');
+  // BrainHome must not use .brain-error, which collides with an older padded rule in ui/src/styles.css
+  const homeSrc = fs.readFileSync(UI('pages/brain-home/BrainHome.jsx'), 'utf8');
+  const stylesCss = fs.readFileSync(UI('styles.css'), 'utf8');
+  assert(!/brain-error/.test(homeSrc), 'BrainHome.jsx must not use the colliding .brain-error class');
+  assert(/brain-read-error/.test(homeSrc) && !/\.brain-read-error\b/.test(stylesCss), 'BrainHome.jsx must use an uncolliding .brain-read-error class absent from styles.css');
 });
 
 // ── t. Tab titles & Home h1 Your brain ─────────────────────────────────────────────────────────────────────────────
@@ -2005,6 +2049,10 @@ test('w: Added lately lists only additions and omits edits, deletes, links, and 
     { id: '8', at: nowIso(80), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph create-set', keys: ['local#s1'], changes: [{ change: 'set-created', node: 'local#s1', from: 'local#parent' }] },
     { id: '9', at: nowIso(90), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'import file', keys: ['local#imp1'], changes: [{ change: 'nodes-added', nodes: ['local#imp1'] }] },
     { id: '10', at: nowIso(100), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph create-element', keys: ['local#gone', 'local#parent'], changes: [{ change: 'element-created', node: 'local#gone', from: 'local#parent' }] },
+    { id: '11', at: nowIso(110), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph create-atoms', keys: ['local#atom1'], changes: [{ change: 'atom-created', node: 'local#atom1' }] },
+    { id: '12', at: nowIso(120), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph create-atoms', keys: ['local#val1'], changes: [{ change: 'value-node-created', node: 'local#val1' }] },
+    { id: '13', at: nowIso(130), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph add-property', keys: ['local#prop1'], changes: [{ change: 'property-added', node: 'local#prop1' }] },
+    { id: '14', at: nowIso(140), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph create-concept', keys: ['local#cgone', 'local#c1core'], changes: [{ change: 'concept-created', concept: 'local#cgone', nodes: ['local#cgone', 'local#c1core'] }] },
   ];
   const nodes = [
     { tapestryKey: 'local#e1', exists: true, name: 'New Element' },
@@ -2018,6 +2066,11 @@ test('w: Added lately lists only additions and omits edits, deletes, links, and 
     { tapestryKey: 'local#s1', exists: true, name: 'New Set' },
     { tapestryKey: 'local#imp1', exists: true, name: 'Imported Thing' },
     { tapestryKey: 'local#gone', exists: false, name: null },
+    { tapestryKey: 'local#atom1', exists: true, name: 'Atom Part' },
+    { tapestryKey: 'local#val1', exists: true, name: 'Value Part' },
+    { tapestryKey: 'local#prop1', exists: true, name: 'Property Part' },
+    { tapestryKey: 'local#cgone', exists: false, name: null },
+    { tapestryKey: 'local#c1core', exists: true, name: 'Concept Core Part' },
   ];
 
   const g = setupGlobals({
@@ -2040,8 +2093,10 @@ test('w: Added lately lists only additions and omits edits, deletes, links, and 
     });
     await env.mount(elem);
     const names = all(env.tree, (n) => hasClass(n, 'brain-lately-name')).map((n) => text(n));
-    assert(show(names) === show(['New Element', 'New Concept', 'Adopted Item', 'New Set', 'Imported Thing']), `expected only additions in order, got ${show(names)}`);
+    assert(show(names) === show(['New Element', 'New Concept', 'Adopted Item', 'New Set']), `expected only whole-thing additions in order, got ${show(names)}`);
     assert(!names.includes('Parent Set'), 'deleted created element must not fall back to parent set name');
+    assert(!names.includes('Concept Core Part'), 'deleted created concept must not fall back to internal core part node');
+    assert(!names.includes('Atom Part') && !names.includes('Value Part') && !names.includes('Property Part') && !names.includes('Imported Thing'), 'parts and mixed import batches must not appear in Added lately');
   } finally {
     g.restore();
   }
@@ -2079,6 +2134,391 @@ test('w: Added lately lists only additions and omits edits, deletes, links, and 
     assert(!text(env.tree).includes('Added lately'), 'Added lately must hide when history holds only edits/deletes/links');
   } finally {
     g2.restore();
+  }
+});
+
+// ── x. Late firmware does not suppress setup re-read or duplicate in-flight reads ──────────────────────────────────
+
+test('x: late firmware still lets Home re-read after setup, and returning during an in-flight read waits for it', async () => {
+  // Part 1: firmware arrives after Home draws New; leaving and returning after setup must re-read and draw Empty.
+  {
+    let setupCalls = 0;
+    let phase = 'blank';
+    const g = setupGlobals({
+      fetchImpl: async (url) => {
+        if (url === '/api/tapestry/lifecycle/setup-status') {
+          setupCalls += 1;
+          return jsonResp({ success: true, data: phase === 'blank' ? setupBlank({ mayInstall: true, graph: 'blank' }) : setupReady(true) });
+        }
+        if (url === '/api/tapestry/lifecycle/list-wefts') {
+          return jsonResp({ success: true, data: { on: true, wefts: [] } });
+        }
+        return jsonResp({ success: false }, 404);
+      },
+    });
+    try {
+      let currentFirmware = null;
+      let setFw;
+      let setRoute;
+      const env = jsxEnv({
+        stubs: (h) => ({
+          ...standardAliasStubs(),
+          'react-router-dom': routerStub(h, [], '/'),
+          'context/AuthContext': {
+            __esModule: true,
+            useAuth: () => ({ user: userOf('owner', OWNER_PK), loading: false, login: async () => {}, logout: async () => {} }),
+          },
+          'context/ConfigContext': {
+            __esModule: true,
+            useConfig: () => ({ firmware: currentFirmware, taPubkey: 'aa'.repeat(32) }),
+          },
+          'context/AdvancedToolsContext': {
+            __esModule: true,
+            useAdvancedTools: () => ({ showAdvanced: false, loading: false, saveError: false, setShowAdvanced: () => {} }),
+          },
+          'components/BrainTopBar': { __esModule: true, default: () => h('header', null) },
+        }),
+      });
+      const Bm = env.load(UI('context/BrainModeContext.jsx'));
+      const Home = env.load(UI('pages/brain-home/BrainHome.jsx')).default;
+      function App() {
+        const [fw, updateFw] = env.React.useState(null);
+        const [onHome, updateRoute] = env.React.useState(true);
+        currentFirmware = fw;
+        setFw = updateFw;
+        setRoute = updateRoute;
+        return env.h(Bm.BrainModeProvider, null, onHome ? env.h(Home, null) : env.h('div', null, 'SETUP'));
+      }
+      await env.mount(env.h(App, null));
+      assert(text(env.tree).includes('Your brain is new. Install its two pieces and it is ready to use.'), 'expected initial New state');
+      assert(setupCalls === 1, `expected 1 setup-status call on initial load, got ${setupCalls}`);
+
+      // Deliver firmware='v2' late while Home is open; must not trigger a redundant setup-status read or poison next visit.
+      setFw('v2');
+      await env.settle();
+      assert(setupCalls === 1, `late firmware arrival must not re-fetch setup-status (got ${setupCalls} calls)`);
+
+      // Navigate to setup, complete setup, and return to Home without a reload.
+      setRoute(false);
+      await env.settle();
+      phase = 'ready';
+      setRoute(true);
+      await env.settle();
+      assert(setupCalls === 2, `returning to Home after setup must re-read setup-status (got ${setupCalls} calls)`);
+      assert(!text(env.tree).includes('Your brain is new. Install its two pieces and it is ready to use.'), 'Home must not stay on stale New after late firmware');
+      assert(text(env.tree).includes('Connect your assistant'), `expected Empty state after setup, got ${show(text(env.tree))}`);
+    } finally {
+      g.restore();
+    }
+  }
+
+  // Part 2a: leaving / while the first read is still in flight and returning waits for that same read.
+  {
+    const first = deferred();
+    let setupCalls = 0;
+    const g = setupGlobals({
+      fetchImpl: async (url) => {
+        if (url === '/api/tapestry/lifecycle/setup-status') {
+          setupCalls += 1;
+          return first.promise;
+        }
+        if (url === '/api/tapestry/lifecycle/list-wefts') {
+          return jsonResp({ success: true, data: { on: true, wefts: [] } });
+        }
+        return jsonResp({ success: false }, 404);
+      },
+    });
+    try {
+      let setRoute;
+      const env = jsxEnv({
+        stubs: (h) => ({
+          ...standardAliasStubs(),
+          'react-router-dom': routerStub(h, [], '/'),
+          'context/AuthContext': {
+            __esModule: true,
+            useAuth: () => ({ user: userOf('owner', OWNER_PK), loading: false, login: async () => {}, logout: async () => {} }),
+          },
+          'context/ConfigContext': {
+            __esModule: true,
+            useConfig: () => ({ firmware: 'v2', taPubkey: 'aa'.repeat(32) }),
+          },
+          'context/AdvancedToolsContext': {
+            __esModule: true,
+            useAdvancedTools: () => ({ showAdvanced: false, loading: false, saveError: false, setShowAdvanced: () => {} }),
+          },
+          'components/BrainTopBar': { __esModule: true, default: () => h('header', null) },
+        }),
+      });
+      const Bm = env.load(UI('context/BrainModeContext.jsx'));
+      const Home = env.load(UI('pages/brain-home/BrainHome.jsx')).default;
+      function App() {
+        const [onHome, updateRoute] = env.React.useState(true);
+        setRoute = updateRoute;
+        return env.h(Bm.BrainModeProvider, null, onHome ? env.h(Home, null) : env.h('div', null, 'AWAY'));
+      }
+      await env.mount(env.h(App, null));
+      assert(setupCalls === 1, `expected 1 in-flight read, got ${setupCalls}`);
+      setRoute(false);
+      await env.settle();
+      setRoute(true);
+      await env.settle();
+      assert(setupCalls === 1, `returning while first read is in flight must wait for it instead of starting a second (got ${setupCalls})`);
+      first.resolve(jsonResp({ success: true, data: setupReady(true) }));
+      await env.settle();
+      assert(text(env.tree).includes('Connect your assistant'), 'resolving the shared in-flight read must render Empty');
+    } finally {
+      g.restore();
+    }
+  }
+
+  // Part 2b: leaving / while first read is in flight, first read finishes blank while away, returning starts a fresh read.
+  {
+    const first = deferred();
+    let setupCalls = 0;
+    const g = setupGlobals({
+      fetchImpl: async (url) => {
+        if (url === '/api/tapestry/lifecycle/setup-status') {
+          setupCalls += 1;
+          if (setupCalls === 1) return first.promise;
+          return jsonResp({ success: true, data: setupReady(true) });
+        }
+        if (url === '/api/tapestry/lifecycle/list-wefts') {
+          return jsonResp({ success: true, data: { on: true, wefts: [] } });
+        }
+        return jsonResp({ success: false }, 404);
+      },
+    });
+    try {
+      let setRoute;
+      const env = jsxEnv({
+        stubs: (h) => ({
+          ...standardAliasStubs(),
+          'react-router-dom': routerStub(h, [], '/'),
+          'context/AuthContext': {
+            __esModule: true,
+            useAuth: () => ({ user: userOf('owner', OWNER_PK), loading: false, login: async () => {}, logout: async () => {} }),
+          },
+          'context/ConfigContext': {
+            __esModule: true,
+            useConfig: () => ({ firmware: 'v2', taPubkey: 'aa'.repeat(32) }),
+          },
+          'context/AdvancedToolsContext': {
+            __esModule: true,
+            useAdvancedTools: () => ({ showAdvanced: false, loading: false, saveError: false, setShowAdvanced: () => {} }),
+          },
+          'components/BrainTopBar': { __esModule: true, default: () => h('header', null) },
+        }),
+      });
+      const Bm = env.load(UI('context/BrainModeContext.jsx'));
+      const Home = env.load(UI('pages/brain-home/BrainHome.jsx')).default;
+      function App() {
+        const [onHome, updateRoute] = env.React.useState(true);
+        setRoute = updateRoute;
+        return env.h(Bm.BrainModeProvider, null, onHome ? env.h(Home, null) : env.h('div', null, 'AWAY'));
+      }
+      await env.mount(env.h(App, null));
+      setRoute(false);
+      await env.settle();
+      first.resolve(jsonResp({ success: true, data: setupBlank({ mayInstall: true, graph: 'blank' }) }));
+      await env.settle();
+      setRoute(true);
+      await env.settle();
+      assert(setupCalls === 2, `returning after the first read completed must start a fresh read (got ${setupCalls})`);
+      assert(text(env.tree).includes('Connect your assistant'), 'fresh read returning ready must draw Empty, never stale New');
+    } finally {
+      g.restore();
+    }
+  }
+});
+
+// ── y. Drawn Home stays on screen and keeps search input intact during late firmware and later reads ───────────────
+
+test('y: once Home has drawn, late firmware and later reads keep the page and search value on screen until the answer differs', async () => {
+  let setupCalls = 0;
+  let nextSetup = null;
+  const g = setupGlobals({
+    fetchImpl: async (url) => {
+      if (url === '/api/tapestry/lifecycle/setup-status') {
+        setupCalls += 1;
+        if (nextSetup) return nextSetup.promise;
+        return jsonResp({ success: true, data: setupReady(true) });
+      }
+      if (url === '/api/tapestry/lifecycle/list-wefts') {
+        return jsonResp({ success: true, data: { on: true, wefts: [{ name: 'local', own: true, inGraph: 5 }] } });
+      }
+      if (url.startsWith('/api/tapestry/graph/history')) {
+        return jsonResp({
+          success: true,
+          data: {
+            entries: [{ id: '1', at: new Date().toISOString(), by: { role: 'owner', pubkey: OWNER_PK }, operation: 'graph create-element', keys: ['local#1'], changes: [{ change: 'element-created', node: 'local#1' }] }],
+            cursor: null,
+          },
+        });
+      }
+      if (url.startsWith('/api/tapestry/graph/lookup-nodes')) {
+        return jsonResp({ success: true, data: { pov: 'everyone', nodes: [{ tapestryKey: 'local#1', exists: true, name: 'George Eliot' }] } });
+      }
+      if (url === '/api/tapestry/rules/check-wire') {
+        return jsonResp({ success: true, data: { tight: true, missing: [], brokenEnds: [], rules: [] } });
+      }
+      return jsonResp({ success: false }, 404);
+    },
+  });
+  try {
+    let currentFirmware = null;
+    let setFw;
+    let triggerRefresh;
+    const env = jsxEnv({
+      stubs: (h) => ({
+        ...standardAliasStubs(),
+        'react-router-dom': routerStub(h, [], '/'),
+        'context/AuthContext': {
+          __esModule: true,
+          useAuth: () => ({ user: userOf('owner', OWNER_PK), loading: false, login: async () => {}, logout: async () => {} }),
+        },
+        'context/ConfigContext': {
+          __esModule: true,
+          useConfig: () => ({ firmware: currentFirmware, taPubkey: 'aa'.repeat(32) }),
+        },
+        'context/AdvancedToolsContext': {
+          __esModule: true,
+          useAdvancedTools: () => ({ showAdvanced: false, loading: false, saveError: false, setShowAdvanced: () => {} }),
+        },
+        'components/BrainTopBar': { __esModule: true, default: () => h('header', null) },
+      }),
+    });
+    const Bm = env.load(UI('context/BrainModeContext.jsx'));
+    const Home = env.load(UI('pages/brain-home/BrainHome.jsx')).default;
+    function Spy() {
+      const bm = Bm.useBrainMode();
+      triggerRefresh = bm.refreshSetup;
+      return env.h(Home, null);
+    }
+    function App() {
+      const [fw, updateFw] = env.React.useState(null);
+      currentFirmware = fw;
+      setFw = updateFw;
+      return env.h(Bm.BrainModeProvider, null, env.h(Spy, null));
+    }
+    await env.mount(env.h(App, null));
+    const searchInput = () => all(env.tree, (n) => n.type === 'input' && n.props.type === 'search')[0];
+    assert(searchInput(), 'expected in-use search input');
+    searchInput().props.onChange({ target: { value: 'George' } });
+    await env.settle();
+    assert(searchInput().props.value === 'George', 'search value should be George');
+    assert(setupCalls === 1, `expected 1 setup-status call on initial load, got ${setupCalls}`);
+
+    // Late firmware arrival must not blank Home, drop the search field, or re-fetch setup-status.
+    setFw('v2');
+    await env.settle();
+    assert(setupCalls === 1, `late firmware must not trigger another setup-status read (got ${setupCalls})`);
+    assert(!text(env.tree).includes('Looking at your brain…'), 'late firmware must not replace drawn Home with loading line');
+    assert(searchInput() && searchInput().props.value === 'George', 'search input and value must stay mounted across late firmware');
+
+    // A later refresh whose answer matches keeps Home and the typed query on screen.
+    nextSetup = deferred();
+    const p1 = triggerRefresh();
+    await env.settle();
+    assert(!text(env.tree).includes('Looking at your brain…'), 'in-flight refresh must not blank drawn Home');
+    assert(searchInput() && searchInput().props.value === 'George', 'search input must remain while refresh is pending');
+    nextSetup.resolve(jsonResp({ success: true, data: setupReady(true) }));
+    await p1;
+    await env.settle();
+    assert(searchInput() && searchInput().props.value === 'George', 'matching refresh must keep search input and value');
+
+    // A later refresh whose answer differs transitions Home to the new state.
+    nextSetup = deferred();
+    const p2 = triggerRefresh();
+    nextSetup.resolve(jsonResp({ success: true, data: setupBlank({ mayInstall: true, graph: 'blank' }) }));
+    await p2;
+    await env.settle();
+    assert(text(env.tree).includes('Set up your brain'), 'refresh with a different answer must update Home');
+  } finally {
+    g.restore();
+  }
+});
+
+// ── z. Failed setup read on firmware v2 shows error even when host cache holds 'no' ────────────────────────────────
+
+test('z: failed setup-status read for owner or admin on firmware v2 draws read error regardless of stored no', async () => {
+  // 1. firmware='v2' already known when setup-status fails, host cache holds 'no'.
+  {
+    const storage = makeStorage({ [`tapestry_brain_v2_${HOST}`]: 'no' });
+    const g = setupGlobals({
+      storage,
+      fetchImpl: async (url) => {
+        if (url === '/api/tapestry/lifecycle/setup-status') return jsonResp({ success: false, error: 'down' }, 500);
+        return jsonResp({ success: false }, 404);
+      },
+    });
+    try {
+      const { env, elem } = mountWithBrain(UI('pages/brain-home/HomeRoute.jsx'), {
+        user: userOf('owner', OWNER_PK),
+        authLoading: false,
+        firmware: 'v2',
+        useRealBrainProvider: true,
+        extraStubs: (h) => ({
+          'components/BrainTopBar': { __esModule: true, default: () => h('header', null) },
+        }),
+      });
+      await env.mount(elem);
+      assert(text(env.tree).includes('Could not read your brain.'), `owner on v2 with failed read and stored no must see error, got ${show(text(env.tree))}`);
+      assert(all(env.tree, (n) => n.type === 'button' && norm(text(n)) === 'Look again').length === 1, 'error must show Look again button');
+      assert(all(env.tree, (n) => n.props && n.props['data-stub'] === 'brainstorm-search').length === 0, 'owner on v2 with failed read must not fall back to Brainstorm search');
+    } finally {
+      g.restore();
+    }
+  }
+
+  // 2. firmware starts null when setup-status fails, then 'v2' arrives late while host cache holds 'no'.
+  {
+    const storage = makeStorage({ [`tapestry_brain_v2_${HOST}`]: 'no' });
+    const g = setupGlobals({
+      storage,
+      fetchImpl: async (url) => {
+        if (url === '/api/tapestry/lifecycle/setup-status') return jsonResp({ success: false, error: 'down' }, 500);
+        return jsonResp({ success: false }, 404);
+      },
+    });
+    try {
+      let currentFirmware = null;
+      let setFw;
+      const env = jsxEnv({
+        stubs: (h) => ({
+          ...standardAliasStubs(),
+          'react-router-dom': routerStub(h, [], '/'),
+          'context/AuthContext': {
+            __esModule: true,
+            useAuth: () => ({ user: userOf('owner', OWNER_PK), loading: false, login: async () => {}, logout: async () => {} }),
+          },
+          'context/ConfigContext': {
+            __esModule: true,
+            useConfig: () => ({ firmware: currentFirmware, taPubkey: 'aa'.repeat(32) }),
+          },
+          'context/AdvancedToolsContext': {
+            __esModule: true,
+            useAdvancedTools: () => ({ showAdvanced: false, loading: false, saveError: false, setShowAdvanced: () => {} }),
+          },
+          'components/BrainTopBar': { __esModule: true, default: () => h('header', null) },
+          'pages/BrainstormSearch': { __esModule: true, default: () => h('div', { 'data-stub': 'brainstorm-search' }, 'BRAINSTORM SEARCH') },
+        }),
+      });
+      const Bm = env.load(UI('context/BrainModeContext.jsx'));
+      const HomeRoute = env.load(UI('pages/brain-home/HomeRoute.jsx')).default;
+      function App() {
+        const [fw, updateFw] = env.React.useState(null);
+        currentFirmware = fw;
+        setFw = updateFw;
+        return env.h(Bm.BrainModeProvider, null, env.h(HomeRoute, null));
+      }
+      await env.mount(env.h(App, null));
+      setFw('v2');
+      await env.settle();
+      assert(text(env.tree).includes('Could not read your brain.'), `late firmware v2 after failed read must draw error even with stored no, got ${show(text(env.tree))}`);
+      assert(all(env.tree, (n) => n.props && n.props['data-stub'] === 'brainstorm-search').length === 0, 'late firmware v2 after failed read must not keep Brainstorm search');
+    } finally {
+      g.restore();
+    }
   }
 });
 

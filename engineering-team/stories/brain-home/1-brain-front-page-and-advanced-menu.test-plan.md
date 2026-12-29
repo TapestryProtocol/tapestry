@@ -20,16 +20,19 @@ Suite: `test/brain-home.test.js` (stack-free Node JSX rendering via `test/helper
 | k | `/connect` renders exact copy in order, `Copy` transitions to `Copied`, owner gets `Add the key` link to `/legacy/manage-administrators.html`, admin gets `Only the brain's owner can add a key.`. | AC13 |
 | l | Restricted words stay off Home, Connect, top bar, and `Advanced tools`; fixed sentences in `brainHomeWords.js` are not repeated in other source files (exempting staging's separate `src/lib/explorerWords.js`). | AC14, AC15 |
 | m | Home re-reads setup status when opened again without a page reload, transitioning from New to Empty after setup completes. | AC4 |
-| n | Signed-out visitors, guests, customers, and uncached hosts never show `Looking at your brain…` and store `no` in the per-host cache. | AC2 |
+| n | Signed-out, guest, customer, and uncached hosts never show `Looking at your brain…` and write nothing to the per-host cache. | AC2 |
 | o | On a host whose stored answer is `yes`, Home, Connect, Advanced, and Settings show the shared top bar and loading line while session, role, setup status, or preferences are still pending. | AC2, AC3 |
 | p | `/connect` and `/advanced` render `NotFound` off a brain or for signed-out, guest, and customer visitors. | AC11, AC13 |
 | q | Long URL and 64-character id wrap inside `Added lately` using `overflow-wrap: anywhere` without breaking short words into letters. | AC16 |
 | r | Copy failure shows `Could not copy. Select the address and copy it.` with selectable address text; failed Advanced save reverts the switch and stored value and shows `Could not save. Try again.`. | AC10, AC13 |
-| s | `BrainTopBar` carries `title={host}`; `brain.css` sets keyboard focus ring scoped to `.brain-top-bar`, single-row top bar with ellipsis host, `--bsp-ink-2` for grey text, page and section heading sizes, 20px weight 600 figure, 64px top bar, `38rem` measure, and 44px accent button. | AC7, AC16 |
+| s | `BrainTopBar` carries `title={host}`; `brain.css` sets keyboard focus ring scoped to `.brain-top-bar`, single-row top bar with ellipsis host, `--bsp-ink-2` for grey text, page and section heading sizes, sibling heading size for `Advanced tools` on `/settings`, 20px weight 600 figure, 64px top bar, `38rem` measure, and 44px accent button; `BrainHome.jsx` uses uncolliding `.brain-read-error`. | AC7, AC16 |
 | t | Home renders `h1` `Your brain` in checking, starting, failed-read, and in-use states; New and Empty keep their own headings; tab titles match each brain page. | AC16 |
 | u | `src/lib/brainAdvancedLinks.js` omits working placement labels; `test/fiber/setup.ui.e2e.js` expects `Go to Home` and `/`; epic, story, and test plan use plain sentences. | AC9, AC11 |
 | v | On a brain with Advanced off, `/settings` shows only `Your Profile`, `Appearance`, and `Advanced tools`; with Advanced on it shows all cards; off a brain Settings is unchanged. | AC10 |
-| w | `Added lately` lists only addition change kinds (`element-created`, `concept-created`, `set-created`, `item-adopted`, `nodes-added`) and excludes edits, deletes, links, exports, and parent-node fallbacks. | AC5 |
+| w | `Added lately` lists only whole-thing addition change kinds (`element-created`, `concept-created` via `concept`, `set-created`, and `item-adopted`) and excludes parts (`atom-created`, `value-node-created`, `property-added`, core nodes), mixed `nodes-added` import batches, edits, deletes, links, exports, and parent-node fallbacks. | AC5 |
+| x | Late `firmware` arrival still lets Home re-read after setup, and returning during an in-flight read waits for that read instead of starting a second. | AC4 |
+| y | Once Home has drawn, late `firmware` and later reads keep the page and search input value on screen until the answer differs. | AC4 |
+| z | Failed `setup-status` read for an owner or admin on `firmware: 'v2'` renders `Could not read your brain.` and `Look again` even when browser storage holds `no`. | AC4 |
 
 ## Deliberate breaks
 

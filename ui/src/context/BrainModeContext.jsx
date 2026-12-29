@@ -13,7 +13,6 @@ const DEFAULT_VALUE = {
   setupData: null,
   setupError: null,
   refreshSetup: async () => ({}),
-  consumeFreshSetup: () => false,
 };
 
 const BrainModeContext = createContext(DEFAULT_VALUE);
@@ -45,6 +44,16 @@ async function fetchSetupStatus() {
   }
 }
 
+function sameSetupData(a, b) {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+}
+
 export function useBrainMode() {
   return useContext(BrainModeContext) || DEFAULT_VALUE;
 }
@@ -73,49 +82,75 @@ export function BrainModeProvider({ children }) {
 
   const mountedRef = useRef(true);
   const reqIdRef = useRef(0);
-  const freshForHomeMountRef = useRef(false);
+  const inFlightRef = useRef(null);
+  const lastFailureRef = useRef(null);
+  const firmwareRef = useRef(firmware);
+  const authLoadingRef = useRef(authLoading);
+  const roleAllowedRef = useRef(roleAllowed);
+
+  firmwareRef.current = firmware;
+  authLoadingRef.current = authLoading;
+  roleAllowedRef.current = roleAllowed;
+
   useEffect(() => {
     mountedRef.current = true;
     return () => { mountedRef.current = false; };
   }, []);
 
-  const consumeFreshSetup = useCallback(() => {
-    if (freshForHomeMountRef.current) {
-      freshForHomeMountRef.current = false;
-      return true;
-    }
-    return false;
-  }, []);
+  const refreshSetup = useCallback(() => {
+    if (authLoadingRef.current || !roleAllowedRef.current) return Promise.resolve({});
+    if (inFlightRef.current) return inFlightRef.current;
 
-  const refreshSetup = useCallback(async () => {
     const mine = ++reqIdRef.current;
-    const got = await fetchSetupStatus();
-    if (!mountedRef.current || mine !== reqIdRef.current) return got;
-    const cached = readBrainCache(getStorage(), getHost());
-    if (got.data && typeof got.data.on === 'boolean') {
-      writeBrainCache(getStorage(), getHost(), got.data.on);
-      setState({
-        onBrain: got.data.on,
-        cachedYes: got.data.on,
-        settled: true,
-        setupData: got.data,
-        setupError: null,
-      });
+    const p = (async () => {
+      const got = await fetchSetupStatus();
+      if (inFlightRef.current === p) inFlightRef.current = null;
+      if (!mountedRef.current || mine !== reqIdRef.current) return got;
+
+      if (got.data && typeof got.data.on === 'boolean') {
+        lastFailureRef.current = null;
+        writeBrainCache(getStorage(), getHost(), got.data.on);
+        setState((prev) => {
+          if (
+            prev.onBrain === got.data.on &&
+            prev.cachedYes === got.data.on &&
+            prev.settled === true &&
+            prev.setupError === null &&
+            sameSetupData(prev.setupData, got.data)
+          ) {
+            return prev;
+          }
+          return {
+            onBrain: got.data.on,
+            cachedYes: got.data.on,
+            settled: true,
+            setupData: got.data,
+            setupError: null,
+          };
+        });
+        return got;
+      }
+
+      const errMsg = got.error || 'error';
+      lastFailureRef.current = errMsg;
+      const fw = firmwareRef.current;
+      const cached = readBrainCache(getStorage(), getHost());
+      if (fw === 'v2' || (cached === true && fw !== 'v1')) {
+        setState({ onBrain: true, cachedYes: cached === true, settled: true, setupData: null, setupError: errMsg });
+      } else {
+        setState({ onBrain: false, cachedYes: false, settled: true, setupData: null, setupError: null });
+      }
       return got;
-    }
-    if (cached === false || firmware === 'v1') {
-      setState({ onBrain: false, cachedYes: false, settled: true, setupData: null, setupError: null });
-    } else if (cached === true || firmware === 'v2') {
-      setState({ onBrain: true, cachedYes: cached === true, settled: true, setupData: null, setupError: got.error || 'error' });
-    } else {
-      setState({ onBrain: false, cachedYes: false, settled: true, setupData: null, setupError: null });
-    }
-    return got;
-  }, [firmware]);
+    })();
+
+    inFlightRef.current = p;
+    return p;
+  }, []);
 
   useEffect(() => {
     const cached = readBrainCache(getStorage(), host);
     if (authLoading) {
+      lastFailureRef.current = null;
       setState((prev) => (
         prev.settled === false && prev.cachedYes === (cached === true) && prev.onBrain === false
           ? prev
@@ -124,24 +159,29 @@ export function BrainModeProvider({ children }) {
       return;
     }
     if (!roleAllowed) {
-      writeBrainCache(getStorage(), host, false);
+      reqIdRef.current += 1;
+      inFlightRef.current = null;
+      lastFailureRef.current = null;
       setState({ onBrain: false, cachedYes: false, settled: true, setupData: null, setupError: null });
       return;
     }
-    let isHome = false;
-    try {
-      isHome = typeof window !== 'undefined' && window.location && window.location.pathname === '/';
-    } catch {
-      isHome = false;
-    }
-    freshForHomeMountRef.current = isHome;
     refreshSetup();
-  }, [authLoading, roleAllowed, user?.pubkey, host, firmware, refreshSetup]);
+  }, [authLoading, roleAllowed, user?.pubkey, host, refreshSetup]);
+
+  useEffect(() => {
+    if (firmware !== 'v2' || authLoading || !roleAllowed || !lastFailureRef.current) return;
+    const errMsg = lastFailureRef.current;
+    setState((prev) => (
+      prev.onBrain === true && prev.settled === true && prev.setupError === errMsg && prev.setupData === null
+        ? prev
+        : { onBrain: true, cachedYes: prev.cachedYes, settled: true, setupData: null, setupError: errMsg }
+    ));
+  }, [firmware, authLoading, roleAllowed]);
 
   const checking = state.cachedYes && !state.settled;
 
   return (
-    <BrainModeContext.Provider value={{ ...state, checking, refreshSetup, consumeFreshSetup }}>
+    <BrainModeContext.Provider value={{ ...state, checking, refreshSetup }}>
       {children}
     </BrainModeContext.Provider>
   );

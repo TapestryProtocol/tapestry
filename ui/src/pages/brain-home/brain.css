@@ -307,11 +307,6 @@
   color: var(--bsp-ink-2, var(--text-muted));
 }
 
-.brain-advanced-tools .bss-card-header {
-  font-size: 1.375rem;
-  line-height: 1.3;
-}
-
 .brain-advanced-tools-row {
   display: flex;
   flex-wrap: wrap;
@@ -353,8 +348,7 @@
   }
 
   .brain-lately-heading,
-  .brain-advanced-group-heading,
-  .brain-advanced-tools .bss-card-header {
+  .brain-advanced-group-heading {
     font-size: 1.25rem;
   }
 }
