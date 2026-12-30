@@ -91,7 +91,7 @@ async function scan(read, scope, page) {
     // graph-operations-first-slice/0053 Decision 8).
     const { where, tail, params } = pageClauses('p.tapestryKey', page);
     // A primary property that points to its JSON schema node hangs by that link alone (ADR 0139 Decision 4).
-    keys = keysOf(await read(`MATCH ${L.toSchema('p:Property', 'x:TapestryNode', 1, T)} WHERE p:TapestryNode AND ${where} RETURN DISTINCT p.tapestryKey AS key${tail}`, params));
+    keys = keysOf(await read(`MATCH ${L.toSchema('p:Property', 'x:TapestryNode', 1, T)} WHERE p:TapestryNode AND (x:JSONSchema OR EXISTS { MATCH (p)-[:${MEMBER}]->(x) }) AND ${where} RETURN DISTINCT p.tapestryKey AS key${tail}`, params));
   } else if (scope.kind === 'concept') {
     const params = { key: scope.key };
     keys = [

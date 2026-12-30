@@ -459,8 +459,6 @@ async function pass1_bootstrap(opts = {}) {
             let cypher;
             if (coreNodeType === 'superset') {
               cypher = `MATCH (h:NostrEvent|TapestryNode {uuid: $headerUuid})-[:${rel}]->(n) RETURN n.uuid AS uuid LIMIT 1`;
-            } else if (coreNodeType === 'primary-property') {
-              cypher = `MATCH ${require('../lib/primaryPropertyLink').up('n', 'h:NostrEvent|TapestryNode {uuid: $headerUuid}')} RETURN n.uuid AS uuid LIMIT 1`;
             } else {
               cypher = `MATCH (n)-[:${rel}]->(h:NostrEvent|TapestryNode {uuid: $headerUuid}) RETURN n.uuid AS uuid LIMIT 1`;
             }

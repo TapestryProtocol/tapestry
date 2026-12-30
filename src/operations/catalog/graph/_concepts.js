@@ -693,9 +693,10 @@ async function cutOffPrimaries(read, uuid) {
   const tail = `WHERE NOT EXISTS { MATCH ${L.direct('p', '', R)} } AND NOT EXISTS { MATCH (p)-[:${R.MEMBER}]->() }
      OPTIONAL MATCH (p)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
      RETURN DISTINCT p.tapestryKey AS key, p.uuid AS uuid, p.name AS name, t.value AS json`;
+  const [concept] = await read('MATCH (c:TapestryNode {uuid: $uuid}) RETURN c.tapestryKey AS key', { uuid: firmwareUuid('primary-property') });
   const rows = [
     ...await read(`MATCH (h:TapestryNode {uuid: $uuid})<-[:${R.PROPERTIES}]-(:TapestryNode)-[:${R.TERM}]->(p:Property) ${tail}`, { uuid }),
-    ...await read(`MATCH (c:TapestryNode {uuid: $concept})-[:${R.INIT}]->(:Superset)-[:${R.PROP}*0..]->()-[:${R.TERM}]->(p:Property) ${tail}`, { concept: firmwareUuid('primary-property') }),
+    ...(concept ? await read(`${require('./_conceptParts').setsWalk(R)} MATCH (s)-[:${R.TERM}]->(p:Property) ${tail}`, { key: concept.key }) : []),
   ];
   const found = new Map();
   for (const r of rows) {
