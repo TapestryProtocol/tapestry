@@ -524,6 +524,7 @@
 }
 /* The graph's tabs in the bar's second row lean, and the open one is cut out of the bar: the ground shows through. */
 [data-skin="1"] .explorer .explorer-context-row .explorer-tabs {
+  align-self: flex-end;                      /* the open tab meets the page */
   gap: 0;
 }
 [data-skin="1"] .explorer .explorer-context-row .explorer-tab {

@@ -454,6 +454,11 @@
   border: 0;
   border-radius: var(--tp-round);
 }
+@media (max-width: 860px) {
+  [data-skin="2"] .explorer .explorer-context-row .explorer-tabs {
+    margin-left: 0;
+  }
+}
 
 /* ── 7. Cards and lists ───────────────────────────────────────────────────────────────────────────────────────────── */
 [data-skin="2"] .explorer :is(.explorer-list-panel, .explorer-preview-panel) {

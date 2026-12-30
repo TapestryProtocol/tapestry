@@ -67,6 +67,7 @@ function hslToRgb(h, s, l) {
 
 /** Selectors from linen.css (with data-skin="2" rewritten to "1") intentionally left out of kilim.css. */
 const LEFT_OUT = new Map([
+  ['@media (max-width: 860px) :: [data-skin="1"] .explorer .explorer-context-row .explorer-tabs', 'Kilim\'s first tab starts at the page\'s edge at every width'],
   ['[data-skin="1"] .explorer .explorer-choices-stacked .explorer-choice:hover:not(:disabled)', 'a bar\'s words are underlined under the pointer, by the shared choice rule'],
   ['[data-skin="1"] .explorer .explorer-choices-stacked .explorer-choice[aria-pressed="true"]:is(*, :hover)', 'the drawing fills the pressed bar'],
   ['[data-skin="1"] .explorer .explorer-side', 'Kilim\'s column starts level with its content, which has no sheet around it'],

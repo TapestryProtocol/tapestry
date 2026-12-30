@@ -349,6 +349,10 @@
 .explorer .explorer-context-row .explorer-tabs {
   flex: 0 1 auto;
 }
+.explorer .explorer-context-row .explorer-picker-wrap,
+.explorer .explorer-context-row .explorer-search-wrap {
+  padding-block: var(--space-0-5);           /* a long name keeps off the row's edges */
+}
 @media (max-width: 999px) {
   .explorer .explorer-context-row {
     padding-bottom: var(--space-2);
@@ -358,6 +362,12 @@
   }
   .explorer .explorer-context-row .explorer-picker-wrap {
     margin-left: calc(-1 * var(--space-2));
+  }
+}
+@media (max-width: 860px) {
+  .explorer .explorer-context-row .explorer-tab {
+    flex: 1 1 auto;
+    justify-content: center;
   }
 }
 
@@ -387,6 +397,9 @@
 .explorer .explorer-side {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.explorer .explorer-graph-line strong {
+  unicode-bidi: isolate;                     /* a name in a right-to-left script keeps its place in the line */
 }
 .explorer .explorer-side .explorer-head {
   margin-top: var(--space-2);
@@ -602,19 +615,22 @@
 /* A table takes the width it has and its long cells wrap, so it never scrolls sideways (ADR tapestry-explorer-finish/0007
    Decision 2). */
 .explorer .explorer-table tbody th,
-.explorer .explorer-table tbody td {
-  overflow-wrap: anywhere;
+.explorer .explorer-table tbody td strong {
+  overflow-wrap: anywhere;                   /* a name can be one long key */
 }
 .explorer .explorer-scroll {
   container-type: inline-size;
 }
-/* In a narrow box the cells stand closer, and "Sort" goes under its heading's term. */
-@container (max-width: 860px) {
-  .explorer .explorer-table td {
-    padding-inline: var(--space-2);
+/* In a narrow box the cells stand closer, "Sort" goes under its heading's term, and a heading of many words wraps. */
+@container (max-width: 900px) {
+  .explorer .explorer-table td:not(.explorer-count) {
+    padding-right: var(--space-1);
   }
   .explorer .explorer-heading {
     flex-wrap: wrap;
+  }
+  .explorer .explorer-heading-plain {
+    white-space: normal;
   }
   .explorer .explorer-table th.explorer-num .explorer-heading {
     justify-content: flex-end;
