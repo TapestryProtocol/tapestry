@@ -31,6 +31,10 @@ The new tests are in `deploy/launcher/test/page-look.test.js`. They run against 
 | AC-5 | #14 AC-5: switching warms and waits for the target look font before changing data-skin, with bounded wait and fonts.ready redraw |
 | AC-5 | #14 AC-5: switching keeps the list, open details, log scroll, typed name, open question and focus |
 | AC-6 | the tests of stories 11, 12 and 13, unchanged |
+| AC-7 | #14 AC-7: choosing a look writes the tapestry_look cookie with exact value and attributes |
+| AC-7 | #14 AC-7: on load, writes cookie only when localStorage holds a valid value |
+| AC-7 | #14 AC-7: cookie Domain and Secure attributes match host and protocol |
+| AC-7 | #14 AC-7: a throwing document.cookie setter fails silently on load and on switch |
 
 ## Checked in a browser
 
@@ -65,3 +69,5 @@ All 12 tests in `deploy/launcher/test/page-look.test.js` failed before implement
 (Each failed because the footer, `#look` / `#look-linen` / `#look-kilim`, inline `<head>` script, `.look*` styles, and look-switching handlers were not yet present.)
 
 Six further tests were added before fixing scroll anchoring, first-paint choice attributes, fixed-message footer clearance, short-page footer placement, target-font warming and bounded waiting, and modifier-key arrow shortcuts. Before those fixes, all six failed (`tests 18, pass 12, fail 6`).
+
+Four cookie tests (AC-7) were added before implementing `writeLookCookie`. Before implementation, the three cookie-write assertions failed (`tests 22, pass 19, fail 3`), while the throwing-setter guard passed until writes were added.

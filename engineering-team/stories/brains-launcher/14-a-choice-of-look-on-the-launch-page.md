@@ -41,6 +41,11 @@ page opens in the look I prefer without reloading or losing my place.
       stay as they were.
 - [ ] **AC-6 Nothing else changes.** Apart from the new control, no markup moves and no words change. With nothing
       stored, every state of the page draws as it did after story 13.
+- [ ] **AC-7 Mirror choice into a host cookie.** When a visitor picks a look (by pointer or key), or on load when
+      `localStorage` already holds `linen` or `kilim`, the page writes `document.cookie` as `tapestry_look=linen` or
+      `tapestry_look=kilim` with `Path=/; Max-Age=31536000; SameSite=Lax`, adding `Domain=<hostname>` when the hostname
+      contains a dot and is not an IP address, and adding `Secure` when served over `https:`. With nothing valid stored,
+      no cookie is written. The launch page never reads the cookie, and a rejected cookie write fails silently.
 
 ## Concepts touched
 
@@ -48,7 +53,7 @@ None. This is the launcher's page in `deploy/`.
 
 ## Out of scope
 
-- Carrying the chosen look from the launch page into a brain.
+- Reading the `tapestry_look` cookie inside a brain (handled on the brain side).
 - Any change inside a brain or under `ui/`.
 - Changing the launcher's server code, headers, or API.
 

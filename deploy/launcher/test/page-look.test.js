@@ -701,3 +701,103 @@ test('#14 AC-4: arrow handler ignores Alt, Ctrl, Meta and Shift shortcuts', asyn
     }
   }
 });
+
+test('#14 AC-7: choosing a look writes the tapestry_look cookie with exact value and attributes', async () => {
+  const local = new Map();
+  const page = openPage({
+    launcher: makeLauncher(),
+    localStorage: local,
+    location: { origin: 'https://tapestry.ninja', host: 'tapestry.ninja', hostname: 'tapestry.ninja', protocol: 'https:' },
+  });
+  page.world.cookieValue = 'tapestry_look=kilim';
+  assertChoice(page, 'linen');
+  assert.equal(page.world.cookieReads, 0, 'launch page does not read the cookie');
+
+  await page.press(page.$('look-kilim'));
+  assert.equal(page.world.cookies.at(-1), 'tapestry_look=kilim; Path=/; Max-Age=31536000; SameSite=Lax; Domain=tapestry.ninja; Secure');
+
+  page.$('look-kilim').focus();
+  page.$('look-kilim').fire('keydown', { key: 'ArrowLeft' });
+  await page.settle();
+  assert.equal(page.world.cookies.at(-1), 'tapestry_look=linen; Path=/; Max-Age=31536000; SameSite=Lax; Domain=tapestry.ninja; Secure');
+  assert.equal(page.world.cookieReads, 0, 'launch page never reads the cookie');
+});
+
+test('#14 AC-7: on load, writes cookie only when localStorage holds a valid value', () => {
+  const loc = { origin: 'https://tapestry.ninja', host: 'tapestry.ninja', hostname: 'tapestry.ninja', protocol: 'https:' };
+  for (const stored of ['kilim', 'linen']) {
+    const page = openPage({ launcher: makeLauncher(), localStorage: new Map([[LOOK_KEY, stored]]), location: loc });
+    assert.deepEqual(page.world.cookies, [`tapestry_look=${stored}; Path=/; Max-Age=31536000; SameSite=Lax; Domain=tapestry.ninja; Secure`]);
+  }
+  for (const localStorage of [
+    new Map(),
+    new Map([[LOOK_KEY, '']]),
+    new Map([[LOOK_KEY, '1']]),
+    new Map([[LOOK_KEY, '2']]),
+    new Map([[LOOK_KEY, 'Kilim']]),
+    new Map([[LOOK_KEY, 'dark']]),
+    new Map([[LOOK_KEY, '__proto__']]),
+    new Map([[LOOK_KEY, 'unknown']]),
+    'blocked',
+  ]) {
+    const page = openPage({ launcher: makeLauncher(), localStorage, location: loc });
+    assert.deepEqual(page.world.cookies, []);
+  }
+});
+
+test('#14 AC-7: cookie Domain and Secure attributes match host and protocol', async () => {
+  const cases = [
+    [{ origin: 'https://tapestry.ninja', host: 'tapestry.ninja', hostname: 'tapestry.ninja', protocol: 'https:' }, 'Domain=tapestry.ninja', true],
+    [{ origin: 'http://tapestry.ninja', host: 'tapestry.ninja', hostname: 'tapestry.ninja', protocol: 'http:' }, 'Domain=tapestry.ninja', false],
+    [{ origin: 'https://localhost', host: 'localhost', hostname: 'localhost', protocol: 'https:' }, null, true],
+    [{ origin: 'http://localhost', host: 'localhost', hostname: 'localhost', protocol: 'http:' }, null, false],
+    [{ origin: 'http://barehost', host: 'barehost', hostname: 'barehost', protocol: 'http:' }, null, false],
+    [{ origin: 'http://127.0.0.1', host: '127.0.0.1', hostname: '127.0.0.1', protocol: 'http:' }, null, false],
+    [{ origin: 'https://127.0.0.1', host: '127.0.0.1', hostname: '127.0.0.1', protocol: 'https:' }, null, true],
+    [{ origin: 'http://[::1]', host: '[::1]', hostname: '[::1]', protocol: 'http:' }, null, false],
+    [{ origin: 'http://[::ffff:127.0.0.1]', host: '[::ffff:127.0.0.1]', hostname: '[::ffff:127.0.0.1]', protocol: 'http:' }, null, false],
+  ];
+  for (const [loc, expectedDomain, expectedSecure] of cases) {
+    const page = openPage({ launcher: makeLauncher(), location: loc });
+    await page.press(page.$('look-kilim'));
+    const written = page.world.cookies.at(-1);
+    assert.ok(written, `cookie written for ${loc.origin}`);
+    const parts = written.split('; ');
+    assert.equal(parts[0], 'tapestry_look=kilim');
+    assert.ok(parts.includes('Path=/'), written);
+    assert.ok(parts.includes('Max-Age=31536000'), written);
+    assert.ok(parts.includes('SameSite=Lax'), written);
+    assert.equal(parts.find((p) => p.startsWith('Domain=')) ?? null, expectedDomain, written);
+    assert.equal(parts.includes('Secure'), expectedSecure, written);
+  }
+});
+
+test('#14 AC-7: a throwing document.cookie setter fails silently on load and on switch', async () => {
+  const local = new Map([[LOOK_KEY, 'kilim']]);
+  let attempts = 0;
+  const page = openPage({
+    launcher: makeLauncher(),
+    localStorage: local,
+    cookie: {
+      get: () => '',
+      set: () => { attempts += 1; throw new Error('cookie blocked'); },
+    },
+  });
+  addOutline(page);
+  await page.signIn();
+  assertChoice(page, 'kilim');
+  assert.match(listWeave(page), /<path class="slab white"/);
+
+  await page.press(page.$('look-linen'));
+  assertChoice(page, 'linen');
+  assert.equal(local.get(LOOK_KEY), 'linen');
+  assert.match(listWeave(page), /<rect class="slab part"/);
+
+  page.$('look-linen').focus();
+  page.$('look-linen').fire('keydown', { key: 'ArrowRight' });
+  await page.settle();
+  assertChoice(page, 'kilim');
+  assert.equal(local.get(LOOK_KEY), 'kilim');
+  assert.match(listWeave(page), /<path class="slab white"/);
+  assert.equal(attempts, 3, 'attempted cookie write on load, click and arrow key');
+});

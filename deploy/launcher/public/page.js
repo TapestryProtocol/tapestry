@@ -1267,11 +1267,31 @@
   let wantedLook = 'linen';
   let lookChange = 0;
   const normalizeLook = (value) => (Object.hasOwn(LOOK_SKINS, value) ? value : 'linen');
-  function readLook() {
-    try { return normalizeLook(window.localStorage.getItem(LOOK_KEY)); } catch { return 'linen'; }
+  function readStoredLook() {
+    try {
+      const stored = window.localStorage.getItem(LOOK_KEY);
+      return Object.hasOwn(LOOK_SKINS, stored) ? stored : null;
+    } catch {
+      return null;
+    }
   }
   function writeLook(look) {
     try { window.localStorage.setItem(LOOK_KEY, look); } catch { /* storage blocked: still apply for this page */ }
+  }
+  function cookieDomainFor(hostName) {
+    const trimmed = String(hostName || '').trim().toLowerCase();
+    if (!trimmed || trimmed.includes(':')) return null;
+    const bare = trimmed.replace(/\.$/, '');
+    if (!bare.includes('.') || /^\d+(?:\.\d+)*$/.test(bare)) return null;
+    return bare;
+  }
+  function writeLookCookie(look) {
+    if (!Object.hasOwn(LOOK_SKINS, look)) return;
+    const attrs = [`${LOOK_KEY}=${look}`, 'Path=/', 'Max-Age=31536000', 'SameSite=Lax'];
+    const domain = cookieDomainFor(location.hostname);
+    if (domain) attrs.push(`Domain=${domain}`);
+    if (location.protocol === 'https:') attrs.push('Secure');
+    try { document.cookie = attrs.join('; '); } catch { /* cookie refused: choice still applies */ }
   }
   function syncLook(look) {
     LOOK_CHOICES.forEach((choice) => {
@@ -1314,7 +1334,10 @@
     const control = $('look');
     const beforeTop = redraw && control?.getBoundingClientRect ? control.getBoundingClientRect().top : null;
     document.documentElement?.setAttribute?.('data-skin', LOOK_SKINS[look]);
-    if (persist) writeLook(look);
+    if (persist) {
+      writeLook(look);
+      writeLookCookie(look);
+    }
     syncLook(look);
     if (focusChoice) $(`look-${look}`)?.focus?.({ preventScroll: true });
     if (redraw) {
@@ -1365,7 +1388,9 @@
     const next = LOOK_CHOICES[(Math.max(0, current) + delta + LOOK_CHOICES.length) % LOOK_CHOICES.length];
     chooseLook(next, { focusChoice: true });
   });
-  chooseLook(readLook(), { persist: false, redraw: false });
+  const storedLook = readStoredLook();
+  if (storedLook) writeLookCookie(storedLook);
+  chooseLook(storedLook ?? 'linen', { persist: false, redraw: false });
 
   $('host').append(...breakable(HOST));
   if (typeof ResizeObserver === 'function') {

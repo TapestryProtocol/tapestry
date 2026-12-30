@@ -63,6 +63,24 @@ Visually hidden native radio inputs inside labels.
 - Valid values: `'linen'` (maps to `data-skin="2"`) and `'kilim'` (maps to `data-skin="1"`).
 - Default / fallback: any missing, unknown, or blocked read resolves to `'linen'` (`data-skin="2"`).
 
+### Cross-subdomain starting-look cookie
+
+Each brain runs on its own subdomain (`name.<host>`), so it cannot read the launch page's `localStorage` on `<host>`. To
+let a brain opened from the same browser start in the look chosen on the launch page, the launch page mirrors valid
+choices into a cookie:
+
+- Name and value: `tapestry_look=linen` or `tapestry_look=kilim` (nothing else is ever written).
+- When written: on each choice by pointer or keyboard, and once on load when `localStorage` already holds a valid
+  value (so choices made earlier reach the cookie). With nothing valid stored, no cookie is written.
+- Attributes: `Path=/; Max-Age=31536000; SameSite=Lax`, plus `Domain=<hostname>` when the hostname has a dot and is not
+  an IP address (omitted on `localhost`, bare hostnames, and IPv4/IPv6 addresses), plus `Secure` when served over
+  `https:`.
+- Read and failure behaviour: the launch page still decides its own look exclusively from `localStorage` and never
+  reads the cookie. A browser that refuses the cookie changes nothing else; the choice still applies and is saved in
+  `localStorage`.
+- Server impact: browsers send this cookie to this server and to every brain subdomain under it with each request. No
+  server reads it.
+
 ## Decision
 
 We chose **inline `<head>` script** (Option A), **`role="radiogroup"` button pair in `<footer>`** (Option A), and
@@ -71,10 +89,12 @@ client-only `localStorage` under `tapestry_look` (`linen` / `kilim`, default `li
 ## Consequences
 
 - Visitors who choose Kilim see Kilim from the first paint with zero extra network requests and zero server changes.
+- Browsers send the `tapestry_look` cookie (`linen` or `kilim`) to the launcher and every brain subdomain under it on
+  each request; no server reads it.
 - The launcher continues serving exactly three static files (`index.html`, `page.css`, `page.js`).
-- If a stricter `script-src` CSP is introduced later on the launcher, the inline `<head>` script must be hashed or
-  moved to a non-deferred static script.
-- Carrying the choice from the launch page into individual brains remains out of scope for this ADR.
+- If a stricter `script-src` CSP is introduced later on the launcher, the inline `<head>` and post-footer scripts must
+  be hashed or moved to non-deferred static scripts.
+- Reading the `tapestry_look` cookie inside individual brains is implemented separately on the brain side.
 - **Firmware reinstall required?** No.
 
 ## Implementation notes
@@ -97,6 +117,6 @@ client-only `localStorage` under `tapestry_look` (`linen` / `kilim`, default `li
 
 ## Out of scope
 
-- Syncing `tapestry_look` across subdomains or into a brain instance.
+- Reading the `tapestry_look` cookie inside a brain instance (the launch page only writes it).
 - Modifying the launcher HTTP handler, server, or Caddy edge configuration.
 - Modifying anything under `ui/`.

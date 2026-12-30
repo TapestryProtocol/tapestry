@@ -158,11 +158,12 @@ const settle = async () => { for (let i = 0; i < 8; i++) await new REAL.Promise(
  * every signature, and what it gives is signed with `key`, unless `raw` is set. `sent` holds each request as it went out, with
  * its signed event read back from the header.
  */
-function openPage({ launcher, now = Date.parse('2026-12-28T12:00:00Z'), storage = new Map(), localStorage: local = new Map(), beforePage, innerWidth = 1440, layout, fonts }) {
+function openPage({ launcher, now = Date.parse('2026-12-28T12:00:00Z'), storage = new Map(), localStorage: local = new Map(), beforePage, innerWidth = 1440, layout, fonts, location: locInput, cookie }) {
   const doc = { active: null, layout: null };
   const html = read('index.html');
   doc.root = parse(doc, html);
-  const world = { now, calls: [], sent: [], signatures: 0, launcher, key: ME, raw: false, sign: async (e) => e, storage, localStorage: local, scrollY: 0, scrolls: [], maxScroll: Infinity, innerWidth };
+  const loc = { origin: 'https://launcher.test', host: 'launcher.test', hostname: 'launcher.test', protocol: 'https:', ...locInput };
+  const world = { now, calls: [], sent: [], signatures: 0, launcher, key: ME, raw: false, sign: async (e) => e, storage, localStorage: local, scrollY: 0, scrolls: [], maxScroll: Infinity, innerWidth, cookies: [], cookieReads: 0, cookieValue: '' };
   if (layout) doc.layout = (el) => layout(el, { root: doc.root, world });
   const timers = new Map(); let ids = 0;
   let moved = 0; // how far the device's clock was set by hand, which a monotonic timer does not see
@@ -178,6 +179,11 @@ function openPage({ launcher, now = Date.parse('2026-12-28T12:00:00Z'), storage 
     documentElement: doc.root,
     ...(fonts ? { fonts } : {}),
   };
+  Object.defineProperty(document, 'cookie', {
+    get: cookie?.get ?? (() => { world.cookieReads += 1; return world.cookieValue; }),
+    set: cookie?.set ?? ((v) => { world.cookies.push(String(v)); world.cookieValue = String(v); }),
+    configurable: true,
+  });
   const window = {
     LAUNCHER_HOST: 'launcher.test',
     get innerWidth() { return world.innerWidth; },
@@ -198,7 +204,7 @@ function openPage({ launcher, now = Date.parse('2026-12-28T12:00:00Z'), storage 
   const sandbox = {
     window, document, AbortController, URL, TextEncoder, Uint8Array, console, Date: Clock,
     get innerWidth() { return world.innerWidth; },
-    location: { origin: 'https://launcher.test', host: 'launcher.test', protocol: 'https:' },
+    location: loc,
     performance: { now: () => world.now - moved },
     crypto: { subtle: { digest: async (_, bytes) => { await world.hash; return new Uint8Array(crypto.createHash('sha256').update(bytes).digest()).buffer; } } },
     btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
