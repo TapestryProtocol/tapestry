@@ -185,6 +185,10 @@ test('OP6 [Decision 5]: skeleton doesn\'t make a second primary property when th
   assert(primaries(W.stateOf(w)) === 1 && !made.length, `OP6 (${ADR} Decision 5): no second one is made; got ${primaries(W.stateOf(w))} and ${made.length} events`);
   assert(show(body).includes(`39999:${TA}:ferret-primary-property`), `OP6 (${ADR} Decision 5): the answer names the one it found; got ${short(body, 1500)}`);
   assert(W.stateOf(w).nodes.some((n) => n.labels.includes('JSONSchema') && /:ferret-schema$/.test(String(n.props.uuid))), `OP6: the JSON Schema is made again; got ${short(body, 1500)}`);
+  // Called again, with the JSON Schema back: still no second one, and it is still named.
+  const again = call(w, [NORMALIZE('skeleton', { concept: 'ferret' })]);
+  worked('OP6 again', again.results[0]);
+  assert(primaries(W.stateOf(w)) === 1 && !again.published.length && show(again.results[0].body).includes(`39999:${TA}:ferret-primary-property`), `OP6 again: nothing is made, and it is named; got ${short(again.results[0].body, 1500)}`);
 });
 
 // ── the Explorer's code ──

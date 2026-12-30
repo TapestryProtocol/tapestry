@@ -3,6 +3,7 @@
 **Story:** `engineering-team/stories/graph-operations-first-slice/139-both-shapes-of-the-primary-propertys-link-are-read.md`
 **ADR:** `engineering-team/decisions/graph-operations-first-slice/0139-both-shapes-of-the-primary-propertys-link-are-read.md`
 **Date:** 2026-12-30
+**Approved** by the owner on 2026-12-30, with the change to HL5.
 
 In short: the tests take one small graph, give it three times over the links of today's shape, of the new shape and of both at once, and ask the real code the same questions of each.
 
@@ -42,13 +43,37 @@ In short: the tests take one small graph, give it three times over the links of 
 
 ## Existing tests this changes
 
-One is known. **The owner's yes is needed before it is touched.**
+One was known when the plan was written; the owner approved it on 2026-12-30.
 
 | Test | Today | After |
 |---|---|---|
 | HL5, `test/operations/graph/concept-writes-take-header-lock.test.js` | its helper `readOf` knows one read by the old query's text | it knows the same read by the new text; what HL5 asserts stays |
 
 There may be others: some older suites use stand-ins that answer by a query's text. This list comes from reading the tests, not from running them against a build. Any other found while building is brought to the owner before it is changed.
+
+## Found while building
+
+**Two more existing tests need a change, which waits for the owner's yes.** Each was tried in a separate copy.
+
+| Test | Today | After |
+|---|---|---|
+| PR3, `test/operations/graph/list-properties.test.js` | every row has exactly eleven named fields | a primary property's row also has `primaryFor`, which ADR 0139 Decision 3 adds; every other row has the same eleven |
+| CS7 and CS11, `test/operations/graph/core-nodes-graph-slug.test.js` | they run two old routes cut out of their file, with each thing those use handed to them by name | the module of patterns is handed to them too; what they assert stays |
+
+**Five of this story's own new tests asked for something the design doesn't do.** They were corrected while building:
+
+- **BS3:** `list-concept-relationships` gives the links the concept's own graph nodes list. With both links in the graph, those nodes list the one to the header, so the test expects that one.
+- **BS7, OP1:** the JSON of the two graph nodes says the link the graph has (Decision 2), so it differs between the shapes. The comparison leaves that JSON out, and BS7 also leaves out the primary property's own links in the change entry.
+- **OP2:** the audit's count of all relationships differs, since the new shape has fewer links.
+- **OP8:** the picture's code is told which node is the header, as the page tells it.
+
+OP6 gained a second call of the route, after the JSON Schema is back.
+
+**Where the build goes past the ADR or beside it:**
+
+- The search for a cut-off primary property (Decision 5) runs whenever the primary property is missing, and not only when the JSON Schema is missing too. Otherwise the skeleton route, called twice, would lose sight of it. It counts only a property that is under nothing, so a concept in today's shape is treated as before.
+- `src/api/brain/index.js` writes its own query for the hygiene check. Eight existing tests list the only modules it may load.
+- `src/firmware/install.js` still looks for a primary property by today's shape alone (it needs it to file one as an element of another concept). ADR 0139 Decision 6 leaves the installer as it is, and a test watches it for changes. The next story, which changes the writers, must change it.
 
 ## Test infrastructure
 
