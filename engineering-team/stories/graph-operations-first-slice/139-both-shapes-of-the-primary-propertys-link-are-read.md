@@ -1,6 +1,6 @@
 # Story 139: Tapestry reads both shapes of the primary property's link
 
-**Status:** Draft
+**Status:** Approved
 **Created:** 2026-12-30
 **Type:** Feature
 **Asked for by:** the owner, in the session, 2026-12-29, in the request for story 138; and 2026-12-30: "Write the story".
