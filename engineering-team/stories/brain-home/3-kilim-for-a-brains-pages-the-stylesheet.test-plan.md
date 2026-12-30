@@ -19,7 +19,9 @@ The tests are in `test/brain-pages-kilim.test.js`. KB1 to KB8 failed before the 
 | AC5 | KB6: the focus ring and the edge of a control at 3:1 in the same states | the current link's ring left in the bar's colour: KB6 |
 | AC4 | KB7: what is on keeps its look under the pointer and differs from what is off, and a disabled control doesn't change | the chosen look given only at rest: KB7, KB5 |
 | AC3, AC4 | KB10: the list of admins (story 5). A refused key shows on the field's edge in every state, the field is as tall as "Add the key", the short key is in the mono face, a waiting "Keep" has no line under it, each control on Settings looks as it does on Connect, and rows on a card have a line between them. None of this depends on whether `brain.css` or this file loads first | the refused edge left out, a taller field, the mono face left out, the line between rows left out, and "Add the key" left out on Settings: KB10 each time |
-| AC7 | KB8: no file under `ui/src` names or reaches the stylesheet, and a build that is present has no rule from it | an import in `BrainTopBar.jsx`: KB8 |
+| AC7 | KB8: `BrainTopBar.jsx` alone imports the stylesheet, on the line after `linen-brain.css`, and a build that is present has its rules | the import left out: KB8 |
+| AC1 | KB9: four links, the mark and the account button fit a bar 320 px wide | the closing rules for four links left out: KB9 |
+| AC2 | KB11: figures stand in columns on Home, Connect, Advanced and Settings, though `kilim.css` sets the page's font again and loads later | the heavier rule left out: KB11 |
 
 KB5, KB6 and KB7 also check the list of admins, on Connect and on Settings: the field, "Add the key", "Look again", "Remove", the question, "Keep", and the four buttons that can wait for an answer. With the guard for a waiting button left out, KB7 fails; with its words in the line's colour, KB5; with the ring in that colour, KB6.
 
@@ -42,8 +44,7 @@ Chromium against a stand-in for the server, with this file and `kilim.css` loade
 ## Not covered
 
 - Safari and Firefox, and a screen reader.
-- The logo's version. The pictures have the right file swapped in; the app picks the other one until the component changes (ADR 0001 Amendment 1).
-- A person choosing Kilim. Nothing can turn it on yet.
+- A person choosing Kilim, and the logo's version, which story 4's test plan covers.
 
 ## How to run
 

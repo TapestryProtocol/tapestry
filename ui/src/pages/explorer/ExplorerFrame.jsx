@@ -13,6 +13,7 @@ import './explorer-tokens.css';
 import './explorer-own-tokens.css';
 import './explorer.css';
 import '../../skins/linen.css';
+import '../../skins/kilim.css';
 
 /**
  * The Explorer's frame: the top bar and the one main region (tapestry-explorer-read #1, ADR

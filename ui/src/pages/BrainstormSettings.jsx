@@ -13,6 +13,7 @@ import AdvancedToolsSection from '../components/AdvancedToolsSection';
 import BrainAdmins from '../components/BrainAdmins';
 import BrainstormUserMenu, { useHouseProfile } from '../components/BrainstormUserMenu';
 import AppearanceControl from '../components/AppearanceControl';
+import LookControl from '../components/LookControl';
 import { MY_ASSISTANT_PATH, ownerAssistantState } from '../config/avatarMenuLinks';
 import { WHICH_ASSISTANT_COPY } from '../utils/whichAssistant';
 
@@ -470,7 +471,7 @@ export default function BrainstormSettings() {
             </div>
           </div>
 
-          <AppearanceCard />
+          <AppearanceCard onBrain />
 
           <BrainAdmins />
 
@@ -536,7 +537,7 @@ export default function BrainstormSettings() {
           </div>
         </div>
 
-        <AppearanceCard />
+        <AppearanceCard onBrain={onBrain} />
 
         {onBrain && <BrainAdmins />}
 
@@ -796,12 +797,17 @@ export default function BrainstormSettings() {
 
 /* ── Status Row helper ── */
 
-// Appearance, signed in or out: a per-browser choice (appearance-setting #1, ADR 0001 sub-decision 8).
-function AppearanceCard() {
+// Appearance, signed in or out: a per-browser choice (appearance-setting #1, ADR 0001 sub-decision 8; brain-home #4).
+function AppearanceCard({ onBrain = false }) {
   return (
     <div className="bss-card">
       <div className="bss-card-header">Appearance</div>
-      <p className="bss-card-body">Choose System, Light or Dark. It's kept in this browser only.</p>
+      <p className="bss-card-body">
+        {onBrain
+          ? 'Choose a look, and System, Light or Dark. Both are kept in this browser only.'
+          : "Choose System, Light or Dark. It's kept in this browser only."}
+      </p>
+      {onBrain && <LookControl />}
       <AppearanceControl variant="card" />
     </div>
   );

@@ -35,6 +35,9 @@ const assistantProfileItemsCore = fileURLToPath(new URL('../src/lib/assistant-pr
 // The Appearance setting (src/lib/appearance.js): the choices, how one resolves, and the design-shell paths, also hand
 // copied into index.html's pre-render script (ADR appearance-setting/0001). Same cross-boundary CJS treatment.
 const appearanceCore = fileURLToPath(new URL('../src/lib/appearance.js', import.meta.url))
+// The Look setting (src/lib/look.js): Linen or Kilim, site-storage-then-cookie read precedence, and bar logo rule
+// (ADR brain-home/0002). Same cross-boundary CJS treatment.
+const lookCore = fileURLToPath(new URL('../src/lib/look.js', import.meta.url))
 // The Explorer's pure modules (ADR tapestry-explorer-read/0001): its role check, its Concepts table's states and its
 // words. Node suites drive them without rendering. Same cross-boundary CJS treatment.
 const explorerGateCore = fileURLToPath(new URL('../src/lib/explorerGate.js', import.meta.url))
@@ -132,6 +135,7 @@ export default defineConfig({
       '@tapestry/relay-list': relayListCore,
       '@tapestry/assistant-profile-items': assistantProfileItemsCore,
       '@tapestry/appearance': appearanceCore,
+      '@tapestry/look': lookCore,
       '@tapestry/explorerGate': explorerGateCore,
       '@tapestry/explorerConcepts': explorerConceptsCore,
       '@tapestry/explorerWords': explorerWordsCore,
@@ -182,7 +186,7 @@ export default defineConfig({
     outDir: '../dist',
     emptyOutDir: true,
     commonjsOptions: {
-      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerDemo\.js/, /src\/lib\/tapestry-key-cypher\.js/, /src\/lib\/explorerTable/, /src\/lib\/explorerAddress/, /src\/lib\/explorerConcept\.js/, /src\/lib\/explorerWord\.js/, /src\/lib\/explorerNodes\.js/, /src\/lib\/explorerNodeMarks\.js/, /src\/lib\/explorerTrail\.js/, /src\/lib\/explorerPicture\.js/, /src\/lib\/explorerHeadersPicture\.js/, /src\/lib\/explorerConceptGraph\.js/, /src\/lib\/explorerIntegrationGraph\.js/, /src\/lib\/explorerWordRelationships\.js/, /src\/lib\/explorerRelationship\.js/, /src\/lib\/explorerLinks\.js/, /src\/lib\/explorerNonWord\.js/, /src\/lib\/explorerPart\.js/, /src\/lib\/explorerPanels\.js/, /src\/lib\/explorerAdvanced\.js/, /src\/lib\/explorerSearch\.js/, /src\/lib\/explorerGraphPicker\.js/, /src\/lib\/explorerTapestry\.js/, /src\/lib\/explorerFailure\.js/, /src\/lib\/explorerFloating\.js/, /src\/lib\/explorerChange\.js/, /src\/lib\/explorerTrust\.js/, /src\/lib\/explorerSafety\.js/, /src\/lib\/conceptNames\.js/, /src\/lib\/slug\.js/, /src\/lib\/explorerSetsWorkspace\.js/, /src\/lib\/explorerReduction\.js/, /src\/lib\/explorerConceptHealth\.js/, /src\/lib\/explorerJsonSchemas\.js/, /src\/lib\/explorerGraphHealth\.js/, /src\/lib\/explorerNodeStatus\.js/, /src\/lib\/explorerWordAtoms\.js/, /src\/lib\/explorerWay\.js/, /src\/lib\/explorerNodeReduction\.js/, /src\/lib\/signInReturn\.js/, /src\/lib\/brainHomeWords\.js/, /src\/lib\/brainHome\.js/, /src\/lib\/brainAdmins\.js/, /src\/lib\/brainAdvancedLinks\.js/, /node_modules/],
+      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/look\.js/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerDemo\.js/, /src\/lib\/tapestry-key-cypher\.js/, /src\/lib\/explorerTable/, /src\/lib\/explorerAddress/, /src\/lib\/explorerConcept\.js/, /src\/lib\/explorerWord\.js/, /src\/lib\/explorerNodes\.js/, /src\/lib\/explorerNodeMarks\.js/, /src\/lib\/explorerTrail\.js/, /src\/lib\/explorerPicture\.js/, /src\/lib\/explorerHeadersPicture\.js/, /src\/lib\/explorerConceptGraph\.js/, /src\/lib\/explorerIntegrationGraph\.js/, /src\/lib\/explorerWordRelationships\.js/, /src\/lib\/explorerRelationship\.js/, /src\/lib\/explorerLinks\.js/, /src\/lib\/explorerNonWord\.js/, /src\/lib\/explorerPart\.js/, /src\/lib\/explorerPanels\.js/, /src\/lib\/explorerAdvanced\.js/, /src\/lib\/explorerSearch\.js/, /src\/lib\/explorerGraphPicker\.js/, /src\/lib\/explorerTapestry\.js/, /src\/lib\/explorerFailure\.js/, /src\/lib\/explorerFloating\.js/, /src\/lib\/explorerChange\.js/, /src\/lib\/explorerTrust\.js/, /src\/lib\/explorerSafety\.js/, /src\/lib\/conceptNames\.js/, /src\/lib\/slug\.js/, /src\/lib\/explorerSetsWorkspace\.js/, /src\/lib\/explorerReduction\.js/, /src\/lib\/explorerConceptHealth\.js/, /src\/lib\/explorerJsonSchemas\.js/, /src\/lib\/explorerGraphHealth\.js/, /src\/lib\/explorerNodeStatus\.js/, /src\/lib\/explorerWordAtoms\.js/, /src\/lib\/explorerWay\.js/, /src\/lib\/explorerNodeReduction\.js/, /src\/lib\/signInReturn\.js/, /src\/lib\/brainHomeWords\.js/, /src\/lib\/brainHome\.js/, /src\/lib\/brainAdmins\.js/, /src\/lib\/brainAdvancedLinks\.js/, /node_modules/],
     },
   },
   server: {

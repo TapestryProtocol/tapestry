@@ -81,7 +81,7 @@ The rules read the number of links with `:has()`, since Advanced is a choice and
 
 **Not taken:** leaving out the mark at the narrowest widths. Its link goes to the same place as Home, and without it the words could stand 8 px apart at 320 px. It would take the logo off the bar there, which is for the owners to decide.
 
-A second look for this bar has to make the same room, with its own type. Test BB13 adds up Linen's.
+A second look for this bar has to make the same room, with its own type. Test BB13 adds up Linen's, and KB9 Kilim's.
 
 ## Amendment 1 (2026-12-29): Kilim for the same bar and pages
 
@@ -100,8 +100,8 @@ Its link has the ground's colour, as the open tab has on the design system's top
 
 ### What the wiring needs
 
-- `BrainTopBar` has to import `kilim-brain.css`, and `kilim.css` has to come after the Explorer's stylesheets, as Decision 4 says for Linen.
-- `BrainTopBar` picks the logo by Light or Dark. In Kilim it has to go by the bar's ground: the version for dark grounds in Light, where the bar is black, and the plain one in Dark, where it is yellow. The small mark goes the same way. With today's choice the name and rows have 1:1 on the black bar and 1.41:1 on the yellow one. Test BB7 pins today's choice and has to learn the skin.
-- KB8 holds that nothing uses the file. The story that wires it replaces that test.
+- `BrainTopBar` imports `kilim-brain.css`, and `kilim.css` comes after the Explorer's stylesheets, as Decision 4 says for Linen. `kilim.css` then loads last and sets the page's font again, so one heavier rule in `kilim-brain.css` asks for figures of one width.
+- `BrainTopBar` picked the logo by Light or Dark. It now goes by the bar's ground: the version for dark grounds in Light, where the bar is black, and the plain one in Dark, where it is yellow. The small mark goes the same way. By Light or Dark alone the name and rows would have 1:1 on the black bar and 1.41:1 on the yellow one.
+- KB8 held that nothing used the file. Story 4 wires it, and KB8 now holds where it is brought in.
 
 - **Firmware reinstall required?** No.

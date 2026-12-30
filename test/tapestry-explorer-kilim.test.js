@@ -1,13 +1,13 @@
 'use strict';
 /**
- * tapestry-explorer-finish #7: Kilim (skin 1) stylesheet for the Explorer and the sign-in page, unwired.
+ * tapestry-explorer-finish #7: Kilim (skin 1) stylesheet for the Explorer and the sign-in page.
  *
  * Story: engineering-team/stories/tapestry-explorer-finish/7-kilim-for-the-explorer-and-the-sign-in-page-the-stylesheet.md
  * ADR:   engineering-team/decisions/tapestry-explorer-finish/0005-kilim-stylesheet-and-shared-rules-follow-up.md
  * Plan:  engineering-team/stories/tapestry-explorer-finish/7-kilim-for-the-explorer-and-the-sign-in-page-the-stylesheet.test-plan.md (KM1-KM17)
  *
  * Stack-free. Both stylesheets are parsed and compared structurally, fonts are checked against disk and ALWAYS_OPEN,
- * contrast is computed from the token maps, and an unwired guard ensures nothing imports kilim.css yet.
+ * contrast is computed from the token maps, and the two places that import kilim.css are checked.
  */
 
 const fs = require('fs');
@@ -301,17 +301,18 @@ test('KM6: words read at 4.5:1 or more on every Kilim ground they stand on, and 
   assert(low.length === 0, low.join('; '));
 });
 
-// ── Unwired guard ─────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Where it is brought in ────────────────────────────────────────────────────────────────────────────────────────
 
-test('KM7: nothing imports kilim.css yet, and nothing outside the two Kilim stylesheets sets or mentions data-skin="1"', () => {
+test('KM7: kilim.css comes in right after linen.css in the two places that need it, and only the files of the look name skin 1 or Kilim', () => {
   const code = filesUnder('ui/src', /\.(jsx|js|css)$/);
-  const imports = code.filter((f) => ![KILIM_CSS, KILIM_BRAIN_CSS].includes(f) && /kilim\.css/i.test(read(f)));
-  assert(imports.length === 0, `nothing imports kilim.css yet; named in ${show(imports)}`);
-  // The brain's own pages have their Kilim rules in a second stylesheet beside this one (test/brain-pages-kilim.test.js).
-  const mentions = code.filter((f) => ![KILIM_CSS, KILIM_BRAIN_CSS].includes(f) && /data-skin=["']?1["']?|kilim/i.test(read(f)));
-  assert(mentions.length === 0, `nothing outside the two Kilim stylesheets names data-skin="1" or kilim; named in ${show(mentions)}`);
+  const brings = code.filter((f) => /import '[^']*skins\/kilim\.css'/.test(read(f))).sort();
+  assert(show(brings) === show(['ui/src/pages/SignIn.jsx', 'ui/src/pages/explorer/ExplorerFrame.jsx']), `the two files that bring linen.css; got ${show(brings)}`);
+  for (const f of brings) assert(/import '([^']*skins\/)linen\.css';\nimport '\1kilim\.css';/.test(read(f)), `${f} brings kilim.css on the line after linen.css`);
+  const look = [KILIM_CSS, 'ui/src/skins/kilim-brain.css', 'ui/src/skins/skin.js', 'ui/src/context/LookContext.jsx', 'ui/src/components/LookControl.jsx', 'ui/src/components/BrainTopBar.jsx', ...brings];
+  const mentions = code.filter((f) => !look.includes(f) && /data-skin=["']?1["']?|kilim/i.test(read(f)));
+  assert(mentions.length === 0, `no other file names data-skin="1" or kilim; named in ${show(mentions)}`);
   const html = read('ui/index.html');
-  assert(!/kilim|data-skin=["']?1["']?/i.test(html), 'ui/index.html does not reference kilim or data-skin="1"');
+  assert(!/data-skin|kilim\.css/i.test(html), 'ui/index.html sets no skin and loads no sheet of its own');
 });
 
 // ── Helpers for browser-drawn checks: specificity, colour resolution, and structural selector matching ────────────

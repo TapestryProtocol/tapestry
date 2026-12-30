@@ -8,13 +8,13 @@ Date: 2026-12-29
 
 A brain's bar and its own four pages wear Linen, skin 2 of the Tapestry design system (story 2). Kilim is skin 1: a yellow ground with black and white, square corners and heavy rules. The Explorer and the sign-in page get their Kilim stylesheet in `tapestry-explorer-finish` 7. That stylesheet has nothing for the brain's bar, or for Home, Connect, Advanced and Settings.
 
-No person can choose a skin yet. That control, and the wiring behind it, are a later story.
+This story gives nobody a way to choose a skin. Story 4 adds that control and brings the file in.
 
 ## User-facing description
 
 As the owner or an admin of a brain, I want each of its pages ready in Kilim, so that when I can choose that look no page of my brain is left in the other one.
 
-In this story nobody sees a change. It adds a stylesheet that nothing loads.
+This story adds the stylesheet and nobody sees a change from it alone. Story 4 loads it and lets a person choose it.
 
 ## Acceptance criteria
 
@@ -24,7 +24,7 @@ In this story nobody sees a change. It adds a stylesheet that nothing loads.
 - AC4 (Every state): What is current, chosen or open keeps its colours under the pointer. What can't be used doesn't answer the pointer.
 - AC5 (Readable, and visible focus): Text reaches 4.5:1 on its ground in every state. The edge of a control reaches 3:1, and so does the ring that shows where the keyboard is.
 - AC6 (Kilim's values only): The file declares no value of Kilim's and has no colour, font, shadow or rounded corner of its own.
-- AC7 (Not used): Nothing imports the file, and the built app has no rule from it. A page in Linen draws the same with the file loaded.
+- AC7 (Linen stays as it is): A page in Linen draws the same with the file loaded. `BrainTopBar.jsx` imports it (story 4).
 
 ## Concepts touched
 
@@ -33,7 +33,7 @@ None. The story adds a stylesheet; it reads and writes nothing in the graph.
 ## Out of scope
 
 - The choice of a skin: where it is kept, its control in Settings, and what `skinFor` answers.
-- The logo's version for Kilim, which needs a change in `BrainTopBar.jsx`. ADR 0001 Amendment 1 says which.
+- The logo's version for Kilim, which story 4 changes in `BrainTopBar.jsx`. ADR 0001 Amendment 1 says why.
 - Slanted bars and woven threads. A script draws them.
 - `kilim.css`, its values and its fonts (`tapestry-explorer-finish` 7). This file draws nothing right until that one is loaded too.
 
