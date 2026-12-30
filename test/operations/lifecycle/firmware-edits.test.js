@@ -322,6 +322,7 @@ const KINDS = {
   'section-removed': ['node', { node: K, concept: 'kz', field: 'f', was: {}, now: null }],
   'schema-changed': ['property', { concept: 'kz', node: K, was: {}, now: {} }],
   'properties-set-aligned': ['property', { concept: 'kz', node: K, labelled: 1, linked: 0, elementsAdded: 0 }],
+  'definitions-aligned': ['property', { concept: 'kz', nodes: [K] }],
   'property-added': ['property', { concept: 'kz', node: K, field: 'f', path: ['f'], now: {} }],
   'property-changed': ['property', { concept: 'kz', node: K, field: 'f', path: ['f'], was: {}, now: {} }],
   'property-removed': ['property', { concept: 'kz', node: K, field: 'f', path: ['f'], was: {} }],

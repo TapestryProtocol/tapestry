@@ -176,7 +176,7 @@ function buildTarget({ woven, ta, held = new Map(), only = null, described = new
       json.relationshipType = { slug: kernel ? kernel.slug : c.alias, alias: c.alias, name: nameOf(c), category: kernel ? kernel.category : null };
     }
     const place = fieldOf.get(n);
-    if (place) json.property = { ...require('../../operations/catalog/graph/_properties').viewOf(place.field, place.piece, place.kids), schema: place.piece };
+    if (place) json.property = { ...require('../../operations/catalog/graph/_properties').viewOf(place.field, place.piece, place.kids.map((k) => ({ field: k.field, definition: definitionOf(k) }))), schema: place.piece };
     else if (reached.includes(N.PROPERTY)) json.property = { key: nameOf(c), title: CN.toTitleName(nameOf(c)), type: 'string' };
     if (reached.includes(N.GRAPH_RULE)) {
       const numbered = /^R(\d+)$/.exec(nameOf(c));

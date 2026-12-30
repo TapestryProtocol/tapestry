@@ -241,7 +241,7 @@ function asOf0132(role, text, g, d) {
   const j = JSON.parse(text);
   const section = JSON.parse(C.tags(g, d.concept.nodes.jsonSchema).find((t) => t.type === 'json').value).jsonSchema.properties[d.concept.key];
   if (role === 'primaryProperty') {
-    j.property = { ...j.property, title: section.title, description: section.description, schema: { ...section, properties: {} } };
+    j.property = { ...j.property, title: section.title, description: section.description, properties: section.properties, schema: { ...section, properties: {} } };
   } else {
     const pp = JSON.parse(C.tags(g, d.concept.nodes.primaryProperty).find((t) => t.type === 'json').value).word.slug;
     for (const f of NEW_FIELDS) {

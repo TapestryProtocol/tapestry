@@ -65,6 +65,8 @@
  *   FV48 a newer version's names and descriptions are taken where nobody edited them, and a person's own stay
  *   FV49 a weft's fields and their schemas are its concept's: required, kinds of value and the values a link allows
  *   FV50 such a concept takes a field made here, and its file's fields change here; one with no schema stays as it is
+ *   FV66 a file's object field lists the full definitions of the fields under it, and the file reads back the same (story
+ *        graph-operations-first-slice #138)
  *   FV51 a newer version brings fields to a concept in use: older things stay, and are listed where they don't fit
  *   FV52 a text file gives a thing its fields' values: they are kept as the app keeps its own, and a newer version's are
  *        taken where nobody changed them; one that points at no node beneath, or on a concept, refuses the file
@@ -805,6 +807,19 @@ test("FV50 a file's concept takes a field here, and its file's fields change her
   assert(shown(after) === 'breed:string:true: age:integer:false: tail:string:false:' && after.properties[1].description === 'In years.' && after.treeInLine === true, show(after.properties));
   assert(tagOf(a.state(), 'dogs#500011', 'json') === was && byKey(a.state(), 'dogs#500013'), "a file's field nobody changed is as it was");
   assert(F.data(a, 'wire').tight && F.data(a, 'back').changed === false, 'the file is unchanged');
+});
+
+test("FV66 a file's object field lists the full definitions of the fields under it, and the file reads back the same", () => {
+  const COAT = grow(FIELDS, ['500014 {"name":"coat"}', '500015 {"name":"colour"}'], ['99023 99004 500014', '99023 99004 500015', '500014 100003 500002', '500015 100003 500014']);
+  const colour = { enum: ['red', 'black'], type: 'string' };
+  const file = dogs(COAT, ...SAYS, [500014, { schema: { type: 'object' } }], [500015, { description: 'Seen from afar.', schema: colour }]);
+  const a = v2(seeded().state, [load('dogs', file), dog('dog'), out('back', 'dogs'), wire]);
+  F.data(a, 'dogs');
+  const held = jsonOf(a.state(), 'dogs#500014').property;
+  const sorted = (x) => show(Object.entries(x || {}).sort());
+  assert(sorted(held.properties.colour) === sorted({ ...colour, description: 'Seen from afar.' }), `coat holds colour's full definition (ADR graph-operations-first-slice/0138 Decision 3); got ${show(held)}`);
+  assert(F.data(a, 'dog').problems.every((p) => p.code !== 'definitions-behind'), show(F.data(a, 'dog').problems));
+  assert(F.data(a, 'back').changed === false && F.data(a, 'wire').tight, 'the file reads back as it was');
 });
 
 test('FV51 a newer version brings fields to a concept in use: what is there stays, and is listed where it does not fit', () => {

@@ -55,7 +55,7 @@ const ANSWER_KEYS = ['author', 'concept', 'elements', 'fieldsUsed', 'firmware', 
 const NODE_KEYS = ['address', 'author', 'name', 'own', 'tapestryKey'];
 // Story tapestry-explorer-change #16 adds holdsReference (ADR tapestry-explorer-change/0016 Decision 3).
 const PROPERTY_KEYS = ['description', 'enumerates', 'holdsReference', 'marked', 'name', 'path', 'property', 'required', 'retired', 'type'];
-const REPORTS = ['missing-core-node', 'no-primary-property', 'no-schema', 'no-superset', 'not-wrapped', 'properties-cut', 'schema-too-large', 'tangled-tree', 'tree-behind-schema', 'unreadable-elements', 'unreadable-schema'];
+const REPORTS = ['definitions-behind', 'missing-core-node', 'no-primary-property', 'no-schema', 'no-superset', 'not-wrapped', 'properties-cut', 'schema-too-large', 'tangled-tree', 'tree-behind-schema', 'unreadable-elements', 'unreadable-schema'];
 
 function needDecl() {
   if (!fs.existsSync(DECL)) throw new Error('src/operations/catalog/graph/describe-concept.js does not exist yet (ADR graph-operations-first-slice/0065 Decision 1)');

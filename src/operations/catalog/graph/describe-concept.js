@@ -55,6 +55,7 @@ const PROBLEMS = Object.freeze({
   'no-primary-property': 'no primary property, on a concept made here, or more than one: properties is null',
   'tangled-tree': `a property node under more than one parent, or more than 32 levels down: it and what hangs under it are left out of properties; the first ${MAX_TANGLED} are named, one report each, and one more report counts the rest`,
   'tree-behind-schema': "the property tree and the schema differ (treeInLine false): for the instance's own concept, not firmware's, the next property write brings the tree in line",
+  'definitions-behind': "the primary property, or a property with properties under it, doesn't hold their full definitions as their own nodes do: each such node is named with the fields that differ. The schema and what fits it are unaffected; for the instance's own concept, not firmware's while firmware safety is on, the next property write or graph align-properties brings them in line (graph set-schema alone when the schema isn't one the property writes can read), but for another author's node, which stays as it is and is reported apart. A field with no node of its own isn't judged here: that is tree-behind-schema",
   'missing-core-node': 'one of the eight core nodes is missing: concept.nodes holds null for it',
   'unreadable-elements': "sampled elements whose JSON can't be read: fieldsUsed.unreadable counts them",
   'schema-too-large': `a schema document over ${count(MAX_SCHEMA)} characters: schema.document is null`,
@@ -418,6 +419,17 @@ async function propertiesPart(read, key, label, oKey, schema, marked, report, D,
       retired: typeof rec.node.retired === 'string' ? rec.node.retired : null,
     };
   });
+  const behind = tree.tangled.length ? [] : P.listsBehind(tree, schema.section);
+  if (behind.length) {
+    const fieldsOf = (l) => `${l.slice(0, 10).join(', ')}${l.length > 10 ? ` and ${l.length - 10} more` : ''}`;
+    const said = (list) => list.map(({ rec, fields }) => `${rec.field ? `${JSON.stringify(rec.field)} ` : ''}(${rec.key}): ${fieldsOf(fields)}`).join('; ');
+    // In the instance's own concept, another author's node keeps what it holds (ADR graph-operations-first-slice/0138 Amendment 2).
+    const theirs = writable ? behind.filter(({ rec }) => !rec.own) : [];
+    const ours = behind.filter((b) => !theirs.includes(b));
+    const inTheWay = P.below(tree).some((r) => !r.own) ? " Either is refused where it would have to change another author's node." : '';
+    if (ours.length) report('definitions-behind', `In ${label}, these don't hold the definitions the properties under them do. ${said(ours)}.${!writable ? '' : schema.comparable ? ` The next property write brings them in line, and graph align-properties does only that.${inTheWay}` : ' The property writes refuse this concept until graph set-schema replaces its schema, which brings them in line too.'}`);
+    if (theirs.length) report('definitions-behind', `In ${label}, these of another author's don't hold the definitions the properties under them do. ${said(theirs)}. No operation changes another author's node, so they stay as they are; the schema and what fits it are unaffected.`);
+  }
   let inLine = null;
   if (schema.comparable && !tree.tangled.length) {
     const plan = P.planFor(tree, schema.section);
