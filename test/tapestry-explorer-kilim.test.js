@@ -4,7 +4,7 @@
  *
  * Story: engineering-team/stories/tapestry-explorer-finish/7-kilim-for-the-explorer-and-the-sign-in-page-the-stylesheet.md
  * ADR:   engineering-team/decisions/tapestry-explorer-finish/0005-kilim-stylesheet-and-shared-rules-follow-up.md
- * Plan:  engineering-team/stories/tapestry-explorer-finish/7-kilim-for-the-explorer-and-the-sign-in-page-the-stylesheet.test-plan.md (KM1-KM7)
+ * Plan:  engineering-team/stories/tapestry-explorer-finish/7-kilim-for-the-explorer-and-the-sign-in-page-the-stylesheet.test-plan.md (KM1-KM15)
  *
  * Stack-free. Both stylesheets are parsed and compared structurally, fonts are checked against disk and ALWAYS_OPEN,
  * contrast is computed from the token maps, and an unwired guard ensures nothing imports kilim.css yet.
@@ -308,7 +308,7 @@ test('KM7: nothing imports kilim.css yet, and nothing outside kilim.css sets or 
   assert(!/kilim|data-skin=["']?1["']?/i.test(html), 'ui/index.html does not reference kilim or data-skin="1"');
 });
 
-// ── Round 1 helpers: specificity, colour resolution, and structural selector matching ─────────────────────────────
+// ── Helpers for browser-drawn checks: specificity, colour resolution, and structural selector matching ────────────
 
 function splitTopLevel(str, sep) {
   const out = [];
@@ -641,7 +641,7 @@ function explorerTokens(rules, theme, dark) {
   return { ...theme, ...sharedExplorer, ...baseExplorer, ...darkExplorer };
 }
 
-// ── Round 1: Fault 1 — Block tone and role tokens ─────────────────────────────────────────────────────────────────
+// ── Browser-drawn check: tone and role tokens inside blocks ───────────────────────────────────────────────────────
 
 test('KM8: every tone and role token used by Explorer stylesheets reads against every block fill in Light and in Dark', () => {
   const css = needKilim();
@@ -723,7 +723,7 @@ test('KM8: every tone and role token used by Explorer stylesheets reads against 
   assert(failures.length === 0, failures.slice(0, 12).join('; ') + (failures.length > 12 ? ` (+${failures.length - 12} more)` : ''));
 });
 
-// ── Round 1: Fault 2 — State-vs-rest specificity and contrast ─────────────────────────────────────────────────────
+// ── Browser-drawn check: state-vs-rest specificity and contrast ───────────────────────────────────────────────────
 
 test('KM9: every state-filled element beats rest colour rules without !important and keeps 4.5:1 contrast in Light and Dark', () => {
   needKilim();
@@ -777,7 +777,7 @@ test('KM9: every state-filled element beats rest colour rules without !important
   assert(failures.length === 0, failures.join('; '));
 });
 
-// ── Round 1: Fault 3 — Focus rings against surrounding surface ────────────────────────────────────────────────────
+// ── Browser-drawn check: focus rings against surrounding surface ──────────────────────────────────────────────────
 
 const FOCUS_SURFACES = new Map([
   [`${HERE} .explorer :focus-visible`, ['--tp-ground', '--tp-bar']],
@@ -856,7 +856,7 @@ test('KM10: every focus ring has at least 3:1 contrast against the surface it st
   assert(failures.length === 0, failures.join('; '));
 });
 
-// ── Round 1: Fault 4 — Unified disabled controls and Set up's Install button ──────────────────────────────────────
+// ── Browser-drawn check: unified disabled controls and Set up's Install button ────────────────────────────────────
 
 test('KM11: disabled boxed controls share one visible, readable look on ground and card, and match Set up\'s real Install button', async () => {
   needKilim();
@@ -920,7 +920,7 @@ test('KM11: disabled boxed controls share one visible, readable look on ground a
   assert(failures.length === 0, failures.join('; '));
 });
 
-// ── Round 1: Fault 5 — Sign-in error shows one frame only ─────────────────────────────────────────────────────────
+// ── Browser-drawn check: sign-in error shows one frame only ───────────────────────────────────────────────────────
 
 test('KM12: opening LoginErrorModal over the sign-in page hides the sign-in card only above the bottom-sheet width', () => {
   const { rules } = looks(KILIM_CSS, HERE, DARK);
@@ -948,7 +948,7 @@ test('KM12: opening LoginErrorModal over the sign-in page hides the sign-in card
   assert(bad.length === 0, `hiding rule applies at or below ${sheetMax}px bottom-sheet width: ${bad.map(keyOf).join('; ')}`);
 });
 
-// ── Round 1: Fault 6 — Explicit strong / b weight <= heaviest named weight ────────────────────────────────────────
+// ── Browser-drawn check: explicit strong / b weight <= heaviest named weight ──────────────────────────────────────
 
 test('KM13: strong and b set an explicit weight no heavier than the heaviest weight kilim.css sets by name', () => {
   const { rules } = looks(KILIM_CSS, HERE, DARK);
@@ -983,7 +983,7 @@ test('KM13: strong and b set an explicit weight no heavier than the heaviest wei
   assert(failures.length === 0, failures.join('; '));
 });
 
-// ── Round 1: Faults 7 & 8 — Sort header baseline and picture card room ────────────────────────────────────────────
+// ── Browser-drawn check: sort header baseline, picture card room, and left edge ───────────────────────────────────
 
 function parsePx(tok) {
   if (!tok) return null;
@@ -1014,7 +1014,7 @@ test('KM14: sort header controls keep symmetric top/bottom borders, and picture 
   const { rules } = looks(KILIM_CSS, HERE, DARK);
   const failures = [];
 
-  // Fault 7: symmetric top & bottom border on sortable table header controls.
+  // Added after the stylesheet was first drawn in a browser: sortable table header controls keep symmetric top & bottom borders.
   const sortRule = rules.find((r) => !r.context && r.selector === `${HERE} .explorer .explorer-table thead th .explorer-text-control`);
   assert(sortRule, 'found sort header rule in kilim.css');
   const sortMap = Object.fromEntries(sortRule.decls);
@@ -1022,7 +1022,7 @@ test('KM14: sort header controls keep symmetric top/bottom borders, and picture 
   const bb = borderWidthFromValue(sortMap['border-bottom'] || sortMap['border-bottom-width'] || sortMap.border) ?? 0;
   if (bt !== bb) failures.push(`sort header border-top (${bt}px) !== border-bottom (${bb}px)`);
 
-  // Fault 8 + Round 2 A1: picture cards keep 70px room inside 72px, 3px left border when untrusted,
+  // Added after the stylesheet was first drawn in a browser: picture cards keep 70px room inside 72px, a 3px left border when untrusted,
   // and box-shadow layers that never paint left of the border box while covering top, right, bottom, and both right corners to 3px.
   const baseRule = rules.find((r) => !r.context && r.selector === `${HERE} .explorer .explorer-picture-node`);
   const tintRule = rules.find((r) => !r.context && r.selector === `${HERE} .explorer .explorer-picture-node.explorer-headers-card.is-tinted`);
@@ -1069,7 +1069,7 @@ test('KM14: sort header controls keep symmetric top/bottom borders, and picture 
   assert(failures.length === 0, failures.join('; '));
 });
 
-// ── Round 1: Faults 9 & 10 — Whole picture Dark chip samples and full Explorer border-radius audit ────────────────
+// ── Browser-drawn check: whole-picture chip samples and full Explorer border-radius audit ─────────────────────────
 
 const RADIUS_LEFT_OUT = new Map([
   ['.explorer .explorer-whole-shape[data-shape-of="header"]', 'semantic diagram shape (concept header), kept as-is'],
@@ -1093,7 +1093,7 @@ test('KM15: kilim.css sets no --line or off-token colours, whole-picture chip sa
   const expTokRules = parseCss(read('ui/src/pages/explorer/explorer-tokens.css'));
   const failures = [];
 
-  // Round 2 A2: no --line override anywhere in kilim.css, and no literal colour outside the two token rules.
+  // Added after the stylesheet was first drawn in a browser: no --line override anywhere in kilim.css, and no literal colour outside the two token rules.
   const literalColorRe = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\s*\(/i;
   for (const r of rules) {
     const isTokenBlock = !r.context && (r.selector === HERE || r.selector === DARK);
@@ -1103,7 +1103,7 @@ test('KM15: kilim.css sets no --line or off-token colours, whole-picture chip sa
     }
   }
 
-  // 9A + Round 2 A2: raw explorer-graphical.css line colours measured against the surface the sample actually sits on.
+  // Raw explorer-graphical.css line colours measured against the surface the sample actually sits on.
   const expTokLight = Object.fromEntries(expTokRules.filter((r) => !r.context && r.selector === '.explorer').flatMap((r) => r.decls).filter(([p]) => p.startsWith('--')));
   const expTokDark = { ...expTokLight, ...Object.fromEntries(expTokRules.filter((r) => !r.context && r.selector === ':root[data-appearance="dark"] .explorer').flatMap((r) => r.decls).filter(([p]) => p.startsWith('--'))) };
   const wholeLight = Object.fromEntries(graphRules.filter((r) => r.selector === '.explorer .explorer-whole').flatMap((r) => r.decls).filter(([p]) => p.startsWith('--')));
@@ -1141,7 +1141,7 @@ test('KM15: kilim.css sets no --line or off-token colours, whole-picture chip sa
     }
   }
 
-  // 9B & 10: audit EVERY border-radius across all Explorer stylesheets.
+  // Audit every border-radius across all Explorer stylesheets.
   const kilimExplorerTokens = { ...light, ...Object.fromEntries(rules.filter((r) => !r.context && r.selector === `${HERE} .explorer`).flatMap((r) => r.decls).filter(([p]) => p.startsWith('--'))) };
   const foundRadii = new Map();
   for (const f of EXPLORER_STYLESHEETS) {
