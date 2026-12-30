@@ -20,6 +20,33 @@ const PovContext = createContext(null);
 
 const POV_STORAGE_PREFIX = 'bs_pov_';
 
+function getStorage() {
+  try {
+    if (typeof window !== 'undefined' && 'localStorage' in window) return window.localStorage;
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function readPovCache(pubkey) {
+  if (!pubkey) return null;
+  try {
+    const storage = getStorage();
+    return storage ? storage.getItem(POV_STORAGE_PREFIX + pubkey) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePovCache(pubkey, pov) {
+  if (!pubkey) return;
+  try {
+    const storage = getStorage();
+    if (storage) storage.setItem(POV_STORAGE_PREFIX + pubkey, pov);
+  } catch { /* storage blocked: choice still holds for this page */ }
+}
+
 export function usePov() {
   return useContext(PovContext);
 }
@@ -37,7 +64,7 @@ export function PovProvider({ children }) {
   useEffect(() => {
     if (!user) return;
     hydratedRef.current = false; // re-hydrate on account switch
-    const cached = localStorage.getItem(POV_STORAGE_PREFIX + user.pubkey);
+    const cached = readPovCache(user.pubkey);
     setSelectedPov(cached === 'user' || cached === 'nosfabrica' ? cached : 'nosfabrica');
     (async () => {
       try {
@@ -60,7 +87,7 @@ export function PovProvider({ children }) {
   // hydration so the default is never written over a saved value on mount.
   useEffect(() => {
     if (!user || !selectedPov || !hydratedRef.current) return;
-    localStorage.setItem(POV_STORAGE_PREFIX + user.pubkey, selectedPov);
+    writePovCache(user.pubkey, selectedPov);
     fetch('/api/user-prefs', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
