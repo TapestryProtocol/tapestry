@@ -18,6 +18,7 @@
  */
 
 const { runCypher } = require('../../lib/neo4j-driver');
+const primaryLink = require('../../lib/primaryPropertyLink');
 const Ajv = require('ajv');
 const ajv = new Ajv({ allErrors: true, strict: false, validateSchema: false });
 const firmware = require('../../lib/routeFirmware');
@@ -133,12 +134,12 @@ async function handleSkeletons(req, res) {
       ${nameFilter}
       OPTIONAL MATCH (h)-[:IS_THE_CONCEPT_FOR]->(sup:Superset)
       OPTIONAL MATCH (js:JSONSchema)-[:IS_THE_JSON_SCHEMA_FOR]->(h)
-      OPTIONAL MATCH (pp:Property)-[:IS_THE_PRIMARY_PROPERTY_FOR]->(h)
+      OPTIONAL MATCH ${primaryLink.up()}
       OPTIONAL MATCH (props)-[:IS_THE_PROPERTIES_SET_FOR]->(h)
       OPTIONAL MATCH (cg)-[:IS_THE_CORE_GRAPH_FOR]->(h)
       OPTIONAL MATCH (conceptG)-[:IS_THE_CONCEPT_GRAPH_FOR]->(h)
       OPTIONAL MATCH (ptg)-[:IS_THE_PROPERTY_TREE_GRAPH_FOR]->(h)
-      RETURN t.value AS concept, h.uuid AS uuid,
+      RETURN DISTINCT t.value AS concept, h.uuid AS uuid,
              sup IS NOT NULL AS superset,
              js IS NOT NULL AS schema,
              pp IS NOT NULL AS primaryProp,
@@ -176,7 +177,7 @@ async function handleWiring(req, res) {
       { name: 'IS_A_SUPERSET_OF: Superset/Set → Superset/Set', cypher: `MATCH (a)-[:IS_A_SUPERSET_OF]->(b) WHERE NOT ((a:Superset OR a:Set) AND (b:Superset OR b:Set)) RETURN a.name AS fromNode, labels(a) AS fromLabels, b.name AS toNode, labels(b) AS toLabels` },
       { name: 'IS_A_PROPERTY_OF: Property → JSONSchema/Property', cypher: `MATCH (a)-[:IS_A_PROPERTY_OF]->(b) WHERE NOT (a:Property AND (b:JSONSchema OR b:Property)) RETURN a.name AS fromNode, labels(a) AS fromLabels, b.name AS toNode, labels(b) AS toLabels` },
       { name: 'IS_THE_JSON_SCHEMA_FOR: JSONSchema → ListHeader', cypher: `MATCH (a)-[:IS_THE_JSON_SCHEMA_FOR]->(b) WHERE NOT (a:JSONSchema AND b:ListHeader) RETURN a.name AS fromNode, labels(a) AS fromLabels, b.name AS toNode, labels(b) AS toLabels` },
-      { name: 'IS_THE_PRIMARY_PROPERTY_FOR: Property → ListHeader', cypher: `MATCH (a)-[:IS_THE_PRIMARY_PROPERTY_FOR]->(b) WHERE NOT (a:Property AND b:ListHeader) RETURN a.name AS fromNode, labels(a) AS fromLabels, b.name AS toNode, labels(b) AS toLabels` },
+      { name: 'IS_THE_PRIMARY_PROPERTY_FOR: Property → ListHeader/JSONSchema', cypher: `MATCH ${primaryLink.direct('a', 'b')} WHERE NOT (a:Property AND (b:ListHeader OR b:JSONSchema)) RETURN a.name AS fromNode, labels(a) AS fromLabels, b.name AS toNode, labels(b) AS toLabels` },
       { name: 'ENUMERATES: ListHeader → Property', cypher: `MATCH (a)-[:ENUMERATES]->(b) WHERE NOT (a:ListHeader AND b:Property) RETURN a.name AS fromNode, labels(a) AS fromLabels, b.name AS toNode, labels(b) AS toLabels` },
       { name: 'IS_THE_CORE_GRAPH_FOR: ListItem → ListHeader', cypher: `MATCH (a)-[:IS_THE_CORE_GRAPH_FOR]->(b) WHERE NOT (a:ListItem AND b:ListHeader) RETURN a.name AS fromNode, labels(a) AS fromLabels, b.name AS toNode, labels(b) AS toLabels` },
       { name: 'IS_THE_CONCEPT_GRAPH_FOR: ListItem → ListHeader', cypher: `MATCH (a)-[:IS_THE_CONCEPT_GRAPH_FOR]->(b) WHERE NOT (a:ListItem AND b:ListHeader) RETURN a.name AS fromNode, labels(a) AS fromLabels, b.name AS toNode, labels(b) AS toLabels` },
@@ -243,7 +244,7 @@ async function handleBios(req, res) {
              CASE WHEN h IS NULL THEN false ELSE h:ConceptHeader END AS cth,
              CASE WHEN h IS NULL THEN false ELSE EXISTS { MATCH (h)-[:IS_THE_CONCEPT_FOR]->(:Superset) } END AS superset,
              CASE WHEN h IS NULL THEN false ELSE EXISTS { MATCH (:JSONSchema)-[:IS_THE_JSON_SCHEMA_FOR]->(h) } END AS schema,
-             CASE WHEN h IS NULL THEN false ELSE EXISTS { MATCH (:Property)-[:IS_THE_PRIMARY_PROPERTY_FOR]->(h) } END AS primaryProp,
+             CASE WHEN h IS NULL THEN false ELSE EXISTS { MATCH ${primaryLink.up(':Property')} } END AS primaryProp,
              CASE WHEN h IS NULL THEN false ELSE EXISTS { MATCH ()-[:IS_THE_PROPERTIES_SET_FOR]->(h) } END AS properties,
              CASE WHEN h IS NULL THEN false ELSE EXISTS { MATCH ()-[:IS_THE_CORE_GRAPH_FOR]->(h) } END AS coreGraph,
              CASE WHEN h IS NULL THEN false ELSE EXISTS { MATCH ()-[:IS_THE_CONCEPT_GRAPH_FOR]->(h) } END AS conceptGraph,
@@ -369,12 +370,12 @@ async function handleHealth(req, res) {
         MATCH (h:ListHeader)-[:HAS_TAG]->(t:NostrEventTag {type: 'names'})
         OPTIONAL MATCH (h)-[:IS_THE_CONCEPT_FOR]->(sup:Superset)
         OPTIONAL MATCH (js:JSONSchema)-[:IS_THE_JSON_SCHEMA_FOR]->(h)
-        OPTIONAL MATCH (pp:Property)-[:IS_THE_PRIMARY_PROPERTY_FOR]->(h)
+        OPTIONAL MATCH ${primaryLink.up()}
         OPTIONAL MATCH (props)-[:IS_THE_PROPERTIES_SET_FOR]->(h)
         OPTIONAL MATCH (cg)-[:IS_THE_CORE_GRAPH_FOR]->(h)
         OPTIONAL MATCH (conceptG)-[:IS_THE_CONCEPT_GRAPH_FOR]->(h)
         OPTIONAL MATCH (ptg)-[:IS_THE_PROPERTY_TREE_GRAPH_FOR]->(h)
-        RETURN t.value AS concept, h.uuid AS uuid,
+        RETURN DISTINCT t.value AS concept, h.uuid AS uuid,
                sup IS NOT NULL AS superset,
                js IS NOT NULL AS schema,
                pp IS NOT NULL AS primaryProp,
@@ -429,7 +430,7 @@ async function handleHealth(req, res) {
                  CASE WHEN h IS NULL THEN false ELSE h:ConceptHeader END AS cth,
                  CASE WHEN h IS NULL THEN false ELSE EXISTS { MATCH (h)-[:IS_THE_CONCEPT_FOR]->(:Superset) } END AS superset,
                  CASE WHEN h IS NULL THEN false ELSE EXISTS { MATCH (:JSONSchema)-[:IS_THE_JSON_SCHEMA_FOR]->(h) } END AS schema,
-                 CASE WHEN h IS NULL THEN false ELSE EXISTS { MATCH (:Property)-[:IS_THE_PRIMARY_PROPERTY_FOR]->(h) } END AS primaryProp,
+                 CASE WHEN h IS NULL THEN false ELSE EXISTS { MATCH ${primaryLink.up(':Property')} } END AS primaryProp,
                  CASE WHEN h IS NULL THEN false ELSE EXISTS { MATCH ()-[:IS_THE_PROPERTIES_SET_FOR]->(h) } END AS properties,
                  CASE WHEN h IS NULL THEN false ELSE EXISTS { MATCH ()-[:IS_THE_CORE_GRAPH_FOR]->(h) } END AS coreGraph,
                  CASE WHEN h IS NULL THEN false ELSE EXISTS { MATCH ()-[:IS_THE_CONCEPT_GRAPH_FOR]->(h) } END AS conceptGraph,
@@ -532,7 +533,7 @@ async function handleConceptsSummary(req, res) {
       MATCH (h:ListHeader)-[:HAS_TAG]->(t:NostrEventTag {type: 'names'})
       OPTIONAL MATCH (h)-[:IS_THE_CONCEPT_FOR]->(sup:Superset)
       OPTIONAL MATCH (js:JSONSchema)-[:IS_THE_JSON_SCHEMA_FOR]->(h)
-      OPTIONAL MATCH (pp:Property)-[:IS_THE_PRIMARY_PROPERTY_FOR]->(h)
+      OPTIONAL MATCH ${primaryLink.up()}
       OPTIONAL MATCH (props)-[:IS_THE_PROPERTIES_SET_FOR]->(h)
       OPTIONAL MATCH (cg)-[:IS_THE_CORE_GRAPH_FOR]->(h)
       OPTIONAL MATCH (conceptG)-[:IS_THE_CONCEPT_GRAPH_FOR]->(h)
@@ -549,7 +550,7 @@ async function handleConceptsSummary(req, res) {
            cg IS NOT NULL AS hasCG,
            conceptG IS NOT NULL AS hasConceptG,
            ptg IS NOT NULL AS hasPTG
-      RETURN h.uuid AS uuid, t.value AS name,
+      RETURN DISTINCT h.uuid AS uuid, t.value AS name,
              isCTH, headerJson,
              hasSup, supJson,
              hasSchema, schemaJson,
@@ -623,7 +624,7 @@ async function handleConcept(req, res) {
       `MATCH (h:ListHeader {uuid: $uuid})
        OPTIONAL MATCH (h)-[:IS_THE_CONCEPT_FOR]->(sup:Superset)
        OPTIONAL MATCH (js:JSONSchema)-[:IS_THE_JSON_SCHEMA_FOR]->(h)
-       OPTIONAL MATCH (pp:Property)-[:IS_THE_PRIMARY_PROPERTY_FOR]->(h)
+       OPTIONAL MATCH ${primaryLink.up()}
        OPTIONAL MATCH (props)-[:IS_THE_PROPERTIES_SET_FOR]->(h)
        OPTIONAL MATCH (cg)-[:IS_THE_CORE_GRAPH_FOR]->(h)
        OPTIONAL MATCH (conceptG)-[:IS_THE_CONCEPT_GRAPH_FOR]->(h)
@@ -824,7 +825,7 @@ async function handleConcept(req, res) {
            (type(r) = 'HAS_ELEMENT' AND b:ListItem) OR
            (type(r) = 'IS_THE_JSON_SCHEMA_FOR' AND a:JSONSchema AND b:ListHeader) OR
            (type(r) = 'IS_A_PROPERTY_OF' AND a:Property AND (b:JSONSchema OR b:Property)) OR
-           (type(r) = 'IS_THE_PRIMARY_PROPERTY_FOR' AND a:Property AND b:ListHeader) OR
+           (type(r) = 'IS_THE_PRIMARY_PROPERTY_FOR' AND a:Property AND (b:ListHeader OR b:JSONSchema)) OR
            (type(r) = 'ENUMERATES' AND a:ListHeader AND b:Property) OR
            (type(r) = 'IS_THE_PROPERTIES_SET_FOR' AND b:ListHeader) OR
            (type(r) = 'IS_THE_CORE_GRAPH_FOR' AND a:ListItem AND b:ListHeader) OR

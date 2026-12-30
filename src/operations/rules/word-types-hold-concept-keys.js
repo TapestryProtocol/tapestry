@@ -22,6 +22,7 @@
  * Its reads go through `read` and nothing else, and it requires what it reads with only when violations() or scan() runs.
  */
 
+const L = require('../../lib/primaryPropertyLink');
 const NAME = 'word-types-hold-concept-keys';
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -68,8 +69,8 @@ async function scan(read, scope, page) {
       )),
       // Its other core nodes, each wired to the header.
       ...keysOf(await read(
-        `MATCH (n)-[:${SCHEMA}|${PRIMARY}|${PROPERTIES}|${TREE}|${CORE}|${GRAPH}]->(h:TapestryNode {tapestryKey: $key})
-         WHERE ${JUDGEABLE('n')}
+        `MATCH ${L.coreUp([SCHEMA, PRIMARY, PROPERTIES, TREE, CORE, GRAPH], { c: 'n', h: 'h:TapestryNode {tapestryKey: $key}' })}
+         WHERE ${L.isCore()} AND ${JUDGEABLE('n')}
          RETURN DISTINCT n.tapestryKey AS key`,
         params,
       )),

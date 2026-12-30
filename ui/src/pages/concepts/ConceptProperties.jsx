@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import primaryLink from '@tapestry/primaryPropertyLink';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import { useCypher } from '../../hooks/useCypher';
 import { useAuth } from '../../context/AuthContext';
@@ -20,7 +21,7 @@ export default function ConceptProperties() {
 
   const { data, loading, error } = useCypher(`
     MATCH (js:JSONSchema)-[:IS_THE_JSON_SCHEMA_FOR]->(h:NostrEvent|TapestryNode {uuid: '${uuid}'})
-    MATCH (p:Property)-[:IS_A_PROPERTY_OF *1..]->(js)
+    MATCH ${primaryLink.toSchema('p:Property', 'js', '1..')}
     OPTIONAL MATCH (p)-[:HAS_TAG]->(j:NostrEventTag {type: 'json'})
     OPTIONAL MATCH (p)-[:IS_A_PROPERTY_OF]->(parent)
     WITH DISTINCT p, head(collect(j.value)) AS json,

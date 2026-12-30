@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
+import primaryLink from '@tapestry/primaryPropertyLink';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCypher } from '../../hooks/useCypher';
 import DataTable from '../../components/DataTable';
@@ -18,14 +19,14 @@ const QUERY = `
   WHERE (h:ListHeader OR h:ConceptHeader) AND h.kind IN [9998, 39998]
   OPTIONAL MATCH (h)-[:IS_THE_CONCEPT_FOR]->(s:Superset)
   OPTIONAL MATCH (js:JSONSchema)-[:IS_THE_JSON_SCHEMA_FOR]->(h)
-  OPTIONAL MATCH (pp)-[:IS_THE_PRIMARY_PROPERTY_FOR]->(h)
+  OPTIONAL MATCH ${primaryLink.up('pp')}
   OPTIONAL MATCH (props)-[:IS_THE_PROPERTIES_SET_FOR]->(h)
   OPTIONAL MATCH (g1)-[:IS_THE_CORE_GRAPH_FOR]->(h)
   OPTIONAL MATCH (g2)-[:IS_THE_CONCEPT_GRAPH_FOR]->(h)
   OPTIONAL MATCH (g3)-[:IS_THE_PROPERTY_TREE_GRAPH_FOR]->(h)
   OPTIONAL MATCH (h)-[:IS_THE_CONCEPT_FOR]->(s)-[:IS_A_SUPERSET_OF*0..5]->(ss)-[:HAS_ELEMENT]->(explicitElem:NostrEvent|ListItem)
   OPTIONAL MATCH (h)-[:IS_THE_CONCEPT_FOR]->(s)-[:IS_A_SUPERSET_OF*0..5]->(setNode)
-  OPTIONAL MATCH (p:Property)-[:IS_A_PROPERTY_OF]->(js)
+  OPTIONAL MATCH ${primaryLink.toSchema('p:Property', 'js', 1)}
   OPTIONAL MATCH (h)-[:HAS_TAG]->(bt:NostrEventTag {type: 'b'})
   WITH h,
     collect(DISTINCT bt.value) AS bValues,

@@ -76,6 +76,8 @@ const readIn = Object.fromEntries(P.SHAPES.map((shape) => [shape, once(() => {
 const sorted = (x) => (Array.isArray(x) ? x.map(sorted).sort((a, b) => (show(a) < show(b) ? -1 : 1)) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sorted(x[k])])) : x);
 function firstDifference(a, b) { const [x, y] = [a, b].map((v) => show(sorted(v))); let i = 0; while (i < x.length && x[i] === y[i]) i += 1; return `today …${x.slice(Math.max(0, i - 90), i + 130)}, here …${y.slice(Math.max(0, i - 90), i + 130)}`; }
 function alike(what, a, b) { assert(show(sorted(a)) === show(sorted(b)), `${what}: as in today's shape; ${firstDifference(a, b)}`); }
+/** An answer without what the shape itself makes different: the two graph nodes' JSON, which says the link the graph has, and the count of links. */
+const apart = (x) => (Array.isArray(x) ? x.map(apart) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ['coreGraph', 'ptGraph'].includes(k) && v && v.json ? { ...v, json: null } : k === 'stats' && v ? { ...v, relationships: null } : apart(v)])) : x);
 const worked = (what, r) => assert(r && !r.error && r.status === 200 && r.body && r.body.success !== false, `${what}: the setup: the route answers; got ${short(r)}`);
 
 test('OP1 [AC1, AC3]: the routes the older pages read answer alike in each shape', () => {
@@ -85,7 +87,7 @@ test('OP1 [AC1, AC3]: the routes the older pages read answer alike in each shape
   assert(today.scans.length === 1 && today.scans[0].length > 8, `OP1: the setup: the export set asks for the concept's letters; got ${short(today.scans)}`);
   for (const shape of ['new', 'both']) {
     const here = readIn[shape]();
-    for (const k of Object.keys(READS)) alike(`OP1 ${shape}, ${k}`, today[k], here[k]);
+    for (const k of Object.keys(READS)) alike(`OP1 ${shape}, ${k}`, apart(today[k]), apart(here[k]));
     alike(`OP1 ${shape}, the letters the export set asks for`, today.scans, here.scans);
   }
 });
@@ -96,7 +98,7 @@ test('OP2 [AC2]: the audit reports nothing because of the shape, and still repor
   const s = P.scene();
   const other = `39999:${TA}:breed-superset`;
   assert(!show(today.wiring.body).includes('ferret'), `OP2: the setup: today's shape has no wiring fault at ferret; got ${short(today.wiring.body)}`);
-  for (const shape of ['new', 'both']) for (const k of Object.keys(AUDITS)) alike(`OP2 ${shape}, ${k}`, today[k].body, readIn[shape]()[k].body);
+  for (const shape of ['new', 'both']) for (const k of Object.keys(AUDITS)) alike(`OP2 ${shape}, ${k}`, apart(today[k].body), apart(readIn[shape]()[k].body));
   const wrong = lettered('new', (state) => state.rels.push({ eid: state.nextEid++, type: P.PRIMARY, from: P.byKey(state, s.ferret.primaryProperty).eid, to: P.byKey(state, s.breed.superset).eid, props: {} }));
   const r = call(wrong, [AUDITS.wiring, AUDITS.concept]).results;
   const rule = r[0].body.data.find((x) => /IS_THE_PRIMARY_PROPERTY_FOR/.test(x.rule));
@@ -214,7 +216,7 @@ test('OP8 [AC3, Decision 3]: the property tree\'s picture draws the JSON Schema 
   const L = require(path.join(ROOT, 'src/lib/explorerPicture.js'));
   const { WORDS, fill } = require(path.join(ROOT, 'src/lib/explorerWords.js'));
   const drawn = (shape) => {
-    const p = L.buildPropertyTree({ properties: rowsIn(shape), WORDS, fill });
+    const p = L.buildPropertyTree({ properties: rowsIn(shape), conceptKey: H, WORDS, fill });
     assert(p.layout, `OP8 ${shape}: a picture is drawn; got ${short(p)}`);
     return { cards: p.layout.cards.map((c) => c.key).sort(), lines: p.layout.lines.length };
   };

@@ -70,7 +70,7 @@ function PictureView({ conceptKey, conceptName, view, onReadStatus }) {
       };
     }
     if (view === 'property-tree') {
-      return buildPropertyTree({ properties: read.rows, selectedKey, WORDS, fill });
+      return buildPropertyTree({ properties: read.rows, conceptKey, selectedKey, WORDS, fill });
     }
     return buildSetTree({ sets: read.rows, selectedKey, WORDS, fill });
   }, [read.state, read.rows, view, conceptName, selectedKey]);

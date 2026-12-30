@@ -26,6 +26,7 @@
  */
 
 const { refusal } = require('../../refusal');
+const L = require('../../../lib/primaryPropertyLink');
 const { CHANGE_ENTRY, ENTRY } = require('../../changes');
 const R = require('../../reads');
 const K = require('./_concepts');
@@ -112,8 +113,9 @@ async function conceptParts(read, header) {
   const rows = await read(
     `MATCH (h:TapestryNode {tapestryKey: $key})
      WHERE h:ConceptHeader OR h:ListHeader
-     OPTIONAL MATCH (h)<-[r:${Object.keys(roleOf).join('|')}]-(c)
-     RETURN type(r) AS type, c.tapestryKey AS node`,
+     OPTIONAL MATCH ${L.coreDown(Object.keys(roleOf), {}, T)}
+     WHERE ${L.isCore({}, T)}
+     RETURN h.uuid AS uuid, type(r) AS type, c.tapestryKey AS node`,
     { key: header },
   );
   if (!rows.length) return null;
@@ -126,6 +128,8 @@ async function conceptParts(read, header) {
     if (!text(r.node)) throw unkeyed();
     roles[roleOf[r.type]].push(r.node);
   }
+  // With the JSON schema node lost, a primary property that pointed to it goes with its concept all the same (ADR 0139 Decision 5).
+  if (!roles.primaryProperty.length) roles.primaryProperty.push(...(await K.cutOffPrimaries(read, rows[0].uuid)).map((p) => p.key));
   for (const role of Object.keys(roles)) roles[role] = uniq(roles[role]).sort(byKey);
 
   // The properties, a level at a time, so a loop ends and nothing is too deep to be found.

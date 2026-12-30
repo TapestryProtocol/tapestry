@@ -106,14 +106,15 @@ async function nodesOf(read, keys) {
   const K = require('./catalog/graph/_concepts');
   const P = require('./catalog/graph/_properties');
   const { topOf, isTop } = require('./catalog/graph/_tops');
+  const L = require('../lib/primaryPropertyLink');
   const R = K.rel();
   const nodes = new Map();
   const elements = new Map();
   if (!keys.length) return { nodes, elements };
   for (const k of keys) addTo(nodes, k, k);
   const core = await read(
-    `MATCH (h:TapestryNode)<-[:${[R.SCHEMA, R.PRIMARY, R.PROPERTIES, R.TREE, R.CORE, R.GRAPH].join('|')}]-(c:TapestryNode)
-     WHERE h.tapestryKey IN $keys
+    `MATCH ${L.coreDown([R.SCHEMA, R.PRIMARY, R.PROPERTIES, R.TREE, R.CORE, R.GRAPH], { h: 'h:TapestryNode', c: 'c:TapestryNode' }, R)}
+     WHERE h.tapestryKey IN $keys AND ${L.isCore({}, R)}
      RETURN DISTINCT h.tapestryKey AS concept, c.tapestryKey AS node`,
     { keys },
   );

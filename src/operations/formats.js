@@ -27,7 +27,7 @@
 
 const { refusal } = require('./refusal');
 const { changedKeys } = require('./protected');
-const { isTop } = require('./catalog/graph/_tops');
+const { topUp, isTop } = require('./catalog/graph/_tops');
 
 const D = (code, when) => Object.freeze({ code, status: 409, when });
 const REFUSALS = Object.freeze([
@@ -47,7 +47,7 @@ const FORMATTED = (T, depth) => `MATCH (sup:Superset)-[:${T.ENUM}]->(p:Property)
   MATCH (sup)<-[:${T.INIT}]-(src)
   WHERE src:ConceptHeader OR src:ListHeader
   OPTIONAL MATCH (src)<-[:${T.SCHEMA}]-(js:JSONSchema)
-  OPTIONAL MATCH (p)-[:${T.MEMBER}*1..${depth}]->(pp:Property|JSONSchema)-[:${T.PRIMARY}|${T.SCHEMA}]->(c)
+  OPTIONAL MATCH (p)-[:${T.MEMBER}*1..${depth}]->${topUp(T, 'c')}
   WHERE (c:ConceptHeader OR c:ListHeader) AND ${isTop(T, 'c')}
   RETURN DISTINCT p.tapestryKey AS property, p.name AS name, t.value AS json, sup.tapestryKey AS superset, src.tapestryKey AS source,
          js.tapestryKey AS schema, c.tapestryKey AS concept`;

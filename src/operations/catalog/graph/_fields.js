@@ -33,6 +33,7 @@
  */
 
 const { refusal } = require('../../refusal');
+const L = require('../../../lib/primaryPropertyLink');
 const { topOf, isTop } = require('./_tops');
 
 /** The most elements one call handles (Decision 11): one transaction holds every copy. */
@@ -213,7 +214,7 @@ async function propertyNodeOf(read, concept, field) {
   const T = types();
   const toSection = concept.wrapped
     ? `MATCH ${topOf(T, 'h', 'section')} WHERE ${isTop(T, 'h', 'section')}`
-    : `MATCH (h)<-[:${T.PRIMARY}]-(:Property)<-[:${T.MEMBER}]-(section:Property {name: $oKey})`;
+    : `MATCH ${L.down('h', 'pp:Property', T)} MATCH (pp)<-[:${T.MEMBER}]-(section:Property {name: $oKey})`;
   const rows = await read(
     `MATCH (h:TapestryNode {tapestryKey: $key})
      WHERE h:ConceptHeader OR h:ListHeader

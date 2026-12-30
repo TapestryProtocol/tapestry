@@ -1,4 +1,5 @@
 import { useRef, useEffect, useState, useMemo } from 'react';
+import primaryLink from '@tapestry/primaryPropertyLink';
 import { useCypher } from '../../hooks/useCypher';
 
 /**
@@ -45,9 +46,9 @@ export default function PropertyTreeView({ uuid, conceptName }) {
     uuid ? `
       MATCH (h:NostrEvent|TapestryNode {uuid: '${uuid}'})
       OPTIONAL MATCH (js)-[:IS_THE_JSON_SCHEMA_FOR]->(h)
-      OPTIONAL MATCH (pp)-[:IS_THE_PRIMARY_PROPERTY_FOR]->(h)
+      OPTIONAL MATCH ${primaryLink.up('pp')}
       WITH h, js, pp
-      OPTIONAL MATCH path = (prop:Property)-[:IS_A_PROPERTY_OF*1..10]->(js)
+      OPTIONAL MATCH path = ${primaryLink.toSchema('prop:Property', 'js', 10)}
       WITH h, js, pp, prop, relationships(path) AS rels
       UNWIND (CASE WHEN rels IS NULL THEN [null] ELSE rels END) AS r
       WITH h,

@@ -540,6 +540,7 @@ async function simulateAfterScopes(read, {
         structural.push(...headers);
         const core = await getNeighbors('in', headers, CORE);
         structural.push(...core);
+        structural.push(...await getNeighbors('in', await getNeighbors('in', headers, [R.SCHEMA]), [R.PRIMARY])); // a primary property may point to the JSON Schema node (ADR graph-operations-first-slice/0139)
         const supersets = await getNeighbors('out', headers, [R.INIT]);
         structural.push(...supersets);
         const sets = new Set(supersets);
@@ -569,7 +570,7 @@ async function simulateAfterScopes(read, {
     // A property tree is held the way its ConceptHeader is.
     const collectTreeProps = async (headerAddrs) => {
       if (!headerAddrs.length) return [];
-      const primaries = await getNeighbors('in', headerAddrs, [R.PRIMARY]);
+      const primaries = [...new Set(await getNeighbors('in', [...headerAddrs, ...await getNeighbors('in', headerAddrs, [R.SCHEMA])], [R.PRIMARY]))];
       let frontier = primaries;
       const seenProps = new Set(primaries);
       const treeProps = new Set();

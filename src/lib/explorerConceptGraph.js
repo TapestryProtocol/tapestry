@@ -45,6 +45,7 @@
 'use strict';
 
 const { byName } = require('./explorerConcept');
+const { above } = require('./explorerPicture');
 
 const GRAPHICAL_WORDS = {
   tab: 'Graphical View',
@@ -148,7 +149,10 @@ function buildConceptGraph({ conceptKey, conceptName = null, coreNodes, sets, li
   const props = byName(list(properties).filter((p) => p && isKey(p.tapestryKey)));
   const propKeys = new Set(props.map((p) => p.tapestryKey));
   const schemaKeys = new Set(schemas.map((s) => s.tapestryKey));
-  const parentsOf = (p) => list(p.parents).map((x) => x && x.tapestryKey).filter((k) => propKeys.has(k) || schemaKeys.has(k));
+  const parentsOf = (p) => above(p, conceptKey).map((x) => x.tapestryKey).filter((k) => propKeys.has(k) || schemaKeys.has(k));
+  // The links the graph has from a property to a node it hangs under: a primary property's may be IS_THE_PRIMARY_PROPERTY_FOR.
+  const linksTo = (p, k) => ['parents', 'primaryFor'].filter((at) => (at === 'parents' || p.primary === true) && list(p[at]).some((x) => x && x.tapestryKey === k))
+    .map((at) => (at === 'parents' ? 'IS_A_PROPERTY_OF' : 'IS_THE_PRIMARY_PROPERTY_FOR'));
   const childrenOf = new Map();
   for (const p of props) for (const k of parentsOf(p)) { if (!childrenOf.has(k)) childrenOf.set(k, []); childrenOf.get(k).push(p); }
   const walkTree = (starts) => {
@@ -158,7 +162,7 @@ function buildConceptGraph({ conceptKey, conceptName = null, coreNodes, sets, li
       for (const p of childrenOf.get(at) || []) {
         const placed = nodes.has(p.tapestryKey);
         if (!placed) { add(p.tapestryKey, p.primary === true ? 'primary' : 'property', nameOf(p), 'left', p); under(at, p.tapestryKey); todo.push(p.tapestryKey); }
-        join('IS_A_PROPERTY_OF', p.tapestryKey, at, 'left', placed);
+        for (const type of linksTo(p, at)) join(type, p.tapestryKey, at, 'left', placed);
       }
     }
   };
@@ -170,7 +174,7 @@ function buildConceptGraph({ conceptKey, conceptName = null, coreNodes, sets, li
     under(root, p.tapestryKey);
     walkTree([p.tapestryKey]);
   }
-  for (const p of props) if (p.primary === true) join('IS_THE_PRIMARY_PROPERTY_FOR', p.tapestryKey, conceptKey, 'frame');
+  for (const p of props) if (p.primary === true && (!Array.isArray(p.primaryFor) || p.primaryFor.some((x) => x && x.tapestryKey === conceptKey))) join('IS_THE_PRIMARY_PROPERTY_FOR', p.tapestryKey, conceptKey, 'frame');
 
   // 3. The sets, down from the superset: breadth first, each set once.
   const othersSupersets = new Set(list(links).filter((l) => l && l.kind === 'superset' && list(l.supersetOf).length).map((l) => l.tapestryKey));
@@ -484,8 +488,8 @@ function layoutConceptGraph(graph) {
     for (const k of children) {
       const c = places.get(k);
       if (!c) continue;
-      const e = graph.edges.find((x) => x.from === k && x.to === parent);
-      if (e) routes.set(e.id, clean([[c.x + half(k).w, c.y], [turn, c.y], [turn, p.y], [p.x - half(parent).w, p.y]]));
+      // Two links between the same two, as while a primary property is moved, run side by side.
+      graph.edges.filter((x) => x.from === k && x.to === parent && x.tree === 'left').forEach((e, i) => routes.set(e.id, clean([[c.x + half(k).w, c.y + i * 8], [turn + i * 8, c.y + i * 8], [turn + i * 8, p.y + i * 8], [p.x - half(parent).w, p.y + i * 8]])));
     }
   }
 

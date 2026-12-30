@@ -153,7 +153,10 @@ test('BS3 [AC1, AC3, Decision 3]: an answer that lists links gives the ones the 
         Object.values(v).forEach(walk);
       };
       walk(got[id].body.data);
-      assert(show([...found].sort()) === show(P.LINKS[shape]), `BS3 ${shape}, ${id}: the primary property's links are ${show(P.LINKS[shape])}; got ${show([...found].sort())}`);
+      // list-concept-relationships gives the links the concept's own graph nodes list, and with both links in the graph
+      // the core nodes graph lists the one to the header alone (ADR 0139 Decision 2).
+      const want = P.LINKS[shape].filter((x) => !(id === 'list-concept-relationships' && shape === 'both' && x === 'PRIMARY schema'));
+      assert(show([...found].sort()) === show(want), `BS3 ${shape}, ${id}: the primary property's links are ${show(want)}; got ${show([...found].sort())}`);
     }
     const rows = got['list-properties'].body.data.properties;
     const row = rows.find((p) => p.tapestryKey === pp);
@@ -311,8 +314,21 @@ test('BS7 [AC5]: deleting the concept takes its primary property along, and leav
     const left = Object.entries({ ...s.ferret, ...s.f }).filter(([, key]) => W.nodeByKey(state, key)).map(([name]) => name);
     assert(!left.length, `BS7 ${shape}: nothing of the concept is left; got ${show(left)}`);
   }
+  // A change entry records each node that went with the links it had: the primary property's own are left out, on both ends.
+  const { conceptHeader: h, primaryProperty: pp, jsonSchema: js } = s.ferret;
+  // So is the JSON of its two graph nodes, which says the link the graph has.
+  const forgetOwn = (x) => {
+    for (const c of (x.change && x.change.changes) || []) {
+      if ([s.ferret.coreNodesGraph, s.ferret.propertyTreeGraph].includes(c.node)) for (const t of (c.was && c.was.tags) || []) if (t.properties && t.properties.type === 'json') delete t.properties.value;
+      const others = c.node === pp ? [h, js] : [h, js].includes(c.node) ? [pp] : [];
+      if (!others.length || !c.was) continue;
+      c.nodes = c.nodes.filter((k) => !others.includes(k));
+      c.was.relationships = c.was.relationships.filter((r) => !([P.PRIMARY, P.MEMBER].includes(r.type) && others.includes(r.other)));
+    }
+    return x;
+  };
   for (const shape of ['new', 'both']) for (const part of ['dry', 'gone', 'graph']) {
-    const strip = (x) => (part === 'graph' ? x : JSON.parse(show(x).replace(/"(total|relationships|links|counts?|removed)":\d+/g, '"$1":0')));
+    const strip = (x) => (part === 'graph' ? x : forgetOwn(JSON.parse(show(x).replace(/"(total|relationships|links|counts?|removed)":\d+/g, '"$1":0'))));
     assert(show(strip(got[shape][part])) === show(strip(got.today[part])), `BS7 ${shape}, ${part}: as in today's shape: ${differences(strip(got.today[part]), strip(got[shape][part])).join('; ')}`);
   }
 });

@@ -12,6 +12,7 @@ const R = require('../../reads');
 const { KEY_PATTERN } = require('./_nodes');
 const { types, countElements, asCount } = require('./_walk');
 const K = require('./_concepts');
+const L = require('../../../lib/primaryPropertyLink');
 const { placementGraph, conceptOrder, propertiesWalk } = require('./_conceptParts');
 const { viewType, typeOfRec } = require('./_properties');
 const { schemaOf, readSchema } = require('./_schemas');
@@ -110,7 +111,9 @@ async function propertyDetails(read, key, conceptKey, isPrimary, pov) {
   const { prop, piece } = blocksOf(json);
 
   const parentRows = await read(
-    `MATCH (:TapestryNode {tapestryKey: $key})-[:${rels.MEMBER}]->(up:TapestryNode)
+    // A primary property's JSON Schema node is above it by either type (ADR graph-operations-first-slice/0139).
+    `MATCH ${L.toSchema('p:TapestryNode {tapestryKey: $key}', 'up:TapestryNode', 1, rels)}
+     WHERE up:JSONSchema OR EXISTS { MATCH (p)-[:${rels.MEMBER}]->(up) }
      OPTIONAL MATCH (up)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
      RETURN DISTINCT up.tapestryKey AS tapestryKey, coalesce(up.tapestryValue, up.name) AS name, t.value AS json`,
     { key },

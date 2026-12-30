@@ -22,6 +22,7 @@
  */
 
 const graph = require('../../graph');
+const L = require('../../../lib/primaryPropertyLink');
 const R = require('../../reads');
 const RS = require('../../resolve');
 const { refusal } = require('../../refusal');
@@ -595,8 +596,8 @@ async function partOfPart(read, key, kind, facts, label, report, D) {
     for (const c of trees.slice(0, D.MAX_PART_OF)) parts.push({ concept: c, as: 'property' });
   }
   const R2 = roles();
-  const wired = await read(`MATCH (n:TapestryNode {tapestryKey: $key})-[r:${Object.keys(R2).join('|')}]->(h)
-     WHERE h:ConceptHeader OR h:ListHeader
+  const wired = await read(`MATCH ${L.coreUp(Object.keys(R2), { c: 'n:TapestryNode {tapestryKey: $key}' })}
+     WHERE (h:ConceptHeader OR h:ListHeader) AND ${L.isCore()}
      RETURN DISTINCT type(r) AS type, h.tapestryKey AS concept
      ORDER BY concept, type
      LIMIT ${D.MAX_PART_OF + 1}`, { key });

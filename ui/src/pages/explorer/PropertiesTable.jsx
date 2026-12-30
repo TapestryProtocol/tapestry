@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
+import { above } from '@tapestry/explorerPicture';
 import { byName, moreWords, typeCell, requiredWords, valuesFromParts, propertyNotes } from '@tapestry/explorerConcept';
 import { authorWords, failsAddress, propertiesWriter, propertyFailure, propertyRows, propertyToast, theirsLine } from '@tapestry/explorerChange';
 import { Card } from './ds/Card';
@@ -73,7 +74,6 @@ const VIEW = { choices: ['all'], sorts: ['name', 'type', 'required', 'parent', '
 const NOUN = { one: WORDS.W6[1], many: WORDS.X94[1], thing: FILLS.propertyThing, things: FILLS.propertyThings };
 
 const nameOf = (row) => (typeof row.name === 'string' && row.name !== '' ? row.name : null);
-const parentNames = (row) => (Array.isArray(row.parents) ? row.parents.map((p) => p.name) : []);
 const describe = (row) => (typeof row.description === 'string' && row.description !== '' ? row.description : null);
 // A cell that reads no words has no value to sort by, so it comes last either way (story 2's rule).
 const orNone = (s) => (s === '' ? null : s);
@@ -121,6 +121,9 @@ export default function PropertiesTable() {
   const name = concept.name || WORDS.X84;
   const { read, facts, author, reread } = useProperties(concept, role, onReadStatus);
   const rows = useMemo(() => byName(read.rows), [read.rows]);
+  // A primary property hangs under its JSON Schema node by either of two links.
+  const parentsOf = (row) => above(row, concept.key);
+  const parentNames = (row) => parentsOf(row).map((p) => p.name);
   const { locked } = useFirmwareSafety();
   const writer = facts && author ? propertiesWriter({ role, authorAs: author.as, firmware: facts.firmware === true, locked }) : 'none';
   const controls = writer === 'controls';
@@ -352,7 +355,7 @@ export default function PropertiesTable() {
         term: WORDS.X116[3],
         width: '23%',
         control: (row) => parentNames(row).length > 2,
-        cell: (row) => <MoreList items={(Array.isArray(row.parents) ? row.parents : []).map((p) => ({ name: p.name, linkProps: p.tapestryKey ? link({ node: p.tapestryKey }, { table: 'properties', name: p.name }) : null }))} />,
+        cell: (row) => <MoreList items={parentsOf(row).map((p) => ({ name: p.name, linkProps: p.tapestryKey ? link({ node: p.tapestryKey }, { table: 'properties', name: p.name }) : null }))} />,
       },
       { key: 'values', term: WORDS.X116[4], width: '23%', cell: (row) => <ValuesFrom row={row} /> },
     ];

@@ -25,6 +25,7 @@
  */
 
 const { createHash } = require('crypto');
+const L = require('../../../lib/primaryPropertyLink');
 const { keyNode } = require('../../../lib/tapestry-key-cypher');
 const { fieldOf, putBack } = require('./_reduction');
 const { MAX_DEPTH, MAX_PROPERTIES } = require('./_properties');
@@ -89,7 +90,7 @@ async function atomsOf(read, key) {
 const ABOVE = (T) => `UNWIND $keys AS k
      MATCH (p:Property:TapestryNode {tapestryKey: k})
      OPTIONAL MATCH (p)-[:${T.MEMBER}]->(up:Property)
-     OPTIONAL MATCH (p)-[:${T.PRIMARY}]->(h) WHERE h:ConceptHeader OR h:ListHeader
+     OPTIONAL MATCH ${L.up('p', 'h', T)} WHERE h:ConceptHeader OR h:ListHeader
      RETURN k AS key, collect(DISTINCT up.tapestryKey) AS ups, collect(DISTINCT h.tapestryKey) AS headers`;
 
 /**

@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import primaryLink from '@tapestry/primaryPropertyLink';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { createProperty } from '../../api/normalize';
@@ -31,20 +32,20 @@ export default function NewProperty() {
   // Fetch the JSON Schema, Primary Property, and all object-typed properties as valid parent targets
   const { data: schemaRow } = useCypher(`
     MATCH (js:JSONSchema)-[:IS_THE_JSON_SCHEMA_FOR]->(h:NostrEvent|TapestryNode {uuid: '${uuid}'})
-    OPTIONAL MATCH (pp)-[:IS_THE_PRIMARY_PROPERTY_FOR]->(h)
+    OPTIONAL MATCH ${primaryLink.up('pp')}
     RETURN js.uuid AS schemaUuid, js.name AS schemaName,
            pp.uuid AS primaryUuid, pp.name AS primaryName
     LIMIT 1
   `);
   const { data: objectProps } = useCypher(`
     MATCH (js:JSONSchema)-[:IS_THE_JSON_SCHEMA_FOR]->(h:NostrEvent|TapestryNode {uuid: '${uuid}'})
-    OPTIONAL MATCH (pp)-[:IS_THE_PRIMARY_PROPERTY_FOR]->(h)
+    OPTIONAL MATCH ${primaryLink.up('pp')}
     WITH js, pp
-    MATCH (p:Property)-[:IS_A_PROPERTY_OF*1..10]->(js)
+    MATCH ${primaryLink.toSchema('p:Property', 'js', 10)}
     WHERE p <> pp
     OPTIONAL MATCH (p)-[:HAS_TAG]->(jt:NostrEventTag {type: 'json'})
     WITH p, head(collect(jt.value)) AS json
-    RETURN p.uuid AS uuid, p.name AS name, json
+    RETURN DISTINCT p.uuid AS uuid, p.name AS name, json
   `);
 
   // Set default parent to primary property when data loads

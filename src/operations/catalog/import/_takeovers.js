@@ -66,6 +66,22 @@ async function neighbours(read, addresses, types, dir) {
 }
 
 /**
+ * neighbours out over a core node's types, up to the header: a primary property may point to its concept's JSON Schema
+ * node (ADR graph-operations-first-slice/0139), and then the header is the one that node is the JSON Schema for.
+ */
+async function headersOver(read, addresses, types) {
+  const R = require('../../../lib/installedFirmware').rel();
+  const out = await neighbours(read, addresses, types, 'out');
+  const primary = await neighbours(read, addresses, [R.PRIMARY], 'out');
+  const over = await neighbours(read, [...new Set([...primary.values()].flat())], [R.SCHEMA], 'out');
+  for (const [a, tos] of primary) {
+    const schemas = tos.filter((t) => over.has(t));
+    if (schemas.length) out.set(a, [...new Set([...out.get(a).filter((t) => !schemas.includes(t)), ...schemas.flatMap((t) => over.get(t))])]);
+  }
+  return out;
+}
+
+/**
  * The concept headers each of `nodes` is part of here: as a core node, as a superset or a set under one, or as a
  * property in its tree → Map address → Map header address → part ('core node' | 'superset' | 'set' | 'property').
  */
@@ -73,7 +89,7 @@ async function conceptsOfParts(read, nodes) {
   const R = require('../../../lib/installedFirmware').rel();
   const found = new Map(nodes.map((n) => [n, new Map()]));
   const note = (n, header, part) => { if (!found.get(n).has(header)) found.get(n).set(header, part); };
-  const core = await neighbours(read, nodes, [R.SCHEMA, R.PRIMARY, R.PROPERTIES, R.TREE, R.CORE, R.GRAPH], 'out');
+  const core = await headersOver(read, nodes, [R.SCHEMA, R.PRIMARY, R.PROPERTIES, R.TREE, R.CORE, R.GRAPH]);
   for (const [n, headers] of core) for (const h of headers) note(n, h, 'core node');
 
   /** Walk from each node by `step`, and at each level note the headers `land` finds. */
@@ -81,7 +97,7 @@ async function conceptsOfParts(read, nodes) {
     let frontier = new Map(nodes.map((n) => [n, new Set([n])])); // where the walk is → the nodes it came from
     const seen = new Map(nodes.map((n) => [n, new Set([n])]));
     for (let level = 0; level <= levels && frontier.size; level += 1) {
-      for (const [at, headers] of await neighbours(read, [...frontier.keys()], land.types, land.dir)) {
+      for (const [at, headers] of await (land.over ? headersOver(read, [...frontier.keys()], land.types) : neighbours(read, [...frontier.keys()], land.types, land.dir))) {
         for (const n of frontier.get(at)) for (const h of headers) note(n, h, partAt(level));
       }
       const next = new Map();
@@ -99,7 +115,7 @@ async function conceptsOfParts(read, nodes) {
     }
   };
   await walk({ types: [R.PROP], dir: 'in' }, { types: [R.INIT], dir: 'in' }, CLASS_LEVELS, (level) => (level ? 'set' : 'superset'));
-  await walk({ types: [R.MEMBER], dir: 'out' }, { types: [R.PRIMARY], dir: 'out' }, PROPERTY_DEPTH, () => 'property');
+  await walk({ types: [R.MEMBER], dir: 'out' }, { types: [R.PRIMARY], over: true }, PROPERTY_DEPTH, () => 'property');
   return found;
 }
 

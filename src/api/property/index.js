@@ -8,6 +8,7 @@
  */
 
 const { runCypher } = require('../../lib/neo4j-driver');
+const primaryLink = require('../../lib/primaryPropertyLink');
 const firmware = require('../../lib/routeFirmware');
 const firmwareLock = require('../../lib/routeFirmwareLock');
 const { regenerateJson } = require('../normalize/helpers');
@@ -25,7 +26,7 @@ async function handleGenerateJsonSchema(req, res) {
       WHERE (h:ListHeader OR h:ClassThreadHeader) AND h.kind IN [9998, 39998]
         AND h.name = $concept
       OPTIONAL MATCH (js:JSONSchema)-[:IS_THE_JSON_SCHEMA_FOR]->(h)
-      OPTIONAL MATCH (pp)-[:IS_THE_PRIMARY_PROPERTY_FOR]->(h)
+      OPTIONAL MATCH ${primaryLink.up('pp')}
       OPTIONAL MATCH (h)-[:HAS_TAG]->(st:NostrEventTag {type: 'slug'})
       RETURN h.uuid AS headerUuid, js.uuid AS schemaUuid, js.name AS schemaName,
              pp.uuid AS primaryUuid, pp.name AS primaryName, st.value AS conceptSlug
@@ -48,8 +49,8 @@ async function handleGenerateJsonSchema(req, res) {
     // Fetch all properties in the tree (at all depths) with their direct parent
     const allProps = await runCypher(`
       MATCH (js:JSONSchema {uuid: $schemaUuid})
-      MATCH (p:Property)-[:IS_A_PROPERTY_OF *1..]->(js)
-      MATCH (p)-[:IS_A_PROPERTY_OF]->(directParent)
+      MATCH ${primaryLink.toSchema('p:Property', 'js', '1..')}
+      MATCH ${primaryLink.toSchema('p', 'directParent', 1)} WHERE directParent:Property OR directParent:JSONSchema
       OPTIONAL MATCH (p)-[:HAS_TAG]->(jt:NostrEventTag {type: 'json'})
       RETURN p.uuid AS uuid, p.name AS name, directParent.uuid AS parentUuid,
              head(collect(jt.value)) AS json

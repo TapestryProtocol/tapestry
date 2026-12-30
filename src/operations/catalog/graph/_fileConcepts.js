@@ -18,6 +18,7 @@
  */
 
 const { rel } = require('./_concepts');
+const L = require('../../../lib/primaryPropertyLink');
 
 const FILE_ROLES = Object.freeze(['conceptHeader', 'superset', 'jsonSchema']);
 const SAID = Object.freeze(['name', 'slug', 'description']);
@@ -26,7 +27,7 @@ const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const ofFile = (v) => `(${v}.weft IS NOT NULL OR ${v}.warp IS NOT NULL)`;
 
 const statement = (R) => `MATCH (h:TapestryNode)<-[:${R.SCHEMA}]-(s:JSONSchema)
-     WHERE h.tapestryKey IN $keys AND ${ofFile('s')} AND NOT EXISTS { MATCH (h)<-[:${R.PRIMARY}]-(:Property) }
+     WHERE h.tapestryKey IN $keys AND ${ofFile('s')} AND NOT EXISTS { MATCH ${L.down('h', ':Property', R)} }
      OPTIONAL MATCH (s)<-[:${R.MEMBER}*1..]-(p:Property)
      WITH DISTINCT h, s, p
      OPTIONAL MATCH (p)-[:${R.MEMBER}]->(up)

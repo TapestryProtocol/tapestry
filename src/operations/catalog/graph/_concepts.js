@@ -43,6 +43,7 @@
  */
 
 const dtag = require('../../../lib/dtag');
+const L = require('../../../lib/primaryPropertyLink');
 const CN = require('../../../lib/conceptNames');
 const { refusal } = require('../../refusal');
 
@@ -662,7 +663,8 @@ async function rolesOf(read, headerKey) {
     `MATCH (h:TapestryNode {tapestryKey: $key})
      WHERE h:ConceptHeader OR h:ListHeader
      OPTIONAL MATCH (h)-[:${R.INIT}]->(sup:Superset)
-     OPTIONAL MATCH (h)<-[r:${Object.keys(byType).join('|')}]-(c)
+     OPTIONAL MATCH ${L.coreDown(Object.keys(byType), {}, R)}
+     WHERE ${L.isCore({}, R)}
      RETURN h.uuid AS uuid, sup.tapestryKey AS superset, type(r) AS role, c.tapestryKey AS node`,
     { key: headerKey },
   );
@@ -677,6 +679,32 @@ async function rolesOf(read, headerKey) {
   }
   // Every superset, for a reader that reports more than one (graph describe-concept, ADR 0065): nodes names the first.
   return { uuid: rows[0].uuid, nodes, supersets };
+}
+
+/**
+ * The primary properties cut off from the header at the address `uuid`, which has lost its JSON Schema node: in the new
+ * shape of the link nothing else leads to one (ADR graph-operations-first-slice/0139 Decision 5). Looked for among the
+ * elements of the concept's Properties Set and of firmware's concept of primary properties: a property with no
+ * IS_THE_PRIMARY_PROPERTY_FOR, and under nothing, whose own JSON names this header in word.coreMemberOf → [{ key, uuid, name }], by key.
+ */
+async function cutOffPrimaries(read, uuid) {
+  if (typeof uuid !== 'string' || !uuid) return [];
+  const R = rel();
+  const tail = `WHERE NOT EXISTS { MATCH ${L.direct('p', '', R)} } AND NOT EXISTS { MATCH (p)-[:${R.MEMBER}]->() }
+     OPTIONAL MATCH (p)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
+     RETURN DISTINCT p.tapestryKey AS key, p.uuid AS uuid, p.name AS name, t.value AS json`;
+  const rows = [
+    ...await read(`MATCH (h:TapestryNode {uuid: $uuid})<-[:${R.PROPERTIES}]-(:TapestryNode)-[:${R.TERM}]->(p:Property) ${tail}`, { uuid }),
+    ...await read(`MATCH (c:TapestryNode {uuid: $concept})-[:${R.INIT}]->(:Superset)-[:${R.PROP}*0..]->()-[:${R.TERM}]->(p:Property) ${tail}`, { concept: firmwareUuid('primary-property') }),
+  ];
+  const found = new Map();
+  for (const r of rows) {
+    if (typeof r.key !== 'string' || found.has(r.key)) continue;
+    const json = readJson(r.json);
+    const of = json && json.word && Array.isArray(json.word.coreMemberOf) ? json.word.coreMemberOf : [];
+    if (of.some((m) => m && m.uuid === uuid)) found.set(r.key, { key: r.key, uuid: r.uuid, name: r.name });
+  }
+  return [...found.values()].sort((a, b) => (a.key < b.key ? -1 : 1));
 }
 
 /** A concept as the operations answer it (Decision 11, Amendment 1.3), from a header's facts and its nodes by role. */
@@ -967,11 +995,11 @@ async function owedWordLink(read, supersets) {
 //  Decisions 1, 4 and 6) ──
 /**
  * The concept's property tree inside one statement, for the Properties Set `ps` of the header `h`: its primary property
- * (the start of an IS_THE_PRIMARY_PROPERTY_FOR link to h, labelled Property) and every Property that reaches it by
+ * (the start of an IS_THE_PRIMARY_PROPERTY_FOR link to h or to its JSON Schema node, labelled Property) and every Property that reaches it by
  * IS_A_PROPERTY_OF, to the depth _properties.js's TREE_KEYS reads, each once. It leaves `tree`, a list of nodes, with
  * the variables named in `keep`.
  */
-const TREE_OF = (R, keep) => `OPTIONAL MATCH (h)<-[:${R.PRIMARY}]-(pp:Property)
+const TREE_OF = (R, keep) => `OPTIONAL MATCH ${L.down('h', 'pp:Property', R)}
      OPTIONAL MATCH (p:Property)-[:${R.MEMBER}*1..${require('./_properties').MAX_DEPTH + 1}]->(pp)
      WITH DISTINCT ${keep}, pp, p
      WITH ${keep}, collect(DISTINCT pp) + collect(DISTINCT p) AS tree`;
@@ -1297,7 +1325,7 @@ module.exports = {
   KEY_IN_USE, RENAME_KEY_IN_USE, FIRMWARE_SLUG,
   CONCEPT, SIMILAR, NAMES,
   rel, assistant, atomConcepts, holdsNoWords, firmwareUuid, isFirmware, wordSuperset, owedWordLink, firmwareNodeAddresses, isFirmwareNode, isInstalledRecord, isFirmwareSetLink, isFirmwareOwn, firmwareSetLinkOf, LETTER_TAGS, MAX_RECORD, cleanInputs,
-  ROUTE_REQUIRES, NEW_CONCEPT_REQUIRES, conceptNodes, readJson, derivedOf, followsOf, headerOf, ownConcepts, standingAt, repeatOf, keyHolder, holderOf, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
+  ROUTE_REQUIRES, NEW_CONCEPT_REQUIRES, conceptNodes, readJson, derivedOf, followsOf, headerOf, ownConcepts, standingAt, repeatOf, keyHolder, holderOf, headersByKey, rolesOf, cutOffPrimaries, answerOf, describeConcept, conceptFacts, nearMatches,
   supersetsOf, addressesOf, freeD, lock, renameRows, diffPaths,
   FIRMWARE_HEADER_LABELS, headersAt,
   // A concept's Properties Set (story graph-operations-first-slice #127, ADR graph-operations-first-slice/0127).

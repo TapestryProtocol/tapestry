@@ -38,6 +38,7 @@
  * opens nothing when it loads, and never writes, signs or sends.
  */
 
+const L = require('../../../lib/primaryPropertyLink');
 const READ = 'export nostr';
 const MAX_DEPTH = 4;
 const MAX_GRAPHS = 50;
@@ -68,7 +69,7 @@ function rel() {
   for (const k of ['INIT', 'PROP', 'TERM', 'SCHEMA', 'PRIMARY', 'PROPERTIES', 'TREE', 'CORE', 'GRAPH']) typeText(R[k]);
   return R;
 }
-const coreTypes = (R) => [R.SCHEMA, R.PRIMARY, R.PROPERTIES, R.TREE, R.CORE, R.GRAPH].join('|');
+const coreTypes = (R) => [R.SCHEMA, R.PRIMARY, R.PROPERTIES, R.TREE, R.CORE, R.GRAPH];
 
 /**
  * Whether a node row is a bare placeholder: a NostrEvent with no created_at, no name/tapestryValue, no content,
@@ -243,7 +244,7 @@ async function conceptPartsOf(read, graphKey, skipHeaderAddresses = null) {
     .filter((r) => typeof r.key === 'string' && !(skipHeaderAddresses && r.uuid && skipHeaderAddresses.has(r.uuid)))
     .map((r) => r.key);
   if (!headers.length) return { structural: [], elements: [] };
-  const core = await read(`UNWIND $keys AS k MATCH (h:TapestryNode {tapestryKey: k})<-[:${coreTypes(R)}]-(c:TapestryNode) RETURN DISTINCT c.tapestryKey AS key`, { keys: headers });
+  const core = await read(`UNWIND $keys AS k MATCH ${L.coreDown(coreTypes(R), { h: 'h:TapestryNode {tapestryKey: k}', c: 'c:TapestryNode' }, R)} WHERE ${L.isCore({}, R)} RETURN DISTINCT c.tapestryKey AS key`, { keys: headers });
   const supersets = (await read(`UNWIND $keys AS k MATCH (h:TapestryNode {tapestryKey: k})-[:${R.INIT}]->(s:TapestryNode) RETURN DISTINCT s.tapestryKey AS key`, { keys: headers }))
     .map((r) => r.key).filter((k) => typeof k === 'string');
   const sets = supersets.length

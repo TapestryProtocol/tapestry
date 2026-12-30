@@ -18,6 +18,7 @@
  */
 
 const graph = require('../../graph');
+const L = require('../../../lib/primaryPropertyLink');
 const R = require('../../reads');
 const { refusal } = require('../../refusal');
 const { KEY_PATTERN, TYPE_PATTERN, keyInput } = require('./_nodes');
@@ -137,7 +138,7 @@ function wiringStatement(W) {
      RETURN m.tapestryKey AS key, labels(m) AS labels,
        EXISTS { MATCH (h)-[:${W.INIT}]->(m) WHERE h:ConceptHeader OR h:ListHeader } AS hasSupersetWire,
        EXISTS { MATCH (m)-[:${W.SCHEMA}]->(h) WHERE h:ConceptHeader OR h:ListHeader } AS hasSchemaWire,
-       EXISTS { MATCH (m)-[:${W.PRIMARY}]->(h) WHERE h:ConceptHeader OR h:ListHeader } AS hasPrimaryWire,
+       EXISTS { MATCH ${L.up('m', 'h', W)} WHERE h:ConceptHeader OR h:ListHeader } AS hasPrimaryWire,
        EXISTS { MATCH (m)-[:${W.PROPERTIES}]->(h) WHERE h:ConceptHeader OR h:ListHeader } AS hasPropsWire,
        EXISTS { MATCH (m)-[:${W.TREE}]->(h) WHERE h:ConceptHeader OR h:ListHeader } AS hasTreeWire,
        EXISTS { MATCH (m)-[:${W.GRAPH}]->(h) WHERE h:ConceptHeader OR h:ListHeader } AS hasConceptGraphWire,

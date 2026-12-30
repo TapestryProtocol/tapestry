@@ -80,7 +80,9 @@ function sentenceFor(rel, WORDS) {
   }
   if (WIRING_TO_HEADER[rel.type]) {
     if (!isHeader(to) && !to.concept) return null;
-    return { id: WIRING_TO_HEADER[rel.type], fills: { node: fromName, concept: toName } };
+    // A primary property may point to its concept's JSON Schema node: the sentence names the concept all the same.
+    const concept = rel.type === 'IS_THE_PRIMARY_PROPERTY_FOR' && !isHeader(to) ? displayEnd(to.concept, WORDS) : toName;
+    return { id: WIRING_TO_HEADER[rel.type], fills: { node: fromName, concept } };
   }
   if (rel.type === 'IS_A_PROPERTY_OF') return { id: 'RT12', fills: { property: fromName, parent: toName } };
   return null;

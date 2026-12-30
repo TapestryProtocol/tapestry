@@ -7,6 +7,7 @@
  *   Returns list of created events.
  */
 const { runCypher, writeCypher } = require('../../lib/neo4j-driver');
+const primaryLink = require('../../lib/primaryPropertyLink');
 const { keyNode } = require('../../lib/tapestry-key-cypher');
 const { getOwnerAssistantKeys } = require('../../utils/assistantKeys');
 const { exec } = require('child_process');
@@ -258,7 +259,8 @@ async function refuseLockedElementLinks(res, conceptUuid, nodeUuids, { req }) {
 async function propertyConceptAddresses(uuid) {
   if (!uuid) return [];
   const rows = await runCypher(`
-    MATCH (p:NostrEvent|TapestryNode {uuid: $uuid})-[:${REL.PROPERTY_MEMBERSHIP}*0..]->(top)-[:${REL.CORE_NODE_PRIMARY_PROPERTY}|${REL.CORE_NODE_JSON_SCHEMA}]->(h)
+    MATCH (p:NostrEvent|TapestryNode {uuid: $uuid})-[:${REL.PROPERTY_MEMBERSHIP}*0..]->${primaryLink.coreUp([REL.CORE_NODE_PRIMARY_PROPERTY, REL.CORE_NODE_JSON_SCHEMA], { c: 'top' })}
+    WHERE ${primaryLink.isCore()}
     RETURN DISTINCT top.uuid AS topUuid, h.uuid AS headerUuid
   `, { uuid });
   return rows.flatMap((r) => [r.headerUuid, r.topUuid]).filter(Boolean);
@@ -515,30 +517,38 @@ async function handleNormalizeSkeleton(req, res) {
       OPTIONAL MATCH (cg)-[:${REL.CORE_NODE_CORE_GRAPH}]->(h)
       OPTIONAL MATCH (ctg)-[:${REL.CORE_NODE_CONCEPT_GRAPH}]->(h)
       OPTIONAL MATCH (ptg)-[:${REL.CORE_NODE_PROPERTY_TREE_GRAPH}]->(h)
-      OPTIONAL MATCH (pp:Property)-[:${REL.CORE_NODE_PRIMARY_PROPERTY}]->(h)
+      OPTIONAL MATCH ${primaryLink.up()}
       OPTIONAL MATCH (props)-[:${REL.CORE_NODE_PROPERTIES}]->(h)
       RETURN sup.uuid AS supersetUuid, js.uuid AS schemaUuid,
              cg.uuid AS coreGraphUuid, ctg.uuid AS conceptGraphUuid, ptg.uuid AS propGraphUuid,
              pp.uuid AS primaryPropUuid, pp.name AS primaryPropName,
+             EXISTS { MATCH ${primaryLink.direct('pp', 'h')} } AS primaryAtHeader,
              props.uuid AS propsUuid
     `, { uuid: headerUuid });
 
     const ex = existing[0] || {};
+    // A primary property that was cut off when the concept lost its JSON schema node is still there, so no second one is
+    // made. It is named, and joined to nothing (ADR graph-operations-first-slice/0139 Decision 5).
+    const cutOff = ex.primaryPropUuid || (node && node !== 'primary-property') ? []
+      : (await require('../../operations/catalog/graph/_concepts').cutOffPrimaries(runCypher, headerUuid)).map((p) => ({ role: 'primary-property', uuid: p.uuid, name: p.name, tapestryKey: p.key }));
+    const found = cutOff.length ? { found: cutOff } : {};
+    const foundText = cutOff.length ? ` Its primary property is still in the graph, joined to nothing: ${cutOff.map((p) => p.uuid || p.tapestryKey).join(', ')}. No second one is made.` : '';
     const missing = SKELETON_ROLE_SPECS
-      .filter((spec) => !ex[spec.existingKey] && (!node || node === spec.role))
+      .filter((spec) => !ex[spec.existingKey] && (!node || node === spec.role) && !(spec.role === 'primary-property' && cutOff.length))
       .map((spec) => spec.role);
 
     if (missing.length === 0) {
       const target = node ? `"${node}" node` : 'skeleton nodes';
-      return res.json({ success: true, message: `Nothing to fix — ${target} already exist.`, created: [] });
+      return res.json({ success: true, message: cutOff.length ? `Nothing was made.${foundText}` : `Nothing to fix — ${target} already exist.`, created: [], ...found });
     }
 
     if (dryRun) {
       return res.json({
         success: true,
         dryRun: true,
-        message: `Would create: ${missing.join(', ')}`,
+        message: `Would create: ${missing.join(', ')}${foundText && `.${foundText}`}`,
         missing,
+        ...found,
       });
     }
 
@@ -567,6 +577,8 @@ async function handleNormalizeSkeleton(req, res) {
     let coreGraphATag = ex.coreGraphUuid;
     let classGraphATag = ex.classGraphUuid;
     let propGraphATag = ex.propGraphUuid;
+    // What the primary property points to, as the core nodes graph's JSON says it (ADR graph-operations-first-slice/0139 Decision 2).
+    const primaryEnd = ex.primaryPropUuid && !ex.primaryAtHeader && ex.schemaUuid ? 'json-schema' : 'concept-header';
 
     // Derived naming used across multiple sections
     const slugPlural = deriveSlug(plural);
@@ -876,7 +888,7 @@ async function handleNormalizeSkeleton(req, res) {
           relationships: [
             ...(supersetATag ? [{ nodeFrom: { slug: `concept-header-for-the-concept-of-${slugPlural}` }, relationshipType: { slug: REL.CLASS_THREAD_INITIATION }, nodeTo: { slug: `superset-for-the-concept-of-${slugPlural}` } }] : []),
             ...(schemaATag ? [{ nodeFrom: { slug: `json-schema-for-the-concept-of-${slugPlural}` }, relationshipType: { slug: REL.CORE_NODE_JSON_SCHEMA }, nodeTo: { slug: `concept-header-for-the-concept-of-${slugPlural}` } }] : []),
-            ...(primaryPropATag ? [{ nodeFrom: { slug: `primary-property-for-the-concept-of-${slugPlural}` }, relationshipType: { slug: REL.CORE_NODE_PRIMARY_PROPERTY }, nodeTo: { slug: `concept-header-for-the-concept-of-${slugPlural}` } }] : []),
+            ...(primaryPropATag ? [{ nodeFrom: { slug: `primary-property-for-the-concept-of-${slugPlural}` }, relationshipType: { slug: REL.CORE_NODE_PRIMARY_PROPERTY }, nodeTo: { slug: `${primaryEnd}-for-the-concept-of-${slugPlural}` } }] : []),
             ...(propGraphATag ? [{ nodeFrom: { slug: `property-tree-graph-for-the-concept-of-${slugPlural}` }, relationshipType: { slug: REL.CORE_NODE_PROPERTY_TREE_GRAPH }, nodeTo: { slug: `concept-header-for-the-concept-of-${slugPlural}` } }] : []),
             { nodeFrom: { slug: `core-nodes-graph-for-the-concept-of-${slugPlural}` }, relationshipType: { slug: REL.CORE_NODE_CORE_GRAPH }, nodeTo: { slug: `concept-header-for-the-concept-of-${slugPlural}` } },
             ...(classGraphATag ? [{ nodeFrom: { slug: `concept-graph-for-the-concept-of-${slugPlural}` }, relationshipType: { slug: REL.CORE_NODE_CONCEPT_GRAPH }, nodeTo: { slug: `concept-header-for-the-concept-of-${slugPlural}` } }] : []),
@@ -1041,8 +1053,9 @@ async function handleNormalizeSkeleton(req, res) {
 
     return res.json({
       success: true,
-      message: `Created ${created.length} node(s) with wiring.`,
+      message: `Created ${created.length} node(s) with wiring.${foundText}`,
       created,
+      ...found,
     });
 
   } catch (error) {
@@ -1084,7 +1097,7 @@ async function handleNormalizeJson(req, res) {
       OPTIONAL MATCH (cg)-[:${REL.CORE_NODE_CORE_GRAPH}]->(h)
       OPTIONAL MATCH (ctg)-[:${REL.CORE_NODE_CONCEPT_GRAPH}]->(h)
       OPTIONAL MATCH (ptg)-[:${REL.CORE_NODE_PROPERTY_TREE_GRAPH}]->(h)
-      OPTIONAL MATCH (pp:Property)-[:${REL.CORE_NODE_PRIMARY_PROPERTY}]->(h)
+      OPTIONAL MATCH ${primaryLink.up()}
       RETURN h.uuid AS headerUuid, h.name AS headerName, h.pubkey AS pubkey, h.kind AS kind,
              nt.value AS nameTag, nt.value1 AS plural, st.value AS slug, dt.value AS dTag,
              desc.value AS description,
@@ -1093,7 +1106,8 @@ async function handleNormalizeJson(req, res) {
              cg.uuid AS coreGraphUuid, cg.name AS coreGraphName,
              ctg.uuid AS classGraphUuid, ctg.name AS classGraphName,
              ptg.uuid AS propGraphUuid, ptg.name AS propGraphName,
-             pp.uuid AS primaryPropUuid, pp.name AS primaryPropName
+             pp.uuid AS primaryPropUuid, pp.name AS primaryPropName,
+             EXISTS { MATCH ${primaryLink.direct('pp', 'h')} } AS primaryAtHeader
       LIMIT 1
     `, { name: concept });
 
@@ -1260,7 +1274,7 @@ async function handleNormalizeJson(req, res) {
           relationships: [
             ...(h.supersetUuid ? [{ nodeFrom: { slug: `concept-header-for-the-concept-of-${ngSlugPlural}` }, relationshipType: { slug: REL.CLASS_THREAD_INITIATION }, nodeTo: { slug: `superset-for-the-concept-of-${ngSlugPlural}` } }] : []),
             ...(h.schemaUuid ? [{ nodeFrom: { slug: `json-schema-for-the-concept-of-${ngSlugPlural}` }, relationshipType: { slug: REL.CORE_NODE_JSON_SCHEMA }, nodeTo: { slug: `concept-header-for-the-concept-of-${ngSlugPlural}` } }] : []),
-            ...(h.primaryPropUuid ? [{ nodeFrom: { slug: `primary-property-for-the-concept-of-${ngSlugPlural}` }, relationshipType: { slug: REL.CORE_NODE_PRIMARY_PROPERTY }, nodeTo: { slug: `concept-header-for-the-concept-of-${ngSlugPlural}` } }] : []),
+            ...(h.primaryPropUuid ? [{ nodeFrom: { slug: `primary-property-for-the-concept-of-${ngSlugPlural}` }, relationshipType: { slug: REL.CORE_NODE_PRIMARY_PROPERTY }, nodeTo: { slug: `${h.primaryAtHeader || !h.schemaUuid ? 'concept-header' : 'json-schema'}-for-the-concept-of-${ngSlugPlural}` } }] : []),
             ...(h.propGraphUuid ? [{ nodeFrom: { slug: `property-tree-graph-for-the-concept-of-${ngSlugPlural}` }, relationshipType: { slug: REL.CORE_NODE_PROPERTY_TREE_GRAPH }, nodeTo: { slug: `concept-header-for-the-concept-of-${ngSlugPlural}` } }] : []),
             { nodeFrom: { slug: `core-nodes-graph-for-the-concept-of-${ngSlugPlural}` }, relationshipType: { slug: REL.CORE_NODE_CORE_GRAPH }, nodeTo: { slug: `concept-header-for-the-concept-of-${ngSlugPlural}` } },
             ...(h.classGraphUuid ? [{ nodeFrom: { slug: `concept-graph-for-the-concept-of-${ngSlugPlural}` }, relationshipType: { slug: REL.CORE_NODE_CONCEPT_GRAPH }, nodeTo: { slug: `concept-header-for-the-concept-of-${ngSlugPlural}` } }] : []),
@@ -2314,7 +2328,7 @@ async function handleSaveSchema(req, res) {
       if (firmwareLock.refuseLockedWrite(res, schemaUuid, { kind: schemaKind, tags: schemaTagRows.map((t) => [t.type, t.value]) }, { req, pubkey: taPubkey, name: concept })) return;
       const ppRows = await runCypher(`
         MATCH (h:NostrEvent|TapestryNode {uuid: $headerUuid})
-        OPTIONAL MATCH (pp:Property)-[:${REL.CORE_NODE_PRIMARY_PROPERTY}]->(h)
+        OPTIONAL MATCH ${primaryLink.up()}
         RETURN DISTINCT pp.uuid AS ppUuid
       `, { headerUuid });
       for (const ppRow of ppRows) {
@@ -2438,7 +2452,7 @@ async function reconcilePrimaryPropertyForConcept(concept, { headerUuid, req } =
     ${header}
     OPTIONAL MATCH (js:JSONSchema)-[:${REL.CORE_NODE_JSON_SCHEMA}]->(h)
     OPTIONAL MATCH (js)-[:HAS_TAG]->(jt:NostrEventTag {type: 'json'})
-    OPTIONAL MATCH (pp:Property)-[:${REL.CORE_NODE_PRIMARY_PROPERTY}]->(h)
+    OPTIONAL MATCH ${primaryLink.up()}
     OPTIONAL MATCH (pp)-[:HAS_TAG]->(pt:NostrEventTag {type: 'json'})
     RETURN h.uuid AS headerUuid, js.uuid AS schemaUuid, head(collect(DISTINCT jt.value)) AS schemaJson,
            pp.uuid AS ppUuid, head(collect(DISTINCT pt.value)) AS ppJson
@@ -3860,7 +3874,7 @@ async function handleCreateProperty(req, res) {
         MATCH (h:NostrEvent)
         WHERE (h:ListHeader OR h:ClassThreadHeader) AND h.kind IN [9998, 39998]
           AND h.name = $concept
-        OPTIONAL MATCH (pp:Property)-[:${REL.CORE_NODE_PRIMARY_PROPERTY}]->(h)
+        OPTIONAL MATCH ${primaryLink.up()}
         RETURN pp.uuid AS primaryUuid, pp.name AS primaryName
         LIMIT 1
       `, { concept });
@@ -3903,7 +3917,7 @@ async function handleCreateProperty(req, res) {
     // Resolve the exact property tree graph row once so pre-check and write target the same node.
     const graphPlanRows = await runCypher(`
       MATCH (t:NostrEvent|TapestryNode {uuid: $targetUuid})
-      MATCH (t)-[:${REL.PROPERTY_MEMBERSHIP}*0..]->(js:JSONSchema)
+      MATCH ${primaryLink.toSchema('t', 'js:JSONSchema', '0..')}
       MATCH (js)-[:${REL.CORE_NODE_JSON_SCHEMA}]->(h:NostrEvent)
       OPTIONAL MATCH (pg:NostrEvent)-[:${REL.CORE_NODE_PROPERTY_TREE_GRAPH}]->(h)
       RETURN DISTINCT js.uuid AS schemaUuid, js.name AS schemaName,
@@ -3917,7 +3931,7 @@ async function handleCreateProperty(req, res) {
       const plannedPropUuid = `39999:${taPub}:${dTag}`;
       const ancestorRows = await runCypher(`
         MATCH (t:NostrEvent|TapestryNode {uuid: $targetUuid})
-        OPTIONAL MATCH (t)-[:${REL.PROPERTY_MEMBERSHIP}*0..]->(js:JSONSchema)-[:${REL.CORE_NODE_JSON_SCHEMA}]->(h:NostrEvent|TapestryNode)
+        OPTIONAL MATCH ${primaryLink.toSchema('t', 'js:JSONSchema', '0..')}-[:${REL.CORE_NODE_JSON_SCHEMA}]->(h:NostrEvent|TapestryNode)
         RETURN DISTINCT h.uuid AS headerUuid, js.uuid AS schemaUuid
       `, { targetUuid });
       const planned = [plannedPropUuid, targetUuid];
@@ -3977,9 +3991,11 @@ async function handleCreateProperty(req, res) {
       // Rebuild the full property tree graph from current Neo4j state
       const allProps = await runCypher(`
         MATCH (js:JSONSchema {uuid: $jsUuid})
-        MATCH (p:Property)-[:${REL.PROPERTY_MEMBERSHIP} *1..]->(js)
-        MATCH (p)-[:${REL.PROPERTY_MEMBERSHIP}]->(directParent)
-        RETURN p.uuid AS uuid, p.name AS name, directParent.uuid AS parentUuid
+        MATCH ${primaryLink.toSchema('p:Property', 'js', '1..')}
+        MATCH ${primaryLink.toSchema('p', 'directParent', 1)}
+        WHERE directParent:Property OR directParent:JSONSchema
+        RETURN DISTINCT p.uuid AS uuid, p.name AS name, directParent.uuid AS parentUuid,
+               EXISTS { MATCH (p)-[:${REL.PROPERTY_MEMBERSHIP}]->(directParent) } AS member
       `, { jsUuid });
 
       const graphNodes = [{ slug: deriveSlug(jsName), uuid: jsUuid, name: jsName }];
@@ -3989,7 +4005,7 @@ async function handleCreateProperty(req, res) {
         graphNodes.push({ slug: deriveSlug(row.name), uuid: row.uuid, name: row.name });
         graphRelationships.push({
           nodeFrom: { slug: deriveSlug(row.name) },
-          relationshipType: { slug: REL.PROPERTY_MEMBERSHIP },
+          relationshipType: { slug: row.member ? REL.PROPERTY_MEMBERSHIP : REL.CORE_NODE_PRIMARY_PROPERTY },
           nodeTo: { slug: row.parentUuid === jsUuid ? deriveSlug(jsName) : deriveSlug(allProps.find(p => p.uuid === row.parentUuid)?.name || '') },
         });
       }
@@ -4004,6 +4020,7 @@ async function handleCreateProperty(req, res) {
         graph: {
           nodes: graphNodes,
           relationshipTypes: [
+            ...(allProps.some((row) => !row.member) ? [{ slug: REL.CORE_NODE_PRIMARY_PROPERTY, name: 'is the primary property for' }] : []),
             { slug: REL.PROPERTY_MEMBERSHIP, name: 'is a property of', ...(relTypeRows[0]?.uuid ? { uuid: relTypeRows[0].uuid } : {}) },
             { slug: REL.PROPERTY_ENUMERATION, name: 'enumerates' },
           ],
@@ -4055,7 +4072,7 @@ async function handleGeneratePropertyTree(req, res) {
       OPTIONAL MATCH (js:JSONSchema)-[:${REL.CORE_NODE_JSON_SCHEMA}]->(h)
       OPTIONAL MATCH (js)-[:HAS_TAG]->(jt:NostrEventTag {type: 'json'})
       OPTIONAL MATCH (pg:NostrEvent)-[:${REL.CORE_NODE_PROPERTY_TREE_GRAPH}]->(h)
-      OPTIONAL MATCH (pp:Property)-[:${REL.CORE_NODE_PRIMARY_PROPERTY}]->(h)
+      OPTIONAL MATCH ${primaryLink.up()}
       RETURN h.uuid AS headerUuid, h.name AS headerName,
              js.uuid AS schemaUuid, js.name AS schemaName,
              head(collect(jt.value)) AS schemaJson,
@@ -4374,7 +4391,7 @@ async function handleMigratePrimaryPropertyZTags(req, res) {
 
     // Find all primary property nodes
     const ppNodes = await runCypher(`
-      MATCH (n:Property)-[:${REL.CORE_NODE_PRIMARY_PROPERTY}]->(h:ListHeader)
+      MATCH ${primaryLink.up('n:Property', 'h:ListHeader')}
       MATCH (n)-[:HAS_TAG]->(z:NostrEventTag {type: 'z'})
       WHERE z.value <> $newZTag
       RETURN DISTINCT n.uuid AS uuid, n.name AS name, z.value AS oldZTag
@@ -4573,7 +4590,7 @@ async function handleEnumerate(req, res) {
       const ppRows = await runCypher(`
         MATCH (h)-[:HAS_TAG]->(t:NostrEventTag)
         WHERE (t.type = 'names' OR t.type = 'name') AND toLower(t.value) = toLower($name)
-        MATCH (pp:Property)-[:${REL.CORE_NODE_PRIMARY_PROPERTY}]->(h)
+        MATCH ${primaryLink.up()}
         RETURN pp.uuid AS uuid
         LIMIT 1
       `, { name: targetConcept });
@@ -6538,7 +6555,7 @@ async function handleApplyEnumerations(req, res) {
         if (await refuseLockedRegenerateTarget(res, saved.schemaUuid, { req, pubkey: taPub, name: edge.targetConcept })) return;
         const ppRows = await runCypher(`
           MATCH (h:NostrEvent|TapestryNode {uuid: $headerUuid})
-          OPTIONAL MATCH (pp:Property)-[:${REL.CORE_NODE_PRIMARY_PROPERTY}]->(h)
+          OPTIONAL MATCH ${primaryLink.up()}
           RETURN DISTINCT pp.uuid AS ppUuid
         `, { headerUuid: saved.headerUuid });
         for (const ppRow of ppRows) {

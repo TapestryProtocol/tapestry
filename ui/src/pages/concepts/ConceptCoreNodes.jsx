@@ -1,4 +1,5 @@
 import { useOutletContext, Link } from 'react-router-dom';
+import primaryLink from '@tapestry/primaryPropertyLink';
 import { useCypher } from '../../hooks/useCypher';
 
 // Core node definitions in canonical order
@@ -35,7 +36,7 @@ export default function ConceptCoreNodes() {
     MATCH (h:ListHeader {uuid: '${uuid}'})
     OPTIONAL MATCH (h)-[:IS_THE_CONCEPT_FOR]->(sup:Superset)
     OPTIONAL MATCH (js:JSONSchema)-[:IS_THE_JSON_SCHEMA_FOR]->(h)
-    OPTIONAL MATCH (pp)-[:IS_THE_PRIMARY_PROPERTY_FOR]->(h)
+    OPTIONAL MATCH ${primaryLink.up('pp')}
     OPTIONAL MATCH (props)-[:IS_THE_PROPERTIES_SET_FOR]->(h)
     OPTIONAL MATCH (cg)-[:IS_THE_CORE_GRAPH_FOR]->(h)
     OPTIONAL MATCH (conceptG)-[:IS_THE_CONCEPT_GRAPH_FOR]->(h)

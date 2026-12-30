@@ -251,7 +251,7 @@ Client ──wss://relay──→ nginx ──→ nip50-proxy ──search──
 | Relationship | Direction |
 |-------------|-----------|
 | `IS_THE_JSON_SCHEMA_FOR` | JSONSchema → ConceptHeader |
-| `IS_THE_PRIMARY_PROPERTY_FOR` | PrimaryProperty → ConceptHeader |
+| `IS_THE_PRIMARY_PROPERTY_FOR` | PrimaryProperty → ConceptHeader, or → JSONSchema (both are read; see Property Tree Structure) |
 | `IS_THE_PROPERTIES_FOR` | PropertiesSet → ConceptHeader |
 | `IS_THE_PROPERTY_TREE_GRAPH_FOR` | PropertyTreeGraph → ConceptHeader |
 | `IS_THE_CORE_NODES_GRAPH_FOR` | CoreNodesGraph → ConceptHeader |
@@ -272,6 +272,8 @@ The property tree mirrors the JSON Schema structure:
 - Nested object properties wire to their parent property
 - Each property node holds its **piece** of the concept's JSON Schema, in its JSON's `property.schema`: the field's definition exactly as the schema holds it, minus the contents of its `properties`, which are its children's (an empty `properties: {}` stays where they go). Beside it, `property` holds the property concept's view of the piece, rebuilt on every write: `key`, `type`, `title`, `description`, `required` (an object's list of required children) and `properties` (each child's full definition, in order, as the concept's schema holds it). That list is a copy, for reading the tree one node at a time: each child's own `property.schema` decides, and every property write rebuilds the copies above it (ADR graph-operations-first-slice/0138). A concept made before that has types alone there until its next property write or `graph align-properties`. The primary property holds the section's piece, under the concept's key.
 - The tree is the authority (D10; §30): the concept's section is its pieces with each child's definition put back in its parent's `properties`, and the JSON schema node holds the schema's top level with that section. The graph property writes keep the two in line, and the first one on a concept whose tree isn't in line with its schema brings it in line first (ADR graph-operations-first-slice/0018). A list's item fields stay in its own piece.
+
+**The primary property's own link, in both shapes.** `IS_THE_PRIMARY_PROPERTY_FOR` runs either from the primary property to its concept's header, beside an `IS_A_PROPERTY_OF` to that concept's JSON Schema node, or to the JSON Schema node alone, with no `IS_A_PROPERTY_OF`: that node's `IS_THE_JSON_SCHEMA_FOR` then leads on to the header. Both shapes are read, and so is a concept with all three links, as one is while it is moved. The first is still made; the second is coming in a later story (ADR graph-operations-first-slice/0139). `src/lib/primaryPropertyLink.js` holds the patterns every reader uses.
 
 ##### Deterministic D-Tags for Properties
 Property events use deterministic d-tags: `<property-slug>-<8-char-sha256(parentUUID)>`.

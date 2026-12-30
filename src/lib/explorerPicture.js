@@ -1272,9 +1272,20 @@ function layoutTreePicture({ nodes = [], edges = [], relType, direction = 'down'
 }
 
 /**
+ * The nodes a row of list-properties hangs under, each { tapestryKey, name } once: its parents, and for a primary property
+ * also what its IS_THE_PRIMARY_PROPERTY_FOR runs to, but the concept's `header` (ADR graph-operations-first-slice/0139).
+ */
+function above(row, header) {
+  const list = (x) => (Array.isArray(x) ? x.filter((n) => n && n.tapestryKey) : []);
+  const over = list(row.parents);
+  if (row.primary === true) for (const n of list(row.primaryFor)) if (n.tapestryKey !== header && !over.some((x) => x.tapestryKey === n.tapestryKey)) over.push(n);
+  return over;
+}
+
+/**
  * Build the Property tree picture from list-properties (ADR 0002 Decision 3).
  */
-function buildPropertyTree({ properties = [], selectedKey = null, WORDS, fill }) {
+function buildPropertyTree({ properties = [], conceptKey = null, selectedKey = null, WORDS, fill }) {
   const list = properties || [];
   if (list.length === 0) return { emptyKind: 'none', layout: null };
   if (list.length === 1 && list[0].primary) return { emptyKind: 'single-primary', layout: null };
@@ -1287,13 +1298,12 @@ function buildPropertyTree({ properties = [], selectedKey = null, WORDS, fill })
       key: prop.tapestryKey,
       name: prop.name || WORDS.X84,
       roleCaption: WORDS.X183[3],
-      isRoot: Boolean(prop.primary && (!prop.parents || prop.parents.length === 0)),
+      isRoot: Boolean(prop.primary && above(prop, conceptKey).length === 0),
     });
   }
   for (const prop of list) {
     if (!prop || !prop.tapestryKey) continue;
-    for (const parent of prop.parents || []) {
-      if (!parent || !parent.tapestryKey) continue;
+    for (const parent of above(prop, conceptKey)) {
       if (!nodeMap.has(parent.tapestryKey)) {
         nodeMap.set(parent.tapestryKey, {
           key: parent.tapestryKey,
@@ -1373,6 +1383,7 @@ function buildSetTree({ sets = [], selectedKey = null, WORDS, fill }) {
 }
 
 module.exports = {
+  above,
   CARD_W,
   CARD_H,
   PAIR_GAP,

@@ -55,7 +55,7 @@ const MAX_DEPTH = () => require('../catalog/graph/_properties').MAX_DEPTH;
  * through a node that isn't a property is listed too, with no field: its elements are listed, and none is judged.
  */
 const ENUMERATED = (T) => `MATCH (:Superset)-[r:${T.ENUM}]->(x)
-  OPTIONAL MATCH (x)-[:${T.MEMBER}*1..${MAX_DEPTH() + 1}]->(pp)-[:${T.PRIMARY}|${T.SCHEMA}]->(h:TapestryNode)
+  OPTIONAL MATCH (x)-[:${T.MEMBER}*1..${MAX_DEPTH() + 1}]->${tops().topUp(T, 'h:TapestryNode')}
   WHERE x:Property AND (h:ConceptHeader OR h:ListHeader) AND ${tops().isTop(T)} AND ${tops().typed('pp', 'x')}
   OPTIONAL MATCH (x)-[:${T.SCHEMA}]->(hs:TapestryNode)
   WHERE x:JSONSchema AND (hs:ConceptHeader OR hs:ListHeader)
