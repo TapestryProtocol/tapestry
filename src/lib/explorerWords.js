@@ -1179,9 +1179,9 @@ const WEFTS = {
 const SETUP = {
   title: 'Set up your brain',
   intro: 'Install the two pieces below, in order, and your brain is ready to use.',
-  introReady: 'The firmware and the foundation are installed. You can open the Explorer.',
+  introReady: 'Both pieces are installed. Go to Home to start.',
   steps: {
-    firmware: ['Firmware', 'The core every brain runs on: what a concept is, how things link, and the rules that keep it sound.'],
+    firmware: ['Firmware', 'What every brain runs on: how it holds ideas, how they link, and the rules that keep it sound.'],
     foundation: ['Foundation', 'The shared ideas everything else builds on: meaning, words, people, time, and how your brain connects to nostr.'],
     packs: ['Knowledge packs', 'Each one adds a ready-made subject to your brain. Add one now or later.'],
   },
@@ -1191,9 +1191,8 @@ const SETUP = {
   goOn: 'Finish installing',
   installing: 'Installing…',
   installed: 'Installed',
-  nodes: ['{n} node', '{n} nodes'],
   after: { foundation: 'Install the firmware first.', packs: 'Install the foundation first.' },
-  phases: { download: 'Downloading…', check: 'Checking it against your brain…', write: 'Writing it to your brain…', cache: 'Preparing each node…' },
+  phases: { download: 'Downloading…', check: 'Checking it against your brain…', write: 'Writing it to your brain…', cache: 'Getting it ready…' },
   progress: 'Installing {name}',
   open: 'Go to Home',
   failed: '{name} could not be installed. {why}',
