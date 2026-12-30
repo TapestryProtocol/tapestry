@@ -19,6 +19,7 @@ const ROOT = path.resolve(__dirname, '..');
 const NL = String.fromCharCode(10);
 const LINEN_CSS = 'ui/src/skins/linen.css';
 const KILIM_CSS = 'ui/src/skins/kilim.css';
+const KILIM_BRAIN_CSS = 'ui/src/skins/kilim-brain.css';
 const EXPLORER_STYLESHEETS = [
   'ui/src/pages/explorer/explorer.css',
   'ui/src/pages/explorer/explorer-graphical.css',
@@ -302,12 +303,13 @@ test('KM6: words read at 4.5:1 or more on every Kilim ground they stand on, and 
 
 // ── Unwired guard ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('KM7: nothing imports kilim.css yet, and nothing outside kilim.css sets or mentions data-skin="1"', () => {
+test('KM7: nothing imports kilim.css yet, and nothing outside the two Kilim stylesheets sets or mentions data-skin="1"', () => {
   const code = filesUnder('ui/src', /\.(jsx|js|css)$/);
-  const imports = code.filter((f) => f !== KILIM_CSS && /kilim\.css/i.test(read(f)));
+  const imports = code.filter((f) => ![KILIM_CSS, KILIM_BRAIN_CSS].includes(f) && /kilim\.css/i.test(read(f)));
   assert(imports.length === 0, `nothing imports kilim.css yet; named in ${show(imports)}`);
-  const mentions = code.filter((f) => f !== KILIM_CSS && /data-skin=["']?1["']?|kilim/i.test(read(f)));
-  assert(mentions.length === 0, `nothing outside kilim.css names data-skin="1" or kilim; named in ${show(mentions)}`);
+  // The brain's own pages have their Kilim rules in a second stylesheet beside this one (test/brain-pages-kilim.test.js).
+  const mentions = code.filter((f) => ![KILIM_CSS, KILIM_BRAIN_CSS].includes(f) && /data-skin=["']?1["']?|kilim/i.test(read(f)));
+  assert(mentions.length === 0, `nothing outside the two Kilim stylesheets names data-skin="1" or kilim; named in ${show(mentions)}`);
   const html = read('ui/index.html');
   assert(!/kilim|data-skin=["']?1["']?/i.test(html), 'ui/index.html does not reference kilim or data-skin="1"');
 });

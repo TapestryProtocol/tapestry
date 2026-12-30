@@ -162,7 +162,7 @@ test("LN6: only the Explorer's page and the sign-in page wear a skin on every in
   assert(show(asks) === show(['ui/src/pages/BrainstormSettings.jsx', 'ui/src/pages/brain-home/AdvancedPage.jsx', 'ui/src/pages/brain-home/ConnectPage.jsx', 'ui/src/pages/brain-home/HomeRoute.jsx']), `the four that say whether the install is a brain (brain-home #2); got ${show(asks)}`);
   const brings = having(/import '[^']*skins\/linen\.css'/);
   assert(show(brings) === show(['ui/src/pages/SignIn.jsx', 'ui/src/pages/explorer/ExplorerFrame.jsx']), `the two that need it; got ${show(brings)}`);
-  const sets = code.filter((f) => ![SKIN, LINEN_CSS, 'ui/src/skins/linen-brain.css', 'ui/src/skins/kilim.css'].includes(f) && /data-skin|dataset\.skin/.test(read(f)));
+  const sets = code.filter((f) => ![SKIN, LINEN_CSS, 'ui/src/skins/linen-brain.css', 'ui/src/skins/kilim.css', 'ui/src/skins/kilim-brain.css'].includes(f) && /data-skin|dataset\.skin/.test(read(f)));
   assert(sets.length === 0 && !/data-skin/.test(read('ui/index.html')), `skin.js alone sets the attribute; also named in ${show(sets)}`);
 });
 

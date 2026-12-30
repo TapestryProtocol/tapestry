@@ -83,4 +83,25 @@ The rules read the number of links with `:has()`, since Advanced is a choice and
 
 A second look for this bar has to make the same room, with its own type. Test BB13 adds up Linen's.
 
+## Amendment 1 (2026-12-29): Kilim for the same bar and pages
+
+**Status:** Proposed. The owners have not approved it.
+**Story:** `engineering-team/stories/brain-home/3-kilim-for-a-brains-pages-the-stylesheet.md`
+
+### A stylesheet beside `kilim.css`, as Decision 4 has one beside `linen.css`
+
+`ui/src/skins/kilim-brain.css` holds Kilim's rules for the brain's bar and its four pages. Every selector starts with `[data-skin="1"]` and names a part of those pages. `kilim.css` declares the values it reads.
+
+`kilim.css` styles the Explorer's earlier bar by its class, `explorer-top-bar`, and everything else in the Explorer by `.explorer`. On a brain the bar inside the Explorer is `brain-top-bar`, so only the second group reaches it: a thread under each link, and a focus ring made for the page's ground. The new file therefore writes the bar's rules on `header.brain-top-bar`, which outweighs those, and covers the account menu in all five places. The bar is the same whichever of the two files comes first.
+
+### The page in view is cut out of the bar
+
+Its link has the ground's colour, as the open tab has on the design system's top bar. The links stand side by side, so the focus ring is drawn inside each one. Its colour depends on what the link is filled with, since no one of Kilim's violets reaches 3:1 on the black bar, the yellow link and the pointer's fill.
+
+### What the wiring needs
+
+- `BrainTopBar` has to import `kilim-brain.css`, and `kilim.css` has to come after the Explorer's stylesheets, as Decision 4 says for Linen.
+- `BrainTopBar` picks the logo by Light or Dark. In Kilim it has to go by the bar's ground: the version for dark grounds in Light, where the bar is black, and the plain one in Dark, where it is yellow. The small mark goes the same way. With today's choice the name and rows have 1:1 on the black bar and 1.41:1 on the yellow one. Test BB7 pins today's choice and has to learn the skin.
+- KB8 holds that nothing uses the file. The story that wires it replaces that test.
+
 - **Firmware reinstall required?** No.
