@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useBrainMode } from '../../context/BrainModeContext';
 import { usePageSkin } from '../../skins/skin';
 import BrainTopBar from '../../components/BrainTopBar';
+import BrainAdmins from '../../components/BrainAdmins';
 import './brain.css';
 
 function currentHost() {
@@ -91,13 +92,14 @@ export default function ConnectPage({ notFound = null }) {
           </p>
           <p className="brain-connect-step">
             <span>{WORDS.connect.step2Label}</span>
-            {' '}
-            {isOwner ? (
-              <a href="/legacy/manage-administrators.html" className="brain-connect-link">{WORDS.connect.addKey}</a>
-            ) : (
-              <span className="brain-connect-note">{WORDS.connect.ownerOnly}</span>
+            {!isOwner && (
+              <>
+                {' '}
+                <span className="brain-connect-note">{WORDS.connect.ownerOnly}</span>
+              </>
             )}
           </p>
+          {isOwner && <BrainAdmins onConnect />}
         </div>
         <p className="brain-connect-note">{WORDS.connect.notBuiltYet}</p>
       </main>

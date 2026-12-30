@@ -10,6 +10,7 @@ import { WORDS } from '@tapestry/brainHomeWords';
 import { usePageSkin } from '../skins/skin';
 import BrainTopBar from '../components/BrainTopBar';
 import AdvancedToolsSection from '../components/AdvancedToolsSection';
+import BrainAdmins from '../components/BrainAdmins';
 import BrainstormUserMenu, { useHouseProfile } from '../components/BrainstormUserMenu';
 import AppearanceControl from '../components/AppearanceControl';
 import { MY_ASSISTANT_PATH, ownerAssistantState } from '../config/avatarMenuLinks';
@@ -471,6 +472,8 @@ export default function BrainstormSettings() {
 
           <AppearanceCard />
 
+          <BrainAdmins />
+
           <AdvancedToolsSection />
         </main>
       </div>
@@ -534,6 +537,8 @@ export default function BrainstormSettings() {
         </div>
 
         <AppearanceCard />
+
+        {onBrain && <BrainAdmins />}
 
         {onBrain && <AdvancedToolsSection />}
 
