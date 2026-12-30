@@ -48,10 +48,14 @@ export default function BrainHome() {
   const hasDrawnRef = useRef(false);
   const contentRef = useRef(content);
   contentRef.current = content;
+  const retrySetupInFlightRef = useRef(false);
+  const contentInFlightRef = useRef(false);
 
   const isStarting = Boolean(setupChecked && setupData && setupData.graph === 'starting');
   const isNew = Boolean(setupChecked && setupData && needsSetup(setupData) && !isStarting);
   const isSetUp = Boolean(setupChecked && setupData && !needsSetup(setupData) && !setupError);
+  const isSetUpRef = useRef(isSetUp);
+  isSetUpRef.current = isSetUp;
 
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
@@ -78,12 +82,13 @@ export default function BrainHome() {
     if (!isStarting) return undefined;
     let alive = true;
     let timer = null;
+    const pollCtrl = typeof AbortController === 'function' ? new AbortController() : null;
 
     const scheduleNext = () => {
       timer = setTimeout(async () => {
         timer = null;
         if (!alive) return;
-        const got = await Promise.resolve(refreshSetup ? refreshSetup() : undefined);
+        const got = await Promise.resolve(refreshSetup ? refreshSetup(pollCtrl ? { signal: pollCtrl.signal } : undefined) : undefined);
         if (!alive) return;
         if (got && got.data && got.data.graph === 'starting') {
           scheduleNext();
@@ -97,13 +102,18 @@ export default function BrainHome() {
     return () => {
       alive = false;
       if (timer !== null) clearTimeout(timer);
+      if (pollCtrl) pollCtrl.abort();
     };
   }, [isStarting, refreshSetup]);
 
   // Read own count, history, and lookup-nodes once setup is complete.
   useEffect(() => {
-    if (!isSetUp) return undefined;
+    if (!isSetUp) {
+      contentInFlightRef.current = false;
+      return undefined;
+    }
     let alive = true;
+    contentInFlightRef.current = true;
     const cur = contentRef.current;
     if (!hasDrawnRef.current || cur.status === 'idle' || cur.status === 'error') {
       setContent({ status: 'loading', ownCount: null, recent: [], error: null });
@@ -111,63 +121,70 @@ export default function BrainHome() {
     }
 
     (async () => {
-      const wefts = await readJson(LIST_WEFTS_URL);
-      if (!alive) return;
-      if (wefts.error) {
-        setContent({ status: 'error', ownCount: null, recent: [], error: wefts.error });
-        return;
-      }
-      const ownCount = ownCountFromWefts(wefts.data);
-      if (ownCount === null) {
-        setContent({ status: 'error', ownCount: null, recent: [], error: 'invalid' });
-        return;
-      }
-      if (ownCount === 0) {
-        setContent((prev) => (prev.status === 'empty' && prev.ownCount === 0 ? prev : { status: 'empty', ownCount: 0, recent: [], error: null }));
-        return;
-      }
-
-      const hist = await readJson(HISTORY_URL);
-      if (!alive) return;
-      if (hist.error || !Array.isArray(hist.data.entries)) {
-        setContent({ status: 'error', ownCount: null, recent: [], error: hist.error || 'invalid' });
-        return;
-      }
-      const entries = hist.data.entries;
-      const keys = allHistoryLookupKeys(entries, 100);
-      let resolvedNodes = [];
-      if (keys.length > 0) {
-        const params = new URLSearchParams();
-        for (const k of keys) params.append('nodes', k);
-        params.set('pov', 'everyone');
-        const lookup = await readJson(`${LOOKUP_URL}?${params.toString()}`);
+      try {
+        const wefts = await readJson(LIST_WEFTS_URL);
         if (!alive) return;
-        if (lookup.error || !Array.isArray(lookup.data.nodes)) {
-          setContent({ status: 'error', ownCount: null, recent: [], error: lookup.error || 'invalid' });
+        if (wefts.error) {
+          setContent({ status: 'error', ownCount: null, recent: [], error: wefts.error });
           return;
         }
-        resolvedNodes = lookup.data.nodes;
-      }
-
-      const recent = recentAddedFromHistory(entries, resolvedNodes, {
-        viewerPubkey: user && user.pubkey,
-        words: WORDS.inUse,
-        encodeNpub: (pk) => nip19.npubEncode(pk),
-        limit: 5,
-      });
-      setContent((prev) => {
-        if (
-          prev.status === 'in-use' &&
-          prev.ownCount === ownCount &&
-          JSON.stringify(prev.recent) === JSON.stringify(recent)
-        ) {
-          return prev;
+        const ownCount = ownCountFromWefts(wefts.data);
+        if (ownCount === null) {
+          setContent({ status: 'error', ownCount: null, recent: [], error: 'invalid' });
+          return;
         }
-        return { status: 'in-use', ownCount, recent, error: null };
-      });
+        if (ownCount === 0) {
+          setContent((prev) => (prev.status === 'empty' && prev.ownCount === 0 ? prev : { status: 'empty', ownCount: 0, recent: [], error: null }));
+          return;
+        }
+
+        const hist = await readJson(HISTORY_URL);
+        if (!alive) return;
+        if (hist.error || !Array.isArray(hist.data.entries)) {
+          setContent({ status: 'error', ownCount: null, recent: [], error: hist.error || 'invalid' });
+          return;
+        }
+        const entries = hist.data.entries;
+        const keys = allHistoryLookupKeys(entries, 100);
+        let resolvedNodes = [];
+        if (keys.length > 0) {
+          const params = new URLSearchParams();
+          for (const k of keys) params.append('nodes', k);
+          params.set('pov', 'everyone');
+          const lookup = await readJson(`${LOOKUP_URL}?${params.toString()}`);
+          if (!alive) return;
+          if (lookup.error || !Array.isArray(lookup.data.nodes)) {
+            setContent({ status: 'error', ownCount: null, recent: [], error: lookup.error || 'invalid' });
+            return;
+          }
+          resolvedNodes = lookup.data.nodes;
+        }
+
+        const recent = recentAddedFromHistory(entries, resolvedNodes, {
+          viewerPubkey: user && user.pubkey,
+          words: WORDS.inUse,
+          encodeNpub: (pk) => nip19.npubEncode(pk),
+          limit: 5,
+        });
+        setContent((prev) => {
+          if (
+            prev.status === 'in-use' &&
+            prev.ownCount === ownCount &&
+            JSON.stringify(prev.recent) === JSON.stringify(recent)
+          ) {
+            return prev;
+          }
+          return { status: 'in-use', ownCount, recent, error: null };
+        });
+      } finally {
+        if (alive) contentInFlightRef.current = false;
+      }
     })();
 
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+      contentInFlightRef.current = false;
+    };
   }, [isSetUp, reloadTick, user?.pubkey]);
 
   // Start the brain check strictly last so the rest of Home never waits for it.
@@ -188,7 +205,16 @@ export default function BrainHome() {
   }, [content.status, reloadTick]);
 
   const retryAll = useCallback(() => {
-    if (refreshSetup) refreshSetup();
+    if (retrySetupInFlightRef.current || contentInFlightRef.current) return;
+    if (refreshSetup) {
+      retrySetupInFlightRef.current = true;
+      Promise.resolve(refreshSetup()).finally(() => {
+        retrySetupInFlightRef.current = false;
+      });
+    }
+    if (isSetUpRef.current) {
+      contentInFlightRef.current = true;
+    }
     setReloadTick((n) => n + 1);
   }, [refreshSetup]);
 

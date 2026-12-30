@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { readAdvancedCache, writeAdvancedCache } from '@tapestry/brainHome';
+import { readAdvancedCache, syncAdvancedCache, writeAdvancedCache } from '@tapestry/brainHome';
 import { useAuth } from './AuthContext';
 
 const DEFAULT_VALUE = {
@@ -62,7 +62,7 @@ export function AdvancedToolsProvider({ children }) {
           const val = data.preferences.showAdvancedTools === true;
           setShowAdvancedState(val);
           showAdvancedRef.current = val;
-          writeAdvancedCache(getStorage(), pubkey, val);
+          syncAdvancedCache(getStorage(), pubkey, val);
         } else {
           const fallback = readAdvancedCache(getStorage(), pubkey);
           setShowAdvancedState(fallback);

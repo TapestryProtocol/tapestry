@@ -998,6 +998,8 @@ const suites = [
   { file: 'brain-first-visit.test.js' },
   // Story brain-home #8: the threads beside the concepts list and Home's "Added lately".
   { file: 'brain-threads.test.js' },
+  // Story brain-home #9: blocked storage, no-op cache writes, single-flight Look again, and starting poll limit/cleanup.
+  { file: 'brain-pages-quiet-faults.test.js' },
   // Where an operation's time went: timing.js and the Server-Timing header. Stack-free.
   { file: 'operation-timing.test.js' },
 ];

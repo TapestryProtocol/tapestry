@@ -13,9 +13,19 @@ const SCORING_METHODS = [
 const DEFAULT_SCORING_METHOD = 'trusted-assertions-rank';
 const DEFAULT_TRUSTED_LIST_ID = '';
 
+function getStorage() {
+  try {
+    if (typeof window !== 'undefined' && 'localStorage' in window) return window.localStorage;
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
 function loadState() {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
+    const storage = getStorage();
+    const stored = storage ? storage.getItem(STORAGE_KEY) : null;
     if (stored) {
       const parsed = JSON.parse(stored);
       return {
@@ -32,7 +42,8 @@ function loadState() {
 
 function saveState(state) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const storage = getStorage();
+    if (storage) storage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {}
 }
 

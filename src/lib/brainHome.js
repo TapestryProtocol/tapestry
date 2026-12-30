@@ -72,6 +72,13 @@ function writeAdvancedCache(storage, pubkey, on) {
   }
 }
 
+function syncAdvancedCache(storage, pubkey, on) {
+  if (!storage || !pubkey) return false;
+  const next = Boolean(on);
+  if (next === readAdvancedCache(storage, pubkey)) return false;
+  return writeAdvancedCache(storage, pubkey, next);
+}
+
 function isOwnerOrAdmin(user) {
   return Boolean(user && (user.classification === 'owner' || user.classification === 'admin'));
 }
@@ -288,6 +295,7 @@ module.exports = {
   keepServedAnswer,
   readAdvancedCache,
   writeAdvancedCache,
+  syncAdvancedCache,
   isOwnerOrAdmin,
   needsSetup,
   ownCountFromWefts,

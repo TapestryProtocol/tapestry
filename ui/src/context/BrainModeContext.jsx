@@ -37,19 +37,57 @@ function getStorage() {
 // the read counts as failed, so a page that waits for it says so or goes back to what it was.
 const ANSWER_LIMIT_MS = 10000;
 
-async function fetchSetupStatus() {
-  const limit = new AbortController();
-  const timer = setTimeout(() => limit.abort(), ANSWER_LIMIT_MS);
-  try {
-    const res = await fetch(STATUS_URL, { credentials: 'same-origin', signal: limit.signal });
-    const body = await res.json().catch(() => null);
-    if (res.ok && body && body.success === true && body.data) return { data: body.data };
-    return { error: (body && body.error) || `HTTP ${res.status}`, status: res.status };
-  } catch (err) {
-    return { error: String((err && err.message) || err), status: null };
-  } finally {
-    clearTimeout(timer);
+function startSetupStatusRead(externalSignal) {
+  if (externalSignal && externalSignal.aborted) {
+    return {
+      abort: () => {},
+      promise: Promise.resolve({ error: 'aborted', status: null }),
+    };
   }
+  const limit = new AbortController();
+  let timer = null;
+  let onExternalAbort = null;
+  let onLimitAbort = null;
+
+  const abort = () => {
+    if (!limit.signal.aborted) limit.abort();
+  };
+
+  if (externalSignal) {
+    onExternalAbort = () => abort();
+    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+
+  const onAbort = new Promise((_, reject) => {
+    onLimitAbort = () => reject(new Error('aborted'));
+    limit.signal.addEventListener('abort', onLimitAbort, { once: true });
+  });
+  onAbort.catch(() => {});
+
+  timer = setTimeout(abort, ANSWER_LIMIT_MS);
+
+  const promise = (async () => {
+    try {
+      const res = await Promise.race([
+        fetch(STATUS_URL, { credentials: 'same-origin', signal: limit.signal }),
+        onAbort,
+      ]);
+      const body = await Promise.race([
+        res.json().catch(() => null),
+        onAbort,
+      ]);
+      if (res.ok && body && body.success === true && body.data) return { data: body.data };
+      return { error: (body && body.error) || `HTTP ${res.status}`, status: res.status };
+    } catch (err) {
+      return { error: String((err && err.message) || err), status: null };
+    } finally {
+      if (timer !== null) clearTimeout(timer);
+      if (externalSignal && onExternalAbort) externalSignal.removeEventListener('abort', onExternalAbort);
+      if (onLimitAbort) limit.signal.removeEventListener('abort', onLimitAbort);
+    }
+  })();
+
+  return { abort, promise };
 }
 
 function sameSetupData(a, b) {
@@ -91,6 +129,7 @@ export function BrainModeProvider({ children }) {
   const mountedRef = useRef(true);
   const reqIdRef = useRef(0);
   const sameTickPromiseRef = useRef(null);
+  const activeAbortsRef = useRef(new Set());
   const lastFailureRef = useRef(null);
   const firmwareRef = useRef(firmware);
   const authLoadingRef = useRef(authLoading);
@@ -102,20 +141,32 @@ export function BrainModeProvider({ children }) {
 
   useEffect(() => {
     mountedRef.current = true;
-    return () => { mountedRef.current = false; };
+    return () => {
+      mountedRef.current = false;
+      for (const abort of activeAbortsRef.current) abort();
+      activeAbortsRef.current.clear();
+    };
   }, []);
 
-  const refreshSetup = useCallback(() => {
+  const refreshSetup = useCallback((opts) => {
     if (authLoadingRef.current || !roleAllowedRef.current) return Promise.resolve({});
+    const signal = opts && opts.signal ? opts.signal : null;
     // Share one request only among callers in the same synchronous tick (for example
     // provider mount and Home mount). Any later call starts a fresh read that supersedes
     // earlier still-open reads.
-    if (sameTickPromiseRef.current) return sameTickPromiseRef.current;
+    if (!signal && sameTickPromiseRef.current) return sameTickPromiseRef.current;
 
     const mine = ++reqIdRef.current;
+    const { abort, promise } = startSetupStatusRead(signal);
+    activeAbortsRef.current.add(abort);
     const p = (async () => {
-      const got = await fetchSetupStatus();
-      if (!mountedRef.current || mine !== reqIdRef.current) return got;
+      let got;
+      try {
+        got = await promise;
+      } finally {
+        activeAbortsRef.current.delete(abort);
+      }
+      if (!mountedRef.current || mine !== reqIdRef.current || (signal && signal.aborted)) return got;
 
       if (got.data && typeof got.data.on === 'boolean') {
         lastFailureRef.current = null;
@@ -145,18 +196,22 @@ export function BrainModeProvider({ children }) {
       lastFailureRef.current = errMsg;
       const fw = firmwareRef.current;
       const cached = readBrainCache(getStorage(), getHost());
-      if (fw === 'v2' || (cached === true && fw !== 'v1')) {
-        setState({ onBrain: true, cachedYes: cached === true, settled: true, setupData: null, setupError: errMsg });
-      } else {
-        setState({ onBrain: false, cachedYes: false, settled: true, setupData: null, setupError: null });
-      }
+      setState((prev) => {
+        const wasOnBrain = prev.onBrain || prev.cachedYes;
+        if (fw === 'v2' || ((cached === true || wasOnBrain) && fw !== 'v1')) {
+          return { onBrain: true, cachedYes: cached === true || prev.cachedYes, settled: true, setupData: null, setupError: errMsg };
+        }
+        return { onBrain: false, cachedYes: false, settled: true, setupData: null, setupError: null };
+      });
       return got;
     })();
 
-    sameTickPromiseRef.current = p;
-    Promise.resolve().then(() => {
-      if (sameTickPromiseRef.current === p) sameTickPromiseRef.current = null;
-    });
+    if (!signal) {
+      sameTickPromiseRef.current = p;
+      Promise.resolve().then(() => {
+        if (sameTickPromiseRef.current === p) sameTickPromiseRef.current = null;
+      });
+    }
     return p;
   }, []);
 
