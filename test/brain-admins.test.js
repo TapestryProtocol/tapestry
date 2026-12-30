@@ -4,7 +4,7 @@
  *
  * Story: engineering-team/stories/brain-home/5-add-the-key-on-connect.md
  * ADR:   engineering-team/decisions/brain-home/0003-admins-on-connect-and-settings.md
- * Plan:  engineering-team/stories/brain-home/5-add-the-key-on-connect.test-plan.md (BA1-BA10)
+ * Plan:  engineering-team/stories/brain-home/5-add-the-key-on-connect.test-plan.md (BA1-BA13)
  *
  * Stack-free. The page runs through test/helpers/jsxRender.js. The admin calls are answered by the server's own handlers
  * (src/api/admin/index.js) over a conf and a settings file made for this suite, so a refusal the server words another way
@@ -235,11 +235,11 @@ test('BA5: each refusal is said beside the field, which keeps what was typed; a 
     return p;
   }));
   await run([OWNER, ANA], npub(ANA), 'alreadyAdmin'); await run([OWNER], 'hello', 'notAKey'); await run([OWNER], 'ana@example.com', 'noKeyAtAddress');
-  await run([OWNER], npub(OWNER), 'ownKey'); await run([ANA], OWNER, 'ownKey');
+  await run([OWNER], npub(OWNER), 'ownKey'); await run([ANA], npub(OWNER), 'ownKey');
   for (const [typed, want] of [['', 'noKey'], ['  ', 'noKey'], [`nsec1${'q'.repeat(58)}`, 'secretKey']]) assert((await run([OWNER], typed, want)).posts().length === 0, `${want} is not sent`);
   const only = (x) => (m, u) => { if (u.endsWith('/list')) return list(); if (x === 'throw') throw new TypeError('Failed to fetch'); return x; };
-  await run([], KIT, 'notReached', only('html')); await run([], KIT, 'notReached', only('throw')); await run([], KIT, 'notSaved', only({ status: 500, body: { success: false, error: 'EACCES' } }));
-  await run([], KIT, 'signedOut', only({ status: 401, body: { success: false, error: 'Sign in as the owner or an admin to do this.' } })); await run([], KIT, 'notOwner', only({ status: 403, body: { success: false, error: 'Owner access required' } }));
+  await run([], npub(KIT), 'notReached', only('html')); await run([], npub(KIT), 'notReached', only('throw')); await run([], npub(KIT), 'notSaved', only({ status: 500, body: { success: false, error: 'EACCES' } }));
+  await run([], npub(KIT), 'signedOut', only({ status: 401, body: { success: false, error: 'Sign in as the owner or an admin to do this.' } })); await run([], npub(KIT), 'notOwner', only({ status: 403, body: { success: false, error: 'Owner access required' } }));
 });
 
 test('BA6: Remove asks in the row first; Keep and Escape send nothing and give the focus back; Remove sends the key and the focus goes to a row nearby, or to the field', async () => {
@@ -304,8 +304,8 @@ test('BA8: the list says that it is being read, that it could not be, and looks 
   await onPage({ answer: (m, u) => (u.endsWith('/list') ? { status: 401, body: { success: false, error: 'Not authenticated' } } : 'html') }, async (p) => assert(p.says('alert').includes(A.refusals.signedOut), 'signed out is said as such'));
   // Two adds: the read after the first answers last, without the second key.
   const slow = deferred(); let reads = 0; const on = [];
-  await onPage({ answer: async (m, u, b) => { if (!u.endsWith('/list')) { on.push(b.identifier); return { status: 200, body: { success: true, pubkey: b.identifier } }; } reads += 1; const mine = list(...on); if (reads === 2) await slow.p; return mine; } }, async (p) => {
-    await p.add(ANA); await p.add(BEN); slow.go(); await p.settle(); await p.settle();
+  await onPage({ answer: async (m, u, b) => { if (!u.endsWith('/list')) { const { data: pubkey } = nip19.decode(b.identifier); on.push(pubkey); return { status: 200, body: { success: true, pubkey } }; } reads += 1; const mine = list(...on); if (reads === 2) await slow.p; return mine; } }, async (p) => {
+    await p.add(npub(ANA)); await p.add(npub(BEN)); slow.go(); await p.settle(); await p.settle();
     assert(show(p.rows()) === show([ANA, BEN]), `the older answer is left; got ${show(p.rows())}`);
   });
 });
@@ -337,6 +337,51 @@ test("BA10: nothing is loaded from an admin's profile but the name, a key is in 
   assert(of('.brain-key-form .brain-search-input').includes('min-height: 44px') && of('.brain-action').includes('min-height: 44px'), 'the field is as tall as the button beside it');
   assert(of('.brain-admin-key').some((d) => /^font: .*var\(--tp-mono\)$/.test(d)), 'the mono face');
   for (const part of ['.brain-action', '.brain-text-button']) assert(rules.some((r) => r.selector.includes(part) && r.selector.includes('[aria-disabled="true"]')), `${part} shows that it waits`);
+});
+
+test('BA11: a bare hex string is refused before anything is sent, on both pages, in any letter case and with spaces round it; the field keeps it', async () => {
+  const mixed = 'aB12'.repeat(16); const said = 'That could be a secret key, so it was not sent. Paste the key that starts with npub.';
+  for (const file of ['pages/brain-home/ConnectPage.jsx', SETTINGS]) {
+    for (const [what, typed] of [['lower case', mixed.toLowerCase()], ['upper case', mixed.toUpperCase()], ['mixed case', mixed], ['spaces round it', `  ${mixed.toLowerCase()} \n`], ["the owner's own", OWNER]]) {
+      await onPage({ file, answer: (m, u) => (u.endsWith('/list') ? list() : { status: 200, body: { success: true, pubkey: typed.trim().toLowerCase() } }) }, async (p) => {
+        const id = `${file}, ${what}`;
+        await p.add(typed);
+        assert(p.posts().length === 0 && p.sent.length === 1, `${id}: nothing but the first read of the list is sent; got ${show(p.sent)}`);
+        assert(show(p.says('alert')) === show([said]), `${id}: ${show(p.says('alert'))}`);
+        assert(p.field().props.value === typed && p.focus() === ':input' && p.field().props['aria-invalid'] === true, `${id}: the text and the focus stay, and the field is marked`);
+      });
+    }
+  }
+});
+
+test('BA12: npub, nprofile and an address are still sent as pasted, and a key the server gives in hex is still matched', async () => {
+  const { hexOf } = require('../src/lib/brainAdmins');
+  const nprofile = (pubkey) => nip19.nprofileEncode({ pubkey, relays: ['wss://relay.example'] });
+  for (const [typed, added] of [[npub(KIT), true], [npub(KIT).toUpperCase(), true], [nprofile(KIT), true], ['ana@example.com', false], [`${'ab'.repeat(32)}@example.com`, false]]) {
+    await withServer({}, (call) => onPage({ answer: asOwner(call) }, async (p) => {
+      await p.add(typed);
+      assert(show(p.posts().map((s) => s.body)) === show([{ identifier: typed }]), `${typed}: sent ${show(p.posts())}`);
+      assert(show(p.rows()) === show(added ? [KIT] : []), `${typed}: the rows are ${show(p.rows())}`);
+      if (!added) assert(show(p.says('alert')) === show([A.refusals.noKeyAtAddress]), `${typed}: the server looked it up; ${show(p.says('alert'))}`);
+      else { await p.add(npub(KIT)); assert(show(p.says('alert')) === show([A.refusals.alreadyAdmin]) && show(p.rows()) === show([KIT]), `${typed}: the same key again is one row; got ${show([p.says('alert'), p.rows()])}`); }
+    }));
+  }
+  // The server answers in hex: its answer to the add and its list are one row, and the owner's own key is known in each form.
+  const key = 'ab'.repeat(32);
+  await onPage({ answer: (m, u) => (u.endsWith('/list') ? list(OWNER, key.toUpperCase()) : { status: 200, body: { success: true, pubkey: key } }) }, async (p) => { await p.add(npub(key)); assert(show(p.rows()) === show([key]), `one row; got ${show(p.rows())}`); });
+  assert(hexOf(OWNER.toUpperCase(), nip19.decode) === OWNER && hexOf(npub(OWNER), nip19.decode) === OWNER && hexOf(nprofile(OWNER), nip19.decode) === OWNER, 'hexOf reads the three forms');
+  await withServer({ saved: [OWNER] }, (call) => onPage({ answer: asOwner(call) }, async (p) => { await p.add(nprofile(OWNER)); assert(show(p.says('alert')) === show([A.refusals.ownKey]), `the owner's own nprofile: ${show(p.says('alert'))}`); }));
+});
+
+test('BA13: the question before a removal does not promise that an open connection ends', async () => {
+  for (const file of ['pages/brain-home/ConnectPage.jsx', SETTINGS]) {
+    await onPage({ file, answer: () => list(OWNER, ANA) }, async (p) => {
+      await p.ask(ANA);
+      const group = all(p.row(ANA), (n) => n.props.role === 'group')[0];
+      const effect = all(p.row(ANA), (n) => n.props.id === group.props['aria-describedby']).map(text).join();
+      assert(effect === 'This key stops being an admin. Anything it already has open may keep working until it closes. You can add the key again later.', `${file}: ${show(effect)}`);
+    });
+  }
 });
 
 async function run() {

@@ -46,10 +46,32 @@ A button that waits is marked `aria-disabled` and stays in the order of Tab. A `
 
 ### Decision 7: A secret key is never sent
 
-A secret key begins with `nsec1`. The page refuses any text that holds one, before a request is made. The server would refuse it too, but by then the key has travelled.
+A secret key begins with `nsec1`. The page refuses any text that holds one, before a request is made. The server would refuse it too, but by then the key has travelled. Amendment 1 adds the bare hex form.
 
 ## Consequences
 
 - Connect and Settings can't drift apart, since they share the component.
 - A page that needs the admins later can mount it.
 - Two people changing the list at the same time each see their own last read. A row that is already gone goes when it is pressed.
+
+## Amendment 1 (2026-12-30): the page takes no bare hex key
+
+**Status:** Proposed. The owners have not approved it.
+
+### A bare hex key is refused before it is sent
+
+This extends Decision 7. A secret key written in hex is 64 characters from 0 to 9 and a to f, and so is a public one. The page can't tell which of the two was pasted. The server can't either: it would save a secret key as an admin and write it to its log.
+
+`refusedBeforeSending` now refuses a text that is 64 hex characters and nothing else, in any letter case, with or without spaces round it. The page sends nothing, keeps the text in the field, and asks for the key that starts with `npub`. Keys that start with `npub` or `nprofile`, and addresses, are sent as before.
+
+The rule is only for what a person puts in the field. The server's answers hold keys in hex, and `rowsOf` and `hexOf` read them as before.
+
+An owner who pastes their own key in hex now reads the new sentence. In its other forms they still read that the key is their own.
+
+### The route still accepts hex
+
+`POST /api/admin/add` takes a hex key as it did, and so does the older page that calls it. What the route should accept is a later piece of work.
+
+### The question before a removal
+
+It said that admin access "ends at once". That is true of new requests, but a connection the key already has open may last until it closes. The sentence now says both.
