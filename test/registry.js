@@ -985,6 +985,8 @@ const suites = [
   // Brain front page, shared top bar, menu trimming, Advanced switch/page, and Connect page. Stack-free.
   { file: 'brain-home.test.js' },
   { file: 'brain-bar-and-linen.test.js' },
+  // The admins of a brain on Connect and Settings: adding a key, the list, removing. Stack-free; the server's own handlers answer.
+  { file: 'brain-admins.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

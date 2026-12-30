@@ -371,6 +371,39 @@
   accent-color: var(--tp-solid);
 }
 
+/* The admins, on Connect and on Settings. The field is as tall as the main button beside it. */
+[data-skin="2"] .brain-key-form .brain-search-input {
+  min-height: 44px;
+}
+[data-skin="2"] .brain-key-form .brain-search-input[aria-invalid="true"] {
+  border-color: var(--tp-fail);
+  box-shadow: none;
+}
+[data-skin="2"] .brain-lately-item .brain-admin-key {
+  font: 500 13px/20px var(--tp-mono);
+}
+[data-skin="2"] .brain-lately-name .brain-admin-key {
+  font-size: 14px;
+}
+[data-skin="2"] .brain-text-button {
+  font-size: 14.5px;
+  font-weight: 500;
+}
+[data-skin="2"] :is(.brain-action, .brain-connect-copy)[aria-disabled="true"]:is(*, :hover) {
+  border-color: var(--tp-line);
+  background: none;
+  color: var(--tp-text-soft);
+}
+[data-skin="2"] .brain-text-button[aria-disabled="true"]:is(*, :hover) {
+  color: var(--tp-text-soft);
+  text-decoration: none;
+}
+@media (max-width: 699px) {
+  [data-skin="2"] .brain-admins .brain-connect-copy {
+    min-height: 44px;
+  }
+}
+
 /* ── 5. The cards of Settings ─────────────────────────────────────────────────────────────────────────────────────── */
 [data-skin="2"] :is(.brain-page, .bss-page) .bss-card {
   margin-bottom: 16px;

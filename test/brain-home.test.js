@@ -213,6 +213,7 @@ function standardAliasStubs() {
   return {
     '@tapestry/brainHomeWords': requireFresh(LIB('brainHomeWords.js')),
     '@tapestry/brainHome': requireFresh(LIB('brainHome.js')),
+    '@tapestry/brainAdmins': requireFresh(LIB('brainAdmins.js')),
     '@tapestry/brainAdvancedLinks': requireFresh(LIB('brainAdvancedLinks.js')),
     '@tapestry/explorerAddress': requireFresh(LIB('explorerAddress.js')),
     '@tapestry/explorerWords': requireFresh(LIB('explorerWords.js')),
@@ -1171,8 +1172,9 @@ test('k: Connect page shows exact copy, Copy -> Copied, Add the key for owner, o
     await press(env, copyBtn);
     assert(g1.copied[0] === HOST, `expected clipboard write ${HOST}, got ${show(g1.copied)}`);
     assert(all(env.tree, (n) => n.type === 'button' && norm(text(n)) === 'Copied').length === 1, 'button should read Copied after click');
-    const addLink = all(env.tree, (n) => n.type === 'a' && norm(text(n)) === 'Add the key')[0];
-    assert(addLink && addLink.props.href === '/legacy/manage-administrators.html', 'owner Add the key link wrong');
+    // Story 5 put the adding on this page, so it is a button and nothing leads to the older one (test/brain-admins.test.js).
+    assert(all(env.tree, (n) => n.type === 'button' && norm(text(n)) === 'Add the key').length === 1, 'owner must have the Add the key button');
+    assert(all(env.tree, (n) => n.type === 'a').length === 0, 'no link of the page leaves it');
     assert(!full.includes("Only the brain's owner can add a key."), 'owner must not see admin-only note');
   } finally {
     g1.restore();
@@ -1191,7 +1193,7 @@ test('k: Connect page shows exact copy, Copy -> Copied, Add the key for owner, o
     await env.mount(elem);
     const full = norm(text(all(env.tree, (n) => n.type === 'main')[0]));
     assert(full.includes("Only the brain's owner can add a key."), 'admin must see owner-only note');
-    assert(all(env.tree, (n) => n.type === 'a' && norm(text(n)) === 'Add the key').length === 0, 'admin must not see Add the key link');
+    assert(!full.includes('Add the key') && !full.includes('Admins of this brain'), 'admin must see neither the field nor the list');
   } finally {
     g2.restore();
   }

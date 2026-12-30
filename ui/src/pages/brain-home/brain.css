@@ -358,6 +358,106 @@
   color: var(--bsp-ink, var(--text));
 }
 
+/* The admins of a brain, on Connect and on Settings: a field that adds a key, and the list with Remove. The field, the
+   list and the buttons are the ones above; these rules place them and draw what is only here. */
+.brain-key-form {
+  margin-bottom: 1rem;
+}
+
+.brain-key-form .brain-search-input {
+  min-width: 0;
+}
+
+.brain-key-form .brain-search-input[aria-invalid="true"] {
+  border-color: currentColor;
+}
+
+/* One line is kept for the answer, so the list under it stays where it is. */
+.brain-key-said {
+  min-height: 1.5rem;
+}
+
+.brain-key-said .brain-status,
+.brain-admins > .brain-status,
+.brain-admins-unread .brain-inline-error {
+  margin-bottom: 0;
+}
+
+.brain-admins {
+  margin-bottom: 1.5rem;
+}
+
+.brain-admins .brain-admins-sentence {
+  margin-bottom: 0.75rem;
+}
+
+.brain-admins-unread {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.brain-admin-row {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.brain-admin-who,
+.brain-admin-ask {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.brain-admin-key {
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+
+.brain-admin-ask {
+  padding: 0.25rem 0;
+}
+
+.brain-admin-ask > p {
+  margin-bottom: 0.25rem;
+}
+
+.brain-admin-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.5rem;
+}
+
+.brain-admins .brain-connect-copy {
+  margin-left: 0;
+}
+
+/* A button drawn as words with a line under them: Remove beside its row, and Keep. */
+.brain-text-button {
+  flex: 0 0 auto;
+  min-height: 2.5rem;
+  margin-left: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.brain-key-form .brain-search-input:focus-visible,
+.brain-admins :is(button, h2, .brain-admin-ask):focus-visible {
+  outline: 2px solid var(--bsp-accent, var(--accent));
+  outline-offset: 2px;
+}
+
+.brain-page :is(.brain-action, .brain-connect-copy, .brain-text-button)[aria-disabled="true"],
+.bss-page :is(.brain-action, .brain-connect-copy, .brain-text-button)[aria-disabled="true"] {
+  cursor: default;
+}
+
 @media (max-width: 699px) {
   .brain-top-bar-inner {
     gap: 0.625rem;
@@ -379,5 +479,10 @@
   .brain-lately-heading,
   .brain-advanced-group-heading {
     font-size: 1.25rem;
+  }
+
+  .brain-text-button,
+  .brain-admins .brain-connect-copy {
+    min-height: 2.75rem;
   }
 }
