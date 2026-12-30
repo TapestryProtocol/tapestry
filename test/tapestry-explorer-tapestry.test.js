@@ -206,10 +206,11 @@ function install(vals) {
   return () => { for (const [k, d] of Object.entries(saved)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; } };
 }
 
-function fakeWindow(fetchFn) {
+function fakeWindow(fetchFn, width = 1280) {
   const listeners = new Map();
+  const own = new Map();
   const doc = {
-    documentElement: { clientWidth: 1280, clientHeight: 900, classList: { add() {}, remove() {}, contains: () => false }, style: {}, setAttribute() {}, removeAttribute() {} },
+    documentElement: { clientWidth: width, clientHeight: 900, classList: { add() {}, remove() {}, contains: () => false }, style: {}, setAttribute() {}, removeAttribute() {} },
     body: { style: {}, classList: { add() {}, remove() {}, contains: () => false }, appendChild() {}, removeChild() {} },
     activeElement: null,
     addEventListener(type, fn) { if (!listeners.has(type)) listeners.set(type, new Set()); listeners.get(type).add(fn); },
@@ -219,11 +220,14 @@ function fakeWindow(fetchFn) {
   };
   doc.activeElement = doc.body;
   const win = {
-    document: doc, fetch: fetchFn, innerWidth: 1280, innerHeight: 900, devicePixelRatio: 1,
+    document: doc, fetch: fetchFn, innerWidth: width, innerHeight: 900, devicePixelRatio: 1,
     location: { host: HOST, hostname: HOST, origin: `https://${HOST}`, pathname: '/explorer', search: '', hash: '', href: `https://${HOST}/explorer` },
     history: { length: 1, state: null, pushState() {}, replaceState() {} },
     matchMedia: (q) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }),
-    addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout,
+    addEventListener(type, fn) { if (!own.has(type)) own.set(type, new Set()); own.get(type).add(fn); },
+    removeEventListener(type, fn) { const s = own.get(type); if (s) s.delete(fn); },
+    dispatch(type, evt) { for (const fn of [...(own.get(type) || [])]) fn(evt); },
+    setTimeout, clearTimeout,
     requestAnimationFrame: (fn) => setTimeout(() => fn(Date.now()), 0), cancelAnimationFrame: (t) => clearTimeout(t),
     getComputedStyle: () => ({ getPropertyValue: () => '' }),
     ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
@@ -342,7 +346,7 @@ function emptyPayload() {
   };
 }
 
-async function mountExplorer({ start = `/explorer/concepts?graph=${kPhysics}`, onSearch, physics = physicsPayload(), who = 'owner', stubs = () => ({}), answer = null } = {}) {
+async function mountExplorer({ start = `/explorer/concepts?graph=${kPhysics}`, onSearch, physics = physicsPayload(), who = 'owner', stubs = () => ({}), answer = null, width = 1280 } = {}) {
   const searchCalls = [];
   const fetchFn = async (url) => {
     const s = typeof url === 'string' ? url : (url && url.url) || String(url);
@@ -378,7 +382,7 @@ async function mountExplorer({ start = `/explorer/concepts?graph=${kPhysics}`, o
     return jsonResp(200, { success: true, data: {} });
   };
 
-  const { win, doc } = fakeWindow(fetchFn);
+  const { win, doc } = fakeWindow(fetchFn, width);
   const router = makeRouter(start);
   const ref = { router, React: null, tree: null };
   const domMap = new Map();
@@ -411,7 +415,7 @@ async function mountExplorer({ start = `/explorer/concepts?graph=${kPhysics}`, o
     await sleep(10);
     await env.settle();
     assert(env.errors.length === 0, `mount errors: ${show(env.errors.map((e) => e.message))}`);
-    return { env, router, doc, searchCalls, cleanup: () => restore() };
+    return { env, router, doc, win, searchCalls, cleanup: () => restore() };
   } catch (err) {
     restore();
     throw err;
@@ -607,4 +611,4 @@ async function run() {
 if (require.main === module) {
   run().then((r) => process.exit(r.fail ? 1 : 0));
 }
-module.exports = { run, helpers: { mountExplorer, go, physicsPayload, jsonResp, keys: { physics: kPhysics, empty: kEmpty, down: kDownTap, word: kWordRoot, manuscript: kMs } } };
+module.exports = { run, helpers: { mountExplorer, go, physicsPayload, jsonResp, keys: { physics: kPhysics, empty: kEmpty, missing: kMissingTap, error: kErrorTap, down: kDownTap, word: kWordRoot, manuscript: kMs } } };

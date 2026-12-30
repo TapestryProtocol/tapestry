@@ -1,0 +1,118 @@
+'use strict';
+/**
+ * tapestry-explorer-finish #14 (ADR tapestry-explorer-finish/0009): the concepts page on a phone.
+ *
+ * Stack-free. The whole Explorer is rendered at a width of window as the tapestry suite renders it, the two measures are
+ * plain functions, and the sheets are parsed with appearance-setting's parseCss. What only a browser can say (that a bar
+ * fits, that a tab is in view, that the row and the sheet are) is in the test plan.
+ *
+ *   CP1  [AC1]       every state of the page has the mark that lets it go below 760 px, and no other page of a graph has
+ *   CP2  [AC2, AC3]  the bar on a phone: tabs in one row that scrolls, then the picker and the search
+ *   CP3  [AC2]       how far the row of tabs scrolls to show the current one
+ */
+
+const fs = require('fs');
+const path = require('path');
+const { parseCss } = require('./appearance-setting.test.js').helpers;
+const { all, text, press } = require('./helpers/jsxRender');
+const { mountExplorer, physicsPayload, jsonResp, keys } = require('./tapestry-explorer-tapestry.test.js').helpers;
+const { WORDS } = require('../src/lib/explorerWords.js');
+const panels = require('../src/lib/explorerPanels.js');
+
+const ROOT = path.resolve(__dirname, '..');
+const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+
+const tests = [];
+const test = (name, fn) => tests.push({ name, fn });
+const show = (v) => JSON.stringify(v);
+function assert(cond, msg) { if (!cond) throw new Error(msg); }
+const same = (got, want, what) => assert(show(got) === show(want), `${what}: want ${show(want)}, got ${show(got)}`);
+const flat = (n) => text(n).replace(/\s+/g, ' ').trim();
+const has = (n, c) => String((n.props && n.props.className) || '').split(/\s+/).includes(c);
+const byClass = (tree, c) => all(tree, (n) => has(n, c));
+const settle = async (app) => { await new Promise((r) => setTimeout(r, 10)); await app.env.settle(); };
+
+const IN = `?graph=${keys.physics}`;
+const own = physicsPayload().concepts;
+/** The whole graph's concepts, with what a row can lack. */
+const rows = (n = 0) => [
+  ...own,
+  { ...own[0], tapestryKey: 'k-old', name: 'an old one', retired: '2026-12-01', description: null, counts: { sets: 1, properties: 1, elements: 1234567 }, placement: { reading: 'under-none', chain: [], steps: [] } },
+  { ...own[0], tapestryKey: 'k-none', name: null, description: null },
+  ...Array.from({ length: n }, (_, i) => ({ ...own[0], tapestryKey: `k-${i}`, name: `zebra ${i}` })),
+];
+const concepts = (over = () => null, n = 0) => (s) => {
+  const given = over(s);
+  if (given) return given;
+  return s.includes('/graph/list-concepts')
+    ? jsonResp(200, { success: true, data: { pov: { name: 'everyone' }, kept: 4, leftOut: 0, counted: true, cursor: null, word: keys.word, concepts: rows(n) } })
+    : null;
+};
+async function on(start, opts, fn) {
+  const app = await mountExplorer({ start, width: 390, answer: concepts(), ...opts });
+  try { await settle(app); return await fn(app, () => app.env.tree); } finally { app.cleanup(); }
+}
+const phone = (tree) => all(tree, (n) => n.props && n.props['data-explorer-phone'] !== undefined).length;
+const table = (tree) => byClass(tree, 'explorer-table')[0];
+const bars = (tree) => all(all(table(tree), (n) => n.type === 'tbody')[0], (n) => n.type === 'tr');
+const cells = (tr) => tr.children.filter((c) => c && typeof c === 'object');
+const reads = (tr) => cells(tr).map(flat);
+const barOf = (tree, words) => { const found = bars(tree).filter((r) => flat(cells(r)[0]).startsWith(words)); same(found.length, 1, `one bar for ${words}`); return found[0]; };
+
+const EX = parseCss(read('ui/src/pages/explorer/explorer.css'));
+const decl = (selector, prop, context = '') => {
+  let out;
+  for (const r of EX) if (r.selector === selector && (context ? String(r.context || '').includes(context) : !r.context)) for (const [p, v] of r.decls) if (p === prop) out = v;
+  return out;
+};
+
+test('CP1 [AC1]: the concepts page has the mark in each of its states, for the whole graph and for a tapestry, and the other pages of a graph have none', async () => {
+  const held = (part) => concepts((s) => (s.includes(part) ? new Promise(() => {}) : null));
+  const states = {
+    'the whole graph': ['/explorer/concepts', {}],
+    'a tapestry': [`/explorer/concepts${IN}`, {}],
+    reading: ['/explorer/concepts', { answer: held('/graph/list-concepts') }],
+    'could not read': ['/explorer/concepts', { answer: concepts((s) => (s.includes('/graph/list-concepts') ? jsonResp(500, { success: false }) : null)) }],
+    'graph not reached': ['/explorer/concepts', { answer: concepts((s) => (s.includes('/graph/list-concepts') ? jsonResp(503, { success: false, error: 'neo4j unavailable', code: 'service-unavailable' }) : null)) }],
+    'no concepts': [`/explorer/concepts?graph=${keys.empty}`, {}],
+    'a tapestry being read': [`/explorer/concepts${IN}`, { answer: held('/graph/describe-tapestry') }],
+    'a key that finds nothing': [`/explorer/concepts?graph=${keys.missing}`, {}],
+    'a tapestry that could not be read': [`/explorer/concepts?graph=${keys.error}`, {}],
+    'a tapestry whose graph was not reached': [`/explorer/concepts?graph=${keys.down}`, {}],
+  };
+  for (const [name, [at, opts]] of Object.entries(states)) await on(at, opts, (app, tree) => same(phone(tree()), 1, name));
+  for (const at of ['/explorer/nodes', '/explorer/picture', '/explorer/health-audit', `/explorer/concept/${keys.manuscript}`, '/explorer/search?q=photon']) {
+    await on(at, {}, (app, tree) => same(phone(tree()), 0, at));
+  }
+  same(decl('.explorer .explorer-phone-page', 'display'), 'contents', 'the element moves no block of the page');
+});
+
+test('CP2 [AC2, AC3]: on a page with the mark the tabs are one row that scrolls sideways, and the picker and the search part where they do not fit, by rules no other page takes', () => {
+  const at = '.explorer.explorer-wide:has([data-explorer-phone])';
+  const NARROW = 'max-width: 860px';
+  same([decl(`${at} .explorer-context-row .explorer-tabs`, 'flex-wrap', NARROW), decl(`${at} .explorer-context-row .explorer-tabs`, 'overflow-x', NARROW)], ['nowrap', 'auto'], 'the tabs');
+  same(decl(`${at} .explorer-context-row .explorer-tab`, 'flex', NARROW), '1 0 auto', 'no tab is squeezed');
+  same(decl(`${at} .explorer-context-tools`, 'flex-wrap', NARROW), 'wrap', 'the picker and the search');
+  same(decl(`${at} .explorer-search-field`, 'flex-wrap', NARROW), 'wrap', 'the label and the field');
+  same(decl('.explorer', 'min-width'), '760px', 'the least width of every other page');
+});
+
+test('CP3 [AC2]: the row of tabs scrolls so that the current tab is in its middle, and no further than its ends', () => {
+  const { tabScroll } = panels;
+  // A row 300 px wide that holds 700 px of tabs.
+  same(tabScroll({ width: 300, content: 700, left: 0, tab: 100 }), 0, 'the first tab');
+  same(tabScroll({ width: 300, content: 700, left: 300, tab: 100 }), 200, 'one in the middle');
+  same(tabScroll({ width: 300, content: 700, left: 600, tab: 100 }), 400, 'the last tab');
+  same(tabScroll({ width: 800, content: 700, left: 600, tab: 100 }), 0, 'a row that fits');
+});
+
+async function run() {
+  let pass = 0; const failures = [];
+  for (const t of tests) {
+    try { await t.fn(); pass += 1; } catch (err) { failures.push({ test: t.name, message: err.message || String(err) }); console.error(`  FAIL: ${t.name}\n    ${err.message}`); }
+  }
+  console.log(`tapestry-explorer-concepts-phone: ${pass} passed, ${failures.length} failed`);
+  return { pass, fail: failures.length, failures, skipped: 0 };
+}
+if (require.main === module) run().then((r) => process.exit(r.fail ? 1 : 0));
+module.exports = { run };

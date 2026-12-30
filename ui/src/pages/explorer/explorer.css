@@ -34,6 +34,9 @@
     display: none;
   }
 }
+.explorer .explorer-phone-page {
+  display: contents;                         /* the mark's element moves no block of the page */
+}
 :root[data-appearance="dark"] .explorer {
   color-scheme: dark;
 }
@@ -374,6 +377,48 @@
   .explorer .explorer-context-row .explorer-tab {
     flex: 1 1 auto;
     justify-content: center;
+  }
+}
+
+/* On a page let go below 760 px the bar has three parts in a narrow window: its own first row, the tabs in one row that
+   scrolls sideways, then the picker and the search, on one line where both fit (ADR tapestry-explorer-finish/0009
+   Decision 2). */
+@media (max-width: 860px) {
+  .explorer.explorer-wide:has([data-explorer-phone]) .explorer-context-row .explorer-tabs {
+    flex-wrap: nowrap;
+    min-width: 0;
+    margin-inline: calc(-1 * var(--page-pad));   /* a cut tab ends at the window's edge */
+    padding-inline: var(--page-pad);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .explorer.explorer-wide:has([data-explorer-phone]) .explorer-context-row .explorer-tab {
+    flex: 1 0 auto;
+    white-space: nowrap;
+  }
+  .explorer.explorer-wide:has([data-explorer-phone]) .explorer-context-tools {
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+  }
+  .explorer.explorer-wide:has([data-explorer-phone]) .explorer-search-field {
+    flex-wrap: wrap;                             /* a label too long for its line goes over the field */
+    gap: 0 var(--space-2);
+  }
+  .explorer.explorer-wide:has([data-explorer-phone]) .explorer-search-wrap,
+  .explorer.explorer-wide:has([data-explorer-phone]) .explorer-search-input {
+    min-width: min(100%, var(--basis-pane));
+  }
+  .explorer.explorer-wide:has([data-explorer-phone]) .explorer-search-wrap {
+    max-width: none;
+  }
+  .explorer.explorer-wide:has([data-explorer-phone]) .explorer-picker-btn {
+    height: auto;                                /* a tapestry's name can take several lines */
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .explorer.explorer-wide:has([data-explorer-phone]) .explorer-picker-whole-link {
+    flex: none;
   }
 }
 

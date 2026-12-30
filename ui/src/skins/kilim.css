@@ -879,6 +879,15 @@
 [data-skin="1"] .explorer .explorer-side .explorer-filter label {
   font-weight: 700;
 }
+/* A phone: the sizes a page has there, on a page let go below 760 px. */
+@media (max-width: 699px) {
+  [data-skin="1"] .explorer:has(.explorer-phone-page) {
+    --control-h: 44px;
+  }
+  [data-skin="1"] .explorer .explorer-phone-page h1.h2 {
+    font-size: 28px;
+  }
+}
 /* Beside a left column the content stands on the page's own ground. */
 [data-skin="1"] .explorer .explorer-columns-main > :is(.explorer-table-card, .explorer-picture-card, .explorer-search-card, .explorer-mounted-card) {
   border-color: transparent !important;

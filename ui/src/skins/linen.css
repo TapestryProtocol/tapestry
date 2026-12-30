@@ -617,6 +617,15 @@
 [data-skin="2"] .explorer .explorer-side .explorer-filter label {
   font-weight: 500;
 }
+/* A phone: the sizes a page has there, on a page let go below 760 px. */
+@media (max-width: 699px) {
+  [data-skin="2"] .explorer:has(.explorer-phone-page) {
+    --control-h: 44px;
+  }
+  [data-skin="2"] .explorer .explorer-phone-page h1.h2 {
+    font-size: 28px;
+  }
+}
 /* Beside a left column the content is one white sheet, and the cards in it are part of the sheet. */
 [data-skin="2"] .explorer .explorer-columns-main {
   padding: 14px 26px 26px;

@@ -194,6 +194,14 @@ function pageArrangement({ windowWidth = 1280, listOpen = false, previewOpen = f
   return room <= OVER_AT ? 'over' : 'beside';
 }
 
+/**
+ * Where a row of tabs `width` wide, which holds `content`, scrolls to: the tab that starts at `left` and is `tab` wide
+ * stands in its middle, and neither end leaves a gap (ADR tapestry-explorer-finish/0009 Decision 2).
+ */
+function tabScroll({ width, content, left, tab }) {
+  return Math.round(Math.max(0, Math.min(left - (width - tab) / 2, content - width)));
+}
+
 function previewRowKey(target) {
   if (!target || !target.kind) return null;
   if (target.kind === 'concept') return `concept:${target.key}`;
@@ -251,6 +259,7 @@ module.exports = {
   listRowAddress,
   panelLayoutMode,
   pageArrangement,
+  tabScroll,
   previewRowKey,
   previewSummaryKind,
   setPreviewRow,
