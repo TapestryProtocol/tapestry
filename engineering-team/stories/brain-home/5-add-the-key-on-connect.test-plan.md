@@ -7,7 +7,7 @@ Status: Waiting for the owners' approval
 
 ## Coverage map
 
-All ten tests are in `test/brain-admins.test.js`. They were written after the code. Run with the two pages as they were before, eight of them fail; BA1 and BA2 pass, since they test the new rules without a page. The last column is a second check: one fault put into the finished code, and the tests that then failed.
+BA1 to BA10 were the first tests in `test/brain-admins.test.js`. They were written after the code. Run with the two pages as they were before, eight of them fail; BA1 and BA2 pass, since they test the new rules without a page. The last column is a second check: one fault put into the finished code, and the tests that then failed.
 
 | Criterion | Test | With one fault put in |
 |---|---|---|
@@ -22,7 +22,19 @@ All ten tests are in `test/brain-admins.test.js`. They were written after the co
 | AC2 | BA9: the card's place in Settings with Advanced off and on, and the two labels | below Advanced tools: BA9. One label for both: BA9 |
 | AC5 | BA10: no picture, the short key in the mono face, the name set apart | the name not set apart: BA10. The field another height than the button: BA10 |
 
+### Added on 2026-12-30, with ADR amendment 1
+
+BA11 and BA13 were written before the change and failed without it. BA12 holds what must stay as it was, so it passed before the change and was checked with faults alone.
+
+| Criterion | Test | With one fault put in |
+|---|---|---|
+| AC7 | BA11: a bare hex key is refused on both pages in lower, upper and mixed case and with spaces round it; nothing is sent | hex sent, only lower case refused, mixed case let through, or spaces let through: BA11 each time |
+| AC6, AC7 | BA12: `npub`, `nprofile` and an address are sent as pasted; a key the server gives in hex is matched to its row | `npub` refused: BA4, BA5, BA8, BA12. `nprofile` refused, an address refused for a hex name, `hexOf` without hex, or an upper-case row not matched: BA12 each time |
+| AC10 | BA13: the sentence in the question, on both pages | the earlier sentence: BA13 |
+
 ## Changed tests
+
+- BA5 and BA8 pasted hex keys to reach the server's answers. They now paste the `npub` form.
 
 - Test k in `test/brain-home.test.js` expected the link to the older page. It now expects the button and no link, and that an admin sees neither the field nor the list.
 

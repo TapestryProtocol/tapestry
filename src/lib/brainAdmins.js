@@ -24,11 +24,15 @@ function hexOf(pasted, decode) {
   }
 }
 
-/** Why a pasted text is not sent at all, or null. A secret key never leaves the page. */
+/**
+ * Why a pasted text is not sent at all, or null. A secret key never leaves the page. In hex a secret key and a public one
+ * look the same, so no bare hex key is sent, though the server takes one (ADR brain-home/0003, amendment 1).
+ */
 function refusedBeforeSending(pasted) {
   const t = String(pasted || '').trim();
   if (!t) return 'noKey';
-  return /nsec1/i.test(t) ? 'secretKey' : null;
+  if (/nsec1/i.test(t)) return 'secretKey';
+  return HEX64.test(t.toLowerCase()) ? 'maybeSecret' : null;
 }
 
 /** Null when the server did what was asked, else why it did not. `answer` is { reached, status, body }. */
