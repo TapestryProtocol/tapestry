@@ -61,3 +61,26 @@ Linen's edge reads 3.3:1 on a white sheet and 2.8:1 on the pale top of the groun
 - A change to the bar now shows in the Explorer too.
 - The first two stops of the Tab key both go to Home: the logo, then the link.
 - **Firmware reinstall required?** No.
+
+## Amendment for story 6 (2026-12-29): the Explorer is a link in the bar
+
+**Status:** Proposed. The owners have not approved it.
+**Story:** `engineering-team/stories/brain-home/6-the-explorer-in-the-top-bar.md`
+
+The bar's links are now Home, Explorer, Settings, and Advanced where it is turned on. In the Explorer its own link is the current one, on every address under `/explorer`. This replaces the sentence in story 2's AC1 that no link is marked there. `ExplorerFrame` already passed `current="explorer"`, so only `BrainTopBar` changed. The other tools stay under Advanced.
+
+### Room for a fourth link
+
+At 14 px the four words are 216 px wide. With the mark and the account button that is 288 px, which leaves 32 px for every gap in a 320 px window. `linen-brain.css` makes room in this order:
+
+1. The address is not shown where fewer than about 60 px are left for it. Before, it shrank to a few letters and then to nothing.
+2. Under 400 px, four links have less padding: 6 px, then 4 px under 380 and 2 px under 344.
+3. Under 360 px with four links, the bar's gaps and side margins shrink too.
+
+The rules read the number of links with `:has()`, since Advanced is a choice and three links need none of steps 2 and 3. They name the four pages and leave the Explorer out: it is never narrower than 760 px, so on a phone it has the room. Under 400 px the focus ring moves from inside the padding to the link's edge, clear of the letters.
+
+**Not taken:** leaving out the mark at the narrowest widths. Its link goes to the same place as Home, and without it the words could stand 8 px apart at 320 px. It would take the logo off the bar there, which is for the owners to decide.
+
+A second look for this bar has to make the same room, with its own type. Test BB13 adds up Linen's.
+
+- **Firmware reinstall required?** No.

@@ -5,6 +5,7 @@
  * Story: engineering-team/stories/brain-home/2-one-bar-and-linen-on-a-brain.md
  * ADR:   engineering-team/decisions/brain-home/0001-one-bar-and-linen-on-a-brain.md
  * Plan:  engineering-team/stories/brain-home/2-one-bar-and-linen-on-a-brain.test-plan.md (BB1-BB12)
+ *        engineering-team/stories/brain-home/6-the-explorer-in-the-top-bar.test-plan.md (BB1, BB2, BB13)
  *
  * Stack-free. The components run through test/helpers/jsxRender.js with a stand-in window, and the stylesheets are
  * parsed. No browser opens, so how a page looks is outside this suite; the test plan says how that was checked.
@@ -106,7 +107,7 @@ test('BB1: on a brain each of its pages has the logo that goes home, the address
       await env.mount(env.h(env.load(UI('components/BrainTopBar.jsx')).default, { current }));
       noErrors(env);
       const mark = (k) => (k === current ? ' (current)' : '');
-      const want = [`${W.nav.home} -> /`, HOST, `${W.nav.home} -> /${mark('home')}`, `${W.nav.settings} -> /settings${mark('settings')}`, ...(advanced ? [`${W.nav.advanced} -> /advanced${mark('advanced')}`] : []), `[${W.nav.accountMenu}]`];
+      const want = [`${W.nav.home} -> /`, HOST, `${W.nav.home} -> /${mark('home')}`, 'Explorer -> /explorer', `${W.nav.settings} -> /settings${mark('settings')}`, ...(advanced ? [`${W.nav.advanced} -> /advanced${mark('advanced')}`] : []), `[${W.nav.accountMenu}]`];
       assert(show(reads(env.tree)) === show(want), `${current}, Advanced ${advanced ? 'on' : 'off'}: want ${show(want)}, got ${show(reads(env.tree))}`);
       const [logo] = byClass(env.tree, 'brain-top-bar-logo');
       const img = all(logo, (n) => n.type === 'img');
@@ -129,15 +130,17 @@ async function frame(gate, o) {
   return made;
 }
 
-test("BB2: on a brain the Explorer has that same bar, with no page marked, an admin's role line before the account button, and neither the wordmark nor the owner's line", async () => {
+test("BB2: on a brain the Explorer has that same bar, with its own link marked, an admin's role line before the account button, and neither the wordmark nor the owner's line", async () => {
   for (const advanced of [false, true]) {
     for (const gate of GATES) {
       await inBrowser({ pathname: '/explorer' }, async () => {
         const { env } = await frame(gate, { brain: { onBrain: true }, advanced });
         const bars = barsOf(env.tree);
         assert(bars.length === 1 && has(bars[0], 'brain-top-bar'), `${gate.state}: one bar, the brain's own; got ${show(bars.map((b) => b.props.className))}`);
-        const want = [`${W.nav.home} -> /`, HOST, `${W.nav.home} -> /`, `${W.nav.settings} -> /settings`, ...(advanced ? [`${W.nav.advanced} -> /advanced`] : []), ...(gate.state === 'admin' ? [X.X3] : []), ...(gate.pubkey ? [`[${X.X5}]`] : [])];
+        const want = [`${W.nav.home} -> /`, HOST, `${W.nav.home} -> /`, 'Explorer -> /explorer (current)', `${W.nav.settings} -> /settings`, ...(advanced ? [`${W.nav.advanced} -> /advanced`] : []), ...(gate.state === 'admin' ? [X.X3] : []), ...(gate.pubkey ? [`[${X.X5}]`] : [])];
         assert(show(reads(bars[0])) === show(want), `${gate.state}: want ${show(want)}, got ${show(reads(bars[0]))}`);
+        const marked = byClass(bars[0], 'brain-top-bar-link').filter((n) => has(n, 'is-current') || n.props['aria-current']);
+        assert(marked.length === 1 && has(marked[0], 'is-current') && marked[0].props['aria-current'] === 'page' && text(marked[0]) === W.nav.explorer, `${gate.state}: the Explorer's link is drawn and named as the current one, and no other is; got ${show(marked.map((n) => n.props))}`);
         assert(!all(env.tree, (n) => /wordmark/.test(n.props.src || '')).length && !text(env.tree).includes(X.X2), `${gate.state}: no Brainstorm wordmark and no ${show(X.X2)}`);
       });
     }
@@ -327,6 +330,37 @@ test("BB12: on the brain's pages text reads at 4.5:1 or more, a control's edge a
   // Today's styles dim text by opacity; Linen says it in a colour, so no text of these pages is see-through.
   const page = Object.fromEntries(rules.filter((r) => /\.brain-page/.test(r.selector) && /\.bss-page/.test(r.selector)).flatMap((r) => r.decls));
   assert(page['--bsp-opacity-dim'] === '1' && page['--bsp-opacity-soft'] === '1', `dimmed text is whole again; got ${show([page['--bsp-opacity-dim'], page['--bsp-opacity-soft']])}`);
+});
+
+// The widths of the words in Linen's font at 14 px, measured in Chromium. No browser opens here, so the room is added up.
+const WORD_PX = { [W.nav.home]: 39.5, Explorer: 55.3, [W.nav.settings]: 55, [W.nav.advanced]: 65.9 };
+
+test('BB13: from 320 to 699 px the mark, the links, the account button and the gaps between them fit in the window, the address stands only where 58 px or more are left for it, and the focus ring is clear of the word', async () => {
+  const rules = parseCss(read(BRAIN_LINEN)).filter((r) => /\.brain-top-bar/.test(r.selector) && !/:hover/.test(r.selector));
+  const holds = (context, w) => [...context.matchAll(/\((min|max)-width: (\d+)px\)/g)].every(([, side, n]) => (side === 'min' ? w >= Number(n) : w <= Number(n)));
+  const bare = (sel) => { const out = sel.replace(/:[\w-]+\([^()]*\)/g, ''); return out === sel ? sel : bare(out); };
+  const px = (v) => Number(v.split(' ').at(-1).replace('px', ''));
+  const wrong = [];
+  for (const advanced of [false, true]) {
+    let words;
+    await inBrowser({}, async () => {
+      const { env } = envWith({ brain: { onBrain: true }, advanced, auth: { user: person('owner') } });
+      await env.mount(env.h(env.load(UI('components/BrainTopBar.jsx')).default, { current: 'home' }));
+      words = byClass(env.tree, 'brain-top-bar-link').map(text);
+    });
+    assert(words.every((x) => WORD_PX[x]), `each word's width is known; got ${show(words)}`);
+    for (let w = 320; w < 700; w += 1) {
+      const said = (part, prop, focused = false) => rules.filter((r) => (focused || !/:focus/.test(r.selector)) && holds(r.context, w) && (advanced || !/nth-child\(4\)/.test(r.selector)) && !/:has\(\.brain-top-bar-note\)/.test(r.selector) && bare(r.selector).replace(':focus-visible', '').endsWith(part)).flatMap((r) => r.decls).filter(([k]) => k === prop).map(([, v]) => v).at(-1);
+      const address = said('.brain-top-bar-host', 'display') !== 'none';
+      const parts = 32 + 40 + words.reduce((sum, x) => sum + WORD_PX[x] + 2 * px(said('.brain-top-bar-link', 'padding')), 0);
+      const gaps = 2 * px(said('.brain-top-bar-inner', 'padding')) + (address ? 3 : 2) * px(said('.brain-top-bar-inner', 'gap')) + (words.length - 1) * px(said('.brain-top-bar-nav', 'gap'));
+      const left = w - parts - gaps;
+      if (!(left >= (address ? 58 : 0))) wrong.push(`${w} px, ${words.length} links: ${left.toFixed(1)} px left${address ? ' for the address' : ''}`);
+      if (px(said('.brain-top-bar-link', 'padding')) + px(said('.brain-top-bar-link', 'outline-offset', true)) < 1) wrong.push(`${w} px, ${words.length} links: the focus ring reaches the word`);
+      if (parseFloat(said('.brain-top-bar-link', 'font-size')) < 14 || parseFloat(said('.brain-top-bar-link', 'min-height')) < 44) wrong.push(`${w} px: a link is under 14 px type or 44 px high`);
+    }
+  }
+  assert(wrong.length === 0, `${wrong.length} widths, the first: ${wrong.slice(0, 3).join('; ')}`);
 });
 
 async function run() {

@@ -11,3 +11,4 @@ Give a firmware v2 brain viewed by its owner or an admin a focused front page ca
 1. Brain front page and advanced menu (`engineering-team/stories/brain-home/1-brain-front-page-and-advanced-menu.md`), draft awaiting owner approval.
 2. One bar and Linen on a brain (`engineering-team/stories/brain-home/2-one-bar-and-linen-on-a-brain.md`), built, awaiting owner approval.
 5. Add the key on Connect (`engineering-team/stories/brain-home/5-add-the-key-on-connect.md`), built, awaiting owner approval.
+6. The Explorer in the top bar (`engineering-team/stories/brain-home/6-the-explorer-in-the-top-bar.md`), built, awaiting owner approval.

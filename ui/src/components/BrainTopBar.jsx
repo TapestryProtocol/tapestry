@@ -55,6 +55,13 @@ export default function BrainTopBar({ current = 'home', note = null, menu }) {
             {WORDS.nav.home}
           </Link>
           <Link
+            to="/explorer"
+            className={`brain-top-bar-link${current === 'explorer' ? ' is-current' : ''}`}
+            aria-current={current === 'explorer' ? 'page' : undefined}
+          >
+            {WORDS.nav.explorer}
+          </Link>
+          <Link
             to="/settings"
             className={`brain-top-bar-link${current === 'settings' ? ' is-current' : ''}`}
             aria-current={current === 'settings' ? 'page' : undefined}
