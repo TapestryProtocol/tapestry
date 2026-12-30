@@ -401,10 +401,11 @@ test('CGV-U15: a node with no Tapestry JSON says so; text that is not JSON shows
     await press(p.env, tabsIn(p)[1]);
     await p.settle();
     assert(!jsonIn(p) && text(p.env.tree).includes(own().noJson), text(p.env.tree));
+    for (const s of [own().noJson, own().unread]) assert(/prepared copy/.test(s || '') && !/LMDB|Tapestry JSON|build|Dashboard/i.test(s), `the panel's own sentence names the prepared copy, and nothing a developer would have to explain; got ${s}`);
     await p.show({ ...ROVER, key: key(21) });
     assert(text(jsonIn(p)) === '{broken' && text(p.env.tree).includes(WORDS.RA2[1]), text(p.env.tree));
     await p.show({ ...ROVER, key: key(22) });
-    assert(!jsonIn(p) && text(p.env.tree).includes(WORDS.X46), text(p.env.tree));
+    assert(!jsonIn(p) && text(p.env.tree).includes(own().unread) && !text(p.env.tree).includes(WORDS.X46), text(p.env.tree));
     stored[key(22)] = heldJson({ word: { name: 'again' } });
     await press(p.env, buttonOf(p, WORDS.X33));
     await p.settle();

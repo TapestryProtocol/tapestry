@@ -1673,7 +1673,7 @@ Screens: R3-PhysicsOutside draws the line X67. R3-WordLinkValues and R3-PhysicsI
 
 Advanced shows a node as the graph stores it. The quiet link "Advanced" is the only way in. It is the last link of the tab row on a word's page and on the page of a node that is not a word.
 
-The head of Advanced holds the node's own kind line, the node's name, the line X196, "Advanced. This is the node as the graph stores it. The Explorer only reads.", and the link "Back to {name}" (X197). On "Node reduction", a word's third tab, X301 stands in place of X196. Advanced has no switch and adds no step to the trail. It has two tabs, "Neo4j properties" and "Stored JSON" (X198), and opens on "Neo4j properties". So the tapestryKey is one step from a word's page and the stored JSON two. "Stored JSON" shows for a word only. Advanced with one tab has no tab row.
+The head of Advanced holds the node's own kind line, the node's name, the line X196, "Advanced. This is the node as the graph stores it. This tab only reads.", and the link "Back to {name}" (X197). On "Node reduction", a word's third tab, X301 stands in place of X196. Advanced has no switch and adds no step to the trail. It has two tabs, "Neo4j properties" and "Stored JSON" (X198), and opens on "Neo4j properties". So the tapestryKey is one step from a word's page and the stored JSON two. "Stored JSON" shows for a word only. Advanced with one tab has no tab row.
 
 Neo4j properties, top to bottom:
 

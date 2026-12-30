@@ -27,7 +27,7 @@ export default function PreviewJson({ nodeKey, name, onReadStatus }) {
           <span className="explorer-bar explorer-preview-bar-3" />
         </div>
       )}
-      {read.state === FAILED && <FailurePanel title={WORDS.X46} onTryAgain={read.retry} />}
+      {read.state === FAILED && <FailurePanel title={GRAPHICAL_WORDS.unread} onTryAgain={read.retry} />}
       {held && !hasText && <p className="body-small">{GRAPHICAL_WORDS.noJson}</p>}
       {hasText && held.holds === 'non-json' && <p className="body-small">{WORDS.RA2[1]}</p>}
       {hasText && (
