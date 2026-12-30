@@ -816,6 +816,19 @@ test('AA7: Focus outline, AN/L ids, three mark shapes + W3 words, and PictureFoo
     `PictureFoot renders X188 + Open {table}: ${show(footText)}`);
 });
 
+test('AA8: 760 px floor is a per-page opt-out rule and only SetupPage opts out today', () => {
+  const rules = parseCss(fs.readFileSync(EXPLORER_CSS, 'utf8'));
+  assert(hasRule(rules, '.explorer', null, 'min-width', /^760px$/), '.explorer keeps the 760 px floor by default');
+  assert(hasRule(rules, '.explorer:has([data-explorer-phone])', null, 'min-width', /^0(px)?$/), '.explorer:has([data-explorer-phone]) drops the floor to 0');
+  const stale760 = rules.filter((r) => r.context && /760px/.test(r.context));
+  assert(stale760.length === 0, `No narrow rule sits at @media (max-width: 760px): found ${stale760.length}`);
+  const optOuts = fs.readdirSync(EXPLORER)
+    .filter((f) => /\.jsx$/.test(f))
+    .filter((f) => fs.readFileSync(path.join(EXPLORER, f), 'utf8').includes('data-explorer-phone'))
+    .sort();
+  assert(show(optOuts) === show(['SetupPage.jsx']), `Only SetupPage.jsx opts out today; got ${show(optOuts)}`);
+});
+
 async function run() {
   console.log('\ntapestry-explorer-finish #4: Appearance, narrow window, keyboard and accessibility');
   let pass = 0;
