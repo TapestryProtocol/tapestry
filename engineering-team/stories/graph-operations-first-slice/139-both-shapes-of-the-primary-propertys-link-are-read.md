@@ -90,6 +90,6 @@ None that stop this story. Two for the next one, written down so they aren't los
 - **Published concepts.** One that is already published keeps today's shape until it is exported again. When, and whether, to do that is the owner's call.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: engineering-team/decisions/graph-operations-first-slice/0139-both-shapes-of-the-primary-propertys-link-are-read.md
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
