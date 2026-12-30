@@ -188,7 +188,7 @@ The rules above bind the Explorer's own words only. The Explorer shows text read
 The brief's terms stand in labels, exactly. The Explorer explains each term in the panel, and on the pages in up to two more ways.
 
 1. **The kind line and the sentence under the title** say on every page what the thing is (section 4.1).
-2. **A hint.** A term with a hint is a button that shows the term with a dotted underline. Pressing it or pointing at it opens the hint. Esc closes it. The hint holds the term's sentence from the table below, then "Example: " (X19) and the example where the row has one. In a column heading the term and the sort are two buttons: the term first, then the sort button. The screen [R3-Hint](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Hint) shows one hint open.
+2. **A hint.** A term with a hint is a button that shows the term with a dotted underline. Pressing it or pointing at it opens the hint. Esc closes it. The hint holds the term's sentence from the table below, then "Example: " (X19) and the example where the row has one. Proposed on 2026-12-30: a column heading that sorts is one button, and holds no hint. The screen [R3-Hint](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Hint) shows one hint open.
 3. **The panel.** The top bar link X4 opens the panel "Glossary of terms". The panel lists every row of the table below, in the table's order. Its first line is X7. The screen [R3-Terms](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Terms) shows the panel open.
 
 Hints stand on these labels:
@@ -548,7 +548,7 @@ A control whose visible word repeats on a page has an accessible name with its o
 |---|---|---|
 | AN1 | "Preview" on a row | "Preview {name}" |
 | AN2 | the disclosure triangle of a row | "Show the description of {name}" · "Hide the description of {name}" |
-| AN3 | the sort button of a heading | "Sort by {column}" · on the sorted column "Sort by {column}, {state}", where {state} is the button's visible words, as in "Sort by Name, A to Z" |
+| AN3 | a heading that sorts | "Sort by {column}" · on the sorted column "Sort by {column}, {state}", where {state} is the order in words (X78, X243), as in "Sort by Name, A to Z" |
 | AN4 | "Open" in the preview panel | "Open {name}" |
 | AN5 | "Close" in the preview panel | "Close the preview" |
 | AN6 | the close control of the list panel | "Close the list" |
@@ -1307,7 +1307,7 @@ See [R3-Concepts](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-
 | L20 | total line of a table of one page: the count with its noun, more nouns beside W6 and X94 | "{n} concepts" · "1 concept" · "{n} nodes" · "1 node" · "{n} relationships" · "1 relationship" · "{n} fields" · "1 field" | real: "3 concepts" on the Concepts table of the tapestry physics, "8 nodes" on Core nodes of dog |
 | X76 | pager of a table of more than 40 pages, a labeled box | "Go to page" | none |
 | X77 | total line while the Explorer reads the next rows | "Reading rows {a} to {b}…" | none |
-| X78 | the sort button of a heading | "Sort" · "A to Z" · "Z to A" · "Low to high" · "High to low" | accessible name: AN3. On the marks column of an Elements table the sorted column reads X243 |
+| X78 | the order of a sorted heading. Proposed on 2026-12-30: heard in the accessible name and not shown, and "Sort" is not used | "Sort" · "A to Z" · "Z to A" · "Low to high" · "High to low" | accessible name: AN3. On the marks column of an Elements table the sorted column reads X243 |
 | X79 | label of a table's filter box | "Filter these concepts by name" · "Filter these nodes by name" · "Filter these elements by name" · "Filter these sets by name" · "Filter these properties by field name" · "Filter these relationships by the name at either end" | none |
 | X80 | a filter that matches nothing, with the button "Clear the filter" | "No {thing} here has “{text}” in its name." | {thing}: concept, node, element, set or property |
 | X81 | the same on a Relationships table | "No relationship here has “{text}” in the name at either end." | {text} |
@@ -1350,7 +1350,7 @@ See [R3-DogElements](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-
 | X103 | filter choices | "All {n}" · "Passes {n}" · "Fails {n}" · "Could not be checked {n}" | none |
 | X104 | a cell whose mark has not arrived, and the overall line of the whole graph's Overview until every check has ended (5.26); the filter meanwhile | "Checking…" · "Checked {m} of {n}" | as in "Checked 12 of 55" |
 | X105 | hint on a mark choice the reader cannot use yet | "You can use this when the Explorer has checked every element." | none |
-| X243 | the sort button of the marks column on the sorted column: after the first press, then after the next (PRD D56) | "Fails first" · "Passes first" | accessible name: AN3, as in "Sort by Checked against the JSON Schema of dog, Fails first" |
+| X243 | the marks column's heading when it is sorted, beside its words: after the first press, then after the next (PRD D56) | "Fails first" · "Passes first" | accessible name: AN3, as in "Sort by Checked against the JSON Schema of dog, Fails first" |
 | X106 | under the first reason of a Fails | "and 1 more reason" · "and {n} more reasons" | none |
 | X107 | a concept with no elements, title | "No elements yet." | none |
 | X108 | the same, body | "The elements of the concept **{concept}** will show here. You add elements on the Dashboard, outside the Explorer, or an agent adds them." | real: image |
@@ -1360,7 +1360,7 @@ See [R3-DogElements](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-
 | X110 | a concept with no JSON Schema (sample), in place of the marks column | "The concept **{concept}** has no JSON Schema, so nothing checks its elements from here." | none |
 | X111 | caption while the Explorer works out the marks of one page | "Checking {n} words…" | none |
 
-- X243 names the mark on top. "Fails first" orders the rows Fails, then Could not be checked, then Passes. "Passes first" is the reverse. Within each mark the rows keep name order, and a row that reads "No mark" (X39) comes last either way (design guide B7). On a column that is not sorted the button reads "Sort" (X78). No screen draws the column sorted.
+- X243 names the mark on top. "Fails first" orders the rows Fails, then Could not be checked, then Passes. "Passes first" is the reverse. Within each mark the rows keep name order, and a row that reads "No mark" (X39) comes last either way (design guide B7). On a column that is not sorted the heading holds the column's words alone. No screen draws the column sorted.
 - L16 serves a graph in view that holds no concept: a tapestry that lists none, or the whole graph of a new instance before Tapestry's own concepts are installed. The picture of such a tapestry reads X190. On the whole graph, the owner and an admin read CH158 in place of L16's body (section 4.9).
 - L17 serves a graph in view that holds no node, as with a tapestry that lists none.
 - No screen draws either state. Each follows the form of X107 and X108: the title says that nothing is there yet, and the body says what will show and where a person adds it.

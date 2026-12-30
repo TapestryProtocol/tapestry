@@ -98,7 +98,7 @@ Each principle binds every screen and every piece, and a reviewer can check each
 
 20. **No motion.** A change of state is instant. No hand-built piece holds a transition or an animation, and no one-key shortcut exists. The mounted Button and the mounted Card keep the design system's own 180 ms change on hover.
 
-21. **Desktop first.** The screens stand at 1440 px wide, as the brief asks. Every page must hold in a window of 760 px, and the narrow window hides nothing. A window under 1024 px takes the narrow layout, and a window under 760 px keeps that layout and scrolls sideways. The owner confirmed the width of 1024 px on 2026-12-11 (call 87). Phones are out of scope for the first version, and the owner named a layout for phones for a later phase (PRD D57). *(Proposed on 2026-12-30, not decided: under [ADR tapestry-explorer-finish/0008](../../engineering-team/decisions/tapestry-explorer-finish/0008-setup-arrangement-and-per-page-width-floor.md), the 760 px floor would become a rule a page can be let out of, with Set up as the first page drawn down to 320 px without sideways scroll.)*
+21. **Desktop first.** The screens stand at 1440 px wide, as the brief asks. Every page must hold in a window of 760 px, and the narrow window hides nothing. A window under 1024 px takes the narrow layout, and a window under 760 px keeps that layout and scrolls sideways. The owner confirmed the width of 1024 px on 2026-12-11 (call 87). Phones are out of scope for the first version, and the owner named a layout for phones for a later phase (PRD D57). *(Proposed on 2026-12-30, not decided: under [ADR tapestry-explorer-finish/0008](../../engineering-team/decisions/tapestry-explorer-finish/0008-setup-arrangement-and-per-page-width-floor.md), the 760 px floor would become a rule a page can be let out of, with Set up as the first page drawn down to 320 px without sideways scroll. Under [ADR tapestry-explorer-finish/0009](../../engineering-team/decisions/tapestry-explorer-finish/0009-the-concepts-page-on-a-phone.md) the concepts page would be the second.)*
 
 22. **Real data and declared samples.** The screens show real names, descriptions and counts from the owner's instance wherever a saved read holds them. Every invented value is a declared sample, and this guide marks every value that the product team worked out as inferred. The canvas is public. So the screens show no person's name, cut every key to 8 characters and "…", and show the sample host home.tapestry.example in place of the instance's web address. One declared sample tapestryKey shows whole.
 
@@ -123,7 +123,7 @@ The product team made each call below, and the owner kept each one at the review
 | 29 | A table's filter box stands apart from search, and the label of each says which it is. | One box that does both. |
 | 30 | A table shows 25 rows to a page, and a row is 48 px high. | The brief calls the Explorer a dense tool. The reason for the call: a control needs a 44 px target, and one page fits two screens. |
 | 31 | A page opens with a kind line, a title and one sentence. | The sibling pages of the product open with a kicker, a bold title and a lede. |
-| 33 | A term with a hint is a button, and a column heading holds two buttons: the term and the sort. | One button in a heading, which sorts. The terms panel alone would explain the terms. |
+| 33 | A term with a hint is a button, and a column heading holds two buttons: the term and the sort. | One button in a heading, which sorts. The terms panel alone would explain the terms. *(Proposed on 2026-12-30, not decided: one button that sorts, under [ADR tapestry-explorer-finish/0009](../../engineering-team/decisions/tapestry-explorer-finish/0009-the-concepts-page-on-a-phone.md).)* |
 | 35 | No motion, and no one-key shortcut. | Motion on a change of state, or a key that moves focus to search. |
 | 41 | Inside a tapestry the picture follows the graph. The preview of a line says for each property whether the tapestry's own list names it. | Follow the tapestry's own list only. |
 | 48 | The picture of the whole graph opens at reading size, with "Fit all" as its second state. On the whole graph a line between two pairs shows for the selected pair only. | Open on "Fit all". Or draw every line at once. |
@@ -137,7 +137,7 @@ The product team made each call below, and the owner kept each one at the review
 | 83, 84 | Some places with nothing to show hold one sentence and no control, and some reading states are words with no bar. | The design guardrail asks that an empty state say what will appear and how to start, and that a part show a skeleton at least while it reads. |
 | 85 | An empty Concepts table reads the title "No concepts yet." (L16), and an empty Nodes table reads "No nodes yet." (L17). No screen draws either state. | Other words for either, or a screen that draws each. |
 | 86 | A reader who is signed out during a visit sees X29 and "Sign in" alone in the main area, in the look of a refusal. | A panel over the page, with the page kept in view under it. |
-| 87 | Confirmed by the owner on 2026-12-11, with a layout for phones named for a later phase (PRD D57, open question 58). The narrow layout starts under 1024 px. A window under 760 px keeps the narrow layout at 760 px wide and scrolls sideways. *(Proposed on 2026-12-30, not decided: [ADR tapestry-explorer-finish/0008](../../engineering-team/decisions/tapestry-explorer-finish/0008-setup-arrangement-and-per-page-width-floor.md) would let pages opt out of the 760 px floor one by one, starting with Set up.)* | Another width for the change, between 761 and 1439 px. A layout for phones in a later phase. |
+| 87 | Confirmed by the owner on 2026-12-11, with a layout for phones named for a later phase (PRD D57, open question 58). The narrow layout starts under 1024 px. A window under 760 px keeps the narrow layout at 760 px wide and scrolls sideways. *(Proposed on 2026-12-30, not decided: [ADR tapestry-explorer-finish/0008](../../engineering-team/decisions/tapestry-explorer-finish/0008-setup-arrangement-and-per-page-width-floor.md) would let pages opt out of the 760 px floor one by one, starting with Set up. [ADR tapestry-explorer-finish/0009](../../engineering-team/decisions/tapestry-explorer-finish/0009-the-concepts-page-on-a-phone.md) would add the concepts page.)* | Another width for the change, between 761 and 1439 px. A layout for phones in a later phase. |
 | 88 | The box "Go to page" takes a whole number, and Enter opens that page. Pressing "… {n} more" in the trail shows the hidden steps in its place. No screen draws either at work. | A floating list of the hidden steps. A sentence under the box for an entry that is not a page number. |
 | 89 | The account button and the identity header of the account menu are the product's own. The plain disc and the bare role are the canvas's stand-ins. | The plain disc and the bare role in the product too. |
 | 90 | A value in a cell that the Explorer could not read keeps its words in the cell, and the strip X43 with "Try again" stands over the card. | The words in the cell alone, with no strip. |
@@ -462,7 +462,7 @@ The later sections cite a visual decision by its handle. Each row gives the deci
 | V21 | A floating thing is a hand-built card. One is open at a time, in a fixed stacking order. | Elevation |
 | V22 | A control that opens another page is a link. A control that changes the page in place is a button. | Design principles |
 | V23 | The top bar holds the design system's Wordmark, the account button and the reader's role as text. On the canvas the account button is a plain disc. | Top bar |
-| V24 | A term with a hint is a button with a dotted underline. A column heading holds the term button, then the sort button. | Term button and hint, and Table card |
+| V24 | A term with a hint is a button with a dotted underline. A column heading holds the term button, then the sort button. Proposed on 2026-12-30: a heading that sorts is one button. | Term button and hint, and Table card |
 | V25 | Each line of a picture that a reader can select carries one clear control, 44 px high. | Line target |
 
 ## Design tokens
@@ -916,7 +916,7 @@ The last three entries of this group are the state blocks: the reading state, th
 
   1. **The head**, with `--space-4` of padding: the title in the class `h4` and one caption sentence (the CP strings). A table card that is the one table of a tab takes the tab's name as its title, as in "Elements" or "Concepts". A table card that shares its tab with other cards keeps its own title, such as "From this word" and "To this word" (X138), "Fields it names" or "Elements directly in it" (X147). With one caption line it is 84 px high.
   2. **The filter row**, 60 px high: the filter box at the left, then a spacer, then the choice buttons.
-  3. **The scroll box**, which holds the table and nothing else. Proposed on 2026-12-30: a table takes the width it has and its long cells wrap, so it does not scroll sideways. In a box of 900 px or less a sort button goes under its heading's term.
+  3. **The scroll box**, which holds the table and nothing else. Proposed on 2026-12-30: a table takes the width it has and its long cells wrap, so it does not scroll sideways. On the concepts page in one column the list has no scroll box, and the page scrolls.
   4. **The foot**, 61 px high: the total line, and "Previous" and "Next" (X71) as text controls.
 
   The heading row is `caption` at semibold weight in `--text-body`. It is 48 px high when a heading holds a button. A body row is 48 px high plus a 1 px `--border-hairline` line above it, so a plain row takes 49 px. A page of 25 plain rows makes a card 1480 px high.
@@ -932,7 +932,7 @@ The last three entries of this group are the state blocks: the reading state, th
   5. An element inside a cell lays out the content of that cell. A builder leaves the table's own parts as table parts.
   6. An open description stands inside the name cell, under the name. The cell shows three lines of it and "…", and then the text control "Show all" or "Show less" (X70).
   7. In a table where any row has a description, a row with no description keeps an empty space of 44 px in the triangle's place, so the names line up. The first heading of that table takes an inset of `--space-12`, so "Name" stands over the names. A table where no row has a description has no triangle, no empty space and no inset.
-  8. A heading holds its label and, where the column sorts, the sort button. A heading whose label is a term holds two buttons: the term, then the sort. The sort button's visible words are its state (X78). It reads "Sort" on a column that is not sorted. On the sorted column it reads "A to Z" or "Z to A", and "Low to high" or "High to low" for numbers. On the marks column of an Elements table it reads "Fails first" or "Passes first" (X243, B7). Its accessible name is "Sort by" and the column. On the sorted column the name ends with a comma and the visible words. The sorted column also tells assistive technology its direction.
+  8. Proposed on 2026-12-30: a heading that sorts is one button, which holds the column's words and an arrow. The arrow points up for A to Z and for low to high, and down for the reverse. It shows on the sorted column, and on another column under the pointer or in focus. In a column of numbers it stands before the words. In a box of 900 px or less the words wrap, and an arrow with no room beside them goes under them. On the marks column of an Elements table the sorted heading also reads "Fails first" or "Passes first" (X243, B7), because an arrow can't say that. The button's accessible name is "Sort by" and the column. On the sorted column the name ends with a comma and the order in words (X78, X243). The sorted column also tells assistive technology its direction.
   9. The triangle serves the disclosure and nothing else.
   10. A number is right-aligned, in tabular figures.
   11. A mark stands in its cell with its reason under it. A Fails mark shows its first reason under the pill, in `body-small`.
@@ -941,6 +941,7 @@ The last three entries of this group are the state blocks: the reading state, th
   14. The foot always shows the total. "Previous" and "Next" show when the table holds more than 25 rows. A table of more than 40 pages adds the box "Go to page" after "Next": the visible label "Go to page" (X76) beside an input 240 px wide on the muted ground. The box takes a whole number, and Enter opens that page. A number past the end opens the last page. Any other entry opens no page, and the table stays as it is. R3-Nodes and R3-NodesLabels draw the box. No screen draws it at work.
   15. The filter box shows when the table holds more than 10 rows.
   16. A table may put its filter box in a panel with more controls (the whole graph's "JSON Schemas and Property Trees", B31). A text button opens and closes it, and says beside it how many filters are on. The choice buttons then stand over the panel. Such a table may also offer 25, 50 or 100 rows a page.
+  17. Proposed on 2026-12-30: on the concepts page in one column, with no panel docked beside it, a row folds into one bar. The name stands on the first line with "Preview" at its right. The three counts follow in words, as on a concept's overview (X94, W6), then where the concept sits. A count or a place that could not be read stands after its column's words. The headings stay over the bars, as the row of sort controls. The bars are still the rows of a table to a screen reader. No other table folds.
 - **Behavior:** B4 gives the rules that every table shares. B5, B7, B8, B9, B27 and B31 give the columns of each table. The name is the link, and the row is no control. Every table opens sorted by name, A to Z, but one: the whole graph's "JSON Schemas and Property Trees" opens on its problems, then by name. Typing in the filter box, pressing a choice or sorting returns the table to its first page. The heading row stays in view while the table scrolls. No screen shows that.
 - **Empty / loading / error:**
   - **Reading, first read.** The head stays. The caption (X85) and five skeleton rows take the place of the filter row, the scroll box and the foot.
@@ -1295,6 +1296,8 @@ A builder makes each of these four parts once, and every page that needs one mou
   4. "Open", the link twin of the filled button. It is the one filled control of the page.
 
   A preview that lists several relationships gives each one a row with its sentence and a link 44 px high. The panel holds no table, no picture, no JSON viewer, no second filled control and no tabs. At 760 px it floats over the page at the right, as the list panel does at the left.
+
+  Proposed on 2026-12-30: over folded rows (Table card, rule 17) the preview is a sheet as wide as the page's content. It opens under the pressed row and covers the rows below it. The window scrolls only as far as it must to show the row and the sheet. Focus goes to "Close", and closing sends it back to the row's "Preview". What the panel holds is the same.
 - **Behavior:** B14 gives the panel and what a preview holds for each kind of thing. The panel opens from "Preview" on a row, or when a reader selects a node or a line in a picture. "Open" leads to the page of the thing (X194). The preview of a dashed join has "Close" and no "Open", and each of its rows links to the page of one relationship. That link reads the property's name, as in "project". In "Concept headers only" the preview of a line, of a count and of an own-line button also has "Close" and no "Open". A line's rows each link to one relationship's page, and the link reads the type as stored, in `mono`, with the accessible name L30. The panel closes on any move to another page.
 - **Empty / loading / error:** While the Explorer reads, "Close" stays and the caption (X195) stands over three bars: 160, 286 and 240 px wide, each 16 px high. After a failure the failure panel stands under "Close" with X43 and "Try again". The panel has no empty state.
 
@@ -1524,7 +1527,7 @@ The preview panel, at the right:
 - It shows a short summary by kind, with the link "Open" and the button "Close" (X194). "Open" leads to the thing's page.
 - It closes on any move to another page.
 
-Both panels are closed on an address opened fresh, and neither is part of the address. With both open, the cells of a table wrap (Proposed on 2026-12-30). In a window between 760 and 1280 px wide, a panel opens over the page whenever the page would keep less than 640 px beside it. Each panel loads on its own (B34).
+Both panels are closed on an address opened fresh, and neither is part of the address. With both open, the cells of a table wrap (Proposed on 2026-12-30). In a window between 760 and 1280 px wide, a panel opens over the page whenever the page would keep less than 640 px beside it. Proposed on 2026-12-30: over the folded rows of the concepts page the preview opens under the pressed row (Preview panel). Each panel loads on its own (B34).
 
 | The thing in the preview | The preview holds |
 |---|---|
@@ -1791,7 +1794,7 @@ Eight screens draw no page type. R3-TrailRules draws the trail rules as strips. 
 - **Paging.** A table of more than 25 rows shows 25 rows to a page, with "Previous" and "Next" (X71) and the total "{a} to {b} of {n}" (X72). A page is 25 rows so that one page fits two screens. A row is 48 px high, because each control in it needs a target 44 px high. A last page of one row reads "Row {n} of {n}" (X75). A table of more than 40 pages adds the labeled box "Go to page" (X76). A page number past the end opens the last page.
 - **Filter box.** It shows when a table holds more than 10 rows. It filters the whole table by name, on every page. It is apart from search, and the label of each control says which: "Filter these concepts by name" (X79) against "Search the whole graph" (X10).
 - **Filter and paging.** Typing in the filter, choosing a filter choice or sorting returns to page 1. The total then reads "{m} of {n} {things}" (X73), as in "12 of 98 concepts". Above 25 matches it reads "{a} to {b} of {m} that match, of {n}" (X74).
-- **Sorting.** A column heading holds two buttons: the term with its hint, then the sort button. The sort button reads "Sort" on a column that is not sorted. On the sorted column it reads "A to Z" or "Z to A", and "Low to high" or "High to low" on a column of numbers (X78). On the marks column of an Elements table it reads "Fails first" or "Passes first" (X243, B7). The triangle serves the disclosure only. Every table opens sorted by name, A to Z.
+- **Sorting.** Proposed on 2026-12-30: a heading that sorts is one button with an arrow that points up for A to Z and for low to high, and down for the reverse (Table card, rule 8). On the marks column of an Elements table it also reads "Fails first" or "Passes first" (X243, B7). The triangle serves the disclosure only. Every table opens sorted by name, A to Z.
 - **Numbers** are right-aligned. The heading row stays in view while the table scrolls.
 - **Nothing to show.** With 0 rows the nothing-to-show block takes the table's place, and the total line is absent.
 - **A wide table** scrolls sideways inside its card.
@@ -1809,6 +1812,8 @@ Top to bottom:
 1. Proposed on 2026-12-30: the line K1, "Whole graph · everything this instance holds", and the title "Concepts", with the sentence CP1 under it. The page has no switch;
 2. the tabs "Concepts", "Nodes", "Picture", "Health Audit" (X172);
 3. one card: the caption CP1, "A concept is a category of words. Its elements are the words that belong to it."; the filter choices; the filter box; the total line; the Concepts table; the pager.
+
+Proposed on 2026-12-30: this page is drawn down to 320 px wide with no sideways scroll, for the whole graph and for a tapestry. In one column its rows fold into bars (Table card, rule 17), and the preview opens under the pressed row.
 
 **B5 · Concepts table.**
 
@@ -1972,7 +1977,7 @@ X97 states the consequence and says that the Explorer cannot change it. It leave
 - The marks column holds the mark for this concept's JSON Schema. The mark in the list is the mark the word's own page gives for that concept. A Fails shows its first reason under the mark, then "and {n} more reasons" (X106) when there are more. A Could not be checked shows its reason and its line under the mark. A Passes shows no reason until the reader opens the row. Opening a row shows every reason.
 - Filter choices (X103): "All {n}", "Passes {n}", "Fails {n}", "Could not be checked {n}". The list names the words that could not be checked too.
 - The counts of the mark choices cover every element of the concept. So each count shows only when the Explorer has checked every element.
-- The marks column sorts Fails first (PRD D56). The first press on its sort button orders the rows Fails, then Could not be checked, then Passes, and the button reads "Fails first" (X243). The next press reverses the order, and the button reads "Passes first". Within each mark the rows keep name order, A to Z. A row whose mark did not arrive ("No mark", X39) comes last either way. One press puts every word that needs a look at the top, and "Could not be checked" stays in the middle both ways.
+- The marks column sorts Fails first (PRD D56). The first press on its sort button orders the rows Fails, then Could not be checked, then Passes, and the heading then also reads "Fails first" (X243). The next press reverses the order, and the heading reads "Passes first". Within each mark the rows keep name order, A to Z. A row whose mark did not arrive ("No mark", X39) comes last either way. One press puts every word that needs a look at the top, and "Could not be checked" stays in the middle both ways.
 - While the Explorer works the marks out, a cell with no mark yet reads "Checking…", and the filter reads "All {n}" and "Checked {m} of {n}" (X104). The reader cannot use the three mark choices or the sort on the marks column yet. Each carries the hint "You can use this when the Explorer has checked every element." (X105).
 - If the marks fail, the rows stay and the cells read "No mark" (X39). A failure strip sits above the table with the title "The Explorer could not work out the marks." (X36), a second line (X37 or X38) and "Try again". The three mark choices show no count, and the reader cannot use them (X105). The sort on the marks column stays usable.
 - A cell never reads "Could not be checked" for a mark that has not arrived.
@@ -2682,7 +2687,7 @@ Three parts hold looks that no page mounts. The list panel part holds a reading,
 
 ## Responsive behavior
 
-> **Proposed on 2026-12-30, not decided: pages let out of the 760 px floor, starting with Set up.** Under [ADR tapestry-explorer-finish/0008](../../engineering-team/decisions/tapestry-explorer-finish/0008-setup-arrangement-and-per-page-width-floor.md), the 760 px floor would become a rule an Explorer page can opt out of once it has a phone layout. Set up would be the first page let out, drawing down to 320 px wide in Kilim and Linen with no sideways scroll, two columns stacking under 1300 px, step faces stacking under 860 px, and phone sizes under 700 px. Every other Explorer page would keep the 760 px floor until its own change. Until the owners decide it, the rules below bind.
+> **Proposed on 2026-12-30, not decided: pages let out of the 760 px floor, starting with Set up.** Under [ADR tapestry-explorer-finish/0008](../../engineering-team/decisions/tapestry-explorer-finish/0008-setup-arrangement-and-per-page-width-floor.md), the 760 px floor would become a rule an Explorer page can opt out of once it has a phone layout. Set up would be the first page let out, drawing down to 320 px wide in Kilim and Linen with no sideways scroll, two columns stacking under 1300 px, step faces stacking under 860 px, and phone sizes under 700 px. Under [ADR tapestry-explorer-finish/0009](../../engineering-team/decisions/tapestry-explorer-finish/0009-the-concepts-page-on-a-phone.md), the concepts page would be the second, for the whole graph and for a tapestry. Every other Explorer page would keep the 760 px floor until its own change. Until the owners decide it, the rules below bind.
 
 The Explorer is a desktop tool. The design is desktop first at a window 1440 px wide, and the page must hold in a narrow window of 760 px. The narrow window hides nothing: every control and every value of the wide page stays reachable.
 
@@ -2690,7 +2695,7 @@ The three usual widths, desktop, tablet and mobile, map onto two layouts.
 
 - **Desktop**, a window 1024 px wide or wider, takes the wide layout. The screens draw it at 1440.
 - **Tablet**, a window from 760 to 1023 px wide, takes the narrow layout. The screens draw it at 760.
-- **Mobile**, a window under 760 px wide, has no layout of its own. The page keeps the narrow layout at 760 px wide, and the browser scrolls sideways.
+- **Mobile**, a window under 760 px wide, has no layout of its own. The page keeps the narrow layout at 760 px wide, and the browser scrolls sideways. Proposed on 2026-12-30: Set up and the concepts page are drawn at the width of the window, down to 320 px.
 
 The change comes at 1024 px. The owner confirmed this width on 2026-12-11 (call 87), and named a layout for phones for a later phase (PRD D57). A window of that width leaves content 976 px wide, which holds a panel of 320 px beside a work column of 640 px. Under 1024 px the top bar, the context row, the tabs, the switch, the field lists and Advanced take the narrow forms of B23. The two panels follow B14 at every width.
 
@@ -2709,11 +2714,11 @@ These rules hold in every window under 1024 px wide. The screens draw them at 76
 
 - The top bar keeps the wordmark, "Explorer", the role line and the account button. The web address and "Glossary of terms" move into the account menu.
 - The context row wraps to two lines (Proposed on 2026-12-30: where its parts don't fit in one, with the tabs on the first). The trail shows its first step and its last two, with the button "… {n} more" (X17) between them when steps hide.
-- Tabs wrap to a second line.
+- Tabs wrap to a second line. Proposed on 2026-12-30: on the concepts page, in a window of 860 px or less, the tabs are one row that scrolls sideways, with the current tab in view. The picker and the search stand under it, on one line where both fit.
 - The switch, or the line that stands in its place, takes its own line under the title.
 - The picker and the search panel take the full width.
 - A panel opens over the page whenever the page would keep less than 640 px beside it (B14). At 760 px that is always so: both panels open over the page, cover the page under them, and the work column keeps its full width.
-- Tables scroll sideways inside their cards. A table that must show every column keeps a width of at least 664 px, which fits inside its card at 760. A wider table scrolls in its box.
+- Tables scroll sideways inside their cards. (Proposed on 2026-12-30: their cells wrap, and the rows of the concepts page fold into bars.) A table that must show every column keeps a width of at least 664 px, which fits inside its card at 760. A wider table scrolls in its box.
 - Field lists stack the label over the value.
 - Advanced stacks its cards.
 - Pictures keep their controls.
@@ -2735,7 +2740,7 @@ No screen draws five rules of B23 at 760. They are a concept's seven tabs on two
 
 ### What the first version does not design
 
-- Phone layouts. Phones are out of scope, and no screen is narrower than 760. A window under 760 px keeps the narrow layout and scrolls sideways. *(Proposed exception on 2026-12-30, not decided: Set up would draw down to 320 px without sideways scroll under [ADR tapestry-explorer-finish/0008](../../engineering-team/decisions/tapestry-explorer-finish/0008-setup-arrangement-and-per-page-width-floor.md).)*
+- Phone layouts. Phones are out of scope, and no screen is narrower than 760. A window under 760 px keeps the narrow layout and scrolls sideways. *(Proposed exceptions on 2026-12-30, not decided: Set up would draw down to 320 px without sideways scroll under [ADR tapestry-explorer-finish/0008](../../engineering-team/decisions/tapestry-explorer-finish/0008-setup-arrangement-and-per-page-width-floor.md), and the concepts page under [ADR tapestry-explorer-finish/0009](../../engineering-team/decisions/tapestry-explorer-finish/0009-the-concepts-page-on-a-phone.md).)*
 - A screen at 1024 px. No screen draws the width where the layout changes.
 
 ## Accessibility baseline
@@ -2788,7 +2793,7 @@ A script measured each pair against the tokens of the Brainstorm design system o
 |---|---|---|
 | AN1 | "Preview" on a row | "Preview {name}" |
 | AN2 | the disclosure triangle of a row | "Show the description of {name}" or "Hide the description of {name}" |
-| AN3 | the sort button of a heading | "Sort by {column}". On the sorted column: "Sort by {column}, {state}", as in "Sort by Name, A to Z" |
+| AN3 | a heading that sorts | "Sort by {column}". On the sorted column: "Sort by {column}, {state}", as in "Sort by Name, A to Z" |
 | AN4 | "Open" in the preview panel | "Open {name}" |
 | AN5 | "Close" in the preview panel | "Close the preview" |
 | AN6 | the close control of the list panel | "Close the list" |
@@ -2839,7 +2844,7 @@ A solid line takes the RT sentence of its type, with the names filled and no bol
 - A control that opens another page is a link. A control that changes the page in place is a button.
 - No link sits inside a link or a button, and no button sits inside a link.
 - In a table the name is the link, and a click on the rest of the row does nothing (B4).
-- A term with a hint is a button. A column heading holds two buttons: the term, then the sort (B4).
+- A term with a hint is a button. Proposed on 2026-12-30: a column heading that sorts is one button (B4).
 - A box that scrolls on its own takes keyboard focus and has a name, so a keyboard reader can scroll it. The build makes nothing else focusable by hand.
 
 ### Targets of 44 px
@@ -3077,7 +3082,7 @@ The owner has settled one point, and it stands here so that the record is whole:
 | 30 | A page of a table is 25 rows, and a row is 48 px high. The brief calls the Explorer a dense tool. The reason: a control needs a target 44 px high, and one page fits two screens. | More rows to a page, or lower rows with smaller targets. |
 | 31 | A page opens with a kind line, a title and one sentence. The sibling pages of the product open with a kicker, a bold title and a lede. | The head of the sibling pages. |
 | 32 | The Explorer uses terms that the style guide of the Second Brain product bars on that product's pages, such as "element" and "schema". That ban stays with that product. | Bar those terms here too, and find plain words for the brief's terms. |
-| 33 | A term with a hint is a button, and a column heading holds two buttons. One opens the hint. The other sorts. | One button in a heading, which sorts. The terms panel alone would explain the terms. |
+| 33 | A term with a hint is a button, and a column heading holds two buttons. One opens the hint. The other sorts. | One button in a heading, which sorts. The terms panel alone would explain the terms. *(Proposed on 2026-12-30, not decided: one button that sorts, under [ADR tapestry-explorer-finish/0009](../../engineering-team/decisions/tapestry-explorer-finish/0009-the-concepts-page-on-a-phone.md).)* |
 | 34 | Dates are in UTC. | The reader's local time. |
 | 35 | No motion, and no one-key shortcut. State changes are instant. The "/" key does nothing. | Allow motion on a change of state, or a key that moves focus to search. |
 
@@ -3193,7 +3198,7 @@ The picture "Concept headers only" makes three calls of this table's kind, all a
 | 84 | Where a reading state is one value or one line, words stand in its place and no bar shows: X21, X104, TL6, X145, a trail step's cut key and X210. | A skeleton bar in each of those places. The design guardrail asks for a skeleton at least. |
 | 85 | An empty Concepts table reads the title "No concepts yet." (L16), and an empty Nodes table reads "No nodes yet." (L17). Each body says what will show there and where a person adds it, in the form of X107 and X108. No screen draws either state. | Other words for either, or a screen that draws each. |
 | 86 | A reader who is signed out during a visit sees X29 and the filled button "Sign in" alone in the main area, in the look of a refusal. The context row goes, and the top bar shows no role line. No screen draws it. | A panel over the page that keeps the page in view under it. |
-| 87 | Confirmed by the owner on 2026-12-11, with a layout for phones named for a later phase (PRD D57, open question 58). The narrow layout starts under 1024 px. A window under 760 px keeps the narrow layout at 760 px wide and scrolls sideways. *(Proposed on 2026-12-30, not decided: [ADR tapestry-explorer-finish/0008](../../engineering-team/decisions/tapestry-explorer-finish/0008-setup-arrangement-and-per-page-width-floor.md) would let pages opt out of the 760 px floor one by one, starting with Set up.)* | Another width for the change, between 761 and 1439 px. A layout for phones in a later phase. |
+| 87 | Confirmed by the owner on 2026-12-11, with a layout for phones named for a later phase (PRD D57, open question 58). The narrow layout starts under 1024 px. A window under 760 px keeps the narrow layout at 760 px wide and scrolls sideways. *(Proposed on 2026-12-30, not decided: [ADR tapestry-explorer-finish/0008](../../engineering-team/decisions/tapestry-explorer-finish/0008-setup-arrangement-and-per-page-width-floor.md) would let pages opt out of the 760 px floor one by one, starting with Set up. [ADR tapestry-explorer-finish/0009](../../engineering-team/decisions/tapestry-explorer-finish/0009-the-concepts-page-on-a-phone.md) would add the concepts page.)* | Another width for the change, between 761 and 1439 px. A layout for phones in a later phase. |
 | 88 | The box "Go to page" takes a whole number, and Enter opens that page. A number past the end opens the last page, and any other entry opens no page. Pressing "… {n} more" in the trail shows the hidden steps in its place until another page opens. No screen draws either at work. | A floating list of the hidden steps. A sentence under the box for an entry that is not a page number. |
 | 89 | The account button and the identity header of the account menu are the product's own, as on its other pages. On the canvas they show a plain disc and the bare role, because the canvas is public. | The plain disc and the bare role in the product too. |
 | 90 | A value in a cell that the Explorer could not read, such as a relationship's record or the name of a link's target, keeps its words in the cell, and the strip X43 with "Try again" stands over the card. | The words in the cell alone, with no strip. |
