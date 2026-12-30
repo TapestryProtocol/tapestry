@@ -2,7 +2,7 @@
 /**
  * The Set up page (ui/src/pages/explorer/SetupPage.jsx, ui/src/pages/explorer/useSetup.js, SETUP in
  * src/lib/explorerWords.js):
- *   a. A finished job with an error for firmware, and firmware.installed true: shows "Installed", the node count,
+ *   a. A finished job with an error for firmware, and firmware.installed true: shows "Installed" with no count,
  *      the installed-with-error notice with the server's sentence, and no "Try again" control.
  *   b. Same for a pack.
  *   c. A finished job with an error, part not installed: today's failure panel with "Try again".
@@ -13,11 +13,12 @@
  *      step: the unanswered sentence and "Check again", never "Nothing was installed."; pressing it makes one GET to
  *      setup-status and no request to install-setup, and brings the Install button back. After an earlier failure, that failure is not shown for the new press.
  *   h. The same, but the read shows the part in the graph: "Installed" and no notice.
- *   i. Both pieces in: the page says they are installed and the Explorer can be opened, and never "ready to use", also
+ *   i. Both pieces in: the page says they are installed and sends the reader to Home, and never "ready to use", also
  *      while a pack installs.
  *   j. No pack offered: no Knowledge packs card, and no word about packs, before the two pieces are in and after.
  *   k. A pack this page has no words for shows a line that says so.
- *   f. The nine replaced values of SETUP call the brain a brain; preserved keys stay as before; no value holds
+ *   l. No step and no pack shows how many nodes it holds, whatever the server says.
+ *   f. The replaced values of SETUP call the brain a brain; preserved keys stay as before; no value holds
  *      "your Tapestry", and only SETUP.starting[0] holds "your graph".
  */
 
@@ -43,6 +44,8 @@ const tests = [];
 function test(name, fn) { tests.push({ name, fn }); }
 function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion failed'); }
 const show = (v) => JSON.stringify(v);
+/** A count of nodes, in any size: "44 nodes", "1 node", "1,234,567 nodes". */
+const COUNT = /\d[\d,]* node/;
 const flat = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 
 function freshWords() {
@@ -119,7 +122,7 @@ async function mountSetup(fetchImpl) {
   return { env, navigated, statuses, cleanup };
 }
 
-test('J1-a: finished job with error and firmware.installed true shows Installed, count, error notice, and no Try again', async () => {
+test('J1-a: finished job with error and firmware.installed true shows Installed with no count, error notice, and no Try again', async () => {
   const why = 'Cache write timed out.';
   const data = baseData({
     graph: 'ready',
@@ -134,13 +137,13 @@ test('J1-a: finished job with error and firmware.installed true shows Installed,
     const out = flat(text(s.env.tree));
     const wantNotice = `Firmware is installed, but the step ended with an error. ${why} Some of it may not be ready to show yet.`;
     assert(out.includes('Installed'), `expected "Installed" in ${show(out)}`);
-    assert(out.includes('44 nodes'), `expected "44 nodes" in ${show(out)}`);
+    assert(!COUNT.test(out), `expected no count in ${show(out)}`);
     assert(out.includes(wantNotice), `expected notice ${show(wantNotice)} in ${show(out)}`);
     assert(!hasButton(s.env.tree, 'Try again'), `expected no "Try again" button; text: ${show(out)}`);
   } finally { s.cleanup(); }
 });
 
-test('J1-b: finished job with error and pack installed shows Installed, count, error notice, and no Try again', async () => {
+test('J1-b: finished job with error and pack installed shows Installed with no count, error notice, and no Try again', async () => {
   const why = 'Could not prepare nodes.';
   const data = baseData({
     graph: 'ready',
@@ -157,7 +160,7 @@ test('J1-b: finished job with error and pack installed shows Installed, count, e
     const out = flat(text(s.env.tree));
     const wantNotice = `Dogs is installed, but the step ended with an error. ${why} Some of it may not be ready to show yet.`;
     assert(out.includes('Installed'), `expected "Installed" in ${show(out)}`);
-    assert(out.includes('11 nodes'), `expected "11 nodes" in ${show(out)}`);
+    assert(!COUNT.test(out), `expected no count in ${show(out)}`);
     assert(out.includes(wantNotice), `expected notice ${show(wantNotice)} in ${show(out)}`);
     assert(!hasButton(s.env.tree, 'Try again'), `expected no "Try again" button; text: ${show(out)}`);
   } finally { s.cleanup(); }
@@ -220,7 +223,7 @@ test('J1-d: read after sending returns no data: shows unread-after notice and Ch
       `expected exactly one GET to setup-status on Check again; got ${show(afterCalls)}`,
     );
     const out2 = flat(text(s.env.tree));
-    assert(out2.includes('Installed') && out2.includes('44 nodes'), `expected installed state after Check again; got ${show(out2)}`);
+    assert(out2.includes('Installed') && !COUNT.test(out2), `expected installed state after Check again; got ${show(out2)}`);
     assert(!out2.includes(want), `expected unread notice cleared after data returned; got ${show(out2)}`);
   } finally { s.cleanup(); }
 });
@@ -306,7 +309,7 @@ test('J1-h: a 504 page and the part is in the graph: Installed, with no notice',
   try {
     await press(s.env, buttonNamed(s.env.tree, 'Install Firmware'));
     const out = flat(text(s.env.tree));
-    assert(out.includes('Installed') && out.includes('44 nodes') && !out.includes('no clear answer'), `got ${show(out)}`);
+    assert(out.includes('Installed') && !COUNT.test(out) && !out.includes('no clear answer'), `got ${show(out)}`);
   } finally { s.cleanup(); }
 });
 
@@ -318,11 +321,11 @@ for (const [what, over, stillInstalling] of [
   ['a pack installing', { packs: [pack('dogs')], job: { step: 'pack', pack: 'dogs', phase: 'write', percent: 40, running: true, error: null, startedAt: '2026-12-29T00:00:00.000Z' } }, true],
   ['no pack offered', { packs: [] }, false],
 ]) {
-  test(`J1-i: both pieces in, ${what}: says what is installed and that the Explorer can be opened, not "ready to use"`, async () => {
+  test(`J1-i: both pieces in, ${what}: says what is installed and sends the reader to Home, not "ready to use"`, async () => {
     const s = await mountSetup(async () => jsonRes(200, { success: true, data: baseData({ ...BOTH_IN, ...over }) }));
     try {
       const out = flat(text(s.env.tree));
-      assert(out.includes('The firmware and the foundation are installed. You can open the Explorer.'), `got ${show(out)}`);
+      assert(out.includes('Both pieces are installed. Go to Home to start.'), `got ${show(out)}`);
       assert(!/ready to use/i.test(out), `must not say ready to use; got ${show(out)}`);
       assert(out.includes('Writing it to your brain…') === stillInstalling, `the pack's own state; got ${show(out)}`);
     } finally { s.cleanup(); }
@@ -349,18 +352,30 @@ test('J1-k: a pack this page has no words for shows a line that says so, and a k
   } finally { s.cleanup(); }
 });
 
-test('J1-f: SETUP holds the nine replaced values letter for letter, preserves the other keys, and uses brain rather than your Tapestry or your graph', () => {
+test('J1-l: no finished step and no finished pack shows how many nodes it holds', async () => {
+  const over = { ...BOTH_IN, firmware: { configured: true, installed: true, nodes: 1 }, foundation: { ...BOTH_IN.foundation, nodes: 1234567 }, packs: [pack('dogs', true)] };
+  const s = await mountSetup(async () => jsonRes(200, { success: true, data: baseData(over) }));
+  try {
+    const out = flat(text(s.env.tree));
+    const done = findByClass(s.env.tree, 'explorer-setup-done').map((n) => flat(text(n)));
+    assert(show(done) === show(['Installed', 'Installed', 'Installed']), `three finished rows that say only "Installed"; got ${show(done)}`);
+    assert(!/node/i.test(out) && !out.includes('1,234,567'), `no count and no "node"; got ${show(out)}`);
+  } finally { s.cleanup(); }
+});
+
+test('J1-f: SETUP holds the replaced values letter for letter, preserves the other keys, and uses brain rather than your Tapestry or your graph', () => {
   const { SETUP } = freshWords();
   const want = {
     title: 'Set up your brain',
     intro: 'Install the two pieces below, in order, and your brain is ready to use.',
-    introReady: 'The firmware and the foundation are installed. You can open the Explorer.',
-    'steps.firmware[1]': 'The core every brain runs on: what a concept is, how things link, and the rules that keep it sound.',
+    introReady: 'Both pieces are installed. Go to Home to start.',
+    'steps.firmware[1]': 'What every brain runs on: how it holds ideas, how they link, and the rules that keep it sound.',
     'steps.foundation[1]': 'The shared ideas everything else builds on: meaning, words, people, time, and how your brain connects to nostr.',
     'steps.packs[1]': 'Each one adds a ready-made subject to your brain. Add one now or later.',
     reading: 'Looking at your brain…',
     'phases.check': 'Checking it against your brain…',
     'phases.write': 'Writing it to your brain…',
+    'phases.cache': 'Getting it ready…',
   };
   const got = {
     title: SETUP.title,
@@ -372,6 +387,7 @@ test('J1-f: SETUP holds the nine replaced values letter for letter, preserves th
     reading: SETUP.reading,
     'phases.check': SETUP.phases.check,
     'phases.write': SETUP.phases.write,
+    'phases.cache': SETUP.phases.cache,
   };
   const wrong = [];
   for (const [k, v] of Object.entries(want)) {
@@ -390,11 +406,14 @@ test('J1-f: SETUP holds the nine replaced values letter for letter, preserves th
     ['other[0]', SETUP.other[0], 'This graph already holds something'],
     ['off[0]', SETUP.off[0], 'This setup is not for this instance'],
     ['unconfigured', SETUP.unconfigured, 'This instance has not been told where to get this from.'],
+    ['installed', SETUP.installed, 'Installed'],
+    ['open', SETUP.open, 'Go to Home'],
     ['ownerOnly', SETUP.ownerOnly, 'Only the owner of this instance can install.'],
   ];
   for (const [k, g, w] of kept) {
     if (g !== w) wrong.push(`preserved ${k}: want ${show(w)}, got ${show(g)}`);
   }
+  if ('nodes' in SETUP) wrong.push('nodes: the page counts no nodes, so the words for a count go');
   function walk(val, at) {
     if (typeof val === 'string') {
       if (/your tapestry/i.test(val)) wrong.push(`${at} holds "your Tapestry": ${show(val)}`);
@@ -463,7 +482,7 @@ test('S2: two-column layout (.explorer-setup-side and .explorer-setup-main) with
       assert(sides.length === 1 && mains.length === 1, `${label}: expected one .explorer-setup-side and one .explorer-setup-main`);
       assert(all(sides[0], (n) => isNode(n) && n.type === 'h1').length === 1, `${label}: h1 must sit in .explorer-setup-side`);
       const sideText = flat(text(sides[0]));
-      assert(sideText.includes(data.firmware.installed && data.foundation.installed ? 'The firmware and the foundation are installed.' : 'Install the two pieces below'), `${label}: intro must sit in .explorer-setup-side`);
+      assert(sideText.includes(data.firmware.installed && data.foundation.installed ? 'Both pieces are installed.' : 'Install the two pieces below'), `${label}: intro must sit in .explorer-setup-side`);
       if (!data.mayInstall) {
         assert(sideText.includes('Only the owner of this instance can install.'), `${label}: ownerOnly must sit in .explorer-setup-side`);
       }
@@ -478,7 +497,7 @@ test('S2: two-column layout (.explorer-setup-side and .explorer-setup-main) with
 test('S3: running progress fills the step bar with no thin track, one accessible progressbar, and an aria-hidden mirror', async () => {
   const cases = [
     ['firmware 8%', baseData({ job: { step: 'firmware', pack: null, phase: 'download', percent: 8, running: true, error: null, startedAt: '2026-12-30T00:00:00.000Z' } }), 'Firmware', 8, 'Downloading…'],
-    ['foundation 92%', baseData({ graph: 'ready', firmware: { configured: true, installed: true, nodes: 44 }, job: { step: 'foundation', pack: null, phase: 'cache', percent: 92, running: true, error: null, startedAt: '2026-12-30T00:00:00.000Z' } }), 'Foundation', 92, 'Preparing each node…'],
+    ['foundation 92%', baseData({ graph: 'ready', firmware: { configured: true, installed: true, nodes: 44 }, job: { step: 'foundation', pack: null, phase: 'cache', percent: 92, running: true, error: null, startedAt: '2026-12-30T00:00:00.000Z' } }), 'Foundation', 92, 'Getting it ready…'],
     ['pack 40%', baseData({ ...BOTH_IN, packs: [pack('dogs')], job: { step: 'pack', pack: 'dogs', phase: 'write', percent: 40, running: true, error: null, startedAt: '2026-12-30T00:00:00.000Z' } }), 'Dogs', 40, 'Writing it to your brain…'],
   ];
   for (const [label, data, name, pct, phase] of cases) {
@@ -728,6 +747,27 @@ test('S8: pressing Install Firmware moves focus to the step while running and to
   } finally {
     if (prevDoc === undefined) delete global.document;
     else global.document = prevDoc;
+  }
+});
+
+test('S9: a waiting step keeps its reason, and its button is off and takes the look of an off button in Linen and in Kilim', async () => {
+  const data = baseData({ job: { step: 'firmware', pack: null, phase: 'write', percent: 33, running: true, error: null, startedAt: '2026-12-30T00:00:00.000Z' } });
+  const s = await mountSetup(async () => jsonRes(200, { success: true, data }));
+  try {
+    const btn = buttonNamed(s.env.tree, 'Install Foundation');
+    const row = findByClass(s.env.tree, 'explorer-setup-step-later').find((n) => isDescendant(n, btn));
+    assert(btn && btn.props.disabled === true && row, 'the waiting step has a disabled button in a row whose turn has not come');
+    assert(flat(text(row)).includes('Install the firmware first.'), 'the reason stands under the name');
+  } finally { s.cleanup(); }
+
+  const declsOf = (file, selector) => Object.assign({}, ...parseCss(fs.readFileSync(file, 'utf8')).filter((r) => !r.context && r.selector === selector).map((r) => Object.fromEntries(r.decls.map(([p, v]) => [p, v.replace(/\s*!important/, '').trim()]))));
+  const linen = declsOf(LINEN_CSS, '[data-skin="2"] .explorer .explorer-setup button[style*="--font-sans"]:disabled');
+  assert(show([linen.background, linen.color, linen.border, linen['font-weight'], linen.opacity]) === show(['none', 'var(--tp-text-soft)', '1px solid var(--tp-line)', '500', '1']), `linen.css: ${show(linen)}`);
+  const kilim = declsOf(KILIM_CSS, '[data-skin="1"] .explorer .explorer-setup-step-later button[style*="--font-sans"]:disabled');
+  assert(show([kilim.background, kilim.color, kilim['border-color'], kilim['font-weight']]) === show(['var(--tp-off-ground)', 'var(--tp-on-off-ground)', 'transparent', '700']), `kilim.css: ${show(kilim)}`);
+  for (const [selector, fill, ink] of [['[data-skin="1"]', '#dba70f', '#2b2204'], ['[data-skin="1"][data-appearance="dark"]', '#1d2436', '#a9afbf']]) {
+    const v = declsOf(KILIM_CSS, selector);
+    assert(v['--tp-off-ground'] === fill && v['--tp-on-off-ground'] === ink, `${selector}: ${show([v['--tp-off-ground'], v['--tp-on-off-ground']])}`);
   }
 });
 

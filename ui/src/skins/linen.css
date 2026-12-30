@@ -959,6 +959,7 @@
   border: 1px solid var(--tp-line) !important;
   background: none !important;
   color: var(--tp-text-soft) !important;
+  font-weight: 500 !important;
   opacity: 1 !important;
 }
 @media (max-width: 1300px) {
