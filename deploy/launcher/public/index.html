@@ -106,6 +106,17 @@
       </div>
     </div>
   </footer>
+  <script>
+    (function () {
+      var kilim = false;
+      try { kilim = window.localStorage.getItem('tapestry_look') === 'kilim'; } catch (e) {}
+      if (!kilim) return;
+      var l = document.getElementById('look-linen');
+      var k = document.getElementById('look-kilim');
+      if (l) { l.setAttribute('aria-checked', 'false'); l.tabIndex = -1; }
+      if (k) { k.setAttribute('aria-checked', 'true'); k.tabIndex = 0; }
+    })();
+  </script>
   <script src="/page.js" defer></script>
 </body>
 </html>

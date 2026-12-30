@@ -80,11 +80,19 @@ client-only `localStorage` under `tapestry_look` (`linen` / `kilim`, default `li
 ## Implementation notes
 
 - `deploy/launcher/public/index.html`: inline `<script>` in `<head>` before `/page.css`; `<footer class="foot">` after
-  `</main>` with `#look-label`, `#look`, `#look-linen`, `#look-kilim`.
-- `deploy/launcher/public/page.css`: shared base layout and heights (`40px` wide, `44px` at `max-width:860px`) for
-  `.look*`; Kilim rules under `[data-skin="1"]` and Linen rules under `[data-skin="2"]` using only existing tokens.
-- `deploy/launcher/public/page.js`: guarded read/write/sync/choose helpers, click and arrow-key handlers, calling
-  `draw()` and `document.fonts.ready.then(draw)` on switch without disturbing DOM state or sending requests.
+  `</main>` with `#look-label`, `#look`, `#look-linen`, `#look-kilim`; short inline `<script>` directly after
+  `</footer>` that sets `aria-checked` and `tabindex` using the same `tapestry_look === 'kilim'` rule before `page.js`
+  runs (so the right choice is announced and drawn from the first paint even while the deferred script is delayed or
+  unavailable).
+- `deploy/launcher/public/page.css`: flex-column `body` keeping `.foot` at the window bottom on short pages without
+  moving content above it; shared base layout and heights (`40px` wide, `44px` at `max-width:860px`) for `.look*`;
+  dynamic `--toast-clear` padding under `.foot` when a fixed bottom message is visible (`.corner` on wide windows,
+  `#list-wait` on narrow windows) without moving the messages; Kilim rules under `[data-skin="1"]` and Linen rules
+  under `[data-skin="2"]` using only existing tokens.
+- `deploy/launcher/public/page.js`: guarded read/write/sync/choose helpers, font pre-warming on hover/press/focus with
+  a 120ms bounded wait before switching `data-skin`, scroll anchoring so `#look` stays at the same viewport top after
+  `draw()` and `fonts.ready`, modifier-key guard on arrow shortcuts, and `syncToastClear()` keeping `--toast-clear`
+  in sync without disturbing DOM state or sending requests.
 - `deploy/launcher/test/page-stand-in.js` and `deploy/launcher/test/page-look.test.js`: test-only updates.
 
 ## Out of scope

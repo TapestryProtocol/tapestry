@@ -55,7 +55,12 @@ class Element extends Node {
       deleteProperty(_, prop) { if (typeof prop !== 'string') return false; map.delete(toDataAttr(prop)); return true; },
     });
     Object.assign(this, { nodeType: 1, localName: tag.toLowerCase(), childNodes: [], map, dataset, heard: {}, html: '', scrollTop: 0, checked: false, value: '' });
-    this.style = { setProperty() {} };
+    const styles = new Map();
+    this.style = {
+      setProperty(k, v) { styles.set(String(k), String(v)); },
+      getPropertyValue(k) { return styles.get(String(k)) ?? ''; },
+      removeProperty(k) { styles.delete(String(k)); },
+    };
   }
   get tagName() { return this.localName.toUpperCase(); }
   get children() { return this.childNodes.filter((n) => n.nodeType === 1); }
@@ -111,6 +116,10 @@ class Element extends Node {
   scrollIntoView() {}
   requestSubmit() { this.fire('submit'); }
   getBoundingClientRect() {
+    if (this.doc.layout) {
+      const rect = this.doc.layout(this);
+      if (rect) return rect;
+    }
     const bars = this.doc.root.querySelectorAll('.brain-bar'); const i = bars.indexOf(this);
     return i < 0 ? { top: 0, bottom: bars.length * 100, width: 1000, height: bars.length * 100 } : { top: i * 100, bottom: i * 100 + 90, width: 1000, height: 90 };
   }
@@ -126,7 +135,7 @@ for (const [prop, attr] of Object.entries(FLAGS)) {
 function parse(doc, html) {
   const root = new Element(doc, 'html'); let at = root;
   for (const [, name, value = ''] of html.match(/<html([^>]*)>/)[1].matchAll(/([\w:-]+)(?:="([^"]*)")?/g)) root.setAttribute(name, value);
-  const body = html.slice(html.indexOf('<body>') + 6, html.indexOf('</body>'));
+  const body = html.slice(html.indexOf('<body>') + 6, html.indexOf('</body>')).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
   for (const [, close, tag, attrs, text] of body.matchAll(/<(\/?)([a-zA-Z][\w-]*)((?:\s+[\w:-]+(?:="[^"]*")?)*)\s*\/?>|([^<]+)/g)) {
     if (text !== undefined) { if (text.trim()) at.append(text); continue; }
     if (close) { at = at.parentNode; continue; }
@@ -149,11 +158,12 @@ const settle = async () => { for (let i = 0; i < 8; i++) await new REAL.Promise(
  * every signature, and what it gives is signed with `key`, unless `raw` is set. `sent` holds each request as it went out, with
  * its signed event read back from the header.
  */
-function openPage({ launcher, now = Date.parse('2026-12-28T12:00:00Z'), storage = new Map(), localStorage: local = new Map(), beforePage }) {
-  const doc = { active: null };
+function openPage({ launcher, now = Date.parse('2026-12-28T12:00:00Z'), storage = new Map(), localStorage: local = new Map(), beforePage, innerWidth = 1440, layout, fonts }) {
+  const doc = { active: null, layout: null };
   const html = read('index.html');
   doc.root = parse(doc, html);
-  const world = { now, calls: [], sent: [], signatures: 0, launcher, key: ME, raw: false, sign: async (e) => e, storage, localStorage: local };
+  const world = { now, calls: [], sent: [], signatures: 0, launcher, key: ME, raw: false, sign: async (e) => e, storage, localStorage: local, scrollY: 0, scrolls: [], maxScroll: Infinity, innerWidth };
+  if (layout) doc.layout = (el) => layout(el, { root: doc.root, world });
   const timers = new Map(); let ids = 0;
   let moved = 0; // how far the device's clock was set by hand, which a monotonic timer does not see
   const later = (fn, ms, every) => { timers.set(++ids, { fn, at: world.now + ms, every }); return ids; };
@@ -166,15 +176,28 @@ function openPage({ launcher, now = Date.parse('2026-12-28T12:00:00Z'), storage 
     get activeElement() { return doc.active ?? doc.root; },
     body: doc.root,
     documentElement: doc.root,
+    ...(fonts ? { fonts } : {}),
   };
-  const window = { LAUNCHER_HOST: 'launcher.test', nostr: { getPublicKey: async () => ME, signEvent: async (e) => {
-    world.signatures += 1;
-    const { key } = world;
-    const signed = await world.sign(e);
-    return world.raw ? signed : { id: '1'.repeat(64), pubkey: key, sig: '2'.repeat(128), ...signed };
-  } } };
+  const window = {
+    LAUNCHER_HOST: 'launcher.test',
+    get innerWidth() { return world.innerWidth; },
+    get scrollY() { return world.scrollY; },
+    scrollBy(dx, dy) {
+      const before = world.scrollY;
+      const after = Math.max(0, Math.min(world.maxScroll, before + dy));
+      world.scrolls.push({ dx, dy, before, after });
+      world.scrollY = after;
+    },
+    nostr: { getPublicKey: async () => ME, signEvent: async (e) => {
+      world.signatures += 1;
+      const { key } = world;
+      const signed = await world.sign(e);
+      return world.raw ? signed : { id: '1'.repeat(64), pubkey: key, sig: '2'.repeat(128), ...signed };
+    } },
+  };
   const sandbox = {
-    window, document, AbortController, URL, TextEncoder, Uint8Array, console, Date: Clock, innerWidth: 1440,
+    window, document, AbortController, URL, TextEncoder, Uint8Array, console, Date: Clock,
+    get innerWidth() { return world.innerWidth; },
     location: { origin: 'https://launcher.test', host: 'launcher.test', protocol: 'https:' },
     performance: { now: () => world.now - moved },
     crypto: { subtle: { digest: async (_, bytes) => { await world.hash; return new Uint8Array(crypto.createHash('sha256').update(bytes).digest()).buffer; } } },
@@ -210,6 +233,10 @@ function openPage({ launcher, now = Date.parse('2026-12-28T12:00:00Z'), storage 
   const head = html.slice(html.indexOf('<head>'), html.indexOf('</head>'));
   for (const [, code] of head.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)) {
     if (code.trim()) vm.runInContext(code, context);
+  }
+  const bodyHtml = html.slice(html.indexOf('<body>') + 6, html.indexOf('</body>'));
+  for (const [, attrs, code] of bodyHtml.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    if (!/\bsrc=/i.test(attrs) && code.trim()) vm.runInContext(code, context);
   }
   if (beforePage) beforePage({ document, window, world });
   vm.runInContext(read('page.js'), context);

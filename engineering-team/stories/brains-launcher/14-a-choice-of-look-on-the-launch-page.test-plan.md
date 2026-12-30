@@ -19,10 +19,16 @@ The new tests are in `deploy/launcher/test/page-look.test.js`. They run against 
 | AC-2 | #14 AC-2: blocked storage falls back to Linen and still switches on screen |
 | AC-2, AC-5 | #14 AC-2: switching looks sends no network request and asks for no signature |
 | AC-3 | #14 AC-3: first-paint script runs before page.js and sets data-skin under the existing CSP |
+| AC-3 | #14 AC-3: inline script after footer syncs aria-checked and tabindex before page.js runs |
 | AC-4 | #14 AC-4: the control is a labelled radio group in the footer in every page state |
 | AC-4 | #14 AC-4: arrow keys move between Linen and Kilim and ignore unrelated keys |
+| AC-4 | #14 AC-4: arrow handler ignores Alt, Ctrl, Meta and Shift shortcuts |
 | AC-4 | #14 AC-4: styles use existing skin tokens and meet the 40px and 44px height rules |
+| AC-4 | #14 AC-4: fixed bottom messages add clearance under footer while visible and none when cleared |
+| AC-4 | #14 AC-4: flex-column body keeps footer at window bottom on short pages without moving content above it |
 | AC-5 | #14 AC-5: choosing a look updates data-skin, storage and the drawing immediately |
+| AC-5 | #14 AC-5: switching look scrolls to keep the control at the same viewport top |
+| AC-5 | #14 AC-5: switching warms and waits for the target look font before changing data-skin, with bounded wait and fonts.ready redraw |
 | AC-5 | #14 AC-5: switching keeps the list, open details, log scroll, typed name, open question and focus |
 | AC-6 | the tests of stories 11, 12 and 13, unchanged |
 
@@ -57,3 +63,5 @@ All 12 tests in `deploy/launcher/test/page-look.test.js` failed before implement
 ```
 
 (Each failed because the footer, `#look` / `#look-linen` / `#look-kilim`, inline `<head>` script, `.look*` styles, and look-switching handlers were not yet present.)
+
+Six further tests were added before fixing scroll anchoring, first-paint choice attributes, fixed-message footer clearance, short-page footer placement, target-font warming and bounded waiting, and modifier-key arrow shortcuts. Before those fixes, all six failed (`tests 18, pass 12, fail 6`).

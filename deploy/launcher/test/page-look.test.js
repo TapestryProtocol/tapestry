@@ -421,3 +421,283 @@ test('#14 AC-5: switching keeps the list, open details, log scroll, typed name, 
   assert.equal(freshField.value, 'att');
   assert.equal(page.$('ask-harbor').closest('.sheet'), destroySheet);
 });
+
+test('#14 AC-5: switching look scrolls to keep the control at the same viewport top', async () => {
+  const layout = (el, { root, world }) => {
+    if (el.id !== 'look') return null;
+    const docTop = root.getAttribute('data-skin') === KILIM ? 1984 : 1820;
+    const top = docTop - world.scrollY;
+    return { top, bottom: top + 40, width: 200, height: 40 };
+  };
+  const page = openPage({ launcher: makeLauncher(), layout });
+  await page.signIn();
+  page.world.scrollY = 1000;
+  assert.equal(page.$('look').getBoundingClientRect().top, 820);
+
+  await page.press(page.$('look-kilim'));
+  assert.equal(page.world.scrollY, 1164);
+  assert.equal(page.$('look').getBoundingClientRect().top, 820);
+
+  page.$('look-kilim').focus();
+  page.$('look-kilim').fire('keydown', { key: 'ArrowLeft' });
+  await page.settle();
+  assert.equal(page.world.scrollY, 1000);
+  assert.equal(page.$('look').getBoundingClientRect().top, 820);
+  assert.equal(page.$('look-linen').focusedWith?.preventScroll, true);
+
+  // Short-page clamp: scrolls as close as scrolling allows
+  page.world.scrollY = 0;
+  page.world.maxScroll = 42;
+  await page.press(page.$('look-kilim'));
+  assert.equal(page.world.scrollY, 42);
+  page.world.maxScroll = 0;
+  await page.press(page.$('look-linen'));
+  assert.equal(page.world.scrollY, 0);
+});
+
+test('#14 AC-3: inline script after footer syncs aria-checked and tabindex before page.js runs', () => {
+  const html = read('index.html');
+  const afterFooter = html.slice(html.indexOf('</footer>') + 9, html.indexOf('<script src="/page.js"'));
+  const inline = afterFooter.match(/<script(?:\s[^>]*)?>[\s\S]*?<\/script>/i);
+  assert.ok(inline, 'an inline script runs directly after footer and before page.js');
+  assert.doesNotMatch(inline[0].match(/<script[^>]*>/i)[0], /\b(?:defer|async|src=)\b/i);
+
+  for (const [localStorage, skin, checked] of [
+    [new Map([[LOOK_KEY, 'kilim']]), KILIM, 'kilim'],
+    [new Map([[LOOK_KEY, 'linen']]), LINEN, 'linen'],
+    [new Map([[LOOK_KEY, 'rubbish']]), LINEN, 'linen'],
+    [new Map(), LINEN, 'linen'],
+    ['blocked', LINEN, 'linen'],
+  ]) {
+    let seen = null;
+    openPage({
+      launcher: makeLauncher(),
+      localStorage,
+      beforePage: ({ document }) => {
+        const l = document.getElementById('look-linen');
+        const k = document.getElementById('look-kilim');
+        seen = {
+          skin: document.documentElement.getAttribute('data-skin'),
+          lChecked: l.getAttribute('aria-checked'),
+          lTab: l.tabIndex,
+          kChecked: k.getAttribute('aria-checked'),
+          kTab: k.tabIndex,
+        };
+      },
+    });
+    assert.deepEqual(seen, {
+      skin,
+      lChecked: checked === 'linen' ? 'true' : 'false',
+      lTab: checked === 'linen' ? 0 : -1,
+      kChecked: checked === 'kilim' ? 'true' : 'false',
+      kTab: checked === 'kilim' ? 0 : -1,
+    });
+  }
+});
+
+test('#14 AC-4: fixed bottom messages add clearance under footer while visible and none when cleared', async () => {
+  const all = cssRules();
+  const wide = all.find((r) => !r.media && r.selector === 'body:has(.corner .toast) .foot');
+  assert.ok(wide, 'wide clearance rule exists');
+  assert.match(wide.body, /padding-bottom:\s*calc\(40px \+ var\(--toast-clear,/);
+  const narrowReset = all.find((r) => r.media.includes('max-width:860px') && r.selector === 'body:has(.corner .toast) .foot');
+  assert.ok(narrowReset, 'narrow reset rule exists for static #said toast');
+  assert.match(narrowReset.body, /padding-bottom:\s*34px/);
+  const narrowWait = all.find((r) => r.media.includes('max-width:860px') && r.selector === 'body:has(#list-wait .toast) .foot');
+  assert.ok(narrowWait, 'narrow clearance rule exists for fixed #list-wait toast');
+  assert.match(narrowWait.body, /padding-bottom:\s*calc\(34px \+ var\(--toast-clear,/);
+
+  // Confirm .corner and #list-wait themselves were not moved or restyled
+  const corner = all.find((r) => !r.media && r.selector === '.corner');
+  assert.match(corner.body, /position:\s*fixed/);
+  assert.match(corner.body, /bottom:\s*22px/);
+  const narrowWaitPos = all.find((r) => r.media.includes('max-width:860px') && r.selector === '#list-wait');
+  assert.match(narrowWaitPos.body, /position:\s*fixed/);
+  assert.match(narrowWaitPos.body, /bottom:\s*22px/);
+
+  // Desktop: running-brain toast in #said sets --toast-clear, Close clears it
+  let cornerH = 0;
+  let waitH = 0;
+  const layout = (el) => {
+    if (el.className.split(/\s+/).includes('corner')) return { top: 700, bottom: 700 + cornerH, width: 400, height: cornerH };
+    if (el.id === 'list-wait') return { top: 700, bottom: 700 + waitH, width: 390, height: waitH };
+    return null;
+  };
+  const h = { brains: [brain('reef', { status: 'creating', phase: 'starting' })] };
+  const page = openPage({
+    launcher: (method, urlPath) => {
+      if (urlPath.endsWith('/status')) return { status: 200, body: { status: h.brains[0].status, phase: h.brains[0].phase, queued: false } };
+      return { status: 200, body: { brains: h.brains, you: ME } };
+    },
+    innerWidth: 1440,
+    layout,
+  });
+  await page.signIn();
+  assert.equal(page.document.documentElement.style.getPropertyValue('--toast-clear'), '');
+
+  cornerH = 92;
+  Object.assign(h.brains[0], { status: 'running', phase: null });
+  await page.pass(3500);
+  assert.equal(page.document.documentElement.style.getPropertyValue('--toast-clear'), '114px');
+
+  await page.press(page.button('Close', page.$('said')));
+  assert.equal(page.document.documentElement.style.getPropertyValue('--toast-clear'), '');
+
+  // Narrow (390px): static #said toast sets no --toast-clear, fixed #list-wait toast does
+  page.world.innerWidth = 390;
+  let resolveList;
+  const pageNarrow = openPage({
+    launcher: (method, urlPath) => {
+      if (urlPath.endsWith('/status')) return { status: 200, body: { status: 'running', phase: null, queued: false } };
+      if (resolveList) return new Promise((ok) => { resolveList = () => ok({ status: 200, body: { brains: h.brains, you: ME } }); });
+      return { status: 200, body: { brains: [brain('reef', { status: 'creating', phase: 'starting' })], you: ME } };
+    },
+    innerWidth: 390,
+    layout,
+  });
+  await pageNarrow.signIn();
+  cornerH = 92;
+  waitH = 0;
+  Object.assign(h.brains[0], { status: 'running', phase: null, firmware: null });
+  resolveList = true;
+  await pageNarrow.pass(3500);
+  assert.equal(pageNarrow.document.documentElement.style.getPropertyValue('--toast-clear'), '');
+
+  waitH = 108;
+  pageNarrow.$('list-wait').append(Object.assign(pageNarrow.document.createElement('div'), { className: 'toast' }));
+  // Re-trigger via a look switch which invokes draw()
+  await pageNarrow.press(pageNarrow.$('look-kilim'));
+  assert.equal(pageNarrow.document.documentElement.style.getPropertyValue('--toast-clear'), '130px');
+
+  pageNarrow.$('list-wait').replaceChildren();
+  await pageNarrow.press(pageNarrow.$('look-linen'));
+  assert.equal(pageNarrow.document.documentElement.style.getPropertyValue('--toast-clear'), '');
+});
+
+test('#14 AC-4: flex-column body keeps footer at window bottom on short pages without moving content above it', () => {
+  const all = cssRules();
+  const bodyRule = all.find((r) => !r.media && r.selector === 'body' && /min-height:\s*100vh/.test(r.body));
+  assert.ok(bodyRule, 'body has min-height: 100vh');
+  assert.match(bodyRule.body, /display:\s*flex/);
+  assert.match(bodyRule.body, /flex-direction:\s*column/);
+  const mainRule = all.find((r) => !r.media && r.selector === '#main');
+  assert.ok(mainRule, '#main flex rule exists');
+  assert.match(mainRule.body, /flex:\s*1 0 auto/);
+  const footRule = all.find((r) => !r.media && r.selector === '.foot');
+  assert.ok(footRule, '.foot flex rule exists');
+  assert.match(footRule.body, /flex:\s*none/);
+  const frontRule = all.find((r) => !r.media && r.selector === '#front');
+  assert.ok(frontRule, '#front rule kept');
+  assert.match(frontRule.body, /min-height:\s*calc\(100vh - 220px\)/);
+  assert.match(frontRule.body, /overflow-x:\s*clip/);
+});
+
+test('#14 AC-5: switching warms and waits for the target look font before changing data-skin, with bounded wait and fonts.ready redraw', async () => {
+  const makeFonts = () => {
+    const loaded = new Set();
+    const loads = [];
+    let resolveReady;
+    const ready = new Promise((ok) => { resolveReady = ok; });
+    return {
+      loaded,
+      loads,
+      ready,
+      resolveReady: () => resolveReady(),
+      check: (face) => loaded.has(face),
+      load: (face) => {
+        let ok;
+        const p = new Promise((r) => { ok = () => { loaded.add(face); r([]); }; });
+        loads.push({ face, resolve: ok, promise: p });
+        return p;
+      },
+    };
+  };
+
+  // (a) Hover/focus warms Commissioner ahead of click; once loaded, click switches synchronously
+  const fontsA = makeFonts();
+  const pageA = openPage({ launcher: makeLauncher(), fonts: fontsA });
+  await pageA.signIn();
+  pageA.$('look').fire('pointerenter');
+  assert.equal(fontsA.loads.filter((l) => l.face.includes('Commissioner')).length, 1);
+  pageA.$('look').fire('focusin');
+  assert.equal(fontsA.loads.filter((l) => l.face.includes('Commissioner')).length, 1, 'no duplicate load');
+  fontsA.loads.find((l) => l.face.includes('Commissioner')).resolve();
+  await pageA.settle();
+  await pageA.press(pageA.$('look-kilim'));
+  assertChoice(pageA, 'kilim');
+  assert.equal(fontsA.loads.filter((l) => l.face.includes('Commissioner')).length, 1, 'reused warmed font');
+
+  // (b) Clicking before warmup holds data-skin until font loads, then switches and clears timer
+  const fontsB = makeFonts();
+  const pageB = openPage({ launcher: makeLauncher(), fonts: fontsB });
+  await pageB.signIn();
+  const beforeTimers = pageB.timers();
+  pageB.$('look-kilim').fire('click');
+  await pageB.settle();
+  assert.equal(pageB.document.documentElement.getAttribute('data-skin'), LINEN, 'holds Linen while font loads');
+  fontsB.loads.find((l) => l.face.includes('Commissioner')).resolve();
+  await pageB.settle();
+  assertChoice(pageB, 'kilim');
+  assert.match(listWeave(pageB), /<path class="slab white"/);
+  assert.equal(pageB.timers(), beforeTimers, 'timeout timer cleared');
+
+  // (c) Stalled font load gives up after 120ms, switches anyway, then fonts.ready redraws and re-anchors scroll
+  const fontsC = makeFonts();
+  let extraShift = 0;
+  const layoutC = (el, { root, world }) => {
+    if (el.id !== 'look') return null;
+    const base = root.getAttribute('data-skin') === KILIM ? 1984 : 1820;
+    const top = base + extraShift - world.scrollY;
+    return { top, bottom: top + 40, width: 200, height: 40 };
+  };
+  const pageC = openPage({ launcher: makeLauncher(), fonts: fontsC, layout: layoutC });
+  await pageC.signIn();
+  pageC.world.scrollY = 1000;
+  pageC.$('look-kilim').fire('click');
+  await pageC.pass(119);
+  assert.equal(pageC.document.documentElement.getAttribute('data-skin'), LINEN, 'still waiting at 119ms');
+  await pageC.pass(1);
+  assertChoice(pageC, 'kilim');
+  assert.equal(pageC.world.scrollY, 1164);
+
+  // Font arrives later and shifts layout by -23px
+  extraShift = -23;
+  pageC.$('yours').querySelector('.loom').innerHTML = '';
+  fontsC.resolveReady();
+  await pageC.settle();
+  assert.match(listWeave(pageC), /<path class="slab white"/, 'fonts.ready redraws');
+  assert.equal(pageC.world.scrollY, 1141, 'fonts.ready re-anchors scroll');
+  assert.equal(pageC.$('look').getBoundingClientRect().top, 820);
+
+  // (d) Latest choice wins: Kilim pending then Linen clicked keeps Linen when Kilim resolves late
+  const fontsD = makeFonts();
+  fontsD.loaded.add("400 15.5px 'Instrument Sans'");
+  const pageD = openPage({ launcher: makeLauncher(), fonts: fontsD });
+  await pageD.signIn();
+  pageD.$('look-kilim').fire('click');
+  await pageD.settle();
+  pageD.$('look-linen').fire('click');
+  await pageD.settle();
+  assertChoice(pageD, 'linen');
+  fontsD.loads.find((l) => l.face.includes('Commissioner')).resolve();
+  await pageD.settle();
+  assertChoice(pageD, 'linen');
+});
+
+test('#14 AC-4: arrow handler ignores Alt, Ctrl, Meta and Shift shortcuts', async () => {
+  const local = new Map();
+  const page = openPage({ launcher: makeLauncher(), localStorage: local });
+  await page.signIn();
+  const linen = page.$('look-linen');
+  linen.focus();
+  for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+    for (const mod of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey']) {
+      const ev = linen.fire('keydown', { key, [mod]: true });
+      await page.settle();
+      assert.equal(ev.prevented, false, `${mod}+${key} not prevented`);
+      assertChoice(page, 'linen');
+      assert.equal(local.has(LOOK_KEY), false, `${mod}+${key} wrote nothing`);
+      assert.equal(page.active(), linen, `${mod}+${key} kept focus`);
+    }
+  }
+});

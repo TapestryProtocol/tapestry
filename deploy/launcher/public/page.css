@@ -778,6 +778,10 @@ a.plain { display: inline-flex; align-items: center }
 /* the launch page only */
 [hidden] { display: none !important }
 .drawn { display: contents }
+body { min-height: 100vh; display: flex; flex-direction: column }
+#main { flex: 1 0 auto }
+.foot { flex: none }
+body:has(.corner .toast) .foot { padding-bottom: calc(40px + var(--toast-clear, 110px)) }
 #front { min-height: calc(100vh - 220px); overflow-x: clip }
 .wait { max-width: 50ch }
 .brain .wait:not(:empty) { margin-top: 4px }
@@ -793,6 +797,8 @@ a.plain { display: inline-flex; align-items: center }
   .corner:not(:has(#said>*)) { display: contents }
   #said .toast { width: 100% }
   #list-wait { position: fixed; z-index: 45; left: 0; right: 0; bottom: 22px; pointer-events: none }
+  body:has(.corner .toast) .foot { padding-bottom: 34px }
+  body:has(#list-wait .toast) .foot { padding-bottom: calc(34px + var(--toast-clear, 130px)) }
 }
 .stale { align-items: baseline; margin-top: 12px }
 #list-trouble .failbox { margin-top: 0 }
