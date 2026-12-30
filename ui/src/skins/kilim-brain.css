@@ -652,14 +652,24 @@
   }
 }
 /* The address goes where under about 60 px would be left for it. That depends on the fourth link, Advanced, and in the
-   Explorer on an admin's line. The Explorer is never narrower than 760 px, so on a phone it keeps the address. */
+   Explorer on an admin's line. Explorer pages not yet opted into phone widths stay at 760 px and keep the address. */
+@media (max-width: 699px) {
+  [data-skin="1"] .explorer:has([data-explorer-phone]) header.brain-top-bar .brain-top-bar-note {
+    display: none;
+  }
+}
+@media (min-width: 700px) and (max-width: 779px) {
+  [data-skin="1"] .explorer:has([data-explorer-phone]) header.brain-top-bar .brain-top-bar-inner:has(.brain-top-bar-link:nth-child(4)) .brain-top-bar-note {
+    display: none;
+  }
+}
 @media (max-width: 379px) {
-  [data-skin="1"] :is(.brain-page, .bss-page) header.brain-top-bar .brain-top-bar-host {
+  [data-skin="1"] :is(.brain-page, .bss-page, .explorer:has([data-explorer-phone])) header.brain-top-bar .brain-top-bar-host {
     display: none;
   }
 }
 @media (max-width: 459px) {
-  [data-skin="1"] :is(.brain-page, .bss-page) header.brain-top-bar .brain-top-bar-inner:has(.brain-top-bar-link:nth-child(4)) .brain-top-bar-host {
+  [data-skin="1"] :is(.brain-page, .bss-page, .explorer:has([data-explorer-phone])) header.brain-top-bar .brain-top-bar-inner:has(.brain-top-bar-link:nth-child(4)) .brain-top-bar-host {
     display: none;
   }
 }
@@ -667,28 +677,31 @@
   [data-skin="1"] header.brain-top-bar .brain-top-bar-inner:has(.brain-top-bar-link:nth-child(4)):has(.brain-top-bar-note) .brain-top-bar-host {
     display: none;
   }
+  [data-skin="1"] .explorer:has([data-explorer-phone]) header.brain-top-bar .brain-top-bar-inner:has(.brain-top-bar-note) .brain-top-bar-host {
+    display: none;
+  }
 }
 /* Then four links stand closer, and under 360 px the whole bar does. The focus ring moves out to the link's edge, clear
    of the letters. */
 @media (max-width: 399px) {
-  [data-skin="1"] :is(.brain-page, .bss-page) header.brain-top-bar .brain-top-bar-link:is(:nth-child(4), :has(~ :nth-child(4))) {
+  [data-skin="1"] :is(.brain-page, .bss-page, .explorer:has([data-explorer-phone])) header.brain-top-bar .brain-top-bar-link:is(:nth-child(4), :has(~ :nth-child(4))) {
     padding: 0 6px;
   }
-  [data-skin="1"] :is(.brain-page, .bss-page) header.brain-top-bar .brain-top-bar-link:is(:nth-child(4), :has(~ :nth-child(4))):focus-visible {
+  [data-skin="1"] :is(.brain-page, .bss-page, .explorer:has([data-explorer-phone])) header.brain-top-bar .brain-top-bar-link:is(:nth-child(4), :has(~ :nth-child(4))):focus-visible {
     outline-offset: -1px;
   }
 }
 @media (max-width: 379px) {
-  [data-skin="1"] :is(.brain-page, .bss-page) header.brain-top-bar .brain-top-bar-link:is(:nth-child(4), :has(~ :nth-child(4))) {
+  [data-skin="1"] :is(.brain-page, .bss-page, .explorer:has([data-explorer-phone])) header.brain-top-bar .brain-top-bar-link:is(:nth-child(4), :has(~ :nth-child(4))) {
     padding: 0 4px;
   }
 }
 @media (max-width: 359px) {
-  [data-skin="1"] :is(.brain-page, .bss-page) header.brain-top-bar .brain-top-bar-inner:has(.brain-top-bar-link:nth-child(4)) {
+  [data-skin="1"] :is(.brain-page, .bss-page, .explorer:has([data-explorer-phone])) header.brain-top-bar .brain-top-bar-inner:has(.brain-top-bar-link:nth-child(4)) {
     gap: 4px;
     padding: 0 4px;
   }
-  [data-skin="1"] :is(.brain-page, .bss-page) header.brain-top-bar .brain-top-bar-link:is(:nth-child(4), :has(~ :nth-child(4))) {
+  [data-skin="1"] :is(.brain-page, .bss-page, .explorer:has([data-explorer-phone])) header.brain-top-bar .brain-top-bar-link:is(:nth-child(4), :has(~ :nth-child(4))) {
     padding: 0 2px;
   }
 }

@@ -1112,16 +1112,196 @@
 }
 
 /* ── 11. Set up ───────────────────────────────────────────────────────────────────────────────────────────────────── */
-[data-skin="1"] .explorer .explorer-setup-track {
-  border-radius: var(--tp-round);
-  background: var(--tp-wash);
+[data-skin="1"] .explorer .explorer-setup {
+  grid-template-columns: 332px minmax(0, 1fr);
+  gap: 0 36px;
 }
-[data-skin="1"] .explorer .explorer-setup-fill {
-  border-radius: var(--tp-round);
-  background: var(--tp-block);
+[data-skin="1"] .explorer .explorer-setup-title,
+[data-skin="1"] .explorer .explorer-setup .explorer-failure h1.explorer-failure-title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 760;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+[data-skin="1"] .explorer .explorer-setup-step .explorer-setup-name,
+[data-skin="1"] .explorer .explorer-setup-packs-title {
+  font-size: 22px;
+  font-weight: 740;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+[data-skin="1"] .explorer .explorer-setup-step-small .explorer-setup-name {
+  font-size: 20px;
+  font-weight: 740;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+[data-skin="1"] .explorer .explorer-setup-pct {
+  font-size: 20px;
+  font-weight: 740;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
 }
 [data-skin="1"] .explorer .explorer-setup-tick {
   stroke-width: 2.4;
+}
+[data-skin="1"] .explorer .explorer-setup-loom {
+  z-index: -1;
+}
+[data-skin="1"] .explorer .explorer-setup-loom path {
+  fill: none;
+}
+[data-skin="1"] .explorer .explorer-setup-loom .slab.white {
+  fill: var(--tp-bar);
+}
+[data-skin="1"] .explorer .explorer-setup-loom .slab.black {
+  fill: var(--tp-block);
+}
+[data-skin="1"] .explorer .explorer-setup-loom .edge {
+  fill: none;
+  stroke: var(--tp-text);
+  stroke-width: 3;
+  stroke-dasharray: 8 6;
+}
+[data-skin="1"] .explorer .explorer-setup-loom .cut.black {
+  stroke: var(--tp-block);
+}
+[data-skin="1"] .explorer .explorer-setup-loom .t1 {
+  stroke: var(--tp-thread-1);
+}
+[data-skin="1"] .explorer .explorer-setup-loom .t1.on-black {
+  stroke: var(--tp-thread-1-on-block);
+}
+[data-skin="1"] .explorer .explorer-setup-step {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  --setup-py: 20px;
+  --setup-pr: calc(var(--tp-slant) + 22px);
+  --setup-pl: calc(var(--tp-lane) + 10px);
+  border: 0;
+  border-radius: var(--tp-round);
+  background: none;
+  padding: var(--setup-py) var(--setup-pr) var(--setup-py) var(--setup-pl);
+  color: var(--tp-on-bar);
+}
+[data-skin="1"] .explorer .explorer-setup-step-small {
+  --setup-py: 14px;
+}
+[data-skin="1"] .explorer .explorer-setup-step-done {
+  --text-body: var(--tp-on-block);
+  --text-muted: var(--tp-on-block-soft);
+  --tone-emerald-icon: var(--tp-on-block);
+  color: var(--tp-on-block);
+}
+[data-skin="1"] .explorer .explorer-setup-step-later {
+  --text-body: var(--tp-text);
+  --text-muted: var(--tp-text-soft);
+  color: var(--tp-text);
+}
+[data-skin="1"] .explorer .explorer-setup-step-later .explorer-setup-note {
+  color: var(--tp-text);
+}
+[data-skin="1"] .explorer .explorer-setup-step-running {
+  --setup-fill: min(100%, max(var(--tp-lane), calc(var(--tp-slant) + var(--setup-p, 0) * (100% - var(--tp-slant)))));
+  padding: 0;
+  background: none;
+}
+[data-skin="1"] .explorer .explorer-setup-step-running > .explorer-setup-face {
+  box-sizing: border-box;
+  min-height: inherit;
+  align-content: center;
+  padding: var(--setup-py) var(--setup-pr) var(--setup-py) var(--setup-pl);
+  clip-path: polygon(var(--setup-fill) 0, 100% 0, 100% 100%, calc(var(--setup-fill) - var(--tp-slant)) 100%);
+}
+[data-skin="1"] .explorer .explorer-setup-flip {
+  --text-body: var(--tp-on-block);
+  --text-muted: var(--tp-on-block-soft);
+  display: grid;
+  padding: var(--setup-py) var(--setup-pr) var(--setup-py) var(--setup-pl);
+  color: var(--tp-on-block);
+  clip-path: polygon(0 0, var(--setup-fill) 0, calc(var(--setup-fill) - var(--tp-slant)) 100%, 0 100%);
+}
+[data-skin="1"] .explorer .explorer-setup .explorer-failure {
+  padding: 20px calc(var(--tp-slant) + 24px) 22px calc(var(--tp-slant) + 24px);
+  clip-path: polygon(var(--tp-slant) 0, 100% 0, calc(100% - var(--tp-slant)) 100%, 0 100%);
+}
+[data-skin="1"] .explorer .explorer-setup .explorer-failure .explorer-failure-detail {
+  padding: 8px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--tp-on-fail);
+}
+[data-skin="1"] .explorer .explorer-setup-notice {
+  border-top: 3px solid var(--tp-text);
+  border-bottom: 3px solid var(--tp-text);
+}
+[data-skin="1"] .explorer .explorer-setup-ghost {
+  border: 0;
+  border-radius: var(--tp-round);
+  background: var(--tp-bar);
+  clip-path: polygon(var(--tp-slant) 0, 100% 0, calc(100% - var(--tp-slant)) 100%, 0 100%);
+}
+[data-skin="1"] .explorer .explorer-setup-ghost i {
+  border-radius: var(--tp-round);
+  background: var(--tp-wash);
+}
+@media (max-width: 1300px) {
+  [data-skin="1"] .explorer .explorer-setup {
+    display: block;
+  }
+}
+@media (max-width: 860px) {
+  [data-skin="1"] .explorer .explorer-setup-step {
+    --setup-py: 18px;
+    --setup-pr: calc(var(--tp-slant) + 14px);
+    --setup-pl: calc(var(--tp-lane) + 6px);
+  }
+  [data-skin="1"] .explorer .explorer-setup .explorer-failure {
+    padding: 18px calc(var(--tp-slant) + 16px) 20px calc(var(--tp-slant) + 16px);
+  }
+}
+@media (max-width: 699px) {
+  [data-skin="1"] .explorer .explorer-setup-title,
+  [data-skin="1"] .explorer .explorer-setup .explorer-failure h1.explorer-failure-title {
+    font-size: 28px;
+  }
+  [data-skin="1"] .explorer .explorer-setup-step .explorer-setup-name,
+  [data-skin="1"] .explorer .explorer-setup-packs-title,
+  [data-skin="1"] .explorer .explorer-setup-notice h2,
+  [data-skin="1"] .explorer .explorer-setup-wait h2 {
+    font-size: 20px;
+  }
+  [data-skin="1"] .explorer .explorer-setup-step-small .explorer-setup-name,
+  [data-skin="1"] .explorer .explorer-setup-pct {
+    font-size: 18px;
+  }
+  [data-skin="1"] .explorer .explorer-setup button {
+    min-height: 44px !important;
+    height: auto !important;
+    white-space: normal;
+  }
+}
+@media (max-width: 440px) {
+  [data-skin="1"] .explorer .explorer-setup-step {
+    --setup-pr: calc(var(--tp-slant) + 10px);
+    --setup-pl: var(--tp-lane);
+  }
+}
+@media (forced-colors: active) {
+  [data-skin="1"] .explorer .explorer-setup-loom,
+  [data-skin="1"] .explorer .explorer-setup-flip {
+    display: none;
+  }
+  [data-skin="1"] .explorer .explorer-setup-step-running > .explorer-setup-face {
+    clip-path: none;
+  }
+  [data-skin="1"] .explorer .explorer-setup-step {
+    border: 1px solid CanvasText;
+  }
+  [data-skin="1"] .explorer .explorer-setup-step-later {
+    border-style: dashed;
+  }
 }
 
 /* ── 12. The page a visitor signs in on, and the message a failed sign-in shows ───────────────────────────────────── */

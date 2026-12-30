@@ -730,11 +730,175 @@
 }
 
 /* ── 11. Set up ───────────────────────────────────────────────────────────────────────────────────────────────────── */
-[data-skin="2"] .explorer .explorer-setup-track {
-  background: var(--tp-wash);
+[data-skin="2"] .explorer .explorer-setup {
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 0 64px;
+}
+[data-skin="2"] .explorer .explorer-setup-title,
+[data-skin="2"] .explorer .explorer-setup .explorer-failure h1.explorer-failure-title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+[data-skin="2"] .explorer .explorer-setup-step .explorer-setup-name,
+[data-skin="2"] .explorer .explorer-setup-packs-title {
+  font-size: 22px;
+  font-weight: 530;
+  line-height: 1.22;
+  letter-spacing: -0.012em;
+}
+[data-skin="2"] .explorer .explorer-setup-step-small .explorer-setup-name {
+  font-size: 20px;
+  font-weight: 560;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+}
+[data-skin="2"] .explorer .explorer-setup-pct {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
 }
 [data-skin="2"] .explorer .explorer-setup-tick {
   stroke-width: 1.6;
+}
+[data-skin="2"] .explorer .explorer-setup-main {
+  padding: 28px 26px 26px;
+  border-radius: var(--tp-round-sheet);
+  background: var(--tp-bar);
+  box-shadow: var(--tp-lift);
+}
+[data-skin="2"] .explorer .explorer-setup-steps,
+[data-skin="2"] .explorer .explorer-setup-packs {
+  gap: 0;
+}
+[data-skin="2"] .explorer .explorer-setup-loom {
+  z-index: 0;
+}
+[data-skin="2"] .explorer .explorer-setup-loom path {
+  fill: none;
+  stroke-linecap: round;
+}
+[data-skin="2"] .explorer .explorer-setup-loom .slab.black {
+  fill: var(--tp-block);
+}
+[data-skin="2"] .explorer .explorer-setup-loom .slab.part {
+  fill: var(--tp-wash);
+}
+[data-skin="2"] .explorer .explorer-setup-loom .edge {
+  fill: none;
+  stroke: var(--tp-edge);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+[data-skin="2"] .explorer .explorer-setup-loom .t0 {
+  stroke: var(--tp-thread-off);
+}
+[data-skin="2"] .explorer .explorer-setup-loom .t1 {
+  stroke: var(--tp-thread-1);
+}
+[data-skin="2"] .explorer .explorer-setup-step {
+  z-index: 1;
+  min-height: 0;
+  padding: 20px 16px 20px calc(var(--tp-lane) + 4px);
+  border: 0;
+  border-bottom: 1px solid var(--tp-line);
+  border-radius: 0;
+  background: none;
+  color: var(--tp-text);
+}
+[data-skin="2"] .explorer .explorer-setup-step-small {
+  padding-block: 14px;
+}
+[data-skin="2"] .explorer .explorer-setup-step-done {
+  border-bottom-color: transparent;
+}
+[data-skin="2"] .explorer .explorer-setup-step-later {
+  margin-top: 8px;
+  border-bottom: 0;
+}
+[data-skin="2"] .explorer .explorer-setup-step-running {
+  border-bottom-color: transparent;
+  background: none;
+}
+[data-skin="2"] .explorer .explorer-setup-flip {
+  display: none;
+}
+[data-skin="2"] .explorer .explorer-setup-alert {
+  margin: 2px 0 12px;
+}
+[data-skin="2"] .explorer .explorer-setup .explorer-failure .explorer-failure-detail {
+  border-color: var(--tp-line);
+  background: var(--tp-bar);
+  color: var(--tp-text);
+}
+[data-skin="2"] .explorer .explorer-setup-notice {
+  border-top: 1px solid var(--tp-line);
+  border-bottom: 1px solid var(--tp-line);
+}
+[data-skin="2"] .explorer .explorer-setup-ghost {
+  border: 0;
+  border-bottom: 1px solid var(--tp-line);
+  border-radius: 0;
+  background: none;
+}
+[data-skin="2"] .explorer .explorer-setup-ghost i {
+  height: 10px;
+  border-radius: var(--tp-round);
+  background: var(--tp-wash);
+}
+[data-skin="2"] .explorer .explorer-setup button[style*="--font-sans"]:disabled {
+  border: 1px solid var(--tp-line) !important;
+  background: none !important;
+  color: var(--tp-text-soft) !important;
+  opacity: 1 !important;
+}
+@media (max-width: 1300px) {
+  [data-skin="2"] .explorer .explorer-setup {
+    display: block;
+  }
+  [data-skin="2"] .explorer .explorer-setup-main {
+    margin-top: var(--space-5);
+  }
+}
+@media (max-width: 860px) {
+  [data-skin="2"] .explorer .explorer-setup-step {
+    padding: 16px 12px 16px calc(var(--tp-lane) + 4px);
+  }
+  [data-skin="2"] .explorer .explorer-setup-main {
+    padding: 18px 14px 20px;
+  }
+}
+@media (max-width: 699px) {
+  [data-skin="2"] .explorer .explorer-setup-title,
+  [data-skin="2"] .explorer .explorer-setup .explorer-failure h1.explorer-failure-title {
+    font-size: 28px;
+  }
+  [data-skin="2"] .explorer .explorer-setup-step .explorer-setup-name,
+  [data-skin="2"] .explorer .explorer-setup-packs-title,
+  [data-skin="2"] .explorer .explorer-setup-notice h2,
+  [data-skin="2"] .explorer .explorer-setup-wait h2 {
+    font-size: 20px;
+  }
+  [data-skin="2"] .explorer .explorer-setup-step-small .explorer-setup-name,
+  [data-skin="2"] .explorer .explorer-setup-pct {
+    font-size: 18px;
+  }
+  [data-skin="2"] .explorer .explorer-setup button {
+    min-height: 44px !important;
+    height: auto !important;
+    white-space: normal;
+  }
+}
+@media (forced-colors: active) {
+  [data-skin="2"] .explorer .explorer-setup-loom {
+    display: none;
+  }
+  [data-skin="2"] .explorer .explorer-setup-step-later {
+    border: 1px dashed CanvasText;
+  }
 }
 
 /* ── 12. The page a visitor signs in on, and the message a failed sign-in shows ───────────────────────────────────── */

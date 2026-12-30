@@ -21,12 +21,20 @@
  *      "your Tapestry", and only SETUP.starting[0] holds "your graph".
  */
 
+const fs = require('fs');
 const path = require('path');
+const { parseCss } = require('./appearance-setting.test.js').helpers;
 const { jsxEnv, all, text, press } = require('./helpers/jsxRender');
 
 const ROOT = path.resolve(__dirname, '..');
 const SETUP_PAGE = path.join(ROOT, 'ui/src/pages/explorer/SetupPage.jsx');
+const SETUP_LOOM = path.join(ROOT, 'ui/src/pages/explorer/SetupLoom.jsx');
 const WORDS_JS = path.join(ROOT, 'src/lib/explorerWords.js');
+const EXPLORER_CSS = path.join(ROOT, 'ui/src/pages/explorer/explorer.css');
+const KILIM_CSS = path.join(ROOT, 'ui/src/skins/kilim.css');
+const LINEN_CSS = path.join(ROOT, 'ui/src/skins/linen.css');
+const KILIM_BRAIN_CSS = path.join(ROOT, 'ui/src/skins/kilim-brain.css');
+const LINEN_BRAIN_CSS = path.join(ROOT, 'ui/src/skins/linen-brain.css');
 
 const STATUS_URL = '/api/tapestry/lifecycle/setup-status';
 const INSTALL_URL = '/api/tapestry/lifecycle/install-setup';
@@ -399,6 +407,328 @@ test('J1-f: SETUP holds the nine replaced values letter for letter, preserves th
   }
   walk(SETUP, '');
   assert(wrong.length === 0, wrong.join('; '));
+});
+
+// ── Story 13: two columns, steps as bars, progress fill, failure under step, phone opt-out ────────────────────────
+
+const hasClass = (n, cls) => n && n.props && String(n.props.className || '').split(/\s+/).includes(cls);
+const isNode = (n) => n && typeof n === 'object' && 'type' in n;
+const findByClass = (tree, cls) => all(tree, (n) => isNode(n) && hasClass(n, cls));
+const isDescendant = (root, target) => all(root, (n) => n === target).length > 0;
+const marksOf = (svg) => [...svg.matchAll(/<path class="([^"]*)"(?: stroke-width="([^"]*)")? d="([^"]*)"\/>/g)].map((m) => ({ cls: m[1], width: Number(m[2] || 0), d: m[3] }));
+const rectsOf = (svg) => [...svg.matchAll(/<rect class="([^"]*)"[^>]*\/>/g)].map((m) => ({ cls: m[1], raw: m[0] }));
+const pointsOf = (d) => [...d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+const spansOf = (d) => {
+  const y = [...pointsOf(d).map((p) => p[1]), ...[...d.matchAll(/V(-?[\d.]+)/g)].map((m) => Number(m[1]))];
+  return [Math.min(...y), Math.max(...y)];
+};
+
+function directChildren(node) {
+  return (node && Array.isArray(node.children) ? node.children : []).filter(isNode);
+}
+
+test('S1: SetupPage sets data-explorer-phone on its .explorer-setup root and renders one <h1> in every state', async () => {
+  const cases = [
+    ['reading', () => new Promise(() => {})],
+    ['read-failed', async () => jsonRes(500, { success: false, error: 'Database offline' })],
+    ['starting', async () => jsonRes(200, { success: true, data: baseData({ graph: 'starting' }) })],
+    ['other', async () => jsonRes(200, { success: true, data: baseData({ graph: 'other' }) })],
+    ['off', async () => jsonRes(200, { success: true, data: baseData({ on: false }) })],
+    ['open', async () => jsonRes(200, { success: true, data: baseData() })],
+  ];
+  for (const [label, impl] of cases) {
+    const s = await mountSetup(impl);
+    try {
+      const roots = findByClass(s.env.tree, 'explorer-setup');
+      assert(roots.length === 1, `${label}: expected 1 .explorer-setup root, got ${roots.length}`);
+      assert(Object.prototype.hasOwnProperty.call(roots[0].props, 'data-explorer-phone'), `${label}: missing data-explorer-phone on .explorer-setup`);
+      const h1s = all(s.env.tree, (n) => isNode(n) && n.type === 'h1');
+      assert(h1s.length === 1, `${label}: expected 1 <h1>, got ${h1s.length}`);
+    } finally { s.cleanup(); }
+  }
+});
+
+test('S2: two-column layout (.explorer-setup-side and .explorer-setup-main) with no Card wrapper and packs omitted when empty', async () => {
+  const cases = [
+    ['open with pack', baseData()],
+    ['ready with pack', baseData({ ...BOTH_IN, packs: [pack('dogs')] })],
+    ['ready no packs', baseData({ ...BOTH_IN, packs: [] })],
+    ['non-owner open', baseData({ mayInstall: false })],
+  ];
+  for (const [label, data] of cases) {
+    const s = await mountSetup(async () => jsonRes(200, { success: true, data }));
+    try {
+      const sides = findByClass(s.env.tree, 'explorer-setup-side');
+      const mains = findByClass(s.env.tree, 'explorer-setup-main');
+      assert(sides.length === 1 && mains.length === 1, `${label}: expected one .explorer-setup-side and one .explorer-setup-main`);
+      assert(all(sides[0], (n) => isNode(n) && n.type === 'h1').length === 1, `${label}: h1 must sit in .explorer-setup-side`);
+      const sideText = flat(text(sides[0]));
+      assert(sideText.includes(data.firmware.installed && data.foundation.installed ? 'The firmware and the foundation are installed.' : 'Install the two pieces below'), `${label}: intro must sit in .explorer-setup-side`);
+      if (!data.mayInstall) {
+        assert(sideText.includes('Only the owner of this instance can install.'), `${label}: ownerOnly must sit in .explorer-setup-side`);
+      }
+      assert(findByClass(mains[0], 'explorer-setup-steps').length === 1, `${label}: steps list must sit in .explorer-setup-main`);
+      assert(findByClass(mains[0], 'explorer-setup-card').length === 0, `${label}: no Card wrapper (.explorer-setup-card) may remain`);
+      const packSecs = findByClass(mains[0], 'explorer-setup-packs-section');
+      assert(packSecs.length === (data.packs.length > 0 ? 1 : 0), `${label}: packs section count mismatch (${packSecs.length})`);
+    } finally { s.cleanup(); }
+  }
+});
+
+test('S3: running progress fills the step bar with no thin track, one accessible progressbar, and an aria-hidden mirror', async () => {
+  const cases = [
+    ['firmware 8%', baseData({ job: { step: 'firmware', pack: null, phase: 'download', percent: 8, running: true, error: null, startedAt: '2026-12-30T00:00:00.000Z' } }), 'Firmware', 8, 'Downloading…'],
+    ['foundation 92%', baseData({ graph: 'ready', firmware: { configured: true, installed: true, nodes: 44 }, job: { step: 'foundation', pack: null, phase: 'cache', percent: 92, running: true, error: null, startedAt: '2026-12-30T00:00:00.000Z' } }), 'Foundation', 92, 'Preparing each node…'],
+    ['pack 40%', baseData({ ...BOTH_IN, packs: [pack('dogs')], job: { step: 'pack', pack: 'dogs', phase: 'write', percent: 40, running: true, error: null, startedAt: '2026-12-30T00:00:00.000Z' } }), 'Dogs', 40, 'Writing it to your brain…'],
+  ];
+  for (const [label, data, name, pct, phase] of cases) {
+    const s = await mountSetup(async () => jsonRes(200, { success: true, data }));
+    try {
+      assert(findByClass(s.env.tree, 'explorer-setup-track').length === 0, `${label}: thin track must be removed`);
+      assert(findByClass(s.env.tree, 'explorer-setup-fill').length === 0, `${label}: thin track fill must be removed`);
+      const pctNodes = findByClass(s.env.tree, 'explorer-setup-pct');
+      assert(pctNodes.some((n) => flat(text(n)) === `${pct}%`), `${label}: expected percentage ${pct}%`);
+      const phaseNodes = findByClass(s.env.tree, 'explorer-setup-phase');
+      assert(phaseNodes.some((n) => flat(text(n)) === phase), `${label}: expected phase ${show(phase)}`);
+      const flips = findByClass(s.env.tree, 'explorer-setup-flip');
+      assert(flips.length === 1, `${label}: expected 1 .explorer-setup-flip mirror`);
+      assert(flips[0].props['aria-hidden'] === 'true', `${label}: flip mirror must be aria-hidden="true"`);
+      assert(all(flips[0], (n) => isNode(n) && (n.type === 'h2' || n.type === 'h3' || n.type === 'button' || n.props.role === 'progressbar')).length === 0, `${label}: flip mirror must contain no heading, button, or progressbar`);
+      const bars = all(s.env.tree, (n) => isNode(n) && n.props.role === 'progressbar');
+      assert(bars.length === 1, `${label}: expected exactly 1 role="progressbar", got ${bars.length}`);
+      const p = bars[0].props;
+      assert(p['aria-label'] === `Installing ${name}` && p['aria-valuemin'] === 0 && p['aria-valuemax'] === 100 && p['aria-valuenow'] === pct && p['aria-valuetext'] === `${pct}%, ${phase}`, `${label}: unexpected progressbar attrs ${show(p)}`);
+    } finally { s.cleanup(); }
+  }
+});
+
+test('S4: failure, installed-with-error, and lost-answer alerts sit as siblings directly under their step bar', async () => {
+  const cases = [
+    ['failed foundation', baseData({ graph: 'ready', firmware: { configured: true, installed: true, nodes: 44 }, job: { step: 'foundation', pack: null, phase: 'download', percent: 0, running: false, error: 'Host timed out.', code: 'download-failed', startedAt: '2026-12-30T00:00:00.000Z' } }), false],
+    ['installed with error', baseData({ graph: 'ready', firmware: { configured: true, installed: true, nodes: 44 }, job: { step: 'firmware', pack: null, phase: 'cache', percent: 50, running: false, error: 'Cache timed out.', code: 'failed', startedAt: '2026-12-30T00:00:00.000Z' } }), true],
+    ['failed pack', baseData({ ...BOTH_IN, packs: [pack('dogs')], job: { step: 'pack', pack: 'dogs', phase: 'download', percent: 0, running: false, error: 'Pack failed.', code: 'download-failed', startedAt: '2026-12-30T00:00:00.000Z' } }), false],
+  ];
+  for (const [label, data, installed] of cases) {
+    const s = await mountSetup(async () => jsonRes(200, { success: true, data }));
+    try {
+      const alerts = all(s.env.tree, (n) => isNode(n) && n.props.role === 'alert');
+      assert(alerts.length === 1, `${label}: expected 1 alert`);
+      const items = findByClass(s.env.tree, 'explorer-setup-item');
+      const ownerLi = items.find((li) => isDescendant(li, alerts[0]));
+      assert(ownerLi, `${label}: alert must live inside an .explorer-setup-item`);
+      const stepEl = findByClass(ownerLi, 'explorer-setup-step')[0];
+      assert(stepEl, `${label}: item must contain .explorer-setup-step`);
+      assert(!isDescendant(stepEl, alerts[0]), `${label}: alert must NOT sit inside .explorer-setup-step`);
+      if (!installed) {
+        assert(all(stepEl, (n) => isNode(n) && n.type === 'button').length === 0, `${label}: failed non-installed step should have no button inside its step bar`);
+      }
+    } finally { s.cleanup(); }
+  }
+
+  // Lost answer (504) and unread-after-install (502)
+  for (const [label, status] of [['lost answer 504', 504], ['unread after 502', 502]]) {
+    let sc = 0;
+    const s = await mountSetup(async (url) => {
+      if (url === STATUS_URL) { sc += 1; return status === 502 && sc === 2 ? htmlRes(502) : jsonRes(200, { success: true, data: baseData() }); }
+      if (url === INSTALL_URL) return htmlRes(504);
+      throw new Error(`unexpected ${url}`);
+    });
+    try {
+      await press(s.env, buttonNamed(s.env.tree, 'Install Firmware'));
+      const alerts = all(s.env.tree, (n) => isNode(n) && n.props.role === 'alert');
+      assert(alerts.length === 1, `${label}: expected 1 alert`);
+      const ownerLi = findByClass(s.env.tree, 'explorer-setup-item').find((li) => isDescendant(li, alerts[0]));
+      const stepEl = ownerLi && findByClass(ownerLi, 'explorer-setup-step')[0];
+      assert(stepEl && !isDescendant(stepEl, alerts[0]), `${label}: alert must sit under .explorer-setup-step, not inside it`);
+    } finally { s.cleanup(); }
+  }
+});
+
+test('S5: all states use their expected parts and add zero words beyond SETUP, WORDS.X33, and SHOW_DETAILS', async () => {
+  // Part-done foundation
+  let s = await mountSetup(async () => jsonRes(200, { success: true, data: baseData({ graph: 'ready', firmware: { configured: true, installed: true, nodes: 44 }, foundation: { configured: true, installed: false, nodes: 10, parts: [{ name: 'meaning', installed: true }] } }) }));
+  try {
+    assert(hasButton(s.env.tree, 'Finish installing Foundation'), 'part-done foundation must offer Finish installing');
+  } finally { s.cleanup(); }
+
+  // Unconfigured firmware
+  s = await mountSetup(async () => jsonRes(200, { success: true, data: baseData({ firmware: { configured: false, installed: false, nodes: 0 } }) }));
+  try {
+    assert(flat(text(s.env.tree)).includes('This instance has not been told where to get this from.'), 'unconfigured note missing');
+  } finally { s.cleanup(); }
+
+  // Starting uses Waiting with static ghost bars
+  s = await mountSetup(async () => jsonRes(200, { success: true, data: baseData({ graph: 'starting' }) }));
+  try {
+    const wait = findByClass(s.env.tree, 'explorer-setup-wait');
+    const ghosts = findByClass(s.env.tree, 'explorer-setup-ghosts');
+    assert(wait.length === 1 && ghosts.length === 1 && ghosts[0].props['aria-hidden'] === 'true', 'starting must use .explorer-setup-wait with aria-hidden .explorer-setup-ghosts');
+    assert(flat(text(wait[0])).includes('Starting your graph database…'), 'starting title missing');
+  } finally { s.cleanup(); }
+
+  // Graph holds something & setup off use Notice
+  for (const [label, over, want] of [
+    ['other', { graph: 'other' }, 'This graph already holds something'],
+    ['off', { on: false }, 'This setup is not for this instance'],
+  ]) {
+    s = await mountSetup(async () => jsonRes(200, { success: true, data: baseData(over) }));
+    try {
+      const notice = findByClass(s.env.tree, 'explorer-setup-notice');
+      assert(notice.length === 1 && flat(text(notice[0])).includes(want), `${label}: expected .explorer-setup-notice with ${show(want)}`);
+    } finally { s.cleanup(); }
+  }
+
+  // No unapproved extra words added
+  s = await mountSetup(async () => jsonRes(200, { success: true, data: baseData({ ...BOTH_IN, packs: [pack('dogs')] }) }));
+  try {
+    const out = flat(text(s.env.tree));
+    assert(!out.includes('Optional.') && !out.includes('Open the Explorer') && !out.includes('Set up your Tapestry'), `unexpected extra word in ${show(out)}`);
+    assert(out.includes('Go to Home'), 'expected existing SETUP.open label');
+  } finally { s.cleanup(); }
+});
+
+test('S6: setupDrawing draws Kilim bars and Linen sheet lines cleanly across states, with >= 6px thread clearance', () => {
+  assert(fs.existsSync(SETUP_LOOM), `${SETUP_LOOM} does not exist yet`);
+  const { setupDrawing } = jsxEnv().load(SETUP_LOOM);
+  const rows = (n) => Array.from({ length: n }, (_, i) => ({ top: i * 107, bottom: i * 107 + 100, left: 0, width: 600 }));
+
+  // null skin and empty rows
+  assert(setupDrawing(null, { rows: rows(2), states: ['ready', 'later'] }) === '', 'null skin returns empty string');
+  assert(setupDrawing('1', { rows: [], states: [] }) === '', 'empty rows returns empty string');
+
+  // open: no thread, dashed edge on later row
+  const kOpen = setupDrawing('1', { rows: rows(2), states: ['ready', 'later'], slant: 11, lane: 62 });
+  assert(!/class="t1/.test(kOpen) && /class="slab white"/.test(kOpen) && /class="edge"/.test(kOpen), `kilim open: ${kOpen}`);
+  const lOpen = setupDrawing('2', { rows: rows(2), states: ['ready', 'later'], lane: 46 });
+  assert(!/class="t[01]/.test(lOpen) && /class="edge"/.test(lOpen), `linen open: ${lOpen}`);
+
+  // installing: thread through both, running fill
+  const kInst = setupDrawing('1', { rows: rows(2), states: ['done', 'running'], parts: [0, 0.58], slant: 11, lane: 62 });
+  const km = marksOf(kInst);
+  assert(km[0].cls === 't1' && km.filter((x) => x.cls === 'slab black').length === 2 && km.filter((x) => x.cls === 't1 on-black').length === 2, `kilim installing: ${kInst}`);
+  const lInst = setupDrawing('2', { rows: rows(2), states: ['done', 'running'], parts: [0, 0.58], lane: 46 });
+  const lr = rectsOf(lInst);
+  assert(lr.some((x) => x.cls === 'slab black') && lr.some((x) => x.cls === 'slab part') && /class="t0"/.test(lInst) && /class="t1"/.test(lInst), `linen installing: ${lInst}`);
+
+  // failed after done: thread stops after row 0
+  const kFail = setupDrawing('1', { rows: rows(2), states: ['done', 'ready'], slant: 11, lane: 62 });
+  const failThread = marksOf(kFail).find((x) => x.cls === 't1');
+  assert(failThread && spansOf(failThread.d)[1] < rows(2)[1].top, `kilim thread should stop before row 1; got ${show(spansOf(failThread.d))}`);
+
+  // non-sequential packs: ['ready', 'done', 'ready']
+  const kPack = setupDrawing('1', { rows: rows(3), states: ['ready', 'done', 'ready'], slant: 11, lane: 62 });
+  const kPackOver = marksOf(kPack).filter((x) => x.cls === 't1 on-black');
+  assert(kPackOver.length === 1 && spansOf(kPackOver[0].d)[0] >= rows(3)[1].top - 20 && spansOf(kPackOver[0].d)[1] <= rows(3)[1].bottom + 20, `kilim pack over only row 1: ${show(kPackOver)}`);
+  const kPackBehind = marksOf(kPack).find((x) => x.cls === 't1');
+  assert(kPackBehind && spansOf(kPackBehind.d)[1] < rows(3)[2].top, `kilim pack thread stops before row 2`);
+  const lPack = setupDrawing('2', { rows: rows(3), states: ['ready', 'done', 'ready'], lane: 46 });
+  const lPackT1 = marksOf(lPack).find((x) => x.cls === 't1');
+  assert(lPackT1 && spansOf(lPackT1.d)[0] > 40 && spansOf(lPackT1.d)[1] < rows(3)[2].top, `linen pack t1 covers row 1 only: ${show(spansOf(lPackT1.d))}`);
+
+  // lane clearance >= 6px
+  for (const [skin, lane, small] of [['1', 62, false], ['1', 50, true], ['2', 46, false], ['2', 34, true]]) {
+    const svg = setupDrawing(skin, { rows: rows(3), states: ['done', 'done', 'running'], parts: [0, 0, 0.5], slant: 11, lane, small });
+    const right = Math.max(...marksOf(svg).filter((x) => /^t[01]/.test(x.cls)).flatMap((x) => pointsOf(x.d).map((p) => p[0] + (x.width || 2.25) / 2)));
+    assert(lane - right >= 6, `skin ${skin} lane ${lane}: thread reaches ${right.toFixed(2)}px`);
+  }
+});
+
+test('S7: CSS rules hold two columns, breakpoints, calm phone sizes, zero motion, forced colors, detail contrast, and bar scoping', () => {
+  const expRules = parseCss(fs.readFileSync(EXPLORER_CSS, 'utf8'));
+  const kilimRules = parseCss(fs.readFileSync(KILIM_CSS, 'utf8'));
+  const linenRules = parseCss(fs.readFileSync(LINEN_CSS, 'utf8'));
+  const kbRules = parseCss(fs.readFileSync(KILIM_BRAIN_CSS, 'utf8'));
+  const lbRules = parseCss(fs.readFileSync(LINEN_BRAIN_CSS, 'utf8'));
+
+  const find = (rules, selSub, ctxRe, prop, valRe) => rules.some((r) => (ctxRe ? ctxRe.test(r.context || '') : !r.context) && r.selector.includes(selSub) && r.decls.some(([p, v]) => p === prop && (!valRe || valRe.test(v.trim()))));
+
+  assert(find(expRules, '.explorer-setup', null, 'grid-template-columns', /minmax\(0,\s*1fr\)/), 'explorer.css sets two columns on .explorer-setup');
+  assert(find(expRules, '.explorer-setup', /max-width:\s*1300px/, 'display', /^block$/), 'explorer.css stacks columns at 1300px');
+  assert(find(expRules, '.explorer-setup-face', /max-width:\s*860px/, 'grid-template-columns', /minmax\(0,\s*1fr\)/), 'explorer.css stacks step face at 860px');
+
+  for (const [name, rules] of [['kilim.css', kilimRules], ['linen.css', linenRules]]) {
+    assert(find(rules, 'h1.explorer-failure-title', null, 'font-size', /^32px$/), `${name}: desktop read-failed h1 32px`);
+    assert(find(rules, 'h1.explorer-failure-title', /max-width:\s*699px/, 'font-size', /^28px$/), `${name}: phone read-failed h1 28px`);
+    assert(find(rules, '.explorer-setup-title', /max-width:\s*699px/, 'font-size', /^28px$/), `${name}: phone h1 28px`);
+    assert(find(rules, '.explorer-setup-step .explorer-setup-name', /max-width:\s*699px/, 'font-size', /^20px$/), `${name}: phone section/step h2 20px`);
+    assert(find(rules, '.explorer-setup button', /max-width:\s*699px/, 'min-height', /^44px/), `${name}: phone button min-height 44px`);
+    assert(find(rules, '.explorer-setup-loom', /forced-colors:\s*active/, 'display', /^none$/), `${name}: forced-colors hides .explorer-setup-loom`);
+    const moving = rules.filter((r) => r.selector.includes('explorer-setup') && r.decls.some(([p]) => /^(animation|transition)/.test(p)));
+    assert(moving.length === 0, `${name}: setup rules must not animate or transition: ${show(moving.map((r) => r.selector))}`);
+  }
+  assert(find(kilimRules, '.explorer-setup-step-running > .explorer-setup-face', null, 'clip-path', /polygon\(/), 'kilim.css clips running base face to unfilled right complement');
+  const expMoving = expRules.filter((r) => r.selector.includes('explorer-setup') && r.decls.some(([p]) => /^(animation|transition)/.test(p)));
+  assert(expMoving.length === 0, `explorer.css: setup rules must not animate or transition`);
+
+  assert(find(kilimRules, '.explorer-failure-detail', null, 'color', /--tp-on-fail/), 'kilim.css overrides .explorer-failure-detail color to --tp-on-fail');
+  assert(find(kilimRules, '.explorer-failure-detail', null, 'background', /transparent|--tp-fail/), 'kilim.css overrides .explorer-failure-detail background');
+
+  for (const [name, rules] of [['kilim-brain.css', kbRules], ['linen-brain.css', lbRules]]) {
+    assert(find(rules, '.explorer:has([data-explorer-phone])', /max-width:\s*379px/, 'display', /^none$/), `${name}: narrow 379px host hide applies to phone-opted-out Explorer`);
+    assert(find(rules, '.explorer:has([data-explorer-phone])', /max-width:\s*699px/, 'display', /^none$/), `${name}: narrow 699px note hide applies to phone-opted-out Explorer`);
+  }
+});
+
+test('S8: pressing Install Firmware moves focus to the step while running and to its alert on a lost answer', async () => {
+  const prevDoc = global.document;
+  const doc = { body: { name: 'body', focus() { doc.activeElement = doc.body; }, contains: () => false }, activeElement: null };
+  doc.activeElement = doc.body;
+  global.document = doc;
+  try {
+    let sc = 0;
+    let resolveInstall;
+    const prevFetch = global.fetch;
+    global.fetch = async (url) => {
+      if (url === STATUS_URL) {
+        sc += 1;
+        return jsonRes(200, { success: true, data: sc === 1 ? baseData() : baseData() });
+      }
+      if (url === INSTALL_URL) return new Promise((r) => { resolveInstall = r; });
+      throw new Error(`unexpected ${url}`);
+    };
+    const domMap = new Map();
+    const attach = (tree) => {
+      let stepIdx = 0;
+      let alertIdx = 0;
+      for (const n of all(tree, (x) => isNode(x) && x.props && x.props.ref)) {
+        const cls = String(n.props.className || '');
+        const key = cls.includes('explorer-setup-alert') ? `alert:${alertIdx++}` : cls.includes('explorer-setup-step') ? `step:${stepIdx++}` : cls;
+        let dom = domMap.get(key);
+        if (!dom) {
+          dom = { key, cls, focus() { doc.activeElement = dom; }, contains: (t) => t === dom, querySelector: () => null };
+          domMap.set(key, dom);
+        } else {
+          dom.cls = cls;
+        }
+        if (typeof n.props.ref === 'function') n.props.ref(dom);
+        else n.props.ref.current = dom;
+      }
+    };
+    const env = jsxEnv({
+      stubs: (h) => ({
+        'react-router-dom': { useNavigate: () => () => {}, useOutletContext: () => ({ onReadStatus: () => {} }) },
+        'context/ConfigContext': { useConfig: () => ({ firmware: 'v2' }) },
+        'pages/explorer/ds/Button': { Button: ({ children, variant, size, ...rest }) => h('button', { type: rest.type || 'button', ...rest }, children) },
+        'pages/explorer/ds/Card': { Card: ({ children, padding, ...rest }) => h('div', rest, children) },
+      }),
+      onCommit: attach,
+    });
+    const SetupPage = env.load(SETUP_PAGE).default;
+    await env.mount(env.h(SetupPage, {}));
+    const btn = buttonNamed(env.tree, 'Install Firmware');
+    assert(btn, 'Install Firmware button present');
+    // Start install (keeps running until resolved)
+    btn.props.onClick({ preventDefault() {} });
+    await env.settle();
+    assert(doc.activeElement && /explorer-setup-step/.test(doc.activeElement.cls), `while running, focus should sit on step; got ${show(doc.activeElement && doc.activeElement.cls)}`);
+    resolveInstall(htmlRes(504));
+    for (let i = 0; i < 6; i += 1) { await new Promise((r) => setTimeout(r, 2)); await env.settle(); }
+    assert(doc.activeElement && /explorer-setup-alert/.test(doc.activeElement.cls), `after 504 lost answer, focus should move to alert; got ${show(doc.activeElement && doc.activeElement.cls)}`);
+    global.fetch = prevFetch;
+  } finally {
+    if (prevDoc === undefined) delete global.document;
+    else global.document = prevDoc;
+  }
 });
 
 async function run() {
