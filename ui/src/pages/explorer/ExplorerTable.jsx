@@ -6,6 +6,7 @@ import {
 } from '@tapestry/explorerTable';
 import { Button } from './ds/Button';
 import Parts from './Parts';
+import Loom from '../../skins/Loom';
 
 /**
  * A table card's filter row, scroll box and foot, as every Explorer table shares them (design guide B4 and the Table
@@ -80,6 +81,9 @@ import Parts from './Parts';
  * adds two, each off by default: a column's `className`, added to its heading and to each of its cells, the name cell
  * included; and the name cell's control padding (explorer-cell-control) where the column's control(row) holds, as a
  * cell's. Its cards come through rowAfter, as a set's do.
+ *
+ * A table that passes `threads` has the drawing of the skins beside its rows and its choices (Loom.jsx; story
+ * brain-home #8). It is given the choice that holds each row, or each choice itself, and says which threads pass over.
  */
 
 const overflows = (node) => !!node && node.scrollHeight > node.clientHeight;
@@ -253,7 +257,7 @@ function PanelBar({ panel, id, open, onOpen, on, onClear, openerRef }) {
 export default function ExplorerTable({
   rows, view, onView, spec, columns, choices = null, filterLabel, noun, rowKey, rowName, describe, strip = null, wide = false,
   measure = overflows, address, paged = null, totalTail = '', totalOverride = null, choicesNote = null, holdChoice = false, onShown = null,
-  onPreview = null, canPreview = null, selectedKey = null, previewKey = rowKey, rowEnd = null, rowAfter = null, tableClass = null, panel = null,
+  onPreview = null, canPreview = null, selectedKey = null, previewKey = rowKey, rowEnd = null, rowAfter = null, tableClass = null, panel = null, threads = null,
 }) {
   const [panelOpen, setPanelOpen] = useState(false);
   const panelId = useId();
@@ -340,8 +344,12 @@ export default function ExplorerTable({
   const prevOff = waits || holdChoice || reading || arranged.page <= 1;
   const nextOff = waits || holdChoice || reading || arranged.page >= arranged.pages;
 
+  const isSelected = (row) => !!selectedKey && previewKey(row) === selectedKey;
+  const woven = (name) => (threads ? `${name} explorer-woven` : name);
+
   const choiceButtons = choices && choices.length > 1 && (
-    <span className="explorer-choices">
+    <span className={woven('explorer-choices')}>
+      {threads && <Loom rows=".explorer-choice" {...threads(choices.map((c) => c.key))} tone={choices.map((c) => (view.choice === c.key ? 'black' : c.count > 0 ? 'white' : 'off'))} asKey />}
       {choices.map((c) => (
         <ChoiceButton key={c.key} choice={c} pressed={view.choice === c.key} onPress={() => change({ choice: c.key, page: 1 })} />
       ))}
@@ -435,7 +443,8 @@ export default function ExplorerTable({
         ) : null
       ) : (
         <>
-          <div ref={scrollBox} className="explorer-scroll">
+          <div ref={scrollBox} className={woven('explorer-scroll')}>
+            {threads && <Loom rows=":scope > table > tbody > tr" {...threads(arranged.rows.map(spec.choice))} tone={arranged.rows.map((row) => (isSelected(row) ? 'black' : 'white'))} />}
             <table className={['explorer-table', anyDescribed && 'explorer-table-described', wide && 'explorer-table-wide', tableClass].filter(Boolean).join(' ')}>
               <thead>
                 <tr>
@@ -448,7 +457,7 @@ export default function ExplorerTable({
               </thead>
               <tbody>
                 {arranged.rows.map((row) => {
-                  const selected = selectedKey && previewKey(row) === selectedKey;
+                  const selected = isSelected(row);
                   const tr = (
                     <tr key={rowKey(row)} className={selected ? 'explorer-row-selected' : undefined}>
                       <NameCell row={row} column={columns[0]} name={rowName(row)} description={describe(row)} anyDescribed={anyDescribed} measure={measure} />

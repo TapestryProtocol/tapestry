@@ -31,6 +31,9 @@
 /* ── 2. Linen's values ────────────────────────────────────────────────────────────────────────────────────────────── */
 [data-skin="2"] {
   --tp-thread-1: #5a1fd6;       /* what is lit, in focus or under way */
+  --tp-thread-2: #8155ee;       /* the second of two threads */
+  --tp-thread-off: #e3e4eb;     /* a thread beside a row it does not belong to */
+  --tp-lane: 46px;              /* what the threads take before a row's text */
   --tp-ground-top: #e9ebf1;     /* the ground at the top of the page */
   --tp-ground: #f5f4f1;         /* and 620 px down */
   --tp-text: #1c1f29;
@@ -53,6 +56,8 @@
 }
 [data-skin="2"][data-appearance="dark"] {
   --tp-thread-1: #a88bff;
+  --tp-thread-2: #8b63f5;
+  --tp-thread-off: #3a3f4d;
   --tp-ground-top: #1c1f29;
   --tp-ground: #121319;
   --tp-text: #eceef4;
@@ -68,6 +73,11 @@
   --tp-wash: #303543;
   --tp-hit: #6a5516;
   --tp-lift: 0 0 0 1px #ffffff0d, 0 18px 40px -20px #000c;
+}
+@media (max-width: 860px) {
+  [data-skin="2"] {
+    --tp-lane: 34px;            /* to a 15.5 px name what the launch page's is to its 18 px one */
+  }
 }
 
 /* ── 3. The Explorer's tokens ─────────────────────────────────────────────────────────────────────────────────────── */
@@ -513,6 +523,45 @@
 }
 [data-skin="2"] .explorer .explorer-reduction-is-not-ready {
   background: var(--tp-edge);
+}
+
+/* Threads (story brain-home #8): beside the rows, over the ground a chosen row has. */
+[data-skin="2"] .skin-loom path {
+  fill: none;
+  stroke-linecap: round;
+}
+[data-skin="2"] .skin-loom .t0 {
+  stroke: var(--tp-thread-off);
+}
+[data-skin="2"] .skin-loom .t1 {
+  stroke: var(--tp-thread-1);
+}
+[data-skin="2"] .skin-loom .t2 {
+  stroke: var(--tp-thread-2);
+}
+@media (forced-colors: active) {
+  [data-skin="2"] .skin-loom {
+    display: none;
+  }
+}
+[data-skin="2"] .explorer .explorer-woven {
+  position: relative;
+  isolation: isolate;
+}
+[data-skin="2"] .explorer .explorer-woven .explorer-table thead th:first-child {
+  padding-left: var(--tp-lane);
+}
+[data-skin="2"] .explorer .explorer-woven .explorer-table thead th.explorer-inset:first-child {
+  padding-left: calc(var(--tp-lane) + var(--control-h) - var(--space-2));
+}
+[data-skin="2"] .explorer .explorer-woven .explorer-table tbody th {
+  padding-left: calc(var(--tp-lane) + var(--space-2));
+}
+[data-skin="2"] .explorer .explorer-woven .explorer-table.explorer-table-described tbody th {
+  padding-left: var(--tp-lane);
+}
+[data-skin="2"] .explorer .explorer-woven .explorer-choice:is(*, :hover, [aria-pressed="true"]) {
+  padding-left: 38px;
 }
 
 /* ── 8. States ────────────────────────────────────────────────────────────────────────────────────────────────────── */

@@ -9,10 +9,12 @@ import {
   ownCountFromWefts,
   recentAddedFromHistory,
 } from '@tapestry/brainHome';
+import { threadsByYouOrAnother } from '@tapestry/threads';
 import { FINDINGS_PATH, SETUP_PATH, searchPath } from '@tapestry/explorerAddress';
 import { useAuth } from '../../context/AuthContext';
 import { useBrainMode } from '../../context/BrainModeContext';
 import BrainTopBar from '../../components/BrainTopBar';
+import Loom from '../../skins/Loom';
 import './brain.css';
 
 const LIST_WEFTS_URL = '/api/tapestry/lifecycle/list-wefts';
@@ -289,15 +291,18 @@ export default function BrainHome() {
         {content.recent.length > 0 && (
           <section className="brain-lately">
             <h2 className="brain-lately-heading">{WORDS.inUse.addedLately}</h2>
-            <ul className="brain-lately-list">
-              {content.recent.map((item) => (
-                <li key={item.id} className="brain-lately-item">
-                  <span className="brain-lately-name">{item.name}</span>
-                  <span className="brain-lately-who">{item.who}</span>
-                  <time className="brain-lately-when" dateTime={item.at} title={item.title}>{item.when}</time>
-                </li>
-              ))}
-            </ul>
+            <div className="brain-lately-woven">
+              <Loom rows=".brain-lately-item" {...threadsByYouOrAnother(content.recent)} />
+              <ul className="brain-lately-list">
+                {content.recent.map((item) => (
+                  <li key={item.id} className="brain-lately-item">
+                    <span className="brain-lately-name">{item.name}</span>
+                    <span className="brain-lately-who">{item.who}</span>
+                    <time className="brain-lately-when" dateTime={item.at} title={item.title}>{item.when}</time>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </section>
         )}
 

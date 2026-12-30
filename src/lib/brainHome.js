@@ -188,11 +188,11 @@ function shortNpubOf(pubkey, encodeNpub) {
   return `${npub.slice(0, 12)}…`;
 }
 
+const isViewer = (by, viewerPubkey) => !!viewerPubkey && !!by && typeof by.pubkey === 'string' && by.pubkey.toLowerCase() === viewerPubkey.toLowerCase();
+
 function formatWho(by, viewerPubkey, words, encodeNpub) {
   const pk = by && typeof by.pubkey === 'string' && by.pubkey ? by.pubkey : null;
-  if (pk && viewerPubkey && pk.toLowerCase() === viewerPubkey.toLowerCase()) {
-    return words.byYou;
-  }
+  if (isViewer(by, viewerPubkey)) return words.byYou;
   if (pk) {
     const short = shortNpubOf(pk, encodeNpub);
     return short ? `${words.byAnotherKeyPrefix} ${short}` : words.byAnotherKeyBare;
@@ -268,6 +268,8 @@ function recentAddedFromHistory(entries, resolvedNodes, { viewerPubkey, words, e
       id: entry.id || `${entry.at}-${out.length}`,
       name,
       who: formatWho(entry.by, viewerPubkey, words, encodeNpub),
+      // Whether `who` says it was you, for the threads beside the list (threads.js).
+      yours: isViewer(entry.by, viewerPubkey),
       when: formatRelativeTime(entry.at, nowMs),
       at: entry.at || '',
       title: formatFullDateTime(entry.at),

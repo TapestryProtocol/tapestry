@@ -29,7 +29,7 @@ const TP = {
   line: ['#efe6cb', '#323d58'], edge: ['#0a0e18', '#f3f4f8'], solid: ['#0a0e18', '#ffc814'], 'on-solid': ['#f3f4f8', '#0a0e18'],
   fail: ['#9c0f22', '#ff97a0'], off: ['#efe6cb', '#323d58'], 'on-off': ['#5b543d', '#a9afbf'], wash: ['#efe6cb', '#323d58'],
 };
-const NOT_COLOURS = ['round', 'sans', 'mono'];
+const NOT_COLOURS = ['round', 'sans', 'mono', 'lane'];
 
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });

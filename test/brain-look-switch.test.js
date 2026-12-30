@@ -794,6 +794,7 @@ test('LS12: only ui/src/skins/skin.js sets or removes data-skin, and LookContext
   assert(/applyLook/.test(ctxSrc), 'LookContext.jsx must delegate skin updates to applyLook');
   const allowed = new Set([
     'ui/src/skins/skin.js',
+    'ui/src/skins/worn.js', // reads it, and LN6 holds it to that (brain-home #8)
     'ui/src/skins/linen.css',
     'ui/src/skins/linen-brain.css',
     'ui/src/skins/kilim.css',

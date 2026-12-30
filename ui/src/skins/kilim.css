@@ -6,8 +6,8 @@
    Commissioner is declared under its own name so a browser fetches it only where Kilim asks; Red Hat Mono is shared with
    Linen.
 
-   Slanted bars and woven threads are left out of this slice because they require script-drawn SVG and markup the
-   Explorer does not have. Light and dark follow data-appearance, as they do in Linen.
+   The concepts list and Home's "Added lately" have the leaning bars and the threads, which Loom.jsx draws (story
+   brain-home #8); every other list keeps straight rows. Light and dark follow data-appearance, as they do in Linen.
 
    Order: 1 fonts, 2 Kilim's values, 3 the Explorer's tokens, 4 ground and type, 5 links and focus, 6 controls, 7 cards and
    lists, 8 states, 9 what floats, 10 pictures, 11 Set up, 12 the sign-in page. */
@@ -61,6 +61,9 @@
   --tp-wash: #efe6cb;              /* quiet patch inside a bar or table row hover */
   --tp-hit: #ffc814;               /* letters a search found */
   --tp-on-hit: #0a0e18;
+  --tp-thread-off: #efe6cb;        /* kept for parity: a thread that passes a row goes behind its bar */
+  --tp-lane: 62px;                 /* what the threads take before a row's text */
+  --tp-slant: 11px;                /* how far a bar leans */
   --tp-lift: none;                 /* Kilim uses flat rules, no drop shadows */
   --tp-round: 0px;                 /* square corners everywhere */
   --tp-round-sheet: 0px;
@@ -99,7 +102,17 @@
   --tp-wash: #323d58;
   --tp-hit: #ffc814;
   --tp-on-hit: #0a0e18;
+  --tp-thread-off: #323d58;
   --tp-lift: none;
+}
+@media (max-width: 860px) {
+  [data-skin="1"] {
+    --tp-lane: 50px;
+  }
+  /* Home's names are 16 px. This is to them what 50 px is to an 18 px name, on the launch page and in the concepts list. */
+  [data-skin="1"] .brain-lately-woven {
+    --tp-lane: 44px;
+  }
 }
 
 /* ── 3. The Explorer's tokens ─────────────────────────────────────────────────────────────────────────────────────── */
@@ -705,6 +718,93 @@
 }
 [data-skin="1"] .explorer .explorer-reduction-is-not-ready {
   background: var(--tp-text-soft);
+}
+
+/* Threads and leaning bars (story brain-home #8). The drawing stands behind the rows, so the rows themselves have no
+   ground, and the card gives up its own for the bars to stand on the page's. */
+[data-skin="1"] .skin-loom {
+  z-index: -1;
+}
+[data-skin="1"] .skin-loom path {
+  fill: none;
+}
+[data-skin="1"] .skin-loom .slab.white {
+  fill: var(--tp-bar);
+}
+[data-skin="1"] .skin-loom .slab.black {
+  fill: var(--tp-block);
+}
+[data-skin="1"] .skin-loom .slab.off {
+  fill: var(--tp-off);
+}
+[data-skin="1"] .skin-loom .cut {
+  stroke: var(--tp-ground);
+}
+[data-skin="1"] .skin-loom .cut.black {
+  stroke: var(--tp-block);
+}
+[data-skin="1"] .skin-loom .t1 {
+  stroke: var(--tp-thread-1);
+}
+[data-skin="1"] .skin-loom .t2 {
+  stroke: var(--tp-thread-2);
+}
+[data-skin="1"] .skin-loom .t1.on-black {
+  stroke: var(--tp-thread-1-on-block);
+}
+[data-skin="1"] .skin-loom .t2.on-black {
+  stroke: var(--tp-thread-2-on-block);
+}
+@media (forced-colors: active) {
+  [data-skin="1"] .skin-loom {
+    display: none;
+  }
+}
+[data-skin="1"] .explorer .explorer-table-card-woven {
+  border-color: transparent !important;
+  background: none !important;
+}
+[data-skin="1"] .explorer .explorer-table-card-woven .explorer-foot {
+  border-top-color: transparent;
+}
+[data-skin="1"] .explorer .explorer-woven {
+  position: relative;
+  isolation: isolate;
+}
+[data-skin="1"] .explorer .explorer-scroll.explorer-woven {
+  padding-bottom: 8px;                       /* the threads end below the last bar */
+}
+[data-skin="1"] .explorer .explorer-woven .explorer-table {
+  border-collapse: separate;
+  border-spacing: 0 5px;
+}
+[data-skin="1"] .explorer .explorer-woven .explorer-table thead th {
+  background: var(--tp-ground);
+}
+[data-skin="1"] .explorer .explorer-woven .explorer-table tbody tr:is(*, :hover, .explorer-row-selected) > :is(th, td) {
+  background: none;
+}
+[data-skin="1"] .explorer .explorer-woven .explorer-table thead th:first-child {
+  padding-left: var(--tp-lane);
+}
+[data-skin="1"] .explorer .explorer-woven .explorer-table thead th.explorer-inset:first-child {
+  padding-left: calc(var(--tp-lane) + var(--control-h) - var(--space-2));
+}
+[data-skin="1"] .explorer .explorer-woven .explorer-table tbody th {
+  padding-block: 9px;                        /* a bar is as high as one with a triangle */
+  padding-left: calc(var(--tp-lane) + var(--space-2));
+}
+[data-skin="1"] .explorer .explorer-woven .explorer-table.explorer-table-described tbody th {
+  padding-block: var(--space-0-5);
+  padding-left: var(--tp-lane);
+}
+[data-skin="1"] .explorer .explorer-woven .explorer-table tbody td:last-child {
+  padding-right: calc(var(--tp-slant) + var(--space-2));
+}
+[data-skin="1"] .explorer .explorer-woven .explorer-choice:is(*, :hover, [aria-pressed="true"]) {
+  padding: 0 calc(var(--tp-slant) + var(--space-3)) 0 50px;
+  border: 0;
+  background: none;
 }
 
 /* ── 8. States ────────────────────────────────────────────────────────────────────────────────────────────────────── */

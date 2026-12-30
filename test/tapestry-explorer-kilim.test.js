@@ -73,10 +73,27 @@ const LEFT_OUT = new Map([
   ['[data-skin="1"] .explorer :is(.bs-usermenu-dropdown, .explorer-seen-menu)', 'Kilim has square corners (0px), already set by the shared floating-panel rule'],
   ['[data-skin="1"] .explorer :is(.explorer-choice, a.explorer-choice, .explorer-chooser-button, .explorer-seen-button, .explorer-set-also, .bs-usermenu-pov-btn, .bs-appearance-option):hover:not(:disabled, [aria-disabled="true"])', 'its a.explorer-choice makes the hover rule outweigh the pressed rule, whose fill Kilim keeps under the pointer'],
   ['[data-skin="1"] .explorer :is(.explorer-picker-kind-active, .explorer-chooser-row-current)', 'replaced by higher-specificity compound classes so active rows beat the rest-state link rule without !important'],
+  ['[data-skin="1"] .skin-loom .t0', 'the pale thread beside a row it does not belong to: Kilim runs that thread behind the bar'],
 ]);
 
 /** Selectors unique to kilim.css that linen.css lacks. */
 const KILIM_OWN = new Map([
+  ['@media (max-width: 860px) :: [data-skin="1"] .brain-lately-woven', 'Home\'s names are smaller than the concepts list\'s, so its lane is; in Linen the two are one size'],
+  ['[data-skin="1"] .skin-loom', 'the drawing holds the bars, so it stands behind the rows; Linen\'s stands over the ground of a chosen row'],
+  ['[data-skin="1"] .skin-loom .slab.white', 'a leaning bar, which Linen has none of'],
+  ['[data-skin="1"] .skin-loom .slab.black', 'the bar of a chosen row'],
+  ['[data-skin="1"] .skin-loom .slab.off', 'the bar of a choice that cannot be used'],
+  ['[data-skin="1"] .skin-loom .cut', 'the edge that parts a thread from the bar it passes over'],
+  ['[data-skin="1"] .skin-loom .cut.black', 'the same edge on a chosen bar'],
+  ['[data-skin="1"] .skin-loom .t1.on-black', 'the first thread on a chosen bar'],
+  ['[data-skin="1"] .skin-loom .t2.on-black', 'the second thread on a chosen bar'],
+  ['[data-skin="1"] .explorer .explorer-table-card-woven', 'the bars stand on the page\'s ground, so their card has none'],
+  ['[data-skin="1"] .explorer .explorer-table-card-woven .explorer-foot', 'no line across the ground above the total'],
+  ['[data-skin="1"] .explorer .explorer-scroll.explorer-woven', 'room for the ends of the threads'],
+  ['[data-skin="1"] .explorer .explorer-woven .explorer-table', 'the gap between bars'],
+  ['[data-skin="1"] .explorer .explorer-woven .explorer-table thead th', 'the heading row stands on the page\'s ground'],
+  ['[data-skin="1"] .explorer .explorer-woven .explorer-table tbody tr:is(*, :hover, .explorer-row-selected) > :is(th, td)', 'the drawn bar is the row\'s ground'],
+  ['[data-skin="1"] .explorer .explorer-woven .explorer-table tbody td:last-child', 'words clear of the bar\'s leaning end'],
   ['[data-skin="1"] :is(.explorer, .bsp-page, .bs-login-error-modal) :is(strong, b)', 'explicit bold weight capped at 760 so strong/b do not jump to 900'],
   ['[data-skin="1"] .explorer button:is([style*="185, 28, 28"]):not(:disabled)', 'hover fill and ink for destructive button override'],
   ['[data-skin="1"] .explorer button[style*="--font-sans"]:is(:disabled, [aria-disabled="true"]):is(*, :hover)', 'unified Kilim disabled look for every design-system Button variant including outline'],
