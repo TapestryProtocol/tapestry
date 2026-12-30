@@ -8,11 +8,12 @@ import { Button } from './ds/Button';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
 import { useGraph } from './GraphContext';
+import PageColumns from './PageColumns';
 import SearchResultRow from './SearchResultRow';
 
 /**
  * The search results page P12 (/explorer/search?q=...&page=...):
- * kind line K25, h1 X52, total X53, mounted Card with 25 rows/page and Previous/Next (X71),
+ * kind line K25, h1 X52 and total X53 in the left column, mounted Card with 25 rows/page and Previous/Next (X71),
  * plus B34 reading/error/empty states. Carries no tabs, no list toggle, and no Preview control.
  */
 export default function SearchResultsPage() {
@@ -86,17 +87,19 @@ export default function SearchResultsPage() {
   };
 
   return (
-    <div className="explorer-search-page">
-      <div className="explorer-title-block">
-        <div className="caption explorer-kind">{fill(WORDS.K25, { graph: activeGraph })}</div>
-        <h1 className="h1 explorer-title">{fill(WORDS.X52, { words: q })}</h1>
-        {total !== null && !error && (
-          <p className="body-small explorer-search-total">
-            {fill(WORDS.X53, { n: total, graph: activeGraph })}
-          </p>
-        )}
-      </div>
-
+    <PageColumns
+      head={(
+        <div className="explorer-title-block">
+          <div className="caption explorer-kind">{fill(WORDS.K25, { graph: activeGraph })}</div>
+          <h1 className="h1 explorer-title">{fill(WORDS.X52, { words: q })}</h1>
+          {total !== null && !error && (
+            <p className="body-small explorer-search-total">
+              {fill(WORDS.X53, { n: total, graph: activeGraph })}
+            </p>
+          )}
+        </div>
+      )}
+    >
       <Card className="explorer-mounted-card explorer-search-card">
         {q.length < MIN_CHARS && (
           <p className="body-small explorer-search-msg">{WORDS.X56}</p>
@@ -165,6 +168,6 @@ export default function SearchResultsPage() {
           </>
         )}
       </Card>
-    </div>
+    </PageColumns>
   );
 }

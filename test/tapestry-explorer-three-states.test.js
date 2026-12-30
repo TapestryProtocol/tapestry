@@ -324,9 +324,9 @@ test('TS1 [AC1]: P15 graph-unreachable across Concepts, Nodes, Picture, Concept,
   const w = W();
   const dirtyError = 'Neo4j failed at bolt://db.internal.example:7687 reading /var/lib/brainstorm/data for 00000000-0000-4000-8000-000000000001';
   const pages = [
-    ['/explorer/concepts', 'list-concepts', w.K1title],
-    ['/explorer/nodes', 'list-nodes', w.K1title],
-    ['/explorer/picture', 'picture', w.K1title],
+    ['/explorer/concepts', 'list-concepts', words('X172')[0]],
+    ['/explorer/nodes', 'list-nodes', words('X172')[1]],
+    ['/explorer/picture', 'picture', words('X172')[2]],
     [`/explorer/concept/${K.dog}`, 'list-concepts', 'dog'],
     [`/explorer/node/${K.rover}`, 'list-validation-nodes', 'Rover'],
     [`/explorer/relationship/HAS_DOG/${K.rover}/${K.dog}`, 'describe-relationship', 'HAS_DOG'],

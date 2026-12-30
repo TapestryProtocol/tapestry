@@ -5,7 +5,7 @@ import WeftFiles, { LoadWeft, useWeftExport, useWefts } from '../tapestries/Weft
 import FailurePanel from './FailurePanel';
 import { useGraph } from './GraphContext';
 import GraphHead from './GraphHead';
-import GraphTabs from './GraphTabs';
+import PageColumns from './PageColumns';
 
 /** The dialog's own classes read these names, which hold three HSL numbers or nothing in the Explorer. */
 const LOOK = {
@@ -28,9 +28,7 @@ export default function WeftsPage() {
   const onLoaded = () => { refresh(); readGraphs(); }; // a loaded weft can bring a tapestry, which the graph picker lists
 
   return (
-    <>
-      <GraphHead />
-      <GraphTabs />
+    <PageColumns head={<GraphHead title={WEFTS.tab} />}>
       <section className="explorer-weft-files" style={LOOK} aria-label={WEFTS.tab}>
         <div role="status">{answer ? null : <p className="body-small">{WEFTS.reading}</p>}</div>
         {answer && answer.error ? <FailurePanel title={WEFTS.failed} detail={answer.error} onTryAgain={refresh} /> : null}
@@ -38,6 +36,6 @@ export default function WeftsPage() {
         <LoadWeft wefts={wefts} onLoaded={onLoaded} />
         <WeftFiles wefts={wefts} exporting={exporting} />
       </section>
-    </>
+    </PageColumns>
   );
 }

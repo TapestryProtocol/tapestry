@@ -67,6 +67,13 @@ function hslToRgb(h, s, l) {
 
 /** Selectors from linen.css (with data-skin="2" rewritten to "1") intentionally left out of kilim.css. */
 const LEFT_OUT = new Map([
+  ['@media (max-width: 860px) :: [data-skin="1"] .explorer .explorer-context-row .explorer-tabs', 'Kilim\'s first tab starts at the page\'s edge at every width'],
+  ['[data-skin="1"] .explorer .explorer-choices-stacked .explorer-choice:hover:not(:disabled)', 'a bar\'s words are underlined under the pointer, by the shared choice rule'],
+  ['[data-skin="1"] .explorer .explorer-choices-stacked .explorer-choice[aria-pressed="true"]:is(*, :hover)', 'the drawing fills the pressed bar'],
+  ['[data-skin="1"] .explorer .explorer-side', 'Kilim\'s column starts level with its content, which has no sheet around it'],
+  ['[data-skin="1"] .explorer .explorer-columns-main', 'Kilim\'s content stands on the ground, with no sheet'],
+  ['[data-skin="1"] .explorer .explorer-columns-main:not(:has(> .explorer-table-card-woven))', 'the same: there is no sheet to pad'],
+  ['[data-skin="1"] .explorer .explorer-columns-one .explorer-columns-main', 'the same: there is no sheet to pad'],
   ['[data-skin="1"] .explorer a:focus-visible', 'Kilim has square corners (0px), so a focused link needs no border-radius'],
   ['[data-skin="1"] .explorer .explorer-input:hover:not(:disabled)', 'Kilim inputs already carry a 3px text-colour edge at rest'],
   ['[data-skin="1"] .explorer :is(.explorer-preview-panel, .explorer-health-audit-tabs) .explorer-tab.explorer-tab-current:is(*, :hover)', 'Health-audit tabs keep the block active tab on a card; preview-panel tabs get inverted block rules of their own'],
@@ -87,6 +94,23 @@ const LEFT_OUT = new Map([
 
 /** Selectors unique to kilim.css that linen.css lacks. */
 const KILIM_OWN = new Map([
+  ['[data-skin="1"] .explorer .explorer-context-row', 'the bar\'s second row has the bar\'s own ground, where Linen\'s stands on the page\'s'],
+  ['[data-skin="1"] .explorer .explorer-context-row .explorer-tab:first-child', 'a leaning tab laps the one before it, and the first has none before it'],
+  ['[data-skin="1"] .explorer .explorer-context-row .explorer-tab:hover', 'a tab on the bar\'s ground'],
+  ['[data-skin="1"] .explorer .explorer-context-row .explorer-tab.explorer-tab-current:is(*, :hover)', 'the open tab is cut out of the bar'],
+  ['[data-skin="1"] .explorer .explorer-context-row .explorer-tab:focus-visible', 'the tab\'s edge is clipped, so its ring stands inside it'],
+  ['[data-skin="1"] .explorer .explorer-context-row .explorer-tab:hover:focus-visible', 'a ring that shows on a tab under the pointer, in Dark too'],
+  ['[data-skin="1"] .explorer .explorer-context-row .explorer-tab.explorer-tab-current:focus-visible:is(*, :hover)', 'the ring on the ground the open tab shows'],
+  ['@media (max-width: 1340px) :: [data-skin="1"] .explorer .explorer-context-row .explorer-tab', 'six leaning tabs, the picker and the search on one line'],
+  ['[data-skin="1"] .explorer .explorer-context-row :focus-visible', 'a ring on the bar\'s ground'],
+  ['[data-skin="1"] .explorer .explorer-context-row .explorer-picker-btn:hover:not(:disabled)', 'a text control under the pointer takes the page\'s ink, which is the bar\'s ground'],
+  ['[data-skin="1"] .explorer .explorer-context-row ::selection', 'selected text on the bar\'s ground'],
+  ['[data-skin="1"] .explorer .explorer-context-row .explorer-search-input', 'the search is a line to write on; Linen\'s is the shared field'],
+  ['[data-skin="1"] .explorer .explorer-context-row :is(.explorer-picker-panel, .explorer-search-panel)', 'what opens from the row is a card, so its tokens are a card\'s again'],
+  ['[data-skin="1"] .explorer .explorer-context-row :is(.explorer-picker-panel, .explorer-search-panel) :focus-visible', 'and its rings are a card\'s'],
+  ['[data-skin="1"] .explorer .explorer-choices-stacked .explorer-choice[aria-pressed="true"]:focus-visible', 'a ring on the pressed bar\'s black'],
+  ['[data-skin="1"] .explorer .explorer-side .explorer-filter .explorer-input', 'the design\'s field is 48 px high in Kilim; Linen\'s is the shared 44'],
+  ['[data-skin="1"] .explorer .explorer-columns-main .explorer-table thead th', 'the headings that stay in view stand on the ground, as the content does'],
   ['@media (max-width: 860px) :: [data-skin="1"] .brain-lately-woven', 'Home\'s names are smaller than the concepts list\'s, so its lane is; in Linen the two are one size'],
   ['[data-skin="1"] .skin-loom', 'the drawing holds the bars, so it stands behind the rows; Linen\'s stands over the ground of a chosen row'],
   ['[data-skin="1"] .skin-loom .slab.white', 'a leaning bar, which Linen has none of'],
@@ -823,6 +847,13 @@ test('KM9: every state-filled element beats rest colour rules without !important
 // ── Browser-drawn check: focus rings against surrounding surface ──────────────────────────────────────────────────
 
 const FOCUS_SURFACES = new Map([
+  [`${HERE} .explorer .explorer-context-row .explorer-tab:focus-visible`, ['--tp-block']],
+  [`${HERE} .explorer .explorer-context-row .explorer-tab:hover:focus-visible`, ['--tp-block-line']],
+  [`${HERE} .explorer .explorer-context-row .explorer-tab.explorer-tab-current:focus-visible:is(*, :hover)`, ['--tp-ground']],
+  [`${HERE} .explorer .explorer-choices-stacked .explorer-choice:focus-visible`, ['--tp-bar']],
+  [`${HERE} .explorer .explorer-choices-stacked .explorer-choice[aria-pressed="true"]:focus-visible`, ['--tp-block']],
+  [`${HERE} .explorer .explorer-context-row :focus-visible`, ['--tp-block']],
+  [`${HERE} .explorer .explorer-context-row :is(.explorer-picker-panel, .explorer-search-panel) :focus-visible`, ['--tp-bar']],
   [`${HERE} .explorer :focus-visible`, ['--tp-ground', '--tp-bar']],
   [`${HERE} .explorer .bs-usermenu :focus-visible`, ['--tp-bar']],
   [`${HERE} .explorer .bs-usermenu-avatar-btn[aria-expanded="true"]`, ['--tp-block']],
@@ -1310,6 +1341,7 @@ const FILLED_BY_STATE = [
   ['account menu, point of view in use', ['div.bs-usermenu', 'button.bs-usermenu-pov-btn.is-active'], []],
   ['account menu, Light or Dark in use', ['div.bs-usermenu', 'button.bs-appearance-option.is-active'], []],
   ['safety switch, side in use', ['button.explorer-safety-switch', 'span.is-active'], []],
+  ['current tab of the graph, in the bar', ['div.explorer-context-row', 'a.explorer-tab.explorer-tab-current[aria-current="page"]'], []],
   ['current tab', ['a.explorer-tab.explorer-tab-current[aria-current="page"]'], []],
   ['current tab of the preview panel', ['aside.explorer-preview-panel', 'button.explorer-tab.explorer-preview-tab.explorer-tab-current[aria-selected="true"]'], []],
   ['selected table row, its name', [...TABLE_ROW, 'th.explorer-name'], ['a.explorer-link', 'a.explorer-link.mono', 'span.caption', 'span.explorer-description', 'button.explorer-text-control']],

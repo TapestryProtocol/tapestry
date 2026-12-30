@@ -551,7 +551,6 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
 
   return (
     <Card className="explorer-table-card">
-      <p className="explorer-table-head body-small">{WORDS.CP2}</p>
       <p role="status" className="explorer-status body-small">{captionOn && firstRead && !failedNow ? WORDS.X85[1] : null}</p>
       {body}
     </Card>

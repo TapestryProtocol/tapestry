@@ -6,7 +6,8 @@ import { Card } from './ds/Card';
 import { useGraph } from './GraphContext';
 import GraphFailurePanel from './GraphFailurePanel';
 import GraphHead from './GraphHead';
-import GraphTabs from './GraphTabs';
+import PageColumns from './PageColumns';
+import PageLine from './PageLine';
 import HealthAuditOverview from './HealthAuditOverview';
 import JsonSchemasAudit from './JsonSchemasAudit';
 import NodeReduction from './NodeReduction';
@@ -14,7 +15,7 @@ import NodeStatus from './NodeStatus';
 import NoNode from './NoNode';
 
 /**
- * /explorer/health-audit (with optional `?graph={tapestryKey}`): GraphHead + GraphTabs and a card whose top row holds
+ * /explorer/health-audit (with optional `?graph={tapestryKey}`): GraphHead in the left column and a card whose top row holds
  * the Health Audit's sub-tabs, "Overview", "Node Status", "JSON Schemas and Property Trees" and "Node Reduction" (HA2),
  * and under it the sub-tab in view, through <Outlet>. For the whole graph, "Overview" (HealthAuditOverview.jsx), "Node
  * Status" (NodeStatus.jsx), "JSON Schemas and Property Trees" (JsonSchemasAudit.jsx) and "Node Reduction"
@@ -27,16 +28,14 @@ export default function HealthAuditPage() {
   const context = useOutletContext();
 
   if (graphKey && tapestryData.status === 'not-found') {
-    return <NoNode tapestryKey={graphKey} />;
+    return <><PageLine /><NoNode tapestryKey={graphKey} /></>;
   }
   if (graphKey && tapestryData.status === 'error' && isGraphFailure(tapestryData.failure)) {
-    return <GraphFailurePanel failure={tapestryData.failure} onTryAgain={retryTapestry} />;
+    return <><PageLine /><GraphFailurePanel failure={tapestryData.failure} onTryAgain={retryTapestry} /></>;
   }
 
   return (
-    <>
-      <GraphHead />
-      <GraphTabs />
+    <PageColumns head={<GraphHead title={WORDS.X172[3]} />}>
       <Card className="explorer-picture-card">
         <nav className="explorer-tabs explorer-health-audit-tabs" aria-label={fill(WORDS.L4, { name: WORDS.X172[3] })}>
           {HEALTH_AUDIT_PARTS.map((part, i) => (
@@ -52,7 +51,7 @@ export default function HealthAuditPage() {
         </nav>
         <Outlet context={context} />
       </Card>
-    </>
+    </PageColumns>
   );
 }
 

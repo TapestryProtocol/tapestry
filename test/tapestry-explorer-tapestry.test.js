@@ -342,12 +342,14 @@ function emptyPayload() {
   };
 }
 
-async function mountExplorer({ start = `/explorer/concepts?graph=${kPhysics}`, onSearch, physics = physicsPayload() } = {}) {
+async function mountExplorer({ start = `/explorer/concepts?graph=${kPhysics}`, onSearch, physics = physicsPayload(), who = 'owner', stubs = () => ({}), answer = null } = {}) {
   const searchCalls = [];
   const fetchFn = async (url) => {
     const s = typeof url === 'string' ? url : (url && url.url) || String(url);
+    const given = answer && answer(s);
+    if (given) return given;
     if (s.includes('/api/auth/user-classification')) {
-      return jsonResp(200, { success: true, classification: 'owner', pubkey: 'aa'.repeat(32) });
+      return jsonResp(200, { success: true, classification: who, pubkey: 'aa'.repeat(32) });
     }
     if (s.includes('/api/tapestry/graph/list-graphs')) {
       return jsonResp(200, {
@@ -393,6 +395,7 @@ async function mountExplorer({ start = `/explorer/concepts?graph=${kPhysics}`, o
           'pages/explorer/ds/Card': { __esModule: true, Card: ({ children, ...p }) => h('div', { ...p, 'data-ds': 'Card' }, children) },
           'pages/explorer/ds/Button': { __esModule: true, default: ({ children, ...p }) => h('button', { type: 'button', ...p }, children), Button: ({ children, ...p }) => h('button', { type: 'button', ...p }, children) },
           'pages/explorer/ds/Wordmark': { __esModule: true, Wordmark: () => h('span', { className: 'wordmark' }, 'Brainstorm') },
+          ...stubs(h),
         };
       },
       onCommit: (tree) => attachRefs(tree, domMap, doc),
@@ -408,7 +411,7 @@ async function mountExplorer({ start = `/explorer/concepts?graph=${kPhysics}`, o
     await sleep(10);
     await env.settle();
     assert(env.errors.length === 0, `mount errors: ${show(env.errors.map((e) => e.message))}`);
-    return { env, router, searchCalls, cleanup: () => restore() };
+    return { env, router, doc, searchCalls, cleanup: () => restore() };
   } catch (err) {
     restore();
     throw err;
@@ -425,7 +428,7 @@ test('TAP-UI-1: Tapestry Concepts page shows K2 head, tabs, member concepts, cou
   const app = await mountExplorer({ start: `/explorer/concepts?graph=${kPhysics}` });
   try {
     const out = flat(text(app.env.tree));
-    assert(out.includes('Graph · a tapestry, a group of concepts woven together'), 'K2 kind line');
+    assert(out.includes('physics · a tapestry, a group of concepts woven together'), 'K2 kind line');
     assert(out.includes('Physics program description.'), 'tapestry description');
     assert(out.includes('2 concepts'), 'L20 2 concepts total');
     assert(out.includes('physics glossary entry') && out.includes('physics manuscript'), 'member concepts rendered');
@@ -559,7 +562,7 @@ test('TAP-UI-5: the Health Audit tab on a tapestry: K2 head, each sub-tab keeps 
       await go(app, address);
       assert(here(app) === address, `${address} stays; at ${here(app)}`);
       const out = flat(text(app.env.tree));
-      assert(out.includes('Graph · a tapestry, a group of concepts woven together') && out.includes('Physics program description.'), `K2 head at ${address}`);
+      assert(out.includes('physics · a tapestry, a group of concepts woven together') && out.includes('Physics program description.'), `K2 head at ${address}`);
       const sub = navNamed(app, 'Tabs of Health Audit');
       const want = WORDS.HA2.map((name, k) => [name, addresses[k], k === i ? 'page' : null]);
       assert(sub && show(links(sub)) === show(want), `the sub-tabs keep the tapestry at ${address}: ${show(sub && links(sub))}`);
@@ -604,4 +607,4 @@ async function run() {
 if (require.main === module) {
   run().then((r) => process.exit(r.fail ? 1 : 0));
 }
-module.exports = { run };
+module.exports = { run, helpers: { mountExplorer, go, physicsPayload, jsonResp, keys: { physics: kPhysics, empty: kEmpty, down: kDownTap, word: kWordRoot, manuscript: kMs } } };

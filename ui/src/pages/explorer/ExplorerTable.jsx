@@ -1,11 +1,12 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { WORDS, fill, parts } from '@tapestry/explorerWords';
 import {
-  FILTER_FROM, GO_TO_FROM, arrange, totalLine, heldView, goToPage, openBox, typeInBox, boxFollows, typeCounts,
+  FILTER_FROM, GO_TO_FROM, arrange, totalLine, heldView, goToPage, typeCounts,
   toggleType, sizeOf, filtersOn,
 } from '@tapestry/explorerTable';
 import { Button } from './ds/Button';
 import Parts from './Parts';
+import useFilterBox from './useFilterBox';
 import Loom from '../../skins/Loom';
 
 /**
@@ -75,12 +76,17 @@ import Loom from '../../skins/Loom';
  *                then has an empty last heading too
  *   rowAfter     (row, colSpan) => a row of its own under the row, or null, such as a set's card
  *   tableClass   a class the table takes beside its own
+ *   filter       the page's own useFilterBox, for a page that draws the filter and the choices itself
  * A table that passes none of the three draws as before.
  *
  * A Properties table a writer sees (story tapestry-explorer-change #18; ADR tapestry-explorer-change/0018 Decision 6)
  * adds two, each off by default: a column's `className`, added to its heading and to each of its cells, the name cell
  * included; and the name cell's control padding (explorer-cell-control) where the column's control(row) holds, as a
  * cell's. Its cards come through rowAfter, as a set's do.
+ *
+ * A page that draws the filter and the choices in its left column (story tapestry-explorer-finish #12; ADR
+ * tapestry-explorer-finish/0007 Decision 4) passes `filter`, its own useFilterBox, and draws them with FilterBox and
+ * ChoiceList below. The table then draws no filter row, and everything else follows that box as it follows its own.
  *
  * A table that passes `threads` has the drawing of the skins beside its rows and its choices (Loom.jsx; story
  * brain-home #8). It is given the choice that holds each row, or each choice itself, and says which threads pass over.
@@ -94,13 +100,14 @@ const countText = (n) => n.toLocaleString('en-US');
  * choice that cannot be used yet (off) stays reachable, with aria-disabled and its description. A choice with
  * `pressable` can be pressed whatever its count, as the Nodes table's "All" on a graph too large to count
  * (ADR tapestry-explorer-validation/0001 Decision 4). The Nodes table draws its choices in its card's head with this
- * piece, so it is exported.
+ * piece, so it is exported. In a stack the words are one piece at the start of the button and the count is at its end.
  */
-export function ChoiceButton({ choice, pressed, onPress }) {
+export function ChoiceButton({ choice, pressed, onPress, stacked = false }) {
   const at = choice.template.indexOf('{n}');
   const before = at < 0 ? choice.template : choice.template.slice(0, at);
   const after = at < 0 ? '' : choice.template.slice(at + 3);
   const { count, off } = choice;
+  const words = <Parts of={parts(before)} />;
   const usable = !off && (choice.pressable === true || (typeof count === 'number' && count > 0));
   return (
     <button
@@ -112,11 +119,42 @@ export function ChoiceButton({ choice, pressed, onPress }) {
       aria-describedby={off ? choice.describedBy : undefined}
       onClick={usable ? onPress : undefined}
     >
-      <Parts of={parts(before)} />
+      {stacked ? <span className="explorer-choice-words">{words}</span> : words}
       {typeof count === 'number' && <span className="explorer-choice-count">{countText(count)}</span>}
       {count === 'pending' && <span className="explorer-bar explorer-bar-choice" aria-hidden="true" />}
-      <Parts of={parts(after)} />
+      {stacked && !after ? null : <Parts of={parts(after)} />}
     </button>
+  );
+}
+
+/** The filter box and its label, over the view that `box` (useFilterBox) changes. */
+export function FilterBox({ label, box }) {
+  return (
+    <span className="explorer-filter">
+      <label htmlFor={box.id} className="body-small">{label}</label>
+      <input
+        id={box.id}
+        ref={box.input}
+        className="explorer-input body-small"
+        value={box.text}
+        onChange={(e) => box.type(e.target.value)}
+      />
+    </span>
+  );
+}
+
+/**
+ * The choices of a table. With `threads` each has the threads of the rows it holds, drawn by itself; `stacked`, they
+ * stand one under the other and a thread runs from one to the next, as it does beside the rows.
+ */
+export function ChoiceList({ choices, view, box, threads = null, stacked = false }) {
+  return (
+    <span className={['explorer-choices', stacked && 'explorer-choices-stacked', threads && 'explorer-woven'].filter(Boolean).join(' ')}>
+      {threads && <Loom rows=".explorer-choice" {...threads(choices.map((c) => c.key))} tone={choices.map((c) => (view.choice === c.key ? 'black' : c.count > 0 ? 'white' : 'off'))} asKey={!stacked} />}
+      {choices.map((c) => (
+        <ChoiceButton key={c.key} choice={c} pressed={view.choice === c.key} onPress={() => box.change({ choice: c.key, page: 1 })} stacked={stacked} />
+      ))}
+    </span>
   );
 }
 
@@ -257,20 +295,16 @@ function PanelBar({ panel, id, open, onOpen, on, onClear, openerRef }) {
 export default function ExplorerTable({
   rows, view, onView, spec, columns, choices = null, filterLabel, noun, rowKey, rowName, describe, strip = null, wide = false,
   measure = overflows, address, paged = null, totalTail = '', totalOverride = null, choicesNote = null, holdChoice = false, onShown = null,
-  onPreview = null, canPreview = null, selectedKey = null, previewKey = rowKey, rowEnd = null, rowAfter = null, tableClass = null, panel = null, threads = null,
+  onPreview = null, canPreview = null, selectedKey = null, previewKey = rowKey, rowEnd = null, rowAfter = null, tableClass = null, panel = null, threads = null, filter = null,
 }) {
   const [panelOpen, setPanelOpen] = useState(false);
   const panelId = useId();
   const panelOpener = useRef(null);
-  const filterId = useId();
-  const filterInput = useRef(null);
   const scrollBox = useRef(null);
 
-  // The filter box's own text. It takes the address's filter only when the address changes from outside.
-  const [box, setBox] = useState(() => openBox(view.filter, address));
-  const followed = boxFollows(box, view.filter, address);
-  if (followed !== box) setBox(followed);
-  const typing = box.text !== view.filter;
+  const ownBox = useFilterBox({ view, onView, address });
+  const box = filter || ownBox;
+  const { typing, change, clear } = box;
 
   // While the sorted column reads, the rows stand in the order and on the page last shown, and `last` follows what is
   // shown, so a filter typed and deleted meanwhile stays on page 1. The total line names the rows the sort will show.
@@ -300,20 +334,10 @@ export default function ExplorerTable({
   const types = typed ? typeCounts(rows, spec.typeOf) : [];
   const chosen = typed ? (Array.isArray(view.types) ? view.types : spec.opening(rows)) : [];
 
-  // Every change carries the box's text, which the address may not show yet.
-  const change = (next) => onView({ ...view, filter: box.text, ...next });
   const sortBy = (key) => change(view.sort === key ? { dir: view.dir === 'desc' ? 'asc' : 'desc', page: 1 } : { sort: key, dir: 'asc', page: 1 });
-  const type = (text) => {
-    setBox((b) => typeInBox(b, text));
-    change({ filter: text, page: 1 });
-  };
-  const clear = () => {
-    type('');
-    if (filterInput.current) filterInput.current.focus();
-  };
   // A panel's "Clear the filters" goes away once pressed, so focus goes to the panel's button.
   const clearAll = () => {
-    setBox((b) => typeInBox(b, ''));
+    box.put('');
     change({ filter: '', choice: 'all', page: 1, ...(spec.which ? { which: spec.which.values[0] } : {}), ...(spec.also ? { also: spec.also.values[0] } : {}) });
     if (panelOpener.current) panelOpener.current.focus();
   };
@@ -347,26 +371,8 @@ export default function ExplorerTable({
   const isSelected = (row) => !!selectedKey && previewKey(row) === selectedKey;
   const woven = (name) => (threads ? `${name} explorer-woven` : name);
 
-  const choiceButtons = choices && choices.length > 1 && (
-    <span className={woven('explorer-choices')}>
-      {threads && <Loom rows=".explorer-choice" {...threads(choices.map((c) => c.key))} tone={choices.map((c) => (view.choice === c.key ? 'black' : c.count > 0 ? 'white' : 'off'))} asKey />}
-      {choices.map((c) => (
-        <ChoiceButton key={c.key} choice={c} pressed={view.choice === c.key} onPress={() => change({ choice: c.key, page: 1 })} />
-      ))}
-    </span>
-  );
-  const filterBox = (
-    <span className="explorer-filter">
-      <label htmlFor={filterId} className="body-small">{filterLabel}</label>
-      <input
-        id={filterId}
-        ref={filterInput}
-        className="explorer-input body-small"
-        value={box.text}
-        onChange={(e) => type(e.target.value)}
-      />
-    </span>
-  );
+  const choiceButtons = choices && choices.length > 1 && <ChoiceList choices={choices} view={view} box={box} threads={threads} />;
+  const filterBox = <FilterBox label={filterLabel} box={box} />;
 
   return (
     <>
@@ -402,7 +408,7 @@ export default function ExplorerTable({
             {panel.controls(change)}
           </div>
         </>
-      ) : (
+      ) : filter ? null : (
         <div className="explorer-filter-row">
           {whole >= FILTER_FROM && filterBox}
           <span className="explorer-spacer" />

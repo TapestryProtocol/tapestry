@@ -730,10 +730,12 @@ async function withPage(o, body) {
 
 // ── the form ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const newConcept = (p) => buttonNamed(tableCard(p.env.tree) || p.env.tree, W().CH2);
+/** "New concept", at the foot of the page's left column (ADR tapestry-explorer-finish/0007 Decision 4). */
+const sideOf = (tree) => visibleAll(tree, (x) => hasClass(x, 'explorer-side'))[0] || { props: {}, children: [] };
+const newConcept = (p) => buttonNamed(sideOf(p.env.tree), W().CH2);
 async function openForm(p) {
   const b = newConcept(p);
-  assert(b, `the Concepts card's head holds "${W().CH2}" (CH2) for the ${p.roleName || 'owner'} on the whole graph (story AC "Who sees the control"); the card's text reads ${show(flat(vtext(tableCard(p.env.tree) || { children: [] })).slice(0, 160))}`);
+  assert(b, `the Concepts page's left column holds "${W().CH2}" (CH2) for the ${p.roleName || 'owner'} on the whole graph (story AC "Who sees the control"); the column reads ${show(flat(vtext(sideOf(p.env.tree))).slice(0, 160))}`);
   await press(p, b, `"${W().CH2}"`);
   const form = formOf(p.env.tree);
   assert(form, `pressing "${W().CH2}" opens a form in place (${ADR} Decision 6)`);
@@ -777,7 +779,7 @@ function leaks(tree) {
 
 // ── NC1: who sees the control ────────────────────────────────────────────────────────────────────────────────────
 
-test('NC1: the owner and an admin see "New concept" at the right end of the Concepts card\'s head; any other reader sees no such control; inside a tapestry nobody does', async () => {
+test('NC1: the owner and an admin see "New concept" at the foot of the left column; any other reader sees no such control; inside a tapestry nobody does', async () => {
   const w = W();
   // The negatives first, each with its own positive (the page under test shows), so the stand-ins are proved before
   // the owner case fails at Test Design.
@@ -797,12 +799,10 @@ test('NC1: the owner and an admin see "New concept" at the right end of the Conc
       const card = tableCard(p.env.tree);
       assert(card && linkNamed(card, 'dog'), `NC1 (${role}): (the path under test) the Concepts table shows, with dog`);
       const b = newConcept(p);
-      assert(b, `NC1: the ${role} sees "${w.CH2}" (CH2) in the Concepts card (story AC "Who sees the control")`);
-      const head = visibleAll(card, (x) => hasClass(x, 'explorer-change-head') && contains(x, b))[0];
-      assert(head, `NC1: "${w.CH2}" stands in the card's head, a div.explorer-change-head, as the Elements card's head is (${ADR} Decision 5; NewConcept.dc.html line 110, .nc-head)`);
-      const caption = visibleAll(head, (x) => hasClass(x, 'explorer-table-head') && flat(vtext(x)) === w.CP1)[0];
-      assert(caption && before(head, caption, b), `NC1: the head holds the caption CP1 at its left and the control after it, at the right end; got ${show(flat(vtext(head)))}`);
-      assert(b.type === 'button' && hasClass(b, 'explorer-text-control') && b.props['data-ds'] !== 'Button', `NC1: "${w.CH2}" is a text control (explorer-text-control), not the filled Button; got ${show(classesOf(b))}`);
+      assert(b, `NC1: the ${role} sees "${w.CH2}" (CH2) in the left column (story AC "Who sees the control")`);
+      const lead = visibleAll(sideOf(p.env.tree), (x) => hasClass(x, 'explorer-lead') && flat(vtext(x)) === w.CP1)[0];
+      assert(lead && before(sideOf(p.env.tree), lead, b), `NC1: the control stands under CP1 in the left column; the column reads ${show(flat(vtext(sideOf(p.env.tree))))}`);
+      assert(b.props['data-ds'] === 'Button' && b.props['data-variant'] === 'primary', `NC1: "${w.CH2}" is the page's one filled Button; got ${show(b.props)}`);
     });
   }
 });

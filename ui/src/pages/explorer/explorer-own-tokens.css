@@ -26,6 +26,9 @@
   --skeleton-h-sm: 12px;         /* a bar for a line of caption, or for a count */
 
   /* widths */
+  --page-pad: var(--space-8);    /* the space at each side of the bar and the page; --space-4 at 860 px or less */
+  --side-w: 300px;               /* the left column of a page; each look sets its own */
+  --side-gap: 64px;              /* between that column and the content; each look sets its own */
   --panel-list-w: 256px;         /* the list panel */
   --panel-w: 320px;              /* the preview panel, the account menu, a hint */
   --panel-json-w: 480px;         /* the preview panel beside a concept's Graphical View, in a window of 1280 px or more */

@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tapestry-explorer-connections #1: the route in every address, the trail "Where you are" in the context row, and "Copy
+ * tapestry-explorer-connections #1: the route in every address, the trail "Where you are" at the head of the page, and "Copy
  * link", rendered in Node from the outside. Rules (a), (b), (e), (f), (g) and (i), the middle cut, old addresses, the
  * browser's Back, the twelve steps an address keeps, steps that are gone, and each part's states.
  *
@@ -716,12 +716,12 @@ const mainOf = (tree) => mains(tree)[0] || null;
 const contains = (a, b) => all(a, (x) => x === b).length > 0;
 function navsNamed(tree, label) { return all(tree, (x) => isNode(x) && x.type === 'nav' && x.props['aria-label'] === label); }
 
-/** The trail: the one nav named X12, outside main. Fails with the ADR decision when there is none. */
+/** The trail: the one nav named X12, in the page's own line at the top of main (ADR tapestry-explorer-finish/0007 Decision 5). Fails with the ADR decision when there is none. */
 function trailNav(p, where) {
   const navs = navsNamed(p.env.tree, X.where());
-  assert(navs.length === 1, `${where}: the context row holds the trail, one element nav named "${X.where()}" (X12) (${ADR} Decision 5, "The trail"); found ${navs.length}`);
+  assert(navs.length === 1, `${where}: the page holds the trail, one element nav named "${X.where()}" (X12) (${ADR} Decision 5, "The trail"); found ${navs.length}`);
   const m = mainOf(p.env.tree);
-  assert(!m || !contains(m, navs[0]), `${where}: the trail stands in the context row under the top bar, outside main (${ADR} Decision 5, "The context row")`);
+  assert(m && contains(m, navs[0]), `${where}: the trail stands in the page, inside main (ADR tapestry-explorer-finish/0007 Decision 5)`);
   return navs[0];
 }
 /** The trail's steps as read: its text, a hidden separator "›" between steps. */
@@ -756,16 +756,24 @@ async function press(p, node, what) {
   try { await node.props.onClick({ preventDefault() {}, stopPropagation() {}, target: {}, button: 0 }); } catch (err) { p.handlerErrors.push(err); }
   await calm(p);
 }
+/** A tab of the graph's, in the bar's second row (ADR tapestry-explorer-finish/0007 Decision 1). */
+function tabLink(p, name, where) {
+  const a = all(p.env.tree, (x) => isNode(x) && classes(x).includes('explorer-context-row')).flatMap((r) => all(r, (x) => isNode(x) && x.type === 'a')).find((x) => nameOf(x) === name);
+  assert(a, `${where}: the bar's second row draws a link named ${show(name)}`);
+  return a;
+}
+/** A link of the page's content: the trail's links are read with stepLink. */
 function mainLink(p, name, where) {
   const m = mainOf(p.env.tree);
-  const a = m && all(m, (x) => isNode(x) && x.type === 'a').find((x) => nameOf(x) === name);
+  const trail = m && navsNamed(m, X.where())[0];
+  const a = m && all(m, (x) => isNode(x) && x.type === 'a').find((x) => nameOf(x) === name && !(trail && contains(trail, x)));
   assert(a, `${where}: the page draws a link named ${show(name)}; its links: ${show(m ? all(m, (x) => isNode(x) && x.type === 'a').map(nameOf).slice(0, 30) : [])}`);
   return a;
 }
 function copyButton(p, where) {
   const m = mainOf(p.env.tree);
-  const b = all(p.env.tree, (x) => isNode(x) && x.type === 'button' && [X.copy(), X.copied()].includes(nameOf(x)) && !(m && contains(m, x)));
-  assert(b.length === 1, `${where}: "Copy link" (X13) stands in the context row beside the trail, outside main (${ADR} Decision 5); found ${b.length}`);
+  const b = all(p.env.tree, (x) => isNode(x) && x.type === 'button' && [X.copy(), X.copied()].includes(nameOf(x)) && m && contains(m, x));
+  assert(b.length === 1, `${where}: "Copy link" (X13) stands in the page beside the trail, inside main (ADR tapestry-explorer-finish/0007 Decision 5); found ${b.length}`);
   return b[0];
 }
 const here = (p) => p.router.here();
@@ -788,7 +796,7 @@ test('TR0 (guard): each page this suite opens draws the links it presses: dog in
   await withExplorer({ at: nodePath(K.rover) }, async (p) => { mainLink(p, 'JSON schema for the concept of dogs', 'Rover\'s page'); });
   await withExplorer({ at: conceptPath(K.dog, 'core') }, async (p) => { mainLink(p, 'dog', 'dog\'s Core nodes'); });
   await withExplorer({ at: conceptPath(K.tag, 'core') }, async (p) => { mainLink(p, 'tag', 'tag\'s Core nodes'); });
-  await withExplorer({ at: '/explorer/nodes' }, async (p) => { mainLink(p, 'Rover', 'the Nodes table'); mainLink(p, X.nodes(), 'the graph\'s tabs'); });
+  await withExplorer({ at: '/explorer/nodes' }, async (p) => { mainLink(p, 'Rover', 'the Nodes table'); tabLink(p, X.nodes(), 'the graph\'s tabs'); });
 });
 
 // ── TR1–TR3: the trail goes with the reader ────────────────────────────────────────────────────────────────────────
@@ -796,15 +804,15 @@ test('TR0 (guard): each page this suite opens draws the links it presses: dog in
 test('TR1 [AC1]: the Concepts page reads "Whole graph › Concepts", the Nodes page "Whole graph › Nodes", the Picture page "Whole graph › Picture" and the Health Audit page "Whole graph › Health Audit"; each tab changes the last step; "Whole graph" opens the Concepts table', async () => {
   await withExplorer({ at: '/explorer/concepts' }, async (p) => {
     expectTrail(p, trailOfNames(X.graph(), X.concepts()), 'the Concepts page (R3-Concepts)');
-    await press(p, mainLink(p, X.nodes(), 'the graph\'s tabs'), 'the tab Nodes');
+    await press(p, tabLink(p, X.nodes(), 'the graph\'s tabs'), 'the tab Nodes');
     expectTrail(p, trailOfNames(X.graph(), X.nodes()), 'the tab Nodes: the last step names the table (the story\'s call)');
-    await press(p, mainLink(p, X.picture(), 'the graph\'s tabs'), 'the tab Picture');
+    await press(p, tabLink(p, X.picture(), 'the graph\'s tabs'), 'the tab Picture');
     assert(p.router.location().pathname === '/explorer/picture' && p.router.location().search === '', `the tab Picture opens /explorer/picture, with no route (${ADR} Amendment 3, item 4); at ${here(p)}`);
     expectTrail(p, trailOfNames(X.graph(), X.picture()), `the Picture page reads "Whole graph › Picture", as R3-GraphPicture draws it (${ADR} Amendment 3)`);
-    await press(p, mainLink(p, X.healthAudit(), 'the graph\'s tabs on the Picture page'), 'the tab Health Audit');
+    await press(p, tabLink(p, X.healthAudit(), 'the graph\'s tabs on the Picture page'), 'the tab Health Audit');
     assert(here(p) === '/explorer/health-audit', `the tab Health Audit opens /explorer/health-audit, with no route; at ${here(p)}`);
     expectTrail(p, trailOfNames(X.graph(), X.healthAudit()), 'the Health Audit page: the last step names the tab, as the graph\'s other tabs do');
-    await press(p, mainLink(p, X.nodes(), 'the graph\'s tabs on the Health Audit page'), 'the tab Nodes');
+    await press(p, tabLink(p, X.nodes(), 'the graph\'s tabs on the Health Audit page'), 'the tab Nodes');
     const graph = stepLink(p, X.graph(), 'the Nodes page');
     assert(graph.props.href === '/explorer/concepts', `"Whole graph" opens the Concepts table (${ADR} Decision 2, "A step of the trail"); got ${show(graph.props.href)}`);
     await press(p, graph, '"Whole graph"');
@@ -1154,7 +1162,7 @@ test('TR14: every link of Decision 6 goes through useTrailLinks, and none spells
 
 // ── TR15: the context row's looks ──────────────────────────────────────────────────────────────────────────────────
 
-test('TR15: the context row\'s looks: each step\'s name 44 px high, the row\'s items 8 px apart, the list\'s steps 4 px apart, and every font weight in explorer.css a token (Amendment 2, item 1; R3-WordNoRoute)', () => {
+test('TR15: the page line\'s looks: each step\'s name 44 px high, the line\'s items 8 px apart, the list\'s steps 4 px apart, and every font weight in explorer.css a token (Amendment 2, item 1; R3-WordNoRoute)', () => {
   const css = fs.readFileSync(path.join(EXPLORER, 'explorer.css'), 'utf8');
   const own = fs.readFileSync(path.join(EXPLORER, 'explorer-own-tokens.css'), 'utf8');
   assert(/--control-h:\s*44px;/.test(own), 'test bug: explorer-own-tokens.css sets --control-h to 44px');
@@ -1164,7 +1172,7 @@ test('TR15: the context row\'s looks: each step\'s name 44 px high, the row\'s i
   };
   const want = [
     ['explorer-trail-name', 'min-height', 'var(--control-h)', 'each step\'s name stands 44 px high, as each step of R3-WordNoRoute does (rule 18)'],
-    ['explorer-context-row', 'gap', 'var(--space-2)', 'the context row\'s items stand 8 px apart (B1)'],
+    ['explorer-page-line', 'gap', '0 var(--space-2)', 'the line\'s items stand 8 px apart (B1)'],
     ['explorer-trail-list', 'gap', '0 var(--space-1)', 'the list\'s steps stand 4 px apart across, as R3-WordNoRoute\'s list does'],
     ['explorer-trail-step', 'gap', 'var(--space-1)', 'a separator stands 4 px from its name, as in R3-WordNoRoute'],
   ];
@@ -1224,7 +1232,8 @@ function expectNoNodeCard(p, key, where) {
   assert(classes(h1s[0]).includes('body') && !classes(h1s[0]).includes('h2'), `${where}: the title is set in body, as R3-NotFound sets it, not in the refusal's h2 (Decision 3); got ${show(h1s[0].props.className)}`);
   const want = [X.notFound(), X2.x50(key), X2.check(), X2.search(), X2.toConcepts()];
   assert(flat(vtext(card)) === flat(want.join('')), `${where}: the card holds X49, X50 naming ${show(key)}, X51's first string, "${X2.search()}", and "Go to Concepts", in that order and nothing else: no kind line, no tabs (criterion 3); got ${show(flat(vtext(card)))}`);
-  assert(flat(vtext(m)) === flat(vtext(card)), `${where}: main holds the card alone (criterion 3: "nothing else"); main reads ${show(flat(vtext(m)))}`);
+  const whereLine = all(m, (x) => isNode(x) && classes(x).includes('explorer-page-line'))[0];
+  assert(whereLine && flat(vtext(m)) === flat(vtext(whereLine) + vtext(card)), `${where}: under the line that says where the page is, main holds the card alone (criterion 3: "nothing else"); main reads ${show(flat(vtext(m)))}`);
   const line = all(card, (x) => isNode(x) && flat(vtext(x)) === X2.x50(key)).pop();
   const mono = line && all(line, (x) => isNode(x) && classes(x).includes('mono') && flat(vtext(x)) === key);
   assert(mono && mono.length === 1, `${where}: X50 sets the key ${show(key)} in mono (criterion 3; Decision 3)`);

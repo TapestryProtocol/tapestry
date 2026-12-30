@@ -21,7 +21,7 @@
 'use strict';
 
 const WORDS = {
-  K1: { kind: 'Graph · everything this instance holds', title: 'Whole graph' },
+  K1: { kind: '**Whole graph** · everything this instance holds', title: 'Whole graph' },
   CP1: 'A concept is a category of words. Its elements are the words that belong to it.',
   X1: 'Explorer',
   X2: 'Your instance',
@@ -477,7 +477,7 @@ const WORDS = {
   X65: 'This graph holds no tapestry yet.',
   X66: 'In view',
   // Story tapestry-explorer-search-tapestries #4 (ADR tapestry-explorer-search-tapestries/0005): a tapestry as the graph in view.
-  K2: 'Graph · a tapestry, a group of concepts woven together',
+  K2: '**{name}** · a tapestry, a group of concepts woven together',
   CP9: 'What this tapestry holds, and what brings each node in.',
   L22: '{label} · {meaning}',
   X173: ['In by', "the tapestry's list", "a concept's graph", 'a class thread'],

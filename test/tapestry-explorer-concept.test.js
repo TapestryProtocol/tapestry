@@ -208,7 +208,7 @@ function W() {
   if (wCache) return wCache;
   const x85 = words('X85');
   wCache = {
-    K1title: words('K1', 'Title')[0],
+    conceptsTitle: words('X172')[0],
     K3: { kind: words('K3', 'Kind line')[0] },
     K4: words('K4', 'Kind line')[0],
     L4: words('L4', 'Accessible name')[0],
@@ -1299,7 +1299,7 @@ test('CG1: /explorer and an unknown path under it open the Concepts table with r
     await withPage({ at }, async (p) => {
       const l = p.router.location();
       assert(l.pathname === CONCEPTS && p.router.navs.length >= 1 && p.router.navs.every((x) => x.replace), `CG1: ${at} opens ${CONCEPTS} with replace (${ADR} Decision 5); got ${show(p.router.navs)}, at ${l.pathname}`);
-      assert(h1s(p.env.tree)[0] === w.K1title && reads(p, 'table-names').length >= 1, `CG1: ${at} shows the Concepts table ("${w.K1title}" and its names read); got h1 ${show(h1s(p.env.tree))}`);
+      assert(h1s(p.env.tree)[0] === w.conceptsTitle && reads(p, 'table-names').length >= 1, `CG1: ${at} shows the Concepts table ("${w.conceptsTitle}" and its names read); got h1 ${show(h1s(p.env.tree))}`);
     });
   }
   await withPage({}, async (p) => {
@@ -1406,7 +1406,7 @@ test('CG3: a key that names no node, and a key that is no tapestryKey at all, sh
       const a = wayBack(p);
       assert(a, `CG3 (${k}, ${tab}): the link "${w.X51[2]}" (X51) opens ${CONCEPTS}`);
       await press(p, a, `"${w.X51[2]}"`);
-      assert(p.router.location().pathname === CONCEPTS && h1s(p.env.tree)[0] === w.K1title, `CG3 (${k}, ${tab}): the link opens the Concepts table; at ${p.router.location().pathname}`);
+      assert(p.router.location().pathname === CONCEPTS && h1s(p.env.tree)[0] === w.conceptsTitle, `CG3 (${k}, ${tab}): the link opens the Concepts table; at ${p.router.location().pathname}`);
     });
   }
 });

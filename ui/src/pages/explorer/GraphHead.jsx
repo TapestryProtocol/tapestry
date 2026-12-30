@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { WORDS } from '@tapestry/explorerWords';
+import { WORDS, parts } from '@tapestry/explorerWords';
 import { useGraph } from './GraphContext';
-import KindLine from './KindLine';
+import Parts from './Parts';
 import TemporaryFileControls from './TemporaryFileControls';
 
 const overflows = (node) => !!node && node.scrollHeight > node.clientHeight;
@@ -41,33 +41,27 @@ function ClampedDescription({ text }) {
 }
 
 /**
- * Page head for Concepts, Nodes, Picture and Health Audit tabs (`K1` on whole graph, `K2` + tapestry title + 6-line clamped
- * description inside a tapestry; P4, B32).
+ * The head of a graph's page, in its left column (PageColumns.jsx): the line that names the graph, `title`, which is the
+ * name of the page's tab, and `lead`, what the page says of its table, for a page that says anything (`leadRef` is for a
+ * page that sends focus there). Inside a tapestry its description follows, six lines of it (P4, B32). While the
+ * tapestry's name is read the line has the first 8 characters of its key, and X84 when it has none (ADR
+ * tapestry-explorer-finish/0007 Decision 3).
  */
-export default function GraphHead() {
+export default function GraphHead({ title, lead = null, leadRef }) {
   const { graphKey, tapestryName, tapestryDescription, tapestryData } = useGraph();
+  if (graphKey && tapestryData.status === 'not-found') return null;
 
-  if (!graphKey) {
-    return (
-      <div className="explorer-head">
-        <KindLine kind={WORDS.K1.kind} />
-        <h1 className="h2">{WORDS.K1.title}</h1>
-        {/* TEMPORARY (owner request 2026-12-15): remove once the Explorer has a designed export/import. */}
-        <TemporaryFileControls />
-      </div>
-    );
-  }
+  const name = tapestryName
+    || (graphKey && tapestryData.status === 'loading' ? graphKey.slice(0, 8) : WORDS.X84);
 
-  if (tapestryData.status === 'not-found') return null;
-
-  const title = tapestryName
-    || (tapestryData.status === 'loading' ? graphKey.slice(0, 8) : WORDS.X84);
+  const line = (graphKey ? parts(WORDS.K2, { name }) : parts(WORDS.K1.kind)).filter((p) => p.text !== '');
 
   return (
     <div className="explorer-head">
-      <KindLine kind={WORDS.K2} />
+      <p className="body-small explorer-graph-line"><Parts of={line} /></p>
       <h1 className="h2">{title}</h1>
-      {tapestryDescription && <ClampedDescription text={tapestryDescription} />}
+      {lead && <p ref={leadRef} tabIndex={leadRef ? -1 : undefined} className="explorer-lead body-small">{lead}</p>}
+      {graphKey && tapestryDescription && <ClampedDescription text={tapestryDescription} />}
       {/* TEMPORARY (owner request 2026-12-15): remove once the Explorer has a designed export/import. */}
       <TemporaryFileControls />
     </div>

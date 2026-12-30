@@ -5,7 +5,8 @@ import { useGraph } from './GraphContext';
 import { useOnV2 } from './useSetup';
 
 /**
- * Concepts, Nodes, Picture, Health Audit — shared between the whole graph (`K1`) and a tapestry (`K2`, P4: no Relationships tab).
+ * The graph's tabs, in the bar's second row (ADR tapestry-explorer-finish/0007 Decision 1): Concepts, Nodes, Picture, Health Audit —
+ * shared between the whole graph (`K1`) and a tapestry (`K2`, P4: no Relationships tab).
  * On firmware v2 the whole graph has two more: Findings, since the firmware's rules judge the graph whole (ADR fibercode-v2/0001), and
  * Wefts, the .weft files it is loaded from (ADR fibercode-v2/0002).
  * Uses conceptsPath / nodesPath / picturePath / healthAuditPath so clicking any tab preserves `?graph={tapestryKey}`.

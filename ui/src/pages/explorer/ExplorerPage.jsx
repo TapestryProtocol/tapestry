@@ -10,9 +10,8 @@ import { Button } from './ds/Button';
 import ExplorerFrame from './ExplorerFrame';
 import Refusal from './Refusal';
 import FailurePanel from './FailurePanel';
-import Trail from './Trail';
-import CopyLink from './CopyLink';
-import { useTrail, TrailContext } from './useTrail';
+import PageLine from './PageLine';
+import { useTrail, TrailContext, TrailLineContext } from './useTrail';
 import { PanelsProvider, usePanels } from './PanelsContext';
 import ListPanel from './ListPanel';
 import PreviewPanel from './PreviewPanel';
@@ -20,6 +19,7 @@ import SearchBox from './SearchBox';
 import { SearchFocusContext } from './SearchFocusContext';
 import { GraphProvider, useGraph } from './GraphContext';
 import GraphPicker from './GraphPicker';
+import GraphTabs from './GraphTabs';
 import NoticeLine from './NoticeLine';
 import { ToastProvider } from './ToastContext';
 import { FirmwareSafetyProvider } from './FirmwareSafetyContext';
@@ -38,8 +38,10 @@ import { usePageSkin } from '../../skins/skin';
  * The effect that sends the role check keys on the gate's check number alone. The server refuses every Explorer read
  * to anyone else: this check chooses what the page shows and guards nothing.
  *
- * While the gate is open, the owner's or an admin's, the context row stands under the top bar: the trail "Where you
- * are" and "Copy link" (tapestry-explorer-connections #1; ADR tapestry-explorer-connections/0001 Decision 5). useTrail
+ * While the gate is open, the owner's or an admin's, the bar has a second row on every page but Set up: the graph's
+ * tabs, the graph picker and the search box. Those pages are as wide as the window (ADR tapestry-explorer-finish/0007
+ * Decisions 1 and 2). The trail "Where you are" and "Copy link" (tapestry-explorer-connections #1) stand in the page: at
+ * the head of its left column where it has one, over its content where it has none (COLUMNS below). useTrail
  * keeps the trail's names for the whole visit, and TrailContext wraps the outlet, so every page builds its links with
  * useTrailLinks(). ToastProvider wraps them both: the one toast a change shows (ADR tapestry-explorer-change/0004
  * Decision 9), and the outlet's context carries the reader's role beside onReadStatus (Decision 1).
@@ -81,28 +83,27 @@ const OPEN = ['owner', 'admin'];
 // The name the account menu shows for the reader: the profile's name, else the pubkey's first eight characters.
 const accountName = (reader) => (reader.profile && reader.profile.name) || `${reader.pubkey.slice(0, 8)}…`;
 
-function ExplorerShell({ gate, signedOut, open, trail, status, body, readStatus }) {
-  const { canList, listOpen, toggleList, preview } = usePanels();
-  const listToggle = open && canList ? (
-    <button
-      type="button"
-      className="explorer-text-control explorer-list-toggle body-small"
-      aria-expanded={listOpen}
-      onClick={toggleList}
-    >
-      {listOpen ? WORDS.X16[1] : WORDS.X16[0]}
-    </button>
-  ) : null;
+// The pages with a left column, which holds the trail (PageColumns.jsx).
+const COLUMNS = /^\/explorer\/(concepts|nodes|picture|health-audit|findings|wefts|search)(\/|$)/;
+
+function ExplorerShell({ gate, signedOut, open, status, body, readStatus }) {
+  const { listOpen, preview } = usePanels();
   // The Set up page stands before there is a graph to pick, search or link into.
   const settingUp = useLocation().pathname.replace(/\/+$/, '') === SETUP_PATH;
   const contextRow = open && !settingUp
-    ? <>{listToggle}<GraphPicker /><Trail items={trail.items} onMore={trail.onMore} /><CopyLink /><SearchBox onReadStatus={readStatus} /></>
+    ? (
+      <>
+        <GraphTabs />
+        <div className="explorer-context-tools"><GraphPicker /><SearchBox onReadStatus={readStatus} /></div>
+      </>
+    )
     : null;
   return (
     <ExplorerFrame
       gate={gate}
       onSignedOut={signedOut}
       contextRow={contextRow}
+      wide={!settingUp}
       leftPanel={open && listOpen ? <ListPanel onReadStatus={readStatus} /> : null}
       rightPanel={open && preview ? <PreviewPanel onReadStatus={readStatus} /> : null}
     >
@@ -176,7 +177,11 @@ function ExplorerPageBody() {
 function ExplorerPageWithGraph({ gate, opened, authUser, signIn, signedOut, tryAgain, readStatus, outletContext, open }) {
   const { state } = gate;
   const { graphKey, tapestryName, leftTapestry, reportGone } = useGraph();
+  const { pathname } = useLocation();
   const trail = useTrail({ active: open, onReadStatus: readStatus, graphKey, tapestryName, leftTapestry, onGone: reportGone });
+
+  const line = useMemo(() => ({ items: trail.items, onMore: trail.onMore }), [trail.items, trail.onMore]);
+  const inColumn = COLUMNS.test(pathname) || pathname.replace(/\/+$/, '') === SETUP_PATH;
 
   const host = window.location.host;
   const signInButton = <Button variant="primary" onClick={signIn} disabled={gate.signIn !== 'none'}>{WORDS.X28}</Button>;
@@ -193,12 +198,13 @@ function ExplorerPageWithGraph({ gate, opened, authUser, signIn, signedOut, tryA
     body = <Refusal title={WORDS.X29} lines={[]}>{signInButton}</Refusal>;
   } else if (state !== 'checking') {
     body = (
-      <>
+      <TrailLineContext.Provider value={line}>
+        {inColumn ? null : <PageLine />}
         <NoticeLine nodeNames={trail.names} />
         <ToastProvider>
           <TrailContext.Provider value={trail.links}><Outlet key={opened} context={outletContext} /></TrailContext.Provider>
         </ToastProvider>
-      </>
+      </TrailLineContext.Provider>
     );
   }
 
@@ -221,7 +227,7 @@ function ExplorerPageWithGraph({ gate, opened, authUser, signIn, signedOut, tryA
   return (
     <SearchFocusContext.Provider value={searchFocus}>
       <PanelsProvider>
-        <ExplorerShell gate={gate} signedOut={signedOut} open={open} trail={trail} status={status} body={body} readStatus={readStatus} />
+        <ExplorerShell gate={gate} signedOut={signedOut} open={open} status={status} body={body} readStatus={readStatus} />
       </PanelsProvider>
     </SearchFocusContext.Provider>
   );
