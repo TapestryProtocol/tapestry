@@ -397,12 +397,13 @@
 [data-skin="1"] .explorer :is(.explorer-chooser-button, .explorer-seen-button) {
   font: 600 15px/1.2 var(--tp-sans);
 }
-[data-skin="1"] .explorer :is(.explorer-choice[aria-pressed="true"], .explorer-choice[aria-current="page"], .explorer-set-also[aria-pressed="true"], .bs-usermenu-pov-btn.is-active, .bs-appearance-option.is-active):is(*, :hover) {
+[data-skin="1"] .explorer :is(.explorer-choice[aria-pressed="true"], .explorer-choice[aria-current="page"], .explorer-set-also[aria-pressed="true"], .bs-usermenu-pov-btn.is-active, .bs-appearance-option.is-active):is(*, :hover):not(:disabled, [aria-disabled="true"]) {
   border-color: var(--tp-block);
   background: var(--tp-block);
   box-shadow: none;
   color: var(--tp-on-block);
   font-weight: 700;
+  text-decoration: none;
 }
 [data-skin="1"] .explorer :is(.explorer-choice, .explorer-chooser-button, .explorer-set-also, .bs-usermenu-pov-btn, .bs-appearance-option):is(:disabled, [aria-disabled="true"]) {
   border: 2px solid var(--tp-on-off);
@@ -521,7 +522,7 @@
 [data-skin="1"] .explorer :is(.explorer-picker-kind.explorer-picker-kind-active, .explorer-chooser-row.explorer-chooser-row-current),
 [data-skin="1"] .explorer .explorer-set-drag-on,
 [data-skin="1"] .explorer .explorer-whole-node[data-kind="card"]:is([aria-pressed="true"], [data-counted="true"]),
-[data-skin="1"] .explorer :is(.explorer-choice[aria-pressed="true"], .explorer-choice[aria-current="page"], .explorer-set-also[aria-pressed="true"], .bs-usermenu-pov-btn.is-active, .bs-appearance-option.is-active):is(*, :hover),
+[data-skin="1"] .explorer :is(.explorer-choice[aria-pressed="true"], .explorer-choice[aria-current="page"], .explorer-set-also[aria-pressed="true"], .bs-usermenu-pov-btn.is-active, .bs-appearance-option.is-active):is(*, :hover):not(:disabled, [aria-disabled="true"]),
 [data-skin="1"] .explorer .explorer-tab.explorer-tab-current:is(*, :hover),
 [data-skin="1"] .explorer .explorer-safety-switch > span.is-active,
 [data-skin="1"] .explorer .explorer-set-tag button:hover,
@@ -990,10 +991,13 @@
   background: var(--tp-block);
   color: var(--tp-on-block);
 }
-[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice[aria-pressed="true"] svg {
+[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice svg {
   box-sizing: content-box;
   flex: none;
   padding: 4px 6px;
+  background: transparent;
+}
+[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice[aria-pressed="true"] svg {
   background: var(--surface-card);
 }
 [data-skin="1"] .explorer .explorer-whole-node[data-kind="card"]:is([aria-pressed="true"], :focus-visible) {

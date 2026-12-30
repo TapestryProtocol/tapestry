@@ -71,6 +71,7 @@ const LEFT_OUT = new Map([
   ['[data-skin="1"] .explorer :is(.explorer-preview-panel, .explorer-health-audit-tabs) .explorer-tab.explorer-tab-current:is(*, :hover)', 'Health-audit tabs keep the block active tab on a card; preview-panel tabs get inverted block rules of their own'],
   ['[data-skin="1"] .explorer :is(.bs-usermenu-dropdown, .explorer-seen-menu)', 'Kilim has square corners (0px), already set by the shared floating-panel rule'],
   ['[data-skin="1"] .explorer :is(.explorer-picker-kind-active, .explorer-chooser-row-current)', 'replaced by higher-specificity compound classes so active rows beat the rest-state link rule without !important'],
+  ['[data-skin="1"] .explorer :is(.explorer-choice[aria-pressed="true"], .explorer-choice[aria-current="page"], .explorer-set-also[aria-pressed="true"], .bs-usermenu-pov-btn.is-active, .bs-appearance-option.is-active):is(*, :hover)', 'replaced by higher-specificity selector with :not(:disabled, [aria-disabled="true"]) so pressed, current, and active choices beat the hover rule without !important'],
 ]);
 
 /** Selectors unique to kilim.css that linen.css lacks. */
@@ -115,9 +116,11 @@ const KILIM_OWN = new Map([
   ['[data-skin="1"] .explorer :is(.bs-usermenu-link:not(.is-disabled), .bs-usermenu-pins-btn, .bs-usermenu-settings-btn, .bs-usermenu-signout, .explorer-seen-item, .explorer-chooser-row, .explorer-picker-kind, a.explorer-picker-item):hover:not(:disabled) :is(.explorer-chooser-key, .explorer-picker-inview, .explorer-picker-count, .caption)', 'secondary labels inherit on-block ink on hover'],
   ['[data-skin="1"] .explorer :is(.explorer-picker-kind.explorer-picker-kind-active, .explorer-chooser-row.explorer-chooser-row-current)', 'higher-specificity active row rule beats rest-state link rule without !important'],
   ['[data-skin="1"] .explorer :is(.explorer-picker-kind.explorer-picker-kind-active, .explorer-chooser-row.explorer-chooser-row-current) :is(.explorer-chooser-key, .explorer-picker-inview, .explorer-picker-count, .caption)', 'secondary labels inherit on-block ink on active row'],
+  ['[data-skin="1"] .explorer :is(.explorer-choice[aria-pressed="true"], .explorer-choice[aria-current="page"], .explorer-set-also[aria-pressed="true"], .bs-usermenu-pov-btn.is-active, .bs-appearance-option.is-active):is(*, :hover):not(:disabled, [aria-disabled="true"])', 'higher-specificity pressed, current, and active choice rule that beats the choice hover rule without !important'],
   ['[data-skin="1"] .explorer .explorer-search-row-marked :is(a, .caption, .body-small, p, .mono)', 'search row text inherits on-block ink when marked'],
   ['[data-skin="1"] .explorer .explorer-search-row-marked .explorer-search-hit', 'search hit flips to ground on marked row'],
   ['[data-skin="1"] .explorer :is(.explorer-headers-card.is-tinted, .explorer-list-row-current, .explorer-search-row-marked) :focus-visible', 'on-block focus ring inside tinted headers cards, current list rows, and marked search rows'],
+  ['[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice svg', 'constant box sizing and padding on Dark line-kind samples so chips keep the same width pressed and unpressed'],
   ['[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice[aria-pressed="true"] svg', 'picture-ground patch behind Dark pressed line-kind samples so native line colours stay readable'],
   ['[data-skin="1"] .explorer .explorer-setup-fill', 'solid block progress fill in place of gradient'],
   ['@media (max-width: 699px) :: [data-skin="1"] h1.bs-login-error-title', '28px page heading on narrow screens per size scale'],
@@ -725,55 +728,122 @@ test('KM8: every tone and role token used by Explorer stylesheets reads against 
 
 // ── Browser-drawn check: state-vs-rest specificity and contrast ───────────────────────────────────────────────────
 
-test('KM9: every state-filled element beats rest colour rules without !important and keeps 4.5:1 contrast in Light and Dark', () => {
+test('KM9: every state-filled element beats rest and interactive rules without !important and keeps 4.5:1 contrast in Light and Dark', () => {
   needKilim();
   const { rules, light, dark } = looks(KILIM_CSS, HERE, DARK);
-  const root = { tag: 'html', attrs: { 'data-skin': '1' } };
   const exp = { tag: 'div', classes: ['explorer'] };
-  const cases = [
-    ['picker-kind-active', [root, exp, { tag: 'button', classes: ['explorer-picker-kind', 'explorer-picker-kind-active'] }], false],
-    ['chooser-row-current', [root, exp, { tag: 'button', classes: ['explorer-chooser-row', 'explorer-chooser-row-current'] }], false],
-    ['picker-item-hover', [root, exp, { tag: 'a', classes: ['explorer-picker-item'], pseudos: ['hover'] }], false],
-    ['choice-pressed', [root, exp, { tag: 'button', classes: ['explorer-choice'], attrs: { 'aria-pressed': 'true' } }], false],
-    ['choice-current', [root, exp, { tag: 'a', classes: ['explorer-choice'], attrs: { 'aria-current': 'page' } }], false],
-    ['tab-current', [root, exp, { tag: 'a', classes: ['explorer-tab', 'explorer-tab-current'] }], false],
-    ['preview-tab-current', [root, exp, { tag: 'div', classes: ['explorer-preview-panel'] }, { tag: 'a', classes: ['explorer-tab', 'explorer-tab-current'] }], false],
-    ['list-row-current', [root, exp, { tag: 'div', classes: ['explorer-list-row-current'] }], false],
-    ['search-row-marked', [root, exp, { tag: 'div', classes: ['explorer-search-row', 'explorer-search-row-marked'] }], false],
-    ['headers-card-tinted', [root, exp, { tag: 'div', classes: ['explorer-picture-node', 'explorer-headers-card', 'is-tinted'] }], false],
-    ['whole-card-counted', [root, exp, { tag: 'button', classes: ['explorer-whole-node'], attrs: { 'data-kind': 'card', 'data-counted': 'true' } }], false],
-    ['whole-card-pressed', [root, exp, { tag: 'button', classes: ['explorer-whole-node'], attrs: { 'data-kind': 'card', 'aria-pressed': 'true' } }], false],
-    ['row-selected-cell', [root, exp, { tag: 'table', classes: ['explorer-table'] }, { tag: 'tbody' }, { tag: 'tr', classes: ['explorer-row-selected'] }, { tag: 'td' }], false],
-    ['set-row-selected', [root, exp, { tag: 'div', classes: ['explorer-set-row-selected'] }], false],
-    ['safety-switch-active', [root, exp, { tag: 'div', classes: ['explorer-safety-switch'] }, { tag: 'span', classes: ['is-active'] }], false],
+  const makeRoot = (isDark) => ({
+    tag: 'html',
+    attrs: isDark ? { 'data-skin': '1', 'data-appearance': 'dark' } : { 'data-skin': '1' },
+    pseudos: ['root'],
+  });
+  const choiceStateCases = new Set([
+    'button.explorer-choice[aria-pressed="true"]',
+    'a.explorer-choice[aria-current="page"]',
+    'button.explorer-choice[aria-current="page"]',
+    'button.explorer-set-also[aria-pressed="true"]',
+    'button.bs-usermenu-pov-btn.is-active',
+    'button.bs-appearance-option.is-active',
+  ]);
+  const stateCases = [
+    ['button.explorer-choice[aria-pressed="true"]', (r) => [r, exp, { tag: 'button', classes: ['explorer-choice'], attrs: { 'aria-pressed': 'true' } }]],
+    ['a.explorer-choice[aria-current="page"]', (r) => [r, exp, { tag: 'a', classes: ['explorer-choice'], attrs: { 'aria-current': 'page' } }]],
+    ['button.explorer-choice[aria-current="page"]', (r) => [r, exp, { tag: 'button', classes: ['explorer-choice'], attrs: { 'aria-current': 'page' } }]],
+    ['button.explorer-set-also[aria-pressed="true"]', (r) => [r, exp, { tag: 'button', classes: ['explorer-set-also'], attrs: { 'aria-pressed': 'true' } }]],
+    ['button.bs-usermenu-pov-btn.is-active', (r) => [r, exp, { tag: 'div', classes: ['bs-usermenu-dropdown'] }, { tag: 'button', classes: ['bs-usermenu-pov-btn', 'is-active'] }]],
+    ['button.bs-appearance-option.is-active', (r) => [r, exp, { tag: 'div', classes: ['bs-usermenu-dropdown'] }, { tag: 'button', classes: ['bs-appearance-option', 'is-active'] }]],
+    ['button.explorer-picker-kind.explorer-picker-kind-active', (r) => [r, exp, { tag: 'button', classes: ['explorer-picker-kind', 'explorer-picker-kind-active'] }]],
+    ['button.explorer-chooser-row.explorer-chooser-row-current', (r) => [r, exp, { tag: 'button', classes: ['explorer-chooser-row', 'explorer-chooser-row-current'] }]],
+    ['a.explorer-tab.explorer-tab-current', (r) => [r, exp, { tag: 'a', classes: ['explorer-tab', 'explorer-tab-current'] }]],
+    ['button.explorer-tab.explorer-tab-current', (r) => [r, exp, { tag: 'button', classes: ['explorer-tab', 'explorer-tab-current'] }]],
+    ['preview-panel a.explorer-tab.explorer-tab-current', (r) => [r, exp, { tag: 'div', classes: ['explorer-preview-panel'] }, { tag: 'a', classes: ['explorer-tab', 'explorer-tab-current'] }]],
+    ['preview-panel button.explorer-tab.explorer-tab-current', (r) => [r, exp, { tag: 'div', classes: ['explorer-preview-panel'] }, { tag: 'button', classes: ['explorer-tab', 'explorer-tab-current'] }]],
+    ['div.explorer-list-row-current', (r) => [r, exp, { tag: 'div', classes: ['explorer-list-row-current'] }]],
+    ['div.explorer-search-row.explorer-search-row-marked', (r) => [r, exp, { tag: 'div', classes: ['explorer-search-row', 'explorer-search-row-marked'] }]],
+    ['div.explorer-picture-node.explorer-headers-card.is-tinted', (r) => [r, exp, { tag: 'div', classes: ['explorer-picture-node', 'explorer-headers-card', 'is-tinted'] }]],
+    ['button.explorer-whole-node[data-kind="card"][data-counted="true"]', (r) => [r, exp, { tag: 'button', classes: ['explorer-whole-node'], attrs: { 'data-kind': 'card', 'data-counted': 'true' } }]],
+    ['button.explorer-whole-node[data-kind="card"][aria-pressed="true"]', (r) => [r, exp, { tag: 'button', classes: ['explorer-whole-node'], attrs: { 'data-kind': 'card', 'aria-pressed': 'true' } }]],
+    ['tr.explorer-row-selected > td', (r) => [r, exp, { tag: 'table', classes: ['explorer-table'] }, { tag: 'tbody' }, { tag: 'tr', classes: ['explorer-row-selected'] }, { tag: 'td' }]],
+    ['tr.explorer-row-selected > th', (r) => [r, exp, { tag: 'table', classes: ['explorer-table'] }, { tag: 'tbody' }, { tag: 'tr', classes: ['explorer-row-selected'] }, { tag: 'th' }]],
+    ['div.explorer-set-row-selected', (r) => [r, exp, { tag: 'div', classes: ['explorer-set-row-selected'] }]],
+    ['div.explorer-set-drag-on', (r) => [r, exp, { tag: 'div', classes: ['explorer-set-drag-on'] }]],
+    ['explorer-safety-switch > span.is-active', (r) => [r, exp, { tag: 'button', classes: ['explorer-safety-switch'] }, { tag: 'span', classes: ['is-active'] }]],
+    ['button.bs-usermenu-avatar-btn[aria-expanded="true"]', (r) => [r, exp, { tag: 'header', classes: ['explorer-top-bar'] }, { tag: 'button', classes: ['bs-usermenu-avatar-btn'], attrs: { 'aria-expanded': 'true' } }]],
+  ];
+  const interactions = [
+    ['rest', []],
+    ['hover', ['hover']],
+    ['active', ['active']],
+    ['focus-visible', ['focus-visible']],
+  ];
+  const hoverFilledCases = [
+    ['a.explorer-picker-item', (r) => [r, exp, { tag: 'a', classes: ['explorer-picker-item'] }]],
+  ];
+  const hoverFilledInteractions = [
+    ['hover', ['hover']],
+    ['hover+active', ['hover', 'active']],
+    ['hover+focus-visible', ['hover', 'focus-visible']],
   ];
 
   const failures = [];
-  for (const [label, chain] of cases) {
+  let pairsChecked = 0;
+
+  const checkPair = (label, stName, pseudos, makeChain) => {
     for (const [look, theme, isDark] of [['light', light, false], ['dark', dark, true]]) {
+      pairsChecked += 1;
+      const root = makeRoot(isDark);
+      const chain = makeChain(root).map((el, i, arr) => {
+        if (i === arr.length - 1) return { ...el, pseudos: [...(el.pseudos || []), ...pseudos] };
+        if (el.tag === 'tr' && pseudos.includes('hover')) return { ...el, pseudos: [...(el.pseudos || []), 'hover'] };
+        return el;
+      });
       const outer = explorerTokens(rules, theme, isDark);
       const { winners, vars } = cascade(rules, chain, outer);
-      const bg = winners.get('background');
+      const bg = winners.get('background') || winners.get('background-color');
       const col = winners.get('color');
+      const bc = winners.get('border-color');
       if (!bg || !col) {
-        failures.push(`${look} ${label}: missing background (${show(bg)}) or color (${show(col)})`);
+        failures.push(`${look} ${label} (${stName}): missing background (${show(bg)}) or color (${show(col)})`);
         continue;
       }
-      if ((label === 'picker-kind-active' || label === 'chooser-row-current') && (col.imp || bg.imp)) {
-        failures.push(`${look} ${label}: must win without !important`);
+      if (bg.imp || col.imp || (bc && bc.imp)) {
+        failures.push(`${look} ${label} (${stName}): must win without !important`);
       }
       const bgRgb = resolveColor(bg.value, vars, outer);
       const colRgb = resolveColor(col.value, vars, outer);
       if (!Array.isArray(bgRgb) || !Array.isArray(colRgb)) {
-        failures.push(`${look} ${label}: unresolvable color ${col.value} on ${bg.value}`);
+        failures.push(`${look} ${label} (${stName}): unresolvable color ${col.value} on ${bg.value}`);
         continue;
       }
       const ratio = contrast(colRgb, bgRgb);
       if (ratio < 4.5) {
-        failures.push(`${look} ${label}: winning color ${col.value} (${col.selector}) on ${bg.value} (${bg.selector}) is ${ratio.toFixed(2)}:1 (< 4.5)`);
+        failures.push(`${look} ${label} (${stName}): winning color ${col.value} (${col.selector}) on ${bg.value} (${bg.selector}) is ${ratio.toFixed(2)}:1 (< 4.5)`);
+      }
+      if (choiceStateCases.has(label) && stName !== 'rest') {
+        if (bg.value !== 'var(--tp-block)') {
+          failures.push(`${look} ${label} (${stName}): background shifted to ${bg.value} (${bg.selector}), expected var(--tp-block)`);
+        }
+        if (col.value !== 'var(--tp-on-block)') {
+          failures.push(`${look} ${label} (${stName}): color shifted to ${col.value} (${col.selector}), expected var(--tp-on-block)`);
+        }
+        if (!bc || bc.value !== 'var(--tp-block)') {
+          failures.push(`${look} ${label} (${stName}): border-color shifted to ${bc ? `${bc.value} (${bc.selector})` : 'unset'}, expected var(--tp-block)`);
+        }
       }
     }
+  };
+
+  for (const [label, makeChain] of stateCases) {
+    for (const [stName, pseudos] of interactions) {
+      checkPair(label, stName, pseudos, makeChain);
+    }
   }
+  for (const [label, makeChain] of hoverFilledCases) {
+    for (const [stName, pseudos] of hoverFilledInteractions) {
+      checkPair(label, stName, pseudos, makeChain);
+    }
+  }
+  assert(pairsChecked === 190, `expected 190 pairs checked (184 state-filled + 6 hover-filled); got ${pairsChecked}`);
   assert(failures.length === 0, failures.join('; '));
 });
 
@@ -1113,23 +1183,34 @@ test('KM15: kilim.css sets no --line or off-token colours, whole-picture chip sa
     ['HAS_INSTANCE', '--whole-instance'],
     ['PROVIDES_VALUES_FOR', '--whole-supplies'],
   ];
+  const exp = { tag: 'div', classes: ['explorer'] };
   for (const [look, theme, isDark, expToks, wholeVars] of [['light', light, false, expTokLight, wholeLight], ['dark', dark, true, expTokDark, wholeDark]]) {
     const baseVars = { ...expToks, ...explorerTokens(rules, theme, isDark), ...wholeVars };
-    let surfVal = theme['--tp-block'];
-    let patchRule = null;
-    for (const r of rules) {
-      if (r.context) continue;
-      const isDarkRule = r.selector.includes('[data-appearance="dark"]');
-      if (isDarkRule && !isDark) continue;
-      if (!r.selector.includes('explorer-whole-kinds') || !r.selector.includes('aria-pressed="true"') || !/\bsvg\b/.test(r.selector)) continue;
-      const bgDecl = r.decls.find(([p]) => p === 'background');
-      if (bgDecl) { surfVal = stripImp(bgDecl[1]); patchRule = r; }
+    const rootEl = {
+      tag: 'html',
+      attrs: isDark ? { 'data-skin': '1', 'data-appearance': 'dark' } : { 'data-skin': '1' },
+      pseudos: ['root'],
+    };
+    const pressedSvgChain = [rootEl, exp, { tag: 'div', classes: ['explorer-whole-kinds'] }, { tag: 'button', classes: ['explorer-choice'], attrs: { 'data-type': 'SUBSUMES', 'aria-pressed': 'true' } }, { tag: 'svg' }];
+    const unpressedSvgChain = [rootEl, exp, { tag: 'div', classes: ['explorer-whole-kinds'] }, { tag: 'button', classes: ['explorer-choice'], attrs: { 'data-type': 'SUBSUMES', 'aria-pressed': 'false' } }, { tag: 'svg' }];
+    const pressedRes = cascade(rules, pressedSvgChain, baseVars);
+    const unpressedRes = cascade(rules, unpressedSvgChain, baseVars);
+    const pressedBg = pressedRes.winners.get('background')?.value || '';
+    const surfVal = pressedBg && pressedBg !== 'transparent' && pressedBg !== 'none' ? pressedBg : theme['--tp-block'];
+    if (isDark) {
+      const boxSizing = pressedRes.winners.get('box-sizing')?.value || '';
+      const flex = pressedRes.winners.get('flex')?.value || '';
+      const pad = pressedRes.winners.get('padding')?.value || '';
+      if (boxSizing !== 'content-box') failures.push(`${look} sample patch must set box-sizing: content-box (got ${show(boxSizing)})`);
+      if (flex !== 'none') failures.push(`${look} sample patch must set flex: none (got ${show(flex)})`);
+      if (!pad || pad === '0' || pad === '0px') failures.push(`${look} sample patch must set non-zero padding (got ${show(pad)})`);
     }
-    if (patchRule) {
-      const pm = Object.fromEntries(patchRule.decls);
-      if (stripImp(pm['box-sizing'] || '') !== 'content-box') failures.push(`${look} sample patch must set box-sizing: content-box`);
-      const pad = stripImp(pm.padding || '');
-      if (!pad || pad === '0' || pad === '0px') failures.push(`${look} sample patch must set non-zero padding`);
+    for (const prop of ['padding', 'box-sizing', 'flex']) {
+      const pVal = pressedRes.winners.get(prop)?.value || '';
+      const uVal = unpressedRes.winners.get(prop)?.value || '';
+      if (pVal !== uVal) {
+        failures.push(`${look} whole-picture chip svg ${prop} differs between pressed (${show(pVal)}) and unpressed (${show(uVal)})`);
+      }
     }
     const surfRgb = resolveColor(surfVal, baseVars, baseVars);
     assert(Array.isArray(surfRgb), `${look}: resolved sample surface ${surfVal}`);
