@@ -64,6 +64,7 @@ const { refusal } = require('./refusal');
 const PC = require('./protected');
 const CW = require('./checkwire');
 const FMT = require('./formats');
+const T = require('./timing');
 
 const CHANGE_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 // What Neo4j gives a statement when a node it needs was deleted by another transaction meanwhile (ADR 0026 Decision 6;
@@ -79,7 +80,7 @@ class RolledBack {
 async function applyWrite(op, inputs, context) {
   const mode = CW.mode();
   const outside = (cypher, params) => graph.read(cypher, params);
-  const watch = mode === 'report' ? await CW.quietly(() => CW.begin(outside, { as: mode })) : null;
+  const watch = mode === 'report' ? await T.span('check-before', () => CW.quietly(() => CW.begin(outside, { as: mode }))) : null;
   let data;
   try {
     try {
@@ -93,8 +94,8 @@ async function applyWrite(op, inputs, context) {
     if (e instanceof RolledBack) return e.data;
     throw e;
   }
-  if (watch) await CW.quietly(() => CW.finish(watch, outside, `${op.group} ${op.name}`));
-  return afterCommit(op, data, inputs, context);
+  if (watch) await T.span('check-after', () => CW.quietly(() => CW.finish(watch, outside, `${op.group} ${op.name}`)));
+  return T.span('after-commit', () => afterCommit(op, data, inputs, context));
 }
 
 /** Step 6: the declaration's work after the commit, if any (ADR tapestry-explorer-change/0020 Decision 1). */
@@ -115,12 +116,12 @@ async function attempt(op, inputs, context, mode) {
     // Taken once per attempt: writeTransaction runs this function again after a transient error.
     const at = new Date().toISOString();
     const read = (cypher, params) => tx.read(cypher, params);
-    const watch = mode === 'enforce' ? await CW.begin(read, { as: mode }) : null;
+    const watch = mode === 'enforce' ? await T.span('check-before', () => CW.begin(read, { as: mode })) : null;
     // Every change made in this attempt, a batch's steps' included (ADR graph-operations-first-slice/0136 Decision 6).
     const made = [];
-    const data = await writeStep(tx, op, inputs, { ...context, made }, at);
-    await keepFormats(tx, op, made);
-    await CW.finish(watch, read, `${op.group} ${op.name}`);
+    const data = await T.span('work', () => writeStep(tx, op, inputs, { ...context, made }, at));
+    await T.span('formats', () => keepFormats(tx, op, made));
+    await T.span('check-after', () => CW.finish(watch, read, `${op.group} ${op.name}`));
     return data;
   });
 }

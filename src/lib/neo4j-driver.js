@@ -62,13 +62,16 @@ function getDriver() {
  * @param {Object} [params={}] - Query parameters
  * @param {Object} [txConfig] - Optional transaction config (e.g. { timeout: ms })
  *   forwarded to session.run; omit for the default (no per-query deadline).
+ * @param {Function} [onResult] - Given the driver's result before its rows are read, for its summary
  * @returns {Promise<Array<Object>>}
  */
-async function runCypher(cypher, params = {}, txConfig) {
+async function runCypher(cypher, params = {}, txConfig, onResult) {
   const driver = getDriver();
   const session = driver.session({ defaultAccessMode: neo4j.session.READ });
   try {
-    return rowsOf(await session.run(cypher, params, txConfig));
+    const result = await session.run(cypher, params, txConfig);
+    if (onResult) onResult(result);
+    return rowsOf(result);
   } finally {
     await session.close();
   }

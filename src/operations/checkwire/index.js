@@ -204,7 +204,7 @@ const verdicts = new Map();
 async function judge(snap) {
   if (verdicts.has(snap.id)) return verdicts.get(snap.id);
   const { check, source } = await rulebook();
-  const found = check(snap.nodes, snap.triples.map((t) => JSON.parse(t)), source, { consts: snap.consts });
+  const found = await require('../timing').span('check-judge', () => check(snap.nodes, snap.triples.map((t) => JSON.parse(t)), source, { consts: snap.consts }));
   verdicts.set(snap.id, found);
   if (verdicts.size > KEPT) verdicts.delete(verdicts.keys().next().value);
   return found;
