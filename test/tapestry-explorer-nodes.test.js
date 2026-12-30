@@ -190,7 +190,7 @@ function W() {
   if (wCache) return wCache;
   const x85 = words('X85');
   wCache = {
-    K1kind: words('K1', 'Kind line')[0], K1title: words('K1', 'Title')[0],
+    K1kind: words('K1', 'Kind line')[0].replace(/\*\*/g, ''), K1title: words('K1', 'Title')[0],
     CP1: words('CP1', 'Caption')[0], CP2: words('CP2', 'Caption')[0],
     L4: words('L4', 'Accessible name')[0], L17: words('L17'), L20: words('L20'),
     AN2: words('AN2', 'Accessible name'), AN3: words('AN3', 'Accessible name'), clear: words('B34', 'Words')[0],
@@ -691,7 +691,9 @@ async function open(o = {}) {
     const onReadStatus = (s) => { p.status.push(s); };
     const context = { onReadStatus };
     // The stand-in for ExplorerPage: the frame and the gate are story 1's, tested by its page suite.
-    function ExplorerShell() { return h(Outlet, { context }); }
+    // The bar's second row holds the graph's tabs (ADR tapestry-explorer-finish/0007 Decision 1).
+    const Tabs = p.env.load(path.join(EXPLORER, 'GraphTabs.jsx')).default;
+    function ExplorerShell() { return h('div', null, h(Tabs), h(Outlet, { context })); }
     ref.tree = [{ path: '/explorer', element: h(ExplorerShell), children: routes }];
     await p.env.mount(h(ref.RouterRoot));
     await calm(p);
@@ -928,12 +930,12 @@ function totalLines(tree) {
 
 // ── NP1 to NP3: the head, the tabs and the address ───────────────────────────────────────────────────────────────
 
-test('NP1: the head of "Nodes" reads K1\'s kind line and the title "Whole graph", then the tabs nav named "Tabs of Whole graph" (L4) with "Nodes" aria-current="page" and "Concepts" not; CP2 stands over the table; a press on "Concepts" adds a history entry, and Back returns', async () => {
+test('NP1: the head of "Nodes" reads K1\'s kind line and the title "Nodes", under the tabs nav named "Tabs of Whole graph" (L4) with "Nodes" aria-current="page" and "Concepts" not; CP2 stands under the title; a press on "Concepts" adds a history entry, and Back returns', async () => {
   const w = W();
   await onNodes({}, 'NP1', async (p) => {
     const tree = p.env.tree;
     assert(hasText(tree, w.K1kind), `NP1: the kind line reads "${w.K1kind}" (K1)`);
-    assert(show(h1s(tree)) === show([w.K1title]), `NP1: the page's one h1 reads "${w.K1title}" (K1); got ${show(h1s(tree))}`);
+    assert(show(h1s(tree)) === show([w.X172[1]]), `NP1: the page's one h1 reads "${w.X172[1]}" (X172), its tab's name; got ${show(h1s(tree))}`);
     const nav = graphTabs(tree);
     assert(nav, `NP1: the tabs "${w.X172[0]}" and "${w.X172[1]}" (X172) stand in a nav element (${ADR} Decision 7: GraphTabs.jsx)`);
     const name = fill(w.L4, { name: w.K1title });
@@ -945,7 +947,7 @@ test('NP1: the head of "Nodes" reads K1\'s kind line and the title "Whole graph"
     const cp2 = textAt(tree, w.CP2);
     const table = visibleAll(tree, isTable)[0];
     assert(cp2 && table, `NP1: the card reads CP2 "${w.CP2}" and holds the table`);
-    assert(at.get(h1) < at.get(nav) && at.get(nav) < at.get(cp2) && at.get(cp2) < at.get(table), 'NP1: the title, then the tabs under it, then the card: CP2 over the table (story, "The tab and its head")');
+    assert(at.get(nav) < at.get(h1) && at.get(h1) < at.get(cp2) && at.get(cp2) < at.get(table), 'NP1: the tabs in the bar, then the title, CP2 under it, and the table (ADR tapestry-explorer-finish/0007 Decisions 1 and 4)');
     const before = p.router.navs.length;
     await press(p, linkNamed(nav, w.X172[0]), `the tab "${w.X172[0]}"`);
     const pushed = p.router.navs.slice(before).find((x) => x.to === CONCEPTS && !x.replace);
@@ -955,20 +957,20 @@ test('NP1: the head of "Nodes" reads K1\'s kind line and the title "Whole graph"
   });
 });
 
-test('NP2: at /explorer/concepts the Concepts page draws the same tabs under its title, "Concepts" aria-current="page" and "Nodes" not, linking to /explorer/concepts and /explorer/nodes; a press on "Nodes" adds a history entry; /explorer still opens "Concepts"', async () => {
+test('NP2: at /explorer/concepts the Concepts page draws the same tabs over its title, "Concepts" aria-current="page" and "Nodes" not, linking to /explorer/concepts and /explorer/nodes; a press on "Nodes" adds a history entry; /explorer still opens "Concepts"', async () => {
   const w = W();
-  assert(fs.existsSync(path.join(EXPLORER, 'GraphTabs.jsx')), `NP2: ui/src/pages/explorer/GraphTabs.jsx does not exist yet: ConceptsPage.jsx draws it under the title (${ADR} Decision 7: "The whole graph's tabs")`);
+  assert(fs.existsSync(path.join(EXPLORER, 'GraphTabs.jsx')), `NP2: ui/src/pages/explorer/GraphTabs.jsx does not exist yet: the bar's second row draws it (${ADR} Decision 7: "The whole graph's tabs")`);
   const want = [[w.X172[0], CONCEPTS, 'page'], [w.X172[1], NODES, null], [w.X172[2], PICTURE, null], [w.X172[3], HEALTH_AUDIT, null]];
   const name = fill(w.L4, { name: w.K1title });
   await withPage({ at: CONCEPTS }, async (p) => {
     const tree = p.env.tree;
     const nav = graphTabs(tree);
-    assert(nav, `NP2: the Concepts page draws the tab row "${w.X172[0]}", "${w.X172[1]}" in a nav (${ADR} Decision 7: ConceptsPage.jsx draws GraphTabs under the title); h1 ${show(h1s(tree))}`);
+    assert(nav, `NP2: the Concepts page draws the tab row "${w.X172[0]}", "${w.X172[1]}" in a nav (${ADR} Decision 7: GraphTabs.jsx); h1 ${show(h1s(tree))}`);
     assert(nav.props['aria-label'] === name && show(tabState(nav)) === show(want), `NP2: the nav is named "${name}" (L4) and its tabs read ${show(want)}; got ${show(nav.props['aria-label'])}, ${show(tabState(nav))}`);
     const at = orderOf(tree);
     const h1 = visibleAll(tree, (x) => x.type === 'h1')[0];
     const cp1 = textAt(tree, w.CP1);
-    assert(h1 && cp1 && at.get(h1) < at.get(nav) && at.get(nav) < at.get(cp1), 'NP2: the tabs stand under the title and over the card that reads CP1');
+    assert(h1 && cp1 && at.get(nav) < at.get(h1) && at.get(h1) < at.get(cp1), 'NP2: the tabs stand over the title, and CP1 under it');
     const before = p.router.navs.length;
     await press(p, linkNamed(nav, w.X172[1]), `the tab "${w.X172[1]}"`);
     const pushed = p.router.navs.slice(before).find((x) => x.to === NODES && !x.replace);

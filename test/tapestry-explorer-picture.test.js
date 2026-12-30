@@ -116,7 +116,7 @@ let wCache = null;
 function W() {
   if (wCache) return wCache;
   wCache = {
-    K1kind: words('K1', 'Kind line')[0],
+    K1kind: words('K1', 'Kind line')[0].replace(/\*\*/g, ''),
     K1title: words('K1', 'Title')[0],
     L4: words('L4', 'Accessible name')[0],
     L8: words('L8', 'Accessible name')[0],
@@ -530,7 +530,10 @@ async function open(o = {}) {
     const context = { onReadStatus: (s) => { p.status.push(s); } };
     // With `graph`, the tapestry the address names is in view, as in ExplorerPage.
     const Graph = o.graph ? p.env.load(path.join(EXPLORER, 'GraphContext.jsx')).GraphProvider : null;
-    function ExplorerShell() { return Graph ? h(Graph, { onReadStatus: context.onReadStatus }, h(Outlet, { context })) : h(Outlet, { context }); }
+    // The bar's second row holds the graph's tabs (ADR tapestry-explorer-finish/0007 Decision 1).
+    const Tabs = p.env.load(path.join(EXPLORER, 'GraphTabs.jsx')).default;
+    const page = () => h('div', null, h(Tabs), h(Outlet, { context }));
+    function ExplorerShell() { return Graph ? h(Graph, { onReadStatus: context.onReadStatus }, page()) : page(); }
     ref.tree = [{ path: '/explorer', element: h(ExplorerShell), children: routes }];
     await p.env.mount(h(ref.RouterRoot));
     await calm(p);
@@ -648,7 +651,7 @@ test('PP1: "Tabs of Whole graph" (L4) renders "Concepts", "Nodes", "Picture", "H
   await withPicture({}, 'PP1', async (p) => {
     const tree = p.env.tree;
     assert(p.routes.some((r) => r.path === 'picture'), 'explorerRoutes.jsx holds { path: "picture" }');
-    assert(hasText(tree, w.K1kind) && show(h1s(tree)) === show([w.K1title]), `K1 kind line and h1 "${w.K1title}" show`);
+    assert(hasText(tree, w.K1kind) && show(h1s(tree)) === show([w.X172[2]]), `K1 kind line and h1 "${w.X172[2]}" show`);
     const nav = graphTabs(tree);
     const navName = fill(w.L4, { name: w.K1title });
     assert(nav && nav.props['aria-label'] === navName, `nav carries aria-label "${navName}"`);
@@ -707,7 +710,7 @@ test('PP1a: the "Health Audit" tab (X172) opens /explorer/health-audit on "Overv
       const sub = subTabs(tree);
       assert(sub && show(tabState(sub)) === show(subWant(at)), `at ${at}, the row "${subName}" holds HA2 with ${w.HA2[i]} current; got ${show(sub && tabState(sub))}`);
       assert(hasText(tree, w.HA2[i]) && !hasText(tree, w.HA1), `at ${at}, the card shows "${w.HA2[i]}", and not HA1 "${w.HA1}"`);
-      assert(hasText(tree, w.K1kind) && show(h1s(tree)) === show([w.K1title]), `at ${at}, K1 kind line and h1 "${w.K1title}" show`);
+      assert(hasText(tree, w.K1kind) && show(h1s(tree)) === show([w.X172[3]]), `at ${at}, K1 kind line and h1 "${w.X172[3]}" show`);
       const plan = [w.HA3, ...w.HA4, w.HA5, w.HA6, ...w.HA7];
       const stays = i === 0 ? w.HA7 : [];
       assert(show(plan.filter((x) => hasText(tree, x))) === show(stays), `${w.HA2[i]} shows ${i === 0 ? 'the stats HA7 alone' : 'nothing'} of the plan HA3 to HA7; got ${show(plan.filter((x) => hasText(tree, x)))}`);

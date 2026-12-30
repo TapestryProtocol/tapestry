@@ -5,11 +5,15 @@ import {
   NAMES, COUNTS, namesDone, cellState, sitsState, stripShows, countText, mergeCounts, mergePlacement, choiceOf, choiceCounts,
   sitsUnderParts, sitsUnderText,
 } from '@tapestry/explorerConcepts';
-import { readView, withView } from '@tapestry/explorerTable';
+import { FILTER_FROM, readView, withView } from '@tapestry/explorerTable';
 import { conceptThreads } from '@tapestry/threads';
 import { canChange } from '@tapestry/explorerChange';
+import { Button } from './ds/Button';
 import { Card } from './ds/Card';
-import ExplorerTable from './ExplorerTable';
+import ExplorerTable, { ChoiceList, FilterBox } from './ExplorerTable';
+import GraphHead from './GraphHead';
+import PageColumns from './PageColumns';
+import useFilterBox from './useFilterBox';
 import Parts from './Parts';
 import { useTrailLinks } from './useTrail';
 import Skeleton from './Skeleton';
@@ -44,9 +48,8 @@ import { buildTableListSnapshot, usePanels } from './PanelsContext';
  * placement answer's `word`.
  *
  * Making a concept (tapestry-explorer-change #15; ADR tapestry-explorer-change/0015 Decisions 5 and 10). For a reader
- * the operations let write (canChange: the owner and an admin), the card's head holds "New concept" (CH2) at its right
- * end, in every body state. Pressed, the form (NewConceptForm) opens under the head, above the status line and the
- * body, and the control hides until it closes; Cancel returns focus to it. An empty table reads CH158 in L16's body for
+ * the operations let write (canChange: the owner and an admin), the left column ends with "New concept" (CH2), in every
+ * body state. Pressed, the form (NewConceptForm) opens at the head of the card, above the status line and the body, and the control hides until it closes; Cancel returns focus to it. An empty table reads CH158 in L16's body for
  * that reader; any other reader keeps L16. ConceptsPage renders this table for the whole graph alone, so no tapestry
  * shows the control.
  */
@@ -90,7 +93,7 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
   const [word, setWord] = useState(null);
   const [params, setParams] = useSearchParams();
   const location = useLocation();
-  // A concept deleted from its page opens this card with { focus: 'concepts-head' }: its head takes focus once for that
+  // A concept deleted from its page opens this card with { focus: 'concepts-head' }: the text under the title takes focus once for that
   // move (story tapestry-explorer-change #11; ADR tapestry-explorer-change/0011 Decision 10).
   const head = useRef(null);
   const headFor = useRef(null);
@@ -207,6 +210,8 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
     setParams(new URLSearchParams(s), { replace: true });
   }, [params, current, setParams]);
 
+  const filter = useFilterBox({ view, onView, address: location.key });
+
   const spec = useMemo(() => ({
     name: nameOf,
     choice: choiceOf,
@@ -285,9 +290,8 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
         onView={onView}
         spec={spec}
         columns={columns}
-        choices={choices}
         threads={conceptThreads}
-        filterLabel={WORDS.X79[0]}
+        filter={filter}
         noun={NOUN}
         rowKey={(row) => row.tapestryKey}
         rowName={(row) => nameOf(row) || WORDS.X84}
@@ -305,17 +309,24 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
   }
   const reading = names === NAMES.reading || (names === NAMES.in && !shows && !choiceUnread);
 
+  const newConcept = canWrite && !formOpen;
+
   return (
-    <Card className="explorer-table-card explorer-table-card-woven">
-      <div ref={head} tabIndex={-1} className="explorer-change-head">
-        <p className="explorer-table-head body-small">{WORDS.CP1}</p>
-        {canWrite && !formOpen ? (
-          <button ref={newControl} type="button" className="explorer-text-control body-small" onClick={() => setFormOpen(true)}>{WORDS.CH2}</button>
-        ) : null}
-      </div>
-      {formOpen ? <NewConceptForm onReadStatus={onReadStatus} onClose={closeForm} /> : null}
-      <p role="status" className="explorer-status body-small">{captionOn && reading ? WORDS.X85[0] : null}</p>
-      {body}
-    </Card>
+    <PageColumns
+      head={<GraphHead title={WORDS.X172[0]} lead={WORDS.CP1} leadRef={head} />}
+      field={shows && rows.length >= FILTER_FROM ? <FilterBox label={WORDS.X79[0]} box={filter} /> : null}
+      controls={shows || newConcept ? (
+        <>
+          {shows ? <ChoiceList choices={choices} view={view} box={filter} threads={conceptThreads} stacked /> : null}
+          {newConcept ? <Button ref={newControl} variant="primary" onClick={() => setFormOpen(true)}>{WORDS.CH2}</Button> : null}
+        </>
+      ) : null}
+    >
+      <Card className="explorer-table-card explorer-table-card-woven">
+        {formOpen ? <NewConceptForm onReadStatus={onReadStatus} onClose={closeForm} /> : null}
+        <p role="status" className="explorer-status body-small">{captionOn && reading ? WORDS.X85[0] : null}</p>
+        {body}
+      </Card>
+    </PageColumns>
   );
 }

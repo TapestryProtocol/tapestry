@@ -5,7 +5,7 @@ import BrokenEnds from './BrokenEnds';
 import DemoPanel from './DemoPanel';
 import FailurePanel from './FailurePanel';
 import GraphHead from './GraphHead';
-import GraphTabs from './GraphTabs';
+import PageColumns from './PageColumns';
 import WeftPanel from './WeftPanel';
 import { Button } from './ds/Button';
 import { FAILED, READING, useReadOne } from './readAll';
@@ -53,9 +53,7 @@ export default function FindingsPage() {
   const { state, value, failure, retry, refresh } = useReadOne(CHECK, {}, read, onReadStatus);
   const broken = new Set(value ? value.brokenEnds.map((e) => e.rule) : []);
   return (
-    <>
-      <GraphHead />
-      <GraphTabs />
+    <PageColumns head={<GraphHead title={FINDINGS.tab} />}>
       <section className="explorer-findings" aria-label={FINDINGS.tab}>
         <div role="status">{state === READING ? <p className="body-small">{FINDINGS.checking}</p> : null}</div>
         {state === FAILED ? <FailurePanel title={FINDINGS.failed} detail={failure && failure.detail} onTryAgain={retry} /> : null}
@@ -78,6 +76,6 @@ export default function FindingsPage() {
           </>
         ) : null}
       </section>
-    </>
+    </PageColumns>
   );
 }

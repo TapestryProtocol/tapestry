@@ -258,7 +258,6 @@ export default function TapestryNodesTable() {
 
   return (
     <Card className="explorer-table-card">
-      <p className="explorer-table-head body-small">{WORDS.CP9}</p>
       <p role="status" className="explorer-status body-small">
         {captionOn && isLoading ? fill(WORDS.X85[3], { name: FILLS.thisTapestry }) : null}
       </p>

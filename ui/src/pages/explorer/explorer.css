@@ -316,19 +316,151 @@
   padding: var(--space-6);
 }
 
-/* The context row under the top bar, while the gate is open: the trail "Where you are", then "Copy link"
-   (tapestry-explorer-connections #1; ADR tapestry-explorer-connections/0001 Decision 5; B23 narrow trail under
-   1024 px). */
+/* Every page but Set up is as wide as the window: the bar's inner column, its second row and the page have one padding at
+   each side, so the logo stands over the page's left edge (tapestry-explorer-finish #12; ADR
+   tapestry-explorer-finish/0007 Decision 2). A brain's bar is wider here alone: on Home and Settings it keeps its own
+   column. */
+@media (max-width: 860px) {
+  .explorer {
+    --page-pad: var(--space-4);
+  }
+}
+.explorer.explorer-wide .explorer-top-bar .explorer-top-bar-inner,
+.explorer.explorer-wide .brain-top-bar .brain-top-bar-inner {
+  max-width: none;
+  padding: 0 var(--page-pad);
+}
+.explorer.explorer-wide .explorer-body {
+  max-width: none;
+  padding: var(--space-6) var(--page-pad);
+}
+
+/* The bar's second row, while the gate is open: the graph's tabs, the graph picker, and the search box at its end
+   (ADR tapestry-explorer-finish/0007 Decision 1). It is one line where its items fit. Under 1000 px the tabs have a line
+   of their own. */
 .explorer .explorer-context-row {
   position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: 0 var(--page-pad);
+}
+.explorer .explorer-context-row .explorer-tabs {
+  flex: 0 1 auto;
+}
+@media (max-width: 999px) {
+  .explorer .explorer-context-row {
+    padding-bottom: var(--space-2);
+  }
+  .explorer .explorer-context-row .explorer-tabs {
+    flex: 1 1 100%;
+  }
+  .explorer .explorer-context-row .explorer-picker-wrap {
+    margin-left: calc(-1 * var(--space-2));
+  }
+}
+
+/* Where the page is: the trail "Where you are", "Copy link", and "Show list" where there is one
+   (tapestry-explorer-connections #1; ADR tapestry-explorer-finish/0007 Decision 5; B23 narrow trail under 1024 px). */
+.explorer .explorer-page-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+}
+.explorer .explorer-side .explorer-trail {
+  flex: 1 1 100%;
+}
+
+/* A page in two columns (ADR tapestry-explorer-finish/0007 Decision 4): where the page is, its words and its controls at
+   the left, the content beside them. */
+.explorer .explorer-columns {
+  display: grid;
+  grid-template-columns: var(--side-w) minmax(0, 1fr);
+  gap: 0 var(--side-gap);
+  align-items: start;
+}
+.explorer .explorer-columns-main {
+  min-width: 0;
+}
+.explorer .explorer-side {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-side .explorer-head {
+  margin-top: var(--space-2);
+}
+.explorer .explorer-side .explorer-title-block {
+  margin-top: var(--space-2);
+}
+.explorer .explorer-lead {
+  max-width: 34ch;
+  margin-top: var(--space-2);
+}
+.explorer .explorer-side .explorer-filter {
+  display: grid;
+  gap: var(--space-1-5);
+  margin-top: var(--space-5);
+}
+.explorer .explorer-side .explorer-filter input {
+  width: 100%;
+}
+.explorer .explorer-side-controls {
+  display: grid;
+  gap: var(--space-6);
+  justify-items: start;
+  margin-top: var(--space-8);
+}
+/* The choices of a table one under the other: the words at the start of each, its count at the end. */
+.explorer .explorer-choices-stacked {
+  display: grid;
+  gap: var(--space-1);
+  justify-self: stretch;
+}
+.explorer .explorer-choices-stacked .explorer-choice {
   justify-content: space-between;
-  gap: var(--space-2);
-  max-width: var(--container-app);
-  margin: 0 auto;
-  padding: var(--space-4) var(--space-6) 0;
+  gap: var(--space-2-5);
+  width: 100%;
+  height: auto;
+  min-height: var(--control-h);
+  text-align: left;
+}
+.explorer .explorer-choices-stacked .explorer-choice-count {
+  flex: none;
+  overflow-wrap: normal;
+}
+/* A text button here starts where the words over it start. */
+.explorer .explorer-side .explorer-text-control {
+  margin-left: calc(-1 * var(--space-2));
+}
+@media (max-width: 1300px) {
+  .explorer .explorer-columns {
+    display: block;
+  }
+  .explorer .explorer-side-controlled {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 var(--space-10);
+  }
+  .explorer .explorer-side-controls {
+    align-self: end;
+    margin-top: 0;
+  }
+  .explorer .explorer-lead {
+    max-width: 62ch;
+  }
+  .explorer .explorer-columns-main {
+    margin-top: var(--space-6);
+  }
+}
+@media (max-width: 860px) {
+  .explorer .explorer-side-controlled {
+    display: block;
+  }
+  .explorer .explorer-side-controls {
+    margin-top: var(--space-8);
+  }
 }
 .explorer .explorer-trail {
   flex: 1 1 auto;
@@ -467,16 +599,26 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
-/* A wide table keeps the width it has in a full window, the page less its padding and the card's two edges, so each
-   column keeps its share. In a narrower window it scrolls sideways in its box (Table card, rule 2; B23;
-   R3-NarrowConcepts). */
-.explorer .explorer-table-wide {
-  min-width: calc(var(--container-app) - 2 * var(--space-6) - 2 * var(--line-1));
+/* A table takes the width it has and its long cells wrap, so it never scrolls sideways (ADR tapestry-explorer-finish/0007
+   Decision 2). */
+.explorer .explorer-table tbody th,
+.explorer .explorer-table tbody td {
+  overflow-wrap: anywhere;
 }
-/* A column whose words stay on one line, so a row keeps its 48 px and a wide table scrolls sideways in its box (Table
-   card, rule 2; R3-NarrowConcepts). */
-.explorer .explorer-table .explorer-one-line {
-  white-space: nowrap;
+.explorer .explorer-scroll {
+  container-type: inline-size;
+}
+/* In a narrow box the cells stand closer, and "Sort" goes under its heading's term. */
+@container (max-width: 860px) {
+  .explorer .explorer-table td {
+    padding-inline: var(--space-2);
+  }
+  .explorer .explorer-heading {
+    flex-wrap: wrap;
+  }
+  .explorer .explorer-table th.explorer-num .explorer-heading {
+    justify-content: flex-end;
+  }
 }
 
 /* A cell that holds a button takes the control padding, so a row of one line keeps 48 px and a line (Table card,
@@ -1943,11 +2085,10 @@
 }
 /* The Graphical View's preview is wider where the picture keeps its 640 px beside it (ledger row
    2026-12-26-graphical-view-panel-shows-json). A page with that view never has the list panel, so docking is as it was. What it adds
-   comes first from the empty margin at the right of --container-app, so on a wide screen the picture loses nothing. */
+   comes from the picture, since the page fills the window. */
 @media (min-width: 1280px) {
   .explorer .explorer-preview-panel.explorer-preview-wide {
     width: var(--panel-json-w);
-    margin-right: calc(-1 * clamp(0px, (100vw - var(--container-app)) / 2, var(--panel-json-w) - var(--panel-w)));
   }
 }
 /* Its two tabs are buttons that look like a page's tabs, and its raw JSON wraps, then scrolls inside its own box. */
@@ -2257,21 +2398,28 @@
 /* Search box, floating search panel, result rows, and results page P12 (tapestry-explorer-search-tapestries #1; B15). */
 .explorer .explorer-search-wrap {
   position: relative;
+  flex: 1 1 var(--basis-pane);
+  max-width: var(--panel-wide-w);
   margin-left: auto;
   display: flex;
   align-items: center;
 }
 .explorer .explorer-search-field {
+  flex: 1 1 auto;
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
 }
 .explorer .explorer-search-label {
+  max-width: 50%;
   color: var(--text-body);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .explorer .explorer-search-input {
-  width: var(--input-w);
+  flex: 1 1 var(--space-16);
+  width: auto;
+  min-width: 128px;
   background: var(--surface-card);
 }
 .explorer .explorer-search-panel {
@@ -2301,8 +2449,8 @@
   .explorer .explorer-search-panel {
     width: auto;
     max-width: none;
-    left: var(--space-6);
-    right: var(--space-6);
+    left: var(--page-pad);
+    right: var(--page-pad);
   }
 }
 .explorer .explorer-search-rows {
@@ -2425,6 +2573,7 @@
   position: relative;
   display: inline-flex;
   align-items: center;
+  max-width: var(--panel-w);
 }
 .explorer .explorer-picker-controls {
   display: inline-flex;
@@ -2468,8 +2617,8 @@
   .explorer .explorer-picker-panel {
     width: auto;
     max-width: none;
-    left: var(--space-6);
-    right: var(--space-6);
+    left: var(--page-pad);
+    right: var(--page-pad);
   }
 }
 .explorer .explorer-picker-pane {

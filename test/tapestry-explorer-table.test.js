@@ -321,6 +321,7 @@ function stubMap(h, ref, nav) {
       },
       // Every navigation gets a key of its own, as the router's createLocation gives one (review round 2).
       useLocation: () => ({ pathname: '/explorer/concepts', search: nav.params.toString() ? `?${nav.params}` : '', hash: '', state: null, key: nav.version ? `k${nav.version}` : 'default' }),
+      useOutletContext: () => ({}),
       useNavigate: () => (to) => { throw new Error(`the Concepts table navigated to ${show(to)}`); },
     },
     'pages/explorer/ds/Button': { __esModule: true, default: Button, Button },
@@ -1148,7 +1149,7 @@ test('CT17: in explorer.css, the heading row sticks to the top of a box that scr
 test('CT18: ui/src/pages/explorer/ExplorerTable.jsx exists, and ConceptsTable.jsx renders it and reads the address with useSearchParams', () => {
   assert(fs.existsSync(SHARED), `ui/src/pages/explorer/ExplorerTable.jsx exists (${ADR} Decision 4)`);
   const src = fs.readFileSync(TABLE, 'utf8');
-  assert(/import\s+(?:ExplorerTable|\{[^}]*\bExplorerTable\b[^}]*\})\s+from\s+['"]\.\/ExplorerTable(?:\.jsx)?['"]/.test(src) && /<ExplorerTable\b/.test(src), 'ConceptsTable.jsx imports ExplorerTable from ./ExplorerTable and renders it');
+  assert(/import\s+(?:ExplorerTable(?:,\s*\{[^}]*\})?|\{[^}]*\bExplorerTable\b[^}]*\})\s+from\s+['"]\.\/ExplorerTable(?:\.jsx)?['"]/.test(src) && /<ExplorerTable\b/.test(src), 'ConceptsTable.jsx imports ExplorerTable from ./ExplorerTable and renders it');
   assert(/\buseSearchParams\b/.test(src) && /from\s+['"]react-router-dom['"]/.test(src), `ConceptsTable.jsx reads the view with react-router-dom's useSearchParams (${ADR} Decision 5)`);
 });
 

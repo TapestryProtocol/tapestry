@@ -253,6 +253,8 @@ export function useTrail({ active, onReadStatus, graphKey: givenGraph = null, ta
 }
 
 export const TrailContext = createContext(null);
+/** { items, onMore }: the trail itself, for the line that shows it (PageLine.jsx). */
+export const TrailLineContext = createContext(null);
 
 // Outside ExplorerPage, as a page rendered alone: today's addresses, no route, and no report.
 const PLAIN = {

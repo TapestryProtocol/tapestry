@@ -97,6 +97,8 @@
   --brand-primary: 28 31 41;               /* solid */
   --brand-primary-hover: 90 31 214;        /* thread-1 */
   --brand-link: 28 31 41;                  /* text */
+  --side-w: 300px;                         /* the left column of a page */
+  --side-gap: 64px;                        /* and between it and the content */
 }
 [data-skin="2"][data-appearance="dark"]:root .explorer {
   --background: 231.43 16.28% 8.43%;
@@ -441,6 +443,17 @@
   background: var(--tp-block);
   box-shadow: none;
 }
+/* The graph's tabs in the bar's second row: their words start over the page's left edge. */
+[data-skin="2"] .explorer .explorer-context-row .explorer-tabs {
+  gap: 2px;
+  margin-left: -14px;
+}
+[data-skin="2"] .explorer .explorer-context-row .explorer-tab {
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--tp-round);
+}
 
 /* ── 7. Cards and lists ───────────────────────────────────────────────────────────────────────────────────────────── */
 [data-skin="2"] .explorer :is(.explorer-list-panel, .explorer-preview-panel) {
@@ -562,6 +575,62 @@
 }
 [data-skin="2"] .explorer .explorer-woven .explorer-choice:is(*, :hover, [aria-pressed="true"]) {
   padding-left: 38px;
+}
+/* The choices one under the other are lines of one list, and the one that is on is a small sheet. */
+[data-skin="2"] .explorer .explorer-choices-stacked {
+  gap: 0;
+}
+[data-skin="2"] .explorer .explorer-choices-stacked .explorer-choice:is(*, :hover, [aria-pressed="true"]) {
+  min-height: 46px;
+  padding: 6px 14px 6px calc(var(--tp-lane) + var(--space-2));
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--tp-text-soft);
+  font-weight: 400;
+  line-height: 1.3;
+}
+[data-skin="2"] .explorer .explorer-choices-stacked .explorer-choice:hover:not(:disabled) {
+  color: var(--tp-text);
+}
+[data-skin="2"] .explorer .explorer-choices-stacked .explorer-choice[aria-pressed="true"]:is(*, :hover) {
+  background: var(--tp-bar);
+  box-shadow: var(--tp-lift);
+  color: var(--tp-text);
+  font-weight: 600;
+}
+[data-skin="2"] .explorer .explorer-choices-stacked .explorer-choice:focus-visible {
+  outline-offset: -3px;
+}
+[data-skin="2"] .explorer .explorer-choices-stacked .explorer-choice-count {
+  font-weight: 500;
+}
+[data-skin="2"] .explorer .explorer-side {
+  padding-top: 16px;
+}
+[data-skin="2"] .explorer .explorer-side .explorer-filter label {
+  font-weight: 500;
+}
+/* Beside a left column the content is one white sheet, and the cards in it are part of the sheet. */
+[data-skin="2"] .explorer .explorer-columns-main {
+  padding: 14px 26px 26px;
+  border-radius: var(--tp-round-sheet);
+  background: var(--tp-bar);
+  box-shadow: var(--tp-lift);
+}
+[data-skin="2"] .explorer .explorer-columns-main:not(:has(> .explorer-table-card-woven)) {
+  padding-top: 28px;
+}
+[data-skin="2"] .explorer .explorer-columns-main > :is(.explorer-table-card, .explorer-picture-card, .explorer-search-card, .explorer-mounted-card) {
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+@media (max-width: 860px) {
+  [data-skin="2"] .explorer .explorer-columns-main {
+    padding: 14px;
+  }
 }
 
 /* ── 8. States ────────────────────────────────────────────────────────────────────────────────────────────────────── */

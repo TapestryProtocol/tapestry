@@ -9,12 +9,13 @@ import GraphFailurePanel from './GraphFailurePanel';
 import GraphGraphical from './GraphGraphical';
 import GraphHead from './GraphHead';
 import GraphPicture from './GraphPicture';
-import GraphTabs from './GraphTabs';
+import PageColumns from './PageColumns';
+import PageLine from './PageLine';
 import HeadersPicture from './HeadersPicture';
 import NoNode from './NoNode';
 
 /**
- * /explorer/picture (with optional `?graph={tapestryKey}`): renders GraphHead + GraphTabs and either the
+ * /explorer/picture (with optional `?graph={tapestryKey}`): renders GraphHead in the left column and either the
  * whole-graph picture or the tapestry's scoped picture (Call 50; ADR tapestry-explorer-search-tapestries/0005),
  * or P15 GraphFailurePanel on initial graph-unreachable or timeout failure.
  *
@@ -35,13 +36,13 @@ export default function PicturePage() {
   }, [graphKey, choice]);
 
   if (graphKey && tapestryData.status === 'not-found') {
-    return <NoNode tapestryKey={graphKey} />;
+    return <><PageLine /><NoNode tapestryKey={graphKey} /></>;
   }
   if (graphKey && tapestryData.status === 'error' && isGraphFailure(tapestryData.failure)) {
-    return <GraphFailurePanel failure={tapestryData.failure} onTryAgain={retryTapestry} />;
+    return <><PageLine /><GraphFailurePanel failure={tapestryData.failure} onTryAgain={retryTapestry} /></>;
   }
   if (!graphKey && graphFailure) {
-    return <GraphFailurePanel failure={graphFailure} onTryAgain={() => setGraphFailure(null)} />;
+    return <><PageLine /><GraphFailurePanel failure={graphFailure} onTryAgain={() => setGraphFailure(null)} /></>;
   }
 
   const choices = [
@@ -53,9 +54,7 @@ export default function PicturePage() {
   if (choice !== 'supersets') {
     const Headers = choice === 'graphical' ? GraphGraphical : HeadersPicture;
     return (
-      <>
-        <GraphHead />
-        <GraphTabs />
+      <PageColumns head={<GraphHead title={WORDS.X172[2]} />}>
         <Headers
           key={graphKey || 'whole'}
           scope={graphKey ? 'tapestry' : 'whole'}
@@ -66,7 +65,7 @@ export default function PicturePage() {
           onReadStatus={onReadStatus}
           onGraphFailure={graphKey ? null : setGraphFailure}
         />
-      </>
+      </PageColumns>
     );
   }
 
@@ -78,9 +77,7 @@ export default function PicturePage() {
       retry: retryTapestry,
     };
     return (
-      <>
-        <GraphHead />
-        <GraphTabs />
+      <PageColumns head={<GraphHead title={WORDS.X172[2]} />}>
         <GraphPicture
           key={graphKey}
           scope="tapestry"
@@ -90,15 +87,13 @@ export default function PicturePage() {
           onReadStatus={onReadStatus}
           choices={choices}
         />
-      </>
+      </PageColumns>
     );
   }
 
   return (
-    <>
-      <GraphHead />
-      <GraphTabs />
+    <PageColumns head={<GraphHead title={WORDS.X172[2]} />}>
       <GraphPicture scope="whole" onReadStatus={onReadStatus} onGraphFailure={setGraphFailure} choices={choices} />
-    </>
+    </PageColumns>
   );
 }

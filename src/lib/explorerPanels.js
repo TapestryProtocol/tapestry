@@ -11,7 +11,7 @@ const LIST_PAGE_SIZE = 25;
 const LIST_PANEL_W = 256;
 const PREVIEW_PANEL_W = 320;
 const MIN_WORK_W = 640;
-const FRAME_PAD_X = 48;
+const FRAME_PAD_X = 64;
 
 const TABLE_TAB_MAP = {
   concepts: 'concepts',

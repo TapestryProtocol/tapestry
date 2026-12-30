@@ -1673,9 +1673,9 @@ test('RD22b [node-reduction-verdict #2, AC9]: deleting a concept one of whose ow
 
 // ── RD23 to RD26: the delete's answers ───────────────────────────────────────────────────────────────────────────
 
-const conceptsHead = (tree) => visibleAll(tree, (x) => (hasClass(x, 'explorer-change-head') || hasClass(x, 'explorer-table-head') || /^h[1-6]$/.test(x.type)) && x.props.tabIndex === -1)[0] || null;
+const conceptsHead = (tree) => visibleAll(tree, (x) => (hasClass(x, 'explorer-lead') || /^h[1-6]$/.test(x.type)) && x.props.tabIndex === -1)[0] || null;
 
-test('RD23: deleting disables the card; deleted opens the Concepts page without cat, with the toast CH297, focus on the Concepts card\'s head', async () => {
+test('RD23: deleting disables the card; deleted opens the Concepts page without cat, with the toast CH297, focus on the text under the Concepts title', async () => {
   const h = hold();
   await withPage({ answers: { delete: h } }, async (p) => {
     const wrong = [];
@@ -1703,8 +1703,8 @@ test('RD23: deleting disables the card; deleted opens the Concepts page without 
       if (!close || close.props['aria-label'] !== fill(one('CH153'), { concept: 'cat' })) wrong.push(`Close is named "${fill(one('CH153'), { concept: 'cat' })}" (CH153); got ${show(close && close.props['aria-label'])}`);
     }
     const head = conceptsHead(p.env.tree);
-    if (!head) wrong.push('the Concepts card\'s head takes focus (tabIndex -1)');
-    else if (!focusedOn(p, (f) => f.props.tabIndex === -1 && flat(vtext(f)) === flat(vtext(head)))) wrong.push('focus goes to the Concepts card\'s head');
+    if (!head) wrong.push('the text under the Concepts title takes focus (tabIndex -1)');
+    else if (!focusedOn(p, (f) => f.props.tabIndex === -1 && flat(vtext(f)) === flat(vtext(head)))) wrong.push('focus goes to the text under the Concepts title');
     if (secretShown(p.env.tree)) wrong.push('none of the operation\'s words');
     assert(wrong.length === 0, `RD23 (${ADR} Decision 10, "deleted"): ${wrong.join('; ')}`);
   });

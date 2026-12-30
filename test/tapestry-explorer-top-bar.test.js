@@ -296,7 +296,7 @@ test('TB5 [AC3]: .explorer .explorer-top-bar is sticky at the top, at the shell\
 
 // ── TB6 ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('TB6 [AC3]: .explorer .explorer-top-bar-inner is a centred flex row as wide as --container-app (the shell\'s 1280 px) with --space-6 at each side (the shell\'s 24 px), the column the Explorer\'s context row already uses', () => {
+test('TB6 [AC3]: .explorer .explorer-top-bar-inner is a centred flex row as wide as --container-app (the shell\'s 1280 px) with --space-6 at each side (the shell\'s 24 px): the column of Set up, the one page story tapestry-explorer-finish #12 leaves as it was', () => {
   const rules = rulesOf(EXPLORER_CSS);
   const shell = shellBar();
   const inner = declsOf(rules, '.explorer .explorer-top-bar-inner');
@@ -309,8 +309,6 @@ test('TB6 [AC3]: .explorer .explorer-top-bar-inner is a centred flex row as wide
   if (inner.padding !== '0 var(--space-6)') wrong.push(`padding 0 var(--space-6); got ${show(inner.padding)}`);
   if (px(explorerToken('--container-app')) !== px(shell.inner['max-width'])) wrong.push(`--container-app (${show(explorerToken('--container-app'))}) equals the shell's column ${show(shell.inner['max-width'])}`);
   if (px(explorerToken('--space-6')) !== px(shell.padX)) wrong.push(`--space-6 (${show(explorerToken('--space-6'))}) equals the shell's side padding ${show(shell.padX)}`);
-  const ctx = declsOf(rules, '.explorer .explorer-context-row');
-  if (ctx['max-width'] !== 'var(--container-app)' || !/var\(--space-6\)/.test(String(ctx.padding))) wrong.push(`the context row keeps the same column (max-width var(--container-app), --space-6 at each side), so the wordmark lines up with the content; got ${show({ maxWidth: ctx['max-width'], padding: ctx.padding })}`);
   assert(wrong.length === 0, `TB6: .explorer .explorer-top-bar-inner: ${wrong.join('; ')} (${ADR} Decision 3)`);
 });
 

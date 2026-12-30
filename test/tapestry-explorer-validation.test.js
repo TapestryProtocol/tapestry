@@ -839,7 +839,9 @@ async function open(o = {}) {
     const { Outlet } = ref.routerModule;
     const context = { onReadStatus: (s) => { p.status.push(s); } };
     // The stand-in for ExplorerPage: the frame and the gate are story 1's, tested by its page suite.
-    function ExplorerShell() { return h(Outlet, { context }); }
+    // The bar's second row holds the graph's tabs (ADR tapestry-explorer-finish/0007 Decision 1).
+    const Tabs = p.env.load(path.join(EXPLORER, 'GraphTabs.jsx')).default;
+    function ExplorerShell() { return h('div', null, h(Tabs), h(Outlet, { context })); }
     ref.tree = [{ path: '/explorer', element: h(ExplorerShell), children: routes }];
     await p.env.mount(h(ref.RouterRoot));
     await calm(p);

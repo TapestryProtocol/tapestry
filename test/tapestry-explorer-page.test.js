@@ -147,7 +147,8 @@ function W() {
   const X85 = words('X85')[0];
   if (!X85.startsWith('Reading ') || X85.codePointAt(X85.length - 1) !== 0x2026) throw new Error(`words file: X85's first string is not "Reading … …": ${show(X85)}`);
   wordsMemo = {
-    K1: { kind: words('K1', 'Kind line')[0], title: words('K1', 'Title')[0] },
+    X13: words('X13')[0],
+    K1: { kind: words('K1', 'Kind line')[0].replace(/\*\*/g, ''), title: words('K1', 'Title')[0] },
     CP1: words('CP1', 'Caption')[0],
     X1: words('X1')[0], X2: words('X2')[0], X3: words('X3')[0], X5: words('X5')[0], X6: words('X6')[0],
     X21: words('X21')[0], X212: words('X212')[0], X22: words('X22')[0], X24: words('X24')[0], X25: words('X25')[0],
@@ -899,7 +900,8 @@ function p29Problems(tree, where, want) {
   return out;
 }
 /**
- * P31: at most one design system Button is primary, and it is X28 where X28 shows; every other mounted Button, "Try
+ * P31: at most one design system Button is primary, and it is X28 where X28 shows, or CH2 in the left column of the
+ * Concepts page (ADR tapestry-explorer-finish/0007 Decision 4); every other mounted Button, "Try
  * again" included, is secondary (design guide: "One filled button to a page"; the failure panel mounts the Button
  * secondary for "Try again", and the refusal the Button primary for "Sign in").
  */
@@ -918,7 +920,7 @@ function p31Problems(tree, where) {
   for (const b of buttonsReading(tree, w.X33)) {
     if (!isDs(b) || variant(b) !== 'secondary') out.push(`P31 (${where}): "${w.X33}" (X33) is the design system's Button secondary (the failure panel's source in the design guide); got ${form(b)}`);
   }
-  const others = ds.filter((b) => ![w.X28, w.X33].includes(vtext(b).trim()) && variant(b) !== 'secondary');
+  const others = ds.filter((b) => ![w.X28, w.X33, w.CH2].includes(vtext(b).trim()) && variant(b) !== 'secondary');
   if (others.length) out.push(`P31 (${where}): every mounted Button other than "${w.X28}" is secondary; got ${show(others.map((b) => [vtext(b).trim(), variant(b)]))}`);
   return out;
 }
@@ -1070,7 +1072,7 @@ test('P2: a role check that answers 500, fails on the network, or answers text t
       frameChecks(tree, `the second check running after ${what}`, w.X21);
       await release(p, again, ROLE.owner);
       tree = p.env.tree;
-      assert(h1Texts(tree)[0] === w.K1.title && namesReads(p).length >= 1, `P2 (${what}): an owner answer opens the Concepts table ("${w.K1.title}" and a names read); got h1 ${show(h1Texts(tree))} and ${namesReads(p).length} names reads`);
+      assert(h1Texts(tree)[0] === w.X172[0] && namesReads(p).length >= 1, `P2 (${what}): an owner answer opens the Concepts table ("${w.X172[0]}" and a names read); got h1 ${show(h1Texts(tree))} and ${namesReads(p).length} names reads`);
       healthy(p, what);
     } finally { p.restore(); }
   }
@@ -1100,7 +1102,7 @@ test('P3: an ordinary visit makes one role check, whether AuthContext settles be
       await setAuth(p, p.kit.OWNER_ANN);
       assert(checks(p) === 1, `P3 (AuthContext settles first): AuthContext settling starts no check; got ${checks(p)} checks`);
       await release(p, held, ROLE.owner);
-      assert(h1Texts(p.env.tree)[0] === w.K1.title, `P3 (AuthContext settles first): the owner answer opens the table; h1 ${show(h1Texts(p.env.tree))}`);
+      assert(h1Texts(p.env.tree)[0] === w.X172[0], `P3 (AuthContext settles first): the owner answer opens the table; h1 ${show(h1Texts(p.env.tree))}`);
       await setAuth(p, p.kit.OWNER_AS_GUEST);
       await setAuth(p, p.kit.NOBODY);
       assert(checks(p) === 1, `P3 (AuthContext settles first): one role check for the whole visit, and none when AuthContext changes later; got ${checks(p)}`);
@@ -1110,7 +1112,7 @@ test('P3: an ordinary visit makes one role check, whether AuthContext settles be
   {
     const p = await openPage({ check: [ROLE.owner], auth: 'LOADING' });
     try {
-      assert(h1Texts(p.env.tree)[0] === w.K1.title, `P3 (the check answers first): the owner answer opens the table; h1 ${show(h1Texts(p.env.tree))}`);
+      assert(h1Texts(p.env.tree)[0] === w.X172[0], `P3 (the check answers first): the owner answer opens the table; h1 ${show(h1Texts(p.env.tree))}`);
       await setAuth(p, p.kit.OWNER_ANN);
       await setAuth(p, p.kit.OWNER_AS_GUEST);
       await setAuth(p, p.kit.NOBODY);
@@ -1149,7 +1151,7 @@ test('P4: on the owner\'s page the top bar reads in order: the home link to "/" 
     const hostLinks = all(tree, (n) => n.type === 'a' && text(n).includes(HOST));
     if (hostLinks.length) problems.push(`P4: the host stands as plain text, no link (ADR Decision 4); got ${hostLinks.length} link(s) holding it`);
     assert(problems.length === 0, problems.join('; '));
-    frameChecks(tree, "the owner's page", w.K1.title);
+    frameChecks(tree, "the owner's page", w.X172[0]);
     healthy(p);
   } finally { p.restore(); }
 });
@@ -1159,10 +1161,10 @@ test('P5: an admin\'s page shows the role line "You are an admin here" (X3) in t
   try {
     const w = W();
     const tree = p.env.tree;
-    assert(h1Texts(tree)[0] === w.K1.title, `P5: an admin answer opens the table; h1 ${show(h1Texts(tree))}`);
+    assert(h1Texts(tree)[0] === w.X172[0], `P5: an admin answer opens the table; h1 ${show(h1Texts(tree))}`);
     assert(hasText(outsideMain(tree), w.X3), `P5: the top bar reads "${w.X3}" (X3) for an admin (ADR Decision 4); it reads ${show(tokens(outsideMain(tree)))}`);
     assert(!hasText(tree, w.X2), `P5: an admin's page does not read "${w.X2}" (X2)`);
-    frameChecks(tree, "an admin's page", w.K1.title);
+    frameChecks(tree, "an admin's page", w.X172[0]);
     healthy(p);
   } finally { p.restore(); }
 });
@@ -1174,7 +1176,7 @@ test('P6: the open menu on the owner\'s page, in a window narrower than 1024 px,
   try {
     const w = W();
     const M = w.MENU;
-    assert(h1Texts(p.env.tree)[0] === w.K1.title, `P6: the owner answer opens the table; h1 ${show(h1Texts(p.env.tree))}`);
+    assert(h1Texts(p.env.tree)[0] === w.X172[0], `P6: the owner answer opens the table; h1 ${show(h1Texts(p.env.tree))}`);
     let dd = await openMenu(p, 'P6');
     const problems = [];
     const t = tokens(dd);
@@ -1208,7 +1210,7 @@ test('P6: the open menu on the owner\'s page, in a window narrower than 1024 px,
       assert(written.length > 0 && written.every((v) => v === value), `P6: pressing "${choice}" sets the Appearance choice '${value}' and no other; it set ${show(written)} (all choices set: ${show(p.seen.appearance)})`);
     }
     dd = dropdownOf(p.env.tree) || dd;
-    frameChecks(p.env.tree, "the owner's page with the account menu open", w.K1.title);
+    frameChecks(p.env.tree, "the owner's page with the account menu open", w.X172[0]);
     healthy(p);
   } finally { p.restore(); }
 });
@@ -1269,7 +1271,7 @@ test('P8: a guest or customer answer shows X22 with the host as the main heading
       if (!hasText(main, x24)) problems.push(`X24 reads ${show(x24)} (ADR Decision 4: the name the account menu shows); main reads ${show(lines(main))}`);
       if (!hasText(main, w.X25)) problems.push(`X25 ${show(w.X25)} shows`);
       if (roleLines(tree).length) problems.push(`no role line on a refusal; got ${show(roleLines(tree))}`);
-      const table = [w.K1.title, w.K1.kind, w.CP1, ...w.X86].filter((s) => hasText(tree, s));
+      const table = [w.X172[0], w.K1.kind, w.CP1, ...w.X86].filter((s) => hasText(tree, s));
       if (table.length) problems.push(`no name of the thing asked for: nothing of the Concepts table; got ${show(table)}`);
       if (listCalls(p).length) problems.push(`no list-concepts request for a refused reader; got ${show(listCalls(p).map((c) => c.url))}`);
       assert(problems.length === 0, `P8 (${what}): ${problems.join('; ')}`);
@@ -1331,7 +1333,7 @@ test('P10: pressing "Sign in" calls login() once and disables "Sign in" until th
     frameChecks(p.env.tree, 'the sign-in\'s check running', fill(w.X26, { host: HOST }));
     await release(p, signInCheck, ROLE.owner);
     const tree = p.env.tree;
-    assert(h1Texts(tree)[0] === w.K1.title && namesReads(p).length >= 1, `P10: the owner answer opens the table in place; h1 ${show(h1Texts(tree))}, ${namesReads(p).length} names reads`);
+    assert(h1Texts(tree)[0] === w.X172[0] && namesReads(p).length >= 1, `P10: the owner answer opens the table in place; h1 ${show(h1Texts(tree))}, ${namesReads(p).length} names reads`);
     assert(p.seen.navigated.length === 0 && p.seen.history.length === 0, `P10: the table opens with no navigation, at the same address (ADR Decision 4); got ${show({ navigated: p.seen.navigated, history: p.seen.history })}`);
     healthy(p);
   } finally { p.restore(); }
@@ -1367,7 +1369,7 @@ function shapeOf(n, subs) {
   return JSON.stringify(go(n));
 }
 
-test('P12: the owner\'s page opens on the Concepts table at /explorer/concepts; the main area reads K1\'s kind line, "Whole graph" (its one h1) with no sentence under it, CP1, the column headers "Name", "Sets", "Properties" and "Elements", then the rows; CP1 and the table stand in one card under the page head; no row shows its author\'s key or marks who owns it', async () => {
+test('P12: the owner\'s page opens on the Concepts table at /explorer/concepts; the main area reads K1\'s kind line, "Concepts" (its one h1), CP1 under it, the column headers "Name", "Sets", "Properties" and "Elements", then the rows; the table stands in one card beside the page head; no row shows its author\'s key or marks who owns it', async () => {
   const p = await openPage({ auth: 'LOADING' });
   try {
     const w = W();
@@ -1379,18 +1381,15 @@ test('P12: the owner\'s page opens on the Concepts table at /explorer/concepts; 
     // (the kind word set semibold, design guide: "Kind line ... with the kind word at 600") does not move or hide it.
     const order = visibleStrings(main);
     // Story #2: a heading's term stands beside its sort button, so its place is the first visible string that reads it.
-    // Story tapestry-explorer-nodes #1 and tapestry-explorer-search-tapestries #3: the tabs "Concepts", "Nodes", "Picture" and "Health Audit" (X172) stand between the title and CP1.
-    const [tabConcepts, tabNodes, tabPicture, tabHealthAudit] = w.X172;
-    const pos = [w.K1.kind, w.K1.title, tabConcepts, tabNodes, tabPicture, tabHealthAudit, w.CP1, ...w.X86, ROWS[0].name].map((s) => (w.X86.includes(s) ? order.findIndex((l) => l.text === s) : placeOf(main, order, s).first));
-    assert(pos.every((v, i) => v >= 0 && (i === 0 || v > pos[i - 1])), `P12: the main area reads, in order, ${show([w.K1.kind, w.K1.title, tabConcepts, tabNodes, tabPicture, tabHealthAudit, w.CP1, ...w.X86, 'the rows'])} (story, The Concepts table; P1 and B5; the tabs under the title); positions ${show(pos)} in ${show(t)}`);
-    const afterTitle = order[placeOf(main, order, w.K1.title).last + 1];
-    assert(placeOf(main, order, tabConcepts).first === placeOf(main, order, w.K1.title).last + 1, `P12: no sentence stands under "${w.K1.title}" (K1: none): the tabs come next (ADR tapestry-explorer-nodes/0001 Decision 7); after it comes ${show(afterTitle && afterTitle.text)}`);
-    const afterTabs = order[placeOf(main, order, tabHealthAudit).last + 1];
-    assert(placeOf(main, order, w.CP1).first === placeOf(main, order, tabHealthAudit).last + 1, `P12: CP1 comes right after the tabs; after "${tabHealthAudit}" comes ${show(afterTabs && afterTabs.text)}`);
+    // Story tapestry-explorer-finish #12: the tabs stand in the bar, over main, and CP1 comes right after the title.
+    const h1At = order.findIndex((l, i) => i > placeOf(main, order, w.K1.kind).last && l.text === w.X172[0]);
+    const pos = [w.K1.kind, w.X172[0], w.CP1, ...w.X86, ROWS[0].name].map((s) => (s === w.X172[0] ? h1At : w.X86.includes(s) ? order.findIndex((l) => l.text === s) : placeOf(main, order, s).first));
+    assert(pos.every((v, i) => v >= 0 && (i === 0 || v > pos[i - 1])), `P12: the main area reads, in order, ${show([w.K1.kind, w.X172[0], w.CP1, ...w.X86, 'the rows'])} (story, The Concepts table; P1 and B5); positions ${show(pos)} in ${show(t)}`);
+    assert(placeOf(main, order, w.CP1).first === h1At + 1, `P12: CP1 comes right after the title (ADR tapestry-explorer-finish/0007 Decision 4); after it comes ${show(order[h1At + 1] && order[h1At + 1].text)}`);
     assert(show(columnHeaders(main)) === show(w.X86), `P12: the table's column headers are ${show(w.X86)} (X86, all five since story #2); got ${show(columnHeaders(main))}`);
     const card = tableCard(tree);
-    assert(card, `P12: the table stands in one card under the page head: an element inside the main region, holding the table, and holding neither the h1 "${w.K1.title}" nor the kind line (story, "then one card"); the main region holds ${all(main, (n) => n.type === 'table' || n.props.role === 'table').length} table(s)`);
-    assert(hasText(card.node, w.CP1), `P12: that one card holds both CP1 ${show(w.CP1)} and the table (story: "one card: the caption ... (CP1), and a table"; design guide, Table card: its head holds the caption); the card (${card.path}) reads ${show(tokens(card.node).slice(0, 6))}`);
+    assert(card, `P12: the table stands in one card under the page head: an element inside the main region, holding the table, and holding neither the h1 "${w.X172[0]}" nor the kind line (story, "then one card"); the main region holds ${all(main, (n) => n.type === 'table' || n.props.role === 'table').length} table(s)`);
+    assert(!hasText(card.node, w.CP1), `P12: CP1 stands in the left column, and the card holds the table alone; the card (${card.path}) reads ${show(tokens(card.node).slice(0, 6))}`);
     const names = rowsText(tree).map((r) => r[0]);
     assert(show(names) === show(ROWS.map((r) => r.name)), `P12: the rows come in the answer's name order; got ${show(names)}`);
     const shown = lines(main);
@@ -1401,7 +1400,7 @@ test('P12: the owner\'s page opens on the Concepts table at /explorer/concepts; 
     assert(own && other, 'P12: the rows "dog" and "apple" show');
     assert(shapeOf(own.node, [['tk-dog', '<key>'], ['dog', '<name>']]) === shapeOf(other.node, [['tk-apple', '<key>'], ['apple', '<name>']]), 'P12: a row the owner wrote and a row another author wrote, with the same counts, look the same: no row marks who owns it (D2)');
     assert(p.seen.navigated.length === 0 && p.seen.history.length === 0, `P12: the page stays at /explorer/concepts; got ${show({ navigated: p.seen.navigated, history: p.seen.history })}`);
-    frameChecks(tree, "the owner's table", w.K1.title);
+    frameChecks(tree, "the owner's table", w.X172[0]);
     healthy(p);
   } finally { p.restore(); }
 });
@@ -1435,7 +1434,7 @@ test('P13: every list-concepts request carries pov=everyone; the names read at l
     if (counts[1] && counts[1].query.get('cursor') !== 'c-1') problems.push(`the second counts read carries the first answer's cursor c-1; ${counts[1].url}`);
     assert(problems.length === 0, `P13: ${problems.join('; ')}`);
     assert(show(rowsText(p.env.tree)) === show(ROWS4.map((r) => SHOWN[r.name])), `P13: all four rows show with their counts; got ${show(rowsText(p.env.tree))}`);
-    frameChecks(p.env.tree, 'the owner\'s table over two pages', w.K1.title);
+    frameChecks(p.env.tree, 'the owner\'s table over two pages', w.X172[0]);
     healthy(p);
   } finally { p.restore(); }
 });
@@ -1456,7 +1455,7 @@ test('P14: counts that arrive over two pages in an order other than the names\' 
     const w = W();
     const want = [['apple', '1,234', '0', '7', SITS], ['dog', '3', '29,320', '0', SITS], ['mammal', '5', '1', '1,234,567', SITS], ['zebra', '1', '0', '2', SITS]];
     assert(show(rowsText(p.env.tree)) === show(want), `P14: each row shows the counts answered for its tapestryKey, whatever their order and page, as text in the en-US form (countText); want ${show(want)}, got ${show(rowsText(p.env.tree))}`);
-    frameChecks(p.env.tree, 'the owner\'s table with counts by key', w.K1.title);
+    frameChecks(p.env.tree, 'the owner\'s table with counts by key', w.X172[0]);
     healthy(p);
   } finally { p.restore(); }
 });
@@ -1481,7 +1480,7 @@ test('P15: while the counts read is held, the names show and no count cell holds
       }
     }
     assert(problems.length === 0, `P15: ${problems.join('; ')}`);
-    frameChecks(tree, 'the counts reading', w.K1.title);
+    frameChecks(tree, 'the counts reading', w.X172[0]);
     healthy(p);
   } finally { p.restore(); }
 });
@@ -1534,24 +1533,25 @@ test('P16: while the names read is held, a role="status" element holds X85 and n
     const statuses = withRole(main, 'status');
     assert(statuses.some((s) => vtext(s).trim() === w.X85), `P16: a role="status" element holds "${w.X85}" (X85) and nothing else a reader hears; status elements: ${show(statuses.map((s) => vtext(s).trim()))}`);
     assert(innermostReading(main, w.X85), `P16: X85 "${w.X85}" stands under no aria-hidden element, so assistive technology announces it (ADR, States: reading captions are announced as a status); the main area reads ${show(tokens(main))}`);
-    const { roots, readings } = skeletonReadings(main);
+    const { roots, readings } = skeletonReadings(all(main, (n) => /(^|\s)explorer-columns-main(\s|$)/.test(String(n.props.className || '')))[0] || main);
     const five = Object.entries(readings).filter(([, rows]) => rows.length === 5);
     assert(roots.length > 0 && five.length > 0, `P16: five skeleton rows stand under X85, each row or every bar in it carrying aria-hidden="true" (ADR, States: "X85 over five still skeleton rows ... Bars are hidden from assistive technology"); the main area holds ${roots.length} aria-hidden element(s), read as rows: ${show(Object.fromEntries(Object.entries(readings).map(([k, v]) => [k, v.length])))}`);
-    const shownBars = visibleAll(main, isBarShape);
+    const shownBars = visibleAll(main, isBarShape).filter((n) => !/explorer-copy/.test(String(n.props.className || '')) && !(ancestry(main, n) || []).some((x) => /explorer-page-line/.test(String((x.props && x.props.className) || ''))));
     assert(shownBars.length === 0, `P16: every bar is hidden from assistive technology: no empty element stands outside an aria-hidden element; got ${show(shownBars.map((n) => `<${n.type} class=${show(n.props.className || '')}>`))}`);
     // A string counts as one of these texts when it stands inside an element whose whole visible text is that text, so
     // inline markup inside a text (the kind word set semibold) is no extra text.
-    // Story tapestry-explorer-nodes #1 and tapestry-explorer-search-tapestries #3: the tabs of X172 stand under the title.
-    // Story tapestry-explorer-change #15: the owner (this page's reader) also has "New concept" (CH2) in the card's head,
+    // Story tapestry-explorer-nodes #1 and tapestry-explorer-search-tapestries #3: the tabs of X172 stand in the bar (tapestry-explorer-finish #12).
+    // Story tapestry-explorer-change #15: the owner (this page's reader) also has "New concept" (CH2) in the left column,
     // as a button, never as text in a skeleton row.
-    assert(buttonsReading(main, w.CH2).length === 1, `P16: the owner's Concepts card holds one "${w.CH2}" button (CH2) while the names read; main buttons ${show(buttons(main).map((b) => vtext(b).trim()))}`);
-    const allowed = [w.K1.kind, w.K1.title, ...w.X172, w.CP1, w.CH2, w.X85, ...w.X86];
+    assert(buttonsReading(main, w.CH2).length === 1, `P16: the owner's Concepts page holds one "${w.CH2}" button (CH2) while the names read; main buttons ${show(buttons(main).map((b) => vtext(b).trim()))}`);
+    // The trail and "Copy link" (X13) head the left column (tapestry-explorer-finish #12).
+    const allowed = [w.K1.kind, w.K1.title, w.X13, ...w.X172, w.CP1, w.CH2, w.X85, ...w.X86];
     const allowedEls = new Set(visibleAll(main, (n) => allowed.includes(vtext(n).trim())));
     const heard = visibleStrings(main).filter((l) => !l.within.some((el) => allowedEls.has(el))).map((l) => l.text);
     assert(heard.length === 0, `P16: the skeleton rows hold no text a screen reader reads: while the names read, the main area reads only the page head, CP1, "New concept" (CH2), X85 and the column headings; it also reads ${show(heard)}`);
     assert(rowsText(tree).length === 0, `P16: no row shows while the names read; got ${show(rowsText(tree))}`);
     assert(countsReads(p).length === 0, `P16: no counts read before the names are in (ADR Decision 2); got ${countsReads(p).length}`);
-    frameChecks(tree, 'the names reading', w.K1.title);
+    frameChecks(tree, 'the names reading', w.X172[0]);
     healthy(p);
   } finally { p.restore(); }
 });
@@ -1575,12 +1575,12 @@ test('P17: a names read that answers 500 or fails on the network shows "The Expl
       assert(rowsWhileFailed === 0, `P17 (${what}): no row of the table's body renders while the first read has failed (design guide, Table card, "Failed, first read": "The failure panel stands in the card under the head"); got ${rowsWhileFailed} row(s)`);
       // X43 and its "Try again" stand in the table's card, under the page head (story: "a failed first read shows ...
       // (X43) in the table's card"; design guide, Table card: "The failure panel stands in the card under the head").
-      // The card is found from the failure, in this render: where CP1 shows, the table's card is the one that holds it;
-      // where it does not (a caption drawn inside the table), the card is the element the table later stands in.
+      // The card is found from the failure, in this render. CP1 stands in the left column, outside it (story
+      // tapestry-explorer-finish #12).
       const card43 = cardAround(tree, alert);
       const cp1Shows = hasText(mainOf(tree), w.CP1);
-      assert(card43 && ancestry(card43, again17) && (!cp1Shows || hasText(card43, w.CP1)), `P17 (${what}): X43 and its "${w.X33}" stand inside the table's card under the page head${cp1Shows ? `, the card that holds CP1 ${show(w.CP1)}` : ''}, not beside it or in a card of their own; X43 stands within ${show((ancestry(mainOf(tree), alert) || []).slice(1).map(markOf))}${card43 ? `, in an element reading ${show(tokens(card43))}` : ''}`);
-      frameChecks(tree, `the names failed on ${what}`, w.K1.title);
+      assert(card43 && ancestry(card43, again17) && cp1Shows && !hasText(card43, w.CP1), `P17 (${what}): X43 and its "${w.X33}" stand inside the table's card under the page head${cp1Shows ? '' : ', with CP1 in the left column'}, not beside it or in a card of their own; X43 stands within ${show((ancestry(mainOf(tree), alert) || []).slice(1).map(markOf))}${card43 ? `, in an element reading ${show(tokens(card43))}` : ''}`);
+      frameChecks(tree, `the names failed on ${what}`, w.X172[0]);
       const failedTree = tree;
       await click(p, again17, `"${w.X33}" on X43`);
       tree = p.env.tree;
@@ -1646,7 +1646,7 @@ test('P18: a counts read that answers 500 or fails on the network fills every co
       const firstRow = dataRows(mainOf(tree))[0].node;
       const at = { strip: preorderIndex(tree, strip), firstRow: preorderIndex(tree, firstRow) };
       assert(at.strip >= 0 && at.strip < at.firstRow, `P18 (${what}): the strip stands before the table body's first row in document order ("Not counted" under the strip, story and B34; PRD 5.19: the strip stands over the card); positions in a depth-first walk ${show(at)}`);
-      frameChecks(tree, `the counts failed on ${what}`, w.K1.title);
+      frameChecks(tree, `the counts failed on ${what}`, w.X172[0]);
       await click(p, again18, `"${w.X33}" on the strip`);
       tree = p.env.tree;
       assert(namesReads(p).length === 1 && checks(p) === 1, `P18 (${what}): "${w.X33}" repeats the counts alone: no names read and no role check; got ${namesReads(p).length} names reads and ${checks(p)} checks`);
@@ -1668,7 +1668,7 @@ test('P19: a row the counts answer misses reads "Not counted" in its count cells
     const x43 = fill(w.X43, { name: w.FILLS.counts });
     const strip = panel(tree, 'alert', x43);
     assert(strip && tryAgainFor(tree, strip), `P19: the missed row stands under the strip ${show(x43)} with "${w.X33}", as a failed count does (ADR Decision 2); main reads ${show(tokens(mainOf(tree) || tree))}`);
-    frameChecks(tree, 'a row the counts missed', w.K1.title);
+    frameChecks(tree, 'a row the counts missed', w.X172[0]);
     healthy(p);
   } finally { p.restore(); }
 });
@@ -1684,7 +1684,7 @@ test('P20: an empty names answer shows "No concepts yet." (L16\'s title) and, fo
       assert(!hasText(mainOf(tree), body), `P20 (${who}): not L16's body ${show(body)}, which sends a writer to the Dashboard`);
       assert(rowsText(tree).length === 0, `P20 (${who}): no row shows; got ${show(rowsText(tree))}`);
       assert(countsReads(p).length === 0, `P20 (${who}): an empty names answer sends no counts read (story Deviations: "An empty names answer sends no counts read"); got ${countsReads(p).length}`);
-      frameChecks(tree, `no concept, ${who}`, w.K1.title);
+      frameChecks(tree, `no concept, ${who}`, w.X172[0]);
       healthy(p);
     } finally { p.restore(); }
   }
@@ -1704,7 +1704,7 @@ test('P21: a names read that answers 401 on the owner\'s page shows X29 as the m
     if (show(mainButtons) !== show([w.X28])) problems.push(`"${w.X28}" is the main area's one button; got ${show(mainButtons)}`);
     if (roleLines(tree).length) problems.push(`no role line; got ${show(roleLines(tree))}`);
     if (accountControls(tree).length) problems.push(`no account control: the gate holds no pubkey (ADR Decision 4); got ${show(accountControls(tree))}`);
-    const table = [w.K1.title, w.CP1, ...w.X86].filter((s) => hasText(tree, s));
+    const table = [w.X172[0], w.CP1, ...w.X86].filter((s) => hasText(tree, s));
     if (table.length || rowsText(tree).length) problems.push(`no table; got ${show(table)} and ${rowsText(tree).length} rows`);
     if (checks(p) !== 1) problems.push(`a 401 starts no role check; got ${checks(p)} checks`);
     assert(problems.length === 0, `P21: ${problems.join('; ')}`);
@@ -1773,7 +1773,7 @@ test('P23: with AuthContext loading throughout, through the gate\'s pass, two na
     assert(namesReads(p).length === 2 && countsReads(p).length === 2 && rowsText(p.env.tree).length === 4, `P23: the page read two names pages and two counts pages and shows four rows; got ${namesReads(p).length}, ${countsReads(p).length} and ${rowsText(p.env.tree).length}`);
     const reads = Object.fromEntries(MENU_READS.map((m) => [m, callsTo(p, m)]));
     assert(MENU_READS.every((m) => reads[m] === 1), `P23: the account menu reads each of its three addresses once; got ${show(reads)}`);
-    frameChecks(p.env.tree, 'the owner\'s table over two pages', w.K1.title);
+    frameChecks(p.env.tree, 'the owner\'s table over two pages', w.X172[0]);
     healthy(p);
   } finally { p.restore(); }
 });
@@ -1894,14 +1894,14 @@ async function buildWalk() {
   await at('the refusal, signed in (X22)', x22, { check: [ROLE.guest], auth: 'STRANGER_ANN' });
   await at('the refusal with its account menu open', x22, { check: [ROLE.guest], auth: 'STRANGER_ANN' }, menuOpen);
   await at('the refusal, signed out (X26)', fill(w.X26, { host: HOST }), { check: [ROLE.out], auth: 'NOBODY' });
-  await at('the names reading (X85)', w.K1.title, { names: [hold()] });
-  await at('the names failed (X43)', w.K1.title, { names: [R500] });
-  await at('no concept (L16)', w.K1.title, { names: [namesAnswer([])], counts: [countsAnswer([])] });
-  await at('the counts reading', w.K1.title, { counts: [hold()] });
-  await at('the counts failed', w.K1.title, { counts: [R500] });
-  await at("the owner's table", w.K1.title, {});
-  await at("the owner's table with the account menu open", w.K1.title, { auth: 'OWNER_ANN' }, menuOpen);
-  await at("an admin's table", w.K1.title, { check: [ROLE.admin], auth: 'ADMIN_BEA' });
+  await at('the names reading (X85)', w.X172[0], { names: [hold()] });
+  await at('the names failed (X43)', w.X172[0], { names: [R500] });
+  await at('no concept (L16)', w.X172[0], { names: [namesAnswer([])], counts: [countsAnswer([])] });
+  await at('the counts reading', w.X172[0], { counts: [hold()] });
+  await at('the counts failed', w.X172[0], { counts: [R500] });
+  await at("the owner's table", w.X172[0], {});
+  await at("the owner's table with the account menu open", w.X172[0], { auth: 'OWNER_ANN' }, menuOpen);
+  await at("an admin's table", w.X172[0], { check: [ROLE.admin], auth: 'ADMIN_BEA' });
   await at('signed out during a visit (X29)', w.X29, { names: [R401] });
   await at('refused after a 403, its check running', x22, { check: [ROLE.admin, hold()], counts: [R403], auth: 'ADMIN_BEA' });
   return out;
@@ -1944,11 +1944,11 @@ test('P32: from X29, "Sign in" and an owner answer with the same pubkey open the
     await click(p, signInButton(p.env.tree), `"${w.X28}" on X29`);
     const tree = p.env.tree;
     assert(p.kit.loginCalls === 1 && checks(p) === 2, `P32: "${w.X28}" calls login() once, then one role check; got ${p.kit.loginCalls} and ${checks(p)} checks`);
-    assert(h1Texts(tree)[0] === w.K1.title, `P32: the owner answer with the same pubkey opens the table again; h1 ${show(h1Texts(tree))}`);
+    assert(h1Texts(tree)[0] === w.X172[0], `P32: the owner answer with the same pubkey opens the table again; h1 ${show(h1Texts(tree))}`);
     assert(namesReads(p).length === 2, `P32: the table reads its names again (opensTable from signed-out-during-visit into owner); got ${namesReads(p).length} names reads in all`);
     assert(show(rowsText(tree)) === show(ROWS.map((r) => SHOWN[r.name])), `P32: the rows and counts show again; got ${show(rowsText(tree))}`);
     assert(accountButton(outsideMain(tree)), `P32: the account button stands in the bar again`);
-    frameChecks(tree, "the owner's table, signed in again", w.K1.title);
+    frameChecks(tree, "the owner's table, signed in again", w.X172[0]);
     healthy(p);
   } finally { p.restore(); }
 });
@@ -1966,13 +1966,13 @@ async function signOutFromMenu(p, id) {
 
 test('P33: a graph read\'s answer that arrives after the page left the owner\'s state is dropped: a late names 200 after X29 draws no table and starts no counts read; a late names 403 after X29 starts no role check; a late counts 200 after a refusal changes nothing in the main area and starts no further read (ADR Decision 3, "The table\'s reads")', async () => {
   const w = W();
-  const tableWords = [w.K1.title, w.K1.kind, w.CP1, ...w.X86];
+  const tableWords = [w.X172[0], w.K1.kind, w.CP1, ...w.X86];
   // The names read is held; "Sign out" ends at X29; then the names read answers 200 with rows.
   for (const [what, late] of [['a names read answering 200 with rows', namesAnswer(ROWS)], ['a names read answering 403', R403]]) {
     const namesHeld = hold();
     const p = await openPage({ check: [ROLE.owner, ROLE.out], names: [namesHeld], auth: 'OWNER_ANN' });
     try {
-      assert(namesReads(p).length === 1 && h1Texts(p.env.tree)[0] === w.K1.title, `P33 (${what}): the owner's table reads its names; h1 ${show(h1Texts(p.env.tree))}, ${namesReads(p).length} names reads`);
+      assert(namesReads(p).length === 1 && h1Texts(p.env.tree)[0] === w.X172[0], `P33 (${what}): the owner's table reads its names; h1 ${show(h1Texts(p.env.tree))}, ${namesReads(p).length} names reads`);
       await signOutFromMenu(p, `P33 (${what})`);
       assert(h1Texts(p.env.tree)[0] === w.X29 && checks(p) === 2, `P33 (${what}): "Sign out" and an unauthenticated answer give X29; h1 ${show(h1Texts(p.env.tree))}, ${checks(p)} checks`);
       const mainBefore = lines(mainOf(p.env.tree) || p.env.tree);
@@ -2030,19 +2030,19 @@ test('P34: an answer with the same role starts no graph read again: "Sign out" o
     await signOutFromMenu(p, 'P34');
     assert(p.kit.logoutCalls === 1 && checks(p) === 2, `P34: "Sign out" calls logout() once, then one role check; got ${p.kit.logoutCalls} and ${checks(p)} checks`);
     let tree = p.env.tree;
-    assert(h1Texts(tree)[0] === w.K1.title && show(rowsText(tree)) === show(want), `P34: while that check runs the page stays as it was (ADR Decision 3: "Any other check leaves the page as it is until it answers"); h1 ${show(h1Texts(tree))}, rows ${show(rowsText(tree))}`);
+    assert(h1Texts(tree)[0] === w.X172[0] && show(rowsText(tree)) === show(want), `P34: while that check runs the page stays as it was (ADR Decision 3: "Any other check leaves the page as it is until it answers"); h1 ${show(h1Texts(tree))}, rows ${show(rowsText(tree))}`);
     await release(p, held, ROLE.owner);
     tree = p.env.tree;
     const problems = [];
     const readsAfter = listCalls(p).map((c) => c.url);
     if (show(readsAfter) !== show(readsBefore)) problems.push(`no names or counts read goes out again; got ${show(readsAfter.slice(readsBefore.length))}`);
-    if (h1Texts(tree)[0] !== w.K1.title || show(rowsText(tree)) !== show(want)) problems.push(`the rows and counts stay; h1 ${show(h1Texts(tree))}, rows ${show(rowsText(tree))}`);
+    if (h1Texts(tree)[0] !== w.X172[0] || show(rowsText(tree)) !== show(want)) problems.push(`the rows and counts stay; h1 ${show(h1Texts(tree))}, rows ${show(rowsText(tree))}`);
     if (!accountButton(outsideMain(tree)) || !hasText(outsideMain(tree), w.X2)) problems.push(`the account button and the role line "${w.X2}" stay in the bar; it reads ${show(tokens(outsideMain(tree)))}`);
     if (checks(p) !== 2) problems.push(`no further check; got ${checks(p)}`);
     const menuAfter = Object.fromEntries(MENU_READS.map((m) => [m, callsTo(p, m)]));
     if (!MENU_READS.every((m) => menuAfter[m] === 1)) problems.push(`a check that starts and answers with the same pubkey and classification gives the account menu no new user, so it reads none of its three addresses again (ADR Decision 4: the object changes only when AuthContext's user or the held pubkey or classification does); got ${show(menuAfter)}`);
     assert(problems.length === 0, `P34 (the check answered owner with the same pubkey): ${problems.join('; ')}`);
-    frameChecks(tree, "the owner's table after a check with the same role", w.K1.title);
+    frameChecks(tree, "the owner's table after a check with the same role", w.X172[0]);
     healthy(p);
   } finally { p.restore(); }
 });
@@ -2058,20 +2058,20 @@ test('P35: an admin\'s flows: "Sign in" from X26 whose check answers admin opens
       const tree = p.env.tree;
       const problems = [];
       if (p.kit.loginCalls !== 1 || checks(p) !== 2) problems.push(`"${w.X28}" calls login() once, then one role check; got ${p.kit.loginCalls} and ${checks(p)} checks`);
-      if (h1Texts(tree)[0] !== w.K1.title) problems.push(`the admin answer opens the table, h1 "${w.K1.title}"; got ${show(h1Texts(tree))}`);
+      if (h1Texts(tree)[0] !== w.X172[0]) problems.push(`the admin answer opens the table, h1 "${w.X172[0]}"; got ${show(h1Texts(tree))}`);
       if (namesReads(p).length !== 1 || countsReads(p).length !== 1) problems.push(`a names read and then a counts read go out; got ${namesReads(p).length} and ${countsReads(p).length}`);
       if (show(rowsText(tree)) !== show(ROWS.map((r) => SHOWN[r.name]))) problems.push(`the rows and counts show; got ${show(rowsText(tree))}`);
       if (!hasText(outsideMain(tree), w.X3)) problems.push(`the bar reads "${w.X3}" (X3); it reads ${show(tokens(outsideMain(tree)))}`);
       if (!accountButton(outsideMain(tree))) problems.push(`the account button stands in the bar`);
       assert(problems.length === 0, `P35 (sign-in as admin): ${problems.join('; ')}`);
-      frameChecks(tree, "an admin's table after sign-in", w.K1.title);
+      frameChecks(tree, "an admin's table after sign-in", w.X172[0]);
       healthy(p, 'sign-in as admin');
     } finally { p.restore(); }
   }
   {
     const p = await openPage({ check: [ROLE.admin, ROLE.out], auth: 'ADMIN_BEA' });
     try {
-      assert(h1Texts(p.env.tree)[0] === w.K1.title, `P35 (an admin signs out): the admin's table opens; h1 ${show(h1Texts(p.env.tree))}`);
+      assert(h1Texts(p.env.tree)[0] === w.X172[0], `P35 (an admin signs out): the admin's table opens; h1 ${show(h1Texts(p.env.tree))}`);
       await signOutFromMenu(p, 'P35 (an admin signs out)');
       const tree = p.env.tree;
       const problems = [];
@@ -2111,7 +2111,7 @@ test('P36: a concept with no name shows "no name of its own" (X84) alone in its 
     const want = [SHOWN.apple, SHOWN.dog, SHOWN.mammal, [w.X84, '4', '0', '1', SITS]];
     assert(show(rowsText(tree)) === show(want), `P36: the concept with no name reads "${w.X84}" (X84) alone in its name cell, where the server put it, and shows the counts answered for its tapestryKey; want ${show(want)}, got ${show(rowsText(tree))}`);
     assert(!panel(tree, 'alert', fill(w.X43, { name: w.FILLS.counts })), 'P36: every row holds its counts, so no strip shows');
-    frameChecks(tree, 'a concept with no name', w.K1.title);
+    frameChecks(tree, 'a concept with no name', w.X172[0]);
     healthy(p);
   } finally { p.restore(); }
 });
@@ -2153,7 +2153,7 @@ test('P37: a counts read that fails on a later page keeps the counts of the page
     const strip = panel(tree, 'alert', x43);
     const button = strip && tryAgainFor(tree, strip);
     assert(button, `P37: the strip ${show(x43)} stands with "${w.X33}"; main reads ${show(tokens(mainOf(tree) || tree))}`);
-    frameChecks(tree, 'counts that failed on a later page', w.K1.title);
+    frameChecks(tree, 'counts that failed on a later page', w.X172[0]);
     const before = countsReads(p).length;
     await click(p, button, `"${w.X33}" on the strip`);
     tree = p.env.tree;
@@ -2168,7 +2168,7 @@ test('P37: a counts read that fails on a later page keeps the counts of the page
     assert(show(rowsText(tree)) === show(want), `P37: "${w.X33}" fills the rest; want ${show(want)}, got ${show(rowsText(tree))}`);
     assert(!panel(tree, 'alert', x43), 'P37: the strip leaves once every row holds its counts');
     assert(countsReads(p).length > before && namesReads(p).length === 1 && checks(p) === 1, `P37: "${w.X33}" sends counts reads only: no names read and no role check; got ${countsReads(p).length - before} counts reads, ${namesReads(p).length} names reads and ${checks(p)} checks`);
-    frameChecks(tree, 'counts filled after "Try again"', w.K1.title);
+    frameChecks(tree, 'counts filled after "Try again"', w.X172[0]);
     healthy(p);
   } finally { p.restore(); }
 });

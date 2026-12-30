@@ -48,7 +48,7 @@ import '../../skins/kilim.css';
 const HOME_LINK_NAME = 'Brainstorm home';
 const ROLE_LINE = { owner: WORDS.X2, admin: WORDS.X3 };
 
-export default function ExplorerFrame({ gate, onSignedOut, contextRow = null, leftPanel = null, rightPanel = null, children }) {
+export default function ExplorerFrame({ gate, onSignedOut, contextRow = null, wide = false, leftPanel = null, rightPanel = null, children }) {
   const { user: authUser, login, logout } = useAuth();
   const { state, pubkey, classification } = gate;
   const { openRequest } = useFirmwareSafety();
@@ -108,7 +108,7 @@ export default function ExplorerFrame({ gate, onSignedOut, contextRow = null, le
     );
 
   return (
-    <div className="explorer">
+    <div className={wide ? 'explorer explorer-wide' : 'explorer'}>
       {bar}
       {contextRow && <div className="explorer-context-row">{contextRow}</div>}
       <div className="explorer-body">

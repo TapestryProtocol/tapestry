@@ -552,9 +552,9 @@ test('LP-U1: Opening Rover from Elements (Fails) opens ListPanel with head "dog 
     assert(text(listAside).includes('dog · Elements · Fails'), `X191 head: ${show(text(listAside))}`);
     assert(text(listAside).includes(word('X20', 0)), 'current row carries You are here (X20)');
 
-    const ctx = all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-context-row'))[0];
-    const toggleBtn = buttons(ctx)[0];
-    assert(toggleBtn && text(toggleBtn).trim() === word('X16', 1), `first control in context row is Hide list; got ${show(toggleBtn && text(toggleBtn))}`);
+    const ctx = all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-page-line'))[0];
+    const toggleBtn = buttons(ctx).at(-1);
+    assert(toggleBtn && text(toggleBtn).trim() === word('X16', 1), `the last control of the page line is Hide list; got ${show(toggleBtn && text(toggleBtn))}`);
 
     const spotLink = all(listAside, (n) => n.type === 'a' && text(n).includes('Spot'))[0];
     assert(spotLink, 'other element Spot is a link in ListPanel');
@@ -610,7 +610,7 @@ test('LP-U2: ListPanel filter (X193 + Clear the filter), 25-row paging (X192), S
     await press(app.env, closeBtn);
     assert(all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-list-panel')).length === 0, 'Close hides ListPanel');
     const showBtn = buttons(app.env.tree).find((b) => text(b).trim() === word('X16', 0));
-    assert(showBtn, 'Show list toggle remains in context row');
+    assert(showBtn, 'Show list toggle remains in the page line');
   } finally {
     app.cleanup();
   }

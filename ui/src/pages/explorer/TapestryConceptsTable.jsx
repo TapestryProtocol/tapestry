@@ -2,10 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
 import { choiceOf, choiceCounts, countText, sitsUnderParts, sitsUnderText } from '@tapestry/explorerConcepts';
-import { readView, withView } from '@tapestry/explorerTable';
+import { FILTER_FROM, readView, withView } from '@tapestry/explorerTable';
+import { conceptThreads } from '@tapestry/threads';
 import { graphPhrase } from '@tapestry/explorerTapestry';
 import { Card } from './ds/Card';
-import ExplorerTable from './ExplorerTable';
+import ExplorerTable, { ChoiceList, FilterBox } from './ExplorerTable';
+import GraphHead from './GraphHead';
+import PageColumns from './PageColumns';
+import useFilterBox from './useFilterBox';
 import FailurePanel from './FailurePanel';
 import NothingToShow from './NothingToShow';
 import Parts from './Parts';
@@ -32,7 +36,7 @@ export default function TapestryConceptsTable() {
   const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
   const [params, setParams] = useSearchParams();
   const location = useLocation();
-  // A concept deleted from its page opens this card with { focus: 'concepts-head' }: its head takes focus once for that
+  // A concept deleted from its page opens this page with { focus: 'concepts-head' }: the text under the title takes focus once for that
   // move (story tapestry-explorer-change #11; ADR tapestry-explorer-change/0011 Decision 10).
   const head = useRef(null);
   const headFor = useRef(null);
@@ -73,6 +77,8 @@ export default function TapestryConceptsTable() {
     if (s !== params.toString()) setParams(new URLSearchParams(s), { replace: true });
   };
 
+  const filter = useFilterBox({ view, onView, address: location.key });
+
   const columns = useMemo(() => {
     const countCell = (k) => (row) => (row.counts ? countText(row.counts[k]) : WORDS.X40[0]);
     const sitsCell = (row) => (row.placement
@@ -106,6 +112,7 @@ export default function TapestryConceptsTable() {
     count: counted[key],
   }));
 
+  const shows = loaded && rows.length > 0;
   const isLoading = tapestryData.status === 'loading' || tapestryData.status === 'idle';
   let body;
   if (tapestryData.status === 'error') {
@@ -127,8 +134,8 @@ export default function TapestryConceptsTable() {
         onView={onView}
         spec={spec}
         columns={columns}
-        choices={choices}
-        filterLabel={WORDS.X79[0]}
+        threads={conceptThreads}
+        filter={filter}
         noun={NOUN}
         rowKey={(row) => row.tapestryKey}
         rowName={(row) => nameOf(row) || WORDS.X84}
@@ -143,12 +150,17 @@ export default function TapestryConceptsTable() {
   }
 
   return (
-    <Card className="explorer-table-card">
-      <p ref={head} tabIndex={-1} className="explorer-table-head body-small">{WORDS.CP1}</p>
-      <p role="status" className="explorer-status body-small">
-        {captionOn && isLoading ? fill(WORDS.X85[3], { name: FILLS.thisTapestry }) : null}
-      </p>
-      {body}
-    </Card>
+    <PageColumns
+      head={<GraphHead title={WORDS.X172[0]} lead={WORDS.CP1} leadRef={head} />}
+      field={shows && rows.length >= FILTER_FROM ? <FilterBox label={WORDS.X79[0]} box={filter} /> : null}
+      controls={shows ? <ChoiceList choices={choices} view={view} box={filter} threads={conceptThreads} stacked /> : null}
+    >
+      <Card className="explorer-table-card explorer-table-card-woven">
+        <p role="status" className="explorer-status body-small">
+          {captionOn && isLoading ? fill(WORDS.X85[3], { name: FILLS.thisTapestry }) : null}
+        </p>
+        {body}
+      </Card>
+    </PageColumns>
   );
 }

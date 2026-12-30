@@ -320,8 +320,8 @@ A concept's name in a kind line is semibold and keeps the short form "of **dog**
 
 | Id | Page or node | Kind line | Title | Sentence under the title |
 |---|---|---|---|---|
-| K1 | the whole graph: Concepts, Nodes, Picture, Health Audit | "Graph · everything this instance holds" | "Whole graph" | none. The table's caption follows (CP1 or CP2) |
-| K2 | a tapestry as the graph in view | "Graph · a tapestry, a group of concepts woven together" | the tapestry's name | its description (B32) |
+| K1 | the whole graph: Concepts, Nodes, Picture, Health Audit | "**Whole graph** · everything this instance holds" | "Whole graph" | none. The table's caption follows (CP1 or CP2) |
+| K2 | a tapestry as the graph in view | "**{name}** · a tapestry, a group of concepts woven together" | the tapestry's name | its description (B32) |
 | K3 | a concept | "Concept · a category of words" | the concept's name | none |
 | K4 | a concept header with no superset in this graph | "Concept · a concept header with no superset in this graph" | the header's name | X100 |
 | K5 | a word that is an element of one concept | "Word · an element of **{concept}**" | the word's name | T2 |

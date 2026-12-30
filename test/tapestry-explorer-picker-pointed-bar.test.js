@@ -339,7 +339,7 @@ test('PP3: nothing else changes: a bar in a row nobody points at, the right pane
   // (8) The elements this suite builds are the ones the picker draws: the frame's root and context row, the picker's
   // panel, panes and kinds, a row with the pointed-at class, and the bar, hidden from assistive technology.
   const frameSrc = fs.readFileSync(FRAME_JSX, 'utf8');
-  assert(/<div className="explorer">/.test(frameSrc) && /<div className="explorer-context-row">/.test(frameSrc),
+  assert(/<div className=\{wide \? 'explorer explorer-wide' : 'explorer'\}>/.test(frameSrc) && /<div className="explorer-context-row">/.test(frameSrc),
     'ExplorerFrame.jsx still draws the root .explorer and the context row the picker sits in');
   const src = fs.readFileSync(PICKER_JSX, 'utf8');
   const order = [

@@ -260,10 +260,10 @@ test('TH14: it is drawn again when the rows, what they say, their size or the lo
   });
 });
 
-test('TH15: only the concepts list asks for threads, and every other Explorer table draws no layer', () => {
+test('TH15: only the two concepts lists ask for threads, and every other Explorer table draws no layer', () => {
   const files = fs.readdirSync(UI('pages/explorer')).filter((f) => /\.jsx$/.test(f) && /<ExplorerTable\b/.test(read(`ui/src/pages/explorer/${f}`)));
   assert(files.length > 5, `the tables were found; got ${files.length}`);
-  same(files.filter((f) => /\bthreads=/.test(read(`ui/src/pages/explorer/${f}`))), ['ConceptsTable.jsx'], 'who asks');
+  same(files.filter((f) => /\bthreads=/.test(read(`ui/src/pages/explorer/${f}`))), ['ConceptsTable.jsx', 'TapestryConceptsTable.jsx'], 'who asks');
 });
 
 // ── The sheets ────────────────────────────────────────────────────────────────────────────────────────────────────
