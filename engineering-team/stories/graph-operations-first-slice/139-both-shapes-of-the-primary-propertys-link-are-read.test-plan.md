@@ -72,7 +72,7 @@ OP6 gained a second call of the route, after the JSON Schema is back.
 **Where the build goes past the ADR or beside it:**
 
 - The search for a cut-off primary property (Decision 5) runs whenever the primary property is missing, and not only when the JSON Schema is missing too. Otherwise the skeleton route, called twice, would lose sight of it. It counts only a property that is under nothing, so a concept in today's shape is treated as before.
-- `src/api/brain/index.js` writes its own query for the hygiene check. Eight existing tests list the only modules it may load.
+- `src/api/brain/index.js` writes its own query for the hygiene check. Several existing tests list the only modules it may load.
 - `src/firmware/install.js` still looks for a primary property by today's shape alone (it needs it to file one as an element of another concept). ADR 0139 Decision 6 leaves the installer as it is, and a test watches it for changes. The next story, which changes the writers, must change it.
 
 ## Test infrastructure
