@@ -51,6 +51,7 @@ const PanelsContext = createContext({
   selectedPreviewKey: null,
   openPreview: () => {},
   closePreview: () => {},
+  dropSheet: () => {},
   layoutMode: { floating: false, listFloat: false, previewFloat: false },
   arrangement: 'beside',
   folded: false,
@@ -121,6 +122,14 @@ export function PanelsProvider({ children }) {
     setPreview(null);
     if (sheet && opener && opener.isConnected) opener.focus();
   }, [sheet, opener]);
+
+  // The rows under the sheet have changed, so it has no row to stand under. Focus stays where it is, and goes to `to`
+  // only when it was in the sheet.
+  const dropSheet = useCallback((to) => {
+    const at = document.activeElement;
+    if (to && at && at.closest && at.closest('.explorer-preview-sheet')) to.focus({ preventScroll: true });
+    setPreview(null);
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !layoutMode.floating) return undefined;
@@ -193,6 +202,7 @@ export function PanelsProvider({ children }) {
     selectedPreviewKey,
     openPreview,
     closePreview,
+    dropSheet,
     opener,
     sheet,
     folded,
@@ -205,7 +215,7 @@ export function PanelsProvider({ children }) {
   }), [
     listOpen, canList, listSource, page, getSnapshot, saveSnapshot,
     openListFromTable, toggleList, closeList, preview, selectedPreviewKey,
-    openPreview, closePreview, opener, sheet, folded, layoutMode, arrangement, renames, renamed, tabSlot,
+    openPreview, closePreview, dropSheet, opener, sheet, folded, layoutMode, arrangement, renames, renamed, tabSlot,
   ]);
 
   return <PanelsContext.Provider value={value}>{children}</PanelsContext.Provider>;

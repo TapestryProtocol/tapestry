@@ -83,6 +83,8 @@ import Loom from '../../skins/Loom';
  *                and the table, its rows and its cells name their roles, which a browser drops when it lays them out
  *                another way. The box does not scroll: the page does, and goes back to the head of the list where the
  *                box goes back to its top
+ *   onMoved      (heading) => called before the browser paints when a folded list shows another page, order, filter or
+ *                choice, with the control of the sorted column. The preview's sheet closes then: its row moved or went
  * A table that passes none of them draws as before.
  *
  * A Properties table a writer sees (story tapestry-explorer-change #18; ADR tapestry-explorer-change/0018 Decision 6)
@@ -309,7 +311,7 @@ function PanelBar({ panel, id, open, onOpen, on, onClear, openerRef }) {
 export default function ExplorerTable({
   rows, view, onView, spec, columns, choices = null, filterLabel, noun, rowKey, rowName, describe, strip = null, wide = false,
   measure = overflows, address, paged = null, totalTail = '', totalOverride = null, choicesNote = null, holdChoice = false, onShown = null,
-  onPreview = null, canPreview = null, selectedKey = null, previewKey = rowKey, rowEnd = null, rowAfter = null, tableClass = null, panel = null, threads = null, filter = null, folded = false,
+  onPreview = null, canPreview = null, selectedKey = null, previewKey = rowKey, rowEnd = null, rowAfter = null, tableClass = null, panel = null, threads = null, filter = null, folded = false, onMoved = null,
 }) {
   const [panelOpen, setPanelOpen] = useState(false);
   const panelId = useId();
@@ -375,6 +377,9 @@ export default function ExplorerTable({
 
   // Another page, order, filter, choice or set of chosen types opens at the top of the box.
   const place = [shown.filter, shown.choice, shown.which, shown.also, shown.size, String(shown.types), shown.sort, shown.dir, arranged.page].join(String.fromCharCode(10));
+  useLayoutEffect(() => {
+    if (folded && onMoved) onMoved(scrollBox.current && scrollBox.current.querySelector ? scrollBox.current.querySelector('[aria-sort] button') : null);
+  }, [place]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const node = scrollBox.current;
     if (!node) return;

@@ -35,6 +35,8 @@ The list has no scroll box of its own when it folds. A box as high as a phone's 
 
 Focus goes to "Close". "Close" and Escape send it back to the row's "Preview". A press on another row's "Preview" moves the sheet and the focus. The sheet is not a dialog: the rows around it can still be used.
 
+The sheet closes when the list shows another page, order, filter or choice, because its row has moved or gone. `ExplorerTable` says so before the browser paints (`onMoved`), so the sheet is never seen over the wrong row. Focus stays on the control that was pressed. An order that waits for the counts changes the list when they arrive, and focus that was in the sheet then goes to the heading of that order.
+
 The design has a sheet at the bottom edge of the window. A row near the end of the list would be under it.
 
 ### Decision 5: The heading is the sort control

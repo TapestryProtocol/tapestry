@@ -20,6 +20,7 @@
  *   CP12 [AC10]      the heading that sorts, its arrow and its words
  *   CP13 [AC2]       nothing watches a row of tabs that has gone
  *   CP14 [AC4]       "Preview" where a bar is too narrow for it to stand beside the name
+ *   CP15 [AC7, AC8]  the sheet closes when the rows under it change, and where focus is then
  */
 
 const fs = require('fs');
@@ -280,6 +281,44 @@ test('CP14 [AC4]: under 280 px, as a phone zoomed to 200% is, "Preview" is the l
   const preview = '.explorer .explorer-table.explorer-table-folded tbody .explorer-cell-preview';
   same([decl(preview, 'position'), decl(preview, 'position', NARROW)], ['absolute', 'static'], 'the button');
   same(decl('.explorer .explorer-table-folded .explorer-name-line', 'padding-right', NARROW), '0', 'the name');
+});
+
+test('CP15 [AC7, AC8]: another order, page, filter or choice closes the sheet and leaves focus where it was; an order that arrives late closes it too, and focus in it goes to that order\'s heading; a wide window keeps the preview then', async () => {
+  const open = (tree) => byClass(tree(), 'explorer-preview-panel').length;
+  const button = (tree, name) => all(tree(), (n) => n.type === 'button' && (n.props['aria-label'] === name || flat(n) === name))[0];
+  const elsewhere = { focus() {}, isConnected: true };
+  const changes = {
+    order: (app, tree) => press(app.env, button(tree, 'Sort by Sets')),
+    page: (app, tree) => press(app.env, button(tree, WORDS.X71[1])),
+    choice: (app, tree) => press(app.env, byClass(tree(), 'explorer-choice').filter((c) => c.props['aria-pressed'] === false && !c.props.disabled)[0]),
+    filter: async (app, tree) => { all(tree(), (n) => n.type === 'input' && !has(n, 'explorer-search-input') && n.props.value === '')[0].props.onChange({ target: { value: 'zebra' } }); },
+  };
+  for (const [name, change] of Object.entries(changes)) {
+    await on('/explorer/concepts', { answer: concepts(() => null, 40) }, async (app, tree) => {
+      await preview(app, 'an old one');
+      same(open(tree), 1, `${name}: a sheet`);
+      app.doc.activeElement = elsewhere;
+      await change(app, tree); await settle(app);
+      same([open(tree), app.doc.activeElement === elsewhere], [0, true], name);
+    });
+  }
+  // A sort by a count waits for the counts, and the rows move when they arrive.
+  for (const [width, left] of [[390, 0], [1440, 1]]) {
+    let arrive;
+    const bare = rows(3).map(({ counts, placement, ...r }) => r);
+    const late = concepts((s) => {
+      if (!s.includes('/graph/list-concepts')) return null;
+      if (/counts=/.test(s)) return new Promise((done) => { arrive = () => done(jsonResp(200, { success: true, data: { pov: { name: 'everyone' }, kept: 4, leftOut: 0, counted: true, cursor: null, word: keys.word, concepts: rows(3) } })); });
+      return /placement=/.test(s) ? null : jsonResp(200, { success: true, data: { pov: { name: 'everyone' }, kept: 4, leftOut: 0, cursor: null, word: keys.word, concepts: bare } });
+    });
+    await on('/explorer/concepts', { width, answer: late }, async (app, tree) => {
+      await press(app.env, button(tree, 'Sort by Sets')); await settle(app);
+      await preview(app, 'an old one');
+      same(open(tree), 1, `${width}: open while the counts are read`);
+      arrive(); await settle(app);
+      same(open(tree), left, `${width}: once the rows have moved`);
+    });
+  }
 });
 
 async function run() {

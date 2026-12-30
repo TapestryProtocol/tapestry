@@ -81,7 +81,7 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
     setFormOpen(false);
     setFocusBack(true);
   }, []);
-  const { openListFromTable, openPreview, selectedPreviewKey, folded } = usePanels();
+  const { openListFromTable, openPreview, dropSheet, selectedPreviewKey, folded } = usePanels();
   const [names, setNames] = useState(NAMES.reading);
   const [namesFailure, setNamesFailure] = useState(null);
   const [rows, setRows] = useState([]);
@@ -310,6 +310,7 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
           : null}
         wide
         folded={folded}
+        onMoved={dropSheet}
         address={location.key}
         selectedKey={selectedPreviewKey}
         previewKey={(row) => `concept:${row.tapestryKey}`}

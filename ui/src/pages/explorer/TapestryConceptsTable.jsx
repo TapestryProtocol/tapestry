@@ -34,7 +34,7 @@ const descriptionOf = (row) => (typeof row.description === 'string' && row.descr
 export default function TapestryConceptsTable() {
   const { tapestryData, tapestryName, retryTapestry } = useGraph();
   const { link } = useTrailLinks();
-  const { openListFromTable, openPreview, selectedPreviewKey, folded } = usePanels();
+  const { openListFromTable, openPreview, dropSheet, selectedPreviewKey, folded } = usePanels();
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   // A concept deleted from its page opens this page with { focus: 'concepts-head' }: the text under the title takes focus once for that
@@ -145,6 +145,7 @@ export default function TapestryConceptsTable() {
         describe={descriptionOf}
         wide
         folded={folded}
+        onMoved={dropSheet}
         address={location.key}
         selectedKey={selectedPreviewKey}
         previewKey={(row) => `concept:${row.tapestryKey}`}

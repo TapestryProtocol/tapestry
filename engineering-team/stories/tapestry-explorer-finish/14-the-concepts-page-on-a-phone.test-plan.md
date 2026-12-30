@@ -19,6 +19,7 @@ The CP tests are in `test/tapestry-explorer-concepts-phone.test.js`. CP1 to CP11
 | AC5 | CP4: the roles of a folded table. CP7: every order | no roles. CP7 passes |
 | AC6 | CP8: no scroll box | the box scrolls |
 | AC7 | CP9: focus, Escape, and "Preview" on another row. CP10: how far the window scrolls | a card at the top right |
+| AC7, AC8 | CP15: the sheet when the list's order, page, filter or choice changes, and the preview of a wider window | see below |
 | AC8 | CP11: the preview on a wider window | passes |
 | AC9 | in a browser only | the threads of a wide row |
 | AC10 | CP12: one button, its arrow and when it shows. CT5 in `tapestry-explorer-table`: each order, its arrow and its name. MK5 in `-marks` and NV13 to NV15 in `-validation`: the orders with words of their own | two parts in a heading, and "Sort" in view |
@@ -29,6 +30,8 @@ CP13 came later. A browser reported an error on the address of a tapestry that i
 CP14 came later too. On a phone zoomed to 200%, "Preview" was drawn over the name in Kilim. The test failed, and then the rule was written.
 
 The last part of CP12 came later as well. In a window of 1024 px with the preview open beside it, the new headings made the concepts table scroll sideways, by 82 px in Kilim. In a narrow box a heading now wraps.
+
+CP15 came after a review. A change of the address already closed the sheet, one frame or more after the rows had moved. An order that waited for the counts didn't close it. The test failed on that order, and then the code was changed. That the sheet and the rows go in one frame was checked in a browser.
 
 ## Suites whose expectations change
 
