@@ -750,6 +750,27 @@ test('S8: pressing Install Firmware moves focus to the step while running and to
   }
 });
 
+test('S9: a waiting step keeps its reason, and its button is off and takes the look of an off button in Linen and in Kilim', async () => {
+  const data = baseData({ job: { step: 'firmware', pack: null, phase: 'write', percent: 33, running: true, error: null, startedAt: '2026-12-30T00:00:00.000Z' } });
+  const s = await mountSetup(async () => jsonRes(200, { success: true, data }));
+  try {
+    const btn = buttonNamed(s.env.tree, 'Install Foundation');
+    const row = findByClass(s.env.tree, 'explorer-setup-step-later').find((n) => isDescendant(n, btn));
+    assert(btn && btn.props.disabled === true && row, 'the waiting step has a disabled button in a row whose turn has not come');
+    assert(flat(text(row)).includes('Install the firmware first.'), 'the reason stands under the name');
+  } finally { s.cleanup(); }
+
+  const declsOf = (file, selector) => Object.assign({}, ...parseCss(fs.readFileSync(file, 'utf8')).filter((r) => !r.context && r.selector === selector).map((r) => Object.fromEntries(r.decls.map(([p, v]) => [p, v.replace(/\s*!important/, '').trim()]))));
+  const linen = declsOf(LINEN_CSS, '[data-skin="2"] .explorer .explorer-setup button[style*="--font-sans"]:disabled');
+  assert(show([linen.background, linen.color, linen.border, linen['font-weight'], linen.opacity]) === show(['none', 'var(--tp-text-soft)', '1px solid var(--tp-line)', '500', '1']), `linen.css: ${show(linen)}`);
+  const kilim = declsOf(KILIM_CSS, '[data-skin="1"] .explorer .explorer-setup-step-later button[style*="--font-sans"]:disabled');
+  assert(show([kilim.background, kilim.color, kilim['border-color'], kilim['font-weight']]) === show(['var(--tp-off-ground)', 'var(--tp-on-off-ground)', 'transparent', '700']), `kilim.css: ${show(kilim)}`);
+  for (const [selector, fill, ink] of [['[data-skin="1"]', '#dba70f', '#2b2204'], ['[data-skin="1"][data-appearance="dark"]', '#1d2436', '#a9afbf']]) {
+    const v = declsOf(KILIM_CSS, selector);
+    assert(v['--tp-off-ground'] === fill && v['--tp-on-off-ground'] === ink, `${selector}: ${show([v['--tp-off-ground'], v['--tp-on-off-ground']])}`);
+  }
+});
+
 async function run() {
   let pass = 0;
   let fail = 0;
