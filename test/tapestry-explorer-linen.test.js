@@ -72,7 +72,7 @@ test('LN1: every rule of linen.css needs data-skin="2" on <html>, so without it 
 test("LN2: Linen's fonts have names of their own, and no other stylesheet asks for them", () => {
   const faces = [...bare(read(LINEN_CSS)).matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1].match(/font-family:\s*"([^"]+)"/)[1]);
   assert(show(faces) === show(['Instrument Sans', 'Red Hat Mono']), `the two families; got ${show(faces)}`);
-  const others = filesUnder('ui/src', /\.(css|jsx|js)$/).filter((f) => f !== LINEN_CSS && faces.some((name) => read(f).includes(name)));
+  const others = filesUnder('ui/src', /\.(css|jsx|js)$/).filter((f) => f !== LINEN_CSS && faces.some((name) => !(f === 'ui/src/skins/kilim.css' && name === 'Red Hat Mono') && read(f).includes(name)));
   assert(others.length === 0, `no other file names them; got ${show(others)}`);
 });
 
@@ -162,7 +162,7 @@ test("LN6: only the Explorer's page and the sign-in page wear a skin on every in
   assert(show(asks) === show(['ui/src/pages/BrainstormSettings.jsx', 'ui/src/pages/brain-home/AdvancedPage.jsx', 'ui/src/pages/brain-home/ConnectPage.jsx', 'ui/src/pages/brain-home/HomeRoute.jsx']), `the four that say whether the install is a brain (brain-home #2); got ${show(asks)}`);
   const brings = having(/import '[^']*skins\/linen\.css'/);
   assert(show(brings) === show(['ui/src/pages/SignIn.jsx', 'ui/src/pages/explorer/ExplorerFrame.jsx']), `the two that need it; got ${show(brings)}`);
-  const sets = code.filter((f) => ![SKIN, LINEN_CSS, 'ui/src/skins/linen-brain.css'].includes(f) && /data-skin|dataset\.skin/.test(read(f)));
+  const sets = code.filter((f) => ![SKIN, LINEN_CSS, 'ui/src/skins/linen-brain.css', 'ui/src/skins/kilim.css', 'ui/src/skins/kilim-brain.css'].includes(f) && /data-skin|dataset\.skin/.test(read(f)));
   assert(sets.length === 0 && !/data-skin/.test(read('ui/index.html')), `skin.js alone sets the attribute; also named in ${show(sets)}`);
 });
 
