@@ -7,7 +7,7 @@
 
 ## Coverage map
 
-The PF tests are in `test/tapestry-explorer-page-frame.test.js`. All thirteen were written before the code and failed.
+The PF tests are in `test/tapestry-explorer-page-frame.test.js`. PF1 to PF13 were written before the code and failed.
 
 | Criterion | Test | Before the change |
 |---|---|---|
@@ -21,6 +21,8 @@ The PF tests are in `test/tapestry-explorer-page-frame.test.js`. All thirteen we
 | AC9 | PF7: focus after the form closes. PF11: focus after a concept is deleted | no left column |
 | AC10 | PF8: the line first on a concept's page and a node's | no such line |
 | AC11, AC12 | PF13: the widths of the column, where it changes, and the sheet in Linen | the measures are absent |
+
+PF14 came later. A browser showed that the picker's words took the page's ink under the pointer in Kilim, which is the bar's ground, so they vanished. The test failed, and then the rule was written.
 
 PF2 failed at first because the test gave the Set up page no answer to its own read. With an answer it passes before and after the change. It guards the states that must stay as they are.
 

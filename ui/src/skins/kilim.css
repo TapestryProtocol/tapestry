@@ -1000,6 +1000,9 @@
 [data-skin="1"] .explorer .explorer-context-row :focus-visible {
   outline-color: var(--tp-thread-2-on-block);
 }
+[data-skin="1"] .explorer .explorer-context-row .explorer-picker-btn:hover:not(:disabled) {
+  color: var(--tp-on-block);
+}
 [data-skin="1"] .explorer .explorer-context-row ::selection {
   background: var(--tp-thread-1-on-block);
   color: var(--tp-block);

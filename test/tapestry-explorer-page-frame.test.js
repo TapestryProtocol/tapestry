@@ -19,6 +19,7 @@
  *   PF11 [AC9]        a deleted concept's focus lands on the text under the title
  *   PF12 [AC8]        the choices are one woven list, in a tapestry as well
  *   PF13 [AC11, AC12] the columns and their break widths, in both looks
+ *   PF14 the picker's words keep the bar's ink under the pointer in Kilim
  */
 
 const fs = require('fs');
@@ -245,6 +246,10 @@ test('PF13 [AC11, AC12]: the column is 332 px and 36 px from the content in Kili
   same(decl(K, `${at(1)} .explorer-columns-main`, 'background'), undefined, 'Kilim has none');
   const hides = [...EX, ...K, ...L].filter((r) => /explorer-(side|columns|page-line)/.test(r.selector) && r.decls.some(([p, v]) => p === 'display' && v === 'none'));
   same(hides.map((r) => r.selector), [], 'nothing is hidden');
+});
+
+test('PF14: under the pointer the graph picker\'s words keep the ink of the bar in Kilim, where a text control elsewhere takes the ink of the page', () => {
+  same(decl(rules('ui/src/skins/kilim.css'), '[data-skin="1"] .explorer .explorer-context-row .explorer-picker-btn:hover:not(:disabled)', 'color'), 'var(--tp-on-block)', 'the ink');
 });
 
 async function run() {

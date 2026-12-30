@@ -103,6 +103,7 @@ const KILIM_OWN = new Map([
   ['[data-skin="1"] .explorer .explorer-context-row .explorer-tab.explorer-tab-current:focus-visible:is(*, :hover)', 'the ring on the ground the open tab shows'],
   ['@media (max-width: 1340px) :: [data-skin="1"] .explorer .explorer-context-row .explorer-tab', 'six leaning tabs, the picker and the search on one line'],
   ['[data-skin="1"] .explorer .explorer-context-row :focus-visible', 'a ring on the bar\'s ground'],
+  ['[data-skin="1"] .explorer .explorer-context-row .explorer-picker-btn:hover:not(:disabled)', 'a text control under the pointer takes the page\'s ink, which is the bar\'s ground'],
   ['[data-skin="1"] .explorer .explorer-context-row ::selection', 'selected text on the bar\'s ground'],
   ['[data-skin="1"] .explorer .explorer-context-row .explorer-search-input', 'the search is a line to write on; Linen\'s is the shared field'],
   ['[data-skin="1"] .explorer .explorer-context-row :is(.explorer-picker-panel, .explorer-search-panel)', 'what opens from the row is a card, so its tokens are a card\'s again'],
