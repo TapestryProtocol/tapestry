@@ -8,6 +8,7 @@ const WORDS = Object.freeze({
   lookAgain: 'Look again',
   nav: Object.freeze({
     home: 'Home',
+    explorer: 'Explorer',
     settings: 'Settings',
     advanced: 'Advanced',
     accountMenu: 'Account menu',

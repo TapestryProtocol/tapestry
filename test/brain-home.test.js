@@ -1001,7 +1001,7 @@ test('h: account menu trims to Home, Settings, Appearance, Sign out when Advance
     assert(all(hdd, (n) => n.props && n.props['data-stub'] === 'appearance').length === 1, 'Header trimmed menu must include Appearance');
 
     // 4. BrainTopBar off vs on and aria-current="page"
-    for (const [adv, wantLinks] of [[false, ['Home', 'Settings']], [true, ['Home', 'Settings', 'Advanced']]]) {
+    for (const [adv, wantLinks] of [[false, ['Home', 'Explorer', 'Settings']], [true, ['Home', 'Explorer', 'Settings', 'Advanced']]]) {
       const tb = mountWithBrain(UI('components/BrainTopBar.jsx'), {
         user: userOf('owner', OWNER_PK),
         onBrain: true,
