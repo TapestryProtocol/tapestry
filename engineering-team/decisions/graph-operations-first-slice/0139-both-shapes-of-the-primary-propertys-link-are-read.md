@@ -1,6 +1,6 @@
 # ADR 0139: both shapes of the primary property's link are read
 
-**Status:** Proposed
+**Status:** Accepted (by the owner, 2026-12-30)
 **Date:** 2026-12-30
 **Story:** `engineering-team/stories/graph-operations-first-slice/139-both-shapes-of-the-primary-propertys-link-are-read.md`
 
