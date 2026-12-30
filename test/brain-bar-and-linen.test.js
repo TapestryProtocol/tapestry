@@ -207,8 +207,12 @@ test('BB7: the logo is the drawing the launch page shows, each part in the colou
   const shapes = (svg) => show(drawing(svg).map((x) => x.d));
   const inline = launch.match(/<a class="logo"[^>]*>(<svg[\s\S]*?<\/svg>)/)[1];
   const icon = decodeURIComponent(launch.match(/<link rel="icon" href="data:image\/svg\+xml,([^"]+)"/)[1]);
-  const parts = drawing(inline).map((x) => x.fill.match(/^var\(--logo-(.+)\)$/)[1]);
-  assert(parts.length > 3 && show([...new Set(parts)]) === show(['ink', 'thread-1', 'thread-2']) && drawing(icon).length === 3, `rows, two threads and the name were read; got ${show(parts)}`);
+  // The name is the last path, painted with a gradient. The paths before it are the mark, each one solid colour.
+  const gradient = (svg) => { const all = [...svg.matchAll(/<linearGradient id="([^"]+)" ([^>]*)>([\s\S]*?)<\/linearGradient>/g)]; return all.length === 1 ? { id: all[0][1], line: all[0][2], stops: [...all[0][3].matchAll(/<stop offset="([^"]+)" stop-color="([^"]+)"/g)].map((m) => [m[1], m[2]]) } : null; };
+  const nameIn = (svg) => svg.match(/ fill="([^"]+)" stroke="([^"]+)" stroke-width="0\.9" stroke-linejoin="round"><\/path><\/g><\/svg>$/).slice(1);
+  const drawn = drawing(inline).map((x) => x.fill); const parts = drawn.slice(0, -1).map((f) => f.match(/^var\(--logo-(.+)\)$/)[1]); const woven = gradient(inline);
+  assert(show(parts) === show(['ink', 'thread-1', 'thread-2']) && drawing(icon).length === 3, `rows and two threads were read; got ${show(parts)}`);
+  assert(woven && show(woven.stops) === show([['0', 'var(--logo-name-1)'], ['1', 'var(--logo-name-2)']]) && show(nameIn(inline)) === show([`url(#${woven.id})`, `url(#${woven.id})`]), `the name has the page's one gradient; got ${show(woven)}`);
   const colour = (ground, part) => css.match(new RegExp(`--logo-${ground}-${part}: (#[0-9a-f]{6})`))[1];
   const files = [];
   for (const [ground, end] of [['light', ''], ['dark', '-reversed']]) {
@@ -216,7 +220,11 @@ test('BB7: the logo is the drawing the launch page shows, each part in the colou
     const [logoSvg, markSvg] = [logo, mark].map((f) => read(`ui/public/brand/${f}`));
     assert(shapes(logoSvg) === shapes(inline), `${logo}: rows, threads and name are the launch page's own`);
     assert(shapes(markSvg) === shapes(icon), `${mark}: rows and threads are those of the launch page's icon`);
-    assert(show(drawing(logoSvg).map((x) => x.fill)) === show(parts.map((k) => colour(ground, k))), `${logo}: the launch page's colours on a ${ground} ground; got ${show(drawing(logoSvg).map((x) => x.fill))}`);
+    assert(show(drawing(logoSvg).slice(0, -1).map((x) => x.fill)) === show(parts.map((k) => colour(ground, k))), `${logo}: the mark in the launch page's colours on a ${ground} ground, none of them a gradient; got ${show(drawing(logoSvg).map((x) => x.fill))}`);
+    const name = gradient(logoSvg);
+    assert(name && show(nameIn(logoSvg)) === show([`url(#${name.id})`, `url(#${name.id})`]), `${logo}: a gradient on the name; got ${show(name)}`);
+    assert(name.line === woven.line && show(name.stops) === show([['0', colour(ground, 'name-1')], ['1', colour(ground, 'name-2')]]), `${logo}: the launch page's gradient, in its colours on a ${ground} ground; got ${show(name)}`);
+    assert(!/gradient|url\(/i.test(markSvg), `${mark}: no gradient`);
     assert(show(drawing(markSvg).map((x) => x.fill)) === show(['ink', 'thread-1', 'thread-2'].map((k) => colour(ground, k))), `${mark}: the same colours`);
     for (const [f, svg] of [[logo, logoSvg], [mark, markSvg]]) assert(!/#7237ff|#a78bfa/i.test(svg), `${f} is not the earlier logo`);
     await inBrowser({}, async () => {

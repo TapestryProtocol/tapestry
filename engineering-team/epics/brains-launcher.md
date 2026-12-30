@@ -23,3 +23,5 @@ boot, and an idle first-boot router config.
 11. `engineering-team/stories/brains-launcher/11-the-launch-page-in-skin-1.md`
 12. `engineering-team/stories/brains-launcher/12-calmer-sizes-on-the-launch-page.md`
 13. `engineering-team/stories/brains-launcher/13-the-launch-page-in-linen.md`
+14. `engineering-team/stories/brains-launcher/14-a-choice-of-look-on-the-launch-page.md`
+15. `engineering-team/stories/brains-launcher/15-the-logos-name-in-violet.md`

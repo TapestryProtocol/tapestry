@@ -854,3 +854,35 @@ test('#14 AC-7: a throwing document.cookie setter fails silently on load and on 
   assert.match(listWeave(page), /<path class="slab white"/);
   assert.equal(attempts, 3, 'attempted cookie write on load, click and arrow key');
 });
+
+const LOGO = () => read('index.html').match(/<a class="logo"[^>]*>(<svg[\s\S]*?<\/svg>)/)[1];
+
+test('#15 AC-1: the logo\'s name is painted with one gradient, and each part of the mark is one solid colour', () => {
+  const svg = LOGO();
+  const gradients = [...svg.matchAll(/<linearGradient ([^>]*)>([\s\S]*?)<\/linearGradient>/g)];
+  assert.equal(gradients.length, 1);
+  assert.equal(gradients[0][1], 'id="tapestry-name" gradientUnits="userSpaceOnUse" x1="117" y1="90" x2="352" y2="42"');
+  const stops = [...gradients[0][2].matchAll(/<stop offset="([^"]+)" stop-color="([^"]+)">/g)].map((m) => m.slice(1));
+  assert.deepEqual(stops, [['0', 'var(--logo-name-1)'], ['1', 'var(--logo-name-2)']]);
+  const paint = [...svg.matchAll(/<path d="[^"]+" fill="([^"]+)"(?: stroke="([^"]+)")?/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(paint, [
+    ['var(--logo-ink)', undefined], ['var(--logo-thread-1)', undefined], ['var(--logo-thread-2)', undefined],
+    ['url(#tapestry-name)', 'url(#tapestry-name)'],
+  ]);
+  assert.equal(read('index.html').split('id="tapestry-name"').length, 2, 'the page has the id once');
+});
+
+test('#15 AC-1: every rule that colours the mark colours the name for the same ground', () => {
+  const sets = cssRules().filter((rule) => /--logo-thread-2:\s*var/.test(rule.body));
+  assert.equal(sets.length, 6, 'Light, Dark and the system\'s Dark, in each of the two looks');
+  for (const { media, selector, body } of sets) {
+    const [, ground] = body.match(/--logo-thread-2:\s*var\(--logo-(light|dark)-thread-2\)/);
+    for (const part of ['ink', 'thread-1', 'thread-2', 'name-1', 'name-2']) {
+      const found = [...body.matchAll(new RegExp(`--logo-${part}:\\s*([^;]+);`, 'g'))].map((m) => m[1]);
+      assert.deepEqual(found, [`var(--logo-${ground}-${part})`], `${media} ${selector}: ${part}`);
+    }
+  }
+  const css = read('page.css');
+  const colours = Object.fromEntries([...css.matchAll(/--logo-((?:light|dark)-name-[12]):\s*([^;]+);/g)].map((m) => [m[1], m[2]]));
+  assert.deepEqual(colours, { 'light-name-1': '#3a1296', 'light-name-2': '#7a35e8', 'dark-name-1': '#8f66ff', 'dark-name-2': '#d3c4ff' });
+});
