@@ -4,8 +4,8 @@
 /* The fixed base: layout, behaviour and accessibility. No skin changes this file. It names no colour, font or shape of its own, apart from the locked logo. */
 /* The locked logo. These colours belong to it and are the same in every skin. */
 :root {
-  --logo-light-ink: #0a0e18; --logo-light-thread-1: #5a1fd6; --logo-light-thread-2: #7a48ec;
-  --logo-dark-ink: #f3f4f8; --logo-dark-thread-1: #8a5cff; --logo-dark-thread-2: #b49cff;
+  --logo-light-ink: #0a0e18; --logo-light-thread-1: #5a1fd6; --logo-light-thread-2: #7a48ec; --logo-light-name-1: #3a1296; --logo-light-name-2: #7a35e8;
+  --logo-dark-ink: #f3f4f8; --logo-dark-thread-1: #8a5cff; --logo-dark-thread-2: #b49cff; --logo-dark-name-1: #8f66ff; --logo-dark-name-2: #d3c4ff;
 }
 * { box-sizing: border-box; min-width: 0 }
 body { margin: 0; overflow-x: clip; -webkit-tap-highlight-color: transparent }
@@ -332,6 +332,8 @@ a.plain { display: inline-flex; align-items: center }
   --logo-ink: var(--logo-dark-ink);
   --logo-thread-1: var(--logo-dark-thread-1);
   --logo-thread-2: var(--logo-dark-thread-2);
+  --logo-name-1: var(--logo-dark-name-1);
+  --logo-name-2: var(--logo-dark-name-2);
   --tp-slant: 11px;  /* how far a bar leans */
   --tp-slant-tab: 17px;  /* how far the open tab leans */
   --tp-lane: 62px;   /* the space at the start of a bar where the threads run */
@@ -363,6 +365,8 @@ a.plain { display: inline-flex; align-items: center }
   --logo-ink: var(--logo-light-ink);
   --logo-thread-1: var(--logo-light-thread-1);
   --logo-thread-2: var(--logo-light-thread-2);
+  --logo-name-1: var(--logo-light-name-1);
+  --logo-name-2: var(--logo-light-name-2);
 }
 @media (prefers-color-scheme: dark) {
   [data-skin="1"]:not([data-appearance], [data-theme]) {
@@ -392,6 +396,8 @@ a.plain { display: inline-flex; align-items: center }
     --logo-ink: var(--logo-light-ink);
     --logo-thread-1: var(--logo-light-thread-1);
     --logo-thread-2: var(--logo-light-thread-2);
+    --logo-name-1: var(--logo-light-name-1);
+    --logo-name-2: var(--logo-light-name-2);
   }
 }
 
@@ -864,6 +870,8 @@ body:has(.corner .toast) .foot { padding-bottom: calc(40px + var(--toast-clear, 
   --logo-ink: var(--logo-light-ink);
   --logo-thread-1: var(--logo-light-thread-1);
   --logo-thread-2: var(--logo-light-thread-2);
+  --logo-name-1: var(--logo-light-name-1);
+  --logo-name-2: var(--logo-light-name-2);
   --tp-lane: 46px;  /* the space at the start of a row where the threads run */
   --tp-round: 8px;  /* corners of buttons, fields and panels */
   --tp-thread-width: 2.25px;  /* how thick a thread is */
@@ -903,6 +911,8 @@ body:has(.corner .toast) .foot { padding-bottom: calc(40px + var(--toast-clear, 
   --logo-ink: var(--logo-dark-ink);
   --logo-thread-1: var(--logo-dark-thread-1);
   --logo-thread-2: var(--logo-dark-thread-2);
+  --logo-name-1: var(--logo-dark-name-1);
+  --logo-name-2: var(--logo-dark-name-2);
 }
 @media (prefers-color-scheme: dark) {
   [data-skin="2"]:not([data-appearance], [data-theme]) {
@@ -940,6 +950,8 @@ body:has(.corner .toast) .foot { padding-bottom: calc(40px + var(--toast-clear, 
     --logo-ink: var(--logo-dark-ink);
     --logo-thread-1: var(--logo-dark-thread-1);
     --logo-thread-2: var(--logo-dark-thread-2);
+    --logo-name-1: var(--logo-dark-name-1);
+    --logo-name-2: var(--logo-dark-name-2);
   }
 }
 
