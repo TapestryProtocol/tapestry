@@ -91,5 +91,5 @@ None that stop this story. Two for the next one, written down so they aren't los
 
 ## Linked artifacts
 - ADR: engineering-team/decisions/graph-operations-first-slice/0139-both-shapes-of-the-primary-propertys-link-are-read.md
-- Test plan: (filled in after Test Design phase)
+- Test plan: engineering-team/stories/graph-operations-first-slice/139-both-shapes-of-the-primary-propertys-link-are-read.test-plan.md
 - Review: (filled in after Review phase)
