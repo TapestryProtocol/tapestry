@@ -13,6 +13,10 @@
  *      step: the unanswered sentence and "Check again", never "Nothing was installed."; pressing it makes one GET to
  *      setup-status and no request to install-setup, and brings the Install button back. After an earlier failure, that failure is not shown for the new press.
  *   h. The same, but the read shows the part in the graph: "Installed" and no notice.
+ *   i. Both pieces in: the page says they are installed and the Explorer can be opened, and never "ready to use", also
+ *      while a pack installs.
+ *   j. No pack offered: no Knowledge packs card, and no word about packs, before the two pieces are in and after.
+ *   k. A pack this page has no words for shows a line that says so.
  *   f. The nine replaced values of SETUP call the brain a brain; preserved keys stay as before; no value holds
  *      "your Tapestry", and only SETUP.starting[0] holds "your graph".
  */
@@ -298,12 +302,51 @@ test('J1-h: a 504 page and the part is in the graph: Installed, with no notice',
   } finally { s.cleanup(); }
 });
 
+const BOTH_IN = { graph: 'ready', firmware: { configured: true, installed: true, nodes: 44 }, foundation: { configured: true, installed: true, nodes: 60, parts: [{ name: 'x', installed: true }] } };
+const pack = (name, installed = false) => ({ name, installed, nodes: installed ? 9 : 0 });
+
+for (const [what, over, stillInstalling] of [
+  ['a pack offered', { packs: [pack('dogs')] }, false],
+  ['a pack installing', { packs: [pack('dogs')], job: { step: 'pack', pack: 'dogs', phase: 'write', percent: 40, running: true, error: null, startedAt: '2026-12-29T00:00:00.000Z' } }, true],
+  ['no pack offered', { packs: [] }, false],
+]) {
+  test(`J1-i: both pieces in, ${what}: says what is installed and that the Explorer can be opened, not "ready to use"`, async () => {
+    const s = await mountSetup(async () => jsonRes(200, { success: true, data: baseData({ ...BOTH_IN, ...over }) }));
+    try {
+      const out = flat(text(s.env.tree));
+      assert(out.includes('The firmware and the foundation are installed. You can open the Explorer.'), `got ${show(out)}`);
+      assert(!/ready to use/i.test(out), `must not say ready to use; got ${show(out)}`);
+      assert(out.includes('Writing it to your brain…') === stillInstalling, `the pack's own state; got ${show(out)}`);
+    } finally { s.cleanup(); }
+  });
+}
+
+for (const [what, over] of [['before the two pieces are in', {}], ['with both pieces in', BOTH_IN]]) {
+  test(`J1-j: no pack offered, ${what}: the page says nothing about packs`, async () => {
+    const s = await mountSetup(async () => jsonRes(200, { success: true, data: baseData({ ...over, packs: [] }) }));
+    try {
+      const out = flat(text(s.env.tree));
+      assert(out.includes('Firmware') && !/packs?\b/i.test(out), `got ${show(out)}`);
+    } finally { s.cleanup(); }
+  });
+}
+
+test('J1-k: a pack this page has no words for shows a line that says so, and a known pack its own', async () => {
+  const s = await mountSetup(async () => jsonRes(200, { success: true, data: baseData({ ...BOTH_IN, packs: [pack('dogs'), pack('sea-birds')] }) }));
+  try {
+    const out = flat(text(s.env.tree));
+    const NONE = 'This page has no description of this pack.';
+    assert(out.includes(`Sea birds${NONE}`), `got ${show(out)}`);
+    assert(out.split(NONE).length === 2 && out.includes('Dogs, their breeds and two examples.'), `only the unknown one; got ${show(out)}`);
+  } finally { s.cleanup(); }
+});
+
 test('J1-f: SETUP holds the nine replaced values letter for letter, preserves the other keys, and uses brain rather than your Tapestry or your graph', () => {
   const { SETUP } = freshWords();
   const want = {
     title: 'Set up your brain',
     intro: 'Install the two pieces below, in order, and your brain is ready to use.',
-    introReady: 'Your brain is ready to use. You can add knowledge packs now or later.',
+    introReady: 'The firmware and the foundation are installed. You can open the Explorer.',
     'steps.firmware[1]': 'The core every brain runs on: what a concept is, how things link, and the rules that keep it sound.',
     'steps.foundation[1]': 'The shared ideas everything else builds on: meaning, words, people, time, and how your brain connects to nostr.',
     'steps.packs[1]': 'Each one adds a ready-made subject to your brain. Add one now or later.',
@@ -339,7 +382,6 @@ test('J1-f: SETUP holds the nine replaced values letter for letter, preserves th
     ['other[0]', SETUP.other[0], 'This graph already holds something'],
     ['off[0]', SETUP.off[0], 'This setup is not for this instance'],
     ['unconfigured', SETUP.unconfigured, 'This instance has not been told where to get this from.'],
-    ['noPacks', SETUP.noPacks, 'There are no packs to add yet.'],
     ['ownerOnly', SETUP.ownerOnly, 'Only the owner of this instance can install.'],
   ];
   for (const [k, g, w] of kept) {

@@ -20,7 +20,7 @@ const nodesOf = (n) => fill(SETUP.nodes[n === 1 ? 0 : 1], { n: Number(n).toLocal
 const edge = (on) => ({ border: `1px solid ${on ? 'rgb(var(--brand-link) / 0.55)' : 'hsl(var(--border))'}` });
 /** What an item says when the page cannot tell what became of the step it sent, by useSetup's `why`. */
 const UNKNOWN = { unread: SETUP.unreadAfter, unanswered: SETUP.unanswered };
-const packWords = (name) => SETUP.packs[name] || [name.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()), null];
+const packWords = (name) => SETUP.packs[name] || [name.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()), SETUP.packUnknown];
 
 function Done({ nodes }) {
   return (
@@ -149,13 +149,13 @@ export default function SetupPage() {
                 </li>
               );
             })}
-            <li>
-              <Card style={edge(ready)} padding="var(--pad-card)" className="explorer-setup-card">
-                <div className="explorer-setup-words">
-                  <h2 className="h4">{SETUP.steps.packs[0]}</h2>
-                  <p className="body-small explorer-setup-says">{SETUP.steps.packs[1]}</p>
-                </div>
-                {packs.length ? (
+            {packs.length > 0 && (
+              <li>
+                <Card style={edge(ready)} padding="var(--pad-card)" className="explorer-setup-card">
+                  <div className="explorer-setup-words">
+                    <h2 className="h4">{SETUP.steps.packs[0]}</h2>
+                    <p className="body-small explorer-setup-says">{SETUP.steps.packs[1]}</p>
+                  </div>
                   <ul className="explorer-setup-packs">
                     {packs.map((p) => {
                       const [name, says] = packWords(p.name);
@@ -178,10 +178,10 @@ export default function SetupPage() {
                       );
                     })}
                   </ul>
-                ) : <p className="body-small explorer-setup-note">{SETUP.noPacks}</p>}
-                {packs.length > 0 && !ready && <p className="body-small explorer-setup-note">{SETUP.after.packs}</p>}
-              </Card>
-            </li>
+                  {!ready && <p className="body-small explorer-setup-note">{SETUP.after.packs}</p>}
+                </Card>
+              </li>
+            )}
           </ol>
           {ready && (
             <div className="explorer-setup-end">

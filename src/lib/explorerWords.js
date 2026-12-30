@@ -1179,13 +1179,14 @@ const WEFTS = {
 const SETUP = {
   title: 'Set up your brain',
   intro: 'Install the two pieces below, in order, and your brain is ready to use.',
-  introReady: 'Your brain is ready to use. You can add knowledge packs now or later.',
+  introReady: 'The firmware and the foundation are installed. You can open the Explorer.',
   steps: {
     firmware: ['Firmware', 'The core every brain runs on: what a concept is, how things link, and the rules that keep it sound.'],
     foundation: ['Foundation', 'The shared ideas everything else builds on: meaning, words, people, time, and how your brain connects to nostr.'],
     packs: ['Knowledge packs', 'Each one adds a ready-made subject to your brain. Add one now or later.'],
   },
   packs: { dogs: ['Dogs', 'Dogs, their breeds and two examples. A small pack to try things out with.'] },
+  packUnknown: 'This page has no description of this pack.',
   install: 'Install',
   goOn: 'Finish installing',
   installing: 'Installing…',
@@ -1207,7 +1208,6 @@ const SETUP = {
   other: ['This graph already holds something', 'The setup starts from an empty graph, and this one holds nodes but no firmware of this kind. Nothing here has been changed.'],
   off: ['This setup is not for this instance', 'It installs firmware v2, and this instance does not run it.'],
   unconfigured: 'This instance has not been told where to get this from.',
-  noPacks: 'There are no packs to add yet.',
   ownerOnly: 'Only the owner of this instance can install.',
 };
 
