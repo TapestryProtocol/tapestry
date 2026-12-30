@@ -10,6 +10,8 @@
 const PHASE_1 = Object.freeze([
   'graph create-element',
   'graph add-relationship',
+  'graph create-concept',
+  'graph create-set',
 ]);
 
 const PHASE_2 = Object.freeze([
@@ -41,8 +43,9 @@ const HTTP_PHASE_2 = Object.freeze([
 ]);
 
 /**
- * HTTP write phases (ADRs mcp-server/0007 and 0008). Kept separate from stdio's `WRITE_PHASES` until maintainers
- * decide whether stdio phase-1 should follow by adding `graph create-concept`.
+ * HTTP write phases (ADRs mcp-server/0007 and 0008). Kept separate from stdio's `WRITE_PHASES`: stdio now offers
+ * `graph create-concept` and `graph create-set`, while HTTP omits `graph create-set` until the firmware guard
+ * (`firmware-guard.js`) has a rule for it.
  */
 export const HTTP_WRITE_PHASES = Object.freeze({
   off: Object.freeze([]),

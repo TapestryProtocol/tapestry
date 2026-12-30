@@ -6,7 +6,7 @@ Get Tapestry running locally in under 15 minutes.
 
 Tapestry is designed to be operated by **humans** and **AI agents** alike. Everything you can do through the UI, an agent can do through the API — and vice versa.
 
-- **If you're a human:** Follow this guide. The browser UI at `/kg/` is your main interface.
+- **If you're a human:** Follow this guide. The browser UI at `/tapestry` is your main interface.
 - **If you're an AI agent** (e.g., running under [OpenClaw](https://github.com/openclaw/openclaw)): You'll also want the `tapestry` CLI in this repo (`clients/cli`) and its skill: see [Agent Setup](#agent-setup) at the end of this guide.
 
 ## Prerequisites
@@ -79,22 +79,24 @@ Press `Ctrl+C` to stop watching logs (the container keeps running).
 
 ## Step 4: Verify
 
+A new instance starts private, so opening any page sends you to `/sign-in` first ("This brain is private. Sign in as its owner or an admin." with a **"Sign in"** button). After signing in, you return to the page you asked for.
+
 Open these URLs in your browser:
 
 | URL | What you should see |
 |-----|---------------------|
-| [http://localhost:8080](http://localhost:8080) | Brainstorm control panel |
-| [http://localhost:8080/kg/](http://localhost:8080/kg/) | Knowledge Graph UI (dark theme, sidebar nav) |
+| [http://localhost](http://localhost) | Sign-in page first; after sign-in, the Brainstorm search page |
+| [http://localhost/tapestry](http://localhost/tapestry) | Sign-in page first; after sign-in, the Knowledge Graph UI (dark theme, sidebar nav) |
 | [http://localhost:7474](http://localhost:7474) | Neo4j Browser (login with `neo4j` / your password) |
 
 ## Step 5: Sign in
 
-1. Open [http://localhost:8080/kg/](http://localhost:8080/kg/)
-2. Click **"Sign in with Nostr"** in the top-right corner
-3. Your NIP-07 extension will pop up asking you to approve
-4. After signing, you should see your **name**, **avatar**, and an **Owner** badge
+1. Open [http://localhost/tapestry](http://localhost/tapestry). Because a new instance is private, you land on `/sign-in` ("This brain is private. Sign in as its owner or an admin.").
+2. Click **"Sign in"** (if read access is set to `public`, `/tapestry` opens with no redirect and **"Sign in with Nostr"** is in the top-right corner of its header).
+3. Your NIP-07 extension will pop up asking you to approve.
+4. After signing, you return to `/tapestry`, where the header shows your **name**, **avatar**, and an **Owner** badge.
 
-> If you see "Guest" instead of "Owner", double-check that the `OWNER_PUBKEY` in `.env` matches the hex pubkey of the key loaded in your NIP-07 extension.
+> If `/sign-in` says "This account can't open this brain." (or you see "Guest" instead of "Owner" on a public instance), double-check that the `OWNER_PUBKEY` in `.env` matches the hex pubkey of the key loaded in your NIP-07 extension.
 
 ## Step 6: Import data
 

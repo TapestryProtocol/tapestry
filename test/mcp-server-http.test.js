@@ -6891,6 +6891,15 @@ test('GATE5 (phase-2 gate 5): firmware stays locked over HTTP with safety ON and
       'graph_add_property', 'graph_add_relationship', 'graph_add_to_concept',
       'graph_create_concept', 'graph_create_element', 'graph_update_node', 'graph_update_property',
     ]), `phase-2 write tools must be exact 7; got ${show(writeNames)}`);
+    for (const [grantLabel, tok] of [
+      ['read', readGrant.tokens.access_token],
+      ['phase-1', p1Grant.tokens.access_token],
+      ['phase-2', p2Grant.tokens.access_token],
+    ]) {
+      const grantList = await mcpRpc(mcp, tok, 'tools/list', {}, 1);
+      const grantNames = (grantList.rpc.result.tools || []).map((t) => t.name);
+      assert(!grantNames.includes('graph_create_set'), `${grantLabel} grant must not offer graph_create_set over HTTP; got ${show(grantNames)}`);
+    }
     const updSchema = tools.find((t) => t.name === 'graph_update_node').inputSchema.properties;
     const atcSchema = tools.find((t) => t.name === 'graph_add_to_concept').inputSchema.properties;
     assert(!Object.prototype.hasOwnProperty.call(updSchema, 'acceptBreaking'), 'graph_update_node must omit acceptBreaking over HTTP');
@@ -6909,6 +6918,15 @@ test('GATE5 (phase-2 gate 5): firmware stays locked over HTTP with safety ON and
     for (const lowerTok of [readGrant.tokens.access_token, p1Grant.tokens.access_token]) {
       const r = parseToolResult((await callAs(lowerTok, 'graph_update_node', { node: fwRover, description: 'x' }, 3)).rpc);
       assert(r.isError && r.json.code === 'tool-not-offered', `lower grant token must be refused phase-2; got ${show(r)}`);
+    }
+    for (const [grantLabel, tok] of [
+      ['read', readGrant.tokens.access_token],
+      ['phase-1', p1Grant.tokens.access_token],
+      ['phase-2', p2Grant.tokens.access_token],
+    ]) {
+      const r = parseToolResult((await callAs(tok, 'graph_create_set', { parent: fwDogSuperset, name: 'http-refused-set' }, 3)).rpc);
+      assert(r.isError && r.json && r.json.code === 'tool-not-offered',
+        `${grantLabel} grant must refuse graph_create_set as tool-not-offered over HTTP; got ${show(r)}`);
     }
     const forged = await callAs('forged_token_not_valid', 'graph_update_node', { node: fwRover, description: 'x' }, 4);
     assert(forged.status === 401, `forged token must fail 401; got ${forged.status}`);

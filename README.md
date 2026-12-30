@@ -69,23 +69,23 @@ The first build takes 10–15 minutes (compiling strfry, installing Neo4j, etc.)
 docker compose logs -f
 ```
 
-Wait until you see the brainstorm service start. Then open:
+Wait until you see the brainstorm service start. A new instance starts private, so opening a page in the app sends you to `/sign-in` first ("This brain is private. Sign in as its owner or an admin." with a **"Sign in"** button), and nginx also requires sign-in before opening `/browser/` or `/relay`. Then open:
 
-- **Control Panel:** [http://localhost:8080](http://localhost:8080)
-- **Knowledge Graph UI:** [http://localhost:8080/kg/](http://localhost:8080/kg/)
-- **Neo4j Browser:** [http://localhost:8080/browser/preview/](http://localhost:8080/browser/preview/)
+- **Search page:** [http://localhost](http://localhost) (redirects to `/sign-in` while signed out)
+- **Knowledge Graph UI:** [http://localhost/tapestry](http://localhost/tapestry) (redirects to `/sign-in` while signed out)
+- **Neo4j Browser:** [http://localhost/browser/preview/](http://localhost/browser/preview/) (requires sign-in on a private instance)
   - Protocol: `neo4j://`
   - Connection URL: `localhost:8687`
   - user: `neo4j`
   - password: what you set above in `.env`
-- **Nostr Relay:** `ws://localhost:8080/relay`
+- **Nostr Relay:** `ws://localhost/relay` (requires sign-in on a private instance)
 
 ### 5. Sign in
 
-1. Open the Knowledge Graph UI at [http://localhost:8080/kg/](http://localhost:8080/kg/)
-2. Click **"Sign in with Nostr"** in the top right
-3. Your NIP-07 extension will prompt you to approve
-4. You should see your name and an **Owner** badge
+1. Open the Knowledge Graph UI at [http://localhost/tapestry](http://localhost/tapestry). Because a new instance is private, you land on `/sign-in` ("This brain is private. Sign in as its owner or an admin.").
+2. Click **"Sign in"** (if read access is set to `public`, `/tapestry` opens with no redirect and **"Sign in with Nostr"** is in the top-right corner of its header).
+3. Your NIP-07 extension will prompt you to approve.
+4. After signing, you return to `/tapestry` and its header shows your name and an **Owner** badge.
 
 ### 6. Import data from the DCoSL relay
 
@@ -109,21 +109,21 @@ docker compose exec tapestry strfry sync wss://dcosl.brainstorm.world \
 
 ### 7. Install Neo4j Constraints & Indexes
 
-At this point, if you visit the /kg dashboard, you'll see:
+At this point, if you visit the `/tapestry` dashboard, you'll see:
 > Neo4j Constraints & Indexes Missing
 > 5 of 5 required constraints/indexes are not installed. Missing constraints: NostrEvent.id, NostrEvent.uuid, NostrEventTag.uuid, NostrUser.pubkey. Missing indexes: NostrEvent.kind.
 
-Either click the button there or use cURL:
+Either click the button there or run cURL inside the container:
 
 ```bash
-curl -X POST http://localhost:8080/api/neo4j-setup-constraints-and-indexes
+docker compose exec tapestry curl -s -X POST http://localhost:7778/api/neo4j-setup-constraints-and-indexes
 ```
 
 Now, when you visit the Neo4j browser you should see these under "Database information".
 
 ### 8. Install Firmware
 
-- On the dashboard, click "install firmware ->" to visit <http://localhost:8080/kg/settings/firmware>
+- On the dashboard, click "Install firmware →" to visit <http://localhost/tapestry/settings/firmware>
 - Click the "Install Firmware" button
 - This will take a little while, but will live update when it's complete
 
@@ -160,7 +160,7 @@ npm install
 npx vite --host
 ```
 
-This starts a dev server at [http://localhost:5173/kg/](http://localhost:5173/kg/) with hot module replacement. API requests are proxied to the Docker container on port 8080.
+This starts a dev server at [http://localhost:5173](http://localhost:5173) with hot module replacement. API requests are proxied to the Docker container on port 7778.
 
 ### Running the Playwright tests
 
@@ -191,7 +191,7 @@ Tapestry runs as a single Docker container with several services managed by supe
 | **Express** (brainstorm) | API server, serves the control panel and Knowledge Graph UI |
 | **strfry** | Local nostr relay — stores all events (DLists, profiles, etc.) |
 | **Neo4j** | Graph database — concept graph, relationships, trust scores |
-| **nginx** | Reverse proxy — all services accessed via port 8080 |
+| **nginx** | Reverse proxy; all services accessed via port 80 |
 
 ### Key concepts
 
@@ -204,11 +204,11 @@ Tapestry runs as a single Docker container with several services managed by supe
 ```
 External relays (DCoSL, purplepag.es, etc.)
         ↓ sync
-   Local strfry (ws://localhost:8080/relay)
+   Local strfry (ws://localhost/relay)
         ↓ import + normalize
    Neo4j concept graph
         ↓ query
-   React UI (port 8080/kg/)
+   React UI (http://localhost/tapestry)
 ```
 
 ---
@@ -267,16 +267,16 @@ See [Agent Setup](docs/QUICKSTART.md#agent-setup) in the Quickstart guide for in
 
 | Port | Service | Notes |
 |------|---------|-------|
-| 8080 | Express API + UI | Main entry point — all services proxied through here |
+| 80 | nginx (Express API + UI) | Main entry point; all services proxied through here |
 | 5173 | Vite dev server | Only during development (`npx vite`) |
 
-All services are accessed through the nginx proxy on port 8080:
+All services are accessed through the nginx proxy on port 80:
 
 | Path | Service | Notes |
 |------|---------|-------|
-| `/kg/` | Knowledge Graph UI | React app |
-| `/browser/preview/` | Neo4j Browser | Database access (user: `neo4j`) |
-| `/relay` | strfry relay | Local nostr relay (WebSocket: `ws://localhost:8080/relay`) |
+| `/tapestry` | Knowledge Graph UI | React app |
+| `/browser/preview/` | Neo4j Browser | Database access (user: `neo4j`; requires sign-in on a private instance) |
+| `/relay` | strfry relay | Local nostr relay (WebSocket: `ws://localhost/relay`; requires sign-in on a private instance) |
 | `/api/` | Express API | REST endpoints |
 
 ---

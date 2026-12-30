@@ -62,9 +62,9 @@ npm install
 npx vite --host
 ```
 
-This starts a dev server at [http://localhost:5173/kg/](http://localhost:5173/kg/) with hot module replacement. API requests are proxied to the Docker container on port 8080 (configured in `ui/vite.config.js`).
+This starts a dev server at [http://localhost:5173](http://localhost:5173) with hot module replacement. API requests are proxied to the Docker container on port 7778 (configured in `ui/vite.config.js`).
 
-> **Known issue:** The Vite dev server gets SIGKILL'd approximately every 30 minutes, likely due to memory pressure. Just restart it when this happens. The production build (served by Express at `:8080/kg/`) is not affected.
+> **Known issue:** The Vite dev server gets SIGKILL'd approximately every 30 minutes, likely due to memory pressure. Just restart it when this happens. The production build (served by Express at `/` via port 80) is not affected.
 
 ### Building for production
 
@@ -73,7 +73,7 @@ cd ui
 npm run build
 ```
 
-This outputs to `ui/dist/`, which is served by the Express server at `/kg/`.
+This outputs to `dist/` at the repo root, which is served by the Express server at `/`.
 
 ### Run an instance from a checkout
 
@@ -186,7 +186,7 @@ tapestry/
 │
 ├── ui/                         # React frontend (Vite)
 │   ├── src/
-│   │   ├── App.jsx             # Router (all routes under /kg)
+│   │   ├── App.jsx             # Router (routes at /, /tapestry, /explorer, and more)
 │   │   ├── main.jsx            # Entry point
 │   │   ├── styles.css          # Global styles (dark theme)
 │   │   ├── api/                # API clients (relay, cypher)
@@ -208,7 +208,7 @@ tapestry/
 │   │       ├── nodes/          # Neo4j node browser
 │   │       ├── settings/       # Settings page (owner-only)
 │   │       └── users/          # Nostr user directory
-│   └── vite.config.js          # Vite config (proxy to :8080)
+│   └── vite.config.js          # Vite config (proxy to :7778)
 │
 └── scripts/                    # Build + setup scripts
 ```
