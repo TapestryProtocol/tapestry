@@ -987,6 +987,8 @@ const suites = [
   { file: 'api-routes-firmware-locks-relationships-and-retirements.test.js' },
   // Brain front page, shared top bar, menu trimming, Advanced switch/page, and Connect page. Stack-free.
   { file: 'brain-home.test.js' },
+  // The Neo4j driver turns Nagle's algorithm off, so a long statement doesn't wait 40 ms. Stack-free.
+  { file: 'neo4j-driver-no-delay.test.js' },
   { file: 'brain-bar-and-linen.test.js' },
   // The admins of a brain on Connect and Settings: adding a key, the list, removing. Stack-free; the server's own handlers answer.
   { file: 'brain-admins.test.js' },

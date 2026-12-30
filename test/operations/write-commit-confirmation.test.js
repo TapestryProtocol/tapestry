@@ -698,7 +698,7 @@ test('bolt-standin: empty SUCCESS during an earlier statement never resolves as 
       caught = e;
     }
     assert.strictEqual(resolved, false);
-    assert.ok(caught && caught.code !== 'outcome-unknown' && require('neo4j-driver').Neo4jError.isRetriable(caught), `expected a failure that can be tried again, since COMMIT was never sent, got ${caught && caught.code}: ${caught && caught.message}`);
+    assert.ok(caught && caught.code !== 'outcome-unknown' && require('neo4j-driver').Neo4jError.isRetryable(caught), `expected a failure that can be tried again, since COMMIT was never sent, got ${caught && caught.code}: ${caught && caught.message}`);
     assert.ok(standIn.txCount > 1, `expected it to be tried again, got ${standIn.txCount} transactions`);
     assert.strictEqual(standIn.committedCount, 0);
   });
@@ -1670,7 +1670,7 @@ test('commit error: unlisted non-retriable Neo. code at COMMIT answers outcome-u
       const caught = await rejection(graph.writeTransaction(CREATE_ITEM));
       assert.ok(graph.isCommitOutcomeUnknown(caught), `[${label}] expected CommitOutcomeUnknown, got ${caught && caught.code}`);
       assert.strictEqual(caught.cause && caught.cause.code, unlistedCode);
-      assert.strictEqual(neo4j.Neo4jError.isRetriable(caught.cause), false, `${unlistedCode} must be non-retriable`);
+      assert.strictEqual(neo4j.Neo4jError.isRetryable(caught.cause), false, `${unlistedCode} must be non-retriable`);
       assert.strictEqual(standIn.txCount, 1);
       assert.strictEqual(countBolt(standIn, REQ.COMMIT), 1);
     });

@@ -508,19 +508,19 @@ function round1Run() {
     const file = await copyOfBase('batch-round1-');
     const before = S.readState(file);
     const pre = preloadFile(path.dirname(file), `const core = require(require.resolve('neo4j-driver-core', { paths: [ROOT] }));
-const { Neo4jError, isRetriableError } = core;
+const { Neo4jError, isRetryableError } = core;
 globalThis.__opsRuns = globalThis.__opsRuns || {};
 const failed = [];
 globalThis.__opsRuns.failedWork = failed;
 // The seam's writeTransaction, run again as session.executeWrite runs its work again: while the error is one the
-// driver's own isRetriableError takes, a few times. The harness sets the fake in after this preload, through the setter.
+// driver's own isRetryableError takes, a few times. The harness sets the fake in after this preload, through the setter.
 const seam = require(path.join(ROOT, 'src/operations/graph.js'));
 let inner = seam.writeTransaction;
 async function retrying(work) {
   for (let tries = 0; ; tries += 1) {
     try { return await inner(work); } catch (e) {
-      failed.push({ neo4jError: e instanceof Neo4jError, retriable: isRetriableError(e), code: e && e.code, message: String(e && e.message) });
-      if (tries < 3 && isRetriableError(e)) continue;
+      failed.push({ neo4jError: e instanceof Neo4jError, retriable: isRetryableError(e), code: e && e.code, message: String(e && e.message) });
+      if (tries < 3 && isRetryableError(e)) continue;
       throw e;
     }
   }
@@ -1122,18 +1122,18 @@ test('GB38: the words, and the catalog\'s row', () => {
 test('GB39: a step\'s failure is the error it threw: its class, code and retriable kept, the step named at the front of its words', () => {
   needBatch();
   const B = need(HELPERS, 'ADR 0079 Decision 6');
-  const { Neo4jError, isRetriableError } = require(require.resolve('neo4j-driver-core', { paths: [ROOT] }));
+  const { Neo4jError, isRetryableError } = require(require.resolve('neo4j-driver-core', { paths: [ROOT] }));
   const step = { index: 2, op: 'add-relationship', as: null };
   const deadlock = new Neo4jError('Deadlock found while trying to lock', 'Neo.TransientError.Transaction.DeadlockDetected');
-  assert(isRetriableError(deadlock), 'the driver retries a deadlock');
+  assert(isRetryableError(deadlock), 'the driver retries a deadlock');
   const out = B.onStep(deadlock, step);
   assert(out === deadlock, `the same object is thrown on; got ${show(out && { name: out.name, message: out.message })}`);
-  assert(out instanceof Neo4jError && isRetriableError(out) && out.retriable === true && out.code === 'Neo.TransientError.Transaction.DeadlockDetected',
+  assert(out instanceof Neo4jError && isRetryableError(out) && out.retriable === true && out.code === 'Neo.TransientError.Transaction.DeadlockDetected',
     `still a retriable Neo4jError with its code; got ${show({ name: out.name, code: out.code, retriable: out.retriable })}`);
   assert(out.message === 'step 2 (add-relationship): Deadlock found while trying to lock', `the step at the front of its words; got ${show(out.message)}`);
   const client = new Neo4jError('Bad argument', 'Neo.ClientError.Statement.ArgumentError');
   const c = B.onStep(client, step);
-  assert(c === client && !isRetriableError(c) && /^step 2 \(add-relationship\): Bad argument$/.test(c.message), `a client error stays itself and unretried; got ${show({ message: c.message, retriable: c.retriable })}`);
+  assert(c === client && !isRetryableError(c) && /^step 2 \(add-relationship\): Bad argument$/.test(c.message), `a client error stays itself and unretried; got ${show({ message: c.message, retriable: c.retriable })}`);
   const gone = Object.assign(new Error('Unable to load NODE'), { code: 'Neo.ClientError.Statement.EntityNotFound' });
   assert(B.onStep(gone, step) === gone && gone.code === 'Neo.ClientError.Statement.EntityNotFound', 'a plain error with a code is the same error, its code kept');
   const odd = B.onStep('not an error', step);
