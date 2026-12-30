@@ -318,7 +318,7 @@ test('#14 AC-4: styles use existing skin tokens and meet the 40px and 44px heigh
     const own = lookRules.filter((r) => r.selector.startsWith(`[data-skin="${skin}"]`));
     assert.ok(own.some((r) => r.selector.includes('.look-label')), `skin ${skin} styles .look-label`);
     assert.ok(own.some((r) => r.selector.includes('.look-choice')), `skin ${skin} styles .look-choice`);
-    assert.ok(own.some((r) => r.selector.includes('aria-checked="true"')), `skin ${skin} styles checked choice`);
+    assert.ok(own.some((r) => r.selector.includes('[data-look=')), `skin ${skin} styles the choice that is on`);
     for (const r of own) {
       assert.doesNotMatch(r.body, /#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(/i, r.selector);
       assert.doesNotMatch(r.body, /box-shadow|font-family/i, r.selector);
@@ -492,6 +492,20 @@ test('#14 AC-3: inline script after footer syncs aria-checked and tabindex befor
       kChecked: checked === 'kilim' ? 'true' : 'false',
       kTab: checked === 'kilim' ? 0 : -1,
     });
+  }
+});
+
+test('#14 AC-3: the choice that is on is drawn from data-skin on the root, never from aria-checked', () => {
+  const rules = cssRules().filter((r) => r.selector.includes('.look-choice'));
+  assert.deepEqual(rules.filter((r) => r.selector.includes('aria-checked')).map((r) => r.selector), [], 'no rule waits for aria-checked');
+  // Each skin names its own choice as the one that is on, and never fills the other.
+  for (const [skin, on, off] of [[KILIM, 'kilim', 'linen'], [LINEN, 'linen', 'kilim']]) {
+    const filled = rules.filter((r) => /background:\s*var\(--tp-block\)/.test(r.body) && r.selector.startsWith(`[data-skin="${skin}"]`));
+    assert.deepEqual(filled.map((r) => r.selector), [`[data-skin="${skin}"] .look-choice[data-look="${on}"]`]);
+    const page = openPage({ launcher: makeLauncher(), localStorage: new Map([[LOOK_KEY, on]]) });
+    assert.equal(page.$(`look-${on}`).dataset.look, on);
+    assert.equal(page.$(`look-${off}`).dataset.look, off);
+    assertChoice(page, on);
   }
 });
 
@@ -682,6 +696,45 @@ test('#14 AC-5: switching warms and waits for the target look font before changi
   fontsD.loads.find((l) => l.face.includes('Commissioner')).resolve();
   await pageD.settle();
   assertChoice(pageD, 'linen');
+});
+
+test('#14 AC-5: a choice is stored at the press, before the wait for the font, and the last one wins', async () => {
+  const setUp = async () => {
+    const waiting = [];
+    const fonts = { check: () => false, load: () => new Promise((ok) => { waiting.push(ok); }), ready: new Promise(() => {}) };
+    const local = new Map();
+    const page = openPage({ launcher: makeLauncher(), localStorage: local, fonts });
+    await page.signIn();
+    return { page, local, arrive: async () => { waiting.forEach((ok) => ok([])); await page.settle(); } };
+  };
+  const cookie = (page) => page.world.cookies.at(-1)?.split(';')[0];
+
+  // By pointer: read in the same moment as the press, as when the page is left at once.
+  const a = await setUp();
+  a.page.$('look-kilim').fire('click');
+  assert.equal(a.local.get(LOOK_KEY), 'kilim', 'stored at the press');
+  assert.equal(cookie(a.page), 'tapestry_look=kilim', 'cookie written at the press');
+  assertChoice(a.page, 'linen');
+  await a.arrive();
+  assertChoice(a.page, 'kilim');
+  assert.equal(a.page.world.cookies.length, 1, 'one press writes one cookie');
+
+  // By key.
+  const b = await setUp();
+  b.page.$('look-linen').focus();
+  b.page.$('look-linen').fire('keydown', { key: 'ArrowRight' });
+  assert.equal(b.local.get(LOOK_KEY), 'kilim', 'stored at the key press');
+
+  // A second choice during the wait is the one stored and shown.
+  const c = await setUp();
+  c.page.$('look-kilim').fire('click');
+  c.page.$('look-linen').fire('click');
+  assert.equal(c.local.get(LOOK_KEY), 'linen');
+  assert.equal(cookie(c.page), 'tapestry_look=linen');
+  await c.arrive();
+  assertChoice(c.page, 'linen');
+  assert.equal(c.local.get(LOOK_KEY), 'linen');
+  assert.equal(cookie(c.page), 'tapestry_look=linen');
 });
 
 test('#14 AC-4: arrow handler ignores Alt, Ctrl, Meta and Shift shortcuts', async () => {

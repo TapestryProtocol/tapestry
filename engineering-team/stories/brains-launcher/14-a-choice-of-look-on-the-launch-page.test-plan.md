@@ -20,6 +20,7 @@ The new tests are in `deploy/launcher/test/page-look.test.js`. They run against 
 | AC-2, AC-5 | #14 AC-2: switching looks sends no network request and asks for no signature |
 | AC-3 | #14 AC-3: first-paint script runs before page.js and sets data-skin under the existing CSP |
 | AC-3 | #14 AC-3: inline script after footer syncs aria-checked and tabindex before page.js runs |
+| AC-3 | #14 AC-3: the choice that is on is drawn from data-skin on the root, never from aria-checked |
 | AC-4 | #14 AC-4: the control is a labelled radio group in the footer in every page state |
 | AC-4 | #14 AC-4: arrow keys move between Linen and Kilim and ignore unrelated keys |
 | AC-4 | #14 AC-4: arrow handler ignores Alt, Ctrl, Meta and Shift shortcuts |
@@ -29,6 +30,7 @@ The new tests are in `deploy/launcher/test/page-look.test.js`. They run against 
 | AC-5 | #14 AC-5: choosing a look updates data-skin, storage and the drawing immediately |
 | AC-5 | #14 AC-5: switching look scrolls to keep the control at the same viewport top |
 | AC-5 | #14 AC-5: switching warms and waits for the target look font before changing data-skin, with bounded wait and fonts.ready redraw |
+| AC-5, AC-7 | #14 AC-5: a choice is stored at the press, before the wait for the font, and the last one wins |
 | AC-5 | #14 AC-5: switching keeps the list, open details, log scroll, typed name, open question and focus |
 | AC-6 | the tests of stories 11, 12 and 13, unchanged |
 | AC-7 | #14 AC-7: choosing a look writes the tapestry_look cookie with exact value and attributes |
@@ -40,7 +42,9 @@ The new tests are in `deploy/launcher/test/page-look.test.js`. They run against 
 
 The stand-in has no layout or pixel rendering, so these must be checked in a browser:
 
-- AC-3: zero flash of Linen on hard reload when `tapestry_look` is `kilim`.
+- AC-3: zero flash of Linen on hard reload when `tapestry_look` is `kilim`, and no frame with Linen marked as on, also
+  when `page.css` arrives late.
+- AC-7: the cookie is written on the launch page's host and can be read on a name under it.
 - AC-4: visual appearance, contrast, and focus rings in both skins in light and dark, at 320, 390, 700, 820, and 1440px
   wide and at 200% zoom; one line with no sideways scroll at 320px; real rendered heights of 40px (desktop) and 44px
   (narrow).
@@ -71,3 +75,5 @@ All 12 tests in `deploy/launcher/test/page-look.test.js` failed before implement
 Six further tests were added before fixing scroll anchoring, first-paint choice attributes, fixed-message footer clearance, short-page footer placement, target-font warming and bounded waiting, and modifier-key arrow shortcuts. Before those fixes, all six failed (`tests 18, pass 12, fail 6`).
 
 Four cookie tests (AC-7) were added before implementing `writeLookCookie`. Before implementation, the three cookie-write assertions failed (`tests 22, pass 19, fail 3`), while the throwing-setter guard passed until writes were added.
+
+Two tests were added before drawing the choice that is on from `data-skin` and storing the choice before the font wait, and the style test (AC-4) was changed to expect the first. Before those changes, all three failed (`tests 24, pass 21, fail 3`).

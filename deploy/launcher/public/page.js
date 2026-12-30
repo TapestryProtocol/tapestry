@@ -1330,14 +1330,10 @@
     const shift = control.getBoundingClientRect().top - beforeTop;
     if (Math.abs(shift) > 0.5) window.scrollBy(0, shift);
   }
-  function applyLook(look, id, { persist, redraw, focusChoice }) {
+  function applyLook(look, id, { redraw, focusChoice }) {
     const control = $('look');
     const beforeTop = redraw && control?.getBoundingClientRect ? control.getBoundingClientRect().top : null;
     document.documentElement?.setAttribute?.('data-skin', LOOK_SKINS[look]);
-    if (persist) {
-      writeLook(look);
-      writeLookCookie(look);
-    }
     syncLook(look);
     if (focusChoice) $(`look-${look}`)?.focus?.({ preventScroll: true });
     if (redraw) {
@@ -1355,6 +1351,11 @@
     const look = normalizeLook(value);
     wantedLook = look;
     const id = ++lookChange;
+    // Stored before the wait for the font, so a page left at once keeps the choice.
+    if (options.persist) {
+      writeLook(look);
+      writeLookCookie(look);
+    }
     const loading = options.redraw ? warmLookFont(look) : null;
     if (!loading) {
       applyLook(look, id, options);
