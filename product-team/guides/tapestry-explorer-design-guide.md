@@ -1673,7 +1673,7 @@ Screens: R3-PhysicsOutside draws the line X67. R3-WordLinkValues and R3-PhysicsI
 
 Advanced shows a node as the graph stores it. The quiet link "Advanced" is the only way in. It is the last link of the tab row on a word's page and on the page of a node that is not a word.
 
-The head of Advanced holds the node's own kind line, the node's name, the line X196, "Advanced. This is the node as the graph stores it. The Explorer only reads.", and the link "Back to {name}" (X197). On "Node reduction", a word's third tab, X301 stands in place of X196. Advanced has no switch and adds no step to the trail. It has two tabs, "Neo4j properties" and "Stored JSON" (X198), and opens on "Neo4j properties". So the tapestryKey is one step from a word's page and the stored JSON two. "Stored JSON" shows for a word only. Advanced with one tab has no tab row.
+The head of Advanced holds the node's own kind line, the node's name, the line X196, "Advanced. This is the node as the graph stores it. This tab only reads.", and the link "Back to {name}" (X197). On "Node reduction", a word's third tab, X301 stands in place of X196. Advanced has no switch and adds no step to the trail. It has two tabs, "Neo4j properties" and "Stored JSON" (X198), and opens on "Neo4j properties". So the tapestryKey is one step from a word's page and the stored JSON two. "Stored JSON" shows for a word only. Advanced with one tab has no tab row.
 
 Neo4j properties, top to bottom:
 
@@ -3965,8 +3965,8 @@ Screen: [FirmwareSafety](./tapestry-explorer-wireframes-phase2/FirmwareSafety.dc
 - **Sending off.** "Turn safety off" reads "Turning safety off…" (CH325's second string). It, "Keep safety on" and the switch are disabled until the answer. No motion.
 - **Off.** The confirm closes. The switch reads "Off", CH321 takes its form for safety off, and focus goes back to the switch. The menu stays open. No toast (decision 53): the switch is the one place that says safety is off.
 - **On asks nothing.** Pressing the switch while safety is off sends the change at once. The switch reads "Turning safety on…" (CH327), disabled, then "On", with CH321's form for safety on. Focus stays on the switch. No toast.
-- **Not changed.** The switch keeps reading what the graph holds. CH328 stands under the switch in the strip form of the failure panel, role `alert`. Focus stays on the switch, and the panel's role announces it.
-  - When the Explorer could not reach the graph: CH328's first sentence, with "Try again" (X33).
+- **Not changed.** After a refusal the switch keeps reading what the graph holds. CH328 stands under the switch in the strip form of the failure panel, role `alert`. Focus stays on the switch, and the panel's role announces it.
+  - When no clear answer came: nobody knows whether safety is on, so the panel stands in the switch's place, under the title CH508, with CH328's first sentence and "Reload" (CH507). No switch and no CH321 shows until the switch is read again, and firmware's own items stay locked. Focus goes to the panel's title.
   - When the graph could not read its settings: the second, with "Try again".
   - Any other refusal: the third, with no "Try again".
 

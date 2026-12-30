@@ -8,11 +8,13 @@ import { useConfig } from '../../context/ConfigContext';
  *   readSetup()        one read → { data } or { error, status }
  *   needsSetup(data)   whether the reader belongs on the Set up page: nothing, or only part of the bottom, is installed
  *   useOnV2()          whether the instance runs firmware v2, for what only it has
- *   useSetup()         { data, error, status, busy, refused, refresh, install }
+ *   useSetup()         { data, error, status, busy, refused, refresh, checkAgain, install }
  *                        busy      the step this page sent, { step, pack }, until its answer is in and read
- *                        refused   the last one sent, { step, pack, unread }, when it never ran (unread false) or the
- *                                  state read after sending returned no data (unread true), or null. A step that ran and
- *                                  failed says why in data.job
+ *                        refused   the last one sent, { step, pack, why }, or null. A step that ran and failed says why in
+ *                                  data.job. `why` is 'refused' when the server answered that it did not run, 'unread'
+ *                                  when the state read after sending returned no data, and 'unanswered' when no readable
+ *                                  answer came and the state has no job of this press: it may have started or not
+ *                        checkAgain  reads the state once, and drops `refused` when it answers
  *
  * The install is sent once and followed by reading the state twice a second: how far it is, and at its end whether the graph
  * holds it. So a page opened again halfway shows the running step, and an answer lost on the way (a proxy that gave up
@@ -61,13 +63,21 @@ export default function useSetup() {
     // A read that fails once while a step runs keeps what the page shows; the next one is half a second away.
     if (mounted.current && mine === latest.current) {
       setAnswer((was) => (got.data ? got : { ...got, data: was.data }));
-      if (got.data) setRefused((was) => (was && was.unread ? null : was));
+      if (got.data) setRefused((was) => (was && was.why === 'unread' ? null : was));
     }
     return got;
   }, []);
   useEffect(() => { refresh(); }, [refresh]);
 
+  const checkAgain = useCallback(async () => {
+    const got = await refresh();
+    if (mounted.current && got.data) setRefused(null);
+  }, [refresh]);
+
   const { data } = answer;
+  // The job the page knew when a step is sent: the same one after it is an earlier press's.
+  const lastJob = useRef(null);
+  lastJob.current = (data && data.job) || null;
   const running = !!busy || !!(data && data.job && data.job.running);
   const every = running ? WHILE_RUNNING : data && data.graph === 'starting' ? WHILE_STARTING : null;
   useEffect(() => {
@@ -82,18 +92,22 @@ export default function useSetup() {
   const install = useCallback(async (step, pack = null) => {
     setRefused(null);
     setBusy({ step, pack });
-    await send(pack ? { step, pack } : { step });
-    // The answer holds nothing the state doesn't: whether the step ran, is running still, or why it failed.
+    const was = lastJob.current && lastJob.current.startedAt;
+    const said = await send(pack ? { step, pack } : { step });
+    // The state says whether the step ran, is running still, or why it failed. The answer is needed only when the state
+    // has no job of this press: a refusal means it did not run, and no readable answer means nobody here knows.
     const { data: now } = await refresh();
     if (!mounted.current) return;
     if (!now) {
-      setRefused({ step, pack, unread: true });
+      setRefused({ step, pack, why: 'unread' });
     } else {
-      const job = now.job;
-      if (!(job && job.step === step && job.pack === pack)) setRefused({ step, pack, unread: false });
+      const { job } = now;
+      const unanswered = !said || said.kind === 'unreached' || said.kind === 'unknown';
+      const mine = !!job && job.step === step && job.pack === pack && !(unanswered && job.startedAt === was);
+      if (!mine) setRefused({ step, pack, why: unanswered ? 'unanswered' : 'refused' });
     }
     setBusy(null);
   }, [refresh, send]);
 
-  return { ...answer, busy, refused, refresh, install };
+  return { ...answer, busy, refused, refresh, checkAgain, install };
 }

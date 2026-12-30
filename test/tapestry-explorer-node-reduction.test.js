@@ -1271,12 +1271,12 @@ test('RP29 [Atoms AC10]: an Atom is not a word: its Advanced shows its Neo4j pro
   });
 });
 
-test('RP30 [Atoms review round 1]: Advanced says "Advanced. This is the node as the graph stores it." on Node reduction, which can change the graph, and still adds "The Explorer only reads." on its other tabs', async () => {
+test('RP30 [Atoms review round 1]: Advanced says "Advanced. This is the node as the graph stores it." on Node reduction, which can change the graph, and still adds "This tab only reads." on its other tabs', async () => {
   const only = W().X196;
   const line = 'Advanced. This is the node as the graph stores it.';
-  assert(only === `${line} The Explorer only reads.`, `guard: X196; got ${show(only)}`);
+  assert(only === `${line} This tab only reads.`, `guard: X196; got ${show(only)}`);
   await withPage({ at: AT }, async (p) => {
-    assert(body(p).includes(line) && !body(p).includes('The Explorer only reads'), `RP30: X301 alone (${ATOMS_ADR} Amendment 1, point 9); body ${show(body(p).slice(0, 400))}`);
+    assert(body(p).includes(line) && !body(p).includes('only reads'), `RP30: X301 alone (${ATOMS_ADR} Amendment 1, point 9); body ${show(body(p).slice(0, 400))}`);
   });
   for (const tab of ['properties', 'stored']) await withPage({ at: advancedAddress(K.rover, { tab }) }, async (p) => { assert(body(p).includes(only), `RP30: X196 on ${tab}`); });
 });

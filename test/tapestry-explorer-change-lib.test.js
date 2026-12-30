@@ -1027,7 +1027,7 @@ test('CL25: deleteOutcome sorts the dry run\'s and the delete\'s answers, never 
     [{ kind: 'held', concepts: ['tk-pet'] }, (o) => o.kind === 'held' && show(o.concepts) === show(['tk-pet'])],
     [{ kind: 'unreached' }, (o) => o.kind === 'unreached'],
     [{ kind: 'refused', code: 'firmware-node' }, (o) => o.kind === 'refused' && o.code === 'firmware-node'],
-    [{ kind: 'done', data: { outcome: 'something-new' } }, (o) => o.kind === 'refused'],
+    [{ kind: 'done', data: { outcome: 'something-new' } }, (o) => o.kind === 'unreached'],
   ];
   for (const [a, ok] of cases) {
     const o = deleteOutcome(a);
@@ -1180,7 +1180,7 @@ test('CL31: relationshipOutcome sorts the three changes\' answers, keeping only 
     ['refused in a step', { kind: 'refused', code: 'unknown-node', input: 'to', step: { index: 1, op: 'add-relationship' } }, { kind: 'refused', code: 'unknown-node', input: 'to', step: { index: 1, op: 'add-relationship' } }],
     ['refused', { kind: 'refused', code: 'undeclared-type' }, { kind: 'refused', code: 'undeclared-type' }],
     ['fields', { kind: 'fields', code: 'invalid-fields', problems: [] }, { kind: 'refused', code: 'invalid-fields' }],
-    ['an outcome it does not know', { kind: 'done', data: { outcome: 'created' } }, { kind: 'refused', code: null }],
+    ['an outcome it does not know', { kind: 'done', data: { outcome: 'created' } }, { kind: 'unreached' }],
     ['nothing', null, { kind: 'unreached' }],
   ];
   const wrong = [];
@@ -1453,7 +1453,7 @@ test('CL40: setOutcome reads create-set\'s, link-set\'s and unlink-set\'s answer
     [answerOf(409, { success: false, code: 'not-empty', input: 'set', error: SECRET8 }), { kind: 'refused', code: 'not-empty', input: 'set' }],
     [answerOf(409, { success: false, code: 'firmware-link', error: SECRET8 }), { kind: 'refused', code: 'firmware-link' }],
     [answerOf(400, { success: false, code: 'invalid-fields', problems: [{ keyword: 'type' }], error: SECRET8 }), { kind: 'refused', code: 'invalid-fields' }],
-    [done({ outcome: 'something-new' }), { kind: 'refused', code: null }],
+    [done({ outcome: 'something-new' }), { kind: 'unreached' }],
   ];
   for (const [a, w] of cases) {
     const got = setOutcome(a);
@@ -1692,7 +1692,7 @@ test('CL46: moveOutcome reads move-element\'s answers: moved with its change, sa
     [answerOf(409, { success: false, code: 'firmware-membership', input: 'node', error: SECRET10 }), { kind: 'refused', code: 'firmware-membership', input: 'node' }],
     [answerOf(409, { success: false, code: 'author-claim', input: 'node', error: SECRET10 }), { kind: 'refused', code: 'author-claim', input: 'node' }],
     [answerOf(409, { success: false, code: 'not-in-from', error: SECRET10 }), { kind: 'refused', code: 'not-in-from' }],
-    [done({ outcome: 'something-new' }), { kind: 'refused', code: null }],
+    [done({ outcome: 'something-new' }), { kind: 'unreached' }],
   ];
   const wrong = [];
   for (const [a, w] of cases) {

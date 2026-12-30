@@ -1,7 +1,7 @@
 # Epic: Tapestry Explorer, Panels, terms and the finish
 
 **Created:** 2026-12-09
-**Status:** Done, with stories 6 and 7 added on 2026-12-29 and waiting for approval (stories 1, 3, 4 Done 2026-12-13; queue story 26 deferred per PRD D58; book closed `engineering-team/audits/tapestry-explorer-first-version/book.md`)
+**Status:** Done, with stories 6 and 7 added on 2026-12-29, and stories 8 to 11 on 2026-12-30, waiting for approval (stories 1, 3, 4 Done 2026-12-13; queue story 26 deferred per PRD D58; book closed `engineering-team/audits/tapestry-explorer-first-version/book.md`)
 **Book:** `engineering-team/audits/tapestry-explorer-first-version/book.md` (PRD-backed)
 **Source PRD:** `product-team/prd/tapestry-explorer.md`
 **Guides:** `product-team/guides/tapestry-explorer-design-guide.md` with its words file `tapestry-explorer-design-words.md`, and `tapestry-explorer-style-guide.md`. Binding at review.
@@ -22,6 +22,10 @@ The fifth block finishes the frame and checks the whole Explorer: the list panel
 5. **A set's preview counts what the set holds.** Done 2026-12-24 ([`5-a-sets-preview-counts-what-it-holds.md`](../stories/tapestry-explorer-finish/5-a-sets-preview-counts-what-it-holds.md), a bug, no ADR).
 6. **The Explorer and the sign-in page in Linen.** Built 2026-12-29, waiting for the owners' approval ([`6-the-explorer-and-the-sign-in-page-in-linen.md`](../stories/tapestry-explorer-finish/6-the-explorer-and-the-sign-in-page-in-linen.md), [ADR 0004](../decisions/tapestry-explorer-finish/0004-a-skin-on-the-page-and-linen.md), proposed, [test plan](../stories/tapestry-explorer-finish/6-the-explorer-and-the-sign-in-page-in-linen.test-plan.md)).
 7. **Kilim for the Explorer and the sign-in page: the stylesheet.** Built 2026-12-29, waiting for the owners' approval ([`7-kilim-for-the-explorer-and-the-sign-in-page-the-stylesheet.md`](../stories/tapestry-explorer-finish/7-kilim-for-the-explorer-and-the-sign-in-page-the-stylesheet.md), [ADR 0005](../decisions/tapestry-explorer-finish/0005-kilim-stylesheet-and-shared-rules-follow-up.md), proposed, [test plan](../stories/tapestry-explorer-finish/7-kilim-for-the-explorer-and-the-sign-in-page-the-stylesheet.test-plan.md)). Unused until the wiring slice lands.
+8. **Set up says when it does not know whether an install ran.** Built 2026-12-30, waiting for the owners' approval ([`8-set-up-says-when-it-does-not-know.md`](../stories/tapestry-explorer-finish/8-set-up-says-when-it-does-not-know.md), a bug, no ADR, [test plan](../stories/tapestry-explorer-finish/8-set-up-says-when-it-does-not-know.test-plan.md)).
+9. **Set up says what is installed.** Built 2026-12-30, waiting for the owners' approval ([`9-set-up-says-what-is-installed.md`](../stories/tapestry-explorer-finish/9-set-up-says-what-is-installed.md), a bug, no ADR, [test plan](../stories/tapestry-explorer-finish/9-set-up-says-what-is-installed.test-plan.md)).
+10. **A word whose prepared copy is missing says so in plain words.** Built 2026-12-30, waiting for the owners' approval ([`10-a-word-whose-prepared-copy-is-missing.md`](../stories/tapestry-explorer-finish/10-a-word-whose-prepared-copy-is-missing.md), [ADR 0006](../decisions/tapestry-explorer-finish/0006-words-for-a-missing-prepared-copy.md), proposed, [test plan](../stories/tapestry-explorer-finish/10-a-word-whose-prepared-copy-is-missing.test-plan.md)).
+11. **An answer nobody can read is no refusal.** Built 2026-12-30, waiting for the owners' approval ([`11-an-answer-nobody-can-read-is-no-refusal.md`](../stories/tapestry-explorer-finish/11-an-answer-nobody-can-read-is-no-refusal.md), [ADR firmware-safety-switch/0003 Amendment 3](../decisions/firmware-safety-switch/0003-explorer-follows-firmware-safety.md), proposed, [test plan](../stories/tapestry-explorer-finish/11-an-answer-nobody-can-read-is-no-refusal.test-plan.md)).
 
 ## ADRs
 

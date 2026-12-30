@@ -12,6 +12,8 @@
  *   e. "could not reach the graph" appears nowhere under src/lib or ui/src/pages/explorer.
  *   f. PLACE_WORDS copies in explorerChange.js equal WORDS, and explorerSetsWorkspace.js reads WORDS directly with no
  *      copied strings.
+ *   h. answerOf: a body that is not an object at any status but 401 and 403, and a 2xx that says neither saved nor refused
+ *      -> unreached. The firmware safety switch draws its panel alone then, with no switch and no line.
  */
 
 const fs = require('fs');
@@ -192,6 +194,43 @@ test('J2-a: answerOf classifies network error, 408, 500 non-unknown, 502/503/504
     const got = answerOf(status, body, err);
     if (!got || got.kind !== 'unreached') wrong.push(`${what}: want unreached, got ${show(got)}`);
   }
+  assert(wrong.length === 0, wrong.join('; '));
+});
+
+test('J2-h: an answer nobody can read is no refusal: a 4xx page that is no JSON, and a 2xx object that says neither saved nor refused, are unreached; a 4xx object and a 2xx that says it failed stay refused, and a 401 or 403 page stays the gate', () => {
+  const { answerOf } = fresh(CHANGE_JS);
+  const cases = [
+    ['400 HTML', 400, null, 'unreached'],
+    ['404 HTML', 404, null, 'unreached'],
+    ['413 HTML, the page of a proxy', 413, null, 'unreached'],
+    ['429 HTML', 429, null, 'unreached'],
+    ['409 with a body that is text', 409, 'busy', 'unreached'],
+    ['200 with an object that says nothing', 200, {}, 'unreached'],
+    ['200 with data and no success', 200, { data: { x: 1 } }, 'unreached'],
+    ['200 that says it failed', 200, { success: false, error: 'no' }, 'refused'],
+    ['404 with a JSON answer and no code', 404, { success: false, error: 'no' }, 'refused'],
+    ['401 HTML', 401, null, 'gate'],
+    ['403 HTML', 403, null, 'gate'],
+  ];
+  const wrong = [];
+  for (const [what, status, body, want] of cases) {
+    const got = answerOf(status, body, null);
+    if (!got || got.kind !== want) wrong.push(`${what}: want ${want}, got ${show(got)}`);
+  }
+  assert(wrong.length === 0, wrong.join('; '));
+});
+
+test('J2-i: an answer that says it worked, with an outcome the page does not know, is unreached and never "refused"; one that says it is blocked stays refused', () => {
+  const lib = fresh(CHANGE_JS);
+  const wrong = [];
+  for (const name of ['deleteOutcome', 'atomsOutcome', 'relationshipOutcome', 'setOutcome', 'moveOutcome', 'conceptDeleteOutcome']) {
+    for (const data of [null, {}, { outcome: 'something-new' }]) {
+      const got = lib[name](lib.answerOf(200, { success: true, data }, null));
+      if (!got || got.kind !== 'unreached') wrong.push(`${name} of ${show(data)}: want unreached, got ${show(got)}`);
+    }
+  }
+  const blocked = lib.setOutcome(lib.answerOf(200, { success: true, data: { outcome: 'blocked', reasons: [] } }, null));
+  if (!blocked || blocked.kind !== 'refused') wrong.push(`blocked: want refused, got ${show(blocked)}`);
   assert(wrong.length === 0, wrong.join('; '));
 });
 
@@ -482,6 +521,8 @@ test('J2-c: every failure surface on unreached shows new title and sentence, no 
         ['504 HTML', { status: 504, body: null, networkError: null }],
         ['200 unreadable', { status: 200, body: null, networkError: null }],
         ['200 non-object', { status: 200, body: 'ok', networkError: null }],
+        ['200 that does not say on or off', { status: 200, body: { success: true }, networkError: null }],
+        ['413 HTML', { status: 413, body: null, networkError: null }],
       ];
       for (const [what, ans] of safetyCases) {
         const next = changeDone(start, ans);
@@ -508,6 +549,9 @@ test('J2-c: every failure surface on unreached shows new title and sentence, no 
           title: WANT_SAFETY_TITLE,
           sentence: WANT_SAFETY_SENTENCE,
         });
+        const out = flat(text(env.tree));
+        assert(all(env.tree, (n) => n.props && n.props.role === 'switch').length === 0, `safety ${what}: no switch, since its state has not been read; got ${show(out)}`);
+        assert(!out.includes('While safety is on') && !out.includes('Anyone who can write'), `safety ${what}: no line that says it is on or off; got ${show(out)}`);
         await press(env, btn);
         assert(reloads === 1 && retries === 0 && fetches.length === 0, `FirmwareSafetyGroup (${what}) reload: reloads=${reloads} retries=${retries} fetches=${fetches.length}`);
       }

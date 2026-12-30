@@ -9,6 +9,14 @@
  *   d. The read after sending returns no data: the unread-after sentence and a "Check again" button; pressing it
  *      makes one GET to setup-status and no request to install-setup, and clears into what the data says.
  *   e. The read after sending returns data with no job for the step: today's refused panel with "Try again".
+ *   g. The install got no readable answer (a proxy's page, or the request threw) and the read after it shows no job for the
+ *      step: the unanswered sentence and "Check again", never "Nothing was installed."; pressing it makes one GET to
+ *      setup-status and no request to install-setup, and brings the Install button back. After an earlier failure, that failure is not shown for the new press.
+ *   h. The same, but the read shows the part in the graph: "Installed" and no notice.
+ *   i. Both pieces in: the page says they are installed and the Explorer can be opened, and never "ready to use", also
+ *      while a pack installs.
+ *   j. No pack offered: no Knowledge packs card, and no word about packs, before the two pieces are in and after.
+ *   k. A pack this page has no words for shows a line that says so.
  *   f. The nine replaced values of SETUP call the brain a brain; preserved keys stay as before; no value holds
  *      "your Tapestry", and only SETUP.starting[0] holds "your graph".
  */
@@ -232,12 +240,113 @@ test('J1-e: read after sending returns data with no job for the step: keeps toda
   } finally { s.cleanup(); }
 });
 
+const UNANSWERED = 'This page sent the install of Firmware and no clear answer came back, so it does not know whether the install started or finished. Check again before you try again.';
+
+/** The status reads `before` once, then `after`; the install answers as `installs` does. */
+function lostInstall(calls, before, after, installs) {
+  let statusCall = 0;
+  return async (url, init) => {
+    calls.push({ url, method: (init && init.method) || 'GET' });
+    if (url === STATUS_URL) {
+      statusCall += 1;
+      return jsonRes(200, { success: true, data: statusCall === 1 ? before : after });
+    }
+    if (url === INSTALL_URL) return installs();
+    throw new Error(`unexpected fetch ${url}`);
+  };
+}
+
+for (const [what, installs] of [
+  ['a 504 page', () => htmlRes(504)],
+  ['a request that threw', () => { throw new TypeError('Failed to fetch'); }],
+]) {
+  test(`J1-g: ${what} and no job for the step: the page says it does not know, and Check again reads once and sends no install`, async () => {
+    const calls = [];
+    const s = await mountSetup(lostInstall(calls, baseData(), baseData(), installs));
+    try {
+      await press(s.env, buttonNamed(s.env.tree, 'Install Firmware'));
+      const out = flat(text(s.env.tree));
+      assert(out.includes(UNANSWERED), `expected ${show(UNANSWERED)} in ${show(out)}`);
+      assert(!out.includes('Nothing was installed.') && !out.includes('did not start it'), `must not claim nothing was installed; text: ${show(out)}`);
+      assert(!hasButton(s.env.tree, 'Try again') && !hasButton(s.env.tree, 'Install Firmware'), `no button that sends the install again; text: ${show(out)}`);
+      const check = buttonNamed(s.env.tree, 'Check again');
+      assert(check, `expected "Check again"; text: ${show(out)}`);
+      const before = calls.length;
+      await press(s.env, check);
+      const sent = calls.slice(before);
+      assert(sent.length === 1 && sent[0].url === STATUS_URL && sent[0].method === 'GET', `one GET to setup-status; got ${show(sent)}`);
+      const out2 = flat(text(s.env.tree));
+      assert(!out2.includes(UNANSWERED) && hasButton(s.env.tree, 'Install Firmware'), `the notice goes and Install comes back; got ${show(out2)}`);
+    } finally { s.cleanup(); }
+  });
+}
+
+test('J1-g: a second press whose answer is lost does not show the first press\'s error as its own', async () => {
+  const why = 'Download failed.';
+  const failed = baseData({ job: { step: 'firmware', pack: null, phase: 'download', percent: 0, running: false, error: why, code: 'download-failed', startedAt: '2026-12-29T00:00:00.000Z', finishedAt: '2026-12-29T00:00:10.000Z' } });
+  const s = await mountSetup(lostInstall([], failed, failed, () => htmlRes(504)));
+  try {
+    await press(s.env, buttonNamed(s.env.tree, 'Try again'));
+    const out = flat(text(s.env.tree));
+    assert(out.includes(UNANSWERED) && !out.includes(why), `the answer to this press is not known; got ${show(out)}`);
+  } finally { s.cleanup(); }
+});
+
+test('J1-h: a 504 page and the part is in the graph: Installed, with no notice', async () => {
+  const after = baseData({ graph: 'ready', firmware: { configured: true, installed: true, nodes: 44 } });
+  const s = await mountSetup(lostInstall([], baseData(), after, () => htmlRes(504)));
+  try {
+    await press(s.env, buttonNamed(s.env.tree, 'Install Firmware'));
+    const out = flat(text(s.env.tree));
+    assert(out.includes('Installed') && out.includes('44 nodes') && !out.includes('no clear answer'), `got ${show(out)}`);
+  } finally { s.cleanup(); }
+});
+
+const BOTH_IN = { graph: 'ready', firmware: { configured: true, installed: true, nodes: 44 }, foundation: { configured: true, installed: true, nodes: 60, parts: [{ name: 'x', installed: true }] } };
+const pack = (name, installed = false) => ({ name, installed, nodes: installed ? 9 : 0 });
+
+for (const [what, over, stillInstalling] of [
+  ['a pack offered', { packs: [pack('dogs')] }, false],
+  ['a pack installing', { packs: [pack('dogs')], job: { step: 'pack', pack: 'dogs', phase: 'write', percent: 40, running: true, error: null, startedAt: '2026-12-29T00:00:00.000Z' } }, true],
+  ['no pack offered', { packs: [] }, false],
+]) {
+  test(`J1-i: both pieces in, ${what}: says what is installed and that the Explorer can be opened, not "ready to use"`, async () => {
+    const s = await mountSetup(async () => jsonRes(200, { success: true, data: baseData({ ...BOTH_IN, ...over }) }));
+    try {
+      const out = flat(text(s.env.tree));
+      assert(out.includes('The firmware and the foundation are installed. You can open the Explorer.'), `got ${show(out)}`);
+      assert(!/ready to use/i.test(out), `must not say ready to use; got ${show(out)}`);
+      assert(out.includes('Writing it to your brain…') === stillInstalling, `the pack's own state; got ${show(out)}`);
+    } finally { s.cleanup(); }
+  });
+}
+
+for (const [what, over] of [['before the two pieces are in', {}], ['with both pieces in', BOTH_IN]]) {
+  test(`J1-j: no pack offered, ${what}: the page says nothing about packs`, async () => {
+    const s = await mountSetup(async () => jsonRes(200, { success: true, data: baseData({ ...over, packs: [] }) }));
+    try {
+      const out = flat(text(s.env.tree));
+      assert(out.includes('Firmware') && !/packs?\b/i.test(out), `got ${show(out)}`);
+    } finally { s.cleanup(); }
+  });
+}
+
+test('J1-k: a pack this page has no words for shows a line that says so, and a known pack its own', async () => {
+  const s = await mountSetup(async () => jsonRes(200, { success: true, data: baseData({ ...BOTH_IN, packs: [pack('dogs'), pack('sea-birds')] }) }));
+  try {
+    const out = flat(text(s.env.tree));
+    const NONE = 'This page has no description of this pack.';
+    assert(out.includes(`Sea birds${NONE}`), `got ${show(out)}`);
+    assert(out.split(NONE).length === 2 && out.includes('Dogs, their breeds and two examples.'), `only the unknown one; got ${show(out)}`);
+  } finally { s.cleanup(); }
+});
+
 test('J1-f: SETUP holds the nine replaced values letter for letter, preserves the other keys, and uses brain rather than your Tapestry or your graph', () => {
   const { SETUP } = freshWords();
   const want = {
     title: 'Set up your brain',
     intro: 'Install the two pieces below, in order, and your brain is ready to use.',
-    introReady: 'Your brain is ready to use. You can add knowledge packs now or later.',
+    introReady: 'The firmware and the foundation are installed. You can open the Explorer.',
     'steps.firmware[1]': 'The core every brain runs on: what a concept is, how things link, and the rules that keep it sound.',
     'steps.foundation[1]': 'The shared ideas everything else builds on: meaning, words, people, time, and how your brain connects to nostr.',
     'steps.packs[1]': 'Each one adds a ready-made subject to your brain. Add one now or later.',
@@ -273,7 +382,6 @@ test('J1-f: SETUP holds the nine replaced values letter for letter, preserves th
     ['other[0]', SETUP.other[0], 'This graph already holds something'],
     ['off[0]', SETUP.off[0], 'This setup is not for this instance'],
     ['unconfigured', SETUP.unconfigured, 'This instance has not been told where to get this from.'],
-    ['noPacks', SETUP.noPacks, 'There are no packs to add yet.'],
     ['ownerOnly', SETUP.ownerOnly, 'Only the owner of this instance can install.'],
   ];
   for (const [k, g, w] of kept) {

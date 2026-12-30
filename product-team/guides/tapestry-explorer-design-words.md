@@ -108,7 +108,8 @@ Advanced shows three places that can hold a word's JSON: the json tag node, tape
 
 - "json tag node" always carries the word "node". No string writes "json tag" alone.
 - No string calls any of the three places a "copy", a "built copy", a "cache" or a "blob".
-- "Copy" is a button only: "Copy key" and "Copy link". No string uses "copy" as a noun.
+- "Copy" is a button only: "Copy key" and "Copy link". No string uses "copy" as a noun, except as the next point says.
+- A sentence outside Advanced that has to say a node's Tapestry JSON is missing, or is behind the graph, calls it the Explorer's "prepared copy", or "its copy". It names no Tapestry LMDB, Tapestry JSON or build (ADR `tapestry-explorer-finish/0006`). These are RS4, RS5, RL1, CH258 and the two sentences of the preview panel.
 
 ### 2.3 Plain language everywhere else
 
@@ -377,8 +378,8 @@ A concept's name in a kind line is semibold and keeps the short form "of **dog**
 | RS1 | Passes | "It holds everything this JSON Schema requires, in the form the JSON Schema asks." | none |
 | RS2 | Fails | "The field {path} is missing." | {path}: the field path in mono. Real: "The field graph.graphType is missing." for concept graph for the concept of dogs against the JSON Schema of the concept **graph**. |
 | RS3 | Fails | "The section {name} is missing." | {name}: the section's name in mono |
-| RS4 | Fails | "The Tapestry LMDB holds no Tapestry JSON for this word. Building a word writes its Tapestry JSON, and no build has run on this word." | shown when the Tapestry LMDB holds no Tapestry JSON for the word and the node carries no build date (PRD D59) |
-| RS5 | Fails | "The Tapestry LMDB holds no Tapestry JSON for this word now. A build ran on this word on {date}." | {date}: the build date, as "16 Nov 2026". Shown when the Tapestry LMDB holds no Tapestry JSON for the word and the node carries a build date (PRD D59) |
+| RS4 | Fails | "This word is saved in the graph. The Explorer's prepared copy of it is missing, so its details cannot be shown or checked here. That does not mean the word is wrong." | shown when the Tapestry LMDB holds no Tapestry JSON for the word and the node carries no build date (PRD D59) |
+| RS5 | Fails | "This word is saved in the graph. The Explorer's copy of it, last prepared on {date}, is missing, so its details cannot be shown or checked here. That does not mean the word is wrong." | {date}: the build date, as "16 Nov 2026". Shown when the Tapestry LMDB holds no Tapestry JSON for the word and the node carries a build date (PRD D59) |
 | RS6 | Fails | "{path} must be {value}. It holds {what it holds}." · for a field that holds a list: "{path} must be the one value {value}. It holds a list: {items}." | The second form serves a JSON Schema that asks for one value where the word holds a list. Real, both of the second form: "word.wordTypes must be the one value “conceptHeader”. It holds a list: “word” and “conceptHeader”." for the concept header of **physics glossary entry**, against the JSON Schema of the concept **word**. "word.wordTypes must be the one value “word”. It holds a list: “word”." for tapestry protocol, against the same JSON Schema |
 | RS7 | Fails | "Its word types do not say it is a {kind}." · when the word passes the JSON Schema of the concept that the constant names: "The JSON Schema of the concept **{concept}** asks for “{constant}” among this word's word types. They hold {what they hold}." | {kind}: the constant in plain lower-case words. {concept}: the concept of the check. Real, first form: JSON schema for the concept of dogs against the JSON Schema of the concept **validation tool**: "Its word types do not say it is a validation tool." Real, second form: tapestry protocol passes the JSON Schema of the concept **tapestry**. Against the JSON Schema of the concept **graph** it reads "The JSON Schema of the concept **graph** asks for “tapestry” among this word's word types. They hold “word”." Each sentence is an inference (sample). |
 | RS8 | Fails | "The JSON Schema reports a finding that the Explorer has no sentence for." | followed by the button "Show details" |
@@ -390,12 +391,12 @@ A concept's name in a kind line is semibold and keeps the short form "of **dog**
 
 | Id | Under | Line |
 |---|---|---|
-| RL1 | RS4 and RS5 | "The Explorer only reads. An instance's owner builds words from the Dashboard." |
+| RL1 | RS4 and RS5 | "The Explorer may still be preparing the copy, for example just after an install." |
 | RL2 | RS6 on the word types, wherever the check is against the concept **word** and the Explorer can tell that the instance's JSON Schema of the concept **word** is older than firmware's: under the title, and in the row of the concept **word** in the card "Validation nodes". Where the Explorer cannot tell, RL6 serves. The owner chose these words on 2026-12-11 (PRD D57). | "An older JSON Schema of the concept **word** on this instance gives every word this reason. Nothing on this word needs changing. Reinstalling firmware fixes it." |
 | RL3 | RS9 | "This is not a fault in the word. The Explorer had nothing it could check." |
 | RL4 | RS10 | "The Explorer could not check this word. Advanced shows its JSON as stored." |
 | RL5 | RS11 | "The fault is in the JSON Schema. The Explorer can check no word against it." |
-| RL6 | RS2, RS3, RS7 and RS8, and RS6 where RL2 does not serve | "The Explorer only reads. It changes no word." |
+| RL6 | RS2, RS3, RS7 and RS8, and RS6 where RL2 does not serve | "The check only reads. It changes no word." |
 
 - No line reads "Nothing is lost." Each reason has a line of its own, RL1 to RL6, so no single line stands under every fail. At its step "Meeting a failing mark", the approved journey "The Owner Who Is Not a Developer" expects a plain statement of whether anything is lost. So section 8 lists this call.
 - No screen names a remedy or a cause under RL2.
@@ -643,7 +644,7 @@ Every rule of section 2 holds. Three more hold here:
 | CH506 | title of a failure panel when no clear answer came (CH52), replacing CH43 and every caller title | "Not known if saved" | none |
 | CH507 | control on a failure panel when no clear answer came (CH52, CH328), reloading the page without sending a write | "Reload" | none |
 | CH508 | title of the firmware safety failure panel when no clear answer came (CH328) | "Not known if firmware safety changed" | none |
-| CH509 | sentence on a failure panel when a dry run got no clear answer (no status, 408, 5xx other than `outcome-unknown`, network error, or 2xx with a body that is not a JSON object), under the caller's title with "Try again" (X33) | "The Explorer got no clear answer when it checked this change. Nothing was changed." | none |
+| CH509 | sentence on a failure panel when a dry run got no clear answer (no status, 408, 5xx other than `outcome-unknown`, network error, a body that is not a JSON object at any status but 401 and 403, or a 2xx that does not say, in words the page knows, what became of the change), under the caller's title with "Try again" (X33) | "The Explorer got no clear answer when it checked this change. Nothing was changed." | none |
 
 **Saving and saved**
 
@@ -683,7 +684,7 @@ Every rule of section 2 holds. Three more hold here:
 | CH455 | `value-in-use`, for a new name | title "{name} keeps its name" · "{n} words still use the name it has now: {names}. One graph batch can rename it and change them together." · for one word: "1 word still uses the name it has now: {names}. One graph batch can rename it and change that word together." | {name}: the word's name before the edit; {n}: how many words hold the value; {names}: at most three of their names, then "and {m} more" |
 | CH50 | a dry run answers `blocked` | title "{name} is not deleted" · "Each item below blocks deleting {name}, and says how to clear that block." | as above |
 | CH51 | `not-own-node` | title CH43 · "{name} was made by {public key}. Only {public key} can change {name}." | as above |
-| CH52 | the Explorer got no clear answer (no status, 408, 5xx other than `outcome-unknown`, network error, or 2xx with a body that is not a JSON object) | title CH506 · "The Explorer got no clear answer, so this change may or may not be saved. Reload and look before you try again." · CH507 | none |
+| CH52 | the Explorer got no clear answer (no status, 408, 5xx other than `outcome-unknown`, network error, a body that is not a JSON object at any status but 401 and 403, or a 2xx that does not say, in words the page knows, what became of the change) | title CH506 · "The Explorer got no clear answer, so this change may or may not be saved. Reload and look before you try again." · CH507 | none |
 | CH53 | the disclosure in a refusal with no words of its own (CH54) | "Show the technical details" · "Hide the technical details". It opens the refusal's code only, such as `protected-concept` | none |
 | CH54 | a refusal with no words of its own | "The graph refused this change. Nothing changed. An admin of this graph can see why in its change log." | none |
 
@@ -867,7 +868,7 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 | CH255 | the caption under the field name of a field whose values come from another concept's elements, in an edit | "one of the elements of {concept}" | {concept}: the concept whose elements the field takes. Real: breed |
 | CH256 | after the button of an optional field whose values come from another concept's elements, when the field holds a value | "Clear {field}" | {field}: the field's name. Real: Clear breed |
 | CH257 | that button, when the field holds no value | "Choose an element of {concept}" | as CH255 |
-| CH258 | in the Fields card, between its head and its table, after a save whose answer says the Explorer could not build the word (owner decision 2 of ADR tapestry-explorer-change/0020). It stays until the page reads the word again: the reader leaves the page or reloads it, changes “Seen from”, or saves again, when the line follows that save's answer | after a save that changed the word: "Your change to {name} is saved in the graph. The Explorer could not build {name} after the save. Until {name} is built again, this card and the mark read {name}'s Tapestry JSON from before the change. “Edit {name}'s fields” opens with the saved values." · after a save that changed nothing (CH37): "The Explorer could not build {name}. Until {name} is built again, this card and the mark read {name}'s Tapestry JSON, which can differ from the graph. “Edit {name}'s fields” opens with the values in the graph." | {name}: the word's name. Real: Your change to Rover is saved in the graph |
+| CH258 | in the Fields card, between its head and its table, after a save whose answer says the Explorer could not build the word (owner decision 2 of ADR tapestry-explorer-change/0020). It stays until the page reads the word again: the reader leaves the page or reloads it, changes “Seen from”, or saves again, when the line follows that save's answer | after a save that changed the word: "Your change to {name} is saved in the graph. The Explorer could not prepare its copy of {name} after the save. Until it does, this card and the mark show {name} as it was before the change. “Edit {name}'s fields” opens with the saved values." · after a save that changed nothing (CH37): "The Explorer could not prepare its copy of {name}. Until it does, this card and the mark show the copy it had, which can differ from the graph. “Edit {name}'s fields” opens with the values in the graph." | {name}: the word's name. Real: Your change to Rover is saved in the graph |
 | CH265 | the label of the new field's value input, until the new field has a name; then the label is the name as typed, in mono | "Value for {name}" | {name}: the word's name |
 | CH266 | the toast after a save that added a field, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** {field} is now a property of the concept **{concept}**, and your change to {name} was saved." | {field}: the new field's name; {concept}: the concept seen from. Real: adopted, dog, Rover |
 | CH267 | the toast when only the field was added, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** {field} is now a property of the concept **{concept}**. Every element of **{concept}** can hold {field}." | as above |
@@ -985,7 +986,7 @@ The seven sentences that say only reinstalling firmware, or a change to the firm
 | CH325 | the confirm's filled button; then while the change is sent | "Turn safety off" · "Turning safety off…" | none |
 | CH326 | after CH325 | "Keep safety on" | none |
 | CH327 | the switch's words while the change to on is sent; turning safety on asks nothing first | "Turning safety on…" | none |
-| CH328 | a failure panel in its strip form under the switch, when a change of the switch did not answer cleanly or was refused: its title for a refusal (CH508 when no clear answer came); when no clear answer came, with CH507; when the graph could not read its settings, with "Try again" (X33); any other refusal, with no "Try again" | "Firmware safety did not change" · "The Explorer got no clear answer, so firmware safety may or may not have changed. Reload to see." · "The graph could not read its own settings, so it changed nothing. Firmware safety is still {state}." · "The graph refused the change. Firmware safety is still {state}." | {state}: "on" · "off", as the graph holds it |
+| CH328 | a failure panel in its strip form, when a change of the switch did not answer cleanly or was refused: under the switch for a refusal, and in the switch's place when no clear answer came, since the switch's state is not known until it is read. Its title for a refusal (CH508 when no clear answer came); when no clear answer came, with CH507; when the graph could not read its settings, with "Try again" (X33); any other refusal, with no "Try again" | "Firmware safety did not change" · "The Explorer got no clear answer, so firmware safety may or may not have changed. Reload to see." · "The graph could not read its own settings, so it changed nothing. Firmware safety is still {state}." · "The graph refused the change. Firmware safety is still {state}." | {state}: "on" · "off", as the graph holds it |
 | CH329 | in the switch's place, in the strip form of the failure panel, when the Explorer could not read the switch: its title, then its sentence, with "Try again" (X33) | "The Explorer could not read firmware safety" · "Until it can, the Explorer keeps firmware's own items locked." | none |
 | CH330 | after a lock sentence (CH332 to CH339), for the owner: a text control that opens the account menu with focus on the switch | "Open firmware safety" | none |
 | CH331 | after a lock sentence (CH332 to CH339), for an admin | "Only the owner can turn firmware safety off." | none |
@@ -1535,7 +1536,7 @@ See [R3-AdvancedNeo4j](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboar
 
 | Id | Where it stands | Exact text | Fill slots |
 |---|---|---|---|
-| X196 | under the title, on "Neo4j properties" and "Stored JSON"; X301 on "Node reduction" | "Advanced. This is the node as the graph stores it. The Explorer only reads." | none |
+| X196 | under the title, on "Neo4j properties" and "Stored JSON"; X301 on "Node reduction" | "Advanced. This is the node as the graph stores it. This tab only reads." | none |
 | X197 | link beside the title | "Back to {name}" | {name}: the node |
 | X198 | tabs | "Neo4j properties" · "Stored JSON" · "Node reduction" | none |
 | X199 | Neo4j properties, labels of the first rows | "tapestryKey" · "Copy key" · "Address of this node" · "Labels" · "Author on record" · "Tag nodes · {n}" | none |

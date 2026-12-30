@@ -8,7 +8,8 @@
  *                                         read, safety counts as on (AC-4)
  *   safetyRead(state, answer)             the GET's raw result, { status, body, networkError }: in with its `on`, or
  *                                         failed and on; version rises when locked changes; a gate answer changes
- *                                         nothing; `change` is never touched
+ *                                         nothing; `change` is never touched. A read that answers drops an unreached
+ *                                         `failure`: the switch is known again
  *   gateStatus(answer)                    401 or 403 for a gate answer, which the provider hands to onReadStatus;
  *                                         else null
  *   changeAsked(state, to)                safety on, asked off: the confirm; safety off, asked on: sending at once
@@ -16,8 +17,10 @@
  *                                         differs from `on`. It clears `failure`
  *   changeKept(state)                     Esc, or "Keep safety on": the confirm closes
  *   changeSent(state)                     the confirm's change is sending
- *   changeDone(state, answer)             the PUT's raw result: a 200 with a boolean `on` takes it; else `on` stays as
- *                                         the graph holds it and `failure` says why: unreached, settings or other.
+ *   changeDone(state, answer)             the PUT's raw result: a 200 with a boolean `on` takes it; a refusal leaves
+ *                                         `on` as the graph holds it and `failure` says why: settings or other. With
+ *                                         no readable answer `failure` is unreached and nobody knows the switch, so
+ *                                         the state is a failed read's, on, until it is read (Amendment 3).
  *                                         A gate answer closes the change with no failure
  *   groupView(state, role, WORDS)         what the menu group draws, every word from WORDS
  *   LOCK_CODES                            the four codes of a firmware lock
@@ -68,7 +71,7 @@ function versioned(prev, next) {
 function safetyRead(state, answer) {
   if (gateStatus(answer)) return state;
   const on = answeredOn(answer);
-  return versioned(state, on === null ? { ...state, status: 'failed', on: true } : { ...state, status: 'in', on });
+  return versioned(state, on === null ? { ...state, status: 'failed', on: true } : { ...state, status: 'in', on, failure: state.failure === 'unreached' ? null : state.failure });
 }
 
 function changeAsked(state, to) {
@@ -91,14 +94,18 @@ function changeSent(state) {
 function failureOf(answer) {
   const a = isObject(answer) ? answer : {};
   if (a.status === 500 && isObject(a.body) && a.body.code === 'settings-unreadable') return 'settings';
-  if (a.networkError || !a.status || a.status === 408 || a.status >= 500 || (a.status >= 200 && a.status <= 299 && !isObject(a.body))) return 'unreached';
+  if (a.networkError || !a.status || a.status === 408 || a.status >= 500 || (a.status >= 200 && a.status <= 299) || !isObject(a.body)) return 'unreached';
   return 'other';
 }
 
 function changeDone(state, answer) {
   if (gateStatus(answer)) return { ...state, change: null, failure: null };
   const on = answeredOn(answer);
-  if (on === null) return { ...state, change: null, failure: failureOf(answer) };
+  if (on === null) {
+    const failure = failureOf(answer);
+    const closed = { ...state, change: null, failure };
+    return failure === 'unreached' ? versioned(state, { ...closed, status: 'failed', on: true }) : closed;
+  }
   return versioned(state, { ...state, status: 'in', on, change: null, failure: null });
 }
 
@@ -107,12 +114,16 @@ const FAILURE_SENTENCE = { unreached: 1, settings: 2, other: 3 };
 /**
  * What the menu group draws (ADR § 1; the plan's "Names this plan fixes"): its head, then the skeleton while reading,
  * CH329's panel after a failed read, or the switch with its line, CH322 for an admin, the confirm for the owner, and
- * CH328's panel when a change was not made. An admin's switch is disabled and opens no confirm.
+ * CH328's panel when a change was not made. After a change with no readable answer the panel stands alone, since the
+ * switch's state is not known until it is read. An admin's switch is disabled and opens no confirm.
  */
 function groupView(state, role, WORDS) {
   const [head, onWord, offWord] = WORDS.CH320;
   const view = { head, body: 'switch', unread: null, switch: null, line: null, ownerOnly: null, confirm: null, failure: null };
   if (state.status === 'reading') return { ...view, body: 'reading' };
+  if (state.failure === 'unreached') {
+    return { ...view, body: 'unknown', failure: { title: WORDS.CH508, sentence: WORDS.CH328[FAILURE_SENTENCE.unreached], tryAgain: null, reload: WORDS.CH507 } };
+  }
   if (state.status !== 'in') return { ...view, body: 'unread', unread: { title: WORDS.CH329[0], sentence: WORDS.CH329[1], tryAgain: WORDS.X33 } };
   const owner = role === 'owner';
   const change = owner && isObject(state.change) ? state.change : null;
@@ -133,13 +144,7 @@ function groupView(state, role, WORDS) {
   }
   if (state.failure && FAILURE_SENTENCE[state.failure]) {
     const sentence = WORDS.CH328[FAILURE_SENTENCE[state.failure]].split('{state}').join(on ? STATE_WORDS.on : STATE_WORDS.off);
-    const unreached = state.failure === 'unreached';
-    view.failure = {
-      title: unreached ? WORDS.CH508 : WORDS.CH328[0],
-      sentence,
-      tryAgain: state.failure === 'settings' ? WORDS.X33 : null,
-      reload: unreached ? WORDS.CH507 : null,
-    };
+    view.failure = { title: WORDS.CH328[0], sentence, tryAgain: state.failure === 'settings' ? WORDS.X33 : null, reload: null };
   }
   return view;
 }

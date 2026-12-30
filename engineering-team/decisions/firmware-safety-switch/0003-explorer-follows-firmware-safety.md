@@ -390,3 +390,14 @@ Review round 2's finding 15: AC-12's re-read takes away the control of the card 
 4. **Focus when a kept card closes.** It goes to the card's control if that is drawn. Otherwise it goes to a place still drawn: the page's title for the concept's and a word's card, and the card's head for the Sets and Properties cards, as PropertiesTable's kept forms do (review round 1, finding 4).
 5. **A card is kept for one send** (review round 5, findings 22 to 24). A new card, or a new send from a card (a press, a confirm, a Try again), starts unkept, unless it goes while the control is gone, when item 2 keeps it for that send. A delete still out when the control comes back is no longer kept, so its answer follows item 3; a panel a kept send's answer brought stays kept until Esc (review round 4, nit 20). On the Sets tab the mark names the card it was set for, so another set's card never inherits it.
 
+
+## Amendment 3 (2026-12-30; proposed, the owners have not approved it): after a change with no readable answer, the switch is not known
+
+§ 1 and the guide's "Not changed" had `changeDone` keep `on` for every answer but a clean one. When the answer was lost, the switch went on reading "On" or "Off", with CH321's line under it, beside a panel that said nobody knows. The change may have reached the graph.
+
+1. **No readable answer** means: none came, a 408, a 5xx other than `settings-unreadable`, a body that is not a JSON object, or a 2xx that does not say whether safety is on. A 401 or a 403 is still the gate. `failureOf` gives `unreached` for each. A JSON answer that refuses the change still gives `other`, and `on` stays, since the server said it changed nothing.
+2. **The state is a failed read's:** `status: 'failed'`, `on: true`, with `failure: 'unreached'`. Firmware's own items lock, as they do whenever the switch could not be read, and `version` rises if they were open.
+3. **The menu group draws the panel alone:** CH508, CH328's sentence and "Reload", with no switch and no CH321. The title takes focus when the control that held it is gone.
+4. **A read that answers gives the switch back** and drops the failure. "Reload" reads it, and so does opening another Explorer page. No change is sent again on its own.
+
+`explorerChange.answerOf` sorts the answers of every other change by the same rule (story `tapestry-explorer-finish` 11). Its outcome readers give `unreached` too when an answer says it worked with an outcome they do not know; they gave `refused` with no code.

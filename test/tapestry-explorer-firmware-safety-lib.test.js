@@ -453,7 +453,7 @@ test('FL5: changeKept closes the confirm (change: null); changeSent turns the co
   assert(wrong.length === 0, `FL5 (${ADR} § 1, changeKept and changeSent; story AC-2): ${wrong.join('; ')}`);
 });
 
-test('FL6: changeDone: a 200 with a boolean on takes it, version rising only when locked changes; otherwise on is kept, the change closes, and the failure says why; 401 and 403 give no failure', () => {
+test('FL6: changeDone: a 200 with a boolean on takes it, version rising only when locked changes; a refusal keeps on, closes the change and says why; with no readable answer the state is not known, so it counts as on until it is read; 401 and 403 give no failure', () => {
   const { changeDone } = safety('FL6', 'changeDone');
   const wrong = [];
   const done = (what, s, answer, want) => {
@@ -468,18 +468,21 @@ test('FL6: changeDone: a 200 with a boolean on takes it, version rising only whe
   done('off answered off', turningOff, ANSWER_OFF, { status: 'in', on: false, version: 4, change: null, failure: null });
   done('on answered on', turningOn, ANSWER_ON, { status: 'in', on: true, version: 5, change: null, failure: null });
   done('off answered on (the graph kept it on): locked did not change', turningOff, ANSWER_ON, { status: 'in', on: true, version: 3, change: null, failure: null });
-  const failed = (failure, s) => ({ ...stateOf(s), change: null, failure });
+  const failed = (failure, s) => (failure === 'unreached'
+    ? { status: 'failed', on: true, version: s.version + (s.on ? 0 : 1), change: null, failure }
+    : { ...stateOf(s), change: null, failure });
   for (const [what, answer, failure] of [
     ['a network failure', NETWORK, 'unreached'],
     ['no status', { body: null }, 'unreached'],
     ['a 500 settings-unreadable', res(500, { success: false, code: 'settings-unreadable', error: 'x' }), 'settings'],
     ['a 400 bad-request', res(400, { success: false, code: 'bad-request', error: 'x' }), 'other'],
     ['a 502 with no code', res(502, null), 'unreached'],
-    ['a 200 with no boolean on', res(200, { success: true }), 'other'],
+    ['a 200 with no boolean on', res(200, { success: true }), 'unreached'],
+    ['a 413 page that is no JSON', res(413, null), 'unreached'],
   ]) {
     done(`turning off, ${what}: on kept, the change closed, failure ${failure}`, turningOff, answer, failed(failure, turningOff));
   }
-  done('turning on, a network failure: still off', turningOn, NETWORK, failed('unreached', turningOn));
+  done('turning on, a network failure: not known, so locked until read', turningOn, NETWORK, failed('unreached', turningOn));
   done('turning on, a 500 settings-unreadable: still off', turningOn, res(500, { success: false, code: 'settings-unreadable' }), failed('settings', turningOn));
   done('turning off, a 401: no failure, the change closed', turningOff, GATE_401, { ...stateOf(turningOff), change: null, failure: null });
   done('turning off, a 403: no failure, the change closed', turningOff, GATE_403, { ...stateOf(turningOff), change: null, failure: null });
@@ -560,7 +563,7 @@ test('FL8: groupView with a change: the confirm with CH323 to CH326 while confir
   assert(wrong.length === 0, `FL8 (${ADR} § 1, groupView; story AC-2, AC-3, AC-4): ${wrong.join('; ')}`);
 });
 
-test('FL9: groupView with a failure: CH328\'s title and its sentence for the failure, {state} as the graph holds it; "Try again" for unreached and settings, none for any other refusal', () => {
+test('FL9: groupView with a failure: CH328\'s title and its sentence for the failure, {state} as the graph holds it; "Try again" for settings, none for any other refusal; for unreached CH508 with "Reload", and no switch and no line', () => {
   const { groupView } = safety('FL9', 'groupView');
   const W = wordsIn();
   const [TITLE, UNREACHED, SETTINGS, OTHER] = words('CH328');
@@ -572,8 +575,7 @@ test('FL9: groupView with a failure: CH328\'s title and its sentence for the fai
   const X33 = ONE('X33');
   const wrong = [];
   const cases = [
-    ['unreached, on', st({ on: true, failure: 'unreached' }), { title: UNREACHED_TITLE, sentence: UNREACHED, tryAgain: null, reload: RELOAD }],
-    ['unreached, off', st({ on: false, failure: 'unreached' }), { title: UNREACHED_TITLE, sentence: UNREACHED, tryAgain: null, reload: RELOAD }],
+    ['unreached', st({ status: 'failed', on: true, failure: 'unreached' }), { title: UNREACHED_TITLE, sentence: UNREACHED, tryAgain: null, reload: RELOAD }],
     ['settings, off', st({ on: false, failure: 'settings' }), { title: TITLE, sentence: fill(SETTINGS, { state: S_OFF }), tryAgain: X33, reload: null }],
     ['other, on', st({ on: true, failure: 'other' }), { title: TITLE, sentence: fill(OTHER, { state: S_ON }), tryAgain: null, reload: null }],
     ['other, off', st({ on: false, failure: 'other' }), { title: TITLE, sentence: fill(OTHER, { state: S_OFF }), tryAgain: null, reload: null }],
@@ -581,11 +583,25 @@ test('FL9: groupView with a failure: CH328\'s title and its sentence for the fai
   for (const [what, s, want] of cases) {
     const v = groupView(s, 'owner', W);
     if (!same(pick(v.failure, PANEL_KEYS), want)) wrong.push(`${what}: failure ${show(want)}; got ${show(v.failure)}`);
-    if (v.body !== 'switch' || !v.switch || v.switch.checked !== s.on) wrong.push(`${what}: the switch still stands, reading what the graph holds; got body ${show(v.body)}, switch ${show(v.switch)}`);
+    if (s.failure === 'unreached') {
+      if (v.switch || v.line || v.unread || v.confirm) wrong.push(`${what}: the panel alone, since nobody has read whether safety is on; got ${show(v)}`);
+    } else if (v.body !== 'switch' || !v.switch || v.switch.checked !== s.on) wrong.push(`${what}: the switch still stands, reading what the graph holds; got body ${show(v.body)}, switch ${show(v.switch)}`);
   }
   const none = groupView(st({ on: true }), 'owner', W);
   if (none.failure !== null) wrong.push(`no failure: failure null; got ${show(none.failure)}`);
   assert(wrong.length === 0, `FL9 (${ADR} § 1, groupView; story AC-4): ${wrong.join('; ')}`);
+});
+
+test('FL9b: after a change with no readable answer, a read that answers gives the switch back and drops the failure; a read that fails keeps it; a refusal\'s failure stays through a read', () => {
+  const { safetyRead } = safety('FL9b', 'safetyRead');
+  const lost = st({ status: 'failed', on: true, version: 4, failure: 'unreached' });
+  const wrong = [];
+  const read = (what, s, answer, want) => { const got = stateOf(safetyRead(s, answer)); if (!same(got, want)) wrong.push(`${what}: ${show(want)}; got ${show(got)}`); };
+  read('read off', lost, res(200, { success: true, on: false }), { status: 'in', on: false, version: 5, change: null, failure: null });
+  read('read on', lost, res(200, { success: true, on: true }), { status: 'in', on: true, version: 4, change: null, failure: null });
+  read('the read fails', lost, NETWORK, { status: 'failed', on: true, version: 4, change: null, failure: 'unreached' });
+  read('a refusal, then a read', st({ on: true, failure: 'other' }), res(200, { success: true, on: true }), stateOf(st({ on: true, failure: 'other' })));
+  assert(wrong.length === 0, `FL9b (${ADR} Amendment 3): ${wrong.join('; ')}`);
 });
 
 test('FL10: groupView for an admin: the switch disabled, CH322 under CH321, and no confirm even with a change set', () => {

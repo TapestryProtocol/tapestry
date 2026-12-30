@@ -18,7 +18,9 @@ import useSetup from './useSetup';
 const nodesOf = (n) => fill(SETUP.nodes[n === 1 ? 0 : 1], { n: Number(n).toLocaleString('en-US') });
 /** The step to act on has the brand's edge; every other card a hairline. */
 const edge = (on) => ({ border: `1px solid ${on ? 'rgb(var(--brand-link) / 0.55)' : 'hsl(var(--border))'}` });
-const packWords = (name) => SETUP.packs[name] || [name.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()), null];
+/** What an item says when the page cannot tell what became of the step it sent, by useSetup's `why`. */
+const UNKNOWN = { unread: SETUP.unreadAfter, unanswered: SETUP.unanswered };
+const packWords = (name) => SETUP.packs[name] || [name.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()), SETUP.packUnknown];
 
 function Done({ nodes }) {
   return (
@@ -50,13 +52,13 @@ function Item({ heading: Heading, look, name, says, state, nodes, action, onInst
           <p className="explorer-failure-title body">{fill(SETUP.installedError, { name, why: failure.detail })}</p>
         </div>
       )}
-      {failure && failure.unread && !job && state !== 'installed' && (
+      {failure && failure.unknown && !job && state !== 'installed' && (
         <div role="alert" className="explorer-failure">
-          <p className="explorer-failure-title body">{fill(SETUP.unreadAfter, { name })}</p>
+          <p className="explorer-failure-title body">{fill(failure.unknown, { name })}</p>
           <Button variant="secondary" onClick={onCheckAgain}>{SETUP.checkAgain}</Button>
         </div>
       )}
-      {failure && !failure.unread && !job && state !== 'installed' && (
+      {failure && !failure.unknown && !job && state !== 'installed' && (
         <FailurePanel title={fill(SETUP.failed, { name, why: failure.detail || SETUP.noAnswer })} onTryAgain={onInstall} />
       )}
     </>
@@ -75,7 +77,7 @@ function Message({ words: [title, says] }) {
 export default function SetupPage() {
   const { onReadStatus } = useOutletContext();
   const navigate = useNavigate();
-  const { data, error, status, busy, refused, refresh, install } = useSetup();
+  const { data, error, status, busy, refused, refresh, checkAgain, install } = useSetup();
   useEffect(() => { if (status === 401 || status === 403) onReadStatus(status); }, [status, onReadStatus]);
 
   if (!data) {
@@ -89,8 +91,8 @@ export default function SetupPage() {
   const now = running || (busy && { ...busy, phase: 'download', percent: 0 });
   const jobOf = (step, pack = null) => (now && now.step === step && now.pack === pack ? now : null);
   const failureOf = (step, pack = null) => {
-    if (refused && refused.step === step && refused.pack === pack) return { detail: null, unread: !!refused.unread };
-    return job && !job.running && job.error && job.step === step && job.pack === pack ? { detail: job.error, unread: false } : null;
+    if (refused && refused.step === step && refused.pack === pack) return { detail: null, unknown: UNKNOWN[refused.why] || null };
+    return job && !job.running && job.error && job.step === step && job.pack === pack ? { detail: job.error, unknown: null } : null;
   };
   const stateOf = ({ installed, open, step, pack }) => {
     if (jobOf(step, pack)) return 'running';
@@ -138,7 +140,7 @@ export default function SetupPage() {
                       nodes={s.nodes}
                       action={s.action || SETUP.install}
                       onInstall={() => install(s.step)}
-                      onCheckAgain={refresh}
+                      onCheckAgain={checkAgain}
                       job={jobOf(s.step)}
                       failure={failureOf(s.step)}
                     />
@@ -147,13 +149,13 @@ export default function SetupPage() {
                 </li>
               );
             })}
-            <li>
-              <Card style={edge(ready)} padding="var(--pad-card)" className="explorer-setup-card">
-                <div className="explorer-setup-words">
-                  <h2 className="h4">{SETUP.steps.packs[0]}</h2>
-                  <p className="body-small explorer-setup-says">{SETUP.steps.packs[1]}</p>
-                </div>
-                {packs.length ? (
+            {packs.length > 0 && (
+              <li>
+                <Card style={edge(ready)} padding="var(--pad-card)" className="explorer-setup-card">
+                  <div className="explorer-setup-words">
+                    <h2 className="h4">{SETUP.steps.packs[0]}</h2>
+                    <p className="body-small explorer-setup-says">{SETUP.steps.packs[1]}</p>
+                  </div>
                   <ul className="explorer-setup-packs">
                     {packs.map((p) => {
                       const [name, says] = packWords(p.name);
@@ -168,7 +170,7 @@ export default function SetupPage() {
                             nodes={p.nodes}
                             action={SETUP.install}
                             onInstall={() => install('pack', p.name)}
-                            onCheckAgain={refresh}
+                            onCheckAgain={checkAgain}
                             job={jobOf('pack', p.name)}
                             failure={failureOf('pack', p.name)}
                           />
@@ -176,10 +178,10 @@ export default function SetupPage() {
                       );
                     })}
                   </ul>
-                ) : <p className="body-small explorer-setup-note">{SETUP.noPacks}</p>}
-                {packs.length > 0 && !ready && <p className="body-small explorer-setup-note">{SETUP.after.packs}</p>}
-              </Card>
-            </li>
+                  {!ready && <p className="body-small explorer-setup-note">{SETUP.after.packs}</p>}
+                </Card>
+              </li>
+            )}
           </ol>
           {ready && (
             <div className="explorer-setup-end">

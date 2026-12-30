@@ -37,6 +37,7 @@
  *   WL13  kindLine: K5 for one concept, K6 with the count, null for none
  *   WL14  seenFrom: from when it names a concept, else the first, else null
  *   WL15  typesNote: Rover's two names, one name, none, each once in stored order, a word type that is no text
+ *   WL25  the sentences of a word whose prepared copy is missing (ADR tapestry-explorer-finish/0006)
  *   WL16  valueText
  *   WL17  listText and joinNames
  *   WL18  kindText and dateText
@@ -1191,6 +1192,18 @@ test('WL24: a value slot whose value is a list or an object is in mono, as JSON 
 });
 
 // ── runner ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test('WL25 [ADR tapestry-explorer-finish/0006]: a word whose prepared copy is missing says what is known: the word is in the graph, the copy is missing, its details cannot be shown or checked here, and that does not mean the word is wrong. None of its sentences names a store, a build or the Dashboard, and no line says the Explorer only reads', () => {
+  const { WORDS: w } = wordsLib('WL25', 'RS4', 'RS5', 'RL1', 'RL6', 'CH258');
+  for (const id of ['RS4', 'RS5']) {
+    for (const part of ['is saved in the graph', 'prepared copy|last prepared on \\{date\\}', 'is missing', 'cannot be shown or checked here', 'That does not mean the word is wrong\\.$']) {
+      assert(new RegExp(part).test(w[id]), `${id} says ${part}; got ${show(w[id])}`);
+    }
+  }
+  assert(/may still be preparing/.test(w.RL1), `RL1 says the copy may be on its way; got ${show(w.RL1)}`);
+  const all = [w.RS4, w.RS5, w.RL1, w.RL6, ...w.CH258];
+  for (const s of all) assert(!/LMDB|Tapestry JSON|\bbuil[dt]|Dashboard|Explorer only reads/i.test(s), `no store, build or Dashboard; got ${show(s)}`);
+});
 
 async function run() {
   let pass = 0;
