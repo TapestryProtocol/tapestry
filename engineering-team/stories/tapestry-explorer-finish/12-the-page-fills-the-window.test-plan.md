@@ -28,6 +28,8 @@ PF2 failed at first because the test gave the Set up page no answer to its own r
 
 - `tapestry-explorer-page`, `-lib`, `-nodes`, `-picture`, `-three-states` and `-tapestry` expect the graph's name as the title.
 - `tapestry-explorer-trail`, `-top-bar`, `-panels` and `-appearance-a11y` read the context row and its measures.
+- `tapestry-explorer-concept`, `-table`, `-new-concept`, `-rename-delete-concept` and `-validation` look for the trail, the filter, "New concept", the sentence that takes focus and the tabs in their new places.
+- `tapestry-explorer-picker-pointed-bar` reads the root's class, which can now have a second word.
 - `brain-threads` TH15 allows the threads for one table. It now allows two.
 - `tapestry-explorer-kilim` and `-linen` list each rule that one sheet has and the other lacks.
 

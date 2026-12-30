@@ -149,6 +149,8 @@ The product team made each call below, and the owner kept each one at the review
 ## Visual identity
 
 > **Proposed on 2026-12-29, not decided: an exception for Linen.** Where the page wears Linen (`data-skin="2"` on `<html>`), the Explorer would take its colors, corners, shadow, type and control sizes from the Tapestry design system, in place of the values in this section, and principles 12 and 13 would hold for that system's tokens. Every other rule of this guide would stand. The owners decide it with [ADR tapestry-explorer-finish/0004](../../engineering-team/decisions/tapestry-explorer-finish/0004-a-skin-on-the-page-and-linen.md), Decision 7. Until they do, this section and both principles are the rule.
+>
+> **Proposed on 2026-12-30, not decided: the arrangement, in both looks.** The two rows of the bar, the page as wide as the window, and the left column would hold in Kilim and in Linen, with one markup and one order. Where the two looks measure differently, the sections below give both measures. The sections it changes carry the words "Proposed on 2026-12-30", and the owners decide it with [ADR tapestry-explorer-finish/0007](../../engineering-team/decisions/tapestry-explorer-finish/0007-two-rows-and-a-left-column.md).
 
 Every color, space, radius and shadow of the Explorer is a value of the Brainstorm design system, and so is every type size but one. The Explorer adds a few tokens of its own for sizes that the design system does not name, such as the height of a control and the type size of the label on a line in a picture.
 
@@ -236,10 +238,11 @@ The Explorer uses thirteen steps of the design system's spacing scale: 2, 4, 6, 
 
 | Measure | Value |
 |---|---|
-| Width of a page | `--container-app` (1280 px) and no wider, with `--space-6` at each side. Content is 1232 px wide in a 1440 px window and 712 px wide in a 760 px window. |
+| Width of a page (Proposed on 2026-12-30) | the width of the window, with `--page-pad` at each side: 32 px, and 16 px in a window of 860 px or less. Content is 1376 px wide in a 1440 px window and 728 px wide in a 760 px window. The Set up page keeps `--container-app` (1280 px). |
+| Left column (Proposed on 2026-12-30) | `--side-w`, then a gap of `--side-gap`. Kilim: 332 px and 36 px. Linen: 300 px and 64 px. In a window of 1300 px or less it stands above the content. |
 | Width of reading text and of a field list | `--container-prose` (768 px) |
 | Width of a table and of a picture | the full width of the content |
-| Padding of the page | `--space-6` |
+| Padding of the page | `--page-pad` at the sides (Proposed on 2026-12-30), `--space-6` above and below |
 | Gap between the blocks of a page | `--space-4` |
 | Padding of a mounted card | `--space-6` |
 | Height of every control | `--control-h`, 44 px, at least. It is a token of the Explorer's own, because the design system has none for it. |
@@ -437,7 +440,7 @@ The later sections cite a visual decision by its handle. Each row gives the deci
 | Handle | The decision | Detail |
 |---|---|---|
 | V1 | The screens of the third round stand on one page of the canvas, named "Round 3 · first version, all screens". | the opening of this guide |
-| V2 | A page is `--container-app` wide and no wider. Tables and pictures take the full content width. Reading text and field lists take `--container-prose`. | Spacing |
+| V2 | Proposed on 2026-12-30: a page is as wide as the window. Tables and pictures take the full content width. Reading text and field lists take `--container-prose`. | Spacing |
 | V3 | A page opens with a kind line, the name as the page title, and one sentence. It has no kicker. | Title block |
 | V4 | One accent for every control. One filled button to a page. What is current takes the body color. | Color palette |
 | V5 | No icon kit. Words name actions. A builder draws five shapes by hand. | Design principles, and The three marks |
@@ -726,32 +729,58 @@ A screen on the canvas is a still. It cannot show these things, so this guide gi
 
 - **Source:** hand-built from tokens. It mounts the top bar and, when they are open, the list panel and the preview panel.
 - **Screen:** [R3-Concepts](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Concepts)
-- **Visual:** The root paints `--surface-page` and is as high as the window or higher. The top bar comes first, 64 px high, and stays at the top of the window while the page scrolls. Under it the main area is `--container-app` wide and no wider. It has `--space-6` of padding and `--space-4` between its blocks. The main area holds the context row, then the notice line when one applies, then one row of up to three columns. The list panel stands at the left, 256 px wide. The preview panel stands at the right, 320 px wide. The work column stands between them on a flexible basis of 560 px and takes the width that the panels leave. The work column holds the title block, the tabs and the content blocks.
+- **Visual:** The root paints `--surface-page` and is as high as the window or higher. The top bar comes first, 64 px high, and stays at the top of the window while the page scrolls. Proposed on 2026-12-30: the context row is the bar's second row, on the bar's own ground, and it scrolls away with the page. Under it the main area is as wide as the window, with `--page-pad` at each side and `--space-4` between its blocks. The main area holds the page line on a page with no left column, then the notice line when one applies, then one row of up to three columns. The list panel stands at the left, 256 px wide. The preview panel stands at the right, 320 px wide. The work column stands between them on a flexible basis of 560 px and takes the width that the panels leave. The work column holds the title block, the tabs and the content blocks. On the six pages of a graph and on the search results it holds the left column and the content beside it (see Left column).
 - **Behavior:** B1 gives the frame, and every page shares it. A page mounts each part once and no more. B14 rules the two panels. In a window of 760 px the two panels float over the page, and the work column keeps its full width (B23).
 - **Empty / loading / error:** While the Explorer reads who the reader is, the main area holds one caption line, "Checking who is signed in…" (X21), and no bars. The top bar then shows no role line. If that read fails, the failure panel stands alone in the main area with X212 and "Try again". While the Explorer reads a whole page, the top bar and the context row stay. The main area holds the caption (X85), one bar of 320 by 16 px for the title on the page ground, and a mounted card with three bars. When the Explorer cannot read the graph, the failure panel takes the place of the title block and the content (X30 to X33, or X34), and the context row stays. When the address names nothing, the nothing-to-show block stands in a mounted card with links for where to go (X49 to X51). A refusal puts the refusal block alone in the main area, with no context row. A reader who is signed out during a visit gets the look of the refusal for a reader who is signed out: the line X29 and the filled button "Sign in" (X28) stand alone in the main area, the top bar shows no role line, and the context row goes. After sign-in the same address opens. No screen draws this state.
 
 #### Context row
 
-- **Source:** hand-built from tokens.
-- **Screen:** [R3-Physics](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Physics)
-- **Visual:** One row under the top bar, with its items 8 px apart. Left to right:
-  1. The list toggle, a text control: "Show list" or "Hide list" (X16).
-  2. The graph picker button. It is 44 px high with a 1 px `--text-link` edge and the radius `--radius-lg`. It shows the graph mark and then its words: "Whole graph" (X8), or "Tapestry: {tapestry}" (X9). The graph mark is a hand-drawn shape of three dots joined by two lines, 16 px, in the color of the text. It is decoration, and the words carry the meaning.
-  3. Inside a tapestry only, the link "Whole graph" (X8).
-  4. The trail. It is a navigation landmark with the accessible name "Where you are" (X12). Each step but the last is a link. The last step is plain text in `--text-body` at semibold weight, and it tells assistive technology that it is the current page. The separator is the character "›", which assistive technology skips. The trail cuts a name of more than 32 characters in the middle and keeps whole words: at most 14 characters from its start, then " … ", then at most 16 characters from its end. A cut link carries the whole name as its accessible name. The last step is a plain span, and the page's main heading holds its whole name. The owner confirmed the middle cut on 2026-12-11 (call 91).
-  5. The text control "Copy link" (X13).
-  6. The search box: an input 240 px wide with its visible label beside it, X10 or X11.
+Proposed on 2026-12-30 with [ADR tapestry-explorer-finish/0007](../../engineering-team/decisions/tapestry-explorer-finish/0007-two-rows-and-a-left-column.md). Until the owners decide, it is a proposal.
 
-  At 1440 px the row is one line, 44 px high, when its items fit in 1232 px. At 760 px it wraps to two lines or more, 8 px apart.
-- **Behavior:** B1 lists the row. The toggle shows only when the route holds a table step (B14). The picker button opens the graph picker under it (B3). B13 rules the trail. A trail of more than six steps shows its first two and its last three, with the button "… {n} more" (X17) between them. The button is a text control. Pressing it shows the hidden steps in its place, and the trail stays whole until another page opens. No screen draws the trail after that press. B15 rules search. When a link leaves a tapestry, the picker button changes to "Whole graph" (B28).
-- **Empty / loading / error:** The row has no failed state and no empty state of its own. A trail step whose name has not arrived shows its key cut to 8 characters, in `mono`. If the Explorer cannot read the name, the key stays. After a press of "Copy link" that worked, the button reads "Copied" (X14) for two seconds. After a press that the browser refused, a `body-small` line in `--text-body` follows the button (X15).
+- **Source:** hand-built from tokens.
+- **Screen:** none of the third round. [R3-Physics](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Physics) draws the row that this one would replace.
+- **Visual:** The second row of the bar, on every page that has a graph to show. Left to right:
+  1. The tabs of the graph (X172): "Concepts", "Nodes", "Picture" and "Health Audit". The whole graph has "Findings" and "Wefts" after them on newer firmware. In Kilim the current tab is a slanted block on the page's ground that meets the page. In Linen it is a white sheet.
+  2. The graph picker button. Its words are "Whole graph" (X8), or "Tapestry: {tapestry}" (X9), and it is 320 px wide at most.
+  3. Inside a tapestry only, the link "Whole graph" (X8).
+  4. The search box: an input with its visible label beside it, X10 or X11.
+
+  From 1000 px the row is one line when the name of the graph is short. In a narrower window the tabs take a line of their own, and the picker and the search box take the next. A long name wraps, and the row grows with it.
+- **Behavior:** The tabs stay where they are while a page reads or fails, and none is current on the page of a concept, a word, a relationship or a node. The picker button opens the graph picker under it (B3). B15 rules search. When a link leaves a tapestry, the picker button changes to "Whole graph" (B28).
+- **Empty / loading / error:** The row has no failed state and no empty state of its own. It is absent on Set up, on a refusal, for a reader who is signed out, and while the Explorer reads who the reader is or fails to.
+
+#### Page line
+
+Proposed on 2026-12-30 with [ADR tapestry-explorer-finish/0007](../../engineering-team/decisions/tapestry-explorer-finish/0007-two-rows-and-a-left-column.md).
+
+- **Source:** hand-built from tokens.
+- **Screen:** none. [R3-TrailRules](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-TrailRules) draws the trail.
+- **Visual:** The trail, then "Copy link" (X13). On a page with a left column they stand one under the other at the top of that column, and the trail wraps. On any other page they stand in one line above the content, with the list toggle after them: "Show list" or "Hide list" (X16).
+
+  The trail is a navigation landmark with the accessible name "Where you are" (X12). Each step but the last is a link. The last step is plain text in `--text-body` at semibold weight, and it tells assistive technology that it is the current page. The separator is the character "›", which assistive technology skips. The trail cuts a name of more than 32 characters in the middle and keeps whole words: at most 14 characters from its start, then " … ", then at most 16 characters from its end. A cut link carries the whole name as its accessible name. The last step is a plain span, and the page's main heading holds its whole name. The owner confirmed the middle cut on 2026-12-11 (call 91).
+- **Behavior:** The toggle shows only when the route holds a table step (B14). B13 rules the trail. A trail of more than six steps shows its first two and its last three, with the button "… {n} more" (X17) between them. The button is a text control. Pressing it shows the hidden steps in its place, and the trail stays whole until another page opens. No screen draws the trail after that press.
+- **Empty / loading / error:** A trail step whose name has not arrived shows its key cut to 8 characters, in `mono`. If the Explorer cannot read the name, the key stays. After a press of "Copy link" that worked, the button reads "Copied" (X14) for two seconds. After a press that the browser refused, a `body-small` line in `--text-body` follows the button (X15).
+
+#### Left column
+
+Proposed on 2026-12-30 with [ADR tapestry-explorer-finish/0007](../../engineering-team/decisions/tapestry-explorer-finish/0007-two-rows-and-a-left-column.md).
+
+- **Source:** hand-built from tokens.
+- **Screen:** none of the third round. The Tapestry design system draws it on its concepts page.
+- **Visual:** The six pages of a graph and the search results have it, at the left of the content. Top to bottom it holds the page line, the line that names the graph (K1 or K2), the title, the page's sentence where it has one, a tapestry's description cut at six lines with "Show all", and the two file controls as text controls. On the Concepts page the filter box follows, then the filter choices as one list with the figure at the end of each, then the filled button "New concept" for a reader who may add one.
+
+  The title is the name of the page's tab. The line above it holds the graph's name at semibold weight: "Whole graph · everything this instance holds", or "{name} · a tapestry, a group of concepts woven together". On the search results the title and the total stand there instead.
+
+  In a window of 1300 px or less the column stands above the content in two columns of its own: the words and the filter box, then the choices and "New concept". In a window of 860 px or less it is one column in the order above.
+- **Behavior:** The filter box and the choices work on the table beside them (B4). The form for a new concept opens over the table.
+- **Empty / loading / error:** The name of a tapestry reads as the first 8 characters of its key until it arrives. A tapestry without a name reads "no name of its own" (X84).
 
 #### Title block
 
 - **Source:** hand-built from tokens.
 - **Screen:** [R3-DecentralizedLists](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-DecentralizedLists) shows the switch with its menu open. [R3-WordFails](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-WordFails) shows a Fails mark under the title.
 - **Visual:** Top to bottom:
-  1. The kind line in `body-small` and `--text-body`, with the kind word semibold. The kind lines are the strings K1 to K26.
+  1. The kind line in `body-small` and `--text-body`, with the kind word semibold. The kind lines are the strings K1 to K26. Proposed on 2026-12-30: on the pages of a graph the line names the graph, with the name semibold, and the title is the name of the tab (see Left column).
   2. The name, as the page title in the class `h2`.
   3. One sentence in `body-small`, no wider than `--container-prose`. The page has no kicker.
   4. On a word that fails the concept it is seen from: a row with the Fails mark and its first reason, and the reason's line under them.
@@ -883,9 +912,11 @@ The last three entries of this group are the state blocks: the reading state, th
 - **Source:** hand-built from tokens, with the values of the design system's Card. The design system has no table piece.
 - **Screen:** [R3-Concepts](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Concepts). [R3-ConceptsPreview](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-ConceptsPreview) shows a selected row. [R3-NarrowConcepts](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-NarrowConcepts) shows the table at 760 px.
 - **Visual:** Every list of rows with column headings is this piece. The card holds four things, top to bottom.
+  Proposed on 2026-12-30: on the pages of a graph the head's title and caption stand in the left column, and on the Concepts page the filter row does too. In Kilim the table stands on the page's ground, with no card. In Linen one white sheet holds the whole content.
+
   1. **The head**, with `--space-4` of padding: the title in the class `h4` and one caption sentence (the CP strings). A table card that is the one table of a tab takes the tab's name as its title, as in "Elements" or "Concepts". A table card that shares its tab with other cards keeps its own title, such as "From this word" and "To this word" (X138), "Fields it names" or "Elements directly in it" (X147). With one caption line it is 84 px high.
   2. **The filter row**, 60 px high: the filter box at the left, then a spacer, then the choice buttons.
-  3. **The scroll box**, which holds the table and nothing else. A wide table scrolls sideways inside it.
+  3. **The scroll box**, which holds the table and nothing else. Proposed on 2026-12-30: a table takes the width it has and its long cells wrap, so it does not scroll sideways. In a box of 900 px or less a sort button goes under its heading's term.
   4. **The foot**, 61 px high: the total line, and "Previous" and "Next" (X71) as text controls.
 
   The heading row is `caption` at semibold weight in `--text-body`. It is 48 px high when a heading holds a button. A body row is 48 px high plus a 1 px `--border-hairline` line above it, so a plain row takes 49 px. A page of 25 plain rows makes a card 1480 px high.
@@ -895,7 +926,7 @@ The last three entries of this group are the state blocks: the reading state, th
   Rules that a builder must keep for every table:
 
   1. The table has one heading row, and every row has the same number of cells. No cell spans two columns or two rows.
-  2. Each cell of the first row carries its column's width in `%`, and the widths add up to 100. No other cell carries a width. A wide table sets a minimum width in px, which makes it scroll inside its box.
+  2. Each cell of the first row carries its column's width in `%`, and the widths add up to 100. No other cell carries a width. Proposed on 2026-12-30: no table sets a minimum width.
   3. A heading cell is the header of its column. The name cell is the header of its row.
   4. A cell of text has `--space-3` above and below and `--space-4` at the sides. A cell that holds a control has `--space-0-5` above and below and `--space-2` at the sides. Text and controls then start 16 px from the edge of the cell.
   5. An element inside a cell lays out the content of that cell. A builder leaves the table's own parts as table parts.
@@ -1412,12 +1443,13 @@ The account menu is the product's own menu. Its entries keep the product's spell
 
 On the canvas, words stand where the menu's own pictograms are. In the product the identity header and the account button are the product's own, as on its other pages. The canvas shows the role alone and a plain disc because it is public.
 
-The context row sits under the top bar. Left to right it holds:
+Proposed on 2026-12-30: the context row is the second row of the bar. Left to right it holds:
 
-1. the list toggle, "Show list" or "Hide list" (X16). It shows only when the route holds a table step (B14);
+1. the tabs of the graph (X172);
 2. the graph picker button. It reads "Whole graph" (X8), or "Tapestry: {tapestry}" (X9) inside a tapestry. Inside a tapestry the link "Whole graph" stands beside it and leads back to the whole graph;
-3. the trail (B13), with the button "Copy link" (X13) beside it;
-4. the search box with its visible label: "Search the whole graph" (X10), or "Search the tapestry {tapestry}" (X11) inside a tapestry (B15). The box has no placeholder text.
+3. the search box with its visible label: "Search the whole graph" (X10), or "Search the tapestry {tapestry}" (X11) inside a tapestry (B15). The box has no placeholder text.
+
+The trail (B13) and the button "Copy link" (X13) stand at the top of the left column. On a page with no left column they stand in one line above the content, and the list toggle, "Show list" or "Hide list" (X16), stands after them. The toggle shows only when the route holds a table step (B14).
 
 Under the context row stands the notice line of B28, when it applies. The list panel opens at the left of the page body and the preview panel at the right (B14). The page body follows.
 
@@ -1492,7 +1524,7 @@ The preview panel, at the right:
 - It shows a short summary by kind, with the link "Open" and the button "Close" (X194). "Open" leads to the thing's page.
 - It closes on any move to another page.
 
-Both panels are closed on an address opened fresh, and neither is part of the address. With both open, a table scrolls sideways inside its card. In a window between 760 and 1280 px wide, a panel opens over the page whenever the page would keep less than 640 px beside it. Each panel loads on its own (B34).
+Both panels are closed on an address opened fresh, and neither is part of the address. With both open, the cells of a table wrap (Proposed on 2026-12-30). In a window between 760 and 1280 px wide, a panel opens over the page whenever the page would keep less than 640 px beside it. Each panel loads on its own (B34).
 
 | The thing in the preview | The preview holds |
 |---|---|
@@ -1774,7 +1806,7 @@ The Explorer opens here.
 
 Top to bottom:
 
-1. the kind line K1, "Graph · everything this instance holds", and the title "Whole graph". The page has no sentence under the title and no switch;
+1. Proposed on 2026-12-30: the line K1, "Whole graph · everything this instance holds", and the title "Concepts", with the sentence CP1 under it. The page has no switch;
 2. the tabs "Concepts", "Nodes", "Picture", "Health Audit" (X172);
 3. one card: the caption CP1, "A concept is a category of words. Its elements are the words that belong to it."; the filter choices; the filter box; the total line; the Concepts table; the pager.
 
@@ -1890,7 +1922,7 @@ Screens: R3-GraphPicture, R3-GraphPictureAll and R3-LoadingPicture for the whole
 
 Top to bottom:
 
-1. the kind line K2, "Graph · a tapestry, a group of concepts woven together", and the tapestry's name as title;
+1. Proposed on 2026-12-30: the line K2, "{name} · a tapestry, a group of concepts woven together", and the name of the tab as title;
 2. the tapestry's description;
 3. the tabs "Concepts", "Nodes", "Picture", "Health Audit" (X172);
 4. the body of the tab, as P1 to P3, with the differences below.
@@ -2664,9 +2696,9 @@ The change comes at 1024 px. The owner confirmed this width on 2026-12-11 (call 
 
 ### At 1440
 
-- A page is at most 1280 px wide, with 24 px of padding at each side. So content is 1232 px wide in a 1440 window. A wider window does not widen the page.
+- Proposed on 2026-12-30: a page is as wide as the window, with 32 px of padding at each side. So content is 1376 px wide in a 1440 window.
 - Tables and pictures use the full content width. Reading text and field lists use 768 px.
-- The list panel and the preview panel stand beside the work column. With both open, a table scrolls sideways inside its card (B14).
+- The list panel and the preview panel stand beside the work column. With both open, the cells of a table wrap (B14, Proposed on 2026-12-30).
 - The canvas draws its page screens at 1440, and two more at 760. The parts and the sheets have widths of their own.
 
 ### In a narrow window
@@ -2676,7 +2708,7 @@ The change comes at 1024 px. The owner confirmed this width on 2026-12-11 (call 
 These rules hold in every window under 1024 px wide. The screens draw them at 760.
 
 - The top bar keeps the wordmark, "Explorer", the role line and the account button. The web address and "Glossary of terms" move into the account menu.
-- The context row wraps to two lines. The trail shows its first step and its last two, with the button "… {n} more" (X17) between them when steps hide.
+- The context row wraps to two lines (Proposed on 2026-12-30: under 1000 px, with the tabs on the first). The trail shows its first step and its last two, with the button "… {n} more" (X17) between them when steps hide.
 - Tabs wrap to a second line.
 - The switch, or the line that stands in its place, takes its own line under the title.
 - The picker and the search panel take the full width.
