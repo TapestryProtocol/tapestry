@@ -36,7 +36,7 @@
     <script>
       // The chosen look's faces, asked for before the bundle loads, so no word shows in a stand-in face first (ADR
       // brain-home/0002). A hand copy of readLook in src/lib/look.js and of skinFor in ui/src/skins/skin.js;
-      // test/brain-look-switch.test.js LS13 keeps them in step.
+      // test/brain-look-switch.test.js LS13 and test/brain-first-visit.test.js FV9 keep them in step.
       (function () {
         try {
           var valid = function (value) { return value === 'linen' || value === 'kilim' ? value : null; };
@@ -45,6 +45,9 @@
           try {
             look = valid(window.localStorage.getItem('tapestry_look'));
             brain = window.localStorage.getItem('tapestry_brain_v2_' + window.location.host);
+            // The server's own word, which skin.js keeps in place of an older answer (ADR brain-home/0004).
+            var mark = window.document.querySelector('meta[name="tapestry-brain"]');
+            if (mark && mark.getAttribute('content') === 'yes') brain = 'yes';
           } catch (e) { /* storage blocked: the cookie decides */ }
           try {
             var first = /(?:^|;)[ \t]*tapestry_look[ \t]*=[ \t]*([^;]*)/.exec(window.document.cookie);

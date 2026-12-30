@@ -14,3 +14,4 @@ Give a firmware v2 brain viewed by its owner or an admin a focused front page ca
 4. Choice of look inside a brain (`engineering-team/stories/brain-home/4-choice-of-look-inside-a-brain.md`), draft awaiting owner approval.
 5. Add the key on Connect (`engineering-team/stories/brain-home/5-add-the-key-on-connect.md`), built, awaiting owner approval.
 6. The Explorer in the top bar (`engineering-team/stories/brain-home/6-the-explorer-in-the-top-bar.md`), built, awaiting owner approval.
+7. The first visit to a brain (`engineering-team/stories/brain-home/7-the-first-visit-to-a-brain.md`), built, awaiting owner approval.

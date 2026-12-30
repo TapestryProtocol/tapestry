@@ -14,6 +14,7 @@ const cors = require('cors');
 const WebSocket = require('ws');
 const { useWebSocketImplementation } = require('nostr-tools/pool');
 const { authMiddleware } = require('./middleware/auth');
+const { appFiles, sendAppPage } = require('./middleware/appPage');
 const { ownOrigin } = require('./middleware/ownOrigin');
 const { readAccessGate } = require('./middleware/readAccessGate');
 const { SecureSessionStore } = require('./middleware/secureSessionStore');
@@ -155,12 +156,7 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
     app.use(express.urlencoded({ extended: true, limit: '100mb' }));
 
     // Serve React SPA assets (JS, CSS, SVG, fonts) from Vite build output
-    app.use(express.static(path.join(__dirname, '../dist'), {
-        setHeaders: (res, filePath) => {
-            if (filePath.endsWith('.css')) res.set('Content-Type', 'text/css');
-            else if (filePath.endsWith('.js')) res.set('Content-Type', 'text/javascript');
-        }
-    }));
+    app.use(appFiles(path.join(__dirname, '../dist')));
 
     // Serve static files from the public directory (legacy assets: CSS, JS, images)
     app.use(express.static(path.join(__dirname, '../public'), {
@@ -314,7 +310,7 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
     app.get('*', (req, res, next) => {
         // Don't catch API routes (already handled above)
         if (req.path.startsWith('/api/')) return next();
-        res.sendFile(path.join(__dirname, '../dist/index.html'));
+        sendAppPage(path.join(__dirname, '../dist/index.html'), req, res);
     });
 
     return app;

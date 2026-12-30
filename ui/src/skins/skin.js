@@ -1,5 +1,5 @@
 import { useInsertionEffect } from 'react';
-import { readBrainCache } from '@tapestry/brainHome';
+import { keepServedAnswer, readBrainCache } from '@tapestry/brainHome';
 import { DEFAULT_CHOICE, normalizeLook, readLook, skinForLook } from '@tapestry/look';
 
 /**
@@ -87,8 +87,10 @@ function keptAnswer() {
   try { return readBrainCache(window.localStorage, window.location.host) === true; } catch { return false; }
 }
 
-// The first page: App.jsx imports each page that calls usePageSkin, so this runs before React draws anything.
+// The first page: App.jsx imports each page that calls usePageSkin, so this runs before React draws anything. What the
+// server said with the page is kept first, so that this module and BrainModeContext both start from it.
 if (typeof document !== 'undefined' && typeof window !== 'undefined' && window.location) {
+  keepServedAnswer(document, browserStorage(), window.location.host);
   currentLook = readBrowserLook();
   wear(skinFor(window.location.pathname, keptAnswer(), currentLook));
 }

@@ -33,14 +33,22 @@ function getStorage() {
   }
 }
 
+// The server answers within about 5 s, "starting" if its graph database hasn't. After twice that no answer is coming, and
+// the read counts as failed, so a page that waits for it says so or goes back to what it was.
+const ANSWER_LIMIT_MS = 10000;
+
 async function fetchSetupStatus() {
+  const limit = new AbortController();
+  const timer = setTimeout(() => limit.abort(), ANSWER_LIMIT_MS);
   try {
-    const res = await fetch(STATUS_URL, { credentials: 'same-origin' });
+    const res = await fetch(STATUS_URL, { credentials: 'same-origin', signal: limit.signal });
     const body = await res.json().catch(() => null);
     if (res.ok && body && body.success === true && body.data) return { data: body.data };
     return { error: (body && body.error) || `HTTP ${res.status}`, status: res.status };
   } catch (err) {
     return { error: String((err && err.message) || err), status: null };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
