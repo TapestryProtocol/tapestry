@@ -21,6 +21,8 @@ Option 2 is proposed. The design has the same second row in a window of 1,340 px
 ### Decision 1: The second row is the graph's
 `ExplorerPage` gives the frame one row for every page that has a graph to show: `GraphTabs`, `GraphPicker` and `SearchBox`. It keeps the class `explorer-context-row`. The pages no longer mount the tabs, so a tab stays where it is while a page reads or fails. The row does not stick to the top of the window.
 
+The picker and the search are one part of the row, `explorer-context-tools`. The browser puts it under the tabs when the tabs, the picker's words, the search's label and a field of 240 px don't fit in one line. No width of window decides it, so it holds for four tabs, for six and for a long name. With six tabs the two parts share a line from about 1,150 px in Kilim and 1,090 px in Linen.
+
 The row has the bar's own ground in Kilim. Linen's bar has no ground of its own and nothing divides its two rows.
 
 ### Decision 2: The page fills the window
@@ -28,7 +30,7 @@ The frame's root has the class `explorer-wide` on every page but Set up. Under t
 
 A table no longer has a least width. Its columns share what there is, and long cells wrap. In a box of 900 px or less a sort button goes under its heading's term, and a heading of many words wraps.
 
-The picker's button is 320 px wide at most, and the search box's label takes at most half of the box, so a long name wraps in the second row and leaves room to type.
+The picker is 320 px wide at most and the search 560 px. The search's field is never narrower than 240 px, so a long name wraps in its label and leaves room to type.
 
 ### Decision 3: A page's title is its tab's name
 The title of each of the six pages was the name of the graph. It is now the name of the tab, from the words the tabs use. The line above it names the graph: "Whole graph · everything this instance holds", or "{name} · a tapestry, a group of concepts woven together". The first 8 characters of the key stand for a name that is being read, and "no name of its own" for a tapestry without one, as they did in the title. The name is bold through the `**` marks that the words file already uses.

@@ -335,9 +335,9 @@
   padding: var(--space-6) var(--page-pad);
 }
 
-/* The bar's second row, while the gate is open: the graph's tabs, the graph picker, and the search box at its end
-   (ADR tapestry-explorer-finish/0007 Decision 1). It is one line where its items fit. Under 1000 px the tabs have a line
-   of their own. */
+/* The bar's second row, while the gate is open: the graph's tabs, then its tools, the graph picker and the search box
+   (ADR tapestry-explorer-finish/0007 Decision 1). It is one line where the tabs and the tools fit beside each other with
+   their words on one line and the field at its least width. Where they don't, the tools go under the tabs together. */
 .explorer .explorer-context-row {
   position: relative;
   display: flex;
@@ -349,22 +349,28 @@
 .explorer .explorer-context-row .explorer-tabs {
   flex: 0 1 auto;
 }
-.explorer .explorer-context-row .explorer-picker-wrap,
-.explorer .explorer-context-row .explorer-search-wrap {
+.explorer .explorer-context-tools {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+/* --under is --space-2 where the tools have a line of their own and 0 beside the tabs. A line of their own is as wide as
+   the page. Beside the tabs the tools are narrower than that by the tabs, which are never as narrow as --basis-pane. */
+.explorer .explorer-context-tools .explorer-picker-wrap,
+.explorer .explorer-context-tools .explorer-search-wrap {
+  --under: clamp(0px, (100% - (100vw - var(--basis-pane))) * 99, var(--space-2));
+  margin-bottom: var(--under);
   padding-block: var(--space-0-5);           /* a long name keeps off the row's edges */
 }
-@media (max-width: 999px) {
-  .explorer .explorer-context-row {
-    padding-bottom: var(--space-2);
-  }
+.explorer .explorer-context-tools .explorer-picker-wrap {
+  margin-left: calc(-1 * var(--under));      /* the picker's words start over the page's left edge */
+}
+@media (max-width: 860px) {
   .explorer .explorer-context-row .explorer-tabs {
     flex: 1 1 100%;
   }
-  .explorer .explorer-context-row .explorer-picker-wrap {
-    margin-left: calc(-1 * var(--space-2));
-  }
-}
-@media (max-width: 860px) {
   .explorer .explorer-context-row .explorer-tab {
     flex: 1 1 auto;
     justify-content: center;
@@ -2417,7 +2423,7 @@
 /* Search box, floating search panel, result rows, and results page P12 (tapestry-explorer-search-tapestries #1; B15). */
 .explorer .explorer-search-wrap {
   position: relative;
-  flex: 1 1 var(--basis-pane);
+  flex: 1 1 auto;
   max-width: var(--panel-wide-w);
   margin-left: auto;
   display: flex;
@@ -2431,14 +2437,13 @@
   min-width: 0;
 }
 .explorer .explorer-search-label {
-  max-width: 50%;
   color: var(--text-body);
   overflow-wrap: anywhere;
 }
 .explorer .explorer-search-input {
-  flex: 1 1 var(--space-16);
+  flex: 1 1 var(--basis-pane);
   width: auto;
-  min-width: 128px;
+  min-width: var(--basis-pane);
   background: var(--surface-card);
 }
 .explorer .explorer-search-panel {

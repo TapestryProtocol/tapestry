@@ -745,7 +745,7 @@ Proposed on 2026-12-30 with [ADR tapestry-explorer-finish/0007](../../engineerin
   3. Inside a tapestry only, the link "Whole graph" (X8).
   4. The search box: an input with its visible label beside it, X10 or X11.
 
-  From 1000 px the row is one line when the name of the graph is short. In a narrower window the tabs take a line of their own, and the picker and the search box take the next. A long name wraps, and the row grows with it.
+  The row is one line when its parts fit beside each other. When they don't, the tabs take a line of their own, and the picker and the search box take the next together. The search input is never narrower than 240 px, and its label stays on one line unless the name of the graph is long. A long name wraps, and the row grows with it.
 - **Behavior:** The tabs stay where they are while a page reads or fails, and none is current on the page of a concept, a word, a relationship or a node. The picker button opens the graph picker under it (B3). B15 rules search. When a link leaves a tapestry, the picker button changes to "Whole graph" (B28).
 - **Empty / loading / error:** The row has no failed state and no empty state of its own. It is absent on Set up, on a refusal, for a reader who is signed out, and while the Explorer reads who the reader is or fails to.
 
@@ -2708,7 +2708,7 @@ The change comes at 1024 px. The owner confirmed this width on 2026-12-11 (call 
 These rules hold in every window under 1024 px wide. The screens draw them at 760.
 
 - The top bar keeps the wordmark, "Explorer", the role line and the account button. The web address and "Glossary of terms" move into the account menu.
-- The context row wraps to two lines (Proposed on 2026-12-30: under 1000 px, with the tabs on the first). The trail shows its first step and its last two, with the button "… {n} more" (X17) between them when steps hide.
+- The context row wraps to two lines (Proposed on 2026-12-30: where its parts don't fit in one, with the tabs on the first). The trail shows its first step and its last two, with the button "… {n} more" (X17) between them when steps hide.
 - Tabs wrap to a second line.
 - The switch, or the line that stands in its place, takes its own line under the title.
 - The picker and the search panel take the full width.

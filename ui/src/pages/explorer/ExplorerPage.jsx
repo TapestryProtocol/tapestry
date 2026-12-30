@@ -91,7 +91,12 @@ function ExplorerShell({ gate, signedOut, open, status, body, readStatus }) {
   // The Set up page stands before there is a graph to pick, search or link into.
   const settingUp = useLocation().pathname.replace(/\/+$/, '') === SETUP_PATH;
   const contextRow = open && !settingUp
-    ? <><GraphTabs /><GraphPicker /><SearchBox onReadStatus={readStatus} /></>
+    ? (
+      <>
+        <GraphTabs />
+        <div className="explorer-context-tools"><GraphPicker /><SearchBox onReadStatus={readStatus} /></div>
+      </>
+    )
     : null;
   return (
     <ExplorerFrame

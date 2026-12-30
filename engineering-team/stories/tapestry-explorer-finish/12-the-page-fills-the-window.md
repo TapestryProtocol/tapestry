@@ -15,7 +15,7 @@ As a person looking through a graph, I want the page to use the whole window and
 ## Acceptance criteria
 - [ ] AC1: Given an Explorer page with a graph to show, then the second row of the bar holds the graph's tabs, the graph picker with its "Whole graph" link, and the search box with its label. No page places the tabs itself.
 - [ ] AC2: Given the Set up page, the sign-in check, a refusal, a reader who is signed out or a check that failed, then the second row is absent.
-- [ ] AC3: Given a window of about 1,000 px or more, then the second row is one line when its items fit. In a narrower window the tabs take one line and the picker and the search the next.
+- [ ] AC3: Given a window of 760 px or more, then the second row is one line when the tabs, the picker and the search fit beside each other. When they don't, the tabs take one line and the picker and the search take the next together. With a name of ordinary length the search's label is on one line, and with any name its field is 240 px wide or more.
 - [ ] AC4: Given an Explorer page other than Set up, then the bar, the second row and the page fill the window, with the same padding at each side. Home, Connect, Settings, Advanced, the sign-in page and Set up look as they did.
 - [ ] AC5: Given a table on any Explorer page, then it takes the width it has, long cells wrap, and it does not scroll sideways in a window of 760 px or more.
 - [ ] AC6: Given one of the six graph pages, then its title is the name of its tab. The line above the title names the graph. While a tapestry's name is being read, or when it has none, the line has what the title had before.

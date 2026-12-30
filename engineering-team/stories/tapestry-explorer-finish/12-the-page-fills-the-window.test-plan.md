@@ -13,6 +13,7 @@ The PF tests are in `test/tapestry-explorer-page-frame.test.js`. PF1 to PF13 wer
 |---|---|---|
 | AC1 | PF1: the tabs, the picker and the search in that order, and no second set of tabs | the row holds the picker, the trail and the search |
 | AC2 | PF2: five states with no second row | see below |
+| AC3 | PF15: the picker and the search in one part that goes under the tabs whole, the least width of the field, and no rule that waits for a width of window | no such part, and rules for 999 px |
 | AC4 | PF9: no greatest width under `explorer-wide` alone, and Set up without that class | the rule is absent |
 | AC5 | PF10: no least width and no cell kept on one line | one rule of each |
 | AC6 | PF3: six titles and the line above them. PF4: a name that is being read, and none | no left column |
@@ -23,6 +24,8 @@ The PF tests are in `test/tapestry-explorer-page-frame.test.js`. PF1 to PF13 wer
 | AC11, AC12 | PF13: the widths of the column, where it changes, and the sheet in Linen | the measures are absent |
 
 PF14 came later. A browser showed that the picker's words took the page's ink under the pointer in Kilim, which is the bar's ground, so they vanished. The test failed, and then the rule was written.
+
+PF15 came later too. At 1,024 px the search's label broke onto two lines and its field was 132 px wide in Kilim. The test failed, and then the row was made to flow by the room it has.
 
 PF2 failed at first because the test gave the Set up page no answer to its own read. With an answer it passes before and after the change. It guards the states that must stay as they are.
 
@@ -39,7 +42,7 @@ PF2 failed at first because the test gave the Set up page no answer to its own r
 
 A stylesheet read as text can't say whether a table fits. These are checked in Chromium, in both looks, Light and Dark, at 760, 820, 859, 861, 1024, 1339, 1341, 1440 and 1920 px:
 
-- the second row's lines, and that nothing in it is cut;
+- the second row's lines, and that nothing in it is cut. Every 4 px from 760 to 1,500 px, with six tabs, with four, as an admin and in a tapestry, the search's label is on one line, its field is 240 px wide or more, and the picker is beside it. A name of 120 characters may wrap;
 - that no table and no page scrolls sideways, with the longest names and counts of seven figures;
 - Home, Connect, Settings, Advanced, the sign-in page and Set up, pixel by pixel against the build before the change;
 - axe-core on each page against the same build;

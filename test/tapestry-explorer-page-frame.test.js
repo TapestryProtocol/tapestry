@@ -252,6 +252,19 @@ test('PF14: under the pointer the graph picker\'s words keep the ink of the bar 
   same(decl(rules('ui/src/skins/kilim.css'), '[data-skin="1"] .explorer .explorer-context-row .explorer-picker-btn:hover:not(:disabled)', 'color'), 'var(--tp-on-block)', 'the ink');
 });
 
+test('PF15 [AC3]: the picker and the search box stand in one part of row two, which goes under the tabs whole, by the room its words and a field of 240 px need and by no width of window', async () => {
+  for (const at of ['/explorer/concepts', `/explorer/concepts${IN}`, `/explorer/node/${keys.manuscript}`]) {
+    await on(at, { answer: concepts }, (app, tree) => {
+      const row = one(tree(), 'explorer-context-row'); const tools = one(row, 'explorer-context-tools');
+      same([order(tools, ROW), all(row, (n) => n.type === 'nav').length], [['picker', 'search'], 1], at);
+    });
+  }
+  same([decl(EX, '.explorer .explorer-context-row', 'flex-wrap'), decl(EX, '.explorer .explorer-context-tools', 'flex'), decl(EX, '.explorer .explorer-context-tools', 'flex-wrap')], ['wrap', '1 1 auto', undefined], 'how the row flows');
+  same([decl(EX, '.explorer .explorer-search-input', 'min-width'), decl(EX, '.explorer .explorer-search-label', 'max-width')], ['var(--basis-pane)', undefined], 'the field and its label');
+  const byWindow = EX.filter((r) => /explorer-context-(row|tools)|explorer-picker-wrap/.test(r.selector) && /max-width:\s*999px/.test(r.context || ''));
+  same(byWindow.map((r) => r.selector), [], 'rules that wait for 999 px');
+});
+
 async function run() {
   let pass = 0; const failures = [];
   for (const t of tests) {
