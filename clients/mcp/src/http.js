@@ -173,10 +173,15 @@ async function resolveStartupAccess(client, configuredPubkeys, writesPhase) {
   );
 }
 
+/**
+ * Start the HTTP transport. `brainAddress` is what the instructions call the brain's address, for a caller that knows
+ * it; without it they show the instance's host, or none when the server's public URL is on another machine.
+ */
 export async function startHttpServer({
   client,
   config,
   http: httpCfg = loadHttpConfig(config.env, config.httpArgs),
+  brainAddress = brainAddressOf(client.origin, { publicUrl: httpCfg.publicUrl }),
   store: customStore,
   writeAudit: customWriteAudit,
   onWarning = (msg) => process.stderr.write(`${msg}\n`),
@@ -222,7 +227,7 @@ export async function startHttpServer({
   const factory = createTapestryMcpFactory({
     client,
     config,
-    brainAddress: brainAddressOf(client.origin, { publicUrl: httpCfg.publicUrl }),
+    brainAddress,
     getAuth: () => authStorage.getStore() || null,
     requireAuth: true,
     writeAudit,

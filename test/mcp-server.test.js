@@ -2112,7 +2112,7 @@ function openingWords(address) {
     '- The brain may hold its own method. If you were given that method as a page, use the page. Otherwise, before your first answer, look up the entry whose whole name is "answering from a graph" with `graph_resolve` and read it first: it says where its steps and their rules are. The steps are entries of their own, linked from it. Walk to them and take them in the order their names give. Before you add anything, do the same with "building a graph from sources". If the brain has neither entry, the rules below are enough.',
     '',
     '## Where a write goes',
-    `- What you save here is saved in this brain${at}, and nowhere else. A key that begins \`local#\` marks an entry made in this brain. It does not mean the entry is on your person's computer.`,
+    `- What you save here is saved in this brain${at}. A key that begins \`local#\` marks an entry made in this brain. It does not mean the entry is on your person's computer.`,
   ].join(NL);
 }
 
@@ -2151,12 +2151,15 @@ test('N6: without an address the opening words still read whole, and everything 
   assert(!/undefined|null|\bat\s*[,.]|This one is/.test(bare), `the words without an address must leave no gap; got ${show(bare)}`);
 });
 
-test('N7: the brain\'s address is the instance\'s host, and none when the instance is on the connector\'s machine but the connector serves others (ADR 0001 Amendment 2026-12-30)', async () => {
+test('N7: the brain\'s address is the instance\'s host, and none, whatever that host is, when the connector serves other machines (ADR 0001 Amendment 2026-12-30)', async () => {
   const { brainAddressOf } = await import(pathToFileURL(path.join(MCP_DIR, 'src/brain-address.js')).href);
   const pub = 'https://mcp.example.com';
   for (const [origin, publicUrl, want] of [
     ['https://book.tapestry.ninja', undefined, 'book.tapestry.ninja'],
-    ['https://book.tapestry.ninja', pub, 'book.tapestry.ninja'],
+    ['https://book.tapestry.ninja', pub, null],
+    ['https://brain-7:8443', pub, null],
+    ['https://10.0.0.7', pub, null],
+    ['https://book.tapestry.ninja', 'http://localhost:8787', 'book.tapestry.ninja'],
     ['https://book.tapestry.ninja:8443', null, 'book.tapestry.ninja:8443'],
     ['http://localhost:8080', null, 'localhost:8080'],
     ['http://localhost:8080', 'http://127.0.0.1:8787', 'localhost:8080'],

@@ -5014,7 +5014,7 @@ test('HW1: default HTTP server offers reads only as today; phase-1 on keeps a re
   }
 });
 
-test('HW23: over HTTP the instructions name the brain by its host in three places; a server on a public URL whose instance is on its own machine leaves the address out (ADR 0001 Amendment 2026-12-30)', async () => {
+test('HW23: over HTTP the instructions name the brain by its host in three places; a server on a public URL names none, wherever its instance is, unless it is given one outright (ADR 0001 Amendment 2026-12-30)', async () => {
   const initParams = { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'opening', version: '1.0' } };
   const { host } = new URL(INST.url);
   const near = await startMcpHttp(baseEnv());
@@ -5025,7 +5025,7 @@ test('HW23: over HTTP the instructions name the brain by its host in three place
     const init = await mcpRpc(near, tokens.access_token, 'initialize', initParams);
     const text = (init.rpc && init.rpc.result && init.rpc.result.instructions) || '';
     assert(text.startsWith(`This connects you to one brain: a graph of what its owner has put in it, at ${host}.${NL}`)
-      && text.includes(`This one is ${host}.${NL}`) && text.includes(`is saved in this brain, at ${host}, and nowhere else.`)
+      && text.includes(`This one is ${host}.${NL}`) && text.includes(`is saved in this brain, at ${host}. A key`)
       && text.split(host).length === 4, `the instructions must name ${host} in three places; got ${show(text.slice(0, 1500))}`);
     assert(text.includes(`${NL}${NL}Writes are disabled for this connection (reads only).${NL}${NL}## Answering rules${NL}`),
       `the writes note must stand between the opening words and the answering rules; got ${show(text.slice(0, 1800))}`);
@@ -5036,11 +5036,10 @@ test('HW23: over HTTP the instructions name the brain by its host in three place
   const pubHost = 'opening.example.test';
   const pubOrigin = `https://${pubHost}`;
   const pubCb = 'https://claude.ai/api/mcp/auth_callback';
-  const pub = await startMcpHttp(baseEnv({ TAPESTRY_MCP_PUBLIC_URL: pubOrigin, TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb }));
-  try {
-    const port = listeningPortOf(pub.proc);
+  /** Sign in at a server on the public URL, listening on `port`, and answer the instructions it sends. */
+  const instructionsOf = async (srv, port) => {
     const send = (reqPath, opts) => rawHttpRequest(`http://127.0.0.1:${port}`, reqPath, { ...opts, headers: { Host: pubHost, ...opts.headers } });
-    const pair = await pairBrowser(pub, { hostHeader: pubHost, rawPort: port });
+    const pair = await pairBrowser(srv, { hostHeader: pubHost, rawPort: port });
     const reg = await send('/oauth/register', {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ client_name: 'Far Assistant', redirect_uris: [pubCb] }),
@@ -5081,14 +5080,49 @@ test('HW23: over HTTP the instructions name the brain by its host in three place
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: initParams }),
     });
     const rpc = parseSseOrJson(init.body);
-    const text = (rpc && rpc.result && rpc.result.instructions) || '';
+    return (rpc && rpc.result && rpc.result.instructions) || '';
+  };
+  const assertNoAddress = (label, text, hosts) => {
     assert(text.startsWith(`This connects you to one brain: a graph of what its owner has put in it.${NL}`)
-      && text.includes(`name the one you read.${NL}`) && text.includes('is saved in this brain, and nowhere else.'),
-    `with no usable address the opening words must leave it out; got ${show(text.slice(0, 1500))}`);
-    assert(!text.includes(host) && !text.includes('127.0.0.1') && !text.includes(pubHost),
-      `neither the machine's own address nor the connector's may stand for the brain's; got ${show(text.slice(0, 1500))}`);
+      && text.includes(`name the one you read.${NL}`) && text.includes('is saved in this brain. A key'),
+    `${label}: the opening words must leave the address out; got ${show(text.slice(0, 1800))}`);
+    for (const h of [...hosts, pubHost]) assert(!text.includes(h), `${label}: the instructions must not show ${h}; got ${show(text.slice(0, 1800))}`);
+  };
+  const pubEnv = { TAPESTRY_MCP_PUBLIC_URL: pubOrigin, TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb };
+
+  const pub = await startMcpHttp(baseEnv(pubEnv));
+  try {
+    assertNoAddress('an instance on the same machine', await instructionsOf(pub, listeningPortOf(pub.proc)), [host, '127.0.0.1']);
   } finally {
     await pub.close();
+  }
+
+  // An instance on a host of its own, which no loopback fixture can be, and an address given outright: in this process.
+  const { startHttpServer } = await import(pathToFileURL(path.join(MCP_DIR, 'src/http.js')).href);
+  const { loadConfig } = await import(pathToFileURL(path.join(MCP_DIR, 'src/config.js')).href);
+  const far = 'brain.example.test';
+  const client = {
+    origin: `https://${far}`,
+    async fetchOperations() { return { caller: { role: 'admin', pubkey: ADMIN.pubkey }, operations: [] }; },
+    async callOperation() { throw new Error('must not be called'); },
+  };
+  const given = 'book.example.test';
+  for (const brainAddress of [undefined, given]) {
+    const home = newHome();
+    const config = loadConfig(cleanEnv(baseEnv({ ...pubEnv, TAPESTRY_HOME: home, TAPESTRY_MCP_PORT: '0' })), ['--http']);
+    const running = await startHttpServer({ client, config, brainAddress, onWarning: () => {}, onError: () => {} });
+    try {
+      const text = await instructionsOf({ home }, running.server.address().port);
+      if (!brainAddress) assertNoAddress('an instance on a public host', text, [far]);
+      else {
+        assert(text.startsWith(`This connects you to one brain: a graph of what its owner has put in it, at ${given}.${NL}`)
+          && text.includes(`This one is ${given}.${NL}`) && text.includes(`is saved in this brain, at ${given}. A key`)
+          && text.split(given).length === 4 && !text.includes(far) && !text.includes(pubHost),
+        `an address given outright must be shown in the three places, and no other; got ${show(text.slice(0, 1800))}`);
+      }
+    } finally {
+      await running.close();
+    }
   }
 });
 

@@ -98,7 +98,7 @@ function openingLines(brainAddress, writesNote) {
     asToolNames('- The brain may hold its own method. If you were given that method as a page, use the page. Otherwise, before your first answer, look up the entry whose whole name is "answering from a graph" with `graph resolve` and read it first: it says where its steps and their rules are. The steps are entries of their own, linked from it. Walk to them and take them in the order their names give. Before you add anything, do the same with "building a graph from sources". If the brain has neither entry, the rules below are enough.'),
     '',
     '## Where a write goes',
-    `- What you save here is saved in this brain${at}, and nowhere else. A key that begins \`local#\` marks an entry made in this brain. It does not mean the entry is on your person's computer.`,
+    `- What you save here is saved in this brain${at}. A key that begins \`local#\` marks an entry made in this brain. It does not mean the entry is on your person's computer.`,
     '',
     writesNote,
   ];

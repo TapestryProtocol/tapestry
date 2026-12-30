@@ -295,11 +295,11 @@ The opening now says, in this order:
 1. This is one brain, a graph of what its owner has put in it, and its address.
 2. When to use it: first, before the assistant's own memory and other sources. With more than one brain connected, the assistant names the one it read.
 3. How to work in it: use the brain's own method, from a page if the assistant was given one. Otherwise look its entry up by its whole name, before the first answer and before adding anything, then walk to its steps and take them in order. If the brain has no such entry, the skill's rules are enough.
-4. Where a write goes: into this brain and nowhere else. A `local#` key does not mean the entry is on the person's computer. The line that says which writes are on (ADR `0002`) closes this part.
+4. Where a write goes: into this brain. It does not say "and nowhere else", since a brain set to publish outside may also send a save to relays. A `local#` key does not mean the entry is on the person's computer. The line that says which writes are on (ADR `0002`) closes this part.
 
 These words are the server's own and live in `clients/mcp/src/instructions.js`. The answering rules and the jobs table still come from the skill as before, and nothing after the opening changed. The opening names one operation, `graph resolve`, and its tool name comes from the same mapping as the skill's rules. It holds no copy of the operations list.
 
-The address is the host, with its port if it has one, of the instance the server is set to use. `clients/mcp/src/brain-address.js` works it out. Over HTTP, an instance on the server's own machine has no address to show when the server's public URL is on another host: `localhost` would name the reader's computer, and the public URL is the server's, which need not be the brain's. The sentences then leave the address out.
+The address is the host, with its port if it has one, of the instance the server is set to use. `clients/mcp/src/brain-address.js` works it out. When the server's public URL is on another machine, the sentences leave the address out, whatever the instance's host is. Such a server may reach its brain by an inside name, such as a container's name or a private address. No person knows the brain by that name, and showing it would hand the server's inside naming to the assistant's provider. The public URL is the server's own, which need not be the brain's, so it is not shown instead. Code that starts the server and knows the brain's address can pass it in as `brainAddress`, and it is then shown. No setting does this yet.
 
 ## Out of scope
 
