@@ -778,7 +778,7 @@ test('J2-g: all six dry-run files show caller title, CH509 and Try again on dry-
       },
       'pages/explorer/PanelsContext': {
         buildTableListSnapshot: (x) => x,
-        usePanels: () => ({ openListFromTable: () => {}, openPreview: () => {}, selectedPreviewKey: null }),
+        usePanels: () => ({ saveSnapshot: () => {}, openPreview: () => {}, selectedPreviewKey: null }),
       },
       'pages/explorer/useTableView': {
         __esModule: true,

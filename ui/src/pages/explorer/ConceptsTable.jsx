@@ -81,7 +81,7 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
     setFormOpen(false);
     setFocusBack(true);
   }, []);
-  const { openListFromTable, openPreview, dropSheet, selectedPreviewKey, folded } = usePanels();
+  const { saveSnapshot, openPreview, dropSheet, selectedPreviewKey, folded } = usePanels();
   const [names, setNames] = useState(NAMES.reading);
   const [namesFailure, setNamesFailure] = useState(null);
   const [rows, setRows] = useState([]);
@@ -247,7 +247,7 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
     const choiceLabel = view.choice === 'all'
       ? null
       : fill(WORDS.X87[CHOICES.indexOf(view.choice)], { n: '' }).replace(/\*\*/g, '').trim();
-    const openConceptList = () => openListFromTable(buildTableListSnapshot({
+    const keepList = () => saveSnapshot(buildTableListSnapshot({
       table: 'concepts',
       choiceLabel,
       rows,
@@ -257,7 +257,7 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
     }));
     const nameCell = (row) => {
       const name = nameOf(row) || <span className="caption">{WORDS.X84}</span>;
-      const to = <Link {...link({ concept: row.tapestryKey }, { table: 'concepts', name: nameOf(row) })} onClick={openConceptList} className="explorer-link">{name}</Link>;
+      const to = <Link {...link({ concept: row.tapestryKey }, { table: 'concepts', name: nameOf(row) })} onClick={keepList} className="explorer-link">{name}</Link>;
       return typeof row.retired === 'string' ? <>{to} <span className="caption">{WORDS.CH505}</span></> : to;
     };
     return [

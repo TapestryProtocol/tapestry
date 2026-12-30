@@ -538,16 +538,64 @@ async function openApp(initialUrl, { windowWidth = 1280, holdEndpoint = null, fa
   }
 }
 
-test('LP-U1: Opening Rover from Elements (Fails) opens ListPanel with head "dog · Elements · Fails", You are here, and swaps row keeping from=dog', async () => {
+const listPanels = (app) => all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-list-panel'));
+
+// A name opens its page alone, and "Show list" there opens the panel (story tapestry-explorer-finish #17).
+async function pressNameThenShowList(app, link) {
+  await press(app.env, link);
+  assert(!listPanels(app).length, 'a press on a name opens no list panel');
+  const show = buttons(app.env.tree).find((b) => text(b).trim() === word('X16', 0));
+  assert(show, 'the page that opened has "Show list"');
+  await press(app.env, show);
+  assert(listPanels(app).length === 1, '"Show list" opens the list panel');
+}
+
+test('LP-U13 [tapestry-explorer-finish #17, AC1, AC2]: a name pressed in any table opens its page and no list panel; "Show list" there lists the table\'s rows with no second read of them', async () => {
+  const { dog } = buildFixture();
+  const tables = [
+    ['elements', `/explorer/concept/${dog}/elements`, 'Rover', 'list-elements'],
+    ['sets', `/explorer/concept/${dog}/sets?view=table`, 'working dogs', 'list-sets'],
+    ['properties', `/explorer/concept/${dog}/properties`, 'breed', 'list-properties'],
+    ['core nodes', `/explorer/concept/${dog}/core`, 'superset for dogs', 'list-core-nodes'],
+    ['relationships', `/explorer/concept/${dog}/relationships`, 'HAS_ELEMENT', 'list-concept-relationships'],
+  ];
+  for (const [table, address, name, read] of tables) {
+    const app = await openApp(address);
+    try {
+      // The relationships open with HAS_ELEMENT off, the one type the stand-in holds.
+      if (table === 'relationships') await press(app.env, buttons(app.env.tree).find((b) => text(b).includes(name)));
+      const link = all(app.env.tree, (n) => n.type === 'a' && text(n).trim() === name && (n.props.className || '').includes('explorer-link'))[0];
+      assert(link, `guard: ${name} is a link in the table of ${table}; links: ${show(all(app.env.tree, (n) => n.type === 'a').map((n) => text(n).trim()))}`);
+      const rowsReads = () => app.calls.filter((c) => c.includes(`/${read}?`) && c.includes('limit=200')).length;
+      const before = rowsReads();
+      assert(before > 0, `guard: the table of ${table} read its rows`);
+      await pressNameThenShowList(app, link);
+      assert(rowsReads() === before, `${table}: the panel shows the rows the table had read`);
+    } finally {
+      app.cleanup();
+    }
+  }
+  // A concept opened from the concepts table keeps no route (ADR tapestry-explorer-connections/0001), so it has no list.
+  const concepts = await openApp('/explorer/concepts');
+  try {
+    await press(concepts.env, all(concepts.env.tree, (n) => n.type === 'a' && text(n).trim() === 'dog' && (n.props.className || '').includes('explorer-link'))[0]);
+    assert(concepts.router.here().includes(`/explorer/concept/${dog}`) && !listPanels(concepts).length, 'a concept opens with no list panel');
+  } finally {
+    concepts.cleanup();
+  }
+  const opens = fs.readdirSync(EXPLORER).filter((f) => /\.jsx?$/.test(f) && fs.readFileSync(path.join(EXPLORER, f), 'utf8').includes('openListFromTable'));
+  assert(!opens.length, `nothing opens the panel from a table; got ${show(opens)}`);
+});
+
+test('LP-U1: Opening Rover from Elements (Fails) and pressing "Show list" opens ListPanel with head "dog · Elements · Fails", You are here, and swaps row keeping from=dog', async () => {
   const fix = buildFixture();
   const app = await openApp(`/explorer/concept/${fix.dog}/elements?choice=fails`);
   try {
     const roverLink = all(app.env.tree, (n) => n.type === 'a' && text(n).trim() === 'Rover')[0];
     assert(roverLink, 'Rover link appears in Elements table');
-    await press(app.env, roverLink);
+    await pressNameThenShowList(app, roverLink);
 
     const listAside = all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-list-panel'))[0];
-    assert(listAside, 'ListPanel opens at left when row clicked');
     assert(listAside.props['aria-label'] === 'List of the Elements of dog', `L13 region label: ${show(listAside.props['aria-label'])}`);
     assert(text(listAside).includes('dog · Elements · Fails'), `X191 head: ${show(text(listAside))}`);
     assert(text(listAside).includes(word('X20', 0)), 'current row carries You are here (X20)');
@@ -560,6 +608,7 @@ test('LP-U1: Opening Rover from Elements (Fails) opens ListPanel with head "dog 
     assert(spotLink, 'other element Spot is a link in ListPanel');
     await press(app.env, spotLink);
     assert(app.router.here().includes(`/explorer/node/${fix.spot}?from=${fix.dog}`), `switched to Spot with from=dog and route: ${app.router.here()}`);
+    assert(listPanels(app).length === 1, 'the panel stays open from one row to the next');
   } finally {
     app.cleanup();
   }
@@ -577,7 +626,7 @@ test('LP-U1b [node-reduction-verdict #2, AC10]: in the list at the side a value 
   try {
     const burrow = all(app.env.tree, (n) => n.type === 'a' && text(n).trim() === 'burrow')[0];
     assert(burrow, 'guard: burrow is a link in the Elements table');
-    await press(app.env, burrow);
+    await pressNameThenShowList(app, burrow);
     judge(app, 'from the tab');
   } finally {
     app.cleanup();
@@ -599,7 +648,7 @@ test('LP-U2: ListPanel filter (X193 + Clear the filter), 25-row paging (X192), S
   const app = await openApp(`/explorer/concept/${fix.dog}/sets?view=table`, { extraSets: 30 });
   try {
     const firstSet = all(app.env.tree, (n) => n.type === 'a' && text(n).includes('Set 00'))[0];
-    await press(app.env, firstSet);
+    await pressNameThenShowList(app, firstSet);
     const listAside = all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-list-panel'))[0];
     assert(text(listAside).includes(word('X192', 1)), 'Next 25 button shown for 30 rows');
     const nextBtn = buttons(listAside).find((b) => text(b).trim() === word('X192', 1));

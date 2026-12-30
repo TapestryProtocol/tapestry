@@ -702,6 +702,7 @@ test('AA6: every input has visible <label> and no placeholder, real non-nested c
     `/explorer/node/${K.tagNode}`,
     `/explorer/node/${K.rover}?advanced=properties`,
     `/explorer/search?q=ro`,
+    `/explorer/node/${K.rover}?route=concepts`,
     `/explorer/node/${uuid(999)}`,
   ];
   const interactive = (el) => el && (el.type === 'a' || el.type === 'button');
@@ -754,20 +755,18 @@ test('AA6: every input has visible <label> and no placeholder, real non-nested c
         assert(!String(lbl.props.className || '').includes('explorer-sr-only'), `${p}: input ${inp.props.id} label must be visible`);
       }
 
-      // Open ListPanel from Concepts link -> verify its filter label is visible X79[0]
-      if (p === '/explorer/concepts') {
-        const conceptLink = all(tree, (n) => isNode(n) && n.type === 'a' && n.props.href && n.props.href.includes(`/concept/${K.dog}`))[0];
-        if (conceptLink) {
-          await click(app, conceptLink);
-          const listAside = all(app.env.tree, (n) => isNode(n) && n.props && String(n.props.className || '').includes('explorer-list-panel'))[0];
-          if (listAside) {
-            const inp = all(listAside, (n) => isNode(n) && n.type === 'input')[0];
-            const lbl = all(listAside, (n) => isNode(n) && n.type === 'label')[0];
-            assert(inp && inp.props.placeholder === undefined, 'ListPanel filter input has no placeholder');
-            assert(lbl && !String(lbl.props.className || '').includes('explorer-sr-only') && flat(text(lbl)) === 'Filter these concepts by name',
-              `ListPanel filter input uses visible label WORDS.X79[0]; got ${show(lbl && flat(text(lbl)))}`);
-          }
-        }
+      // The list panel, opened by "Show list" (story tapestry-explorer-finish #17): its filter has the visible label X79[0].
+      if (p.endsWith('?route=concepts')) {
+        const showList = all(tree, (n) => isNode(n) && n.type === 'button' && flat(text(n)) === 'Show list')[0];
+        assert(showList, 'a page whose route holds the concepts table has "Show list"');
+        await click(app, showList);
+        const listAside = all(app.env.tree, (n) => isNode(n) && n.props && String(n.props.className || '').includes('explorer-list-panel'))[0];
+        assert(listAside, '"Show list" opens the list panel');
+        const inp = all(listAside, (n) => isNode(n) && n.type === 'input')[0];
+        const lbl = all(listAside, (n) => isNode(n) && n.type === 'label')[0];
+        assert(inp && inp.props.placeholder === undefined, 'ListPanel filter input has no placeholder');
+        assert(lbl && !String(lbl.props.className || '').includes('explorer-sr-only') && flat(text(lbl)) === 'Filter these concepts by name',
+          `ListPanel filter input uses visible label WORDS.X79[0]; got ${show(lbl && flat(text(lbl)))}`);
       }
     } finally {
       app.cleanup();

@@ -117,7 +117,7 @@ export default function PropertiesTable() {
   const { concept, onReadStatus, role } = useOutletContext();
   const { link, tab } = useTrailLinks();
   const toast = useToast();
-  const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
+  const { saveSnapshot, openPreview, selectedPreviewKey } = usePanels();
   const name = concept.name || WORDS.X84;
   const { read, facts, author, reread } = useProperties(concept, role, onReadStatus);
   const rows = useMemo(() => byName(read.rows), [read.rows]);
@@ -329,7 +329,7 @@ export default function PropertiesTable() {
     },
   }), []);
   const columns = useMemo(() => {
-    const openPropsList = () => openListFromTable(buildTableListSnapshot({
+    const keepList = () => saveSnapshot(buildTableListSnapshot({
       table: 'properties',
       conceptKey: concept.key,
       conceptName: name,
@@ -339,7 +339,7 @@ export default function PropertiesTable() {
       mapRow: (r) => ({ rowKey: r.tapestryKey, name: nameOf(r) || WORDS.X84, lines: [nameOf(r) || WORDS.X84], target: { node: r.tapestryKey } }),
     }));
     const nameLink = (row, className) => (
-      <Link {...link({ node: row.tapestryKey }, { table: 'properties', name: nameOf(row) })} onClick={openPropsList} className={className}>
+      <Link {...link({ node: row.tapestryKey }, { table: 'properties', name: nameOf(row) })} onClick={keepList} className={className}>
         {nameOf(row) || <span className="caption">{WORDS.X84}</span>}
       </Link>
     );
@@ -391,7 +391,7 @@ export default function PropertiesTable() {
       cell: (row) => (hasControls(row) ? <span className="explorer-property-controls">{rowControls(row, 'col')}</span> : null),
     });
     return own;
-  }, [link, openListFromTable, concept.key, name, rows, view, spec, controls, models, open, going]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [link, saveSnapshot, concept.key, name, rows, view, spec, controls, models, open, going]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A confirm card closes when its control goes, as a word's does, so it never comes back holding an old dry run (story
   // firmware-safety-switch #3, review round 1; ADR firmware-safety-switch/0003 § 4). Amendment 2 (review round 2): one

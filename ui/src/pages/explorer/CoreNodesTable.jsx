@@ -32,11 +32,11 @@ const nameOf = (node) => (typeof node.name === 'string' && node.name !== '' ? no
 
 // The concept header's name opens its word page, with no concept to be seen from (ADR tapestry-explorer-read/0005
 // Decision 6); every other role's name stays plain text.
-function NodeName({ node, onOpenList }) {
+function NodeName({ node, onLeave }) {
   const { link } = useTrailLinks();
   const words = nameOf(node) || <span className="caption">{WORDS.X84}</span>;
   if (!node || !node.tapestryKey) return words;
-  return <Link {...link({ node: node.tapestryKey }, { table: 'core', name: nameOf(node) })} onClick={onOpenList} className="explorer-link">{words}</Link>;
+  return <Link {...link({ node: node.tapestryKey }, { table: 'core', name: nameOf(node) })} onClick={onLeave} className="explorer-link">{words}</Link>;
 }
 const labelsOf = (node) => (Array.isArray(node.labels) ? node.labels : []);
 
@@ -46,7 +46,7 @@ function nodesWords(count) {
 
 export default function CoreNodesTable() {
   const { concept, onReadStatus } = useOutletContext();
-  const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
+  const { saveSnapshot, openPreview, selectedPreviewKey } = usePanels();
   const name = concept.name || WORDS.X84;
   const read = useReadAll(LIST, { concept: concept.key, pov: 'everyone', limit: '200' }, 'coreNodes', onReadStatus);
   const missing = read.data && Array.isArray(read.data.missing) ? read.data.missing : NO_ROLES;
@@ -56,7 +56,7 @@ export default function CoreNodesTable() {
   useEffect(() => { setCaptionOn(true); }, []);
   const coreNodesOf = within(WORDS.X85[3], 'name', FILLS.coreNodesOf);
 
-  const openCoreList = () => openListFromTable({
+  const keepList = () => saveSnapshot({
     table: 'core',
     conceptKey: concept.key,
     conceptName: name,
@@ -97,7 +97,7 @@ export default function CoreNodesTable() {
                 return (
                   <tr key={nKey ? `${r.role} ${nKey}` : r.role} className={selected ? 'explorer-row-selected' : undefined}>
                     <th scope="row" className="body-small explorer-name">{r.words}</th>
-                    <td className="body-small">{r.node ? <NodeName node={r.node} onOpenList={openCoreList} /> : NOT_SET}</td>
+                    <td className="body-small">{r.node ? <NodeName node={r.node} onLeave={keepList} /> : NOT_SET}</td>
                     <td className="body-small">{r.node && labelsOf(r.node).length ? <code className="mono">{labelsOf(r.node).join(', ')}</code> : null}</td>
                     <td className="body-small explorer-cell-control explorer-cell-preview">
                       {nKey && (

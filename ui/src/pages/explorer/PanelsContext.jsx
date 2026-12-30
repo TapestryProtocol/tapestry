@@ -26,6 +26,9 @@ export function buildTableListSnapshot({ table, conceptKey = null, nodeKey = nul
  * Shared state for the Explorer's left ListPanel and right PreviewPanel (story tapestry-explorer-finish/1;
  * ADR tapestry-explorer-finish/0001 Decision 2). Mounted once in ExplorerPage while the gate is open.
  *
+ * A table saves its rows as a name in it is pressed (`saveSnapshot`), so "Show list" on the page that opens lists them as
+ * the table had them, with no second read. Nothing but "Show list" opens the list (ADR tapestry-explorer-finish/0010).
+ *
  * `renames` holds the name each word renamed on its page now has, by tapestryKey, and `renamed(tapestryKey, name)` adds
  * one, so the list panel shows the new name without reading again (story tapestry-explorer-change #20; ADR
  * tapestry-explorer-change/0020 Decision 7).
@@ -44,7 +47,6 @@ const PanelsContext = createContext({
   listSource: null,
   getSnapshot: () => null,
   saveSnapshot: () => {},
-  openListFromTable: () => {},
   toggleList: () => {},
   closeList: () => {},
   preview: null,
@@ -153,11 +155,6 @@ export function PanelsProvider({ children }) {
     });
   }, []);
 
-  const openListFromTable = useCallback((snapshot) => {
-    if (snapshot) saveSnapshot(snapshot);
-    setListOpen(true);
-  }, [saveSnapshot]);
-
   const toggleList = useCallback(() => {
     setListOpen((v) => !v);
   }, []);
@@ -195,7 +192,6 @@ export function PanelsProvider({ children }) {
     page,
     getSnapshot,
     saveSnapshot,
-    openListFromTable,
     toggleList,
     closeList,
     preview,
@@ -214,7 +210,7 @@ export function PanelsProvider({ children }) {
     setTabSlot,
   }), [
     listOpen, canList, listSource, page, getSnapshot, saveSnapshot,
-    openListFromTable, toggleList, closeList, preview, selectedPreviewKey,
+    toggleList, closeList, preview, selectedPreviewKey,
     openPreview, closePreview, dropSheet, opener, sheet, folded, layoutMode, arrangement, renames, renamed, tabSlot,
   ]);
 

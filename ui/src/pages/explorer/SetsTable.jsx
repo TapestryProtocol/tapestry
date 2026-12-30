@@ -63,7 +63,7 @@ const CLOSED = { kind: null, key: null };
 export default function SetsTable() {
   const { concept, onReadStatus, role } = useOutletContext();
   const { link } = useTrailLinks();
-  const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
+  const { saveSnapshot, openPreview, selectedPreviewKey } = usePanels();
   const toast = useToast();
   const name = concept.name || WORDS.X84;
   const writes = canChange('owner-and-admins', role);
@@ -282,7 +282,7 @@ export default function SetsTable() {
     },
   }), []);
   const columns = useMemo(() => {
-    const openSetsList = () => openListFromTable(buildTableListSnapshot({
+    const keepList = () => saveSnapshot(buildTableListSnapshot({
       table: 'sets',
       conceptKey: concept.key,
       conceptName: name,
@@ -299,7 +299,7 @@ export default function SetsTable() {
         cell: (row) => (
           <span className="explorer-set-name">
             <span>
-              <Link {...link({ node: row.tapestryKey }, { table: 'sets', name: nameOf(row) })} onClick={openSetsList} className="explorer-link">
+              <Link {...link({ node: row.tapestryKey }, { table: 'sets', name: nameOf(row) })} onClick={keepList} className="explorer-link">
                 {nameOf(row) || <span className="caption">{WORDS.X84}</span>}
               </Link>
             </span>
@@ -318,7 +318,7 @@ export default function SetsTable() {
       },
       { key: 'elements', term: WORDS.X121[2], numeric: true, width: '20%', cell: (row) => (elementsOf(row) === null ? null : elementsOf(row).toLocaleString('en-US')) },
     ];
-  }, [link, openListFromTable, concept.key, name, rows, view, spec]);
+  }, [link, saveSnapshot, concept.key, name, rows, view, spec]);
 
   // ── each row's controls and its card (Decisions 3, 4 and 9) ──
   const placeOf = (row) => (places && places[row.tapestryKey]) || null;

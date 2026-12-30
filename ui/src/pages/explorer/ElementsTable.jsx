@@ -106,7 +106,7 @@ export default function ElementsTable() {
     newControl.current.focus();
   }, [focusNew, location.key]);
   const { link } = useTrailLinks();
-  const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
+  const { saveSnapshot, openPreview, selectedPreviewKey } = usePanels();
   const name = concept.name || WORDS.X84;
   const read = useReadAll(LIST, { concept: concept.key, sets: 'true', pov: 'everyone', limit: '200' }, 'elements', onReadStatus);
   const rows = useMemo(() => byName(read.rows), [read.rows]);
@@ -169,7 +169,7 @@ export default function ElementsTable() {
   }), [markOfKey, checking]);
   const columns = useMemo(() => {
     const choiceLabel = { all: null, passes: WORDS.W3[0], fails: WORDS.W3[1], unchecked: WORDS.W3[2] }[view.choice] || null;
-    const openElementsList = () => openListFromTable(buildTableListSnapshot({
+    const keepList = () => saveSnapshot(buildTableListSnapshot({
       table: 'elements',
       conceptKey: concept.key,
       conceptName: name,
@@ -186,7 +186,7 @@ export default function ElementsTable() {
         term: WORDS.X102[0],
         width: none ? '45%' : '35%',
         cell: (row) => (opensNothing(row) ? nameOf(row) : (
-          <Link {...link({ node: row.tapestryKey, from: concept.key }, { table: 'elements', name: nameOf(row) })} onClick={openElementsList} className="explorer-link">
+          <Link {...link({ node: row.tapestryKey, from: concept.key }, { table: 'elements', name: nameOf(row) })} onClick={keepList} className="explorer-link">
             {nameOf(row) || <span className="caption">{WORDS.X84}</span>}
           </Link>
         )),
