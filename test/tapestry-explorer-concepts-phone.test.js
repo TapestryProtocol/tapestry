@@ -17,6 +17,7 @@
  *   CP9  [AC7]       the sheet: where focus goes, Escape, and another row
  *   CP10 [AC7]       how far the window scrolls to show the row and the sheet
  *   CP11 [AC8]       a wider window has the preview it had
+ *   CP12 [AC10]      the heading that sorts, its arrow and its words
  *   CP13 [AC2]       nothing watches a row of tabs that has gone
  *   CP14 [AC4]       "Preview" where a bar is too narrow for it to stand beside the name
  */
@@ -26,6 +27,7 @@ const path = require('path');
 const { parseCss } = require('./appearance-setting.test.js').helpers;
 const { all, text, press } = require('./helpers/jsxRender');
 const { mountExplorer, physicsPayload, jsonResp, keys } = require('./tapestry-explorer-tapestry.test.js').helpers;
+const { headingWords, orderWords, arrow } = require('./helpers/sortHeading');
 const { WORDS } = require('../src/lib/explorerWords.js');
 const panels = require('../src/lib/explorerPanels.js');
 
@@ -238,6 +240,24 @@ test('CP11 [AC8]: in a window of 861 px or more the preview is the card or the c
     await press(app.env, all(tree(), (n) => n.type === 'button' && flat(n) === 'Preview')[0]);
     same(byClass(tree(), 'explorer-preview-panel').map((p) => [has(p, 'explorer-preview-sheet'), has(p, 'explorer-panel-floating')]), [[false, true]], 'another page keeps the floating card');
   });
+});
+
+test('CP12 [AC10]: the heading is the button: its words, an arrow, and the order\'s words only where an arrow can\'t say them; an arrow shows at rest on the sorted column alone', async () => {
+  const cellsOf = (tree) => all(tree, (n) => n.type === 'th' && n.props.scope === 'col' && byClass(n, 'explorer-sort').length > 0);
+  await on('/explorer/concepts', { width: 1440 }, (app, tree) => {
+    for (const th of cellsOf(tree())) {
+      const [b] = all(th, (n) => n.type === 'button');
+      same([all(th, (n) => n.type === 'button').length, flat(th), flat(b), headingWords(b), orderWords(b)], [1, headingWords(b), headingWords(b), headingWords(b), null], flat(th));
+      same(byClass(b, 'explorer-sort-arrow').map((a) => a.props['aria-hidden']), ['true'], 'a drawing a screen reader is not told of');
+    }
+    same(cellsOf(tree()).map((th) => arrow(th)), ['up', 'up', 'up', 'up', 'up'], 'each points the way a first press sorts');
+  });
+  const arrowAt = (selector) => decl(selector, 'opacity');
+  same([arrowAt('.explorer .explorer-sort-arrow'), arrowAt('.explorer .explorer-sort:hover .explorer-sort-arrow'), arrowAt('.explorer .explorer-sort:focus-visible .explorer-sort-arrow'), arrowAt('.explorer th[aria-sort] .explorer-sort .explorer-sort-arrow')], ['0', '0.5', '0.5', '1'], 'when an arrow shows');
+  same(decl('.explorer .explorer-sort-arrow-down', 'transform'), 'rotate(180deg)', 'the reverse');
+  // Beside a docked preview a heading has less room than its words and its arrow take on one line.
+const [, narrow] = read('ui/src/pages/explorer/explorer.css').match(/\n@container \(max-width: 900px\) \{\n([\s\S]*?)\n\}/);
+  same([/\.explorer-heading \{\s*white-space: normal;/.test(narrow), /\.explorer-sort \{\s*flex-wrap: wrap;/.test(narrow)], [true, true], 'in a narrow box the words break and the arrow goes under them');
 });
 
 test('CP13 [AC2]: once an address turns out to hold no tapestry its tabs are gone, and nothing watches their row any more', async () => {

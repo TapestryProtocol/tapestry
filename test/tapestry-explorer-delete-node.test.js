@@ -192,6 +192,7 @@
 const fs = require('fs');
 const path = require('path');
 const { jsxEnv, all, text } = require('./helpers/jsxRender');
+const { headingWords } = require('./helpers/sortHeading');
 
 const ROOT = path.resolve(__dirname, '..');
 const EXPLORER = path.join(ROOT, 'ui/src/pages/explorer');
@@ -782,7 +783,7 @@ function bodyRows(tree) {
 function headings(tree) {
   return visibleAll(tree, isHeadCell).map((c) => {
     const bs = buttonsIn(c);
-    return { node: c, term: outsideButtons(c), button: bs[bs.length - 1] || null, sort: c.props['aria-sort'] };
+    return { node: c, term: headingWords(c) ?? outsideButtons(c), button: bs[bs.length - 1] || null, sort: c.props['aria-sort'] };
   });
 }
 const heading = (tree, term) => headings(tree).find((x) => x.term === term);

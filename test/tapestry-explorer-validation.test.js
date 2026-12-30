@@ -197,6 +197,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // The marks module and the words of story 5, as the word page reads them: a cell's reasons are built by these, over the
 // entry the fake gave (criterion 1: the cell's first reason reads word for word as on the word page).
 const EW = require(path.join(ROOT, 'src/lib/explorerWord.js'));
+const { headingWords, orderWords } = require('./helpers/sortHeading');
 const LW = require(path.join(ROOT, 'src/lib/explorerWords.js')).WORDS;
 
 // ── the words file and the story's new words, read at run time ───────────────────────────────────────────────────
@@ -964,7 +965,7 @@ function bodyRows(tree) {
 function headings(tree) {
   return visibleAll(tree, isHeadCell).map((c) => {
     const bs = buttonsIn(c);
-    return { node: c, term: outsideButtons(c), button: bs[bs.length - 1] || null, sort: c.props['aria-sort'] };
+    return { node: c, term: headingWords(c) ?? outsideButtons(c), button: bs[bs.length - 1] || null, sort: c.props['aria-sort'] };
   });
 }
 const heading = (tree, term) => headings(tree).find((x) => x.term === term);
@@ -1618,7 +1619,7 @@ test('NV9: while the check of every word runs, "Check every word" cannot be pres
   });
 });
 
-test('NV10: once every word is checked, the choices read "All 29,708", "Passes 2,426", "Fails 610" and "Could not be checked 0" (X103), "All" pressed and the last unusable; the marks column carries a sort button reading "Sort" (X78), named "Sort by Checked against its validation nodes" (AN3)', async () => {
+test('NV10: once every word is checked, the choices read "All 29,708", "Passes 2,426", "Fails 610" and "Could not be checked 0" (X103), "All" pressed and the last unusable; the marks column carries a sort button named "Sort by Checked against its validation nodes" (AN3)', async () => {
   const w = W();
   await onNodes({}, 'NV10', async (p) => {
     rendered(p, 'NV10', serverPage(p.G, {}));
@@ -1638,7 +1639,7 @@ test('NV10: once every word is checked, the choices read "All 29,708", "Passes 2
     const vn1 = VN().VN1;
     const h = heading(p.env.tree, vn1);
     const name = fill(w.AN3[0], { column: vn1 });
-    assert(h && h.button && flat(vtext(h.button)) === w.X78[0] && nameOf(h.button) === name && h.sort === undefined && !isOff(h.button), `NV10: the marks column carries a sort button like every other column, reading "${w.X78[0]}" (X78) until pressed, named "${name}" (AN3) (${STORY}, criterion 4; ${ADR} Decision 4, "The marks sort"); got ${h && h.button ? show([flat(vtext(h.button)), nameOf(h.button), h.sort]) : 'no sort button on the marks column'}`);
+    assert(h && h.button && orderWords(h.button) === null && nameOf(h.button) === name && h.sort === undefined && !isOff(h.button), `NV10: the marks column carries a sort button like every other column, with no words of an order until pressed, named "${name}" (AN3) (${STORY}, criterion 4; ${ADR} Decision 4, "The marks sort"); got ${h && h.button ? show([flat(vtext(h.button)), nameOf(h.button), h.sort]) : 'no sort button on the marks column'}`);
     const again = buttonNamed(card, VN().VN2);
     assert(again && !isOff(again), `NV10: once every word is checked "${VN().VN2}" can be pressed again (${ADR} Decision 4: it cannot be pressed only while state is checking)`);
   });
@@ -1677,7 +1678,7 @@ test('NV11: pressing "Check every word" again drops every mark: while the second
     const wrong = cellWrong(cellNamed(p, fillerName(2)), cellWant(G, changed));
     assert(wrong.length === 0, `NV11: ${fillerName(2)}'s cell reads its new mark, "${w.marks[1]}"; ${wrong.join('; ')}`);
     const h2 = heading(p.env.tree, vn1);
-    assert(h2 && h2.button && flat(vtext(h2.button)) === w.X78[0] && nameOf(h2.button) === fill(w.AN3[0], { column: vn1 }), `NV11: once the new marks are in the marks sort comes back, reading "${w.X78[0]}" (X78) with AN3's name (${ADR} Amendment 1, point 8); ${h2 && h2.button ? show([flat(vtext(h2.button)), nameOf(h2.button)]) : 'no sort button'}`);
+    assert(h2 && h2.button && orderWords(h2.button) === null && nameOf(h2.button) === fill(w.AN3[0], { column: vn1 }), `NV11: once the new marks are in the marks sort comes back, with AN3's name (${ADR} Amendment 1, point 8); ${h2 && h2.button ? show([flat(vtext(h2.button)), nameOf(h2.button)]) : 'no sort button'}`);
   });
 });
 
@@ -1772,7 +1773,7 @@ test('NV13: the marks sort under "All": its first press writes sort=marks, reads
     assert(write && writtenParams(write).get('sort') === 'marks' && [null, 'asc'].includes(writtenParams(write).get('dir')) && write.options && write.options.replace === true, `NV13: the first press writes sort=marks into the address, Fails first (no dir, or dir=asc), with replace (B24; plan, "The marks sort"); got ${show(write)}`);
     const h = heading(p.env.tree, vn1);
     const name = fill(w.AN3[1], { column: vn1, state: w.X243[0] });
-    assert(h && h.button && flat(vtext(h.button)) === w.X243[0] && nameOf(h.button) === name && h.sort === 'ascending', `NV13: pressed once, the button reads "${w.X243[0]}" (X243), the heading aria-sort ascending, the button named "${name}" (AN3; ${STORY}, criterion 4); got ${h && h.button ? show([flat(vtext(h.button)), h.sort, nameOf(h.button)]) : 'no button'}`);
+    assert(h && h.button && orderWords(h.button) === w.X243[0] && nameOf(h.button) === name && h.sort === 'ascending', `NV13: pressed once, the button reads "${w.X243[0]}" (X243), the heading aria-sort ascending, the button named "${name}" (AN3; ${STORY}, criterion 4); got ${h && h.button ? show([flat(vtext(h.button)), h.sort, nameOf(h.button)]) : 'no button'}`);
     assert(show(names(p.env.tree)) === show(page1), `NV13: Fails first opens on "${STOP}", then "${ADOPT}": the words by mark, Fails, then Could not be checked, then Passes, name order within each (${STORY}, criterion 4, check figure; D56; ${ADR} Decision 6, stitchPage); got ${show(names(p.env.tree).slice(0, 3))}…`);
     const tails = () => reads(p, 'nodes').filter((c) => c.query.get('words') === 'false');
     const tailQuery = (offset, limit) => [['dir', 'asc'], ['limit', String(limit)], ['offset', String(offset)], ['pov', 'everyone'], ['sort', 'name'], ['words', 'false']];
@@ -1809,7 +1810,7 @@ test('NV14: the marks sort\'s second press writes dir=desc, reads "Passes first"
     assert(write && writtenParams(write).get('sort') === 'marks' && writtenParams(write).get('dir') === 'desc' && write.options && write.options.replace === true, `NV14: the next press writes sort=marks&dir=desc into the address, with replace (B24; plan, "The marks sort"); got ${show(write)}`);
     const h = heading(p.env.tree, vn1);
     const name = fill(w.AN3[1], { column: vn1, state: w.X243[1] });
-    assert(h && h.button && flat(vtext(h.button)) === w.X243[1] && nameOf(h.button) === name && h.sort === 'descending', `NV14: the next press reads "${w.X243[1]}" (X243), aria-sort descending, named "${name}" (AN3; ${STORY}, criterion 4); got ${h && h.button ? show([flat(vtext(h.button)), h.sort, nameOf(h.button)]) : 'no button'}`);
+    assert(h && h.button && orderWords(h.button) === w.X243[1] && nameOf(h.button) === name && h.sort === 'descending', `NV14: the next press reads "${w.X243[1]}" (X243), aria-sort descending, named "${name}" (AN3; ${STORY}, criterion 4); got ${h && h.button ? show([flat(vtext(h.button)), h.sort, nameOf(h.button)]) : 'no button'}`);
     assert(desc[0].name === RELATIVE && show(names(p.env.tree)) === show(page1), `NV14: Passes first opens on the first word that passes by name, ${RELATIVE}, then the passing words by name (${STORY}, criterion 4, check figure; D56); got ${show(names(p.env.tree).slice(0, 3))}…`);
   });
 });
@@ -1827,9 +1828,9 @@ test('NV15: under "Fails" the marks sort keeps the rows in name order both ways:
     const vn1 = VN().VN1;
     for (const [i, dir] of [[0, 'asc'], [1, 'desc']]) {
       await press(p, heading(p.env.tree, vn1).button, `the sort button of "${vn1}" (${dir})`);
-      await until(p, () => { const h = heading(p.env.tree, vn1); return !!(h && h.button && flat(vtext(h.button)) === w.X243[i]); }, 40);
+      await until(p, () => { const h = heading(p.env.tree, vn1); return !!(h && h.button && orderWords(h.button) === w.X243[i]); }, 40);
       const h = heading(p.env.tree, vn1);
-      assert(h && h.button && flat(vtext(h.button)) === w.X243[i] && show(names(p.env.tree)) === show(fails) && searchHere(p).get('choice') === 'fails', `NV15: under "Fails", "${w.X243[i]}" keeps the failing words in name order, since one mark holds every row (${STORY}, criterion 4: "Within each mark the rows keep the table's name order"; ${ADR} Decision 6, markPage: "marks: name order A to Z"); got ${h && h.button ? show(flat(vtext(h.button))) : 'no button'}, ${show(names(p.env.tree).slice(0, 3))}…, at ${p.router.here()}`);
+      assert(h && h.button && orderWords(h.button) === w.X243[i] && show(names(p.env.tree)) === show(fails) && searchHere(p).get('choice') === 'fails', `NV15: under "Fails", "${w.X243[i]}" keeps the failing words in name order, since one mark holds every row (${STORY}, criterion 4: "Within each mark the rows keep the table's name order"; ${ADR} Decision 6, markPage: "marks: name order A to Z"); got ${h && h.button ? show(flat(vtext(h.button))) : 'no button'}, ${show(names(p.env.tree).slice(0, 3))}…, at ${p.router.here()}`);
     }
   });
 });

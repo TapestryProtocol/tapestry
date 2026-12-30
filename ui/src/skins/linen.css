@@ -473,6 +473,7 @@
 [data-skin="2"] .explorer .explorer-table thead th .explorer-text-control {
   color: var(--tp-text-soft);
   font-size: 13px;
+  text-decoration: none;
 }
 [data-skin="2"] .explorer .explorer-table thead th .explorer-text-control:hover:not([aria-disabled="true"]) {
   color: var(--tp-text);
@@ -481,9 +482,6 @@
 [data-skin="2"] .explorer .explorer-table thead th[aria-sort] .explorer-text-control {
   color: var(--tp-text);
   font-weight: 600;
-}
-[data-skin="2"] .explorer .explorer-table thead th[aria-sort] .explorer-text-control {
-  text-decoration: none;
 }
 [data-skin="2"] .explorer .explorer-table tbody .explorer-name {
   font-size: 15.5px;

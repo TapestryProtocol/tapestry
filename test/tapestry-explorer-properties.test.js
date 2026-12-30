@@ -196,6 +196,7 @@
 const fs = require('fs');
 const path = require('path');
 const { jsxEnv, all, text } = require('./helpers/jsxRender');
+const { headingWords } = require('./helpers/sortHeading');
 
 const ROOT = path.resolve(__dirname, '..');
 const EXPLORER = path.join(ROOT, 'ui/src/pages/explorer');
@@ -854,7 +855,7 @@ function bodyRows(tree) {
 function headings(tree) {
   return visibleAll(tree, isHeadCell).map((c) => {
     const bs = buttonsIn(c);
-    return { node: c, term: outsideButtons(c), button: bs[bs.length - 1] || null, sort: c.props['aria-sort'] };
+    return { node: c, term: headingWords(c) ?? outsideButtons(c), button: bs[bs.length - 1] || null, sort: c.props['aria-sort'] };
   });
 }
 const heading = (tree, term) => headings(tree).find((x) => x.term === term);
@@ -1407,7 +1408,7 @@ test('PP5: a writer\'s table: a sixth column with no heading and no sort, then P
     const cells = headerCells(tree);
     const keys = ['name', 'type', 'required', 'parent', 'values'];
     const five = cells.slice(0, 5);
-    if (show(five.map((c) => outsideButtons(c))) !== show(W().X116)) wrong.push(`the five headings, X116; got ${show(five.map((c) => outsideButtons(c)))}`);
+    if (show(five.map((c) => headingWords(c))) !== show(W().X116)) wrong.push(`the five headings, X116; got ${show(five.map((c) => headingWords(c)))}`);
     five.forEach((c, i) => {
       if (!hasClass(c, `explorer-prop-col-${keys[i]}`)) wrong.push(`the ${keys[i]} heading has the class explorer-prop-col-${keys[i]}`);
       if (c.props.style && c.props.style.width) wrong.push(`the ${keys[i]} heading has no inline width (the widths are in CSS, so the narrow rule can change them); got ${c.props.style.width}`);

@@ -50,7 +50,7 @@ import Loom from '../../skins/Loom';
  *                4). The first is the name column; its cell is the row's header, and holds the disclosure triangle and
  *                the description. A column with sortable: false shows its term alone, with no sort button and no
  *                aria-sort. `label` is a node the heading shows in place of `term`, which AN3's {column} keeps as plain
- *                text; `sortWords` is [up, down], the sort button's words on the sorted column in place of X78's;
+ *                text; `sortWords` is [up, down], the order's words in place of X78's;
  *                `sortOff` makes the sort button one that cannot be used yet, described by `describedBy`
  *   choices      the filter choices: { key, template, count, off, describedBy }, count a number, 'pending' or null (not
  *                read). A table whose only choice is "all" passes none, or that one, and shows no choice row (ADR
@@ -164,7 +164,7 @@ export function ChoiceList({ choices, view, box, threads = null, stacked = false
   );
 }
 
-/** The sort button's visible words: its state (X78, or the column's sortWords), "Sort" on a column that is not sorted. */
+/** The order a sorted column is in, in words: X78's, or the column's sortWords. Null on a column that is not sorted. */
 function sortState(column, view) {
   if (view.sort !== column.key) return null;
   if (column.sortWords) return view.dir === 'desc' ? column.sortWords[1] : column.sortWords[0];
@@ -172,6 +172,11 @@ function sortState(column, view) {
   return view.dir === 'desc' ? WORDS.X78[2] : WORDS.X78[1];
 }
 
+/**
+ * A column's heading, which is the control that sorts by it (ADR tapestry-explorer-finish/0009 Decision 5). The arrow
+ * points the way the column is sorted, or the way a first press would sort it, and explorer.css says when it shows. The
+ * order's words are the button's name (AN3), and stand in view only where an arrow can't say them.
+ */
 function Heading({ column, view, onSort, inset, folded }) {
   const place = folded ? { role: 'columnheader' } : { style: { width: column.width } };
   const classes = ['caption', column.numeric ? 'explorer-num' : '', inset ? 'explorer-inset' : '', column.className || ''].filter(Boolean).join(' ');
@@ -187,19 +192,21 @@ function Heading({ column, view, onSort, inset, folded }) {
   const label = state ? fill(WORDS.AN3[1], { column: column.term, state }) : fill(WORDS.AN3[0], { column: column.term });
   const sorted = state ? (view.dir === 'desc' ? 'descending' : 'ascending') : undefined;
   const off = !!column.sortOff;
+  const said = state && !WORDS.X78.includes(state) ? state : null;
   return (
     <th scope="col" className={classes} {...place} aria-sort={sorted}>
       <span className="explorer-heading">
-        <span className="explorer-term">{words}</span>
         <button
           type="button"
-          className="explorer-text-control explorer-sort body-small"
+          className="explorer-text-control explorer-sort"
           aria-label={label}
           aria-disabled={off ? true : undefined}
           aria-describedby={off ? column.describedBy : undefined}
           onClick={off ? undefined : onSort}
         >
-          {state || WORDS.X78[0]}
+          <span className="explorer-term">{words}</span>
+          {said && <span className="explorer-sort-words">{said}</span>}
+          <svg className={sorted === 'descending' ? 'explorer-sort-arrow explorer-sort-arrow-down' : 'explorer-sort-arrow'} viewBox="0 0 10 8" aria-hidden="true" focusable="false"><path d="M5 0 10 8H0Z" /></svg>
         </button>
       </span>
     </th>

@@ -638,7 +638,7 @@
 .explorer .explorer-table th.explorer-num {
   text-align: right;
 }
-.explorer .explorer-term {
+.explorer .explorer-heading-plain .explorer-term {
   padding-left: var(--space-2);
 }
 .explorer .explorer-table thead th.explorer-inset {
@@ -652,6 +652,41 @@
 }
 .explorer .explorer-table th.explorer-num .explorer-heading {
   justify-content: flex-end;
+}
+/* The heading that sorts (ADR tapestry-explorer-finish/0009 Decision 5). Its arrow keeps its room while it does not
+   show, so no heading moves. In a column of numbers it stands before the words, which end where the numbers do. */
+.explorer .explorer-sort {
+  gap: var(--space-1-5);
+  height: auto;
+  min-height: var(--control-h);
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+}
+.explorer .explorer-num .explorer-sort {
+  flex-direction: row-reverse;
+}
+.explorer .explorer-sort-words {
+  font-weight: var(--font-weight-body);
+}
+.explorer .explorer-sort-arrow {
+  flex: none;
+  width: 10px;
+  height: 8px;
+  fill: currentColor;
+  opacity: 0;
+}
+.explorer .explorer-sort-arrow-down {
+  transform: rotate(180deg);
+}
+.explorer .explorer-sort:hover .explorer-sort-arrow {
+  opacity: 0.5;
+}
+.explorer .explorer-sort:focus-visible .explorer-sort-arrow {
+  opacity: 0.5;
+}
+.explorer th[aria-sort] .explorer-sort .explorer-sort-arrow {
+  opacity: 1;
 }
 .explorer .explorer-table tbody tr {
   height: calc(var(--row-h) + var(--line-1));
@@ -670,19 +705,18 @@
 .explorer .explorer-scroll {
   container-type: inline-size;
 }
-/* In a narrow box the cells stand closer, "Sort" goes under its heading's term, and a heading of many words wraps. */
+/* In a narrow box the cells stand closer, a heading of many words wraps, and an arrow with no room goes under them. */
 @container (max-width: 900px) {
   .explorer .explorer-table td:not(.explorer-count) {
     padding-right: var(--space-1);
   }
   .explorer .explorer-heading {
-    flex-wrap: wrap;
-  }
-  .explorer .explorer-heading-plain {
     white-space: normal;
   }
-  .explorer .explorer-table th.explorer-num .explorer-heading {
-    justify-content: flex-end;
+  .explorer .explorer-sort {
+    flex-wrap: wrap;
+    gap: 0 var(--space-1-5);
+    padding: 0 var(--space-1);
   }
 }
 
@@ -713,8 +747,11 @@
 .explorer .explorer-table-folded .explorer-heading {
   min-height: var(--control-h);
 }
-.explorer .explorer-table-folded .explorer-term {
-  padding-left: 0;
+.explorer .explorer-table-folded .explorer-sort {
+  padding: 0;
+}
+.explorer .explorer-table-folded .explorer-num .explorer-sort {
+  flex-direction: row;
 }
 .explorer .explorer-table-folded thead .explorer-col-preview {
   display: none;
