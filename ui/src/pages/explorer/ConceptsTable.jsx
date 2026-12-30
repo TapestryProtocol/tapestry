@@ -14,7 +14,7 @@ import ExplorerTable, { ChoiceList, FilterBox } from './ExplorerTable';
 import GraphHead from './GraphHead';
 import PageColumns from './PageColumns';
 import useFilterBox from './useFilterBox';
-import { FoldedCount, FoldedSits, FoldedUnread } from './FoldedCell';
+import { FoldedCount, FoldedSits, FoldedUnread, noCounts } from './FoldedCell';
 import Parts from './Parts';
 import { useTrailLinks } from './useTrail';
 import Skeleton from './Skeleton';
@@ -238,7 +238,7 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
     };
     const foldCount = (k) => (row) => {
       const state = cellState(row, counts);
-      return <FoldedCount which={k} n={state === COUNTS.in ? row.counts[k] : state === COUNTS.pending ? 'pending' : null} />;
+      return <FoldedCount which={k} n={state === COUNTS.in ? row.counts[k] : state === COUNTS.pending ? 'pending' : null} none={state !== COUNTS.in || noCounts(row.counts)} />;
     };
     const foldSits = (row) => {
       const state = sitsState(row, placement);

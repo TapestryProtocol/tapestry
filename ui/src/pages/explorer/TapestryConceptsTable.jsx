@@ -12,7 +12,7 @@ import PageColumns from './PageColumns';
 import useFilterBox from './useFilterBox';
 import FailurePanel from './FailurePanel';
 import NothingToShow from './NothingToShow';
-import { FoldedCount, FoldedSits, FoldedUnread } from './FoldedCell';
+import { FoldedCount, FoldedSits, FoldedUnread, noCounts } from './FoldedCell';
 import Parts from './Parts';
 import Skeleton from './Skeleton';
 import { buildTableListSnapshot, usePanels } from './PanelsContext';
@@ -85,7 +85,7 @@ export default function TapestryConceptsTable() {
     const sitsCell = (row) => (row.placement
       ? <Parts of={sitsUnderParts(row.placement, WORDS, word)} table="concepts" />
       : WORDS.X40[1]);
-    const foldCount = (k) => (row) => <FoldedCount which={k} n={row.counts ? row.counts[k] : null} />;
+    const foldCount = (k) => (row) => <FoldedCount which={k} n={row.counts ? row.counts[k] : null} none={noCounts(row.counts)} />;
     const foldSits = (row) => (row.placement ? <FoldedSits placement={row.placement}>{sitsCell(row)}</FoldedSits> : <FoldedUnread term={WORDS.X86[4]} words={WORDS.X40[1]} />);
     const choiceLabel = view.choice === 'all'
       ? null

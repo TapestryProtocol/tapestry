@@ -148,6 +148,13 @@ test('CP5 [AC4]: a bar still shows "retired", "no name of its own", the triangle
     await press(app.env, triangle(barOf(tree(), 'physics glossary'))[0]);
     same(flat(byClass(cells(barOf(tree(), 'physics glossary'))[0], 'explorer-description-box')[0]), 'Glossary entries.', 'the description is in the bar');
   });
+  // Each count cell has its words, for a screen reader that reads it under its heading; `seen` is what stands in view.
+  const counted = (r, seen, what) => {
+    const three = cells(r).slice(1, 4);
+    const hidden = three.map((c) => byClass(c, 'explorer-sr-only').map(flat).join(''));
+    same(three.map((c, i) => (hidden[i] === flat(c) ? '' : flat(c))), seen, `${what}, in view`);
+    same(hidden, seen.map((w) => (w === '' ? WORDS.X40[0] : '')), `${what}, out of view`);
+  };
   const bare = rows().map(({ counts, placement, ...r }) => r);
   const names = (then) => (s) => {
     if (!s.includes('/graph/list-concepts')) return null;
@@ -159,8 +166,17 @@ test('CP5 [AC4]: a bar still shows "retired", "no name of its own", the triangle
     same([reads(r).slice(1, 5), cells(r).slice(1, 5).map((c) => byClass(c, 'explorer-bar').length)], [['sets', 'properties', 'elements', ''], [1, 1, 1, 1]], 'while it is read');
   });
   await on('/explorer/concepts', { answer: names(() => jsonResp(500, { success: false })) }, (app, tree) => {
-    same(reads(barOf(tree(), 'physics glossary')).slice(1, 5), ['Sets Not counted', 'Properties Not counted', 'Elements Not counted', 'Sits under Not read'], 'not read');
+    counted(barOf(tree(), 'physics glossary'), [WORDS.X40[0], '', ''], 'none of the three');
+    same(reads(barOf(tree(), 'physics glossary'))[4], 'Sits under Not read', 'not read');
   });
+  // A tapestry's list, and a row that lacks one count or two.
+  const lacks = (counts) => (s) => (s.includes('/graph/describe-tapestry') ? jsonResp(200, { success: true, data: { ...physicsPayload(), concepts: own.map((c) => ({ ...c, counts })) } }) : null);
+  for (const [counts, want] of [
+    [null, ['Not counted', '', '']],
+    [{ sets: null, properties: null, elements: null }, ['Not counted', '', '']],
+    [{ sets: null, properties: 2, elements: null }, ['Sets Not counted', '2 properties', 'Elements Not counted']],
+    [{ sets: 1, properties: 0, elements: null }, ['1 set', '0 properties', 'Elements Not counted']],
+  ]) await on(`/explorer/concepts${IN}`, { answer: concepts(lacks(counts)) }, (app, tree) => counted(barOf(tree(), 'physics glossary'), want, show(counts)));
 });
 
 test('CP6 [AC4]: a row folds at 860 px and not at 861, not beside a docked preview, and in no other list', async () => {

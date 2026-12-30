@@ -24,7 +24,7 @@ Under 280 px, which is a phone zoomed to 200%, the first row takes a second line
 ### Decision 3: A row folds into one bar
 `ExplorerTable` takes `folded`. The two concepts lists pass it, and no other list does. `PanelsContext` says when: the page is in one column by the width of the window alone. It asks `pageArrangement`, the function that gives the left column its class, and does not count a docked panel. A docked preview also makes the page one column, in a window of 1,024 to 1,196 px. There the table keeps its cells, because the preview on a wide window is to stay as it is for now.
 
-A column can give `fold`, what its cell reads in a bar. The counts use the words of a concept's Overview (`X94`, and `W6` for one). "Sits under" keeps the words of its cell. "Not counted" and "Not read" don't say of what, so each stands after its column's heading.
+A column can give `fold`, what its cell reads in a bar. The counts use the words of a concept's Overview (`X94`, and `W6` for one). "Sits under" keeps the words of its cell. "Not counted" and "Not read" don't say of what, so each stands after its column's heading. When none of the three counts could be read, "Not counted" stands once: the first cell shows it, and the other two hold the same words out of view for a screen reader.
 
 The elements stay a table, its rows and its cells, and the thread layer finds the rows where it found them. A browser drops a table's meaning when its rows are laid out another way, so a folded table names its roles.
 
