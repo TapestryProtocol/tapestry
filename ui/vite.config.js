@@ -116,9 +116,10 @@ const conceptNamesCore = fileURLToPath(new URL('../src/lib/conceptNames.js', imp
 // The sets workspace's rules: the tree, the counts, the selection and its words (ADR concept-sets-workspace/0003
 // Decision 5). It requires explorerConcept and explorerWords, which the build already reads. Same CJS treatment.
 const explorerSetsWorkspaceCore = fileURLToPath(new URL('../src/lib/explorerSetsWorkspace.js', import.meta.url))
-// Brain front page: words, pure helpers, and Advanced page link groups (zero-require CJS).
+// Brain front page: words, pure helpers, the threads beside its list, and Advanced page link groups (zero-require CJS).
 const brainHomeWordsCore = fileURLToPath(new URL('../src/lib/brainHomeWords.js', import.meta.url))
 const brainHomeCore = fileURLToPath(new URL('../src/lib/brainHome.js', import.meta.url))
+const threadsCore = fileURLToPath(new URL('../src/lib/threads.js', import.meta.url))
 const brainAdminsCore = fileURLToPath(new URL('../src/lib/brainAdmins.js', import.meta.url))
 const brainAdvancedLinksCore = fileURLToPath(new URL('../src/lib/brainAdvancedLinks.js', import.meta.url))
 
@@ -178,6 +179,7 @@ export default defineConfig({
       '@tapestry/explorerSetsWorkspace': explorerSetsWorkspaceCore,
       '@tapestry/brainHomeWords': brainHomeWordsCore,
       '@tapestry/brainHome': brainHomeCore,
+      '@tapestry/threads': threadsCore,
       '@tapestry/brainAdmins': brainAdminsCore,
       '@tapestry/brainAdvancedLinks': brainAdvancedLinksCore,
     },
@@ -186,7 +188,7 @@ export default defineConfig({
     outDir: '../dist',
     emptyOutDir: true,
     commonjsOptions: {
-      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/look\.js/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerDemo\.js/, /src\/lib\/tapestry-key-cypher\.js/, /src\/lib\/explorerTable/, /src\/lib\/explorerAddress/, /src\/lib\/explorerConcept\.js/, /src\/lib\/explorerWord\.js/, /src\/lib\/explorerNodes\.js/, /src\/lib\/explorerNodeMarks\.js/, /src\/lib\/explorerTrail\.js/, /src\/lib\/explorerPicture\.js/, /src\/lib\/explorerHeadersPicture\.js/, /src\/lib\/explorerConceptGraph\.js/, /src\/lib\/explorerIntegrationGraph\.js/, /src\/lib\/explorerWordRelationships\.js/, /src\/lib\/explorerRelationship\.js/, /src\/lib\/explorerLinks\.js/, /src\/lib\/explorerNonWord\.js/, /src\/lib\/explorerPart\.js/, /src\/lib\/explorerPanels\.js/, /src\/lib\/explorerAdvanced\.js/, /src\/lib\/explorerSearch\.js/, /src\/lib\/explorerGraphPicker\.js/, /src\/lib\/explorerTapestry\.js/, /src\/lib\/explorerFailure\.js/, /src\/lib\/explorerFloating\.js/, /src\/lib\/explorerChange\.js/, /src\/lib\/explorerTrust\.js/, /src\/lib\/explorerSafety\.js/, /src\/lib\/conceptNames\.js/, /src\/lib\/slug\.js/, /src\/lib\/explorerSetsWorkspace\.js/, /src\/lib\/explorerReduction\.js/, /src\/lib\/explorerConceptHealth\.js/, /src\/lib\/explorerJsonSchemas\.js/, /src\/lib\/explorerGraphHealth\.js/, /src\/lib\/explorerNodeStatus\.js/, /src\/lib\/explorerWordAtoms\.js/, /src\/lib\/explorerWay\.js/, /src\/lib\/explorerNodeReduction\.js/, /src\/lib\/signInReturn\.js/, /src\/lib\/brainHomeWords\.js/, /src\/lib\/brainHome\.js/, /src\/lib\/brainAdmins\.js/, /src\/lib\/brainAdvancedLinks\.js/, /node_modules/],
+      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/look\.js/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerDemo\.js/, /src\/lib\/tapestry-key-cypher\.js/, /src\/lib\/explorerTable/, /src\/lib\/explorerAddress/, /src\/lib\/explorerConcept\.js/, /src\/lib\/explorerWord\.js/, /src\/lib\/explorerNodes\.js/, /src\/lib\/explorerNodeMarks\.js/, /src\/lib\/explorerTrail\.js/, /src\/lib\/explorerPicture\.js/, /src\/lib\/explorerHeadersPicture\.js/, /src\/lib\/explorerConceptGraph\.js/, /src\/lib\/explorerIntegrationGraph\.js/, /src\/lib\/explorerWordRelationships\.js/, /src\/lib\/explorerRelationship\.js/, /src\/lib\/explorerLinks\.js/, /src\/lib\/explorerNonWord\.js/, /src\/lib\/explorerPart\.js/, /src\/lib\/explorerPanels\.js/, /src\/lib\/explorerAdvanced\.js/, /src\/lib\/explorerSearch\.js/, /src\/lib\/explorerGraphPicker\.js/, /src\/lib\/explorerTapestry\.js/, /src\/lib\/explorerFailure\.js/, /src\/lib\/explorerFloating\.js/, /src\/lib\/explorerChange\.js/, /src\/lib\/explorerTrust\.js/, /src\/lib\/explorerSafety\.js/, /src\/lib\/conceptNames\.js/, /src\/lib\/slug\.js/, /src\/lib\/explorerSetsWorkspace\.js/, /src\/lib\/explorerReduction\.js/, /src\/lib\/explorerConceptHealth\.js/, /src\/lib\/explorerJsonSchemas\.js/, /src\/lib\/explorerGraphHealth\.js/, /src\/lib\/explorerNodeStatus\.js/, /src\/lib\/explorerWordAtoms\.js/, /src\/lib\/explorerWay\.js/, /src\/lib\/explorerNodeReduction\.js/, /src\/lib\/signInReturn\.js/, /src\/lib\/brainHomeWords\.js/, /src\/lib\/brainHome\.js/, /src\/lib\/threads\.js/, /src\/lib\/brainAdmins\.js/, /src\/lib\/brainAdvancedLinks\.js/, /node_modules/],
     },
   },
   server: {

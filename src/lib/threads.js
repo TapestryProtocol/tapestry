@@ -1,0 +1,112 @@
+'use strict';
+/**
+ * The threads drawn beside a list, as the Tapestry mark draws them: which rows a thread passes over, and the drawing
+ * itself as SVG markup (story brain-home #8).
+ *
+ * A thread passes over a row that belongs to what the thread stands for, and behind a row that does not. Whatever a
+ * thread shows is also in the row's own words. While the page does not know where one of the rows belongs, no thread is
+ * drawn, since a thread behind a row says that the row does not belong.
+ *
+ * The two looks draw the same facts. Skin 1: each row is a leaning bar, and a thread goes over or behind it. Skin 2:
+ * the rows stay as they are, and a thread is violet beside a row that belongs and pale where it runs past. The shapes
+ * are those of deploy/launcher/public/page.js, which is served alone and so keeps its own copy.
+ *
+ * Pure CJS, zero requires, no DOM: the page measures its rows, and ui/src/skins/Loom.jsx puts the markup in.
+ */
+
+const BARS = '1';
+const FINE = '2';
+const BOTH = Object.freeze([true, true]);
+const NEITHER = Object.freeze([false, false]);
+
+/** What a list's rows say: `over`, for each row the threads that pass over it, and `threads`, which of the two run. */
+const weave = (over) => (over.some((o) => !Array.isArray(o)) ? { over: over.map(() => []), threads: NEITHER } : { over, threads: BOTH });
+
+// ── The concepts list ─────────────────────────────────────────────────────────────────────────────────────────────
+// The first thread is the concept word and what sits under it, the second is outside the concept word. The choices above
+// the list are the key: each has the threads of the rows it holds.
+const CONCEPT_THREADS = Object.freeze({ all: [0, 1], word: [0], outside: [1], 'no-superset': [] });
+
+/** `choices`: for each row the choice that holds it, or null while its placement is not in (explorerConcepts.choiceOf). */
+const conceptThreads = (choices) => weave(choices.map((c) => (c === null ? null : CONCEPT_THREADS[c])));
+
+// ── Home's "Added lately" ─────────────────────────────────────────────────────────────────────────────────────────
+/** The first thread passes over what you added, the second over what another key added. `yours` is on the row. */
+const threadsByYouOrAnother = (rows) => weave(rows.map((r) => (r.yours ? [0] : [1])));
+
+// ── The drawing ───────────────────────────────────────────────────────────────────────────────────────────────────
+// Where the threads run in a lane of `lane` px, from the start of a row: [first, second], how far they sway, and how
+// thick they are. `small` is a narrow window, and the key's buttons at any width. Skin 1's are the launch page's list of
+// brains. A list whose sheet gives it another lane has the same drawing, narrower.
+const RUN = Object.freeze({
+  [BARS]: { large: { lane: 62, x: [25.42, 41.82], sway: 3.28, width: 6.97, edge: 2.46 }, small: { lane: 50, x: [20.5, 33.62], sway: 2.05, width: 5.74, edge: 2.46 } },
+  [FINE]: { large: { lane: 46, x: [14, 25], sway: 3, width: 2.25, edge: 0 }, small: { lane: 40, x: [11, 22], sway: 3, width: 2.25, edge: 0 } },
+});
+function runOf(skin, small, lane) {
+  const run = RUN[skin][small ? 'small' : 'large'];
+  const f = lane ? lane / run.lane : 1;
+  // Skin 2's line is as thin as a line gets, so it keeps its thickness.
+  return { x: run.x.map((x) => x * f), sway: run.sway * f, width: run.width * (skin === BARS ? f : 1), edge: run.edge * f };
+}
+
+const n = (v) => String(Math.round(v * 100) / 100);
+
+/** The line between two rows is half way across the gap; before the first and after the last it is `lead` and `tail` away. */
+const edges = (rows, lead, tail) => (i) => (i === 0 ? rows[0].top - lead : i === rows.length ? rows[i - 1].bottom + tail : (rows[i - 1].bottom + rows[i].top) / 2);
+
+/** Each thread goes from one side of its place to the other in every row. */
+function path(run, y) {
+  const at = (k, i) => run.x[k] + (i % 2 ? run.sway : -run.sway);
+  const piece = (k, i) => { const [a, b] = [y(i), y(i + 1)]; const m = (a + b) / 2; return `C${n(at(k, i))} ${n(m)} ${n(at(k, i + 1))} ${n(m)} ${n(at(k, i + 1))} ${n(b)}`; };
+  const start = (k, i) => `M${n(at(k, i))} ${n(y(i))}`;
+  return { at, start, piece };
+}
+
+function bars({ rows, over, threads, tone, slant, small, lane, lead, tail }) {
+  const run = runOf(BARS, small, lane);
+  const y = edges(rows, lead, tail);
+  const { at, start, piece } = path(run, y);
+  const stroke = (cls, w, d) => `<path class="${cls}" stroke-width="${n(w)}" d="${d}"/>`;
+  const behind = [0, 1].filter((k) => threads[k]).map((k) => stroke(`t${k + 1}`, run.width, start(k, 0) + rows.map((_, i) => piece(k, i)).join('')));
+  const slabs = rows.map((r, i) => `<path class="slab ${tone[i]}" d="M${n(slant)} ${n(r.top)}H${n(r.width)}L${n(r.width - slant)} ${n(r.bottom)}H0Z"/>`);
+  const front = rows.flatMap((_, i) => {
+    const mine = over[i].filter((k) => threads[k]);
+    // The bar's own edge round a thread first, for both threads, so that neither covers the other. A thread's
+    // piece goes half a pixel past its row at each end, or the edge of the next would show as a line across it.
+    return [...mine.map((k) => stroke(`cut ${tone[i]}`, run.width + 2 * run.edge, start(k, i) + piece(k, i))), ...mine.map((k) => stroke(`t${k + 1} on-${tone[i]}`, run.width, `M${n(at(k, i))} ${n(y(i) - 0.5)}V${n(y(i))}${piece(k, i)}V${n(y(i + 1) + 0.5)}`))];
+  });
+  return [...behind, ...slabs, ...front].join('');
+}
+
+function fine({ rows, over, threads, small, lane, key }) {
+  const run = runOf(FINE, small, lane);
+  const inset = key ? -3 : 0; // inside the edge of a button
+  const { start, piece } = path(run, edges(rows, inset, inset));
+  // A thread with no row on the page is left out of a list. The key keeps it, pale, since there it says "not this one".
+  const seen = [0, 1].filter((k) => threads[k] && (key || over.some((o) => o.includes(k))));
+  // One line for each run of rows that touch, so the round ends of a line stand only where it starts and stops.
+  const line = (k, has) => rows.map((_, i) => (has(i) ? (i > 0 && has(i - 1) ? '' : start(k, i)) + piece(k, i) : '')).join('');
+  const past = seen.map((k) => `<path class="t0" stroke-width="2" d="${line(k, () => true)}"/>`);
+  const mine = seen.map((k) => [k, line(k, (i) => over[i].includes(k))]).filter(([, d]) => d).map(([k, d]) => `<path class="t${k + 1}" stroke-width="${n(run.width)}" d="${d}"/>`);
+  return [...past, ...mine].join('');
+}
+
+/**
+ * The markup of one list's drawing, or '' where there is none: no skin, no rows, or rows and facts that do not match.
+ *   skin     the value of data-skin
+ *   rows     each row's box, { top, bottom, left, width }, measured from the drawing's own corner
+ *   over, threads  from the functions above
+ *   tone     skin 1: for each row 'white', 'black' (chosen) or 'off' (cannot be used)
+ *   slant    skin 1: how far a bar leans
+ *   small    a narrow window
+ *   lane     the room the sheet gives the threads, in px
+ *   key      the rows are buttons side by side, each drawn as a list of one
+ */
+function drawing(skin, { rows, over, threads, tone = rows.map(() => 'white'), slant = 0, small = false, lane = 0, key = false, lead = 5, tail = 9 }) {
+  const draw = { [BARS]: bars, [FINE]: fine }[skin];
+  if (!draw || rows.length === 0 || over.length !== rows.length || tone.length !== rows.length) return '';
+  if (!key) return draw({ rows, over, threads, tone, slant, small, lane, lead, tail });
+  return rows.map((r, i) => `<g transform="translate(${n(r.left)} 0)">${draw({ rows: [r], over: [over[i]], threads, tone: [tone[i]], slant, small: true, key, lead: 3.5, tail: 3.5 })}</g>`).join('');
+}
+
+module.exports = { conceptThreads, threadsByYouOrAnother, drawing };

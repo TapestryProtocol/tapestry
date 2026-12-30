@@ -407,6 +407,24 @@
   color: var(--tp-text-soft);
   font-size: 14px;
 }
+/* "Added lately" on Home: hairline rows, with the threads beside them (Loom.jsx). */
+[data-skin="2"] .brain-lately-woven {
+  position: relative;
+  isolation: isolate;
+}
+[data-skin="2"] .brain-lately-woven .brain-lately-list {
+  gap: 0;
+  border-top: 1px solid var(--tp-line);
+}
+[data-skin="2"] .brain-lately-woven .brain-lately-item {
+  padding: 11px 16px 11px calc(var(--tp-lane) + 4px);
+  border-bottom: 1px solid var(--tp-line);
+}
+@media (max-width: 860px) {
+  [data-skin="2"] .brain-lately-woven .brain-lately-item {
+    padding-inline: var(--tp-lane) 7px;
+  }
+}
 [data-skin="2"] .brain-connect-address {
   font: 500 14px/20px var(--tp-mono);
 }

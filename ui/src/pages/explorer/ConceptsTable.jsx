@@ -6,6 +6,7 @@ import {
   sitsUnderParts, sitsUnderText,
 } from '@tapestry/explorerConcepts';
 import { readView, withView } from '@tapestry/explorerTable';
+import { conceptThreads } from '@tapestry/threads';
 import { canChange } from '@tapestry/explorerChange';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
@@ -285,6 +286,7 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
         spec={spec}
         columns={columns}
         choices={choices}
+        threads={conceptThreads}
         filterLabel={WORDS.X79[0]}
         noun={NOUN}
         rowKey={(row) => row.tapestryKey}
@@ -304,7 +306,7 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
   const reading = names === NAMES.reading || (names === NAMES.in && !shows && !choiceUnread);
 
   return (
-    <Card className="explorer-table-card">
+    <Card className="explorer-table-card explorer-table-card-woven">
       <div ref={head} tabIndex={-1} className="explorer-change-head">
         <p className="explorer-table-head body-small">{WORDS.CP1}</p>
         {canWrite && !formOpen ? (
