@@ -1,0 +1,1105 @@
+/* Kilim, skin 1: the bold look of the Explorer and of the page a visitor signs in on (story tapestry-explorer-finish #7,
+   ADR tapestry-explorer-finish/0005).
+
+   Every rule here starts with [data-skin="1"]. Without it no rule here matches, and each page draws from its own styles
+   alone. The stylesheet ships unused in this slice: nothing imports it and skin.js does not set data-skin="1".
+   Commissioner is declared under its own name so a browser fetches it only where Kilim asks; Red Hat Mono is shared with
+   Linen.
+
+   Slanted bars and woven threads are left out of this slice because they require script-drawn SVG and markup the
+   Explorer does not have. Light and dark follow data-appearance, as they do in Linen.
+
+   Order: 1 fonts, 2 Kilim's values, 3 the Explorer's tokens, 4 ground and type, 5 links and focus, 6 controls, 7 cards and
+   lists, 8 states, 9 what floats, 10 pictures, 11 Set up, 12 the sign-in page. */
+
+/* ── 1. Fonts ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
+@font-face {
+  font-family: "Commissioner";
+  src: url("/fonts/commissioner-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Red Hat Mono";
+  src: url("/fonts/red-hat-mono-500-latin.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ── 2. Kilim's values ────────────────────────────────────────────────────────────────────────────────────────────── */
+[data-skin="1"] {
+  --tp-thread-1: #5a1fd6;          /* focus ring, hover fill, under-word link emphasis */
+  --tp-thread-2: #8155ee;          /* link underline on ground and bars */
+  --tp-thread-1-on-block: #8a5cff; /* first thread / selection fill on a block */
+  --tp-thread-2-on-block: #b49cff; /* focus ring and link underline on a block */
+  --tp-ground-top: #ffc814;        /* flat field of colour; kept for parity with Linen */
+  --tp-ground: #ffc814;
+  --tp-text: #0a0e18;
+  --tp-text-soft: #55491f;
+  --tp-bar: #fffdf6;               /* a card, a field, a panel, a list row */
+  --tp-on-bar: #0a0e18;
+  --tp-on-bar-soft: #5b543d;
+  --tp-block: #0a0e18;             /* inverted strong block: top bar, preview, selected row, active choice/tab */
+  --tp-on-block: #f3f4f8;
+  --tp-on-block-soft: #b9bccb;
+  --tp-block-line: #2a3142;
+  --tp-line: #efe6cb;              /* quiet dividing line matching wash */
+  --tp-edge: #0a0e18;              /* 3px edge of a control or field */
+  --tp-solid: #0a0e18;             /* filled button and toast */
+  --tp-on-solid: #f3f4f8;
+  --tp-fail: #9c0f22;              /* solid failure panel and error text */
+  --tp-fail-on-block: #ff97a0;
+  --tp-on-fail: #fffdf6;
+  --tp-fail-wash: #efe6cb;         /* quiet wash for parity; failure panels fill solid with --tp-fail */
+  --tp-off: #efe6cb;               /* disabled control fill: quiet wash on both card and ground */
+  --tp-on-off: #5b543d;            /* disabled control ink and edge */
+  --tp-on-bar-hsl: 222.86 41.18% 6.67%;
+  --tp-on-block-hsl: 228 26.32% 96.27%;
+  --tp-on-fail-hsl: 46.67 100% 98.24%;
+  --tp-wash: #efe6cb;              /* quiet patch inside a bar or table row hover */
+  --tp-hit: #ffc814;               /* letters a search found */
+  --tp-on-hit: #0a0e18;
+  --tp-lift: none;                 /* Kilim uses flat rules, no drop shadows */
+  --tp-round: 0px;                 /* square corners everywhere */
+  --tp-round-sheet: 0px;
+  --tp-sans: "Commissioner", "Trebuchet MS", sans-serif;
+  --tp-mono: "Red Hat Mono", ui-monospace, monospace;
+}
+[data-skin="1"][data-appearance="dark"] {
+  --tp-thread-1: #b49cff;
+  --tp-thread-2: #8257f0;
+  --tp-thread-1-on-block: #5a1fd6;
+  --tp-thread-2-on-block: #7a48ec;
+  --tp-ground-top: #0a0e18;
+  --tp-ground: #0a0e18;
+  --tp-text: #f3f4f8;
+  --tp-text-soft: #a9afbf;
+  --tp-bar: #1d2436;
+  --tp-on-bar: #f3f4f8;
+  --tp-on-bar-soft: #a9afbf;
+  --tp-block: #ffc814;
+  --tp-on-block: #0a0e18;
+  --tp-on-block-soft: #453a10;
+  --tp-block-line: #d9a500;
+  --tp-line: #323d58;
+  --tp-edge: #f3f4f8;
+  --tp-solid: #ffc814;
+  --tp-on-solid: #0a0e18;
+  --tp-fail: #ff97a0;
+  --tp-fail-on-block: #9c0f22;
+  --tp-on-fail: #0a0e18;
+  --tp-fail-wash: #323d58;
+  --tp-off: #323d58;
+  --tp-on-off: #a9afbf;
+  --tp-on-bar-hsl: 228 26.32% 96.27%;
+  --tp-on-block-hsl: 222.86 41.18% 6.67%;
+  --tp-on-fail-hsl: 222.86 41.18% 6.67%;
+  --tp-wash: #323d58;
+  --tp-hit: #ffc814;
+  --tp-on-hit: #0a0e18;
+  --tp-lift: none;
+}
+
+/* ── 3. The Explorer's tokens ─────────────────────────────────────────────────────────────────────────────────────── */
+/* The design system's tokens hold three bare numbers wherever a rule adds hsl() or rgb() itself. Those can't point at a
+   value above, so each is that value written again, named beside it. Because Kilim's --tp-block is inverted, --muted
+   maps to Kilim's quiet --tp-wash. */
+[data-skin="1"] .explorer {
+  --background: 45.96 100% 53.92%;           /* ground */
+  --foreground: 222.86 41.18% 6.67%;         /* text */
+  --card: 46.67 100% 98.24%;                 /* bar */
+  --card-foreground: 222.86 41.18% 6.67%;    /* text */
+  --popover: 46.67 100% 98.24%;              /* bar */
+  --popover-foreground: 222.86 41.18% 6.67%; /* text */
+  --border: 45 52.94% 86.67%;                /* line */
+  --input: 222.86 41.18% 6.67%;              /* edge */
+  --muted: 45 52.94% 86.67%;                 /* wash */
+  --muted-foreground: 46.67 46.55% 22.75%;   /* text-soft */
+  --brand-primary: 10 14 24;                 /* solid */
+  --brand-primary-hover: 90 31 214;          /* thread-1 */
+  --brand-link: 10 14 24;                    /* text */
+}
+[data-skin="1"][data-appearance="dark"]:root .explorer {
+  --background: 222.86 41.18% 6.67%;
+  --foreground: 228 26.32% 96.27%;
+  --card: 223.2 30.12% 16.27%;
+  --card-foreground: 228 26.32% 96.27%;
+  --popover: 223.2 30.12% 16.27%;
+  --popover-foreground: 228 26.32% 96.27%;
+  --border: 222.63 27.54% 27.06%;
+  --input: 228 26.32% 96.27%;
+  --muted: 222.63 27.54% 27.06%;
+  --muted-foreground: 223.64 14.67% 70.59%;
+  --brand-primary: 255 200 20;
+  --brand-primary-hover: 180 156 255;
+  --brand-link: 243 244 248;
+}
+[data-skin="1"] .explorer,
+[data-skin="1"][data-appearance="dark"]:root .explorer {
+  --font-sans: var(--tp-sans);
+  --font-display: var(--tp-sans);
+  --font-mono: var(--tp-mono);
+  --font-weight-body: 400;
+  --tracking-normal: 0;
+  --text-body-small: 400 15px/1.4 var(--tp-sans);
+  --text-caption: 400 14px/1.25 var(--tp-sans);
+  --text-mono: 500 14px/1.4 var(--tp-mono);
+
+  --control-h: 40px;
+  --row-h: 44px;
+  --radius-sm: var(--tp-round);
+  --radius-md: var(--tp-round);
+  --radius-lg: var(--tp-round);
+  --radius-xl: var(--tp-round);
+  --radius-2xl: var(--tp-round-sheet);
+  --radius: var(--tp-round);
+  --radius-3xl: var(--tp-round);
+  --radius-pill: var(--tp-round);
+  --radius-full: var(--tp-round);
+
+  --shadow-sm: var(--tp-lift);
+  --shadow-md: var(--tp-lift);
+  --shadow-lg: var(--tp-lift);
+  --shadow-primary-lg: none;
+  --lift-cta-hover: none;
+  --surface-subtle: var(--tp-wash);
+  --border-default: var(--tp-line);
+  --button-outline: var(--tp-wash);
+  --gradient-aurora: var(--tp-thread-1);
+  --link: var(--tp-on-solid);              /* a link on a toast */
+
+  /* Kilim has no green or amber: a pass keeps text ink, a failure uses --tp-fail. */
+  --tone-brand-bg: var(--tp-wash);
+  --tone-brand-text: var(--tp-text);
+  --tone-brand-border: var(--tp-line);
+  --tone-emerald-bg: var(--tp-wash);
+  --tone-emerald-text: var(--tp-text);
+  --tone-emerald-border: var(--tp-line);
+  --tone-emerald-icon: var(--tp-text);
+  --tone-indigo-text: var(--tp-thread-1);
+  --tone-slate-text: var(--tp-text-soft);
+  --tone-red-bg: var(--tp-fail-wash);
+  --tone-red-text: var(--tp-fail);
+  --tone-red-border: var(--tp-fail);
+}
+
+/* ── 4. Ground and type ───────────────────────────────────────────────────────────────────────────────────────────── */
+[data-skin="1"] body:has(.explorer),
+[data-skin="1"][data-appearance="dark"]:root body:has(.explorer) {
+  background: var(--tp-ground);
+}
+[data-skin="1"] .explorer {
+  background: var(--tp-ground);
+  font-variant-numeric: tabular-nums lining-nums;
+  overflow-wrap: break-word;                 /* a long key breaks before it leaves its card */
+}
+[data-skin="1"] .explorer th {
+  overflow-wrap: normal;                     /* and a heading over a narrow column keeps its words whole */
+}
+[data-skin="1"] .explorer :is(button, input, select, textarea):not(.mono) {
+  font-family: var(--tp-sans);
+}
+[data-skin="1"] .explorer :is(code, .bs-usermenu-dropdown-pubkey) {
+  font-family: var(--tp-mono);
+  font-size: 14px;
+}
+[data-skin="1"] .explorer ::selection {
+  background: var(--tp-thread-1);
+  color: var(--tp-ground);
+}
+[data-skin="1"] .explorer .h2 {
+  font-weight: 760;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+[data-skin="1"] .explorer .h4 {
+  font-size: 22px;
+  font-weight: 740;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+[data-skin="1"] .explorer .body {
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+[data-skin="1"] .explorer .body-small {
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+[data-skin="1"] .explorer .caption {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.25;
+}
+[data-skin="1"] .explorer .mono {
+  font-size: 14px;
+}
+[data-skin="1"] .explorer .h2.mono {
+  letter-spacing: 0;
+}
+[data-skin="1"] .explorer h1.explorer-title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 760;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+[data-skin="1"] .explorer :is(.explorer-card-title, .explorer-weft-files h2, .explorer-weft-files h3, .explorer-findings h2) {
+  font-size: 22px;
+  font-weight: 740;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+[data-skin="1"] :is(.explorer, .bsp-page, .bs-login-error-modal) :is(strong, b) {
+  font-weight: 760;
+}
+[data-skin="1"] .explorer :is(.explorer-change-title, .explorer-compared-pair-title, .explorer-picker-heading, .explorer-picture-types-head, .explorer-reduction-label, .explorer-reduction-words, .explorer-field-label, .explorer-nothing-title, .explorer-setup-pack-name, .explorer-failure-title, .explorer-tight-title, .explorer-trail-current, .explorer-name-taken-first, .explorer-name-taken-name, .explorer-safety-confirm-title, .explorer-set-takeout-title, .explorer-headers-band-head, .explorer-list-head-title, .explorer-kind-word, .explorer-chooser-label, .explorer-health-rows h3, .explorer-whole-key h3) {
+  font-weight: 700;
+}
+
+/* ── 5. Links and focus ───────────────────────────────────────────────────────────────────────────────────────────── */
+[data-skin="1"] .explorer a {
+  text-decoration: underline 2px var(--tp-thread-2);
+  text-underline-offset: 4px;
+}
+[data-skin="1"] .explorer a:hover {
+  text-decoration-thickness: 3px;
+  text-decoration-color: currentColor;
+}
+[data-skin="1"] .explorer :focus-visible,
+[data-skin="1"] .explorer .bs-usermenu :focus-visible {
+  outline: 3px solid var(--tp-thread-1);
+  outline-offset: 2px;
+}
+[data-skin="1"] .explorer [tabindex="-1"]:focus {
+  outline: 0;
+}
+
+/* ── 6. Controls ──────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* The design system's Button writes its look inline. The main button stays 44 px tall; every other is 40. */
+[data-skin="1"] .explorer button[style*="--brand-primary"] {
+  color: var(--tp-on-solid) !important;
+  font-weight: 700 !important;
+}
+[data-skin="1"] .explorer button[style*="--brand-primary-hover"] {
+  color: var(--tp-ground) !important;
+}
+[data-skin="1"] .explorer button[style*="solid rgb(var(--brand-link))"] {
+  height: 40px !important;
+  border: 3px solid var(--tp-edge) !important;
+  background: none !important;
+  color: var(--tp-text) !important;
+  font-weight: 700 !important;
+}
+[data-skin="1"] .explorer button[style*="solid rgb(var(--brand-link))"]:hover:not(:disabled) {
+  border-color: var(--tp-thread-1) !important;
+  color: var(--tp-thread-1) !important;
+}
+/* In Kilim, a delete button is not red: it uses the solid block fill and turns violet under the pointer. */
+[data-skin="1"] .explorer button:is([style*="220, 38, 38"], [style*="185, 28, 28"]) {
+  height: 40px !important;
+  background: var(--tp-solid) !important;
+  color: var(--tp-on-solid) !important;
+  box-shadow: none !important;
+  font-weight: 700 !important;
+}
+[data-skin="1"] .explorer button:is([style*="185, 28, 28"]):not(:disabled) {
+  background: var(--tp-thread-1) !important;
+  color: var(--tp-ground) !important;
+}
+[data-skin="1"] .explorer button[style*="--brand-"]:disabled,
+[data-skin="1"] .explorer button[style*="--font-sans"]:is(:disabled, [aria-disabled="true"]):is(*, :hover) {
+  border: 2px solid var(--tp-on-off) !important;
+  background: var(--tp-off) !important;
+  color: var(--tp-on-off) !important;
+  box-shadow: none !important;
+  font-weight: 500 !important;
+  opacity: 1 !important;
+}
+/* The two filled links and buttons that are not the design system's. */
+[data-skin="1"] .explorer a.explorer-open-link,
+[data-skin="1"] .explorer .btn-primary {
+  border: 3px solid var(--tp-solid);
+  border-radius: var(--tp-round);
+  background: var(--tp-solid);
+  color: var(--tp-on-solid);
+  font-weight: 700;
+  text-decoration: none;
+}
+[data-skin="1"] .explorer a.explorer-open-link:hover,
+[data-skin="1"] .explorer .btn-primary:hover:not(:disabled) {
+  border-color: var(--tp-thread-1);
+  background: var(--tp-thread-1);
+  color: var(--tp-ground);
+  text-decoration: none;
+}
+[data-skin="1"] .explorer .btn-secondary {
+  border: 3px solid var(--tp-edge);
+  border-radius: var(--tp-round);
+  background: none;
+  color: var(--tp-text);
+  font-weight: 700;
+}
+[data-skin="1"] .explorer .btn-secondary:hover:not(:disabled) {
+  border-color: var(--tp-thread-1);
+  background: none;
+  color: var(--tp-thread-1);
+}
+[data-skin="1"] .explorer .btn:disabled {
+  border: 2px solid var(--tp-on-off);
+  background: var(--tp-off);
+  color: var(--tp-on-off);
+  font-weight: 500;
+  opacity: 1;
+}
+
+/* A plain control: bold words with a 2 px thread underline. */
+[data-skin="1"] .explorer .explorer-text-control {
+  font-weight: 700;
+  text-decoration: underline 2px var(--tp-thread-2);
+  text-underline-offset: 4px;
+}
+[data-skin="1"] .explorer .explorer-text-control:hover:not(:disabled, [aria-disabled="true"]) {
+  color: var(--tp-text);
+  text-decoration-thickness: 3px;
+  text-decoration-color: currentColor;
+}
+[data-skin="1"] .explorer .explorer-text-control:is(:disabled, [aria-disabled="true"], .explorer-control-open, .explorer-name-taken-chosen) {
+  text-decoration: none;
+}
+[data-skin="1"] .explorer .explorer-text-control:is(.explorer-control-open, .explorer-name-taken-chosen) {
+  font-weight: 760;
+}
+[data-skin="1"] .explorer .explorer-inby-btn {
+  font-weight: 700;
+  text-decoration: underline dotted 2px;
+  text-underline-offset: 5px;
+}
+
+/* A choice, on or off: on flips to the inverted block. */
+[data-skin="1"] .explorer :is(.explorer-choice, a.explorer-choice, .explorer-chooser-button, .explorer-seen-button, .explorer-set-also, .bs-usermenu-pov-btn, .bs-appearance-option) {
+  border: 3px solid var(--tp-edge);
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+  font-weight: 600;
+  text-decoration: none;
+}
+/* Naming `a.explorer-choice` here would make this rule outweigh the pressed one below and take its fill away. */
+[data-skin="1"] .explorer :is(.explorer-choice, .explorer-chooser-button, .explorer-seen-button, .explorer-set-also, .bs-usermenu-pov-btn, .bs-appearance-option):hover:not(:disabled, [aria-disabled="true"]) {
+  border-color: var(--tp-text);
+  background: var(--tp-bar);
+  text-decoration: underline 2px;
+  text-underline-offset: 4px;
+}
+[data-skin="1"] .explorer :is(.explorer-chooser-button, .explorer-seen-button) {
+  font: 600 15px/1.2 var(--tp-sans);
+}
+[data-skin="1"] .explorer :is(.explorer-choice[aria-pressed="true"], .explorer-choice[aria-current="page"], .explorer-set-also[aria-pressed="true"], .bs-usermenu-pov-btn.is-active, .bs-appearance-option.is-active):is(*, :hover) {
+  border-color: var(--tp-block);
+  background: var(--tp-block);
+  box-shadow: none;
+  color: var(--tp-on-block);
+  font-weight: 700;
+}
+[data-skin="1"] .explorer :is(.explorer-choice, .explorer-chooser-button, .explorer-set-also, .bs-usermenu-pov-btn, .bs-appearance-option):is(:disabled, [aria-disabled="true"]) {
+  border: 2px solid var(--tp-on-off);
+  background: var(--tp-off);
+  color: var(--tp-on-off);
+  font-weight: 500;
+}
+/* The one switch: the side that is on flips to the inverted block. */
+[data-skin="1"] .explorer .explorer-safety-switch > span {
+  border-width: 3px;
+  border-color: var(--tp-edge);
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+  font-weight: 600;
+}
+[data-skin="1"] .explorer .explorer-safety-switch > span.is-active {
+  border-color: var(--tp-block);
+  background: var(--tp-block);
+  color: var(--tp-on-block);
+  font-weight: 700;
+}
+[data-skin="1"] .explorer .explorer-safety-switch:is(:disabled, [aria-disabled="true"]) > span {
+  border: 2px solid var(--tp-on-off);
+  background: var(--tp-off);
+  color: var(--tp-on-off);
+  font-weight: 500;
+}
+
+/* A field: 3 px edge, square corners, 600 weight. */
+[data-skin="1"] .explorer .explorer-input,
+[data-skin="1"] .explorer .explorer-edit-form .explorer-input {
+  border: 3px solid var(--tp-edge);
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+  font-weight: 600;
+}
+[data-skin="1"] .explorer .explorer-input::placeholder {
+  color: var(--tp-on-bar-soft);
+}
+[data-skin="1"] .explorer .explorer-input:focus-visible {
+  border-color: var(--tp-thread-1);
+  outline-offset: 2px;
+}
+[data-skin="1"] .explorer .explorer-input:disabled {
+  border: 2px solid var(--tp-on-off);
+  background: var(--tp-off);
+  color: var(--tp-on-off);
+  font-weight: 500;
+}
+[data-skin="1"] .explorer .explorer-edit-form :is(.explorer-input, .explorer-chooser-button)[aria-invalid="true"],
+[data-skin="1"] .explorer .explorer-chooser-button.explorer-input-invalid,
+[data-skin="1"] .explorer .explorer-input-invalid:not(:focus-visible) {
+  border: 3px solid var(--tp-fail);
+  box-shadow: none;
+}
+[data-skin="1"] .explorer .explorer-field-label {
+  font-weight: 700;
+}
+[data-skin="1"] .explorer .explorer-problem {
+  color: var(--tp-fail);
+  font-weight: 600;
+}
+[data-skin="1"] .explorer input:is([type="radio"], [type="checkbox"]) {
+  accent-color: var(--tp-solid);
+}
+
+/* Tabs. Unselected rests on a bar; open flips to the inverted block. Inside the preview panel, open flips to the ground. */
+[data-skin="1"] .explorer .explorer-tab {
+  border: 3px solid transparent;
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+  font-weight: 600;
+  text-decoration: none;
+}
+[data-skin="1"] .explorer .explorer-tab:hover {
+  border-color: var(--tp-text);
+  color: var(--tp-on-bar);
+  text-decoration: underline 2px;
+  text-underline-offset: 4px;
+}
+[data-skin="1"] .explorer .explorer-tab.explorer-tab-current:is(*, :hover) {
+  border-color: var(--tp-block);
+  background: var(--tp-block);
+  box-shadow: none;
+  color: var(--tp-on-block);
+  font-weight: 700;
+  text-decoration: none;
+}
+[data-skin="1"] .explorer .explorer-preview-panel .explorer-tab {
+  border-color: var(--tp-block-line);
+  background: transparent;
+  color: var(--tp-on-block);
+}
+[data-skin="1"] .explorer .explorer-preview-panel .explorer-tab:hover {
+  border-color: var(--tp-on-block);
+  background: var(--tp-block-line);
+  color: var(--tp-on-block);
+}
+[data-skin="1"] .explorer .explorer-preview-panel .explorer-tab.explorer-tab-current:is(*, :hover) {
+  border-color: var(--tp-ground);
+  background: var(--tp-ground);
+  color: var(--tp-text);
+}
+
+/* ── 7. Cards and lists ───────────────────────────────────────────────────────────────────────────────────────────── */
+/* Every inverted block flips all Explorer role and tone tokens together so marks, icons, and links stay readable. */
+[data-skin="1"] .explorer .explorer-preview-panel,
+[data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-selected,
+[data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-selected > :is(th, td),
+[data-skin="1"] .explorer .explorer-set-row-selected,
+[data-skin="1"] .explorer .explorer-picture-node.explorer-headers-card.is-tinted,
+[data-skin="1"] .explorer .explorer-list-row-current,
+[data-skin="1"] .explorer .explorer-search-row-marked,
+[data-skin="1"] .explorer .explorer-toast,
+[data-skin="1"] .explorer .explorer-top-bar,
+[data-skin="1"] .explorer :is(.explorer-picker-kind.explorer-picker-kind-active, .explorer-chooser-row.explorer-chooser-row-current),
+[data-skin="1"] .explorer .explorer-set-drag-on,
+[data-skin="1"] .explorer .explorer-whole-node[data-kind="card"]:is([aria-pressed="true"], [data-counted="true"]),
+[data-skin="1"] .explorer :is(.explorer-choice[aria-pressed="true"], .explorer-choice[aria-current="page"], .explorer-set-also[aria-pressed="true"], .bs-usermenu-pov-btn.is-active, .bs-appearance-option.is-active):is(*, :hover),
+[data-skin="1"] .explorer .explorer-tab.explorer-tab-current:is(*, :hover),
+[data-skin="1"] .explorer .explorer-safety-switch > span.is-active,
+[data-skin="1"] .explorer .explorer-set-tag button:hover,
+[data-skin="1"] .explorer :is(.bs-usermenu-link:not(.is-disabled), .bs-usermenu-pins-btn, .bs-usermenu-settings-btn, .bs-usermenu-signout, .explorer-seen-item, .explorer-chooser-row, .explorer-picker-kind, a.explorer-picker-item):hover:not(:disabled) {
+  --foreground: var(--tp-on-block-hsl);
+  --text-body: var(--tp-on-block);
+  --text-muted: var(--tp-on-block-soft);
+  --text-link: var(--tp-on-block);
+  --tone-brand-bg: var(--tp-block-line);
+  --tone-brand-text: var(--tp-on-block);
+  --tone-brand-border: var(--tp-on-block-soft);
+  --tone-emerald-bg: var(--tp-block-line);
+  --tone-emerald-text: var(--tp-on-block);
+  --tone-emerald-border: var(--tp-on-block-soft);
+  --tone-emerald-icon: var(--tp-on-block);
+  --tone-indigo-text: var(--tp-thread-1-on-block);
+  --tone-slate-text: var(--tp-on-block-soft);
+  --tone-red-bg: var(--tp-block-line);
+  --tone-red-text: var(--tp-fail-on-block);
+  --tone-red-border: var(--tp-fail-on-block);
+}
+[data-skin="1"] .explorer :is(.explorer-list-panel, .explorer-preview-panel) {
+  box-shadow: var(--tp-lift);
+}
+[data-skin="1"] .explorer .explorer-list-panel {
+  border: 3px solid var(--tp-edge);
+}
+/* The preview panel is an inverted block whose Explorer surface tokens flip with it. */
+[data-skin="1"] .explorer .explorer-preview-panel {
+  --surface-page: var(--tp-block);
+  --surface-card: var(--tp-block);
+  --surface-muted: var(--tp-block-line);
+  --border-hairline: var(--tp-block-line);
+  border: 0;
+  border-radius: var(--tp-round);
+  background: var(--tp-block);
+  color: var(--tp-on-block);
+}
+[data-skin="1"] .explorer .explorer-preview-panel :focus-visible {
+  outline-color: var(--tp-ground);
+}
+[data-skin="1"] .explorer .explorer-preview-panel ::selection {
+  background: var(--tp-thread-1-on-block);
+  color: var(--tp-block);
+}
+[data-skin="1"] .explorer .explorer-preview-panel :is(a:not(.explorer-open-link), .explorer-text-control):is(*, :hover) {
+  color: var(--tp-on-block);
+  text-decoration-color: var(--tp-thread-2-on-block);
+}
+[data-skin="1"] .explorer .explorer-preview-panel .explorer-preview-label {
+  color: var(--tp-on-block);
+  font-weight: 700;
+}
+[data-skin="1"] .explorer .explorer-preview-panel .explorer-bar {
+  background: var(--tp-block-line);
+}
+[data-skin="1"] .explorer .explorer-preview-panel a.explorer-open-link {
+  border-color: var(--tp-ground);
+  background: var(--tp-ground);
+  color: var(--tp-text);
+}
+[data-skin="1"] .explorer .explorer-preview-panel a.explorer-open-link:hover {
+  border-color: var(--tp-thread-1);
+  background: var(--tp-thread-1);
+  color: var(--tp-ground);
+}
+[data-skin="1"] .explorer :is(.explorer-table, .explorer-raw-table, .explorer-compared-table, .explorer-weft-table, .data-table) thead th {
+  font-size: 15px;
+  color: var(--tp-text);
+  font-weight: 600;
+}
+[data-skin="1"] .explorer .explorer-table thead th .explorer-text-control {
+  border-top: 3px solid transparent;
+  border-bottom: 3px solid transparent;
+  color: var(--tp-text);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+[data-skin="1"] .explorer .explorer-table thead th .explorer-text-control:hover:not([aria-disabled="true"]) {
+  border-bottom-color: var(--tp-text);
+  color: var(--tp-text);
+}
+[data-skin="1"] .explorer .explorer-table thead th[aria-sort],
+[data-skin="1"] .explorer .explorer-table thead th[aria-sort] .explorer-text-control {
+  border-bottom-color: var(--tp-text);
+  color: var(--tp-text);
+  font-weight: 750;
+}
+[data-skin="1"] .explorer .explorer-table tbody .explorer-name {
+  font-size: 18px;
+  font-weight: 660;
+}
+[data-skin="1"] .explorer .explorer-table tbody .explorer-name :is(.caption, .explorer-description, .explorer-text-control) {
+  font-weight: 400;
+}
+[data-skin="1"] .explorer .explorer-table tbody tr:hover > :is(th, td) {
+  background: var(--tp-wash);
+}
+[data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-selected > :is(th, td) {
+  background: var(--tp-block);
+  color: var(--tp-on-block);
+}
+[data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-selected :is(a, .explorer-text-control):is(*, :hover) {
+  color: var(--tp-on-block);
+  text-decoration-color: var(--tp-thread-2-on-block);
+}
+[data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-selected :focus-visible {
+  outline-color: var(--tp-thread-2-on-block);
+}
+[data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-selected .explorer-name,
+[data-skin="1"] .explorer .explorer-set-row-selected .explorer-set-row-name {
+  font-weight: 760;
+}
+[data-skin="1"] .explorer .explorer-set-row-selected {
+  background: var(--tp-block);
+  color: var(--tp-on-block);
+}
+[data-skin="1"] .explorer .explorer-set-row-selected :is(a, .explorer-text-control):is(*, :hover) {
+  color: var(--tp-on-block);
+  text-decoration-color: var(--tp-thread-2-on-block);
+}
+[data-skin="1"] .explorer .explorer-set-row-selected :focus-visible {
+  outline-color: var(--tp-thread-2-on-block);
+}
+[data-skin="1"] .explorer .explorer-table tbody tr.explorer-row-card:hover > td {
+  background: none;
+}
+[data-skin="1"] .explorer .explorer-set-row-name {
+  font-weight: 660;
+}
+[data-skin="1"] .explorer .explorer-square-tag {
+  overflow-wrap: break-word;                 /* the column is as wide as the label's longest word */
+  padding: 1px 8px;
+  border: 2px solid currentColor;
+  font-size: 14px;
+  line-height: 1.2;
+}
+[data-skin="1"] .explorer .explorer-set-tag {
+  --text-link: var(--tp-on-bar);
+  border-color: transparent;
+  background: var(--tp-wash);
+  color: var(--tp-on-bar);
+  font-size: 15px;
+  font-weight: 600;
+}
+[data-skin="1"] .explorer .explorer-set-tag button {
+  color: var(--tp-on-bar);
+  font-weight: 600;
+}
+[data-skin="1"] .explorer .explorer-set-tag button:hover {
+  background: var(--tp-block);
+  color: var(--tp-on-block);
+}
+[data-skin="1"] .explorer .explorer-set-tag-x-mark {
+  border-left: 2px solid var(--tp-bar);
+}
+[data-skin="1"] .explorer .explorer-set-row-target {
+  outline: 3px dashed var(--tp-thread-1);
+}
+[data-skin="1"] .explorer .explorer-set-drag-on {
+  background: var(--tp-block);
+  color: var(--tp-on-block);
+  font-weight: 600;
+}
+[data-skin="1"] .explorer :is(.explorer-list-link, .explorer-preview-row-link, .explorer-picker-item, .explorer-search-row-name) {
+  font-weight: 660;
+}
+[data-skin="1"] .explorer .explorer-list-row-current {
+  border-radius: var(--tp-round);
+  background: var(--tp-block);
+  color: var(--tp-on-block);
+  font-weight: 760;
+}
+[data-skin="1"] .explorer .explorer-list-row-current .explorer-list-here {
+  color: var(--tp-on-block-soft);
+}
+[data-skin="1"] .explorer .explorer-reduction-is-ready {
+  background: var(--tp-thread-1);
+}
+[data-skin="1"] .explorer .explorer-reduction-is-not-ready {
+  background: var(--tp-text-soft);
+}
+
+/* ── 8. States ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* A mark is its shape and its word, with no pill round it. Only a failure takes a colour. */
+[data-skin="1"] .explorer .explorer-mark {
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  font-weight: 700;
+}
+[data-skin="1"] .explorer .explorer-mark-fails {
+  color: var(--tone-red-text);
+  font-weight: 700;
+}
+[data-skin="1"] .explorer .explorer-mark-unchecked {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+[data-skin="1"] .explorer .explorer-tight {
+  border: 3px solid var(--tp-edge);
+  background: var(--tp-bar);
+}
+[data-skin="1"] .explorer .explorer-bar {
+  border-radius: var(--tp-round);
+  background: var(--tp-wash);
+}
+[data-skin="1"] .explorer .explorer-search-hit {
+  background: var(--tp-hit);
+  color: var(--tp-on-hit);
+  text-decoration: none;
+}
+/* In Kilim, a failure panel fills solid with --tp-fail and --tp-on-fail. */
+[data-skin="1"] .explorer .explorer-failure {
+  --foreground: var(--tp-on-fail-hsl);
+  --text-body: var(--tp-on-fail);
+  --text-muted: var(--tp-on-fail);
+  --text-link: var(--tp-on-fail);
+  --tone-brand-bg: var(--tp-fail);
+  --tone-brand-text: var(--tp-on-fail);
+  --tone-brand-border: var(--tp-on-fail);
+  --tone-emerald-bg: var(--tp-fail);
+  --tone-emerald-text: var(--tp-on-fail);
+  --tone-emerald-border: var(--tp-on-fail);
+  --tone-emerald-icon: var(--tp-on-fail);
+  --tone-indigo-text: var(--tp-on-fail);
+  --tone-slate-text: var(--tp-on-fail);
+  --tone-red-bg: var(--tp-fail);
+  --tone-red-text: var(--tp-on-fail);
+  --tone-red-border: var(--tp-on-fail);
+  border: 0;
+  background: var(--tp-fail);
+  color: var(--tp-on-fail);
+}
+[data-skin="1"] .explorer .explorer-failure :is(.explorer-failure-title, .explorer-problem) {
+  color: var(--tp-on-fail);
+}
+[data-skin="1"] .explorer .explorer-failure :is(a, .explorer-text-control):is(*, :hover) {
+  color: var(--tp-on-fail);
+  text-decoration-color: currentColor;
+}
+[data-skin="1"] .explorer .explorer-failure button[style*="solid rgb(var(--brand-link))"] {
+  border-color: var(--tp-on-fail) !important;
+  color: var(--tp-on-fail) !important;
+}
+[data-skin="1"] .explorer .explorer-failure button[style*="solid rgb(var(--brand-link))"]:hover:not(:disabled) {
+  border-color: var(--tp-on-fail) !important;
+  color: var(--tp-on-fail) !important;
+}
+[data-skin="1"] .explorer .explorer-failure :focus-visible {
+  outline-color: var(--tp-on-fail);
+}
+[data-skin="1"] .explorer .explorer-blocked-reasons > li {
+  border-top: 3px solid currentColor;
+}
+@media (min-width: 1024px) {
+  [data-skin="1"] .explorer .explorer-blocked-reasons > li {
+    grid-template-columns: minmax(60%, 1fr) auto;   /* a long name on the control leaves the reason room to read */
+  }
+}
+[data-skin="1"] .explorer .explorer-toast {
+  border-radius: var(--tp-round);
+  background: var(--tp-block);
+  color: var(--tp-on-block);
+  box-shadow: 0 0 0 3px var(--tp-ground);
+}
+[data-skin="1"] .explorer .explorer-toast .explorer-toast-link,
+[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-toast .explorer-toast-link:is(*, :hover) {
+  color: var(--tp-on-block);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: underline 2px var(--tp-thread-2-on-block);
+  text-underline-offset: 4px;
+}
+[data-skin="1"] .explorer .explorer-toast .explorer-toast-link:focus-visible {
+  outline-color: var(--tp-thread-2-on-block);
+}
+
+/* ── 9. What floats ───────────────────────────────────────────────────────────────────────────────────────────────── */
+[data-skin="1"] .explorer .explorer-top-bar {
+  background: var(--tp-block);
+  color: var(--tp-on-block);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+[data-skin="1"] .explorer .explorer-top-bar :focus-visible {
+  outline-color: var(--tp-thread-2-on-block);
+}
+[data-skin="1"] .explorer .explorer-set-row-selected .explorer-set-hint,
+[data-skin="1"] .explorer .explorer-top-bar :is(.bs-usermenu-dropdown, .bs-usermenu-avatar-btn) {
+  --foreground: var(--tp-on-bar-hsl);
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  --text-link: var(--tp-on-bar);
+  --tone-brand-bg: var(--tp-wash);
+  --tone-brand-text: var(--tp-on-bar);
+  --tone-brand-border: var(--tp-line);
+  --tone-emerald-bg: var(--tp-wash);
+  --tone-emerald-text: var(--tp-on-bar);
+  --tone-emerald-border: var(--tp-line);
+  --tone-emerald-icon: var(--tp-on-bar);
+  --tone-indigo-text: var(--tp-thread-1);
+  --tone-slate-text: var(--tp-on-bar-soft);
+  --tone-red-bg: var(--tp-fail-wash);
+  --tone-red-text: var(--tp-fail);
+  --tone-red-border: var(--tp-fail);
+}
+[data-skin="1"] .explorer .bs-usermenu-avatar-btn[aria-expanded="true"] {
+  outline: 3px solid var(--tp-thread-2-on-block);
+  outline-offset: 2px;
+}
+[data-skin="1"] .explorer .explorer-top-bar ::selection {
+  background: var(--tp-thread-1-on-block);
+  color: var(--tp-block);
+}
+[data-skin="1"] .explorer .explorer-top-bar .explorer-role {
+  color: var(--tp-on-block-soft);
+  font-size: 14px;
+}
+[data-skin="1"] .explorer .explorer-top-bar .explorer-name {
+  font-weight: 700;
+}
+[data-skin="1"] .explorer .explorer-top-bar .bs-usermenu-dropdown :focus-visible {
+  outline-color: var(--tp-thread-1);
+}
+[data-skin="1"] .explorer .explorer-home {
+  color: var(--tp-on-block);
+  text-decoration: none;
+}
+[data-skin="1"] .explorer .bs-usermenu-avatar-btn {
+  border: 2px solid var(--tp-on-block);
+  border-radius: var(--tp-round);
+  background: var(--tp-bar);
+  color: var(--tp-text);
+}
+/* Floating panels keep their own surface colour so a floating preview panel stays an inverted block. */
+[data-skin="1"] .explorer :is(.bs-usermenu-dropdown, .explorer-seen-menu, .explorer-link-hint, .explorer-set-hint, .explorer-search-panel, .explorer-picker-panel, .explorer-chooser),
+[data-skin="1"][data-appearance="dark"]:root .explorer :is(.bs-usermenu-dropdown, .explorer-seen-menu, .explorer-link-hint, .explorer-set-hint, .explorer-search-panel, .explorer-picker-panel, .explorer-panel-floating) {
+  border: 0;
+  border-radius: var(--tp-round);
+  box-shadow: 0 0 0 3px var(--tp-edge);
+}
+[data-skin="1"] .explorer .explorer-chooser.explorer-chooser-inline {
+  box-shadow: none;
+}
+[data-skin="1"] .explorer :is(.bs-usermenu-link, .bs-usermenu-pins-btn, .bs-usermenu-settings-btn, .bs-usermenu-signout, .explorer-seen-item, .explorer-chooser-row, .explorer-picker-kind, a.explorer-picker-item) {
+  border-radius: var(--tp-round);
+  color: var(--tp-on-bar);
+  font-weight: 600;
+  text-decoration: none;
+}
+[data-skin="1"] .explorer :is(.bs-usermenu-link:not(.is-disabled), .bs-usermenu-pins-btn, .bs-usermenu-settings-btn, .bs-usermenu-signout, .explorer-seen-item, .explorer-chooser-row, .explorer-picker-kind, a.explorer-picker-item):hover:not(:disabled) {
+  background: var(--tp-block);
+  color: var(--tp-on-block);
+}
+[data-skin="1"] .explorer :is(.bs-usermenu-link:not(.is-disabled), .bs-usermenu-pins-btn, .bs-usermenu-settings-btn, .bs-usermenu-signout, .explorer-seen-item, .explorer-chooser-row, .explorer-picker-kind, a.explorer-picker-item):hover:not(:disabled) :is(.explorer-chooser-key, .explorer-picker-inview, .explorer-picker-count, .caption) {
+  color: inherit;
+}
+[data-skin="1"] .explorer .bs-usermenu-link.is-disabled {
+  color: var(--tp-on-bar-soft);
+  font-weight: 400;
+}
+[data-skin="1"] .explorer :is(.explorer-picker-kind.explorer-picker-kind-active, .explorer-chooser-row.explorer-chooser-row-current) {
+  border-color: transparent;
+  background: var(--tp-block);
+  color: var(--tp-on-block);
+  font-weight: 760;
+}
+[data-skin="1"] .explorer :is(.explorer-picker-kind.explorer-picker-kind-active, .explorer-chooser-row.explorer-chooser-row-current) :is(.explorer-chooser-key, .explorer-picker-inview, .explorer-picker-count, .caption) {
+  color: inherit;
+}
+[data-skin="1"] .explorer .explorer-search-row-marked {
+  border-color: transparent;
+  background: var(--tp-block);
+  color: var(--tp-on-block);
+}
+[data-skin="1"] .explorer .explorer-search-row-marked :is(a, .caption, .body-small, p, .mono) {
+  color: var(--tp-on-block);
+}
+[data-skin="1"] .explorer .explorer-search-row-marked .explorer-search-hit {
+  background: var(--tp-ground);
+  color: var(--tp-text);
+}
+/* The dialog that shows what a .weft file holds before it is loaded. */
+[data-skin="1"] .explorer .tsm-dialog {
+  border: 0;
+  border-radius: var(--tp-round-sheet);
+  background: var(--tp-bar);
+  box-shadow: 0 0 0 3px var(--tp-edge);
+  color: var(--tp-on-bar);
+}
+
+/* ── 10. Pictures ─────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* Heavy lines; the one that is lit takes --tp-thread-1. */
+[data-skin="1"] .explorer :is(.explorer-picture-line, .explorer-headers-line, .explorer-headers-line-over, .explorer-picture-legend-sample) {
+  color: var(--tp-edge);
+}
+[data-skin="1"] .explorer :is(.explorer-picture-line, .explorer-picture-legend-sample),
+[data-skin="1"] .explorer .explorer-headers-stroke {
+  stroke-width: 3px;
+}
+[data-skin="1"] .explorer :is(.explorer-picture-line-selected, .explorer-headers-line.is-lit, .explorer-headers-line-over) {
+  color: var(--tp-thread-1);
+}
+[data-skin="1"] .explorer .explorer-picture-line-selected,
+[data-skin="1"] .explorer :is(.explorer-headers-line.is-lit, .explorer-headers-line-over) .explorer-headers-stroke {
+  stroke-width: 4px;
+}
+[data-skin="1"] .explorer .explorer-headers-line.is-dim {
+  color: var(--tp-line);
+}
+[data-skin="1"] .explorer .explorer-picture-node {
+  border: 1px solid var(--tp-edge);
+  border-left-width: 3px;
+  border-radius: var(--tp-round);
+  background: var(--tp-bar);
+  box-shadow: 0 -2px 0 0 var(--tp-edge), 2px 0 0 0 var(--tp-edge), 0 2px 0 0 var(--tp-edge), 2px -2px 0 0 var(--tp-edge), 2px 2px 0 0 var(--tp-edge);
+  color: var(--tp-on-bar);
+}
+[data-skin="1"] .explorer .explorer-picture-node.explorer-headers-card.is-tinted {
+  border-color: var(--tp-block);
+  background: var(--tp-block);
+  box-shadow: 0 -2px 0 0 var(--tp-block), 2px 0 0 0 var(--tp-block), 0 2px 0 0 var(--tp-block), 2px -2px 0 0 var(--tp-block), 2px 2px 0 0 var(--tp-block);
+  color: var(--tp-on-block);
+}
+[data-skin="1"] .explorer :is(.explorer-headers-card.is-tinted, .explorer-list-row-current, .explorer-search-row-marked) :focus-visible {
+  outline-color: var(--tp-thread-2-on-block);
+}
+[data-skin="1"] .explorer :is(.explorer-picture-node-selected, .explorer-headers-card.is-selected) {
+  outline: 3px solid var(--tp-thread-1);
+  outline-offset: 4px;
+}
+[data-skin="1"] .explorer :is(.explorer-picture-node-btn, .explorer-picture-own-btn) {
+  font-weight: 660;
+}
+[data-skin="1"] .explorer :is(.explorer-picture-node-selected, .explorer-headers-card.is-selected) .explorer-picture-node-btn {
+  font-weight: 760;
+}
+[data-skin="1"] .explorer :is(.explorer-picture-fit-matched, .explorer-picture-fit-selected, .explorer-headers-fit-mark.is-matched, .explorer-headers-fit-mark.is-selected) {
+  fill: var(--tp-thread-1);
+}
+[data-skin="1"] .explorer .explorer-headers-fit-line.is-lit {
+  stroke: var(--tp-thread-1);
+}
+/* Colours that distinguish node and line kinds stay as they are (ADR 0004 Decision 6); parts round them are Kilim's. */
+[data-skin="1"] .explorer .explorer-whole-node:focus-visible .explorer-whole-shape,
+[data-skin="1"] .explorer .explorer-whole-node[aria-pressed="true"] .explorer-whole-shape {
+  outline: 3px solid var(--tp-thread-1);
+}
+[data-skin="1"] .explorer .explorer-whole-node[data-kind]:focus-visible:not([data-kind="card"]) {
+  outline: none;
+}
+[data-skin="1"] .explorer .explorer-whole-node[data-kind="card"] {
+  border: 3px solid var(--tp-edge);
+  border-radius: var(--tp-round);
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+  font-weight: 660;
+}
+[data-skin="1"] .explorer .explorer-whole-node[data-kind="card"]:hover {
+  border-color: var(--tp-thread-1);
+}
+[data-skin="1"] .explorer .explorer-whole-node[data-kind="card"]:is([aria-pressed="true"], [data-counted="true"]) {
+  border-color: var(--tp-block);
+  border-radius: var(--tp-round);
+  background: var(--tp-block);
+  color: var(--tp-on-block);
+}
+/* The room for the patch is there in both states, so pressing a chip does not move the row. */
+[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice svg {
+  box-sizing: content-box;
+  flex: none;
+  padding: 4px 6px;
+}
+[data-skin="1"][data-appearance="dark"]:root .explorer .explorer-whole-kinds .explorer-choice[aria-pressed="true"] svg {
+  background: var(--surface-card);
+}
+[data-skin="1"] .explorer .explorer-whole-node[data-kind="card"]:is([aria-pressed="true"], :focus-visible) {
+  outline: 3px solid var(--tp-thread-1);
+}
+[data-skin="1"] .explorer .explorer-whole-node[data-kind="card"][aria-pressed="true"] {
+  font-weight: 760;
+}
+[data-skin="1"] .explorer .explorer-whole-key li.mono {
+  font-size: 14px;
+}
+
+/* ── 11. Set up ───────────────────────────────────────────────────────────────────────────────────────────────────── */
+[data-skin="1"] .explorer .explorer-setup-track {
+  border-radius: var(--tp-round);
+  background: var(--tp-wash);
+}
+[data-skin="1"] .explorer .explorer-setup-fill {
+  border-radius: var(--tp-round);
+  background: var(--tp-block);
+}
+[data-skin="1"] .explorer .explorer-setup-tick {
+  stroke-width: 2.4;
+}
+
+/* ── 12. The page a visitor signs in on, and the message a failed sign-in shows ───────────────────────────────────── */
+[data-skin="1"] body:has(.bsp-page) {
+  background: var(--tp-ground);
+}
+[data-skin="1"] .bsp-page {
+  background: var(--tp-ground);
+  color: var(--tp-text);
+  font: 400 16px/1.4 var(--tp-sans);
+}
+[data-skin="1"] .bs-login-error-modal {
+  padding: 28px;
+  border: 3px solid var(--tp-edge);
+  border-radius: var(--tp-round-sheet);
+  background: var(--tp-bar);
+  box-shadow: none;
+  color: var(--tp-on-bar);
+  font-family: var(--tp-sans);
+}
+[data-skin="1"] .bs-login-error-title {
+  color: var(--tp-on-bar);
+  font-size: 22px;
+  font-weight: 740;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+[data-skin="1"] h1.bs-login-error-title {
+  font-size: 32px;
+  font-weight: 760;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+@media (max-width: 699px) {
+  [data-skin="1"] h1.bs-login-error-title {
+    font-size: 28px;
+  }
+}
+[data-skin="1"] .bs-login-error-message {
+  margin-bottom: 24px;
+  color: var(--tp-on-bar-soft);
+  font-size: 16px;
+}
+[data-skin="1"] .bs-login-error-title + .bs-login-error-btn {
+  margin-top: 16px;
+}
+[data-skin="1"] .bs-login-error-btn {
+  min-height: 40px;
+  padding: 4px 24px;
+  border: 3px solid var(--tp-solid);
+  border-radius: var(--tp-round);
+  background: var(--tp-solid);
+  color: var(--tp-on-solid);
+  font: 700 16px/1.2 var(--tp-sans);
+}
+[data-skin="1"] .bsp-page .bs-login-error-btn {
+  min-height: 48px;
+  font-size: 18px;
+}
+[data-skin="1"] .bs-login-error-btn:hover:not(:disabled) {
+  border-color: var(--tp-thread-1);
+  background: var(--tp-thread-1);
+  color: var(--tp-ground);
+}
+[data-skin="1"] .bs-login-error-btn:disabled {
+  border: 2px solid var(--tp-on-off);
+  background: var(--tp-off);
+  color: var(--tp-on-off);
+  font-weight: 500;
+  cursor: default;
+}
+[data-skin="1"] .bs-login-error-btn:focus-visible {
+  outline: 3px solid var(--tp-thread-1);
+  outline-offset: 2px;
+}
+/* When LoginErrorModal opens centred over the sign-in page, hide the card behind it so only one frame draws. */
+@media (min-width: 601px) {
+  [data-skin="1"]:has(.bs-login-error-backdrop) .bsp-page > .bs-login-error-modal {
+    visibility: hidden;
+  }
+}

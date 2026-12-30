@@ -905,6 +905,9 @@ const suites = [
   // tapestry-explorer-finish #6 (ADR tapestry-explorer-finish/0004): the Explorer and the sign-in page in Linen, skin 2.
   // Stack-free: linen.css parsed, skin.js run with a stand-in for <html>.
   { file: 'tapestry-explorer-linen.test.js' },
+  // tapestry-explorer-finish #7 (ADR tapestry-explorer-finish/0005): Kilim stylesheet, skin 1, unwired.
+  // Stack-free: kilim.css parsed, tokens and contrast checked, Commissioner font verified, unwired guard.
+  { file: 'tapestry-explorer-kilim.test.js' },
   // tapestry-explorer-read #9 (ADR tapestry-explorer-read/0009): the top bar takes the design shell's look, and its
   // wordmark is the shell's home link. Stack-free: the frame and the shell rendered, the stylesheets parsed.
   { file: 'tapestry-explorer-top-bar.test.js' },
