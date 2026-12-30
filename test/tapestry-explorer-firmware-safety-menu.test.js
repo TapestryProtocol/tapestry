@@ -1130,7 +1130,7 @@ test('SG6 [AC-3]: with safety off, a press sends PUT {"on":true} at once with no
   });
 });
 
-test('SG7 [AC-4]: a change not made keeps the switch as the graph holds it under CH328\'s alert: unreached and settings-unreadable with "Try again", which sends the change again with no confirm; any other refusal with no "Try again"; a failed turn-on says "off"; the next press of the switch clears the panel', async () => {
+test('SG7 [AC-4]: a change not made keeps the switch as the graph holds it under CH328\'s alert: settings-unreadable with "Try again", which sends the change again with no confirm; any other refusal with no "Try again"; the next press of the switch clears the panel. With no readable answer the panel stands alone with "Reload", and no switch', async () => {
   const W = words();
   /** CH328's panel in the group, its sentence k with {state}, and whether it carries "Try again". */
   const checkPanel = (env, k, state, withTryAgain, what) => {
@@ -1147,6 +1147,11 @@ test('SG7 [AC-4]: a change not made keeps the switch as the graph holds it under
     } else {
       assert(withTryAgain ? !!again : !buttonReading(group, W.tryAgain),
         `${what}: the panel ${withTryAgain ? 'holds' : 'holds no'} "${W.tryAgain}" (X33) (guide; plan SG7)`);
+    }
+    if (unreached) {
+      assert(all(group, (n) => n.props && n.props.role === 'switch').length === 0 && !holds(group, W.CH321[0]) && !holds(group, W.CH321[1]),
+        `${what}: no switch and no line, since nobody has read whether safety is on (${ADR} Amendment 3); the group reads ${show(norm(text(group)))}`);
+      return again;
     }
     const sw = switchIn(group, 'SG7');
     assert(attrOf(sw, 'aria-checked') === String(state === 'on'), `${what}: the switch still reads what the graph holds, safety ${state}; aria-checked ${show(attrOf(sw, 'aria-checked'))} (AC-4; plan SG7)`);
@@ -1171,6 +1176,7 @@ test('SG7 [AC-4]: a change not made keeps the switch as the graph holds it under
       await pressAsKey(env, buttonReading(groupIn(env, 'SG7'), W.CH325[0]), `SG7, "${W.CH325[0]}"`);
       assert(putsOf(stage.f).length === 1, `"${W.CH325[0]}" sent one PUT (plan SG7)`);
       const reloadBtn = checkPanel(env, 1, 'on', false, 'a thrown fetch on turning off');
+      assert(whereFocus(stage).includes(W.CH508), `focus is on the panel's title, since the switch it stood on is gone; it stands on ${whereFocus(stage)} (${ADR} Amendment 3)`);
       await pressAsKey(env, reloadBtn, `SG7, "${W.CH507}" after a thrown fetch`);
       assert(reloads === 1 && putsOf(stage.f).length === 1, `"${W.CH507}" reloads without sending a second PUT; reloads=${reloads} puts=${putsOf(stage.f).length}`);
       cleanRun(env, stage, 'SG7, thrown fetch');
@@ -1208,10 +1214,7 @@ test('SG7 [AC-4]: a change not made keeps the switch as the graph holds it under
     const puts = putsOf(stage.f);
     assert(puts.length === 1 && putWrongs(puts[0], true).length === 0, `with safety off, the press sends {"on":true}; ${show(puts.map((c) => c.body))} (plan SG7)`);
     checkPanel(env, 1, 'off', false, 'a thrown fetch on turning on');
-    await pressAsKey(env, switchIn(groupIn(env, 'SG7'), 'SG7'), 'SG7, the switch after a failed turn-on');
-    const group = groupIn(env, 'SG7');
-    assert(!holds(group, W.CH508) && !holds(group, W.CH328[0]) && alertsOf(group).length === 0, `the next press of the switch clears CH328's panel (guide; plan SG7)`);
-    assert(putsOf(stage.f).length === 2, `with safety off, that press sends the change again; ${putsOf(stage.f).length} PUT(s) went (plan SG7)`);
+    assert(putsOf(stage.f).length === 1, `nothing sends the change again until the switch is read; ${putsOf(stage.f).length} PUT(s) went (${ADR} Amendment 3)`);
     cleanRun(env, stage, 'SG7, turning on');
   });
 });

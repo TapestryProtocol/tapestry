@@ -334,7 +334,8 @@ function answerOf(status, body, networkError) {
   const b = isObject(body) ? body : null;
   const code = b && typeof b.code === 'string' ? b.code : null;
   if (status >= 200 && status <= 299 && b && b.success === true) return { kind: 'done', data: b.data === undefined ? null : b.data };
-  if (status >= 200 && status <= 299 && !b) return { kind: 'unreached' };
+  // A 2xx that says neither that the change was made nor that it was not is no answer.
+  if (status >= 200 && status <= 299 && (!b || (b.success !== false && !code && typeof b.error !== 'string'))) return { kind: 'unreached' };
   // A write whose commit could not be confirmed: keep the brain's sentence and never report it as unchanged.
   if (code === 'outcome-unknown') {
     const message = b && typeof b.error === 'string' && b.error.trim() ? b.error.trim() : UNKNOWN_FALLBACK;
@@ -346,7 +347,8 @@ function answerOf(status, body, networkError) {
   if (code && FIELD_CODES.includes(code) && b && Array.isArray(b.problems) && b.problems.length) {
     return { kind: 'fields', code, problems: b.problems.filter(isObject) };
   }
-  if (!status || status >= 500 || status === 408 || networkError) return { kind: 'unreached' };
+  // Only the server's own answer is a refusal: a page some proxy wrote, at any status, says nothing about the change.
+  if (!b || !status || status >= 500 || status === 408 || networkError) return { kind: 'unreached' };
   // A refusal keeps the input it names and, in a batch, the step it stopped at as { index, op } (ADR 0008 Decision 6):
   // a relationship's form says "no longer in the graph" only for the end the reader chose. key-in-use keeps the concept
   // that holds the key as `holder` (ADR 0015 Decision 9).
@@ -793,7 +795,7 @@ function deleteOutcome(answer) {
     return { kind: 'deleted', concept: firstConcept(d), letterRemains: d.letterRemains === true, change };
   }
   if (d.outcome === 'already-gone') return { kind: 'gone', concept: firstConcept(d) };
-  return { kind: 'refused', code: null };
+  return { kind: 'unreached' }; // it says it worked, but not what it did, so nobody can say nothing changed
 }
 
 /**
@@ -814,7 +816,7 @@ function atomsOutcome(answer) {
   if (d.outcome === 'created') return { kind: 'created' };
   if (d.outcome === 'already-atomized') return { kind: 'already' };
   if (d.outcome === 'would-create' && isObject(d.values)) return { kind: 'confirm', counts: [d.atoms, d.values.made, d.values.shared] };
-  return { kind: 'refused', code: null };
+  return { kind: 'unreached' }; // it says it worked, but not what it did, so nobody can say nothing changed
 }
 
 /** The sentence of a refused atomsOutcome with words of its own: CH367 for what is missing, CH368 for a word that can't be reduced now; null for any other. */
@@ -908,7 +910,7 @@ function relationshipOutcome(answer) {
   if (d.outcome === 'already-there') return { kind: 'there' };
   if (d.outcome === 'removed') return { kind: 'removed', change: changeOf(d) };
   if (d.outcome === 'already-gone') return { kind: 'gone' };
-  return { kind: 'refused', code: null };
+  return { kind: 'unreached' }; // it says it worked, but not what it did, so nobody can say nothing changed
 }
 
 /** Whether a refusal says the end the reader chose is gone (Decision 6): unknown-node for that end, in a batch its add. */
@@ -1083,7 +1085,7 @@ function setOutcome(answer) {
     return withLock(withEnds(r, a), a);
   }
   const d = a.kind === 'done' && isObject(a.data) ? a.data : null;
-  if (!d) return { kind: 'refused', code: null };
+  if (!d) return { kind: 'unreached' };
   const change = isObject(d.change) && typeof d.change.id === 'string' ? { id: d.change.id } : null;
   const setOf = (s) => ({ tapestryKey: isObject(s) && typeof s.tapestryKey === 'string' ? s.tapestryKey : null, name: isObject(s) && typeof s.name === 'string' && s.name !== '' ? s.name : null });
   switch (d.outcome) {
@@ -1097,7 +1099,7 @@ function setOutcome(answer) {
     case 'blocked': return Array.isArray(d.reasons) && d.reasons.length ? { kind: 'blocked', reasons: d.reasons } : { kind: 'refused', code: null };
     case 'deleted': return { kind: 'deleted', change };
     case 'already-gone': return { kind: 'gone' };
-    default: return { kind: 'refused', code: null };
+    default: return { kind: 'unreached' }; // it says it worked, but not what it did, so nobody can say nothing changed
   }
 }
 
@@ -2072,7 +2074,7 @@ function moveOutcome(answer) {
   const d = a.kind === 'done' && isObject(a.data) ? a.data : null;
   if (d && d.outcome === 'moved') return { kind: 'moved', change: changeOf(d) };
   if (d && d.outcome === 'already-moved') return { kind: 'same' };
-  return { kind: 'refused', code: null };
+  return { kind: 'unreached' }; // it says it worked, but not what it did, so nobody can say nothing changed
 }
 
 /** The codes after which the same press is refused the same way, so that set's control goes (Decision 6). */

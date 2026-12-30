@@ -3965,8 +3965,8 @@ Screen: [FirmwareSafety](./tapestry-explorer-wireframes-phase2/FirmwareSafety.dc
 - **Sending off.** "Turn safety off" reads "Turning safety off…" (CH325's second string). It, "Keep safety on" and the switch are disabled until the answer. No motion.
 - **Off.** The confirm closes. The switch reads "Off", CH321 takes its form for safety off, and focus goes back to the switch. The menu stays open. No toast (decision 53): the switch is the one place that says safety is off.
 - **On asks nothing.** Pressing the switch while safety is off sends the change at once. The switch reads "Turning safety on…" (CH327), disabled, then "On", with CH321's form for safety on. Focus stays on the switch. No toast.
-- **Not changed.** The switch keeps reading what the graph holds. CH328 stands under the switch in the strip form of the failure panel, role `alert`. Focus stays on the switch, and the panel's role announces it.
-  - When the Explorer could not reach the graph: CH328's first sentence, with "Try again" (X33).
+- **Not changed.** After a refusal the switch keeps reading what the graph holds. CH328 stands under the switch in the strip form of the failure panel, role `alert`. Focus stays on the switch, and the panel's role announces it.
+  - When no clear answer came: nobody knows whether safety is on, so the panel stands in the switch's place, under the title CH508, with CH328's first sentence and "Reload" (CH507). No switch and no CH321 shows until the switch is read again, and firmware's own items stay locked. Focus goes to the panel's title.
   - When the graph could not read its settings: the second, with "Try again".
   - Any other refusal: the third, with no "Try again".
 

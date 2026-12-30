@@ -22,7 +22,8 @@ import { useFirmwareSafety } from './FirmwareSafetyContext';
  * it and puts focus back on the switch; that Esc calls preventDefault(), so the menu stays open and the next Esc closes
  * it. The menu closing any other way (a click outside, the account button) unmounts the group, which closes a confirm
  * still asking, so it never comes back with the menu. A disabled control loses focus, so when a change answers, the
- * switch takes focus back (Amendment 1, item 7). When the group mounts or openRequest rises past focusHandled
+ * switch takes focus back (Amendment 1, item 7), or, when no readable answer came and no switch stands, the title of the
+ * panel in its place (Amendment 3). When the group mounts or openRequest rises past focusHandled
  * (openSwitch(), LockLine's CH330), the switch takes focus and the request is recorded, so a later open by the account
  * button moves no focus.
  */
@@ -40,6 +41,7 @@ export default function FirmwareSafetyGroup({ onReload = null } = {}) {
   const rootRef = useRef(null);
   const switchRef = useRef(null);
   const titleRef = useRef(null);
+  const failureRef = useRef(null);
   const focusSwitch = () => { if (switchRef.current) switchRef.current.focus(); };
 
   useEffect(() => {
@@ -66,6 +68,18 @@ export default function FirmwareSafetyGroup({ onReload = null } = {}) {
     const el = document.activeElement;
     if (!el || el === document.body || (rootRef.current && rootRef.current.contains(el))) focusSwitch();
   }, [out]);
+
+  // With no readable answer the panel takes the switch's place, so its title takes the focus the switch or the confirm had.
+  // A menu opened on a panel already there moves no focus.
+  const alone = view.body === 'unknown';
+  const wasAlone = useRef(alone);
+  useEffect(() => {
+    const was = wasAlone.current;
+    wasAlone.current = alone;
+    if (was || !alone) return;
+    const el = document.activeElement;
+    if ((!el || el === document.body || (rootRef.current && rootRef.current.contains(el))) && failureRef.current) failureRef.current.focus();
+  }, [alone]);
 
   const onKeyDown = (e) => {
     if (e.key !== 'Escape' || !asking) return;
@@ -118,7 +132,7 @@ export default function FirmwareSafetyGroup({ onReload = null } = {}) {
       )}
       {view.failure && (
         <div role="alert" className="explorer-failure explorer-safety-panel">
-          <p className="explorer-failure-title body-small">{view.failure.title}</p>
+          <p ref={failureRef} tabIndex={-1} className="explorer-failure-title body-small">{view.failure.title}</p>
           <p className="body-small">{view.failure.sentence}</p>
           {view.failure.tryAgain && <Button variant="secondary" onClick={() => tryAgain()}>{view.failure.tryAgain}</Button>}
           {view.failure.reload && <Button variant="secondary" onClick={reload}>{view.failure.reload}</Button>}
