@@ -380,7 +380,10 @@
   };
 
   /** For a read of the list that has no button of its own. It is said in the corner, so nothing on the page moves. */
-  const atList = (text) => patchChildren($('list-wait'), text ? [element('div', { className: 'toast' }, element('p', { textContent: text }))] : []);
+  const atList = (text) => {
+    patchChildren($('list-wait'), text ? [element('div', { className: 'toast' }, element('p', { textContent: text }))] : []);
+    syncToastClear();
+  };
 
   const ADD_KEY = 'Ask someone on the team to add it.';
   /* What each limit of lib/caps.js counts. The page cannot see the disk, but a brain has to be deleted to free any. */
@@ -502,6 +505,7 @@
     refused.delete(slug);
     asking.delete(slug);
     $('said').replaceChildren();
+    syncToastClear();
     const pressed = Date.now();
     let toRead = false;
     const about = doing(slug, was);
@@ -862,6 +866,22 @@
       });
     }
     document.querySelectorAll('.edge').forEach(skin.outline);
+    syncToastClear();
+  }
+
+  /** Leaves room under the footer while a fixed message sits at the bottom of the window. */
+  function syncToastClear() {
+    const rootStyle = document.documentElement?.style;
+    if (!rootStyle?.setProperty || !rootStyle?.removeProperty) return;
+    const fixedBox = innerWidth > 860 ? document.querySelector?.('.corner') : $('list-wait');
+    if (fixedBox && !fixedBox.closest?.('[hidden]') && fixedBox.querySelector?.('.toast')) {
+      const toastHeight = fixedBox.getBoundingClientRect?.().height ?? 0;
+      if (toastHeight > 0) {
+        rootStyle.setProperty('--toast-clear', `${Math.ceil(toastHeight + 22)}px`);
+        return;
+      }
+    }
+    rootStyle.removeProperty('--toast-clear');
   }
 
   /** A question belongs to the state it was asked in. */
@@ -977,12 +997,14 @@
     const box = element('div', { className: 'toast' });
     const close = () => {
       box.remove();
+      syncToastClear();
       const at = $(`brain-${slug}`) ?? $($('yours').hidden ? 'new-title' : 'yours-title');
       at.focus({ preventScroll: true });
     };
     box.append(element('p', {}, ...(link ? [drawing(TICK)] : []), element('span', { textContent: text })),
       element('div', { className: 'acts' }, ...(link ? [link] : []), button('Close', close)));
     $('said').append(box);
+    syncToastClear();
     if (!link) box.scrollIntoView({ block: 'nearest' }); // it answers a press, and on a narrow page it is above the rows
   }
 
@@ -1236,9 +1258,148 @@
     }
   });
 
+  const LOOK_KEY = 'tapestry_look';
+  const LOOK_SKINS = { linen: '2', kilim: '1' };
+  const LOOK_CHOICES = ['linen', 'kilim'];
+  const LOOK_FONTS = { linen: "400 15.5px 'Instrument Sans'", kilim: '400 16px Commissioner' };
+  const LOOK_FONT_WAIT_MS = 120;
+  const warmedFonts = new Map();
+  let wantedLook = 'linen';
+  let lookChange = 0;
+  const normalizeLook = (value) => (Object.hasOwn(LOOK_SKINS, value) ? value : 'linen');
+  function readStoredLook() {
+    try {
+      const stored = window.localStorage.getItem(LOOK_KEY);
+      return Object.hasOwn(LOOK_SKINS, stored) ? stored : null;
+    } catch {
+      return null;
+    }
+  }
+  function writeLook(look) {
+    try { window.localStorage.setItem(LOOK_KEY, look); } catch { /* storage blocked: still apply for this page */ }
+  }
+  function cookieDomainFor(hostName) {
+    const trimmed = String(hostName || '').trim().toLowerCase();
+    if (!trimmed || trimmed.includes(':')) return null;
+    const bare = trimmed.replace(/\.$/, '');
+    if (!bare.includes('.') || /^\d+(?:\.\d+)*$/.test(bare)) return null;
+    return bare;
+  }
+  function writeLookCookie(look) {
+    if (!Object.hasOwn(LOOK_SKINS, look)) return;
+    const attrs = [`${LOOK_KEY}=${look}`, 'Path=/', 'Max-Age=31536000', 'SameSite=Lax'];
+    const domain = cookieDomainFor(location.hostname);
+    if (domain) attrs.push(`Domain=${domain}`);
+    if (location.protocol === 'https:') attrs.push('Secure');
+    try { document.cookie = attrs.join('; '); } catch { /* cookie refused: choice still applies */ }
+  }
+  function syncLook(look) {
+    LOOK_CHOICES.forEach((choice) => {
+      const btn = $(`look-${choice}`);
+      if (!btn || typeof btn.setAttribute !== 'function') return;
+      const active = choice === look;
+      btn.setAttribute('aria-checked', active ? 'true' : 'false');
+      btn.tabIndex = active ? 0 : -1;
+    });
+  }
+  function warmLookFont(look) {
+    const face = LOOK_FONTS[look];
+    const fonts = document.fonts;
+    if (!face || !fonts || typeof fonts.load !== 'function') return null;
+    if (warmedFonts.get(look) === true) return null;
+    try {
+      if (typeof fonts.check === 'function' && fonts.check(face)) {
+        warmedFonts.set(look, true);
+        return null;
+      }
+    } catch { /* fall through to load */ }
+    if (warmedFonts.has(look)) return warmedFonts.get(look);
+    let loading;
+    try {
+      loading = Promise.resolve(fonts.load(face))
+        .then(() => { warmedFonts.set(look, true); }, () => { warmedFonts.delete(look); });
+    } catch {
+      return null;
+    }
+    warmedFonts.set(look, loading);
+    return loading;
+  }
+  function keepLookInPlace(beforeTop) {
+    const control = $('look');
+    if (beforeTop === null || !control?.getBoundingClientRect || typeof window.scrollBy !== 'function') return;
+    const shift = control.getBoundingClientRect().top - beforeTop;
+    if (Math.abs(shift) > 0.5) window.scrollBy(0, shift);
+  }
+  function applyLook(look, id, { redraw, focusChoice }) {
+    const control = $('look');
+    const beforeTop = redraw && control?.getBoundingClientRect ? control.getBoundingClientRect().top : null;
+    document.documentElement?.setAttribute?.('data-skin', LOOK_SKINS[look]);
+    syncLook(look);
+    if (focusChoice) $(`look-${look}`)?.focus?.({ preventScroll: true });
+    if (redraw) {
+      draw();
+      keepLookInPlace(beforeTop);
+      document.fonts?.ready?.then?.(() => {
+        if (id !== lookChange) return;
+        draw();
+        keepLookInPlace(beforeTop);
+      });
+    }
+  }
+  function chooseLook(value, opts = {}) {
+    const options = { persist: true, redraw: true, focusChoice: false, ...opts };
+    const look = normalizeLook(value);
+    wantedLook = look;
+    const id = ++lookChange;
+    // Stored before the wait for the font, so a page left at once keeps the choice.
+    if (options.persist) {
+      writeLook(look);
+      writeLookCookie(look);
+    }
+    const loading = options.redraw ? warmLookFont(look) : null;
+    if (!loading) {
+      applyLook(look, id, options);
+      return;
+    }
+    let timer = null;
+    const wait = new Promise((resolve) => {
+      timer = setTimeout(resolve, LOOK_FONT_WAIT_MS);
+      loading.then(resolve, resolve);
+    });
+    wait.then(() => {
+      clearTimeout(timer);
+      if (id !== lookChange) return;
+      applyLook(look, id, options);
+    });
+  }
+  LOOK_CHOICES.forEach((choice) => {
+    const btn = $(`look-${choice}`);
+    btn?.addEventListener?.('click', () => chooseLook(choice));
+  });
+  const lookGroup = $('look');
+  lookGroup?.addEventListener?.('pointerenter', () => LOOK_CHOICES.forEach(warmLookFont));
+  lookGroup?.addEventListener?.('pointerdown', () => LOOK_CHOICES.forEach(warmLookFont));
+  lookGroup?.addEventListener?.('focusin', () => LOOK_CHOICES.forEach(warmLookFont));
+  lookGroup?.addEventListener?.('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const delta = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!delta) return;
+    e.preventDefault();
+    const current = LOOK_CHOICES.indexOf(wantedLook);
+    const next = LOOK_CHOICES[(Math.max(0, current) + delta + LOOK_CHOICES.length) % LOOK_CHOICES.length];
+    chooseLook(next, { focusChoice: true });
+  });
+  const storedLook = readStoredLook();
+  if (storedLook) writeLookCookie(storedLook);
+  chooseLook(storedLook ?? 'linen', { persist: false, redraw: false });
+
   $('host').append(...breakable(HOST));
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(draw).observe($('main'));
+    const toastWatch = new ResizeObserver(syncToastClear);
+    const cornerBox = document.querySelector?.('.corner');
+    if (cornerBox) toastWatch.observe(cornerBox);
+    if ($('list-wait')) toastWatch.observe($('list-wait'));
     document.fonts.ready.then(draw);
   }
 }());
