@@ -17,6 +17,8 @@
  *   CP9  [AC7]       the sheet: where focus goes, Escape, and another row
  *   CP10 [AC7]       how far the window scrolls to show the row and the sheet
  *   CP11 [AC8]       a wider window has the preview it had
+ *   CP13 [AC2]       nothing watches a row of tabs that has gone
+ *   CP14 [AC4]       "Preview" where a bar is too narrow for it to stand beside the name
  */
 
 const fs = require('fs');
@@ -236,6 +238,28 @@ test('CP11 [AC8]: in a window of 861 px or more the preview is the card or the c
     await press(app.env, all(tree(), (n) => n.type === 'button' && flat(n) === 'Preview')[0]);
     same(byClass(tree(), 'explorer-preview-panel').map((p) => [has(p, 'explorer-preview-sheet'), has(p, 'explorer-panel-floating')]), [[false, true]], 'another page keeps the floating card');
   });
+});
+
+test('CP13 [AC2]: once an address turns out to hold no tapestry its tabs are gone, and nothing watches their row any more', async () => {
+  const tab = { getBoundingClientRect: () => ({ left: 0, width: 80 }) };
+  const tabs = (tree) => byClass(tree, 'explorer-tabs')[0];
+  const watching = new Set();
+  class Observer { observe(node) { if (node === tab) watching.add(this); } unobserve() {} disconnect() { watching.delete(this); } }
+  const slow = concepts((s) => (s.includes('/graph/describe-tapestry') ? new Promise((done) => { answerNow = () => done(jsonResp(404, { success: false, error: 'not found', code: 'not-found' })); }) : null));
+  let answerNow;
+  await on(`/explorer/concepts?graph=${keys.missing}`, { answer: slow, observer: Observer, currentTab: tab }, async (app, tree) => {
+    same([!!tabs(tree()), watching.size], [true, 1], 'while the tapestry is read');
+    answerNow();
+    await settle(app);
+    same([!!tabs(tree()), watching.size], [false, 0], 'once it is not found');
+  });
+});
+
+test('CP14 [AC4]: under 280 px, as a phone zoomed to 200% is, "Preview" is the last line of its bar and takes no room beside the name', () => {
+  const NARROW = 'max-width: 279px';
+  const preview = '.explorer .explorer-table.explorer-table-folded tbody .explorer-cell-preview';
+  same([decl(preview, 'position'), decl(preview, 'position', NARROW)], ['absolute', 'static'], 'the button');
+  same(decl('.explorer .explorer-table-folded .explorer-name-line', 'padding-right', NARROW), '0', 'the name');
 });
 
 async function run() {

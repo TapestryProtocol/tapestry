@@ -31,8 +31,9 @@ export default function GraphTabs() {
     const [box, at] = [node.getBoundingClientRect(), tab.getBoundingClientRect()];
     node.scrollLeft = tabScroll({ width: box.width, content: node.scrollWidth, left: at.left - box.left + node.scrollLeft, tab: at.width });
   };
+  const noTabs = !!graphKey && tapestryData.status === 'not-found';
   useLayoutEffect(() => {
-    const node = row.current;
+    const node = noTabs ? null : row.current;
     const current = node && node.querySelector ? node.querySelector('[aria-current="page"]') : null;
     if (!current) return undefined;
     show(current);
@@ -41,10 +42,10 @@ export default function GraphTabs() {
     sizes.observe(node);
     sizes.observe(current);
     return () => sizes.disconnect();
-  }, [pathname, v2, graphKey]);
+  }, [pathname, v2, graphKey, noTabs]);
   // A tab reached by keyboard is shown whole. A pressed one is not moved from under the finger.
   const onFocus = (e) => { if (e.target.matches(':focus-visible')) show(e.target); };
-  if (graphKey && tapestryData.status === 'not-found') return null;
+  if (noTabs) return null;
   const labelName = graphKey ? (tapestryName || graphKey.slice(0, 8)) : WORDS.K1.title;
 
   return (

@@ -754,6 +754,18 @@
   top: calc(var(--fold-top, var(--space-2)) + (1.625rem - var(--control-h)) / 2);   /* level with a name's first line */
   right: var(--fold-end, var(--space-3));
 }
+/* A phone zoomed to 200%: a bar has no room for both, so "Preview" is its last line. */
+@media (max-width: 279px) {
+  .explorer .explorer-table-folded .explorer-name-line {
+    padding-right: 0;
+  }
+  .explorer .explorer-table-folded .explorer-name-line > :last-child {
+    min-width: 0;
+  }
+  .explorer .explorer-table.explorer-table-folded tbody .explorer-cell-preview {
+    position: static;
+  }
+}
 /* The triangle's shape stands where a bar's words start, and every other line starts under the names. */
 .explorer .explorer-table-folded .explorer-triangle,
 .explorer .explorer-table-folded .explorer-triangle-space {

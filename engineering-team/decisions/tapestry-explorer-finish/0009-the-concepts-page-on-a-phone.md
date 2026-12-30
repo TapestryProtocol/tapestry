@@ -26,6 +26,8 @@ A column can give `fold`, what its cell reads in a bar. The counts use the words
 
 The elements stay a table, its rows and its cells, and the thread layer finds the rows where it found them. A browser drops a table's meaning when its rows are laid out another way, so a folded table names its roles.
 
+Under 280 px, which is a phone zoomed to 200%, a bar has no room for the name and "Preview" beside each other, and "Preview" is the bar's last line.
+
 The list has no scroll box of its own when it folds. A box as high as a phone's window inside a page that scrolls holds a finger back. When the page of the list or its order changes, the window goes back to the top of the list if that is out of view above.
 
 ### Decision 4: The preview is a sheet on the folded list

@@ -175,7 +175,7 @@ function routerModule(h, ref) {
   return { module, RouterRoot };
 }
 
-function attachRefs(tree, domMap, doc) {
+function attachRefs(tree, domMap, doc, currentTab = null) {
   const stack = [tree];
   while (stack.length) {
     const x = stack.pop();
@@ -191,6 +191,7 @@ function attachRefs(tree, domMap, doc) {
         blur() { if (doc.activeElement === dom) doc.activeElement = doc.body; },
         addEventListener() {}, removeEventListener() {},
         contains() { return false; },
+        querySelector: (s) => (s === '[aria-current="page"]' ? currentTab : null),
         getBoundingClientRect: () => ({ top: 0, left: 0, right: 240, bottom: 44, width: 240, height: 44 }),
       };
       domMap.set(k, dom);
@@ -346,7 +347,7 @@ function emptyPayload() {
   };
 }
 
-async function mountExplorer({ start = `/explorer/concepts?graph=${kPhysics}`, onSearch, physics = physicsPayload(), who = 'owner', stubs = () => ({}), answer = null, width = 1280 } = {}) {
+async function mountExplorer({ start = `/explorer/concepts?graph=${kPhysics}`, onSearch, physics = physicsPayload(), who = 'owner', stubs = () => ({}), answer = null, width = 1280, observer = null, currentTab = null } = {}) {
   const searchCalls = [];
   const fetchFn = async (url) => {
     const s = typeof url === 'string' ? url : (url && url.url) || String(url);
@@ -386,7 +387,7 @@ async function mountExplorer({ start = `/explorer/concepts?graph=${kPhysics}`, o
   const router = makeRouter(start);
   const ref = { router, React: null, tree: null };
   const domMap = new Map();
-  const restore = install({ window: win, document: doc, fetch: fetchFn, ResizeObserver: win.ResizeObserver });
+  const restore = install({ window: win, document: doc, fetch: fetchFn, ResizeObserver: observer || win.ResizeObserver });
   try {
     const env = jsxEnv({
       stubs: (h) => {
@@ -402,7 +403,7 @@ async function mountExplorer({ start = `/explorer/concepts?graph=${kPhysics}`, o
           ...stubs(h),
         };
       },
-      onCommit: (tree) => attachRefs(tree, domMap, doc),
+      onCommit: (tree) => attachRefs(tree, domMap, doc, currentTab),
     });
     ref.React = env.React;
     const PageMod = env.load(PAGE_FILE);
