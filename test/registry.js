@@ -979,7 +979,7 @@ const suites = [
   { file: 'firmware-install-callers.test.js' },
   // Dedicated POST /api/neo4j/wipe route: access, firmware safety, single transaction, outcome-unknown, cache invalidation. Stack-free.
   { file: 'neo4j-wipe-route.test.js' },
-  // Explorer Set up page: installed-with-error notice, unread-after-install check, and SETUP brain wording. Stack-free.
+  // Explorer Set up page: installed-with-error notice, unread-after-install and lost-answer checks, and SETUP brain wording. Stack-free.
   { file: 'tapestry-explorer-setup.test.js' },
   // Explorer unreached write answers: unreadable 2xx, uncertain title/sentence, Reload instead of Try again. Stack-free.
   { file: 'tapestry-explorer-unreached.test.js' },

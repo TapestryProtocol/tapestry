@@ -1198,6 +1198,7 @@ const SETUP = {
   failed: '{name} could not be installed. {why}',
   installedError: '{name} is installed, but the step ended with an error. {why} Some of it may not be ready to show yet.',
   unreadAfter: 'This page could not read the setup after it sent the install, so it does not know whether {name} was installed.',
+  unanswered: 'This page sent the install of {name} and no clear answer came back, so it does not know whether the install started or finished. Check again before you try again.',
   checkAgain: 'Check again',
   noAnswer: 'The server did not start it. Nothing was installed.',
   reading: 'Looking at your brain…',

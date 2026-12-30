@@ -9,6 +9,10 @@
  *   d. The read after sending returns no data: the unread-after sentence and a "Check again" button; pressing it
  *      makes one GET to setup-status and no request to install-setup, and clears into what the data says.
  *   e. The read after sending returns data with no job for the step: today's refused panel with "Try again".
+ *   g. The install got no readable answer (a proxy's page, or the request threw) and the read after it shows no job for the
+ *      step: the unanswered sentence and "Check again", never "Nothing was installed."; pressing it makes one GET to
+ *      setup-status and no request to install-setup, and brings the Install button back. After an earlier failure, that failure is not shown for the new press.
+ *   h. The same, but the read shows the part in the graph: "Installed" and no notice.
  *   f. The nine replaced values of SETUP call the brain a brain; preserved keys stay as before; no value holds
  *      "your Tapestry", and only SETUP.starting[0] holds "your graph".
  */
@@ -229,6 +233,68 @@ test('J1-e: read after sending returns data with no job for the step: keeps toda
     const want = 'Firmware could not be installed. The server did not start it. Nothing was installed.';
     assert(out.includes(want), `expected ${show(want)} in ${show(out)}`);
     assert(hasButton(s.env.tree, 'Try again'), `expected "Try again" button; text: ${show(out)}`);
+  } finally { s.cleanup(); }
+});
+
+const UNANSWERED = 'This page sent the install of Firmware and no clear answer came back, so it does not know whether the install started or finished. Check again before you try again.';
+
+/** The status reads `before` once, then `after`; the install answers as `installs` does. */
+function lostInstall(calls, before, after, installs) {
+  let statusCall = 0;
+  return async (url, init) => {
+    calls.push({ url, method: (init && init.method) || 'GET' });
+    if (url === STATUS_URL) {
+      statusCall += 1;
+      return jsonRes(200, { success: true, data: statusCall === 1 ? before : after });
+    }
+    if (url === INSTALL_URL) return installs();
+    throw new Error(`unexpected fetch ${url}`);
+  };
+}
+
+for (const [what, installs] of [
+  ['a 504 page', () => htmlRes(504)],
+  ['a request that threw', () => { throw new TypeError('Failed to fetch'); }],
+]) {
+  test(`J1-g: ${what} and no job for the step: the page says it does not know, and Check again reads once and sends no install`, async () => {
+    const calls = [];
+    const s = await mountSetup(lostInstall(calls, baseData(), baseData(), installs));
+    try {
+      await press(s.env, buttonNamed(s.env.tree, 'Install Firmware'));
+      const out = flat(text(s.env.tree));
+      assert(out.includes(UNANSWERED), `expected ${show(UNANSWERED)} in ${show(out)}`);
+      assert(!out.includes('Nothing was installed.') && !out.includes('did not start it'), `must not claim nothing was installed; text: ${show(out)}`);
+      assert(!hasButton(s.env.tree, 'Try again') && !hasButton(s.env.tree, 'Install Firmware'), `no button that sends the install again; text: ${show(out)}`);
+      const check = buttonNamed(s.env.tree, 'Check again');
+      assert(check, `expected "Check again"; text: ${show(out)}`);
+      const before = calls.length;
+      await press(s.env, check);
+      const sent = calls.slice(before);
+      assert(sent.length === 1 && sent[0].url === STATUS_URL && sent[0].method === 'GET', `one GET to setup-status; got ${show(sent)}`);
+      const out2 = flat(text(s.env.tree));
+      assert(!out2.includes(UNANSWERED) && hasButton(s.env.tree, 'Install Firmware'), `the notice goes and Install comes back; got ${show(out2)}`);
+    } finally { s.cleanup(); }
+  });
+}
+
+test('J1-g: a second press whose answer is lost does not show the first press\'s error as its own', async () => {
+  const why = 'Download failed.';
+  const failed = baseData({ job: { step: 'firmware', pack: null, phase: 'download', percent: 0, running: false, error: why, code: 'download-failed', startedAt: '2026-12-29T00:00:00.000Z', finishedAt: '2026-12-29T00:00:10.000Z' } });
+  const s = await mountSetup(lostInstall([], failed, failed, () => htmlRes(504)));
+  try {
+    await press(s.env, buttonNamed(s.env.tree, 'Try again'));
+    const out = flat(text(s.env.tree));
+    assert(out.includes(UNANSWERED) && !out.includes(why), `the answer to this press is not known; got ${show(out)}`);
+  } finally { s.cleanup(); }
+});
+
+test('J1-h: a 504 page and the part is in the graph: Installed, with no notice', async () => {
+  const after = baseData({ graph: 'ready', firmware: { configured: true, installed: true, nodes: 44 } });
+  const s = await mountSetup(lostInstall([], baseData(), after, () => htmlRes(504)));
+  try {
+    await press(s.env, buttonNamed(s.env.tree, 'Install Firmware'));
+    const out = flat(text(s.env.tree));
+    assert(out.includes('Installed') && out.includes('44 nodes') && !out.includes('no clear answer'), `got ${show(out)}`);
   } finally { s.cleanup(); }
 });
 
