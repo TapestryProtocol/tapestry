@@ -1,0 +1,42 @@
+# Test Plan: Story 12, The page fills the window
+
+**Story:** `engineering-team/stories/tapestry-explorer-finish/12-the-page-fills-the-window.md`
+**ADR:** `engineering-team/decisions/tapestry-explorer-finish/0007-two-rows-and-a-left-column.md`
+**Date:** 2026-12-30
+**Status:** Waiting for the owners' approval
+
+## Coverage map
+
+The PF tests are in `test/tapestry-explorer-page-frame.test.js`. All thirteen were written before the code and failed.
+
+| Criterion | Test | Before the change |
+|---|---|---|
+| AC1 | PF1: the tabs, the picker and the search in that order, and no second set of tabs | the row holds the picker, the trail and the search |
+| AC2 | PF2: five states with no second row | see below |
+| AC4 | PF9: no greatest width under `explorer-wide` alone, and Set up without that class | the rule is absent |
+| AC5 | PF10: no least width and no cell kept on one line | one rule of each |
+| AC6 | PF3: six titles and the line above them. PF4: a name that is being read, and none | no left column |
+| AC7 | PF5: the order of the column, for concepts, nodes, the search and a graph that can't be read | no left column |
+| AC8 | PF6: the filter and the choices from the column. PF7: "New concept". PF12: one woven list | no left column |
+| AC9 | PF7: focus after the form closes. PF11: focus after a concept is deleted | no left column |
+| AC10 | PF8: the line first on a concept's page and a node's | no such line |
+| AC11, AC12 | PF13: the widths of the column, where it changes, and the sheet in Linen | the measures are absent |
+
+PF2 failed at first because the test gave the Set up page no answer to its own read. With an answer it passes before and after the change. It guards the states that must stay as they are.
+
+## Suites whose expectations change
+
+- `tapestry-explorer-page`, `-lib`, `-nodes`, `-picture`, `-three-states` and `-tapestry` expect the graph's name as the title.
+- `tapestry-explorer-trail`, `-top-bar`, `-panels` and `-appearance-a11y` read the context row and its measures.
+- `brain-threads` TH15 allows the threads for one table. It now allows two.
+- `tapestry-explorer-kilim` and `-linen` list each rule that one sheet has and the other lacks.
+
+## Checked in a browser
+
+A stylesheet read as text can't say whether a table fits. These are checked in Chromium, in both looks, Light and Dark, at 760, 820, 859, 861, 1024, 1339, 1341, 1440 and 1920 px:
+
+- the second row's lines, and that nothing in it is cut;
+- that no table and no page scrolls sideways, with the longest names and counts of seven figures;
+- Home, Connect, Settings, Advanced, the sign-in page and Set up, pixel by pixel against the build before the change;
+- axe-core on each page against the same build;
+- the order of the Tab key.
