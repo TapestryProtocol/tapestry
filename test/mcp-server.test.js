@@ -15,6 +15,7 @@
  *   C1–C9   calling tools, compact raw JSON answers, MCP lean/page defaults & override, paging, refusals [AC3; ADR 0001 D7, D8]
  *   S1–S6   sign-in, session reuse, repeated 401 retry, declared 401, CLI config, startup errors   [AC4; ADR 0001 D2, D3]
  *   N1–N4   MCP instructions generated from clients/cli/skill/SKILL.md and drift detection         [AC5]
+ *   N5–N8   the opening words, the brain's address in them, the words without one, and the tool they name [ADR 0001 Amendment 2026-12-30]
  *   W1–W10  gated write phases (Story 2, ADR mcp-server/0002): off default, phase-1, phase-2,
  *           catalog validation, missing-write warnings, never-offered & unoffered call guards     [Story 2 AC1–AC6]
  *   (named) the deploy-safety read signs in when the instance asks for it, and only then          [ADR security-auth-exposure/0012]
@@ -2095,6 +2096,102 @@ test('N4: a skill missing "## Answering" or "## The operations, by job" stops th
     try { createTapestryMcpFactory({ client, config, skillMarkdown: broken, onWarning: () => {} }); } catch (e) { threw = e; }
     assert(threw && threw.message.includes(heading), `a skill without "${heading}" must stop the server at start, naming the heading; got ${show(threw && threw.message)}`);
   }
+});
+
+/** The settled opening words (ADR 0001 Amendment 2026-12-30), for one address or, with null, without one. */
+function openingWords(address) {
+  const at = address ? `, at ${address}` : '';
+  return [
+    `This connects you to one brain: a graph of what its owner has put in it${at}.`,
+    '',
+    '## When to use it',
+    '- When your person asks about themselves, their work or anything they may have put in their brain, look here first, before your own memory and before other sources. If you answer from somewhere else, say so.',
+    `- If more than one brain is connected, name the one you read.${address ? ` This one is ${address}.` : ''}`,
+    '',
+    '## How to work in it',
+    '- The brain may hold its own method. If you were given that method as a page, use the page. Otherwise, before your first answer, look up the entry whose whole name is "answering from a graph" with `graph_resolve` and read it first: it says where its steps and their rules are. The steps are entries of their own, linked from it. Walk to them and take them in the order their names give. Before you add anything, do the same with "building a graph from sources". If the brain has neither entry, the rules below are enough.',
+    '',
+    '## Where a write goes',
+    `- What you save here is saved in this brain${at}. A key that begins \`local#\` marks an entry made in this brain. It does not mean the entry is on your person's computer.`,
+  ].join(NL);
+}
+
+test('N5: over stdio the instructions open with the settled words, naming the brain by its host in three places, then the writes note, then the answering rules (ADR 0001 Amendment 2026-12-30)', async () => {
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: REAL.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const instructions = mcp.client.getInstructions();
+    const { host } = new URL(REAL.url);
+    const want = [openingWords(host), '', 'Writes are disabled (TAPESTRY_MCP_WRITES=off; reads only).', '', '## Answering rules', ''].join(NL);
+    assert(instructions.startsWith(want), `instructions must open with the settled words; got ${show(instructions.slice(0, want.length))}`);
+    assert(instructions.split(host).length === 4, `the address must appear in three places; got ${instructions.split(host).length - 1}`);
+    assert(!instructions.includes(REAL.url), 'the address must be the host, not the whole URL');
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('N6: without an address the opening words still read whole, and everything after the writes note is the skill\'s, the same with an address or without (ADR 0001 Amendment 2026-12-30)', async () => {
+  const { buildInstructions } = await import(pathToFileURL(path.join(MCP_DIR, 'src/instructions.js')).href);
+  const skillMarkdown = fs.readFileSync(SKILL, 'utf8');
+  const writesNote = 'The writes note.';
+  const asTools = (text) => text.replace(/`([a-z]+) ([a-z][a-z0-9-]*)`/g, (m, g, n) => `\`${toolName(g, n)}\``);
+  const rules = skillMarkdown.split(`${NL}## Answering${NL}`)[1].split(`${NL}## `)[0].split(NL).filter((l) => l.startsWith('- '));
+  const rows = parseSkillJobs(skillMarkdown).filter(({ ops }) => ops.length > 0)
+    .map(({ job, ops }) => `| ${job} | ${ops.map((o) => `\`${toolName(o.group, o.name)}\``).join(', ')} |`);
+  const rest = [
+    '', writesNote, '', '## Answering rules', ...rules.map(asTools), '', '## Offered tools, by job', '', '| Job | Tools |', '|---|---|', ...rows,
+    '', 'Each tool\'s exact input schema, description and annotations come from `tools/list` on this instance.',
+  ].join(NL);
+  for (const [label, brainAddress] of [['a host', 'book.tapestry.ninja'], ['a host and port', 'localhost:8080'], ['null', null], ['nothing', undefined], ['an empty text', '']]) {
+    const got = buildInstructions({ skillMarkdown, writesNote, brainAddress });
+    const want = `${openingWords(brainAddress || null)}${NL}${rest}`;
+    assert(got === want, `with ${label} as the address the instructions must be the opening words and the unchanged rest; got ${show(got)}`);
+  }
+  const bare = openingWords(null);
+  assert(!/undefined|null|\bat\s*[,.]|This one is/.test(bare), `the words without an address must leave no gap; got ${show(bare)}`);
+});
+
+test('N7: the brain\'s address is the instance\'s host, and none, whatever that host is, when the connector serves other machines (ADR 0001 Amendment 2026-12-30)', async () => {
+  const { brainAddressOf } = await import(pathToFileURL(path.join(MCP_DIR, 'src/brain-address.js')).href);
+  const pub = 'https://mcp.example.com';
+  for (const [origin, publicUrl, want] of [
+    ['https://book.tapestry.ninja', undefined, 'book.tapestry.ninja'],
+    ['https://book.tapestry.ninja', pub, null],
+    ['https://brain-7:8443', pub, null],
+    ['https://10.0.0.7', pub, null],
+    ['https://book.tapestry.ninja', 'http://localhost:8787', 'book.tapestry.ninja'],
+    ['https://book.tapestry.ninja:8443', null, 'book.tapestry.ninja:8443'],
+    ['http://localhost:8080', null, 'localhost:8080'],
+    ['http://localhost:8080', 'http://127.0.0.1:8787', 'localhost:8080'],
+    ['http://[::1]:8080', null, '[::1]:8080'],
+    ['http://localhost:8080', pub, null],
+    ['http://127.0.0.1:8080', pub, null],
+    ['http://[::1]:8080', pub, null],
+    ['http://brain.localhost:8080', pub, null],
+    [undefined, null, null],
+    ['', null, null],
+    ['not a url', null, null],
+  ]) {
+    const got = brainAddressOf(origin, { publicUrl });
+    assert(got === want, `${show(origin)} behind ${show(publicUrl)} must give ${show(want)}; got ${show(got)}`);
+  }
+});
+
+test('N8: the tool the opening words look the method up with is the mapped name of `graph resolve`, offered by the real catalog, and not written out in the source (ADR 0001 Amendment 2026-12-30)', async () => {
+  const { toolNameFor } = await mapping();
+  const mapped = toolNameFor('graph', 'resolve');
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: REAL.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const part = mcp.client.getInstructions().split(`## How to work in it${NL}`)[1].split(`${NL}## `)[0];
+    const named = [...part.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+    assert(same(named, [mapped]), `the part must name one tool, ${mapped}; got ${show(named)}`);
+    const offered = (await mcp.client.listTools()).tools.map((t) => t.name);
+    assert(offered.includes(mapped), `${mapped} must be a tool the connector offers`);
+  } finally {
+    await mcp.close();
+  }
+  const src = fs.readFileSync(path.join(MCP_DIR, 'src/instructions.js'), 'utf8');
+  assert(!src.includes(mapped), `clients/mcp/src/instructions.js must take ${mapped} from the mapping, not write it out`);
 });
 
 test('L1: on one connection, a later tools/list follows the instance\'s list as it changes, and a call follows the latest list (AC1; ADR 0001 D1, Option 4C)', async () => {

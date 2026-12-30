@@ -21,6 +21,7 @@ import {
   formatOperationResult,
   formatToolError,
 } from './mapping.js';
+import { brainAddressOf } from './brain-address.js';
 import { buildInstructions, formatWritesNote, loadSkillMarkdown, readSkillSections } from './instructions.js';
 import { httpAllowedWritesForPhase, httpDisallowedInputsForPhase } from './phases.js';
 import { assertWriteAuditLog, extractWriteChange } from './oauth/write-audit.js';
@@ -105,11 +106,13 @@ function policyForCaller(basePolicy, authInfo, { requireAuth = false } = {}) {
 
 /**
  * Create a factory `() => Promise<Server>` usable by both `serveStdio` (stdio) and `createMcpHandler` (HTTP).
+ * `brainAddress` is what the instructions call the brain's address; null leaves it out of them.
  */
 export function createTapestryMcpFactory({
   client,
   config,
   skillMarkdown = loadSkillMarkdown(),
+  brainAddress = brainAddressOf(client.origin),
   getAuth = null,
   requireAuth = false,
   writeAudit = null,
@@ -188,6 +191,7 @@ export function createTapestryMcpFactory({
         : config.writesNote);
     const instructions = buildInstructions({
       skillMarkdown,
+      brainAddress,
       offeredToolNames: offeredNames,
       writesNote,
     });

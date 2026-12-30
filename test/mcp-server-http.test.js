@@ -5014,6 +5014,118 @@ test('HW1: default HTTP server offers reads only as today; phase-1 on keeps a re
   }
 });
 
+test('HW23: over HTTP the instructions name the brain by its host in three places; a server on a public URL names none, wherever its instance is, unless it is given one outright (ADR 0001 Amendment 2026-12-30)', async () => {
+  const initParams = { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'opening', version: '1.0' } };
+  const { host } = new URL(INST.url);
+  const near = await startMcpHttp(baseEnv());
+  try {
+    const pair = await pairBrowser(near);
+    const reg = await registerClient(near.origin);
+    const { tokens } = await directAuthorizeAndExchange(near.origin, { clientId: reg.data.client_id, pairCookie: pair.cookie });
+    const init = await mcpRpc(near, tokens.access_token, 'initialize', initParams);
+    const text = (init.rpc && init.rpc.result && init.rpc.result.instructions) || '';
+    assert(text.startsWith(`This connects you to one brain: a graph of what its owner has put in it, at ${host}.${NL}`)
+      && text.includes(`This one is ${host}.${NL}`) && text.includes(`is saved in this brain, at ${host}. A key`)
+      && text.split(host).length === 4, `the instructions must name ${host} in three places; got ${show(text.slice(0, 1500))}`);
+    assert(text.includes(`${NL}${NL}Writes are disabled for this connection (reads only).${NL}${NL}## Answering rules${NL}`),
+      `the writes note must stand between the opening words and the answering rules; got ${show(text.slice(0, 1800))}`);
+  } finally {
+    await near.close();
+  }
+
+  const pubHost = 'opening.example.test';
+  const pubOrigin = `https://${pubHost}`;
+  const pubCb = 'https://claude.ai/api/mcp/auth_callback';
+  /** Sign in at a server on the public URL, listening on `port`, and answer the instructions it sends. */
+  const instructionsOf = async (srv, port) => {
+    const send = (reqPath, opts) => rawHttpRequest(`http://127.0.0.1:${port}`, reqPath, { ...opts, headers: { Host: pubHost, ...opts.headers } });
+    const pair = await pairBrowser(srv, { hostHeader: pubHost, rawPort: port });
+    const reg = await send('/oauth/register', {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_name: 'Far Assistant', redirect_uris: [pubCb] }),
+    });
+    assert(reg.status === 201, `register failed: ${reg.status} ${reg.body}`);
+    const clientId = JSON.parse(reg.body).client_id;
+    const verifier = 'opening_words_test_pkce_verifier_0123456789_abcdef';
+    const au = authorizeUrl(pubOrigin, { clientId, redirectUri: pubCb, verifier });
+    const page = await send(`${au.pathname}${au.search}`, { method: 'GET', headers: { Cookie: pair.cookie } });
+    assert(page.status === 200, `consent page failed: ${page.status}`);
+    const consentCookie = [].concat(page.headers['set-cookie'])[0].split(';')[0];
+    const { data } = parseConsentPage(page.body);
+    const body = JSON.stringify(data.body);
+    const approved = await send('/oauth/authorize', {
+      headers: {
+        Origin: pubOrigin,
+        'Content-Type': 'application/json',
+        Cookie: mergeCookies(pair.cookie, consentCookie),
+        Authorization: nostrAuth(signApproval(OWNER, { url: data.url, body, content: data.content })),
+      },
+      body,
+    });
+    assert(approved.status === 200, `consent failed: ${approved.status} ${approved.body}`);
+    const code = new URL(JSON.parse(approved.body).redirect_to).searchParams.get('code');
+    const tok = await send('/oauth/token', {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code', code, client_id: clientId, redirect_uri: pubCb, code_verifier: verifier, resource: `${pubOrigin}/mcp`,
+      }).toString(),
+    });
+    assert(tok.status === 200, `token exchange failed: ${tok.status} ${tok.body}`);
+    const init = await send('/mcp', {
+      headers: {
+        Authorization: `Bearer ${JSON.parse(tok.body).access_token}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: initParams }),
+    });
+    const rpc = parseSseOrJson(init.body);
+    return (rpc && rpc.result && rpc.result.instructions) || '';
+  };
+  const assertNoAddress = (label, text, hosts) => {
+    assert(text.startsWith(`This connects you to one brain: a graph of what its owner has put in it.${NL}`)
+      && text.includes(`name the one you read.${NL}`) && text.includes('is saved in this brain. A key'),
+    `${label}: the opening words must leave the address out; got ${show(text.slice(0, 1800))}`);
+    for (const h of [...hosts, pubHost]) assert(!text.includes(h), `${label}: the instructions must not show ${h}; got ${show(text.slice(0, 1800))}`);
+  };
+  const pubEnv = { TAPESTRY_MCP_PUBLIC_URL: pubOrigin, TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb };
+
+  const pub = await startMcpHttp(baseEnv(pubEnv));
+  try {
+    assertNoAddress('an instance on the same machine', await instructionsOf(pub, listeningPortOf(pub.proc)), [host, '127.0.0.1']);
+  } finally {
+    await pub.close();
+  }
+
+  // An instance on a host of its own, which no loopback fixture can be, and an address given outright: in this process.
+  const { startHttpServer } = await import(pathToFileURL(path.join(MCP_DIR, 'src/http.js')).href);
+  const { loadConfig } = await import(pathToFileURL(path.join(MCP_DIR, 'src/config.js')).href);
+  const far = 'brain.example.test';
+  const client = {
+    origin: `https://${far}`,
+    async fetchOperations() { return { caller: { role: 'admin', pubkey: ADMIN.pubkey }, operations: [] }; },
+    async callOperation() { throw new Error('must not be called'); },
+  };
+  const given = 'book.example.test';
+  for (const brainAddress of [undefined, given]) {
+    const home = newHome();
+    const config = loadConfig(cleanEnv(baseEnv({ ...pubEnv, TAPESTRY_HOME: home, TAPESTRY_MCP_PORT: '0' })), ['--http']);
+    const running = await startHttpServer({ client, config, brainAddress, onWarning: () => {}, onError: () => {} });
+    try {
+      const text = await instructionsOf({ home }, running.server.address().port);
+      if (!brainAddress) assertNoAddress('an instance on a public host', text, [far]);
+      else {
+        assert(text.startsWith(`This connects you to one brain: a graph of what its owner has put in it, at ${given}.${NL}`)
+          && text.includes(`This one is ${given}.${NL}`) && text.includes(`is saved in this brain, at ${given}. A key`)
+          && text.split(given).length === 4 && !text.includes(far) && !text.includes(pubHost),
+        `an address given outright must be shown in the three places, and no other; got ${show(text.slice(0, 1800))}`);
+      }
+    } finally {
+      await running.close();
+    }
+  }
+});
+
 test('HW2: writing grant executes all three phase-1 writes against the real catalog, refuses tolerate and non-phase-1 ops, and repeats change or remove nothing', async () => {
   const CEG = require(path.join(ROOT, 'test/helpers/createElementGraph.js'));
   const GF = require(path.join(ROOT, 'test/helpers/graphFake.js'));
