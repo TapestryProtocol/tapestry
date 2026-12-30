@@ -21,6 +21,7 @@
  *   CP13 [AC2]       nothing watches a row of tabs that has gone
  *   CP14 [AC4]       "Preview" where a bar is too narrow for it to stand beside the name
  *   CP15 [AC7, AC8]  the sheet closes when the rows under it change, and where focus is then
+ *   CP16 [AC2]       a bar too narrow for its links, which wrap and stay on its ground
  */
 
 const fs = require('fs');
@@ -107,6 +108,7 @@ test('CP2 [AC2, AC3]: on a page with the mark the tabs are one row that scrolls 
   same(decl(`${at} .explorer-context-row .explorer-tab`, 'flex', NARROW), '1 0 auto', 'no tab is squeezed');
   same(decl(`${at} .explorer-context-tools`, 'flex-wrap', NARROW), 'wrap', 'the picker and the search');
   same(decl(`${at} .explorer-search-field`, 'flex-wrap', NARROW), 'wrap', 'the label and the field');
+  same(decl(`${at} .explorer-search-field`, 'gap', NARROW), 'var(--space-2)', 'a label over its field stands clear of it');
   same(decl('.explorer', 'min-width'), '760px', 'the least width of every other page');
 });
 
@@ -319,6 +321,13 @@ test('CP15 [AC7, AC8]: another order, page, filter or choice closes the sheet an
       same(open(tree), left, `${width}: once the rows have moved`);
     });
   }
+});
+
+test('CP16 [AC2]: under 280 px the first row of the bar takes a second line, so no link stands outside the bar on the page\'s ground', () => {
+  const at = '.explorer.explorer-wide:has([data-explorer-phone]) .brain-top-bar';
+  const NARROW = 'max-width: 279px';
+  same([decl(at, 'height', NARROW), decl(`${at} .brain-top-bar-inner`, 'height', NARROW), decl(`${at} .brain-top-bar-inner`, 'flex-wrap', NARROW)], ['auto', 'auto', 'wrap'], 'the bar is as high as its lines');
+  same(decl(`${at} .brain-top-bar-nav`, 'display', NARROW), 'contents', 'each link takes a place of its own');
 });
 
 async function run() {

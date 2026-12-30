@@ -19,6 +19,8 @@ On a page with that mark, in a window of 860 px or less, the order is the bar's 
 
 The tabs are one row that scrolls sideways. `GraphTabs` moves that row so the current tab is in the middle of it where it can be, and never moves the page. The picker and the search share a line while both fit, by the same room rule as in ADR 0007. On a line of its own, the search's label goes over its field when the two don't fit beside each other.
 
+Under 280 px, which is a phone zoomed to 200%, the first row takes a second line. On one line its last links stood outside the bar, on the page's ground.
+
 ### Decision 3: A row folds into one bar
 `ExplorerTable` takes `folded`. The two concepts lists pass it, and no other list does. `PanelsContext` says when: the page is in one column by the width of the window alone. It asks `pageArrangement`, the function that gives the left column its class, and does not count a docked panel. A docked preview also makes the page one column, in a window of 1,024 to 1,196 px. There the table keeps its cells, because the preview on a wide window is to stay as it is for now.
 
