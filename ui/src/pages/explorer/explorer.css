@@ -391,6 +391,7 @@
     padding-inline: var(--page-pad);
     overflow-x: auto;
     overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--page-pad);
     scrollbar-width: none;
   }
   .explorer.explorer-wide:has([data-explorer-phone]) .explorer-context-row .explorer-tab {
@@ -683,6 +684,98 @@
   .explorer .explorer-table th.explorer-num .explorer-heading {
     justify-content: flex-end;
   }
+}
+
+/* A folded row (ExplorerTable's `folded`; ADR tapestry-explorer-finish/0009 Decision 3): one bar that holds the name with
+   "Preview" at its top right, the counts in words, then where the concept sits. The page scrolls and not the box. A bar
+   is a flex line that wraps, so its cells give up the measures they have as columns. These selectors are long to outrank
+   the ones the looks have for a table of threads. */
+.explorer .explorer-scroll.explorer-scroll-folded {
+  overflow: visible;
+  max-height: none;
+}
+.explorer .explorer-table-folded,
+.explorer .explorer-table-folded > thead,
+.explorer .explorer-table-folded > tbody {
+  display: block;
+}
+.explorer .explorer-table-folded thead tr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  padding-bottom: var(--space-2);
+}
+.explorer .explorer-scroll.explorer-scroll-folded .explorer-table.explorer-table-folded thead tr th {
+  position: static;
+  display: block;
+  padding: 0;
+}
+.explorer .explorer-table-folded .explorer-heading {
+  min-height: var(--control-h);
+}
+.explorer .explorer-table-folded .explorer-term {
+  padding-left: 0;
+}
+.explorer .explorer-table-folded thead .explorer-col-preview {
+  display: none;
+}
+.explorer .explorer-table.explorer-table-folded tbody tr {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0-5) var(--space-3);
+  height: auto;
+  padding: var(--fold-top, var(--space-2)) var(--fold-end, var(--space-3)) var(--space-2-5) calc(var(--fold-start, var(--space-3)) + var(--fold-in, 0px));
+}
+.explorer .explorer-table.explorer-table-folded tbody tr.explorer-row-selected {
+  background: var(--tone-brand-bg);
+}
+.explorer .explorer-scroll.explorer-scroll-folded .explorer-table.explorer-table-folded tbody tr th,
+.explorer .explorer-scroll.explorer-scroll-folded .explorer-table.explorer-table-folded tbody tr td {
+  display: block;
+  padding: 0;
+  background: none;                          /* the row is one ground */
+  text-align: left;
+}
+.explorer .explorer-table.explorer-table-folded tbody .explorer-name,
+.explorer .explorer-table.explorer-table-folded tbody .explorer-one-line {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.explorer .explorer-table.explorer-table-folded tbody .explorer-name {
+  margin-left: calc(-1 * var(--fold-in, 0px));
+}
+.explorer .explorer-table-folded .explorer-name-line {
+  align-items: flex-start;
+  padding-right: calc(var(--control-h) * 1.75);   /* "Preview" stands beside the name */
+}
+.explorer .explorer-table.explorer-table-folded tbody .explorer-cell-preview {
+  position: absolute;
+  top: calc(var(--fold-top, var(--space-2)) + (1.625rem - var(--control-h)) / 2);   /* level with a name's first line */
+  right: var(--fold-end, var(--space-3));
+}
+/* The triangle's shape stands where a bar's words start, and every other line starts under the names. */
+.explorer .explorer-table-folded .explorer-triangle,
+.explorer .explorer-table-folded .explorer-triangle-space {
+  margin: calc((1lh - var(--control-h)) / 2) 0 calc((1lh - var(--control-h)) / 2) calc((var(--shape-sm) - var(--control-h)) / 2);
+  line-height: inherit;
+  font-size: inherit;
+}
+.explorer .explorer-table-folded.explorer-table-described tbody tr {
+  --fold-in: calc((var(--control-h) + var(--shape-sm)) / 2);
+}
+.explorer .explorer-table-folded .explorer-description-box {
+  padding: 0 0 var(--space-1) var(--fold-in, 0px);
+}
+.explorer .explorer-table-folded .explorer-fold-figure {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-table-folded .explorer-fold-none {
+  color: var(--text-muted);
+}
+.explorer .explorer-table-folded .explorer-bar-count {
+  display: inline-block;
+  margin: 0;
 }
 
 /* A cell that holds a button takes the control padding, so a row of one line keeps 48 px and a line (Table card,
@@ -2190,6 +2283,25 @@
   right: var(--space-6);
 }
 :root[data-appearance="dark"] .explorer .explorer-panel-floating {
+  border-color: var(--text-muted);
+}
+/* The preview as a sheet over folded rows (ADR tapestry-explorer-finish/0009 Decision 4): one cell of a grid holds the
+   page's content and the sheet, so the page is as long as the longer. useSheet.js sets the sheet's upper margin. */
+.explorer .explorer-body:has(.explorer-preview-sheet) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.explorer .explorer-body:has(.explorer-preview-sheet) > .explorer-main,
+.explorer .explorer-body:has(.explorer-preview-sheet) > .explorer-preview-sheet {
+  grid-area: 1 / 1;
+}
+.explorer .explorer-preview-panel.explorer-preview-sheet {
+  z-index: var(--z-panel);
+  box-sizing: border-box;
+  width: auto;
+  box-shadow: var(--shadow-lg);
+}
+:root[data-appearance="dark"] .explorer .explorer-preview-sheet {
   border-color: var(--text-muted);
 }
 .explorer .explorer-panel-head {

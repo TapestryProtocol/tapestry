@@ -202,6 +202,17 @@ function tabScroll({ width, content, left, tab }) {
   return Math.round(Math.max(0, Math.min(left - (width - tab) / 2, content - width)));
 }
 
+/**
+ * How far the window scrolls so that a row and the sheet under it are in view together (ADR
+ * tapestry-explorer-finish/0009 Decision 4). `top` is the row's upper edge and `bottom` the sheet's lower edge, from the
+ * top of the window; `bar` is the height of the bar that stays there, and `gap` the least room at either end. A row and
+ * a sheet that don't fit together keep the row, under the bar.
+ */
+function sheetScroll({ top, bottom, bar, height, gap }) {
+  const most = top - bar - gap;
+  return Math.round(most < 0 ? most : Math.min(most, Math.max(0, bottom + gap - height)));
+}
+
 function previewRowKey(target) {
   if (!target || !target.kind) return null;
   if (target.kind === 'concept') return `concept:${target.key}`;
@@ -260,6 +271,7 @@ module.exports = {
   panelLayoutMode,
   pageArrangement,
   tabScroll,
+  sheetScroll,
   previewRowKey,
   previewSummaryKind,
   setPreviewRow,

@@ -9,6 +9,14 @@
  *   CP1  [AC1]       every state of the page has the mark that lets it go below 760 px, and no other page of a graph has
  *   CP2  [AC2, AC3]  the bar on a phone: tabs in one row that scrolls, then the picker and the search
  *   CP3  [AC2]       how far the row of tabs scrolls to show the current one
+ *   CP4  [AC4, AC5]  a row folded into one bar, and the table a screen reader meets
+ *   CP5  [AC4]       what is missing or still being read, in a bar
+ *   CP6  [AC4]       where a row folds and where it does not
+ *   CP7  [AC5]       every order can be chosen
+ *   CP8  [AC6]       no scroll box of its own
+ *   CP9  [AC7]       the sheet: where focus goes, Escape, and another row
+ *   CP10 [AC7]       how far the window scrolls to show the row and the sheet
+ *   CP11 [AC8]       a wider window has the preview it had
  */
 
 const fs = require('fs');
@@ -104,6 +112,130 @@ test('CP3 [AC2]: the row of tabs scrolls so that the current tab is in its middl
   same(tabScroll({ width: 300, content: 700, left: 300, tab: 100 }), 200, 'one in the middle');
   same(tabScroll({ width: 300, content: 700, left: 600, tab: 100 }), 400, 'the last tab');
   same(tabScroll({ width: 800, content: 700, left: 600, tab: 100 }), 0, 'a row that fits');
+});
+
+test('CP4 [AC4, AC5]: a folded row reads its name, the three counts in words, where the concept sits, and "Preview"; the table names its roles, and its rows are still the body\'s own', async () => {
+  await on('/explorer/concepts', {}, (app, tree) => {
+    const t = table(tree());
+    assert(has(t, 'explorer-table-folded'), 'the table is folded');
+    same(reads(barOf(tree(), 'physics glossary entry')), ['physics glossary entry', '1 set', '0 properties', '1 element', 'Under word', 'Preview'], 'a bar');
+    same(reads(barOf(tree(), 'physics manuscript')).slice(1, 4), ['2 sets', '2 properties', '1 element'], 'counts of two');
+    same(reads(barOf(tree(), 'an old one')).slice(1, 5), ['1 set', '1 property', '1,234,567 elements', 'Under no other concept. Outside the concept word'], 'seven figures, and under none');
+    const role = (n) => n.props.role;
+    same([role(t), t.children.filter((c) => c && c.type).map(role)], ['table', ['rowgroup', 'rowgroup']], 'the table');
+    const [head] = all(t, (n) => n.type === 'thead'); const headRow = all(head, (n) => n.type === 'tr')[0];
+    same([role(headRow), [...new Set(cells(headRow).map(role))]], ['row', ['columnheader']], 'its headings');
+    for (const r of bars(tree())) same([role(r), cells(r).map(role)], ['row', ['rowheader', 'cell', 'cell', 'cell', 'cell', 'cell']], 'a row');
+    same(all(headRow, (n) => n.type === 'th' && n.props.style).length, 0, 'no width of a column');
+    same(all(tree(), (n) => n.type === 'svg' && has(n, 'skin-loom')).length, 2, 'the threads of the rows and of the choices');
+  });
+  await on(`/explorer/concepts${IN}`, {}, (app, tree) => same(reads(barOf(tree(), 'physics manuscript')), ['physics manuscript', '2 sets', '2 properties', '1 element', 'Under word', 'Preview'], 'a tapestry\'s'));
+});
+
+test('CP5 [AC4]: a bar still shows "retired", "no name of its own", the triangle and its description, a waiting bar for what is being read, and what could not be counted or read after its heading', async () => {
+  await on('/explorer/concepts', {}, async (app, tree) => {
+    same(flat(cells(barOf(tree(), 'an old one'))[0]), `an old one ${WORDS.CH505}`, 'a retired concept');
+    barOf(tree(), WORDS.X84);
+    const triangle = (r) => byClass(r, 'explorer-triangle');
+    same([triangle(barOf(tree(), 'physics glossary')).length, triangle(barOf(tree(), 'an old one')).length], [1, 0], 'triangles');
+    await press(app.env, triangle(barOf(tree(), 'physics glossary'))[0]);
+    same(flat(byClass(cells(barOf(tree(), 'physics glossary'))[0], 'explorer-description-box')[0]), 'Glossary entries.', 'the description is in the bar');
+  });
+  const bare = rows().map(({ counts, placement, ...r }) => r);
+  const names = (then) => (s) => {
+    if (!s.includes('/graph/list-concepts')) return null;
+    if (/counts=|placement=/.test(s)) return then();
+    return jsonResp(200, { success: true, data: { pov: { name: 'everyone' }, kept: 4, leftOut: 0, cursor: null, word: keys.word, concepts: bare } });
+  };
+  await on('/explorer/concepts', { answer: names(() => new Promise(() => {})) }, (app, tree) => {
+    const r = barOf(tree(), 'physics glossary');
+    same([reads(r).slice(1, 5), cells(r).slice(1, 5).map((c) => byClass(c, 'explorer-bar').length)], [['sets', 'properties', 'elements', ''], [1, 1, 1, 1]], 'while it is read');
+  });
+  await on('/explorer/concepts', { answer: names(() => jsonResp(500, { success: false })) }, (app, tree) => {
+    same(reads(barOf(tree(), 'physics glossary')).slice(1, 5), ['Sets Not counted', 'Properties Not counted', 'Elements Not counted', 'Sits under Not read'], 'not read');
+  });
+});
+
+test('CP6 [AC4]: a row folds at 860 px and not at 861, not beside a docked preview, and in no other list', async () => {
+  const folded = (tree) => byClass(tree, 'explorer-table-folded').length;
+  for (const [width, want] of [[320, 1], [759, 1], [860, 1], [861, 0], [1440, 0]]) await on('/explorer/concepts', { width }, (app, tree) => same(folded(tree()), want, `${width}`));
+  await on('/explorer/concepts', { width: 1100 }, async (app, tree) => {
+    await press(app.env, all(tree(), (n) => n.type === 'button' && flat(n) === 'Preview')[0]);
+    same([byClass(tree(), 'explorer-columns-one').length, folded(tree())], [1, 0], 'one column beside a docked preview');
+    same(reads(barOf(tree(), 'physics manuscript')).slice(1, 4), ['2', '2', '1'], 'its cells as they were');
+    same(all(table(tree()), (n) => n.props.role).length, 0, 'and no role added');
+  });
+  await on(`/explorer/nodes${IN}`, {}, (app, tree) => same([byClass(tree(), 'explorer-table').length > 0, folded(tree())], [true, 0], 'the Nodes table'));
+});
+
+test('CP7 [AC5]: a folded list has a sort control for each of its five columns', async () => {
+  await on('/explorer/concepts', {}, async (app, tree) => {
+    const controls = () => byClass(table(tree()), 'explorer-sort');
+    same(controls().map((b) => b.props['aria-label']), WORDS.X86.map((w, i) => (i ? `Sort by ${w}` : `Sort by ${w}, A to Z`)), 'the controls');
+    await press(app.env, controls()[4]); await settle(app);
+    same([app.router.location().search.includes('sort=sits-under'), all(table(tree()), (n) => n.type === 'th' && n.props['aria-sort']).map((n) => n.props['aria-sort'])], [true, ['ascending']], 'by "Sits under"');
+  });
+});
+
+test('CP8 [AC6]: a folded list has no scroll box of its own', async () => {
+  const at = '.explorer .explorer-scroll.explorer-scroll-folded';
+  same([decl(at, 'overflow'), decl(at, 'max-height')], ['visible', 'none'], 'the box');
+  await on('/explorer/concepts', {}, (app, tree) => same(byClass(tree(), 'explorer-scroll-folded').length, 1, 'the class'));
+  await on('/explorer/concepts', { width: 1440 }, (app, tree) => same(byClass(tree(), 'explorer-scroll-folded').length, 0, 'a wide window'));
+});
+
+/** Press a row's "Preview" as a browser does, with the button as the event's own. */
+async function preview(app, name) {
+  const b = all(app.env.tree, (n) => n.type === 'button' && n.props['aria-label'] === `Preview ${name}`)[0];
+  const button = { name, isConnected: true, focus() { app.doc.activeElement = button; }, closest: () => null };
+  b.props.onClick({ currentTarget: button, preventDefault() {}, stopPropagation() {} });
+  await settle(app);
+  return button;
+}
+const closeOf = (tree) => all(byClass(tree, 'explorer-preview-panel')[0], (n) => n.type === 'button' && n.props['aria-label'] === WORDS.AN5)[0];
+
+test('CP9 [AC7]: on a folded list the preview is a sheet; focus goes to "Close", and back to the row\'s "Preview" from "Close" and from Escape; another row\'s "Preview" moves it', async () => {
+  for (const at of ['/explorer/concepts', `/explorer/concepts${IN}`]) {
+    await on(at, {}, async (app, tree) => {
+      const sheet = () => byClass(tree(), 'explorer-preview-panel');
+      const first = await preview(app, 'physics glossary entry');
+      same([sheet().length, has(sheet()[0], 'explorer-preview-sheet'), has(sheet()[0], 'explorer-panel-floating')], [1, true, false], 'a sheet, and no floating card');
+      same(app.doc.activeElement === closeOf(tree()).props.ref.current, true, 'focus is on Close');
+      await press(app.env, closeOf(tree())); await settle(app);
+      same([sheet().length, app.doc.activeElement === first], [0, true], 'Close');
+      const again = await preview(app, 'physics glossary entry');
+      const other = await preview(app, 'physics manuscript');
+      same([sheet().length, sheet()[0].props['aria-label'], app.doc.activeElement === closeOf(tree()).props.ref.current], [1, 'physics manuscript', true], 'another row');
+      app.win.dispatch('keydown', { key: 'Escape' }); await settle(app);
+      same([sheet().length, app.doc.activeElement === other, app.doc.activeElement === again], [0, true, false], 'Escape');
+    });
+  }
+});
+
+test('CP10 [AC7]: the window scrolls only when the row and the sheet are not both in view, and the row never goes under the bar', () => {
+  const { sheetScroll } = panels;
+  const at = (o) => sheetScroll({ bar: 64, height: 800, gap: 8, ...o });
+  same(at({ top: 200, bottom: 700 }), 0, 'both in view');
+  same(at({ top: 500, bottom: 1000 }), 208, 'the sheet ends below the window');
+  same(at({ top: 500, bottom: 1600 }), 428, 'a sheet longer than the window: the row stops under the bar');
+  same(at({ top: 40, bottom: 500 }), -32, 'a row under the bar');
+});
+
+test('CP11 [AC8]: in a window of 861 px or more the preview is the card or the column it was, and focus stays where it was when it opens and closes', async () => {
+  for (const [width, floating] of [[861, true], [1023, true], [1024, false], [1440, false]]) {
+    await on('/explorer/concepts', { width }, async (app, tree) => {
+      const before = app.doc.activeElement;
+      await preview(app, 'physics manuscript');
+      const p = byClass(tree(), 'explorer-preview-panel')[0];
+      same([p.props.className, app.doc.activeElement === before], [`explorer-card explorer-preview-panel${floating ? ' explorer-panel-floating' : ''}`, true], `${width}`);
+      await press(app.env, closeOf(tree())); await settle(app);
+      same([byClass(tree(), 'explorer-preview-panel').length, app.doc.activeElement === before], [0, true], `${width}, closed`);
+    });
+  }
+  await on(`/explorer/nodes${IN}`, {}, async (app, tree) => {
+    await press(app.env, all(tree(), (n) => n.type === 'button' && flat(n) === 'Preview')[0]);
+    same(byClass(tree(), 'explorer-preview-panel').map((p) => [has(p, 'explorer-preview-sheet'), has(p, 'explorer-panel-floating')]), [[false, true]], 'another page keeps the floating card');
+  });
 });
 
 async function run() {

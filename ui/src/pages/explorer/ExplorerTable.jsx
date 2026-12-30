@@ -7,6 +7,7 @@ import {
 import { Button } from './ds/Button';
 import Parts from './Parts';
 import useFilterBox from './useFilterBox';
+import { GAP, barEnd } from './useSheet';
 import Loom from '../../skins/Loom';
 
 /**
@@ -43,7 +44,7 @@ import Loom from '../../skins/Loom';
  *   rows         every row, in name order
  *   view, onView the view and how to change it
  *   spec         explorerTable.js's arrange spec: { name(row), choice(row), columns, typeOf?, opening?, matches? }
- *   columns      the columns in order: { key, term, label, numeric, oneLine, control(row), width, cell(row), sortable,
+ *   columns      the columns in order: { key, term, label, numeric, oneLine, control(row), width, cell(row), fold(row), sortable,
  *                sortWords, sortOff, describedBy }. control(row) is true where the row's cell holds a button, so the
  *                cell takes the Table card's control padding and a row of one line keeps its 48 px (Table card, rule
  *                4). The first is the name column; its cell is the row's header, and holds the disclosure triangle and
@@ -77,7 +78,12 @@ import Loom from '../../skins/Loom';
  *   rowAfter     (row, colSpan) => a row of its own under the row, or null, such as a set's card
  *   tableClass   a class the table takes beside its own
  *   filter       the page's own useFilterBox, for a page that draws the filter and the choices itself
- * A table that passes none of the three draws as before.
+ *   folded       true while each row is one bar, for a page in one column (story tapestry-explorer-finish #14; ADR
+ *                tapestry-explorer-finish/0009 Decision 3). A cell then shows its column's fold(row) where it has one,
+ *                and the table, its rows and its cells name their roles, which a browser drops when it lays them out
+ *                another way. The box does not scroll: the page does, and goes back to the head of the list where the
+ *                box goes back to its top
+ * A table that passes none of them draws as before.
  *
  * A Properties table a writer sees (story tapestry-explorer-change #18; ADR tapestry-explorer-change/0018 Decision 6)
  * adds two, each off by default: a column's `className`, added to its heading and to each of its cells, the name cell
@@ -166,12 +172,13 @@ function sortState(column, view) {
   return view.dir === 'desc' ? WORDS.X78[2] : WORDS.X78[1];
 }
 
-function Heading({ column, view, onSort, inset }) {
+function Heading({ column, view, onSort, inset, folded }) {
+  const place = folded ? { role: 'columnheader' } : { style: { width: column.width } };
   const classes = ['caption', column.numeric ? 'explorer-num' : '', inset ? 'explorer-inset' : '', column.className || ''].filter(Boolean).join(' ');
   const words = column.label || column.term;
   if (column.sortable === false) {
     return (
-      <th scope="col" className={classes} style={{ width: column.width }}>
+      <th scope="col" className={classes} {...place}>
         <span className="explorer-heading explorer-heading-plain"><span className="explorer-term">{words}</span></span>
       </th>
     );
@@ -181,7 +188,7 @@ function Heading({ column, view, onSort, inset }) {
   const sorted = state ? (view.dir === 'desc' ? 'descending' : 'ascending') : undefined;
   const off = !!column.sortOff;
   return (
-    <th scope="col" className={classes} style={{ width: column.width }} aria-sort={sorted}>
+    <th scope="col" className={classes} {...place} aria-sort={sorted}>
       <span className="explorer-heading">
         <span className="explorer-term">{words}</span>
         <button
@@ -200,7 +207,7 @@ function Heading({ column, view, onSort, inset }) {
 }
 
 /** The name cell: the triangle where the row has a description, the name, and the description while open. */
-function NameCell({ row, column, name, description, anyDescribed, measure }) {
+function NameCell({ row, column, name, description, anyDescribed, measure, role }) {
   const [open, setOpen] = useState(false);
   const [full, setFull] = useState(false);
   const [long, setLong] = useState(false);
@@ -215,7 +222,7 @@ function NameCell({ row, column, name, description, anyDescribed, measure }) {
     return () => watch.disconnect();
   }, [open, full, description, measure]);
   return (
-    <th scope="row" className={['body-small explorer-name', column.className, column.control && column.control(row) && 'explorer-cell-control'].filter(Boolean).join(' ')}>
+    <th scope="row" role={role} className={['body-small explorer-name', column.className, column.control && column.control(row) && 'explorer-cell-control'].filter(Boolean).join(' ')}>
       <span className="explorer-name-line">
         {description !== null && (
           <button
@@ -295,7 +302,7 @@ function PanelBar({ panel, id, open, onOpen, on, onClear, openerRef }) {
 export default function ExplorerTable({
   rows, view, onView, spec, columns, choices = null, filterLabel, noun, rowKey, rowName, describe, strip = null, wide = false,
   measure = overflows, address, paged = null, totalTail = '', totalOverride = null, choicesNote = null, holdChoice = false, onShown = null,
-  onPreview = null, canPreview = null, selectedKey = null, previewKey = rowKey, rowEnd = null, rowAfter = null, tableClass = null, panel = null, threads = null, filter = null,
+  onPreview = null, canPreview = null, selectedKey = null, previewKey = rowKey, rowEnd = null, rowAfter = null, tableClass = null, panel = null, threads = null, filter = null, folded = false,
 }) {
   const [panelOpen, setPanelOpen] = useState(false);
   const panelId = useId();
@@ -362,14 +369,20 @@ export default function ExplorerTable({
   // Another page, order, filter, choice or set of chosen types opens at the top of the box.
   const place = [shown.filter, shown.choice, shown.which, shown.also, shown.size, String(shown.types), shown.sort, shown.dir, arranged.page].join(String.fromCharCode(10));
   useEffect(() => {
-    if (scrollBox.current) scrollBox.current.scrollTop = 0;
-  }, [place]);
+    const node = scrollBox.current;
+    if (!node) return;
+    node.scrollTop = 0;
+    const frame = folded && node.closest ? node.closest('.explorer') : null;
+    const over = frame ? node.getBoundingClientRect().top - barEnd(frame) - GAP : 0;
+    if (over < 0) window.scrollBy(0, over);
+  }, [place]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const prevOff = waits || holdChoice || reading || arranged.page <= 1;
   const nextOff = waits || holdChoice || reading || arranged.page >= arranged.pages;
 
   const isSelected = (row) => !!selectedKey && previewKey(row) === selectedKey;
   const woven = (name) => (threads ? `${name} explorer-woven` : name);
+  const role = (name) => (folded ? name : undefined);
 
   const choiceButtons = choices && choices.length > 1 && <ChoiceList choices={choices} view={view} box={box} threads={threads} />;
   const filterBox = <FilterBox label={filterLabel} box={box} />;
@@ -449,42 +462,42 @@ export default function ExplorerTable({
         ) : null
       ) : (
         <>
-          <div ref={scrollBox} className={woven('explorer-scroll')}>
+          <div ref={scrollBox} className={woven(folded ? 'explorer-scroll explorer-scroll-folded' : 'explorer-scroll')}>
             {threads && <Loom rows=":scope > table > tbody > tr" {...threads(arranged.rows.map(spec.choice))} tone={arranged.rows.map((row) => (isSelected(row) ? 'black' : 'white'))} />}
-            <table className={['explorer-table', anyDescribed && 'explorer-table-described', wide && 'explorer-table-wide', tableClass].filter(Boolean).join(' ')}>
-              <thead>
-                <tr>
+            <table role={role('table')} className={['explorer-table', folded && 'explorer-table-folded', anyDescribed && 'explorer-table-described', wide && 'explorer-table-wide', tableClass].filter(Boolean).join(' ')}>
+              <thead role={role('rowgroup')}>
+                <tr role={role('row')}>
                   {columns.map((c, i) => (
-                    <Heading key={c.key} column={c} view={view} inset={i === 0 && anyDescribed} onSort={() => sortBy(c.key)} />
+                    <Heading key={c.key} column={c} view={view} inset={i === 0 && anyDescribed && !folded} folded={folded} onSort={() => sortBy(c.key)} />
                   ))}
-                  {onPreview && <th scope="col" className="caption explorer-col-preview" />}
+                  {onPreview && <th scope="col" role={role('columnheader')} className="caption explorer-col-preview" />}
                   {rowEnd && <th scope="col" className="caption explorer-col-controls" />}
                 </tr>
               </thead>
-              <tbody>
+              <tbody role={role('rowgroup')}>
                 {arranged.rows.map((row) => {
                   const selected = isSelected(row);
                   const tr = (
-                    <tr key={rowKey(row)} className={selected ? 'explorer-row-selected' : undefined}>
-                      <NameCell row={row} column={columns[0]} name={rowName(row)} description={describe(row)} anyDescribed={anyDescribed} measure={measure} />
+                    <tr key={rowKey(row)} role={role('row')} className={selected ? 'explorer-row-selected' : undefined}>
+                      <NameCell row={row} column={columns[0]} name={rowName(row)} description={describe(row)} anyDescribed={anyDescribed} measure={measure} role={role('rowheader')} />
                       {columns.slice(1).map((c) => (
-                        <td key={c.key} className={['body-small', c.numeric && 'explorer-count', c.oneLine && 'explorer-one-line', c.control && c.control(row) && 'explorer-cell-control', c.className].filter(Boolean).join(' ')}>{c.cell(row)}</td>
+                        <td key={c.key} role={role('cell')} className={['body-small', c.numeric && 'explorer-count', c.oneLine && 'explorer-one-line', c.control && c.control(row) && 'explorer-cell-control', c.className].filter(Boolean).join(' ')}>{folded && c.fold ? c.fold(row) : c.cell(row)}</td>
                       ))}
                       {onPreview && (
-                        <td className="body-small explorer-cell-control explorer-cell-preview">
+                        <td role={role('cell')} className="body-small explorer-cell-control explorer-cell-preview">
                           {(!canPreview || canPreview(row)) && (
                             <button
                               type="button"
                               className="explorer-text-control body-small"
                               aria-label={fill(WORDS.AN1, { name: rowName(row) })}
-                              onClick={() => onPreview(row)}
+                              onClick={(e) => onPreview(row, e ? e.currentTarget : null)}
                             >
                               {WORDS.X69}
                             </button>
                           )}
                         </td>
                       )}
-                      {rowEnd && <td className={`body-small explorer-cell-control ${rowEnd.className}`}>{rowEnd.cell(row)}</td>}
+                      {rowEnd && <td role={role('cell')} className={`body-small explorer-cell-control ${rowEnd.className}`}>{rowEnd.cell(row)}</td>}
                     </tr>
                   );
                   if (!rowAfter) return tr;

@@ -12,6 +12,7 @@ import PageColumns from './PageColumns';
 import useFilterBox from './useFilterBox';
 import FailurePanel from './FailurePanel';
 import NothingToShow from './NothingToShow';
+import { FoldedCount, FoldedSits, FoldedUnread } from './FoldedCell';
 import Parts from './Parts';
 import Skeleton from './Skeleton';
 import { buildTableListSnapshot, usePanels } from './PanelsContext';
@@ -33,7 +34,7 @@ const descriptionOf = (row) => (typeof row.description === 'string' && row.descr
 export default function TapestryConceptsTable() {
   const { tapestryData, tapestryName, retryTapestry } = useGraph();
   const { link } = useTrailLinks();
-  const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
+  const { openListFromTable, openPreview, selectedPreviewKey, folded } = usePanels();
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   // A concept deleted from its page opens this page with { focus: 'concepts-head' }: the text under the title takes focus once for that
@@ -84,6 +85,8 @@ export default function TapestryConceptsTable() {
     const sitsCell = (row) => (row.placement
       ? <Parts of={sitsUnderParts(row.placement, WORDS, word)} table="concepts" />
       : WORDS.X40[1]);
+    const foldCount = (k) => (row) => <FoldedCount which={k} n={row.counts ? row.counts[k] : null} />;
+    const foldSits = (row) => (row.placement ? <FoldedSits placement={row.placement}>{sitsCell(row)}</FoldedSits> : <FoldedUnread term={WORDS.X86[4]} words={WORDS.X40[1]} />);
     const choiceLabel = view.choice === 'all'
       ? null
       : fill(WORDS.X87[CHOICES.indexOf(view.choice)], { n: '' }).replace(/\*\*/g, '').trim();
@@ -101,8 +104,8 @@ export default function TapestryConceptsTable() {
     };
     return [
       { key: 'name', term: WORDS.X86[0], width: '30%', cell: nameCell },
-      ...COUNT_KEYS.map((k, i) => ({ key: k, term: WORDS.X86[i + 1], numeric: true, width: '11%', cell: countCell(k) })),
-      { key: 'sits-under', term: WORDS.X86[4], width: '37%', oneLine: true, cell: sitsCell },
+      ...COUNT_KEYS.map((k, i) => ({ key: k, term: WORDS.X86[i + 1], numeric: true, width: '11%', cell: countCell(k), fold: foldCount(k) })),
+      { key: 'sits-under', term: WORDS.X86[4], width: '37%', oneLine: true, cell: sitsCell, fold: foldSits },
     ];
   }, [rows, view, spec, word, link, openListFromTable]);
 
@@ -141,10 +144,11 @@ export default function TapestryConceptsTable() {
         rowName={(row) => nameOf(row) || WORDS.X84}
         describe={descriptionOf}
         wide
+        folded={folded}
         address={location.key}
         selectedKey={selectedPreviewKey}
         previewKey={(row) => `concept:${row.tapestryKey}`}
-        onPreview={(row) => openPreview({ kind: 'concept', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, hasSuperset: row.hasSuperset, row })}
+        onPreview={(row, opener) => openPreview({ kind: 'concept', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, hasSuperset: row.hasSuperset, row }, opener)}
       />
     );
   }

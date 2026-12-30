@@ -25,27 +25,30 @@ export default function GraphTabs() {
   const v2 = useOnV2();
   const { pathname } = useLocation();
   const row = useRef(null);
+  const show = (tab) => {
+    const node = row.current;
+    if (!tab || node.scrollWidth <= node.clientWidth) return;
+    const [box, at] = [node.getBoundingClientRect(), tab.getBoundingClientRect()];
+    node.scrollLeft = tabScroll({ width: box.width, content: node.scrollWidth, left: at.left - box.left + node.scrollLeft, tab: at.width });
+  };
   useLayoutEffect(() => {
     const node = row.current;
     const current = node && node.querySelector ? node.querySelector('[aria-current="page"]') : null;
     if (!current) return undefined;
-    const show = () => {
-      if (node.scrollWidth <= node.clientWidth) return;
-      const [box, tab] = [node.getBoundingClientRect(), current.getBoundingClientRect()];
-      node.scrollLeft = tabScroll({ width: box.width, content: node.scrollWidth, left: tab.left - box.left + node.scrollLeft, tab: tab.width });
-    };
-    show();
+    show(current);
     if (typeof ResizeObserver === 'undefined') return undefined;
-    const sizes = new ResizeObserver(show);          // the window turned, or the fonts came in
+    const sizes = new ResizeObserver(() => show(current));          // the window turned, or the fonts came in
     sizes.observe(node);
     sizes.observe(current);
     return () => sizes.disconnect();
   }, [pathname, v2, graphKey]);
+  // A tab reached by keyboard is shown whole. A pressed one is not moved from under the finger.
+  const onFocus = (e) => { if (e.target.matches(':focus-visible')) show(e.target); };
   if (graphKey && tapestryData.status === 'not-found') return null;
   const labelName = graphKey ? (tapestryName || graphKey.slice(0, 8)) : WORDS.K1.title;
 
   return (
-    <nav ref={row} className="explorer-tabs" aria-label={fill(WORDS.L4, { name: labelName })}>
+    <nav ref={row} onFocus={onFocus} className="explorer-tabs" aria-label={fill(WORDS.L4, { name: labelName })}>
       {TAB_PATHS.map((buildPath, i) => (
         <NavLink
           key={i}
