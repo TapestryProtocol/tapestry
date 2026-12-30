@@ -832,7 +832,7 @@
   align-items: center;
 }
 .explorer .explorer-name-line > :last-child {
-  min-width: 6em;                            /* room for a word, so only a longer one breaks */
+  min-width: 5.75em;                         /* room for a word, so only a longer one breaks */
 }
 .explorer .explorer-triangle {
   display: inline-flex;
