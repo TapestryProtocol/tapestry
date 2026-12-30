@@ -268,7 +268,7 @@ nothing new published should print `not restarted` for every brain and leave the
 
 ## Memory
 
-Each Tapestry container has a 2 GB limit and Redis has 128 MB. Inside that limit, Neo4j's own overhead (threads, metaspace, the GDS and APOC plugins) comes on top of its heap and page cache, and the other processes need about 550 MB.
+Each Tapestry container has a 4 GB limit and Redis has 128 MB. The launcher fixes Neo4j's heap and page cache (512 and 256 MB), so the limit doesn't change what Neo4j is given: it is room above that. It was 2 GB until 2026-12-30; a brain in a long run of writes had been killed at that. Inside the limit, Neo4j's own overhead (threads, metaspace, the GDS and APOC plugins) comes on top of its heap and page cache, and the other processes need about 550 MB.
 
 | Where | Heap / cache | Load | Container | Result |
 |---|---|---|---|---|
@@ -277,9 +277,14 @@ Each Tapestry container has a 2 GB limit and Redis has 128 MB. Inside that limit
 | Droplet, amd64, 4 vCPU, 2026-11-04 | 512 / 256 MB | Firmware install | 1.65 GiB, stable | Nothing killed. The install took 487 s |
 | Droplet, amd64, 4 vCPU, 2026-11-04 | 1536 / 512 MB, 3 GiB limit | Firmware install | 2.7 GiB | Nothing killed. The install took 486 s, so memory is not what limits it |
 | Droplet, amd64, 4 vCPU, 2026-11-04 | 512 / 256 MB | Two brains, firmware done, idle | 1.44 and 1.58 GiB | Nothing killed. 3.7 GiB used on the box |
+| Droplet, amd64, 8 vCPU, 2026-12-29 | 512 / 256 MB, 2 GiB limit | Firmware v2 done, a long run of write batches | at the limit | Neo4j killed for memory (`oom_kill 1`) |
+| Droplet, amd64, 8 vCPU, 2026-12-30 | 512 / 256 MB, 4 GiB limit | The same kind of run, over several hours | 2.2 GiB at its peak | Nothing killed |
+| Droplet, amd64, 8 vCPU, 2026-12-30 | 512 / 256 MB | Seven brains, firmware done, six of them idle | 1.5 to 1.7 GiB for each idle one | Nothing killed. 12.9 GiB used on the box |
 
 Timed on the droplet: a create took 402 to 487 seconds, a restore 69, a roll about a minute.
 
 **A first launch takes 8 to 10 minutes on this droplet**, and the launcher waits up to 15 (`readyTimeoutSeconds`). The firmware install is real work on a cold Neo4j, which uses a full core throughout: 438 events and over 3,000 nodes, with no waits in it. It took under 2 minutes on the dev machine. Only a new brain, or Start fresh, pays this. Each brain signs with its own key, so a shared pre-built starting point would be separate work.
 
 Three brains at 1.65 GiB, plus Redis, Caddy and the launcher, come to about 5.5 GB, which leaves room on an 8 GB box, so `maxBrainsTotal` starts at 3. Measure again on the droplet with `docker stats`, with fewer CPUs than the dev machine had, and write the result in the table. A killed process shows up in `oom_kill` in `/sys/fs/cgroup/memory.events` inside the container.
+
+That count is for brains at rest. The limit is a ceiling, so three brains that all write hard at once could ask for more than an 8 GB box has, and then the kernel chooses what to kill. Where that must not happen, set `maxBrainsTotal` so the limits fit: the box's memory, less about 1 GB for the edge and the system, divided by 4 GB. On a 32 GB box that is 7.

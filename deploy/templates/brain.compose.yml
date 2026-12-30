@@ -35,7 +35,7 @@ services:
       - strfry:/var/lib/strfry
       - data:/var/lib/brainstorm
       - logs:/var/log/brainstorm
-    mem_limit: 2g
+    mem_limit: 4g
     stop_grace_period: 210s
     restart: unless-stopped
 
