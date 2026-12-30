@@ -226,7 +226,7 @@ test('RU1 [AC1, AC9]: opening the tab reads graph list-node-status once, then se
 test('RU2 [AC1, AC3, AC4, AC5]: under its title stand the headline, the word out of date, the four states with their counts, what is in the way with a row for each reason, the choices, and a table with three columns and a row for each word; the placeholder\'s words are gone', async () => {
   await withTab({}, async (p) => {
     const t = page(p);
-    const at = [WORDS.HA2[3], '2 of 350 words are reduced. 1 more can be.', '1 reduced word is out of date.', 'They have their Atoms.', 'What is in the way', 'A word can have more than one reason, so these add up to more than 346.', LIST, 'All 350', "What's in the way Sort"].map((w) => t.indexOf(w));
+    const at = [WORDS.HA2[3], '2 of 350 words are reduced. 1 more can be.', '1 reduced word is out of date.', 'They have their Atoms.', 'What is in the way', 'A word can have more than one reason, so these add up to more than 346.', LIST, 'All 350', "Word State Ready first What's in the way"].map((w) => t.indexOf(w));
     assert(at.every((x, i) => x >= 0 && (i === 0 || x > at[i - 1])), `in order: ${show(at)}; ${show(t.slice(0, 900))}`);
     assert(same(statesOf(p), ['2 Reduced They have their Atoms.', '1 Ready They can be reduced now.', '346 Not ready yet Something is in the way.', "1 Part of a concept's structure Such as its sets and properties. These aren't reduced."]), show(statesOf(p)));
     assert(same(find(wayOf(p), (x) => x.type === 'th' && x.props.scope === 'col').map(said), ['Reason', 'Words it stops', 'Words with no other reason']), 'its columns');
@@ -310,7 +310,7 @@ test('RU6 [AC7]: "Sort and filter" opens a panel with the name, the concepts, th
     assert(same(optionsOf(control(p, 'Order')), ['Fewest first', 'Most first']), show(optionsOf(control(p, 'Order'))));
     await set(p, 'Order', 'Most first');
     assert(names(p)[0] === 'viper', names(p)[0]);
-    await press(p, find(find(p.env.tree, (x) => x.type === 'th' && x.props.scope === 'col').find((x) => said(x).startsWith('Word Sort')), (x) => x.type === 'button')[0]);
+    await press(p, find(find(p.env.tree, (x) => x.type === 'th' && x.props.scope === 'col').find((x) => said(x).startsWith('Word ') || said(x) === 'Word'), (x) => x.type === 'button')[0]);
     assert(names(p)[0] === 'plain 336' && p.params.get('sort') === 'name', show([names(p)[0], p.params.toString()]));
     address = p.params.toString();
   });
@@ -406,7 +406,7 @@ test('RU10 [AC10]: when a request of the check fails, no new one starts, what ar
 test('RU11 [AC11]: every request is a GET, and its buttons are the counts, "Show it", the choices, the panel\'s, the headings\' and the pager\'s alone; once the page is left, no new request starts', async () => {
   await withTab({}, async (p) => {
     assert([...p.rows, ...p.checks].every((c) => c.method === 'GET'), 'GETs');
-    const known = /^(\d+|Show it|All 350|Ready 1|Not ready yet 346|Reduced 2|Out of date 1|Part of a concept's structure 1|Sort and filter|Sort|Ready first|Previous|Next)$/;
+    const known = /^(\d+|Show it|All 350|Ready 1|Not ready yet 346|Reduced 2|Out of date 1|Part of a concept's structure 1|Sort and filter|Word|State Ready first|What's in the way|Previous|Next)$/;
     assert(buttons(p).every((b) => known.test(said(b))), show(buttons(p).map(said).filter((w) => !known.test(w))));
   });
   await withTab({ hold: true }, async (p) => {

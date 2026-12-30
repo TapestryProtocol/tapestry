@@ -100,6 +100,7 @@
 const fs = require('fs');
 const path = require('path');
 const { jsxEnv, all, text } = require('./helpers/jsxRender');
+const { headingWords, orderWords } = require('./helpers/sortHeading');
 
 const ROOT = path.resolve(__dirname, '..');
 const EXPLORER = path.join(ROOT, 'ui/src/pages/explorer');
@@ -836,7 +837,7 @@ function bodyRows(tree) {
 function headings(tree) {
   return visibleAll(tree, isHeadCell).map((c) => {
     const bs = buttonsIn(c);
-    return { node: c, term: outsideButtons(c), button: bs[bs.length - 1] || null, sort: c.props['aria-sort'] };
+    return { node: c, term: headingWords(c) ?? outsideButtons(c), button: bs[bs.length - 1] || null, sort: c.props['aria-sort'] };
   });
 }
 const heading = (tree, term) => headings(tree).find((x) => x.term === term);
@@ -1026,7 +1027,7 @@ test('NP4: the table\'s headings read X168\'s four in order, "Name", "Kind", "La
     const nameLabel = fill(w.AN3[1], { column: w.X168[0], state: w.X78[1] });
     assert(nameButton === nameLabel && name.sort === 'ascending', `NP4: "${w.X168[0]}" carries a sort button named "${nameLabel}" (AN3) and aria-sort ascending as the table opens; got ${show(nameButton)}, aria-sort ${show(name.sort)}`);
     const labelsLabel = fill(w.AN3[0], { column: w.X168[2] });
-    assert(labels.button && nameOf(labels.button) === labelsLabel && flat(vtext(labels.button)) === w.X78[0] && labels.sort === undefined, `NP4: "${w.X168[2]}" carries a sort button "${w.X78[0]}" named "${labelsLabel}", and no aria-sort while unsorted; got ${show(labels.button && nameOf(labels.button))}, aria-sort ${show(labels.sort)}`);
+    assert(labels.button && nameOf(labels.button) === labelsLabel && orderWords(labels.button) === null && labels.sort === undefined, `NP4: "${w.X168[2]}" carries a sort button named "${labelsLabel}", and no aria-sort while unsorted; got ${show(labels.button && nameOf(labels.button))}, aria-sort ${show(labels.sort)}`);
     for (const x of [kind, concepts]) {
       assert(buttonsIn(x.node).length === 0 && x.sort === undefined, `NP4: "${x.term}" holds its term alone, with no sort button and no aria-sort (${ADR} Decision 7: a column's sortable: false; design call 62); got ${buttonsIn(x.node).length} button(s), aria-sort ${show(x.sort)}`);
     }

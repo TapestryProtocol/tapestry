@@ -40,7 +40,7 @@
  *        the whole table whatever the filter holds, a choice whose count is 0 disabled
  *   CT4  the description: the triangle's names and aria-expanded, the description in the name cell, "Show all" and
  *        "Show less" over a long one, none over a short one, no triangle on a row with no description
- *   CT5  sorting: the heading's term and sort button, X78 and AN3, aria-sort, the first press and the next, ties in
+ *   CT5  sorting: the heading as the sort button, its arrow and AN3, aria-sort, the first press and the next, ties in
  *        name order, a nameless row and an unread value last either way, Sits under by its words
  *   CT6  the total line and paging: L20, X72 and X75; Previous and Next; thousands with a comma
  *   CT7  "Go to page": over more than 40 pages, after Next, with its label; Enter, past the end, and any other entry
@@ -89,6 +89,7 @@
 const fs = require('fs');
 const path = require('path');
 const { jsxEnv, text, all } = require('./helpers/jsxRender');
+const { headingWords, arrow } = require('./helpers/sortHeading');
 
 const ROOT = path.resolve(__dirname, '..');
 const TABLE = path.join(ROOT, 'ui/src/pages/explorer/ConceptsTable.jsx');
@@ -474,7 +475,7 @@ const names = (tree) => bodyRows(tree).map((r) => r.name);
 function headings(tree) {
   return visibleAll(tree, isHeadCell).map((c) => {
     const bs = buttonsIn(c);
-    return { node: c, term: outsideButtons(c), buttons: bs, button: bs[bs.length - 1] || null, sort: c.props['aria-sort'] };
+    return { node: c, term: headingWords(c) ?? outsideButtons(c), buttons: bs, button: bs[bs.length - 1] || null, sort: c.props['aria-sort'] };
   });
 }
 const heading = (tree, term) => headings(tree).find((x) => x.term === term);
@@ -692,7 +693,7 @@ test('CT4: a row with a description has a triangle named AN2 with aria-expanded;
   assert(/padding-left\s*:/.test(ruleOf('explorer-inset')), `explorer.css gives .explorer-inset a left padding; got ${show(ruleOf('explorer-inset'))}`);
 });
 
-test('CT5: each heading holds its term then a sort button reading X78, named AN3; Name A to Z at open with aria-sort; the first press sorts A to Z or Low to high and the next reverses; ties keep name order; a nameless row and an unread value come last either way; Sits under sorts by its words', async () => {
+test('CT5: each heading is one button that holds the column\'s words and an arrow, named AN3; Name A to Z at open with aria-sort; the first press sorts A to Z or Low to high and the next reverses; ties keep name order; a nameless row and an unread value come last either way; Sits under sorts by its words', async () => {
   // Given in name order, as the read answers them: no name comes last.
   const rows = [
     R('apple', { counts: C(3, 1, 9), placement: pl('reaches-word', 'word') }),
@@ -705,26 +706,28 @@ test('CT5: each heading holds its term then a sort button reading X78, named AN3
     const w = W();
     const [Name, Sets, , , Sits] = w.X86;
     let tree = p.env.tree;
-    const states = () => headings(p.env.tree).map((x) => [x.term, x.button && vtext(x.button).trim(), x.button && accessibleName(x.button), x.sort || 'none']);
+    const states = () => headings(p.env.tree).map((x) => [x.term, vtext(x.button).trim(), arrow(x.node), accessibleName(x.button), x.sort || 'none']);
     const name = (t) => (t === null ? w.X84 : t);
-    const want0 = [[Name, w.X78[1], fill(w.AN3[1], { column: Name, state: w.X78[1] }), 'ascending'], ...w.X86.slice(1).map((t) => [t, w.X78[0], fill(w.AN3[0], { column: t }), 'none'])];
-    assert(show(states()) === show(want0), `at open: Name sorted A to Z, the rest "Sort" (X78, AN3, aria-sort); want ${show(want0)}, got ${show(states())}`);
+    const named = (term) => accessibleName(heading(p.env.tree, term).button);
+    const by = (column, i) => fill(w.AN3[1], { column, state: w.X78[i] });
+    const want0 = [[Name, Name, 'up', fill(w.AN3[1], { column: Name, state: w.X78[1] }), 'ascending'], ...w.X86.slice(1).map((t) => [t, t, 'up', fill(w.AN3[0], { column: t }), 'none'])];
+    assert(show(states()) === show(want0), `at open: Name sorted A to Z, the rest not (AN3, aria-sort), and no "Sort" in view; want ${show(want0)}, got ${show(states())}`);
     assert(show(names(tree)) === show(rows.map((r) => name(r.name))), `at open the rows stand by name, A to Z, the nameless row last; got ${show(names(tree))}`);
     const sortBy = async (term) => press(p, heading(p.env.tree, term).button, `the sort button of ${term}`);
     tree = await sortBy(Sets);
-    assert(show(heading(tree, Sets) && [vtext(heading(tree, Sets).button).trim(), heading(tree, Sets).sort]) === show([w.X78[3], 'ascending']) && vtext(heading(tree, Name).button).trim() === w.X78[0], `the first press on Sets sorts Low to high; Name reads "Sort"; got ${show(states())}`);
+    assert(show(heading(tree, Sets) && [named(Sets), arrow(heading(tree, Sets).node), heading(tree, Sets).sort]) === show([by(Sets, 3), 'up', 'ascending']) && named(Name) === fill(w.AN3[0], { column: Name }), `the first press on Sets sorts Low to high; Name is not sorted; got ${show(states())}`);
     assert(show(names(tree)) === show(['banana', w.X84, 'apple', 'damson', 'cherry']), `Sets, Low to high: 1, 2, then 3 and 3 in name order, the unread row last; got ${show(names(tree))}`);
     tree = await sortBy(Sets);
-    assert(vtext(heading(tree, Sets).button).trim() === w.X78[4] && heading(tree, Sets).sort === 'descending', `the next press reverses: High to low; got ${show(states())}`);
+    assert(named(Sets) === by(Sets, 4) && arrow(heading(tree, Sets).node) === 'down' && heading(tree, Sets).sort === 'descending', `the next press reverses: High to low; got ${show(states())}`);
     assert(show(names(tree)) === show(['apple', 'damson', w.X84, 'banana', 'cherry']), `Sets, High to low: the ties still in name order, the unread row still last; got ${show(names(tree))}`);
     tree = await sortBy(Name);
-    assert(vtext(heading(tree, Name).button).trim() === w.X78[1], `the first press on Name sorts A to Z; got ${show(states())}`);
+    assert(named(Name) === by(Name, 1), `the first press on Name sorts A to Z; got ${show(states())}`);
     tree = await sortBy(Name);
-    assert(vtext(heading(tree, Name).button).trim() === w.X78[2] && accessibleName(heading(tree, Name).button) === fill(w.AN3[1], { column: Name, state: w.X78[2] }), `the next press reads "Z to A"; got ${show(states())}`);
+    assert(named(Name) === by(Name, 2) && arrow(heading(tree, Name).node) === 'down', `the next press sorts Z to A; got ${show(states())}`);
     assert(show(names(tree)) === show(['damson', 'cherry', 'banana', 'apple', w.X84]), `Name, Z to A: the nameless row still last; got ${show(names(tree))}`);
     tree = await sortBy(Sits);
     const bySits = rows.map((r) => [name(r.name), plain(sitsUnder(r.placement)).toLowerCase()]).sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0)).map((x) => x[0]);
-    assert(vtext(heading(tree, Sits).button).trim() === w.X78[1] && show(names(tree)) === show(bySits), `Sits under, A to Z, by the words its cells read; want ${show(bySits)}, got ${show(names(tree))}`);
+    assert(named(Sits) === by(Sits, 1) && show(names(tree)) === show(bySits), `Sits under, A to Z, by the words its cells read; want ${show(bySits)}, got ${show(names(tree))}`);
   });
 });
 

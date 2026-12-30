@@ -150,6 +150,7 @@
 const fs = require('fs');
 const path = require('path');
 const { jsxEnv, all, text } = require('./helpers/jsxRender');
+const { headingWords } = require('./helpers/sortHeading');
 
 const ROOT = path.resolve(__dirname, '..');
 const EXPLORER = path.join(ROOT, 'ui/src/pages/explorer');
@@ -1133,7 +1134,7 @@ function bodyRows(tree) {
 function headings(tree) {
   return visibleAll(tree, isHeadCell).map((c) => {
     const bs = buttonsIn(c);
-    return { node: c, term: outsideButtons(c), button: bs[bs.length - 1] || null, sort: c.props['aria-sort'] };
+    return { node: c, term: headingWords(c) ?? outsideButtons(c), button: bs[bs.length - 1] || null, sort: c.props['aria-sort'] };
   });
 }
 const heading = (tree, term) => headings(tree).find((x) => x.term === term);
@@ -1215,7 +1216,7 @@ function headTerms(tree) {
     if (!h && !isPreviewCell(x) && (isHeadCell(x) || (head && x.type === 'th'))) { out.push(x); return; }
     for (const c of x.children || []) go(c, head, h);
   })(tree, false, false);
-  return out.map((c) => ({ node: c, term: outsideButtons(c), buttons: buttonsIn(c) }));
+  return out.map((c) => ({ node: c, term: headingWords(c) ?? outsideButtons(c), buttons: buttonsIn(c) }));
 }
 /** The words of each outermost element in mono: a code element, or one with the class explorer-mono. */
 function monoTexts(scope) {

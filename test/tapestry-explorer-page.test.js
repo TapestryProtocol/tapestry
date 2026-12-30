@@ -75,6 +75,7 @@
 const fs = require('fs');
 const path = require('path');
 const { jsxEnv, text, all, lines, buttons } = require('./helpers/jsxRender');
+const { headingWords } = require('./helpers/sortHeading');
 
 const ROOT = path.resolve(__dirname, '..');
 const PAGE = path.join(ROOT, 'ui/src/pages/explorer/ExplorerPage.jsx');
@@ -759,11 +760,11 @@ const isPreviewCell = (n) => /(^|\s)(explorer-col-preview|explorer-cell-preview)
 const isDataCell = (n) => !isPreviewCell(n) && ((n.type === 'td' && !n.props.role) || n.props.role === 'cell' || n.props.role === 'gridcell');
 /** The column headers: the cells of visible rows that hold no data cell. */
 function columnHeaders(scope) {
-  // Story #2: each heading holds its term, then its sort button; the header is the term, outside the button.
+  // The words of a heading that sorts stand in its button (story tapestry-explorer-finish #14); any other's, outside one.
   const term = (x) => (typeof x === 'string' ? x : isHidden(x) || x.type === 'button' || x.props.role === 'button' ? '' : (x.children || []).map(term).join(''));
   return visibleAll(scope, isRow)
     .filter((r) => all(r, isDataCell).length === 0 && all(r, isCell).length > 0)
-    .flatMap((r) => all(r, isCell).filter((c) => !isPreviewCell(c)).map((c) => term(c).replace(/\s+/g, ' ').trim()));
+    .flatMap((r) => all(r, isCell).filter((c) => !isPreviewCell(c)).map((c) => headingWords(c) ?? term(c).replace(/\s+/g, ' ').trim()));
 }
 /** Visible rows that hold a data cell, with their cells (hidden cells kept, so positions hold). */
 function dataRows(scope) {
@@ -1380,7 +1381,7 @@ test('P12: the owner\'s page opens on the Concepts table at /explorer/concepts; 
     // Each text's place is its first string inside the innermost element that reads it, so inline markup inside a text
     // (the kind word set semibold, design guide: "Kind line ... with the kind word at 600") does not move or hide it.
     const order = visibleStrings(main);
-    // Story #2: a heading's term stands beside its sort button, so its place is the first visible string that reads it.
+    // Story #2: a heading's term is a string of its own in its sort button, so its place is the first visible string that reads it.
     // Story tapestry-explorer-finish #12: the tabs stand in the bar, over main, and CP1 comes right after the title.
     const h1At = order.findIndex((l, i) => i > placeOf(main, order, w.K1.kind).last && l.text === w.X172[0]);
     const pos = [w.K1.kind, w.X172[0], w.CP1, ...w.X86, ROWS[0].name].map((s) => (s === w.X172[0] ? h1At : w.X86.includes(s) ? order.findIndex((l) => l.text === s) : placeOf(main, order, s).first));

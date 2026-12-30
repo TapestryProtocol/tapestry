@@ -893,7 +893,7 @@ function bodyRows(tree) {
 function headings(tree) {
   return visibleAll(tree, isHeadCell).map((c) => {
     const bs = buttonsIn(c);
-    return { node: c, term: outsideButtons(c), button: bs[bs.length - 1] || null, sort: c.props['aria-sort'] };
+    return { node: c, term: headingWords(c) ?? outsideButtons(c), button: bs[bs.length - 1] || null, sort: c.props['aria-sort'] };
   });
 }
 const heading = (tree, term) => headings(tree).find((x) => x.term === term);
@@ -947,6 +947,7 @@ function attachRefs(p, tree) {
 
 const { addressOf } = require(path.join(ROOT, 'src/lib/explorerTrail.js'));
 const { ADVANCED_TABS } = require(path.join(ROOT, 'src/lib/explorerAddress.js'));
+const { headingWords } = require('./helpers/sortHeading');
 
 /**
  * Mount the Explorer's routes at o.at (Rover's page by default) as o.role (owner by default). o.answers replaces a

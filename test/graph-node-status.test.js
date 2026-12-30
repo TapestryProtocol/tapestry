@@ -227,7 +227,7 @@ test('NU2 [AC1, AC2]: under its title stand the four checks with their marks and
     assert(same(checks.map((c) => [c.name, c.marks]), [['Orphans', ['Fails']], ['Validation', ['Fails']], ['Uniqueness', ['Passes']], ['Reduction', []]]), show(checks.map((c) => [c.name, c.marks])));
     for (const [i, line] of ['600 nodes are in no concept: 598 tags and 2 others.', "1 of 350 words doesn't validate. 1 can't be checked.", 'All 1,000 nodes have a tapestryKey, and each is unique.', '1 of 350 words is in its reduced state.'].entries()) assert(said(checks[i].li).includes(line), `${line}; got ${show(said(checks[i].li))}`);
     const t = page(p);
-    const at = [WORDS.HA2[1], 'Reduction', 'The table leaves out 648 nodes', 'All 352', 'tapestryKey Sort'].map((w) => t.indexOf(w));
+    const at = [WORDS.HA2[1], 'Reduction', 'The table leaves out 648 nodes', 'All 352', 'Validation tapestryKey Reduced'].map((w) => t.indexOf(w));
     assert(at.every((x, i) => x >= 0 && (i === 0 || x > at[i - 1])), `in order: ${show(at)}; ${show(t.slice(0, 900))}`);
     assert(same(choices(p).map((b) => [said(b), b.props['aria-pressed']]), [['All 352', true], ['Orphans 2', false], ["Don't validate 1", false], ["Can't be checked 1", false], ['Reduced 1', false]]), show(choices(p).map(said)));
     const heads = find(p.env.tree, (x) => x.type === 'th' && x.props.scope === 'col').map(said);

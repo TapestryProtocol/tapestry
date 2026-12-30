@@ -879,6 +879,35 @@
 [data-skin="1"] .explorer .explorer-side .explorer-filter label {
   font-weight: 700;
 }
+/* A folded row is one bar (explorer.css), so the bar has the padding its cells had. */
+[data-skin="1"] .explorer .explorer-woven .explorer-table-folded thead tr {
+  padding-left: calc(var(--tp-lane) + var(--space-2));
+}
+[data-skin="1"] .explorer .explorer-woven .explorer-table-folded tbody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+[data-skin="1"] .explorer .explorer-woven .explorer-table-folded tbody tr:is(*, .explorer-row-selected) {
+  --fold-top: 9px;
+  --fold-end: calc(var(--tp-slant) + var(--space-2));
+  --fold-start: calc(var(--tp-lane) + var(--space-2));
+  padding-bottom: 11px;
+  border: 0;
+  background: none;                          /* the drawing is its ground */
+}
+[data-skin="1"] .explorer .explorer-table-folded .explorer-fold-figure {
+  font-weight: 640;
+}
+/* A phone: the sizes a page has there, on a page let go below 760 px. */
+@media (max-width: 699px) {
+  [data-skin="1"] .explorer:has(.explorer-phone-page) {
+    --control-h: 44px;
+  }
+  [data-skin="1"] .explorer .explorer-phone-page h1.h2 {
+    font-size: 28px;
+  }
+}
 /* Beside a left column the content stands on the page's own ground. */
 [data-skin="1"] .explorer .explorer-columns-main > :is(.explorer-table-card, .explorer-picture-card, .explorer-search-card, .explorer-mounted-card) {
   border-color: transparent !important;
