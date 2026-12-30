@@ -142,7 +142,7 @@ const graph = {
     let firstFailureAt = null;
     const mayRetry = (err) => {
       if (firstFailureAt === null) firstFailureAt = Date.now();
-      return neo4j.Neo4jError.isRetriable(err) && Date.now() - firstFailureAt <= cfg.maxRetryTimeMs;
+      return neo4j.Neo4jError.isRetryable(err) && Date.now() - firstFailureAt <= cfg.maxRetryTimeMs;
     };
 
     for (;;) {
