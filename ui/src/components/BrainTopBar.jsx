@@ -1,11 +1,14 @@
 import { Link } from 'react-router-dom';
 import { WORDS } from '@tapestry/brainHomeWords';
+import { barUsesReversedLogo } from '@tapestry/look';
 import { useAuth } from '../context/AuthContext';
 import { useAdvancedTools } from '../context/AdvancedToolsContext';
 import { useAppearance } from '../context/AppearanceContext';
+import { useLook } from '../context/LookContext';
 import BrainstormUserMenu from './BrainstormUserMenu';
 import '../pages/brain-home/brain.css';
 import '../skins/linen-brain.css';
+import '../skins/kilim-brain.css';
 
 function currentHost() {
   try {
@@ -29,7 +32,9 @@ function currentHost() {
 export default function BrainTopBar({ current = 'home', note = null, menu }) {
   const { user, loading: authLoading, login, logout } = useAuth() || {};
   const { showAdvanced, loading: advancedLoading } = useAdvancedTools();
-  const reversed = useAppearance().resolved === 'dark' ? '-reversed' : '';
+  const { resolved } = useAppearance();
+  const { look } = useLook();
+  const reversed = barUsesReversedLogo(look, resolved) ? '-reversed' : '';
   const host = currentHost();
   const currentKey = current === 'home' ? 'brain-home'
     : current === 'settings' ? 'brain-settings'

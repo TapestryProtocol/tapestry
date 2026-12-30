@@ -2,7 +2,7 @@
    ADR tapestry-explorer-finish/0005).
 
    Every rule here starts with [data-skin="1"]. Without it no rule here matches, and each page draws from its own styles
-   alone. The stylesheet ships unused in this slice: nothing imports it and skin.js does not set data-skin="1".
+   alone. skin.js sets the attribute where a person has chosen Kilim (ADR brain-home/0002).
    Commissioner is declared under its own name so a browser fetches it only where Kilim asks; Red Hat Mono is shared with
    Linen.
 

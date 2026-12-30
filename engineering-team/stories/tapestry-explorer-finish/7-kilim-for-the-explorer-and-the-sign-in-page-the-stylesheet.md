@@ -8,7 +8,7 @@
 ## Background
 The launch page carries two looks of the Tapestry design system: Linen (skin 2) and Kilim (skin 1). Story 6 brought Linen to the Explorer and the sign-in page. Kilim is the bold counterpart: one strong field of colour (yellow in Light, near black in Dark), warm-white or dark-slate bars for items, inverted high-contrast blocks (black in Light, yellow in Dark) for the top bar, preview panel, selected rows, active choices and buttons, square corners, 3 px rules, and Commissioner paired with Red Hat Mono.
 
-This first slice of Kilim adds the stylesheet, self-hosts Commissioner, lets the font gate serve it before sign-in, and tests every selector, token, font and contrast pair. Nothing imports or activates the stylesheet yet; a follow-up slice wires it into `skin.js` and the look picker.
+This first slice of Kilim adds the stylesheet, self-hosts Commissioner, lets the font gate serve it before sign-in, and tests every selector, token, font and contrast pair. Nothing imports or activates the stylesheet in this slice; `brain-home` 4 brings it in and adds the choice of look.
 
 ## User-facing description
 As an instance's owner or admin, I want Kilim's stylesheet and typeface in place for the Explorer and the sign-in page, so that a follow-up slice can wire in a choice of look without changing any markup or words.

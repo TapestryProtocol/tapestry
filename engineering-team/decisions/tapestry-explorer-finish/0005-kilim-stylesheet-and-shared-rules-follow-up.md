@@ -13,7 +13,7 @@ Because Kilim is being drafted before it is wired into `skin.js` or drawn in a b
 ## Decisions
 
 ### Decision 1: One stylesheet per skin for now (`ui/src/skins/kilim.css`)
-`ui/src/skins/kilim.css` holds all of Kilim in the same twelve sections as `ui/src/skins/linen.css`, with every selector starting with `[data-skin="1"]`. It ships unused in this slice: nothing imports it and `skin.js` does not set `data-skin="1"`. Test KM7 guards that until the wiring slice lands.
+`ui/src/skins/kilim.css` holds all of Kilim in the same twelve sections as `ui/src/skins/linen.css`, with every selector starting with `[data-skin="1"]`. It ships unused in this slice: nothing imports it and `skin.js` does not set `data-skin="1"`. Test KM7 guarded that until `brain-home` 4 brought the sheet in.
 
 ### Decision 2: Named follow-up to fold shared rules into one sheet
 Once both Linen and Kilim have been drawn in a browser and settled, extract rules that are identical across skins (layout polish, focus-reset mechanics, token-driven overrides of inline `Button` styles, and overrides that differ only in `--tp-*` values) into a single shared skin stylesheet (`ui/src/skins/skin-base.css`). Each skin file will then declare only its fonts, `--tp-*` values, bare-number Explorer tokens, and genuine structural differences (inverted block surfaces, border widths, corner radii, type weights).

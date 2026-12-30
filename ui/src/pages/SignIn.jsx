@@ -3,6 +3,7 @@ import { safeNext } from '@tapestry/signInReturn';
 import { useAuth } from '../context/AuthContext';
 import { usePageSkin } from '../skins/skin';
 import '../skins/linen.css';
+import '../skins/kilim.css';
 
 /** The page a visitor of a private brain signs in on (ADR security-auth-exposure/0012), and then goes back from.
  * It asks whether this browser may read before it shows anything. One that may, signed in or not, goes straight on, so

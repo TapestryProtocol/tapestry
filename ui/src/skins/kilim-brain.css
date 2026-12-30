@@ -1,7 +1,7 @@
 /* Kilim on a brain's own pages: its top bar everywhere, and Home, Connect, Advanced and Settings (story brain-home #3,
    ADR brain-home/0001 Amendment 1).
 
-   Nothing imports this file yet. It is to kilim.css what linen-brain.css is to linen.css: kilim.css declares Kilim's
+   BrainTopBar.jsx brings this file in. It is to kilim.css what linen-brain.css is to linen.css: kilim.css declares Kilim's
    values and its fonts and holds the Explorer's and the sign-in page's rules, and this file reads those values and has no
    colour, font or shadow of its own. Every rule needs [data-skin="1"] and names a part of the brain's pages.
 
@@ -39,6 +39,10 @@
   background: var(--tp-ground);
   color: var(--tp-text);
   font: 400 16px/1.4 var(--tp-sans);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+/* kilim.css sets the font of .bsp-page and loads later, which would put figures back to their usual widths. */
+[data-skin="1"] .bsp-page.brain-page {
   font-variant-numeric: tabular-nums lining-nums;
 }
 [data-skin="1"][data-appearance]:root body:has(:is(.brain-page, .bss-page)) {
@@ -627,5 +631,46 @@
   }
   [data-skin="1"] :is(.brain-page, .bss-page) .bss-card {
     padding: 16px;
+  }
+}
+/* The address goes where under about 60 px would be left for it. That depends on the fourth link, Advanced, and in the
+   Explorer on an admin's line. The Explorer is never narrower than 760 px, so on a phone it keeps the address. */
+@media (max-width: 379px) {
+  [data-skin="1"] :is(.brain-page, .bss-page) header.brain-top-bar .brain-top-bar-host {
+    display: none;
+  }
+}
+@media (max-width: 459px) {
+  [data-skin="1"] :is(.brain-page, .bss-page) header.brain-top-bar .brain-top-bar-inner:has(.brain-top-bar-link:nth-child(4)) .brain-top-bar-host {
+    display: none;
+  }
+}
+@media (min-width: 700px) and (max-width: 819px) {
+  [data-skin="1"] header.brain-top-bar .brain-top-bar-inner:has(.brain-top-bar-link:nth-child(4)):has(.brain-top-bar-note) .brain-top-bar-host {
+    display: none;
+  }
+}
+/* Then four links stand closer, and under 360 px the whole bar does. The focus ring moves out to the link's edge, clear
+   of the letters. */
+@media (max-width: 399px) {
+  [data-skin="1"] :is(.brain-page, .bss-page) header.brain-top-bar .brain-top-bar-link:is(:nth-child(4), :has(~ :nth-child(4))) {
+    padding: 0 6px;
+  }
+  [data-skin="1"] :is(.brain-page, .bss-page) header.brain-top-bar .brain-top-bar-link:is(:nth-child(4), :has(~ :nth-child(4))):focus-visible {
+    outline-offset: -1px;
+  }
+}
+@media (max-width: 379px) {
+  [data-skin="1"] :is(.brain-page, .bss-page) header.brain-top-bar .brain-top-bar-link:is(:nth-child(4), :has(~ :nth-child(4))) {
+    padding: 0 4px;
+  }
+}
+@media (max-width: 359px) {
+  [data-skin="1"] :is(.brain-page, .bss-page) header.brain-top-bar .brain-top-bar-inner:has(.brain-top-bar-link:nth-child(4)) {
+    gap: 4px;
+    padding: 0 4px;
+  }
+  [data-skin="1"] :is(.brain-page, .bss-page) header.brain-top-bar .brain-top-bar-link:is(:nth-child(4), :has(~ :nth-child(4))) {
+    padding: 0 2px;
   }
 }

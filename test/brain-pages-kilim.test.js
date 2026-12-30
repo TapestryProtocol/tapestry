@@ -1,10 +1,10 @@
 'use strict';
 /**
- * brain-home #3: Kilim (skin 1) for a brain's top bar and its own four pages, as a stylesheet nothing uses yet.
+ * brain-home #3: Kilim (skin 1) for a brain's top bar and its own four pages, as a stylesheet. The bar brings it in (story 4).
  *
  * Story: engineering-team/stories/brain-home/3-kilim-for-a-brains-pages-the-stylesheet.md
  * ADR:   engineering-team/decisions/brain-home/0001-one-bar-and-linen-on-a-brain.md (Amendment 1)
- * Plan:  engineering-team/stories/brain-home/3-kilim-for-a-brains-pages-the-stylesheet.test-plan.md (KB1-KB8)
+ * Plan:  engineering-team/stories/brain-home/3-kilim-for-a-brains-pages-the-stylesheet.test-plan.md (KB1-KB11)
  *
  * Stack-free. The stylesheet is parsed, and a small cascade works out what each control wears at rest, under the pointer,
  * with the keyboard on it, and switched off. No browser opens; the test plan says how the look was checked.
@@ -265,34 +265,49 @@ test("KB10: the admins part: a refused key shows on the field, the field and its
   assert(wrong.length === 0, wrong.join('; '));
 });
 
-// ── Nothing uses it yet ───────────────────────────────────────────────────────────────────────────────────────────
+// ── Where it is brought in, and the room in the bar ───────────────────────────────────────────────────────────────────────────────────────────
 
-test('KB8: nothing brings kilim-brain.css in, so the app is built without it', () => {
+test("KB8: the brain's bar brings kilim-brain.css in right after linen-brain.css, and a build has its rules", () => {
   sheet();
   const code = filesUnder('ui/src', /\.(jsx?|css)$/);
-  const named = [...code.filter((f) => f !== SHEET), 'ui/index.html', 'ui/vite.config.js'].filter((f) => /kilim-brain/.test(read(f)));
-  assert(named.length === 0, `no file of the app names it; got ${show(named)}`);
-  // The build holds what main.jsx reaches, by a written path or by a pattern. Follow both.
-  const seen = new Set(); const todo = ['ui/src/main.jsx'];
-  while (todo.length) {
-    const f = todo.pop(); if (seen.has(f)) continue; seen.add(f); const src = read(f);
-    for (const [, to] of src.matchAll(/(?:from|import|import\(|@import)\s*\(?\s*['"](\.[^'"]+)['"]/g)) {
-      const at = path.posix.join(path.posix.dirname(f), to.split('?')[0]);
-      const hit = [at, `${at}.js`, `${at}.jsx`, `${at}/index.js`, `${at}/index.jsx`].find((x) => exists(x) && fs.statSync(path.join(ROOT, x)).isFile()); if (hit && /\.(jsx?|css)$/.test(hit)) todo.push(hit);
-    }
-  }
-  assert(seen.has(LINEN) && seen.has('ui/src/styles.css') && seen.size > 100, `the app was followed from main.jsx; ${seen.size} files`);
-  assert(!seen.has(SHEET), 'the app reaches it');
-  const globs = [...seen].filter((f) => /import\.meta\.glob/.test(read(f)) && /css/.test(read(f)));
-  assert(globs.length === 0, `no pattern gathers stylesheets; got ${show(globs)}`);
+  const brings = code.filter((f) => /import '[^']*kilim-brain\.css'/.test(read(f)));
+  assert(show(brings) === show(['ui/src/components/BrainTopBar.jsx']), `the bar alone brings it; got ${show(brings)}`);
+  assert(/import '\.\.\/skins\/linen-brain\.css';\nimport '\.\.\/skins\/kilim-brain\.css';/.test(read(brings[0])), 'on the line after linen-brain.css');
   // A build made on this machine is checked as well.
   const built = exists('dist/assets') ? filesUnder('dist', /\.css$/) : [];
   const has = built.filter((f) => parseCss(read(f)).some((r) => /\[data-skin=["']?1["']?\][^,]*\.(brain-|bss-page)/.test(r.selector)));
-  assert(has.length === 0, `the built app has rules of it in ${show(has)}`);
+  assert(built.length === 0 || has.length > 0, 'the built app has none of its rules');
+});
+
+test('KB9: four links, the mark and the account button fit a bar 320 px wide', () => {
+  const rules = parseCss(sheet());
+  const at = (part, prop) => { // the last rule for that part that holds at 320 px, later and heavier rules last in the file
+    let v = null;
+    for (const r of rules) {
+      const ctx = [].concat(r.context || []).join(' ');
+      const max = /max-width:\s*(\d+)px/.exec(ctx);
+      if ((ctx && !(max && Number(max[1]) >= 320)) || /min-width/.test(ctx) || !part.test(r.selector)) continue;
+      for (const [k, x] of r.decls) if (k === prop) v = x;
+    }
+    return v;
+  };
+  const px = (v) => parseFloat(String(v).split(' ').pop());
+  const inner = /\.brain-top-bar-inner(:has\(\.brain-top-bar-link:nth-child\(4\)\))?$/;
+  const link = /\.brain-top-bar-link(:is\(:nth-child\(4\), :has\(~ :nth-child\(4\)\)\))?$/;
+  const WORDS = 212; // Home, Explorer, Settings and Advanced at 14 px, as a browser draws them
+  const used = WORDS + 8 * px(at(link, 'padding')) + 2 * px(at(inner, 'padding')) + 2 * px(at(inner, 'gap')) + 32 + px(at(/\.bs-usermenu-avatar-btn$/, 'width'));
+  assert(used <= 320, `they take ${used} px`);
+});
+
+test("KB11: figures stand in columns on the brain's pages, though kilim.css sets the page's font again and loads later", () => {
+  const later = parseCss(read('ui/src/skins/kilim.css')).filter((r) => r.selector === `${HERE} .bsp-page` && r.decls.some(([k]) => k === 'font'));
+  assert(later.length === 1, 'kilim.css sets the font of .bsp-page, which puts figures back to their usual widths');
+  const heavier = parseCss(sheet()).filter((r) => r.selector === `${HERE} .bsp-page.brain-page` && r.decls.some(([k, v]) => k === 'font-variant-numeric' && /tabular-nums/.test(v)));
+  assert(heavier.length === 1, 'a heavier rule asks for them again');
 });
 
 async function run() {
-  console.log("\nbrain-home #3: Kilim for a brain's bar and pages, not used yet");
+  console.log("\nbrain-home #3: Kilim for a brain's bar and pages");
   let pass = 0; let fail = 0; const failures = [];
   for (const { name, fn } of tests) {
     try { await fn(); console.log(`  PASS  ${name}`); pass += 1; } catch (e) { console.log(`  FAIL  ${name}\n        ${e.message}`); failures.push({ name, message: e.message }); fail += 1; }

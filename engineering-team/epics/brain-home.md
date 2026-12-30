@@ -10,6 +10,7 @@ Give a firmware v2 brain viewed by its owner or an admin a focused front page ca
 
 1. Brain front page and advanced menu (`engineering-team/stories/brain-home/1-brain-front-page-and-advanced-menu.md`), draft awaiting owner approval.
 2. One bar and Linen on a brain (`engineering-team/stories/brain-home/2-one-bar-and-linen-on-a-brain.md`), built, awaiting owner approval.
-3. Kilim for a brain's pages, the stylesheet (`engineering-team/stories/brain-home/3-kilim-for-a-brains-pages-the-stylesheet.md`), built, awaiting owner approval. Nothing loads it yet.
+3. Kilim for a brain's pages, the stylesheet (`engineering-team/stories/brain-home/3-kilim-for-a-brains-pages-the-stylesheet.md`), built, awaiting owner approval. Story 4 loads it.
+4. Choice of look inside a brain (`engineering-team/stories/brain-home/4-choice-of-look-inside-a-brain.md`), draft awaiting owner approval.
 5. Add the key on Connect (`engineering-team/stories/brain-home/5-add-the-key-on-connect.md`), built, awaiting owner approval.
 6. The Explorer in the top bar (`engineering-team/stories/brain-home/6-the-explorer-in-the-top-bar.md`), built, awaiting owner approval.
