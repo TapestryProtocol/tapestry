@@ -1,5 +1,6 @@
 /**
- * MCP server instructions generated at startup from `clients/cli/skill/SKILL.md` (ADR mcp-server/0001).
+ * MCP server instructions generated at startup from `clients/cli/skill/SKILL.md` (ADR mcp-server/0001), after opening
+ * words about the brain itself (its Amendment 2026-12-30).
  * Never hand-copies the operations list: parses `## The operations, by job` from the skill and maps
  * each offered operation to its MCP tool name.
  */
@@ -79,12 +80,43 @@ export function parseJobsTable(skillMarkdown) {
 }
 
 /**
- * Build MCP server `instructions` from the CLI skill's jobs table and the set of offered tools.
+ * The opening words: whose brain this is, when to go to it, that it may hold its own method, and where a write lands.
+ * Without an address each sentence that would name it leaves it out. The writes note closes the part on writes. The one
+ * operation these words need is written as `group name` and named as its tool, as the skill's rules are.
+ */
+function openingLines(brainAddress, writesNote) {
+  const at = brainAddress ? `, at ${brainAddress}` : '';
+  const thisOne = brainAddress ? ` This one is ${brainAddress}.` : '';
+  return [
+    `This connects you to one brain: a graph of what its owner has put in it${at}.`,
+    '',
+    '## When to use it',
+    '- When your person asks about themselves, their work or anything they may have put in their brain, look here first, before your own memory and before other sources. If you answer from somewhere else, say so.',
+    `- If more than one brain is connected, name the one you read.${thisOne}`,
+    '',
+    '## How to work in it',
+    asToolNames('- The brain may hold its own method. If you were given that method as a page, use the page. Otherwise, before your first answer, look up the entry whose whole name is "answering from a graph" with `graph resolve` and read it first: it says where its steps and their rules are. The steps are entries of their own, linked from it. Walk to them and take them in the order their names give. Before you add anything, do the same with "building a graph from sources". If the brain has neither entry, the rules below are enough.'),
+    '',
+    '## Where a write goes',
+    `- What you save here is saved in this brain${at}, and nowhere else. A key that begins \`local#\` marks an entry made in this brain. It does not mean the entry is on your person's computer.`,
+    '',
+    writesNote,
+  ];
+}
+
+/**
+ * Build MCP server `instructions` from the opening words, the CLI skill's jobs table and the set of offered tools.
  *
- * @param {{ skillMarkdown: string, offeredToolNames?: Set<string>|null, writesNote?: string }} opts
+ * @param {{ skillMarkdown: string, brainAddress?: string|null, offeredToolNames?: Set<string>|null, writesNote?: string }} opts
+ *   `brainAddress` is `brainAddressOf`'s answer; without one the opening words name no address.
  * @returns {string}
  */
-export function buildInstructions({ skillMarkdown, offeredToolNames = null, writesNote = 'Writes are disabled (reads only).' }) {
+export function buildInstructions({
+  skillMarkdown,
+  brainAddress = null,
+  offeredToolNames = null,
+  writesNote = 'Writes are disabled (reads only).',
+}) {
   const { answering, jobs: rows } = readSkillSections(skillMarkdown);
   const tableLines = [];
   for (const { job, ops } of rows) {
@@ -97,8 +129,7 @@ export function buildInstructions({ skillMarkdown, offeredToolNames = null, writ
   }
 
   const sections = [
-    'This MCP server exposes a Tapestry instance\'s graph operations, generated from the instance\'s operations list at run time.',
-    writesNote,
+    ...openingLines(brainAddress, writesNote),
     '',
     '## Answering rules',
     ...answering.map(asToolNames),

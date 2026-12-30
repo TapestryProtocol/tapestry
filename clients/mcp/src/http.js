@@ -25,6 +25,7 @@ import {
   localhostAllowedHostnames,
 } from '@modelcontextprotocol/server';
 import { toNodeHandler } from '@modelcontextprotocol/node';
+import { brainAddressOf } from './brain-address.js';
 import { createTapestryMcpFactory } from './server.js';
 import { createHttpFirmwareGuard } from './firmware-guard.js';
 import { verifyAdminWriteRole } from './caller-role.js';
@@ -221,6 +222,7 @@ export async function startHttpServer({
   const factory = createTapestryMcpFactory({
     client,
     config,
+    brainAddress: brainAddressOf(client.origin, { publicUrl: httpCfg.publicUrl }),
     getAuth: () => authStorage.getStore() || null,
     requireAuth: true,
     writeAudit,

@@ -187,7 +187,11 @@ If an enabled write is absent from the instance's operations list, it is omitted
   unless the caller passes `view: "full"`; when a paged read (`cursor` or `offset`) declares an integer `limit` default above
   `25`, `tapestry-mcp` defaults `limit` to `25` unless the caller passes one. The same defaults apply over stdio and HTTP,
   since both serve tools built from this mapping.
-- **Instructions:** Sent at MCP initialization and generated at start from `clients/cli/skill/SKILL.md`: its
+- **Instructions:** Sent at MCP initialization. They open by saying that this is one brain and where it is, when to look in
+  it first, that it may hold its own method, and where a write is saved, followed by which writes are on. The brain's address
+  is the host of `TAPESTRY_INSTANCE` (or of the CLI's saved instance). When that is on the server's own machine and
+  `TAPESTRY_MCP_PUBLIC_URL` is not, the address is left out, since `localhost` would mean the reader's computer.
+  The rest is generated at start from `clients/cli/skill/SKILL.md`: its
   `## Answering` section (including that a non-null `cursor` means more pages exist) and its jobs table, with each
   operation named as its tool and the table kept to offered tools. A skill without either section stops the server at start.
 

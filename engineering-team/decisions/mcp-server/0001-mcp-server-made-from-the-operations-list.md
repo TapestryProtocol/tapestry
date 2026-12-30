@@ -284,6 +284,23 @@ When the instance's central access check refuses a read with HTTP `401` or `403`
 
 An answer whose body isn't a JSON object (HTML, empty, a list, a string or `null`) gets no reason from its status. The CLI's `send` throws on it, so a read answered `401` or `403` that way returns `call-failed` with the fixed sentence "could not reach the brain or read its answer", and no part of the body. The instance's access check always answers with a JSON object, so such an answer comes from something in front of the instance. The error's own message goes only to `onError`.
 
+## Amendment (2026-12-30): the instructions open with the brain itself
+
+**Status:** Proposed. The owners have not approved it.
+
+The instructions opened with one sentence about the server and its operations list. An assistant was not told whose brain this is, when to go to it first, that the brain may hold its own method, or where a write lands.
+
+The opening now says, in this order:
+
+1. This is one brain, a graph of what its owner has put in it, and its address.
+2. When to use it: first, before the assistant's own memory and other sources. With more than one brain connected, the assistant names the one it read.
+3. How to work in it: use the brain's own method, from a page if the assistant was given one. Otherwise look its entry up by its whole name, before the first answer and before adding anything, then walk to its steps and take them in order. If the brain has no such entry, the skill's rules are enough.
+4. Where a write goes: into this brain and nowhere else. A `local#` key does not mean the entry is on the person's computer. The line that says which writes are on (ADR `0002`) closes this part.
+
+These words are the server's own and live in `clients/mcp/src/instructions.js`. The answering rules and the jobs table still come from the skill as before, and nothing after the opening changed. The opening names one operation, `graph resolve`, and its tool name comes from the same mapping as the skill's rules. It holds no copy of the operations list.
+
+The address is the host, with its port if it has one, of the instance the server is set to use. `clients/mcp/src/brain-address.js` works it out. Over HTTP, an instance on the server's own machine has no address to show when the server's public URL is on another host: `localhost` would name the reader's computer, and the public URL is the server's, which need not be the brain's. The sentences then leave the address out.
+
 ## Out of scope
 
 - Write operations and write phases (Story 2, ADR 0002).
