@@ -1,10 +1,12 @@
 'use strict';
 /**
- * Pure helpers for the brain front page, per-host mode cache, and per-pubkey Advanced tools cache.
+ * Pure helpers for the brain front page, per-host mode cache, the mark on the page a brain serves its owner, and
+ * per-pubkey Advanced tools cache.
  * Zero requires so Node suites and Vite share one module via @tapestry/brainHome.
  */
 
 const BRAIN_CACHE_PREFIX = 'tapestry_brain_v2_';
+const BRAIN_MARK = 'tapestry-brain';
 const ADVANCED_STORAGE_PREFIX = 'tapestry_show_advanced_';
 
 function readBrainCache(storage, host) {
@@ -27,6 +29,28 @@ function writeBrainCache(storage, host, isOn) {
   } catch {
     return false;
   }
+}
+
+/**
+ * The server's half of the mark: the app's page with one line more, right after <head>, so the page's own scripts can read
+ * it. null when the page has no <head>. src/middleware/appPage.js says who gets it (ADR brain-home/0004).
+ */
+function withBrainMark(html) {
+  if (!html.includes('<head>')) return null;
+  return html.replace('<head>', `<head>\n    <meta name="${BRAIN_MARK}" content="yes" />`);
+}
+
+/**
+ * The browser's half: a page that came with the mark is the install's newest answer, so it is kept as one, over an older
+ * "no". A page without it says nothing. Returns whether an answer was kept.
+ */
+function keepServedAnswer(doc, storage, host) {
+  let marked = false;
+  try {
+    const meta = doc.querySelector(`meta[name="${BRAIN_MARK}"]`);
+    marked = Boolean(meta) && meta.getAttribute('content') === 'yes';
+  } catch { /* no document to read */ }
+  return marked && writeBrainCache(storage, host, true);
 }
 
 function readAdvancedCache(storage, pubkey) {
@@ -258,6 +282,8 @@ module.exports = {
   ADVANCED_STORAGE_PREFIX,
   readBrainCache,
   writeBrainCache,
+  withBrainMark,
+  keepServedAnswer,
   readAdvancedCache,
   writeAdvancedCache,
   isOwnerOrAdmin,
