@@ -239,7 +239,7 @@ The Explorer uses thirteen steps of the design system's spacing scale: 2, 4, 6, 
 | Measure | Value |
 |---|---|
 | Width of a page (Proposed on 2026-12-30) | the width of the window, with `--page-pad` at each side: 32 px, and 16 px in a window of 860 px or less. Content is 1376 px wide in a 1440 px window and 728 px wide in a 760 px window. The Set up page keeps `--container-app` (1280 px). |
-| Left column (Proposed on 2026-12-30) | `--side-w`, then a gap of `--side-gap`. Kilim: 332 px and 36 px. Linen: 300 px and 64 px. In a window of 1300 px or less it stands above the content. |
+| Left column (Proposed on 2026-12-30) | `--side-w`, then a gap of `--side-gap`. Kilim: 332 px and 36 px. Linen: 300 px and 64 px. In a window of 1300 px or less it stands above the content. A docked panel and the gap beside it count as window taken away. |
 | Width of reading text and of a field list | `--container-prose` (768 px) |
 | Width of a table and of a picture | the full width of the content |
 | Padding of the page | `--page-pad` at the sides (Proposed on 2026-12-30), `--space-6` above and below |
@@ -771,7 +771,7 @@ Proposed on 2026-12-30 with [ADR tapestry-explorer-finish/0007](../../engineerin
 
   The title is the name of the page's tab. The line above it holds the graph's name at semibold weight: "Whole graph · everything this instance holds", or "{name} · a tapestry, a group of concepts woven together". On the search results the title and the total stand there instead.
 
-  In a window of 1300 px or less the column stands above the content in two columns of its own: the words and the filter box, then the choices and "New concept". In a window of 860 px or less it is one column in the order above.
+  In a window of 1300 px or less the column stands above the content in two columns of its own: the words and the filter box, then the choices and "New concept". In a window of 860 px or less it is one column in the order above. A docked panel takes its own width and a gap of 16 px from the window, so with the preview docked the two widths are 1636 px and 1196 px. A floating panel takes nothing.
 - **Behavior:** The filter box and the choices work on the table beside them (B4). The form for a new concept opens over the table.
 - **Empty / loading / error:** The name of a tapestry reads as the first 8 characters of its key until it arrives. A tapestry without a name reads "no name of its own" (X84).
 

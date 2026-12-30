@@ -165,6 +165,21 @@ test('LP-L6: previewRowKey and previewSummaryKind handle all 13 B14 preview kind
   assert(P.previewSummaryKind({ kind: 'person-node' }) === 'person-node', 'person-node kind');
 });
 
+test('LP-L7: pageArrangement follows the room a page has: the window, less each docked panel and the gap beside it', () => {
+  delete require.cache[require.resolve(PANELS_JS)];
+  const P = require(PANELS_JS);
+  const at = (windowWidth, o = {}) => P.pageArrangement({ windowWidth, ...o });
+  const wants = [
+    [[1920, 1301, 1300, 861, 860, 760].map((w) => at(w)), ['beside', 'beside', 'over', 'over', 'one', 'one'], 'no panel: the window alone'],
+    [[1637, 1636, 1440, 1197, 1196, 1024].map((w) => at(w, { previewOpen: true })), ['beside', 'over', 'over', 'over', 'one', 'one'], 'a docked preview takes 336'],
+    [[1573, 1572, 1133, 1132].map((w) => at(w, { listOpen: true })), ['beside', 'over', 'over', 'one'], 'a docked list takes 272'],
+    [[1909, 1908, 1469, 1468].map((w) => at(w, { listOpen: true, previewOpen: true })), ['beside', 'over', 'over', 'one'], 'both take 608'],
+    [[1797, 1796, 1440, 1356].map((w) => at(w, { previewOpen: true, previewWide: true })), ['beside', 'over', 'over', 'one'], 'the wide preview takes 496'],
+    [[1023, 861].map((w) => at(w, { previewOpen: true })).concat([1200].map((w) => at(w, { listOpen: true, previewOpen: true }))), ['over', 'over', 'over'], 'a floating panel takes nothing'],
+  ];
+  for (const [got, want, what] of wants) assert(JSON.stringify(got) === JSON.stringify(want), `${what}: want ${JSON.stringify(want)}, got ${JSON.stringify(got)}`);
+});
+
 async function run() {
   let passed = 0, failed = 0;
   const failures = [];

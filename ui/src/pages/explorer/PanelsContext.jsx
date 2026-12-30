@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useLocation } from 'react-router-dom';
 import { pageOf } from '@tapestry/explorerAddress';
 import { arrange } from '@tapestry/explorerTable';
-import { canShowList, listSourceOf, panelLayoutMode, previewRowKey } from '@tapestry/explorerPanels';
+import { canShowList, listSourceOf, pageArrangement, panelLayoutMode, previewRowKey } from '@tapestry/explorerPanels';
 
 export function buildTableListSnapshot({ table, conceptKey = null, nodeKey = null, conceptName = '', choiceLabel = null, rows, view, spec, mapRow }) {
   const first = arrange(rows, { ...view, page: 1 }, spec);
@@ -30,6 +30,8 @@ export function buildTableListSnapshot({ table, conceptKey = null, nodeKey = nul
  * one, so the list panel shows the new name without reading again (story tapestry-explorer-change #20; ADR
  * tapestry-explorer-change/0020 Decision 7).
  *
+ * `arrangement` is how a page with a left column stands in the room the docked panels leave it (PageColumns.jsx).
+ *
  * `tabSlot` is the element of the preview panel's tab "Atomization" while that tab is open, else null. The panel sets it, and
  * the page that opened the preview fills it (ADR concept-graphical-view/0002).
  */
@@ -47,6 +49,7 @@ const PanelsContext = createContext({
   openPreview: () => {},
   closePreview: () => {},
   layoutMode: { floating: false, listFloat: false, previewFloat: false },
+  arrangement: 'beside',
   renames: new Map(),
   renamed: () => {},
   tabSlot: null,
@@ -97,6 +100,10 @@ export function PanelsProvider({ children }) {
     () => panelLayoutMode({ windowWidth, listOpen: Boolean(listOpen && canList), previewOpen: Boolean(preview) }),
     [windowWidth, listOpen, canList, preview],
   );
+
+  const arrangement = pageArrangement({
+    windowWidth, listOpen: Boolean(listOpen && canList), previewOpen: Boolean(preview), previewWide: Boolean(preview && preview.wide),
+  });
 
   useEffect(() => {
     if (typeof window === 'undefined' || !layoutMode.floating) return undefined;
@@ -172,6 +179,7 @@ export function PanelsProvider({ children }) {
     openPreview,
     closePreview,
     layoutMode,
+    arrangement,
     renames,
     renamed,
     tabSlot,
@@ -179,7 +187,7 @@ export function PanelsProvider({ children }) {
   }), [
     listOpen, canList, listSource, page, getSnapshot, saveSnapshot,
     openListFromTable, toggleList, closeList, preview, selectedPreviewKey,
-    openPreview, closePreview, layoutMode, renames, renamed, tabSlot,
+    openPreview, closePreview, layoutMode, arrangement, renames, renamed, tabSlot,
   ]);
 
   return <PanelsContext.Provider value={value}>{children}</PanelsContext.Provider>;

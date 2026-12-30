@@ -234,14 +234,16 @@ test('PF12 [AC8]: the four choices are one woven list, in a tapestry as well, an
   assert(!/asKey/.test(read('ui/src/pages/explorer/ConceptsTable.jsx') + read('ui/src/pages/explorer/TapestryConceptsTable.jsx')), 'one list, so a thread runs from a choice to the next');
 });
 
-test('PF13 [AC11, AC12]: the column is 332 px and 36 px from the content in Kilim, 300 px and 64 px in Linen; it goes over the content at 1300 px and becomes one column at 860 px; Kilim\'s content has no sheet and Linen\'s is one', () => {
+test('PF13 [AC11, AC12]: the column is 332 px and 36 px from the content in Kilim, 300 px and 64 px in Linen; it goes over the content and becomes one column by the page\'s own classes and by no width of window; Kilim\'s content has no sheet and Linen\'s is one', () => {
   const K = rules('ui/src/skins/kilim.css'); const L = rules('ui/src/skins/linen.css');
   const at = (n) => `[data-skin="${n}"] .explorer`;
   same([decl(K, at(1), '--side-w'), decl(K, at(1), '--side-gap'), decl(L, at(2), '--side-w'), decl(L, at(2), '--side-gap')], ['332px', '36px', '300px', '64px'], 'measures');
   same(decl(EX, '.explorer .explorer-columns', 'grid-template-columns'), 'var(--side-w) minmax(0, 1fr)', 'wide');
-  same(decl(EX, '.explorer .explorer-columns', 'display', 'max-width: 1300px'), 'block', 'at 1300');
-  same(decl(EX, '.explorer .explorer-side-controlled', 'grid-template-columns', 'max-width: 1300px'), 'minmax(0, 1fr) minmax(0, 1fr)', 'two columns over the content');
-  same(decl(EX, '.explorer .explorer-side-controlled', 'display', 'max-width: 860px'), 'block', 'at 860');
+  same(decl(EX, '.explorer .explorer-columns-over', 'display'), 'block', 'over the content');
+  same(decl(EX, '.explorer .explorer-columns-over .explorer-side-controlled', 'grid-template-columns'), 'minmax(0, 1fr) minmax(0, 1fr)', 'two columns over the content');
+  same(decl(EX, '.explorer .explorer-columns-one .explorer-side-controlled', 'display'), 'block', 'one column');
+  same(decl(L, `${at(2)} .explorer-columns-one .explorer-columns-main`, 'padding'), '14px', 'Linen\'s sheet in one column');
+  same([...EX, ...K, ...L].filter((r) => /explorer-(side|columns|lead)/.test(r.selector) && /width/.test(r.context || '')).map((r) => `${r.context} ${r.selector}`), [], 'rules that read the window');
   same(decl(L, `${at(2)} .explorer-columns-main`, 'background'), 'var(--tp-bar)', 'Linen\'s sheet');
   same(decl(K, `${at(1)} .explorer-columns-main`, 'background'), undefined, 'Kilim has none');
   const hides = [...EX, ...K, ...L].filter((r) => /explorer-(side|columns|page-line)/.test(r.selector) && r.decls.some(([p, v]) => p === 'display' && v === 'none'));

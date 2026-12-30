@@ -12,6 +12,11 @@ const LIST_PANEL_W = 256;
 const PREVIEW_PANEL_W = 320;
 const MIN_WORK_W = 640;
 const FRAME_PAD_X = 64;
+const PANEL_GAP = 16; // the gap between a docked panel and the page (.explorer-body)
+const WIDE_PREVIEW_W = 480; // --panel-json-w, in a window of WIDE_PREVIEW_FROM or more
+const WIDE_PREVIEW_FROM = 1280;
+const OVER_AT = 1300;
+const ONE_AT = 860;
 
 const TABLE_TAB_MAP = {
   concepts: 'concepts',
@@ -174,6 +179,21 @@ function panelLayoutMode({ windowWidth = 1280, listOpen = false, previewOpen = f
   };
 }
 
+/**
+ * How a page with a left column stands (ADR tapestry-explorer-finish/0007 Decision 4): the column 'beside' the content,
+ * 'over' it, or all in 'one' column. It goes by the room the page has, told as the width of a window with no panel that
+ * leaves the same room: each docked panel takes its own width and the gap beside it, and a floating one takes nothing.
+ */
+function pageArrangement({ windowWidth = 1280, listOpen = false, previewOpen = false, previewWide = false } = {}) {
+  const width = Number(windowWidth) || 1280;
+  const { floating } = panelLayoutMode({ windowWidth: width, listOpen, previewOpen });
+  const preview = previewWide && width >= WIDE_PREVIEW_FROM ? WIDE_PREVIEW_W : PREVIEW_PANEL_W;
+  const taken = floating ? 0 : (listOpen ? LIST_PANEL_W + PANEL_GAP : 0) + (previewOpen ? preview + PANEL_GAP : 0);
+  const room = width - taken;
+  if (room <= ONE_AT) return 'one';
+  return room <= OVER_AT ? 'over' : 'beside';
+}
+
 function previewRowKey(target) {
   if (!target || !target.kind) return null;
   if (target.kind === 'concept') return `concept:${target.key}`;
@@ -230,6 +250,7 @@ module.exports = {
   isCurrentListRow,
   listRowAddress,
   panelLayoutMode,
+  pageArrangement,
   previewRowKey,
   previewSummaryKind,
   setPreviewRow,

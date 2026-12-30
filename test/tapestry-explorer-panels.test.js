@@ -807,6 +807,20 @@ async function pressCard(app, name) {
   await app.env.settle();
 }
 
+test('LP-U10: a docked preview turns the page to the arrangement its room calls for, and closing it turns it back', async () => {
+  const arrangement = (app) => ['over', 'one'].filter((c) => all(app.env.tree, (n) => (n.props?.className || '').split(' ').includes(`explorer-columns-${c}`)).length === 1);
+  for (const [width, closed, open] of [[1920, [], []], [1440, [], ['over']], [1300, ['over'], ['over']], [1100, ['over'], ['over', 'one']], [900, ['over'], ['over']], [800, ['over', 'one'], ['over', 'one']]]) {
+    const app = await openApp('/explorer/concepts', { windowWidth: width });
+    try {
+      assert(show(arrangement(app)) === show(closed), `${width}, no panel: want ${show(closed)}, got ${show(arrangement(app))}`);
+      await press(app.env, buttons(app.env.tree).find((b) => b.props['aria-label'] === 'Preview dog'));
+      assert(show(arrangement(app)) === show(open), `${width}, preview open: want ${show(open)}, got ${show(arrangement(app))}`);
+      await press(app.env, all(panelOf(app), (n) => n.type === 'button' && /^Close/.test(n.props['aria-label'] || text(n)))[0]);
+      assert(show(arrangement(app)) === show(closed), `${width}, closed again: want ${show(closed)}, got ${show(arrangement(app))}`);
+    } finally { app.cleanup(); }
+  }
+});
+
 test('LP-U8: a set\'s preview from the Sets table counts the elements directly in it and the sets inside it (X147)', async () => {
   const fix = buildFixture();
   const app = await openApp(`/explorer/concept/${fix.dog}/sets?view=table`);

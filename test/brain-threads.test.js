@@ -212,7 +212,7 @@ async function onPage({ skin = BARS, count = 2 } = {}, fn) {
   const svg = { innerHTML: '', parentElement: { querySelectorAll: () => els.slice(0, page.count) }, getBoundingClientRect: () => ({ top: 100, left: 20 }) };
   put('window', { matchMedia: () => ({ matches: false }) });
   put('document', { documentElement: { getAttribute: (k) => (k === 'data-skin' ? page.skin : null), setAttribute() {}, removeAttribute() {} } });
-  put('getComputedStyle', () => ({ getPropertyValue: (k) => ({ '--tp-slant': '11px', '--tp-lane': `${page.lane}px` }[k] || '') }));
+  put('getComputedStyle', () => ({ getPropertyValue: (k) => ({ '--tp-slant': '11px', '--tp-lane': `${page.lane}px`, '--tp-narrow': page.narrow }[k] || '') }));
   put('ResizeObserver', class { constructor(cb) { page.resized = cb; } observe(e) { page.watched.add(e); } unobserve(e) { page.watched.delete(e); } disconnect() { page.watched.clear(); } });
   put('MutationObserver', class { constructor(cb) { this.cb = cb; } observe(_, o) { page.open += 1; page.told.push([this.cb, o]); } disconnect() { page.open -= 1; } });
   try {
@@ -227,6 +227,23 @@ async function onPage({ skin = BARS, count = 2 } = {}, fn) {
   } finally { for (const [k, d] of keep) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; } }
 }
 const bars = (svg) => marks(svg.innerHTML).filter((x) => /slab/.test(x.cls)).length;
+
+test('TH19: the sheets say where a list is drawn narrow, in the same places as they narrow its lane: a narrow window, and an Explorer page in one column', async () => {
+  for (const { skin, sheet } of LOOKS) {
+    const says = parseCss(read(sheet)).filter((r) => r.decls.some(([p]) => p === '--tp-narrow')).map((r) => [r.context || '', r.selector, r.decls.filter(([p]) => /^--tp-(lane|narrow)$/.test(p))]);
+    const small = `${lanesOf({ skin, sheet }).small}px`;
+    const want = [['--tp-lane', small], ['--tp-narrow', '1']];
+    same(says, [[NARROW, `[data-skin="${skin}"]`, want], ['', `[data-skin="${skin}"] .explorer .explorer-columns-one`, want]], `skin ${skin}`);
+  }
+  await onPage({}, async ({ page, svg, say }) => {
+    const over = [[1], [1]]; const threads = [true, true];
+    const want = (small) => lib().drawing(BARS, { rows: [0, 1].map((i) => ({ top: i * 49, bottom: i * 49 + 44, left: 0, width: 500 })), over, threads, slant: 11, lane: 50, small });
+    page.lane = 50; await say({ over, threads });
+    same(svg.innerHTML === want(false), true, 'wide');
+    page.narrow = '1'; await say({ over, threads: [...threads] });
+    same([svg.innerHTML === want(true), want(true) === want(false)], [true, false], 'narrow');
+  });
+});
 
 test('TH13: the drawing is hidden from a screen reader and takes no pointer and no room', async () => {
   await onPage({}, async ({ env }) => {

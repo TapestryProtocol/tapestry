@@ -40,7 +40,13 @@ The title of each of the six pages was the name of the graph. It is now the name
 
 The choices are drawn as one woven list, one under the other. The concepts of a tapestry have the same threads, since `describe-tapestry` says where each one sits. This widens Decision 1 of `brain-home/0005`, which gave the threads to the whole graph's list alone.
 
-The column is 332 px wide in Kilim, 36 px from the content. In Linen it is 300 px and 64 px. At 1,300 px and at 860 px it changes as the design does.
+The column is 332 px wide in Kilim, 36 px from the content. In Linen it is 300 px and 64 px. At 1,300 px and at 860 px it changes as the design does: first the column goes over the content, then everything is one column.
+
+Those two widths are the room the page has, and a docked panel takes from it. The preview takes 336 px, the wide preview beside a graphical view 496 px and the list panel 272 px, each with the gap beside it. So with the preview docked the column goes over the content in a window of 1,636 px or less, and there is one column at 1,196 px or less. A floating panel takes nothing. `pageArrangement` in `src/lib/explorerPanels.js` works this out from the same facts that dock the panels, and `PageColumns` puts it on the page as a class. The widths at which a panel floats are as they were.
+
+A container query was the other way. A page has more room at 860 px, where its padding is 16 px, than at 861 px, where it is 32 px, so one width of box can't tell the two apart. A container can also become the frame that fixed parts are placed in.
+
+In one column the threads are drawn as in a narrow window. The two sheets say so with `--tp-narrow`, next to the lane they narrow, and `Loom.jsx` reads it from there. It read the window's width before.
 
 ### Decision 5: The trail leaves the bar
 On the pages with a left column the trail and "Copy link" are at its top. On every other page they stand in one line above the content, with "Show list" after them. `PageLine` draws both. They are inside the main landmark, where they were outside it.
@@ -49,7 +55,7 @@ On the pages with a left column the trail and "Copy link" are at its top. On eve
 - The row under the bar is the same on every page of a graph, and a reader changes tab without scrolling up past the graph's description.
 - On the Picture page the title and the card's own heading both say "Picture".
 - The pages of a concept, a word, a relationship and a node have a wider page and their old contents until their own designs come.
-- With the preview docked in a window of 1,301 to about 1,440 px, the table has 530 to 670 px and its cells wrap more.
+- Opening the preview in a window of 1,301 to 1,636 px moves the column over the table, and closing it moves the column back. The table is up to 368 px wider while the preview is open and starts about 350 px further down, so a row that was pressed low in the window can leave it.
 - The design guide's sections on the frame, the context row, the title and the table card are rewritten and marked as proposed.
 - **Firmware reinstall required?** No.
 

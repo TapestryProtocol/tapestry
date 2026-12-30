@@ -453,33 +453,30 @@
 .explorer .explorer-side .explorer-text-control {
   margin-left: calc(-1 * var(--space-2));
 }
-@media (max-width: 1300px) {
-  .explorer .explorer-columns {
-    display: block;
-  }
-  .explorer .explorer-side-controlled {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 0 var(--space-10);
-  }
-  .explorer .explorer-side-controls {
-    align-self: end;
-    margin-top: 0;
-  }
-  .explorer .explorer-lead {
-    max-width: 62ch;
-  }
-  .explorer .explorer-columns-main {
-    margin-top: var(--space-6);
-  }
+/* In less room the column goes over the content, and in less again it is one column. PageColumns.jsx gives the classes. */
+.explorer .explorer-columns-over {
+  display: block;
 }
-@media (max-width: 860px) {
-  .explorer .explorer-side-controlled {
-    display: block;
-  }
-  .explorer .explorer-side-controls {
-    margin-top: var(--space-8);
-  }
+.explorer .explorer-columns-over .explorer-side-controlled {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 var(--space-10);
+}
+.explorer .explorer-columns-over .explorer-side-controls {
+  align-self: end;
+  margin-top: 0;
+}
+.explorer .explorer-columns-over .explorer-lead {
+  max-width: 62ch;
+}
+.explorer .explorer-columns-over .explorer-columns-main {
+  margin-top: var(--space-6);
+}
+.explorer .explorer-columns-one .explorer-side-controlled {
+  display: block;
+}
+.explorer .explorer-columns-one .explorer-side-controls {
+  margin-top: var(--space-8);
 }
 .explorer .explorer-trail {
   flex: 1 1 auto;

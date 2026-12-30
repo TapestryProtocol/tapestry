@@ -108,6 +108,7 @@
 @media (max-width: 860px) {
   [data-skin="1"] {
     --tp-lane: 50px;
+    --tp-narrow: 1;                /* Loom.jsx draws the threads of a narrow window */
   }
   /* Home's names are 16 px. This is to them what 50 px is to an 18 px name, on the launch page and in the concepts list. */
   [data-skin="1"] .brain-lately-woven {
@@ -885,6 +886,11 @@
 }
 [data-skin="1"] .explorer .explorer-columns-main .explorer-table thead th {
   background: var(--tp-ground);
+}
+/* One column beside a docked panel has the threads of a narrow window. */
+[data-skin="1"] .explorer .explorer-columns-one {
+  --tp-lane: 50px;
+  --tp-narrow: 1;
 }
 
 /* ── 8. States ────────────────────────────────────────────────────────────────────────────────────────────────────── */

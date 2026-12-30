@@ -23,7 +23,7 @@ As a person looking through a graph, I want the page to use the whole window and
 - [ ] AC8: Given the concepts page of the whole graph or of a tapestry, then the left column also holds the filter, the four choices with their counts, one under the other, and "New concept" for a reader who may make one. The form opens above the list. The choices have the threads of the rows they hold.
 - [ ] AC9: Given a concept made or deleted, then focus goes where it went before.
 - [ ] AC10: Given any other Explorer page, then the trail, "Copy link" and "Show list" stand in one line at the top of the page.
-- [ ] AC11: Given a window of 1,300 px or less, then the left column goes above the content in two columns. At 860 px or less it is one column. Nothing is hidden.
+- [ ] AC11: Given a window of 1,300 px or less, then the left column goes above the content in two columns. At 860 px or less it is one column. A docked panel counts as window it takes away, with the gap beside it. Nothing is hidden.
 - [ ] AC12: Given Kilim, then the content stands on the page's ground. Given Linen, then it is one white sheet.
 
 ## Concepts touched

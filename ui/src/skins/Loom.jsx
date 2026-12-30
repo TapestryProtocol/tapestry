@@ -8,13 +8,13 @@ import { onSkinChange, wornSkin } from './worn';
  * row says in words. The skins' sheets place it and give it its colours, so Light and Dark need no new drawing.
  *
  * `rows` is the selector of the rows, looked for in the box, and `over`, `threads` and `tone` are as threads.js has them.
- * `asKey` draws each row by itself, for buttons that stand side by side.
+ * `asKey` draws each row by itself, for buttons that stand side by side. The sheets say where the threads are drawn
+ * narrow, with --tp-narrow, in the places where they narrow --tp-lane: a narrow window, and beside a docked panel.
  *
  * The drawing is made whole each time, in one go before the browser paints: after every render of the list, when a row
  * or the box changes size, and when the skin changes. Without a skin it is empty.
  */
 const LAYER = { position: 'absolute', top: 0, left: 0, width: 1, height: 1, overflow: 'visible', pointerEvents: 'none' };
-const NARROW = '(max-width: 860px)'; // the width at which the sheets narrow --tp-lane
 
 export default function Loom({ rows, over, threads, tone, asKey = false }) {
   const layer = useRef(null);
@@ -49,7 +49,7 @@ export default function Loom({ rows, over, threads, tone, asKey = false }) {
         tone,
         slant: px('--tp-slant'),
         lane: px('--tp-lane'),
-        small: !!skin && window.matchMedia(NARROW).matches,
+        small: px('--tp-narrow') === 1,
         key: asKey,
       });
     };
