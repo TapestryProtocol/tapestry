@@ -2441,6 +2441,7 @@ async function handleSaveSchema(req, res) {
 // (graph-operations-foundation #10); the standalone endpoint still finds it by
 // name.
 async function reconcilePrimaryPropertyForConcept(concept, { headerUuid, req } = {}) {
+  const { up } = require('../../lib/primaryPropertyLink');
   // The save-schema lookup idiom, extended to the primary-property node.
   const header = headerUuid
     ? 'MATCH (h:NostrEvent|TapestryNode {uuid: $headerUuid})'
@@ -2452,7 +2453,7 @@ async function reconcilePrimaryPropertyForConcept(concept, { headerUuid, req } =
     ${header}
     OPTIONAL MATCH (js:JSONSchema)-[:${REL.CORE_NODE_JSON_SCHEMA}]->(h)
     OPTIONAL MATCH (js)-[:HAS_TAG]->(jt:NostrEventTag {type: 'json'})
-    OPTIONAL MATCH ${primaryLink.up()}
+    OPTIONAL MATCH ${up()}
     OPTIONAL MATCH (pp)-[:HAS_TAG]->(pt:NostrEventTag {type: 'json'})
     RETURN h.uuid AS headerUuid, js.uuid AS schemaUuid, head(collect(DISTINCT jt.value)) AS schemaJson,
            pp.uuid AS ppUuid, head(collect(DISTINCT pt.value)) AS ppJson
