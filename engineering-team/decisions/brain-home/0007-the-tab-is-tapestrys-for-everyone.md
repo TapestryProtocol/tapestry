@@ -34,6 +34,8 @@ We chose Option B.
 
 ### Decision 2: Every page file
 
+ADR brain-home/0008 replaces this decision's first paragraph and the line's part of the second: a brain now serves four of the older pages, to its owner and its admins, and they have the line. The tab is as written here.
+
 `brainPages` in `src/middleware/appPage.js` stands above the static folders and below the read gate. When the app starts on a brain it lists the page files in `public/`, and a request for one of them is answered with the brain's tab. A request can only reach a file on that list. A piece of a page, which has no `<head>` and which other pages load, goes out as it is.
 
 There is no session at that point, so nobody gets the line there, as nobody did before. `/favicon.ico`, which a browser asks for when an answer names no icon, redirects to the mark. The API's documentation gets the icon through its own setting, as Task Queues already does.
@@ -69,7 +71,7 @@ Every page a brain changes has `Cache-Control: private, no-cache` and an `ETag` 
 ## Consequences
 
 - A brain reads and changes a page file for every page it sends, where it streamed the file before.
-- A page file added to `public/` while the app runs has the old tab until the app starts again.
+- An older page has the brain's tab when it is one that a brain keeps (ADR brain-home/0008).
 - The older pages named only "Brainstorm" all say "Your brain" now, so those tabs still can't be told apart. "Brainstorm Customer Sign Up" says it too.
 - A visitor of someone else's public brain reads "Your brain" in the tab.
 - A visitor who opens a private brain's `/api/ready` or `/robots.txt` in a tab sees no icon, because `/favicon.ico` is closed.
@@ -80,7 +82,7 @@ Every page a brain changes has `Cache-Control: private, no-cache` and an `ETag` 
 ## Implementation notes
 
 - `src/lib/brainHome.js`: `withBrainTab(html)` and `withBrainMark(html)`; `BUILT_ICON` and `wearTabIcon` removed.
-- `src/middleware/appPage.js`: `brainPages(dist, older)`; `sendAppPage` and `sendOlderPage` as above.
+- `src/middleware/appPage.js`: `brainPages`; `sendAppPage` and `sendOlderPage` as above.
 - `src/app.js`: mounts `brainPages`, and gives the API's documentation its icon.
 - `src/lib/readAccess.js`, `test/fixtures/read-access/always-open.json` and `deploy/launcher/test/read-access.js`: the one address.
 - `ui/src/context/BrainModeContext.jsx`: no longer touches the tab.

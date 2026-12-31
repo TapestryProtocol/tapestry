@@ -11,9 +11,9 @@ TI tests are in `test/brain-tab-icon.test.js`, FV tests in `test/brain-first-vis
 
 | Criterion | Test | With one fault put in |
 |---|---|---|
-| AC1 | TI2: the app's page for five kinds of caller; TI4: the older pages behind `/legacy/`; TI8: Task Queues; TI10: the real app on a public brain, every page file at each of its addresses and in odd spellings, the API's documentation, `/favicon.ico` | visitors sent the file as it is: TI2, TI4, TI9, TI10, TI13, FV2. The step above the static folders left out: TI10. The other older pages left alone: TI4, TI10. `/favicon.ico` not answered: TI10. The documentation's own icon kept: TI10 |
+| AC1 | TI2: the app's page for five kinds of caller; TI4: the older pages a brain keeps; TI8: Task Queues; TI10: the real app on a public brain, the older pages it keeps, the API's documentation, `/favicon.ico` | visitors sent the file as it is: TI2, TI4, TI9, TI10, TI13, FV2. The step above the static folders left out: TI10. `/favicon.ico` not answered: TI10. The documentation's own icon kept: TI10 |
 | AC2 | TI1: the words are in one file; TI3: which titles change and to what, the two joined forms included, and that a `<title>` in a drawing in the body doesn't | the title left alone: TI2, TI3, TI4, TI10, TI13. Every title replaced: TI3, TI4. A joined title replaced whole: TI3, TI4. The whole page searched: TI3 |
-| AC3 | TI2, TI3, TI4, FV2, FV4: the line, and the rest of the page | the line sent to everyone: TI2, TI4, TI9, TI10, TI13, FV2, FV4. The line sent on every older page: TI4 |
+| AC3 | TI2, TI3, TI4, FV2, FV4: the line, and the rest of the page | the line sent to everyone: TI2, TI4, TI9, TI10, TI13, FV2, FV4. |
 | AC4 | TI2, TI11, FV3: compared with the plain file server, for the owner, someone else signed in and nobody | the app's page changed off a brain: TI2, TI9, FV3. The static pages changed off a brain: TI11 |
 | AC5 | TI6, TI7: no file of the app writes an icon or a Brainstorm title | the app puts the old icon back once it has its answer: TI6, TI7 |
 | AC6 | TI9: three pages, three tags, and a kept copy of one is never confirmed for another | a shared cache allowed to keep the page: TI2, TI4, TI10, FV1 |
