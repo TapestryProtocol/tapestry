@@ -84,8 +84,10 @@ No concepts, event kinds or firmware are touched.
      earlier one.
    - It lasts 15 minutes, or up to an hour if the command says so. It works once: the saved passkey names the link that
      made it, and a link that is named is spent. A cancelled try leaves it good.
-   - Setting up through a link also signs the person in. Until it is used or runs out, a link is worth as much as the
-     owner's own sign-in.
+   - The command prints no link while the setting is off or the address isn't one that Decision 1 accepts. It says which, and
+     what to change.
+   - Setting up through a link also signs the person in. That session is tied to the new passkey, as in Decision 6. Until it
+     is used or runs out, a link is worth as much as the owner's own sign-in.
    - Whoever opens it first can add a passkey for the owner. Its short life, its single use and the audit line limit that.
      The command says to send it to nobody else.
 
@@ -108,7 +110,8 @@ No concepts, event kinds or firmware are touched.
 
 7. **Adding and removing.** Adding another takes a fresh approval with a live passkey, and then the new passkey may be saved
    on this device or through a link for another device. Removing one takes a fresh approval too, tied to that one passkey.
-   `node bin/passkey-link.js --list` and `--remove <n>` do the same on the host. An owner can have ten.
+   `node bin/passkey-link.js --list` and `--remove <n>` do the same on the host, also while the
+   setting is off, so that a passkey can be removed before it is turned on again. An owner can have ten.
    - A fresh signature by the owner's Nostr key may remove one too, so an owner who has lost the device can end its access
      without the host. The text that is signed names the instance's address and the passkey to remove, and the server checks
      both. It is used once and leaves an audit line.
@@ -130,9 +133,10 @@ No concepts, event kinds or firmware are touched.
     passkey it holds the public key, id, counter, address, owner's key, random handle, whether it can sync, where it is
     kept, and the dates it was added, last used and removed.
     - The instance's own backup doesn't take this folder, so its restore changes no passkey.
-    - A copy of the whole data folder does. Putting one back would bring back a passkey removed since, and the instance can't
-      tell. Only the guide to restoring such a copy covers this: it says to delete `passkeys/` first, and the owner then sets
-      up again.
+    - Any other backup leaves `passkeys/` out, and a restore never writes it. A restore into a new instance therefore starts with
+      no passkey, and the owner signs in with the Nostr key or asks for a link.
+    - A copy of the whole data folder, made by hand, does hold it. Putting one back would bring back a passkey removed since,
+      and the instance can't tell. The guide to restoring such a copy says to delete `passkeys/` first.
 
 11. **The audit file.** `passkeys/audit.log` has a line for each link made, setup, sign-in, removal and refusal, with the time, a
     short passkey number and a plain reason. It holds times and nothing of what is in the instance, and never a link, a challenge, an answer or a full id. Refusals are written
@@ -159,6 +163,8 @@ CI run. The root `package.json` says Node 18 or later and would say 22. The vers
 - Pages that ask the extension to sign something still need it.
 - An instance at a bare IP address, or at a host name with a port, can't use passkeys.
 - Whoever can write to the data folder can add a passkey. They can already change the owner's key.
+- **Trying it on a real phone** takes one hosted test instance with the setting on, because a phone can't open another machine's
+  `localhost`. That is a change to that instance's settings and is made apart from this work.
 - Not tested: Android, approving on one device for another, and password managers other than the browser's and the system's.
 - **Later:** a way to make a first link that doesn't need the host, passkeys for the MCP server's pages, telling a device to drop a removed passkey, and accepting another signer as
   proof of the site. Such a signer would have to prove the site, the one request, that it is fresh, and the owner.

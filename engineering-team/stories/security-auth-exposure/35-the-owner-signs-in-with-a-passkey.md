@@ -52,6 +52,7 @@ The decisions named here are those of ADR 0016.
 - [ ] **AC-11 The audit file.** Each event of Decision 11 leaves one line with none of what it rules out. Refusals can't grow the
       file past its limit.
 - [ ] **AC-12 The command.** It makes a link, lists the passkeys and removes one, without a restart of the server.
+      While passkeys can't work it prints no link and says why. Listing and removing still work then.
 - [ ] **AC-13 The docs.** `docs/CONFIGURATION.md` has the setting and the command, and the API document has the routes.
 
 ## Concepts touched
@@ -62,7 +63,7 @@ None. No concept, event kind or firmware changes.
 
 - The pages and their words.
 - Passkeys for admins and guests, and an owner with no Nostr key.
-- Turning the setting on for hosted brains.
+- Turning the setting on for hosted brains, and the trial on a real phone, which needs one hosted test instance with it on.
 - The MCP server's pages.
 
 ## Open questions
