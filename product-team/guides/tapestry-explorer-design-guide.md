@@ -239,7 +239,7 @@ The Explorer uses thirteen steps of the design system's spacing scale: 2, 4, 6, 
 | Measure | Value |
 |---|---|
 | Width of a page (Proposed on 2026-12-30) | the width of the window, with `--page-pad` at each side: 32 px, and 16 px in a window of 860 px or less. Content is 1376 px wide in a 1440 px window and 728 px wide in a 760 px window. The Set up page keeps `--container-app` (1280 px). |
-| Left column (Proposed on 2026-12-30) | `--side-w`, then a gap of `--side-gap`. Kilim: 332 px and 36 px. Linen: 300 px and 64 px. In a window of 1300 px or less it stands above the content. A docked panel and the gap beside it count as window taken away. |
+| Left column (Proposed on 2026-12-30) | `--side-w`, then a gap of `--side-gap`. Kilim: 332 px and 36 px. Linen: 300 px and 64 px. In a window of 1300 px or less it stands above the content. A docked panel and the gap beside it count as window taken away, but not on a concept's or a word's page, where only the content narrows. |
 | Width of reading text and of a field list | `--container-prose` (768 px) |
 | Width of a table and of a picture | the full width of the content |
 | Padding of the page | `--page-pad` at the sides (Proposed on 2026-12-30), `--space-6` above and below |

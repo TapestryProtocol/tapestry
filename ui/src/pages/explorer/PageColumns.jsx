@@ -18,14 +18,15 @@ const STANDS = {
  *
  * The list of neighbours takes the place of the whole column (ADR tapestry-explorer-finish/0010 Decision 6). `title`, the
  * page's name, then stays as a heading out of view. `phone` is for the page of a concept or a word: its controls are its
- * tabs, and it may go below 760 px.
+ * tabs, it may go below 760 px, and it stands as the window alone has it: a docked preview narrows its content and moves
+ * nothing (ADR tapestry-explorer-finish/0010 Decision 2).
  */
 export default function PageColumns({ head, field = null, controls = null, title = null, phone = false, children }) {
-  const { arrangement, listOpen, listPlace, holdColumns } = usePanels();
+  const { arrangement, alone, listOpen, listPlace, holdColumns } = usePanels();
   useLayoutEffect(() => holdColumns(), [holdColumns]);
   const listed = listOpen && listPlace === 'column';
   const page = (
-    <div className={`${listed ? 'explorer-columns explorer-columns-listed' : STANDS[arrangement]}${phone ? ' explorer-columns-tabs' : ''}`}>
+    <div className={`${listed ? 'explorer-columns explorer-columns-listed' : STANDS[phone ? alone : arrangement]}${phone ? ' explorer-columns-tabs' : ''}`}>
       {listed ? null : (
         <div className={controls ? 'explorer-side explorer-side-controlled' : 'explorer-side'}>
           <div className="explorer-side-head">

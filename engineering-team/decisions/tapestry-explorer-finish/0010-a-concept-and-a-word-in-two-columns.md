@@ -17,6 +17,8 @@ A table saves its rows when a name in it is pressed, and "Show list" on the page
 ### Decision 2: The tabs are the controls of the left column
 `PageColumns` takes the tabs as the controls of a table are taken, so they stand under the head, at its right where the column goes over the content, and under it again in one column. They stay links with `aria-current`. In the column the name comes first and the kind line under it. A rename form, a delete card and a restore card stand at the top of the content, since a form needs more than 332 px. The controls that open them stay in the head.
 
+These two pages stand as the window alone has them. A preview that docks beside them narrows the content and leaves the name and the tabs where they are, and a table with too little room then scrolls in its own box (Decision 7). On every other page with a left column a docked panel still counts as window taken away, as ADR 0007 Decision 4 has it.
+
 A node that is no word keeps its head and its row of tabs over the content, and so does its Advanced.
 
 ### Decision 3: A tab has a count only from a read the page makes anyway
@@ -28,7 +30,7 @@ The Overview of a concept counts its elements, sets and properties. The page kee
 "New set" stands there for the tree as it does for the table. It was at the foot of the tree. Its form opens over both parts of the tab, and it stays open, with what was typed, when a reader folds the tree.
 
 ### Decision 5: The facts are a column beside the rest
-On the Overview of a concept the facts are the names, the description, the counts and "Under which concepts". The tapestries that list the concept and the link to its header are the rest. On a word's Overview the facts are the tier line, the fields and the concepts the word belongs to, and the rest is the validation nodes and, for a part of a concept, the block about that part. The column is 280 px, wider while a form in it is open, and stands beside the rest while the content has 760 px or more, by a container query, so a docked preview or an open list counts as less room. Under that the facts come after the rest.
+On the Overview of a concept the facts are the names, the description, the counts and "Under which concepts". The tapestries that list the concept and the link to its header are the rest. On a word's Overview the facts are the tier line, the fields and the concepts the word belongs to, and the rest is the validation nodes and, for a part of a concept, the block about that part. The column is 280 px, wider while a form in it is open, and stands beside the rest while the content has 760 px or more, by a container query, so a docked preview counts as less room. Under that the facts come after the rest.
 
 ### Decision 6: The list takes the place of the name and the tabs
 While the list is open on a page with a left column that is not in one column, the left column is not drawn and the list stands there. The page's name stays as a heading out of view, so the page still has a title for a screen reader. The list takes no room from the page in the measure of ADR 0007, because it stands where the column stood.
