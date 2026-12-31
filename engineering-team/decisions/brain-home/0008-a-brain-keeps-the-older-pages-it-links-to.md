@@ -40,7 +40,7 @@ The account menus follow. In `ui/src/config/avatarMenuLinks.js` the entry Legacy
 
 ### Decision 3: The file decides
 
-`brainPages` asks the disk for the real path of what a request leads to, below `public/`, and reads the path both as it is and without `/control` or `/legacy` at its start. When that is an `.html` file, the step answers and the static folders don't see the request. The step loads the session itself, for those requests alone, because it stands above the place where the app loads it. When the session can't be loaded there, the caller counts as nobody. A kept page's own address passes on to the app's own session step, which answers a failure of the store with `500` at every address. The static folders on a brain no longer look for an `index.html` or add a slash to a folder's address.
+`brainPages` asks the disk for the real path of what a request leads to, below `public/`, and reads the path both as it is and without `/control` or `/legacy` at its start. When that is an `.html` file, the step answers and the static folders don't see the request. The step runs the app's own session step, for those requests alone, because it stands above the place where the app mounts it. The app builds that session step once and uses it in both places. When the session can't be loaded there, the caller counts as nobody. A kept page's own address passes on to where the session step is mounted, and there it answers a failure of the store with `500` at every address. The static folders on a brain no longer look for an `index.html` or add a slash to a folder's address.
 
 ### Decision 4: One address each
 
@@ -80,7 +80,7 @@ The kept pages and `public/pages/grapevine-analysis.html` write the names and va
 - `src/middleware/appPage.js`: `brainPages(dist, session)`, `getsOlderPages(req)`, `sendOlderPage` and `sendNotFound`.
 - `src/middleware/brainPieces/`: `menu.html` and `footer.html`.
 - `src/lib/brainHome.js`: `withOlderPageDress(html)`.
-- `src/app.js`: hands `brainPages` the session, and the static folders their two settings on a brain.
+- `src/app.js`: builds the app's session step once, hands it to `brainPages` and mounts it below the static folders, and gives the static folders their two settings on a brain.
 - `ui/src/config/avatarMenuLinks.js`: `audienceOnBrain`, and `firmware` among the options of `destinationLinksFor`.
 - `public/pages/index.html`, `public/pages/manage/manage-administrators.html`, `manage-administrator.html` and `task.html`, and `public/pages/grapevine-analysis.html`.
 

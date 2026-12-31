@@ -4,8 +4,9 @@
  * brain-home/0004); and the older pages in public/, which have a page file each.
  *
  *   appFiles(dist)                  the files of the build, as express.static serves them
- *   brainPages(dist, session)       on a brain, the app's page at /index.html, public/'s .html files, and /favicon.ico. It
- *                                   stands above the static folders and below the read gate
+ *   brainPages(dist, session)       on a brain, the app's page at /index.html, public/'s .html files, and /favicon.ico.
+ *                                   It stands above the static folders and below the read gate, and runs `session`,
+ *                                   the app's own session step, for those files
  *   sendAppPage(file, req, res)     the page, for the catch-all route, which stands below the session
  *   sendOlderPage(file, req, res, done)   a page of public/, for the routes that know the older pages by name, which stand
  *                                   below it too. done gets the error when the file can't be sent, as res.sendFile's
@@ -75,7 +76,7 @@ async function pageFileAt(folder, pathname) {
 
 /**
  * What the static folders would send as it is: the .html files of public/, which src/app.js serves at /, /control and
- * /legacy, and the app's own page at /index.html. `session` loads the caller's session, which isn't there yet.
+ * /legacy, and the app's own page at /index.html. `session` is the app's session step, which is mounted further down.
  */
 function brainPages(dist, session) {
   if (!isV2()) return (req, res, next) => next();

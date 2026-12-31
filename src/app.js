@@ -157,9 +157,12 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
     app.use(express.json({ limit: '100mb' }));
     app.use(express.urlencoded({ extended: true, limit: '100mb' }));
 
-    // On a brain, the pages the folders below would send as they are (ADRs brain-home/0007 and 0008). It loads the session
-    // itself, for those pages alone.
-    app.use(brainPages(path.join(__dirname, '../dist'), loadSession(sessionOptions)));
+    // The app's one session step. It is mounted below the static folders, and brainPages runs it above them.
+    const loadAppSession = loadSession(sessionOptions);
+
+    // On a brain, the pages the folders below would send as they are (ADRs brain-home/0007 and 0008). It runs the session
+    // step itself, for those pages alone.
+    app.use(brainPages(path.join(__dirname, '../dist'), loadAppSession));
     // There, a folder's own address is no page.
     const publicFiles = isV2() ? { index: false, redirect: false } : {};
 
@@ -259,8 +262,8 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
         }
     });
 
-    // Session middleware. It skips a request whose session the gate has read.
-    app.use(loadSession(sessionOptions));
+    // Session middleware. It skips a request whose session the gate or brainPages has read.
+    app.use(loadAppSession);
 
     // Legacy Brainstorm pages — served under /legacy/
     app.get('/legacy', (req, res, next) => {
