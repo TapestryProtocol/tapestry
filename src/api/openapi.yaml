@@ -1788,6 +1788,7 @@ paths:
       description: >-
         The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
         403 for any other signed-in person.
+        A concept with no event behind it goes through graph create-element, which signs nothing (ADR graph-operations-first-slice/0142).
       requestBody:
         required: true
         content:
@@ -1915,6 +1916,7 @@ paths:
       description: >-
         The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
         403 for any other signed-in person.
+        A concept with no event behind it goes through graph add-property, which signs nothing (ADR graph-operations-first-slice/0142).
       requestBody:
         required: true
         content:
@@ -5826,6 +5828,8 @@ paths:
         Reads a concept's property tree and generates a JSON Schema, saving it to the JSONSchema node. The owner or a
         direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
         other signed-in person.
+        A concept with no event behind it already has its schema in line, so there it only reports, and names what the
+        tree holds and the schema lacks (ADR graph-operations-first-slice/0142).
       requestBody:
         required: true
         content:

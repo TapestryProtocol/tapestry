@@ -12,7 +12,9 @@
  *
  * `strfry import` records the events it is given, in `published`; `strfry scan` its command, in `scans`, and finds
  * nothing. No other program is launched and nothing leaves the process. The assistant's key is `taPrivkey`. Each POST is
- * marked as an install's, so that the firmware lock, which other suites hold, doesn't stand in front of what is tested.
+ * marked as an install's, so that the firmware lock, which other suites hold, doesn't stand in front of what is tested,
+ * unless the call says `asPerson` (graph-operations-first-slice #142). With spec.operations, the operations a route calls
+ * run over the same file (test/helpers/cypherGraphFake.js).
  */
 
 const fs = require('fs');
@@ -74,6 +76,15 @@ driver.runCypher = async (cypher, params) => {
   return rows;
 };
 
+if (spec.operations) {
+  const fake = require('./cypherGraphFake');
+  const { stateFile } = spec.scenarios[0].graphFake;
+  require('./installedFirmwareGraph').addDefaultList(fake, stateFile, { ta: spec.taPubkey || pubkey });
+  const seam = require(path.join(ROOT, 'src/operations/graph.js'));
+  const over = fake.fakeGraph(stateFile);
+  for (const k of ['writeTransaction', 'read']) seam[k] = over[k];
+}
+
 async function one(call) {
   const mod = require(path.join(ROOT, call.module));
   const routes = {};
@@ -81,7 +92,7 @@ async function one(call) {
   if (call.register) await mod[call.register]({ get: on('GET'), post: on('POST'), put: on('PUT'), delete: on('DELETE'), use: () => {} });
   const handler = call.handler ? mod[call.handler] : routes[`${call.method} ${call.path}`];
   if (!handler) throw new Error(`${call.method} ${call.path} is not registered by ${call.register}`);
-  const req = { method: call.method, body: call.body || {}, params: call.params || {}, query: call.query || {}, headers: {}, session: {}, localTrusted: true };
+  const req = { method: call.method, body: call.body || {}, params: call.params || {}, query: call.query || {}, headers: {}, session: {}, localTrusted: !call.signedOut };
   let sent;
   const done = new Promise((resolve) => { sent = resolve; });
   const res = {
@@ -91,7 +102,7 @@ async function one(call) {
     json(o) { this.body = o; this.headersSent = true; sent(); return this; },
     send(o) { return this.json(o); },
   };
-  const unmark = call.method === 'POST' ? require(path.join(ROOT, 'src/lib/routeFirmwareLock')).markInstallRequest(req) : null;
+  const unmark = call.method === 'POST' && !call.asPerson ? require(path.join(ROOT, 'src/lib/routeFirmwareLock')).markInstallRequest(req) : null;
   try { await handler(req, res); await done; } finally { if (typeof unmark === 'function') unmark(); }
   return { status: res.statusCode, body: res.body };
 }

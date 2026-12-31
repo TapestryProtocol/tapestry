@@ -22,6 +22,7 @@ const { answerFailure } = require('../../lib/answer-failure');
 const dtag = require('../../lib/dtag');
 // The form of a tapestryKey, as the graph operations check it (ADR graph-operations-foundation/0004 Decision 7).
 const { KEY_PATTERN } = require('../../operations/catalog/graph/_nodes');
+const eventless = require('./eventless');
 // Exact system-written timestamp paths and dated-name builders shared with `graph search` (ADR graph-operations-first-slice/0008 Amendment 3).
 const {
   SYSTEM_STAMPS,
@@ -2093,6 +2094,12 @@ async function handleCreateElement(req, res) {
 
     const trimName = elemName.trim();
 
+    // A concept with no event behind it goes through the operation that took this route's place (./eventless.js).
+    if (!firmwareLock.isInstallRequest(req)) {
+      const found = await eventless.findEventless({ concept, taPubkey: nt().getPublicKey(getPrivkey()) });
+      if (found) return found.error ? res.json({ success: false, error: found.error }) : await eventless.createElement(req, res, found);
+    }
+
     // Find the concept header + superset
     const rows = await runCypher(`
       MATCH (h:NostrEvent)
@@ -3858,6 +3865,12 @@ async function handleCreateProperty(req, res) {
     const trimName = propName.trim();
     const pType = propType || 'string';
     const pDesc = propDesc || '';
+
+    // A concept with no event behind it goes through the operation that took this route's place (./eventless.js).
+    if (!firmwareLock.isInstallRequest(req)) {
+      const found = await eventless.findEventless({ concept, parentUuid, taPubkey: nt().getPublicKey(getPrivkey()) });
+      if (found) return found.error ? res.json({ success: false, error: found.error }) : await eventless.createProperty(req, res, found);
+    }
 
     // Resolve target: the primary property (for top-level) or the parent property (for nested)
     let targetUuid;
