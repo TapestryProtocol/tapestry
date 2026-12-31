@@ -685,18 +685,23 @@ async function rolesOf(read, headerKey) {
  * The primary properties cut off from the header at the address `uuid`, which has lost its JSON Schema node: in the new
  * shape of the link nothing else leads to one (ADR graph-operations-first-slice/0139 Decision 5). Looked for among the
  * elements of the concept's Properties Set and of firmware's concept of primary properties: a property with no
- * IS_THE_PRIMARY_PROPERTY_FOR, and under nothing, whose own JSON names this header in word.coreMemberOf → [{ key, uuid, name }], by key.
+ * IS_THE_PRIMARY_PROPERTY_FOR, and under nothing, by the header's own author, whose own JSON names this header in
+ * word.coreMemberOf → [{ key, uuid, name }], by key. Another author's node is that author's claim, and never the concept's.
  */
 async function cutOffPrimaries(read, uuid) {
   if (typeof uuid !== 'string' || !uuid) return [];
   const R = rel();
-  const tail = `WHERE NOT EXISTS { MATCH ${L.direct('p', '', R)} } AND NOT EXISTS { MATCH (p)-[:${R.MEMBER}]->() }
+  const tail = `WHERE p.pubkey = $author AND NOT EXISTS { MATCH ${L.direct('p', '', R)} } AND NOT EXISTS { MATCH (p)-[:${R.MEMBER}]->() }
      OPTIONAL MATCH (p)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
      RETURN DISTINCT p.tapestryKey AS key, p.uuid AS uuid, p.name AS name, t.value AS json`;
-  const [concept] = await read('MATCH (c:TapestryNode {uuid: $uuid}) RETURN c.tapestryKey AS key', { uuid: firmwareUuid('primary-property') });
+  const at = async (address) => (await read('MATCH (h:TapestryNode {uuid: $uuid}) RETURN h.tapestryKey AS key, h.pubkey AS author', { uuid: address }))[0];
+  const header = await at(uuid);
+  if (!header || typeof header.author !== 'string' || !header.author) return [];
+  const { author } = header;
+  const concept = await at(firmwareUuid('primary-property'));
   const rows = [
-    ...await read(`MATCH (h:TapestryNode {uuid: $uuid})<-[:${R.PROPERTIES}]-(:TapestryNode)-[:${R.TERM}]->(p:Property) ${tail}`, { uuid }),
-    ...(concept ? await read(`${require('./_conceptParts').setsWalk(R)} MATCH (s)-[:${R.TERM}]->(p:Property) ${tail}`, { key: concept.key }) : []),
+    ...await read(`MATCH (h:TapestryNode {uuid: $uuid})<-[:${R.PROPERTIES}]-(:TapestryNode)-[:${R.TERM}]->(p:Property) ${tail}`, { uuid, author }),
+    ...(concept ? await read(`${require('./_conceptParts').setsWalk(R)} MATCH (s)-[:${R.TERM}]->(p:Property) ${tail}`, { key: concept.key, author }) : []),
   ];
   const found = new Map();
   for (const r of rows) {

@@ -14,6 +14,7 @@
  *   OP3  [AC2] and the hygiene check
  *   OP4  [AC4] the older routes that write do the same in each shape, and keep the shape
  *   OP5  [AC4, Decision 2] the two that rebuild a graph node's JSON say the link the graph has
+ *   OP5b json and skeleton write the property tree graph's JSON with the link the graph has
  *   OP6  [Decision 5] POST /api/normalize/skeleton doesn't make a second primary property when the JSON Schema was lost
  *   OP7  [AC3] a concept's picture draws the links the graph has
  *   OP8  [AC3] and the property tree's
@@ -173,6 +174,31 @@ test('OP5 [AC4, Decision 2]: the two that rebuild a graph node\'s JSON say the l
   }
 });
 
+/** ferret without its property tree graph node. */
+const noTree = (state, s) => {
+  const { eid } = P.byKey(state, s.ferret.propertyTreeGraph);
+  const gone = new Set([eid, ...state.rels.filter((r) => r.type === 'HAS_TAG' && r.from === eid).map((r) => r.to)]);
+  state.nodes = state.nodes.filter((n) => !gone.has(n.eid));
+  state.rels = state.rels.filter((r) => !gone.has(r.from) && !gone.has(r.to));
+};
+test('OP5b [AC4, Decision 2]: json and skeleton write the property tree graph with the link the graph has', () => {
+  for (const [what, ask, change] of [
+    ['json, every node', NORMALIZE('json', { concept: 'ferret' }), null],
+    ['json, that one', NORMALIZE('json', { concept: 'ferret', node: 'property-graph' }), null],
+    ['skeleton, that node missing', NORMALIZE('skeleton', { concept: 'ferret' }), noTree],
+  ]) for (const [shape, type] of [['today', P.MEMBER], ['new', P.PRIMARY], ['both', P.MEMBER]]) {
+    const w = lettered(shape, change);
+    const r = call(w, [ask]);
+    worked(`OP5b ${shape}, ${what}`, r.results[0]);
+    const node = W.stateOf(w).nodes.find((n) => String(n.props.uuid).endsWith(':ferret-property-tree-graph'));
+    assert(node && r.published.length, `OP5b ${shape}, ${what}: the setup: the property tree graph is written; got ${short(r.results[0])}`);
+    const { graph } = JSON.parse(r.published.findLast((e) => e.tags.some((t) => t[0] === 'd' && t[1] === 'ferret-property-tree-graph')).tags.find((t) => t[0] === 'json')[1]);
+    const own = graph.relationships.filter((x) => x.nodeFrom.slug.startsWith('primary-property-')).map((x) => `${x.relationshipType.slug} ${x.nodeTo.slug}`);
+    assert(show(own) === show([`${type} json-schema-for-the-concept-of-ferrets`]), `OP5b ${shape}, ${what} (${ADR} Decision 2): it says ${type}; got ${show(own)}`);
+    assert(graph.relationshipTypes.some((t) => t.slug === type), `OP5b ${shape}, ${what}: and lists that type; got ${show(graph.relationshipTypes)}`);
+  }
+});
+
 test('OP6 [Decision 5]: skeleton doesn\'t make a second primary property when the JSON Schema was lost, and names the one it found', () => {
   const s = P.scene();
   const w = lettered('new', (state) => P.loseSchema(state, s.ferret));
@@ -222,11 +248,17 @@ test('OP8 [AC3, Decision 3]: the property tree\'s picture draws the JSON Schema 
   const drawn = (shape) => {
     const p = L.buildPropertyTree({ properties: rowsIn(shape), conceptKey: H, WORDS, fill });
     assert(p.layout, `OP8 ${shape}: a picture is drawn; got ${short(p)}`);
-    return { cards: p.layout.cards.map((c) => c.key).sort(), lines: p.layout.lines.length };
+    const at = p.layout.lines.map((l) => [l.id, l.type]);
+    const label = p.layout.labels.map((l) => l.text);
+    return { cards: p.layout.cards.map((c) => c.key).sort(), lines: at.length, types: at.map(([, t]) => t).sort(), label };
   };
   const today = drawn('today');
   assert(show(today.cards) === show([COAT, PP, JS].sort()), `OP8: the setup: three cards today; got ${show(today)}`);
-  for (const shape of ['new', 'both']) assert(show(drawn(shape)) === show(today), `OP8 ${shape}: the same cards and lines; got ${show(drawn(shape))}, today ${show(today)}`);
+  assert(show(today.types) === show(Array(4).fill(P.MEMBER)) && show(today.label) === show([P.MEMBER, P.MEMBER]), `OP8: the setup: two trunks and two lines, each ${P.MEMBER}; got ${show(today)}`);
+  assert(show(drawn('both')) === show(today), `OP8 both: the same picture, one line between two cards; got ${show(drawn('both'))}, today ${show(today)}`);
+  const fresh = drawn('new');
+  assert(show(fresh.cards) === show(today.cards) && fresh.lines === today.lines, `OP8 new: the same cards and lines; got ${show(fresh)}`);
+  assert(show(fresh.types) === show([P.MEMBER, P.MEMBER, P.PRIMARY, P.PRIMARY]) && show([...fresh.label].sort()) === show([P.MEMBER, P.PRIMARY]), `OP8 new (${ADR} Decision 3): the primary property's line and its label say ${P.PRIMARY}, coat's ${P.MEMBER}; got ${show(fresh)}`);
 });
 
 test('OP9 [AC3, Decision 3]: the relationship\'s sentence names the concept when the link ends at its JSON Schema', () => {

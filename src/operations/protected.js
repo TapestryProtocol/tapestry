@@ -115,10 +115,11 @@ async function nodesOf(read, keys) {
   const core = await read(
     `MATCH ${L.coreDown([R.SCHEMA, R.PRIMARY, R.PROPERTIES, R.TREE, R.CORE, R.GRAPH], { h: 'h:TapestryNode', c: 'c:TapestryNode' }, R)}
      WHERE h.tapestryKey IN $keys AND ${L.isCore({}, R)}
-     RETURN DISTINCT h.tapestryKey AS concept, c.tapestryKey AS node`,
+     RETURN DISTINCT h.tapestryKey AS concept, h.uuid AS address, c.tapestryKey AS node, type(r) AS type`,
     { keys },
   );
-  for (const r of core) addTo(nodes, r.concept, r.node);
+  const cores = new Map();
+  for (const r of core) { addTo(nodes, r.concept, r.node); cores.set(r.concept, { address: r.address, primary: r.type === R.PRIMARY || !!(cores.get(r.concept) || {}).primary }); }
   // A class thread may hold a loop: WITH DISTINCT takes each node of it once, however many routes reach it.
   const thread = await read(
     `MATCH (h:TapestryNode)-[:${R.INIT}]->(s:Superset)
@@ -138,6 +139,14 @@ async function nodesOf(read, keys) {
     { keys },
   );
   for (const r of tree) addTo(nodes, r.concept, r.node);
+  // A concept with no primary property: one that was cut off when the JSON Schema node was lost is its own all the same,
+  // with what hangs under it (ADR graph-operations-first-slice/0139 Decision 5).
+  for (const [concept, { address, primary }] of cores) {
+    const cut = primary ? [] : (await K.cutOffPrimaries(read, address)).map((p) => p.key);
+    if (!cut.length) continue;
+    const under = await read(`MATCH (p:TapestryNode)-[:${R.MEMBER}*0..${P.MAX_DEPTH + 1}]->(pp:TapestryNode) WHERE pp.tapestryKey IN $cut RETURN DISTINCT p.tapestryKey AS node`, { cut });
+    for (const r of under) addTo(nodes, concept, r.node);
+  }
   return { nodes, elements };
 }
 

@@ -349,6 +349,22 @@ test('BS8 [AC6]: a protected concept\'s primary property is refused to an admin 
       assert(r.status === 403 && r.body.code === 'protected-concept' && show(r.body.concepts) === show([g.k.toy.conceptHeader]), `BS8 ${shape}, ${id}: 403 protected-concept, naming toy; got ${r.status} ${short(r.body)}`);
     }
   }
+  // With its JSON Schema node lost, and the fields under the primary property with it.
+  for (const shape of P.SHAPES) {
+    const nodes = { ...g.k.toy.nodes, conceptHeader: g.k.toy.conceptHeader };
+    const { file, dir } = G.put(P.loseSchema(P.relink(JSON.parse(JSON.stringify(base)), nodes, shape), nodes));
+    const a = G.go(file, dir, [pp, keys.wheels].map((from, i) => post(`lost${i}`, 'add-relationship', { from, to: g.k.oak, type: 'CITES' }, 'admin')));
+    for (const id of ['lost0', 'lost1']) assert(a.req(id).status === 403 && a.req(id).body.code === 'protected-concept', `BS8 ${shape}, the JSON Schema lost, ${id}: 403 protected-concept still; got ${a.req(id).status} ${short(a.req(id).body)}`);
+  }
+  // Only a primary property is the concept's own through its JSON Schema node: another core node's link that ends there isn't.
+  for (const shape of P.SHAPES) {
+    const nodes = { ...g.k.toy.nodes, conceptHeader: g.k.toy.conceptHeader };
+    const state = P.relink(JSON.parse(JSON.stringify(base)), nodes, shape);
+    state.rels.push({ eid: state.nextEid++, type: 'IS_THE_CONCEPT_GRAPH_FOR', from: P.byKey(state, g.k.oak).eid, to: P.byKey(state, nodes.jsonSchema).eid, props: {} });
+    const { file, dir } = G.put(state);
+    const r = G.go(file, dir, [post('stray', 'add-relationship', { from: g.k.oak, to: g.k.shelf.conceptHeader, type: 'CITES' }, 'admin')]).req('stray');
+    assert(r.status === 200, `BS8 ${shape}: a node whose concept graph link ends at toy's JSON Schema isn't toy's; got ${r.status} ${short(r.body)}`);
+  }
 });
 
 test('BS9 [AC6]: a firmware concept\'s primary property is refused in each shape while firmware safety is on', () => {
@@ -457,6 +473,9 @@ test('BS12 [AC10, Decision 5]: with its JSON Schema gone, describe-concept names
   }
   const other = missing(W.run(lost((state) => { const t = P.jsonTag(state, pp); t.props.value = t.props.value.split(`${TA}:ferret"`).join(`${TA}:weasel"`); }), ask, quick));
   assert(!other.includes(pp) && !other.includes(at), `BS12: one whose JSON names another header isn't named; got ${other}`);
+  // Nor one by another author, whose claim it is.
+  const peers = missing(W.run(lost((state) => { P.byKey(state, pp).props.pubkey = 'ab'.repeat(32); }), ask, quick));
+  assert(!peers.includes(pp) && !peers.includes(at), `BS12: another author's isn't named; got ${peers}`);
 });
 
 test('BS13 [AC5, Decision 5]: and delete-concept takes it along', () => {
@@ -465,6 +484,20 @@ test('BS13 [AC5, Decision 5]: and delete-concept takes it along', () => {
   r.data('gone');
   assert(!W.nodeByKey(r.state(), s.ferret.primaryProperty), `BS13 (${ADR} Decision 5): the primary property that was cut off is gone with its concept`);
   assert(W.nodeByKey(r.state(), s.breed.primaryProperty), 'BS13: and breed\'s stays');
+  // Another author's property that names ferret's header is no part of ferret: the delete goes on, and leaves it.
+  const PEER = 'ab'.repeat(32);
+  const claim = (state) => { // a copy of ferret's primary property by another author, in firmware's concept of them
+    const own = P.byKey(state, s.ferret.primaryProperty);
+    const add = (n, props) => { const c = { ...n, eid: state.nextEid++, labels: [...n.labels], props: { ...n.props, ...props } }; state.nodes.push(c); return c; };
+    const link = (from, type, to) => state.rels.push({ eid: state.nextEid++, type, from, to, props: {} });
+    const node = add(own, { uuid: `39999:${PEER}:ferret-primary-property`, tapestryKey: 'abababab-abab-4bab-8bab-abababababab', pubkey: PEER });
+    link(node.eid, 'HAS_TAG', add(P.jsonTag(state, s.ferret.primaryProperty), { uuid: 'peer-json' }).eid);
+    const set = P.byKey(state, s.ferret.properties).eid;
+    for (const r of state.rels.filter((x) => x.type === 'HAS_ELEMENT' && x.to === own.eid && x.from !== set)) link(r.from, 'HAS_ELEMENT', node.eid);
+  };
+  const theirs = W.run(lost(claim), [...EMPTY(s), post('gone', 'delete-concept', { concept: s.ferret.conceptHeader, withLinks: true, acceptBreaking: true })], quick);
+  theirs.data('gone');
+  assert(W.nodeByKey(theirs.state(), 'abababab-abab-4bab-8bab-abababababab') && !W.nodeByKey(theirs.state(), s.ferret.primaryProperty), 'BS13: another author\'s property stays, and doesn\'t stop the delete');
 });
 
 test('BS14 [AC11]: create-concept and promote-to-concept still make today\'s shape', async () => {

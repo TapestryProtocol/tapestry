@@ -79,6 +79,20 @@ OP6 gained a second call of the route, after the JSON Schema is back.
 - `src/api/brain/index.js` writes its own query for the hygiene check. Several existing tests list the only modules it may load.
 - `src/firmware/install.js` still looks for a primary property by today's shape alone (it needs it to file one as an element of another concept). ADR 0139 Decision 6 leaves the installer as it is, and a test watches it for changes. The next story, which changes the writers, must change it.
 
+- `POST /api/normalize/skeleton` used to write a primary property again, and join it, when it had lost both its links. It now names it and makes nothing, in today's shape too: once the links are gone the two shapes can't be told apart, and Decision 5 asks for no second one. Joining it again is for the later stories.
+- Where a graph has both links to the JSON Schema, the two pictures of the property tree draw one line, `IS_A_PROPERTY_OF`, as the property tree graph's own JSON says. The Graphical View draws both.
+
+## Added after round 1 of the review, 2026-12-31
+
+The owner asked for the review's nine points to be fixed. Each new check fails on the code as it was, or on a copy with that part broken on purpose.
+
+- **OP5b (new):** `json`, for every node and for that one, and `skeleton`, with the property tree graph missing, write its JSON with the link the graph has, in each shape.
+- **OP8:** asserts what each line and label is called, and no longer only how many there are.
+- **OP6** already held `skeleton` to one primary property.
+- **BS8:** a protected concept that lost its JSON Schema still protects its primary property and the fields under it; and a node whose other core link ends at the JSON Schema isn't the concept's.
+- **BS12, BS13:** another author's property that names the header isn't called the concept's, and doesn't stop the concept's delete.
+- **MV7 (new):** a primary property that no graph's list names is exported by its link alone, and the tapestry that arrives holds it.
+
 ## The gate, 2026-12-30
 
 Run over a copy of c446ba9e7 with PR3's and CS7's and CS11's changes: 881 of 892 suites passed. Of the eleven others:

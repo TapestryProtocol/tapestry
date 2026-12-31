@@ -1123,7 +1123,8 @@ function layoutMainPicture({ coreNodes = [], conceptName = '', selectedKey = nul
 }
 
 /**
- * Shared cycle-safe DFS tree layout for Property tree and Set tree (ADR 0002 Decision 3).
+ * Shared cycle-safe DFS tree layout for Property tree and Set tree (ADR 0002 Decision 3). An edge is of relType unless
+ * it names a type of its own; a trunk's label names each type of the edges that join it.
  */
 function layoutTreePicture({ nodes = [], edges = [], relType, direction = 'down', selectedKey = null, WORDS }) {
   const nodeByKey = new Map();
@@ -1174,12 +1175,15 @@ function layoutTreePicture({ nodes = [], edges = [], relType, direction = 'down'
     selectedKey,
   })).sort(compareCardsByName);
 
+  const typeOf = (e) => e.type || relType;
   const primaryChildrenByParent = new Map();
+  const trunkTypes = new Map();
   for (const e of cleanEdges) {
     const c = placed.get(e.childKey);
     if (c && c.primaryParentKey === e.parentKey) {
       if (!primaryChildrenByParent.has(e.parentKey)) primaryChildrenByParent.set(e.parentKey, []);
       primaryChildrenByParent.get(e.parentKey).push(c);
+      trunkTypes.set(e.parentKey, [...new Set([...(trunkTypes.get(e.parentKey) || []), typeOf(e)])]);
     }
   }
 
@@ -1200,20 +1204,21 @@ function layoutTreePicture({ nodes = [], edges = [], relType, direction = 'down'
       ariaLabel: null,
     }));
     const id = `trunk-${parentKey}`;
+    const text = trunkTypes.get(parentKey).join(', ');
     lines.push({
       id,
       kind: 'solid',
-      type: relType,
+      type: trunkTypes.get(parentKey)[0],
       accessibleName: null,
       points: pts,
       segments: trunkSegs,
     });
     labels.push({
       lineId: id,
-      text: relType,
+      text,
       x: x + TREE_TRUNK_LABEL_DX,
       y: yTop + 12,
-      width: relType.length * LABEL_CHAR_W,
+      width: text.length * LABEL_CHAR_W,
       height: LABEL_H,
     });
   }
@@ -1231,7 +1236,7 @@ function layoutTreePicture({ nodes = [], edges = [], relType, direction = 'down'
       const y = c.y + CARD_H / 2;
       const pts = [[p.x + TREE_TRUNK_OFFSET, y], [c.x - 1, y]];
       const segs = buildSegments(pts, direction === 'down' ? 'solid' : 'dashed', e.accessibleName);
-      lines.push({ id, kind: 'solid', type: relType, accessibleName: e.accessibleName, points: pts, segments: segs });
+      lines.push({ id, kind: 'solid', type: typeOf(e), accessibleName: e.accessibleName, points: pts, segments: segs });
       targets.push({
         lineId: id,
         kind: 'solid',
@@ -1252,7 +1257,7 @@ function layoutTreePicture({ nodes = [], edges = [], relType, direction = 'down'
         : [[p.x + CARD_W, yp], [gutterX, yp], [gutterX, yc], [c.x + CARD_W + 1, yc]];
       const pts = simplifyPoints(raw);
       const segs = buildSegments(pts, 'solid', e.accessibleName);
-      lines.push({ id, kind: 'solid', type: relType, accessibleName: e.accessibleName, points: pts, segments: segs });
+      lines.push({ id, kind: 'solid', type: typeOf(e), accessibleName: e.accessibleName, points: pts, segments: segs });
       const minY = Math.min(yp, yc);
       targets.push({
         lineId: id,
@@ -1283,7 +1288,9 @@ function above(row, header) {
 }
 
 /**
- * Build the Property tree picture from list-properties (ADR 0002 Decision 3).
+ * Build the Property tree picture from list-properties (ADR 0002 Decision 3). A primary property that hangs under its JSON
+ * Schema node by IS_THE_PRIMARY_PROPERTY_FOR alone has a line of that name; with both links there, the one line is
+ * IS_A_PROPERTY_OF, as the property tree graph's own JSON says (ADR graph-operations-first-slice/0139 Decision 2).
  */
 function buildPropertyTree({ properties = [], conceptKey = null, selectedKey = null, WORDS, fill }) {
   const list = properties || [];
@@ -1315,6 +1322,7 @@ function buildPropertyTree({ properties = [], conceptKey = null, selectedKey = n
       edges.push({
         parentKey: parent.tapestryKey,
         childKey: prop.tapestryKey,
+        type: Array.isArray(prop.parents) && prop.parents.some((x) => x && x.tapestryKey === parent.tapestryKey) ? 'IS_A_PROPERTY_OF' : 'IS_THE_PRIMARY_PROPERTY_FOR',
         accessibleName: plainLabelText(fill(WORDS.RT12, {
           property: prop.name || WORDS.X84,
           parent: parent.name || WORDS.X84,

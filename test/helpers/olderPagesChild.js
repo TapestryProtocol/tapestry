@@ -52,9 +52,9 @@ childProcess.exec = function recordStrfry(command, ...rest) {
   child.kill = () => true;
   return child;
 };
-const refused = (what) => () => { throw Object.assign(new Error(`${what} is refused by the test (test/helpers/olderRoutesChild.js)`), { code: 'EPERM' }); };
+const refused = (what) => () => { throw Object.assign(new Error(`${what} is refused by the test (test/helpers/olderPagesChild.js)`), { code: 'EPERM' }); };
 for (const name of ['spawn', 'spawnSync', 'execFile', 'execFileSync', 'execSync', 'fork']) childProcess[name] = refused(`child_process.${name}`);
-globalThis.fetch = async (url) => { throw new Error(`a network call to ${url} is refused by the test (test/helpers/olderRoutesChild.js)`); };
+globalThis.fetch = async (url) => { throw new Error(`a network call to ${url} is refused by the test (test/helpers/olderPagesChild.js)`); };
 
 const nt = require(path.join(ROOT, 'node_modules/nostr-tools'));
 const pubkey = nt.getPublicKey(Uint8Array.from(Buffer.from(spec.taPrivkey, 'hex')));

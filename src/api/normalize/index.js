@@ -579,6 +579,8 @@ async function handleNormalizeSkeleton(req, res) {
     let propGraphATag = ex.propGraphUuid;
     // What the primary property points to, as the core nodes graph's JSON says it (ADR graph-operations-first-slice/0139 Decision 2).
     const primaryEnd = ex.primaryPropUuid && !ex.primaryAtHeader && ex.schemaUuid ? 'json-schema' : 'concept-header';
+    // And its link to the JSON schema node, as the property tree graph's JSON says it.
+    const primaryToSchema = primaryEnd === 'json-schema' ? REL.CORE_NODE_PRIMARY_PROPERTY : REL.PROPERTY_MEMBERSHIP;
 
     // Derived naming used across multiple sections
     const slugPlural = deriveSlug(plural);
@@ -998,10 +1000,10 @@ async function handleNormalizeSkeleton(req, res) {
             ...(schemaATag ? [{ slug: `json-schema-for-the-concept-of-${slugPlural}`, uuid: schemaATag }] : []),
             ...(primaryPropATag ? [{ slug: `primary-property-for-the-concept-of-${slugPlural}`, uuid: primaryPropATag }] : []),
           ],
-          relationshipTypes: [{ slug: REL.PROPERTY_MEMBERSHIP }],
+          relationshipTypes: [{ slug: primaryToSchema }],
           relationships: (primaryPropATag && schemaATag) ? [{
             nodeFrom: { slug: `primary-property-for-the-concept-of-${slugPlural}` },
-            relationshipType: { slug: REL.PROPERTY_MEMBERSHIP },
+            relationshipType: { slug: primaryToSchema },
             nodeTo: { slug: `json-schema-for-the-concept-of-${slugPlural}` },
           }] : [],
           imports: [],
@@ -1351,6 +1353,8 @@ async function handleNormalizeJson(req, res) {
     // ── Property Tree Graph JSON ──
     if (plannedByKey.has('property-graph')) {
       const ptSlugPlural = deriveSlug(plural);
+      // The primary property's link to the JSON schema node, as the graph has it (ADR graph-operations-first-slice/0139 Decision 2).
+      const primaryToSchema = h.primaryPropUuid && !h.primaryAtHeader && h.schemaUuid ? REL.CORE_NODE_PRIMARY_PROPERTY : REL.PROPERTY_MEMBERSHIP;
       const ptTitlePlural = plural.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
       const graphJson = {
         word: {
@@ -1365,10 +1369,10 @@ async function handleNormalizeJson(req, res) {
             ...(h.schemaUuid ? [{ slug: `json-schema-for-the-concept-of-${ptSlugPlural}`, uuid: h.schemaUuid }] : []),
             ...(h.primaryPropUuid ? [{ slug: `primary-property-for-the-concept-of-${ptSlugPlural}`, uuid: h.primaryPropUuid }] : []),
           ],
-          relationshipTypes: [{ slug: REL.PROPERTY_MEMBERSHIP }],
+          relationshipTypes: [{ slug: primaryToSchema }],
           relationships: (h.primaryPropUuid && h.schemaUuid) ? [{
             nodeFrom: { slug: `primary-property-for-the-concept-of-${ptSlugPlural}` },
-            relationshipType: { slug: REL.PROPERTY_MEMBERSHIP },
+            relationshipType: { slug: primaryToSchema },
             nodeTo: { slug: `json-schema-for-the-concept-of-${ptSlugPlural}` },
           }] : [],
           imports: [],

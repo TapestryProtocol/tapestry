@@ -1251,6 +1251,22 @@ paths:
                     type: array
                     items:
                       type: string
+                  found:
+                    type: array
+                    description: >-
+                      Only when the concept's primary property is still in the graph and joined to nothing, as after its
+                      JSON schema node was lost. It is named, and no second one is made
+                    items:
+                      type: object
+                      properties:
+                        role:
+                          type: string
+                        uuid:
+                          type: string
+                        name:
+                          type: string
+                        tapestryKey:
+                          type: string
 
   /api/normalize/json:
     post:

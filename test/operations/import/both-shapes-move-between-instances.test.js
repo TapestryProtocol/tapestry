@@ -16,6 +16,7 @@
  *   MV5  a file that lists the primary property, or a property under it, of a concept made by hand names that concept as
  *        taken over, in each shape
  *   MV6  the tapestry that holds a concept made by hand holds its property nodes too, in each shape
+ *   MV7  a primary property that no graph's list names is still the concept's, by its link alone
  */
 
 const S = require('../../helpers/graphOpsSuite');
@@ -166,6 +167,38 @@ test('MV6 [AC7]: a tapestry that holds a concept holds its property nodes in eac
     assert(r.req('next').status === 200, `MV6 ${shape}: the first tapestry's next version is taken; got ${show(r.req('next').body).slice(0, 700)}`);
     assert(data(r, 'next').counts.changed === 1, `MV6 ${shape}: the first tapestry's next version changes pebble's property node; got ${show(r.req('next').body).slice(0, 700)}`);
   }
+});
+
+/** Take the primary property at `address` out of the lists of every graph's JSON, so that only its link leads to it. */
+function unlisted(state, address) {
+  for (const n of state.nodes) {
+    if (n.props.type !== 'json' || !String(n.props.value).includes(address)) continue;
+    const json = JSON.parse(n.props.value);
+    if (!json.graph) continue;
+    for (const at of ['nodes', 'imports']) if (Array.isArray(json.graph[at])) json.graph[at] = json.graph[at].filter((x) => x.uuid !== address);
+    n.props.value = JSON.stringify(json);
+  }
+  return state;
+}
+
+test('MV7 [AC7]: a primary property that no graph\'s list names is still the concept\'s: export finds it by its link, and a tapestry that holds the concept holds it', async () => {
+  const ext = await I.extended();
+  const held = {};
+  for (const shape of SHAPES) {
+    const state = I.copy(ext.state);
+    const nodes = P.nodesOf(state, ext.keys.widgetHeader);
+    const address = P.byKey(state, nodes.primaryProperty).props.uuid;
+    P.relink(state, nodes, shape);
+    const r = D.runFile({ state: unlisted(state, address), ownEvents: ext.d.ownEvents, lmdb: ext.d.lmdb, label: `shapes-unlisted-${shape}`, requests: [
+      D.get('a', 'owner', ext.keys.tapestry),
+      { id: 'letters', method: 'POST', url: '/api/tapestry/export/nostr', caller: 'owner', body: { graph: ext.keys.tapestry, dryRun: true } },
+    ] });
+    assert(JSON.stringify(data(r, 'letters')).includes(address), `MV7 ${shape}: export nostr's preview holds ${address}; got ${show(data(r, 'letters')).slice(0, 700)}`);
+    const there = data(I.runB({ ...(await I.worldB()), label: `shapes-unlisted-${shape}`, requests: [I.post('imp', 'owner', I.bytesOf(D.fileOf(r, 'a').doc))] }), 'imp');
+    assert(!there.notListed.some((x) => x.address.endsWith(':widget-primary-property')), `MV7 ${shape}: the tapestry that arrives holds it, so notListed doesn't name it; got ${show(there.notListed)}`);
+    held[shape] = there.notListed.map((x) => x.address).sort();
+  }
+  assert(show(held.new) === show(held.today), `MV7: and names the same nodes in each shape; got ${show(held)}`);
 });
 
 module.exports = { run };
