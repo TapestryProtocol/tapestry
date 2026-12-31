@@ -6,12 +6,14 @@ import { byName, moreWords } from '@tapestry/explorerConcept';
 import { canChange, loadBearingBlock, setBlockedLines, setChoices, setDeleteRows, setOutcome, setPlaces, strayRows } from '@tapestry/explorerChange';
 import { setPreviewRow } from '@tapestry/explorerPanels';
 import { LOCK_CODES } from '@tapestry/explorerSafety';
+import { setThreads } from '@tapestry/threads';
 import { Button } from './ds/Button';
 import { Card } from './ds/Card';
 import ConfirmDelete, { DeleteControl } from './ConfirmDelete';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
 import { useSafetyFollow } from './FirmwareSafetyContext';
+import { FoldedNamed } from './FoldedCell';
 import MoreList from './MoreList';
 import NewSetForm from './NewSetForm';
 import Parts from './Parts';
@@ -43,6 +45,9 @@ import useTableView from './useTableView';
  * stands at a time. A set an unlink left in no set keeps its row (explorerChange.strayRows) until it is deleted or put in
  * a set again. Each change reads the tab again, keeping what is open; a delete moves focus to the head row.
  *
+ * The first thread is over a set that sits inside another, the second over one with an element directly in it (story
+ * tapestry-explorer-finish #21; ADR tapestry-explorer-finish/0013).
+ *
  * A change of firmware safety (story firmware-safety-switch #3; ADR firmware-safety-switch/0003 § 4) reads
  * list-set-links again and forgets the set links a firmware lock refused (`refusedLinks`), so their take-outs come back
  * when the new read allows them; a peer's refusal stays for the visit. A delete card whose control goes closes, unless
@@ -65,7 +70,7 @@ const CLOSED = { kind: null, key: null };
 export default function SetsTable({ head, slot }) {
   const { concept, onReadStatus, role, onCounts } = useOutletContext();
   const { link } = useTrailLinks();
-  const { saveSnapshot, openPreview, selectedPreviewKey } = usePanels();
+  const { saveSnapshot, openPreview, dropSheet, selectedPreviewKey, folded } = usePanels();
   const toast = useToast();
   const name = concept.name || WORDS.X84;
   const writes = canChange('owner-and-admins', role);
@@ -293,6 +298,10 @@ export default function SetsTable({ head, slot }) {
       spec,
       mapRow: (r) => ({ rowKey: r.tapestryKey, name: nameOf(r) || WORDS.X84, lines: [nameOf(r) || WORDS.X84], target: { node: r.tapestryKey } }),
     }));
+    const insideCell = (row) => (Array.isArray(row.inside) && row.inside.length
+      ? <MoreList items={row.inside.map((s) => ({ name: s.name, linkProps: s.tapestryKey ? link({ node: s.tapestryKey }, { table: 'sets', name: s.name }) : null }))} />
+      : WORDS.X148);
+    const elementsCell = (row) => (elementsOf(row) === null ? null : elementsOf(row).toLocaleString('en-US'));
     return [
       {
         key: 'name',
@@ -314,11 +323,19 @@ export default function SetsTable({ head, slot }) {
         term: WORDS.X121[1],
         width: '40%',
         control: (row) => holders(row).length > 2,
-        cell: (row) => (Array.isArray(row.inside) && row.inside.length
-          ? <MoreList items={row.inside.map((s) => ({ name: s.name, linkProps: s.tapestryKey ? link({ node: s.tapestryKey }, { table: 'sets', name: s.name }) : null }))} />
-          : WORDS.X148),
+        cell: insideCell,
+        fold: (row) => <FoldedNamed term={WORDS.X121[1]}>{insideCell(row)}</FoldedNamed>,
+        foldLine: true,
       },
-      { key: 'elements', term: WORDS.X121[2], numeric: true, width: '20%', cell: (row) => (elementsOf(row) === null ? null : elementsOf(row).toLocaleString('en-US')) },
+      {
+        key: 'elements',
+        term: WORDS.X121[2],
+        numeric: true,
+        width: '20%',
+        cell: elementsCell,
+        fold: (row) => (elementsOf(row) === null ? null : <FoldedNamed term={WORDS.X121[2]}>{elementsCell(row)}</FoldedNamed>),
+        foldLine: true,
+      },
     ];
   }, [link, saveSnapshot, concept.key, name, rows, view, spec]);
 
@@ -426,6 +443,9 @@ export default function SetsTable({ head, slot }) {
         onView={onView}
         spec={spec}
         columns={columns}
+        rowThreads={setThreads}
+        folded={folded}
+        onMoved={dropSheet}
         filterLabel={WORDS.X79[3]}
         noun={NOUN}
         rowKey={(row) => row.tapestryKey}

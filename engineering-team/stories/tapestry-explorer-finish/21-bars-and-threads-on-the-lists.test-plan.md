@@ -17,6 +17,8 @@ The LT tests are in `test/tapestry-explorer-list-threads.test.js`. Each was writ
 | AC5 | LT4: Elements at 320, 390, 860, 861 and 1440 px | no fold |
 | AC6 | LT5: the row of an open preview, docked and as a sheet | the list had no layer |
 | AC5 | LT6: which tables keep 640 px in a narrow box | every table did |
+| AC2, AC5 | LT7: a concept's Sets, and their fold | the list had no layer and no fold |
+| AC7 | LT8: Sets with "Where show dogs sits" open, in columns and folded | no row was marked |
 
 ## Changed tests
 

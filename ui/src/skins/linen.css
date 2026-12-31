@@ -663,6 +663,12 @@
 [data-skin="2"] .explorer .explorer-side .explorer-filter label {
   font-weight: 500;
 }
+/* A form or a card that a row opens under itself stands beside the threads where it has room to. */
+@container (min-width: 640px) {
+  [data-skin="2"] .explorer .explorer-scroll.explorer-woven .explorer-table td.explorer-row-under {
+    padding-left: calc(var(--tp-lane) + var(--space-2));
+  }
+}
 /* A folded row is one line of the list (explorer.css), so it has the padding and the ground its cells had. */
 [data-skin="2"] .explorer .explorer-woven .explorer-table-folded thead tr {
   padding-left: calc(var(--tp-lane) + var(--space-2));

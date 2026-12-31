@@ -43,6 +43,9 @@ const facts = (first, second) => (rows) => ({ over: rows.map((r) => [first, seco
 /** `marks`: for each row its mark, 'passes', 'fails' or another, or none while it is not in. */
 const markThreads = facts((m) => m === 'passes', (m) => m === 'fails');
 
+/** `rows`: a concept's sets as list-sets answers them. Inside another set, and with an element directly in it. */
+const setThreads = facts((s) => Array.isArray(s.inside) && s.inside.length > 0, (s) => typeof s.elements === 'number' && s.elements > 0);
+
 // ── The drawing ───────────────────────────────────────────────────────────────────────────────────────────────────
 // Where the threads run in a lane of `lane` px, from the start of a row: [first, second], how far they sway, and how
 // thick they are. `small` is a narrow window, and the key's buttons at any width. Skin 1's are the launch page's list of
@@ -120,4 +123,4 @@ function drawing(skin, { rows, over, threads, tone = rows.map(() => 'white'), sl
   return rows.map((r, i) => `<g transform="translate(${n(r.left)} 0)">${draw({ rows: [r], over: [over[i]], threads, tone: [tone[i]], slant, small: true, key, lead: 3.5, tail: 3.5 })}</g>`).join('');
 }
 
-module.exports = { conceptThreads, threadsByYouOrAnother, markThreads, drawing };
+module.exports = { conceptThreads, threadsByYouOrAnother, markThreads, setThreads, drawing };

@@ -48,6 +48,13 @@ const checksOf = (q) => ok({
   }),
 });
 
+const SETS = [
+  { ...wordRow(k(40), 'superset for dogs'), superset: true, inside: [], elements: 4 },
+  { ...wordRow(SHOW, 'show dogs'), superset: false, inside: [ref(k(40), 'superset for dogs')], elements: 2 },
+  { ...wordRow(k(42), 'working dogs'), superset: false, inside: [ref(k(40), 'superset for dogs')], elements: 0 },
+];
+const setLinks = () => ok({ concept: DOG, sets: SETS.map((s) => ({ tapestryKey: s.tapestryKey, kind: s.superset ? 'superset' : 'set', core: s.superset, deleteRefused: s.superset ? 'superset' : null, linkRefused: null, links: s.inside.map((p) => ({ parent: p.tapestryKey, firmware: false, peer: null })) })) });
+
 const graph = (over = () => null) => (s) => {
   if (!s.includes('/graph/')) return null;
   const u = new URL(s, 'https://x.example'); const q = u.searchParams; const op = u.pathname.split('/').pop();
@@ -57,6 +64,8 @@ const graph = (over = () => null) => (s) => {
     case 'list-concepts': return ok({ pov: POV, concepts: [CONCEPT], total: 1, cursor: null, word: WORD });
     case 'list-elements': return ok({ pov: POV, total: ELEMENTS.length, elements: ELEMENTS, cursor: null });
     case 'check-elements': return checksOf(q);
+    case 'list-sets': return ok({ pov: POV, total: SETS.length, sets: SETS, cursor: null });
+    case 'list-set-links': return setLinks();
     default: return null;
   }
 };
@@ -163,6 +172,29 @@ test('LT5 [AC6]: an open preview\'s row is the dark bar, and another order close
 test('LT6 [AC5]: only a table whose rows are not folded keeps 640 px in a tab\'s narrow box', () => {
   const rule = /@container \(max-width: 639px\) \{([^{]*)\{\s*min-width: 640px;/.exec(SHEET);
   same(rule && rule[1].split(',').map((s) => s.trim()), ['.explorer .explorer-columns-tabs .explorer-scroll > .explorer-table:not(.explorer-table-folded)', '.explorer .explorer-columns-tabs .explorer-compared-scroll > .explorer-compared-table'], 'which tables keep it');
+});
+
+const SETS_AT = `/explorer/concept/${DOG}/sets?view=table`;
+const inASet = (said) => said[1].replace(`${WORDS.X121[1]} `, '') !== WORDS.X148;
+const holdsSome = (said) => Number(said[2].replace(`${WORDS.X121[2]} `, '').replace(/,/g, '')) > 0;
+
+test('LT7 [AC2, AC5]: a concept\'s Sets: the first thread is over a row that names a set under "Sits inside", the second over one with an element directly in it; and they fold', async () => {
+  await on(SETS_AT, {}, (app, tree, given) => same(agrees(tree(), given(), inASet, holdsSome, 'Sets'), [[0, 1], [1], [0]], 'the rows'));
+  await folds(SETS_AT, null, 0, ['show dogs', `${WORDS.X121[1]} superset for dogs`, `${WORDS.X121[2]} 2`, WORDS.X69, 'Change where show dogs sits Delete show dogs…']);
+});
+
+test('LT8 [AC7]: a card under a row of Sets is no row of the drawing, in columns and folded, and its size is watched', async () => {
+  for (const width of [1440, 390]) {
+    await on(SETS_AT, { width }, async (app, tree, given) => {
+      await press(app.env, all(tree(), (n) => n.type === 'button' && flat(n) === 'Change where show dogs sits')[0]);
+      await settle(app);
+      const drawnRows = bodyRows(tree()).filter((r) => r.props['data-row'] !== undefined);
+      same([bodyRows(tree()).length, drawnRows.length, byClass(tree(), 'explorer-row-under').length], [4, 3, 1], `at ${width}: a card, and three rows`);
+      assert(mainRows(tree()).every((r, i) => r === drawnRows[i]), 'the rows of the list');
+      same([given().rows, given().moves], [':scope > table > tbody > tr[data-row]', ':scope > table'], 'what the layer looks for');
+      agrees(tree(), given(), inASet, holdsSome, 'with a card open');
+    });
+  }
 });
 
 async function run() {

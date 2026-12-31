@@ -962,6 +962,20 @@
 [data-skin="1"] .explorer .explorer-side .explorer-filter label {
   font-weight: 700;
 }
+/* A form or a card that a row opens under itself stands beside the threads where it has room to. */
+@container (min-width: 640px) {
+  [data-skin="1"] .explorer .explorer-scroll.explorer-woven .explorer-table td.explorer-row-under {
+    padding-left: calc(var(--tp-lane) + var(--space-2));
+  }
+}
+/* Sets lays its rows out as blocks under 1024 px, and the bars keep their 5 px. */
+@media (max-width: 1023px) {
+  [data-skin="1"] .explorer .explorer-woven .explorer-sets-change-table > tbody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+}
 /* A folded row is one bar (explorer.css), so the bar has the padding its cells had. */
 [data-skin="1"] .explorer .explorer-woven .explorer-table-folded thead tr {
   padding-left: calc(var(--tp-lane) + var(--space-2));
