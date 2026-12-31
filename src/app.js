@@ -13,7 +13,7 @@ const cors = require('cors');
 const WebSocket = require('ws');
 const { useWebSocketImplementation } = require('nostr-tools/pool');
 const { authMiddleware } = require('./middleware/auth');
-const { appFiles, sendAppPage, sendOlderPage } = require('./middleware/appPage');
+const { appFiles, brainPages, sendAppPage, sendOlderPage } = require('./middleware/appPage');
 const { loadSession } = require('./middleware/loadSession');
 const { atStart: passkeysAtStart } = require('./lib/passkeys');
 const { ownOrigin } = require('./middleware/ownOrigin');
@@ -22,6 +22,8 @@ const { SecureSessionStore } = require('./middleware/secureSessionStore');
 const { isOwnOrigin, secureCookieOn } = require('./lib/instance-access');
 const { isPublic } = require('./lib/readAccess');
 const { dataPath } = require('./lib/instance-paths');
+const { isV2 } = require('./lib/installedFirmware');
+const { BRAIN_ICON } = require('./lib/brainHome');
 // Loaded before the API modules, which open WebSockets.
 require('websocket-polyfill');
 
@@ -163,6 +165,9 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
     app.use(express.json({ limit: '100mb' }));
     app.use(express.urlencoded({ extended: true, limit: '100mb' }));
 
+    // On a brain, the pages the folders below would send as they are, with the brain's tab (ADR brain-home/0007).
+    app.use(brainPages(path.join(__dirname, '../dist'), path.join(__dirname, '../public')));
+
     // Serve React SPA assets (JS, CSS, SVG, fonts) from Vite build output
     app.use(appFiles(path.join(__dirname, '../dist')));
 
@@ -287,6 +292,7 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
     const openapiSpec = require('./operations/openapi').withOperationDocs(yaml.load(fs.readFileSync(path.join(__dirname, 'api/openapi.yaml'), 'utf8')));
     app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiSpec, {
       customSiteTitle: 'Tapestry API Docs',
+      ...(isV2() ? { customfavIcon: BRAIN_ICON } : {}),
     }));
 
     // Apply auth middleware
