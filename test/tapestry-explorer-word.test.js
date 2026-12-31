@@ -894,7 +894,7 @@ test('WP1: Rover opened from dog reads the kind line K5 with dog in bold, its na
     assert(hasText(tree, w.T2), `WP1: the sentence under the title reads T2: "${w.T2}"`);
     const order = orderOf(tree);
     const title = visibleAll(tree, (x) => x.type === 'h1')[0];
-    assert(order.get(line) < order.get(title) && order.get(title) < order.get(textAt(tree, w.T2)), 'WP1: the kind line, then the title, then T2 (B10)');
+    assert(order.get(title) < order.get(line) && order.get(line) < order.get(textAt(tree, w.T2)), 'WP1: the title, then the kind line, then T2 (ADR tapestry-explorer-finish/0010 Decision 2)');
     const wrong = rowsWrong(tree, wordOf(p, 'rover'), CPT.dog.tapestryKey);
     assert(wrong.length === 0, `WP1: ${wrong.join('; ')} (story, check figure: Rover holds one row, the JSON Schema of dog, with "Passes")`);
     assert(p.router.here() === at && p.router.navs.length === 0, `WP1: the address keeps the key and from=dog, as opened, with no rewrite (B24; ${ADR} Decision 6); at ${p.router.here()}, navigations ${show(p.router.navs)}`);

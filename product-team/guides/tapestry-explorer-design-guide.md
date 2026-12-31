@@ -239,7 +239,7 @@ The Explorer uses thirteen steps of the design system's spacing scale: 2, 4, 6, 
 | Measure | Value |
 |---|---|
 | Width of a page (Proposed on 2026-12-30) | the width of the window, with `--page-pad` at each side: 32 px, and 16 px in a window of 860 px or less. Content is 1376 px wide in a 1440 px window and 728 px wide in a 760 px window. The Set up page keeps `--container-app` (1280 px). |
-| Left column (Proposed on 2026-12-30) | `--side-w`, then a gap of `--side-gap`. Kilim: 332 px and 36 px. Linen: 300 px and 64 px. In a window of 1300 px or less it stands above the content. A docked panel and the gap beside it count as window taken away. |
+| Left column (Proposed on 2026-12-30) | `--side-w`, then a gap of `--side-gap`. Kilim: 332 px and 36 px. Linen: 300 px and 64 px. In a window of 1300 px or less it stands above the content. A docked panel and the gap beside it count as window taken away, but not on a concept's or a word's page, where only the content narrows. |
 | Width of reading text and of a field list | `--container-prose` (768 px) |
 | Width of a table and of a picture | the full width of the content |
 | Padding of the page | `--page-pad` at the sides (Proposed on 2026-12-30), `--space-6` above and below |
@@ -757,6 +757,8 @@ Proposed on 2026-12-30 with [ADR tapestry-explorer-finish/0007](../../engineerin
 - **Screen:** none. [R3-TrailRules](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-TrailRules) draws the trail.
 - **Visual:** The trail, then "Copy link" (X13). On a page with a left column they stand one under the other at the top of that column, and the trail wraps. On any other page they stand in one line above the content, with the list toggle after them: "Show list" or "Hide list" (X16).
 
+  Proposed on 2026-12-30 with [ADR tapestry-explorer-finish/0010](../../engineering-team/decisions/tapestry-explorer-finish/0010-a-concept-and-a-word-in-two-columns.md): a concept and a word have the left column too, and there "Show list" follows "Copy link" under the trail.
+
   The trail is a navigation landmark with the accessible name "Where you are" (X12). Each step but the last is a link. The last step is plain text in `--text-body` at semibold weight, and it tells assistive technology that it is the current page. The separator is the character "›", which assistive technology skips. The trail cuts a name of more than 32 characters in the middle and keeps whole words: at most 14 characters from its start, then " … ", then at most 16 characters from its end. A cut link carries the whole name as its accessible name. The last step is a plain span, and the page's main heading holds its whole name. The owner confirmed the middle cut on 2026-12-11 (call 91).
 - **Behavior:** The toggle shows only when the route holds a table step (B14). B13 rules the trail. A trail of more than six steps shows its first two and its last three, with the button "… {n} more" (X17) between them. The button is a text control. Pressing it shows the hidden steps in its place, and the trail stays whole until another page opens. No screen draws the trail after that press.
 - **Empty / loading / error:** A trail step whose name has not arrived shows its key cut to 8 characters, in `mono`. If the Explorer cannot read the name, the key stays. After a press of "Copy link" that worked, the button reads "Copied" (X14) for two seconds. After a press that the browser refused, a `body-small` line in `--text-body` follows the button (X15).
@@ -772,7 +774,9 @@ Proposed on 2026-12-30 with [ADR tapestry-explorer-finish/0007](../../engineerin
   The title is the name of the page's tab. The line above it holds the graph's name at semibold weight: "Whole graph · everything this instance holds", or "{name} · a tapestry, a group of concepts woven together". On the search results the title and the total stand there instead.
 
   In a window of 1300 px or less the column stands above the content in two columns of its own: the words and the filter box, then the choices and "New concept". In a window of 860 px or less it is one column in the order above. A docked panel takes its own width and a gap of 16 px from the window, so with the preview docked the two widths are 1636 px and 1196 px. A floating panel takes nothing.
-- **Behavior:** The filter box and the choices work on the table beside them (B4). The form for a new concept opens over the table.
+
+  Proposed on 2026-12-30 with [ADR tapestry-explorer-finish/0010](../../engineering-team/decisions/tapestry-explorer-finish/0010-a-concept-and-a-word-in-two-columns.md): the page of a concept, of a word and of a word's Advanced has the column too. Top to bottom it holds the page line, the name as the title, the kind line, the rest of the head's sentences and controls, and the tabs one under the other. In a window of 1300 px or less the tabs stand at the right of the head, two in a row when there are more than four. In a window of 860 px or less they stand under it, two in a row. A node that is no word keeps its head and its row of tabs over the content.
+- **Behavior:** The filter box and the choices work on the table beside them (B4). The form for a new concept opens over the table. Proposed on 2026-12-30: "Rename {concept}" and "Delete {concept}…" stay in the column, and what they open stands at the top of the content.
 - **Empty / loading / error:** The name of a tapestry reads as the first 8 characters of its key until it arrives. A tapestry without a name reads "no name of its own" (X84).
 
 #### Title block
@@ -802,6 +806,8 @@ Proposed on 2026-12-30 with [ADR tapestry-explorer-finish/0007](../../engineerin
 - **Source:** hand-built from tokens. The design system's Tabs draws buttons, and its unselected labels measure 4.40:1 on a Light card.
 - **Screen:** [R3-Dog](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Dog)
 - **Visual:** A navigation landmark that holds one row of links. Each tab is 44 px high with `--space-4` at each side and the radius `--radius-lg`, in `body-small`. The current tab is `--text-body` and semibold, on `--surface-card` with a 1 px `--border-hairline` edge. Every other tab is `--text-link` with no ground. "Advanced" is the last link of the same row, and an empty spacer pushes it to the end of the row. At 1440 px the row is one line. At 760 px the seven tabs of a concept wrap to two lines, 8 px apart.
+
+  Proposed on 2026-12-30 with [ADR tapestry-explorer-finish/0010](../../engineering-team/decisions/tapestry-explorer-finish/0010-a-concept-and-a-word-in-two-columns.md): in a left column the tabs are a stack of bars. In Kilim a bar is 46 px high with slanted ends, and the current one is filled. In Linen it is 44 px high, and the current one is a small white sheet. The gap is 5 px in Kilim and none in Linen. "Elements", "Sets" and "Properties" have their count at the right end once the page has read it, on the Overview or in the tab's own table. No other tab has a count, and the page sends no read for one.
 - **Behavior:** A tab is a link, because it opens a page with an address of its own (B24). A tab changes no step of the trail (B13). The current tab tells assistive technology that it is the current page. The landmark's accessible name is "Tabs of {name}" (L4), as in "Tabs of dog". "Advanced" opens Advanced (B21). The tabs of each page are the strings X126, X172, X177, X178 and X198. The Health Audit tab holds a second row inside its card: its sub-tabs, HA2. For the whole graph all four are built. For a tapestry they are placeholders.
 - **Empty / loading / error:** None.
 
@@ -912,6 +918,8 @@ The last three entries of this group are the state blocks: the reading state, th
 - **Source:** hand-built from tokens, with the values of the design system's Card. The design system has no table piece.
 - **Screen:** [R3-Concepts](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Concepts). [R3-ConceptsPreview](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-ConceptsPreview) shows a selected row. [R3-NarrowConcepts](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-NarrowConcepts) shows the table at 760 px.
 - **Visual:** Every list of rows with column headings is this piece. The card holds four things, top to bottom.
+  Proposed on 2026-12-30 with [ADR tapestry-explorer-finish/0010](../../engineering-team/decisions/tapestry-explorer-finish/0010-a-concept-and-a-word-in-two-columns.md): on the tabs of a concept and of a word the tab's name stands over the table as a heading, with the caption under it and the filled change button at its right. "Tree" and "Table" follow, then the filter box, at most 380 px wide, then the filter choices. In a box of less than 640 px the table keeps 640 px and scrolls sideways in its box. The box takes the keyboard's focus, and its accessible name is the heading's. A form or a card that a row opens under itself is as wide as the box and does not move while the columns scroll.
+
   Proposed on 2026-12-30: on the pages of a graph the head's title and caption stand in the left column, and on the Concepts page the filter row does too. In Kilim the table stands on the page's ground, with no card. In Linen one white sheet holds the whole content.
 
   1. **The head**, with `--space-4` of padding: the title in the class `h4` and one caption sentence (the CP strings). A table card that is the one table of a tab takes the tab's name as its title, as in "Elements" or "Concepts". A table card that shares its tab with other cards keeps its own title, such as "From this word" and "To this word" (X138), "Fields it names" or "Elements directly in it" (X147). With one caption line it is 84 px high.
@@ -1282,7 +1290,9 @@ A builder makes each of these four parts once, and every page that needs one mou
   5. for a list of more than 25 rows, the pager "Previous 25" and "Next 25" (X192).
 
   The panel is a list and holds no table. It holds no description, no mark, no count and no second filter. At 760 px it floats over the page at the left, with the shadow `--shadow-lg` and the stacking order 10. In Dark the floating panel adds a 1 px `--text-muted` outline.
-- **Behavior:** B14 gives the panel. It opens when a reader opens a name from a table, and it lists the rows of that table with the table's filter, sort and page. Choosing another row replaces the last step of the trail. "Close" closes the panel, and the list toggle of the context row opens it again. A reader with no route has no list panel.
+
+  Proposed on 2026-12-30 with [ADR tapestry-explorer-finish/0010](../../engineering-team/decisions/tapestry-explorer-finish/0010-a-concept-and-a-word-in-two-columns.md): on a page with a left column the panel is as wide as that column and takes its place, so the name and the tabs come back when it closes. In one column it is a sheet under the trail, as wide as the page's content.
+- **Behavior:** B14 gives the panel. Proposed on 2026-12-30: only "Show list" opens it, and focus goes to "Close". Closing puts focus on "Show list". Until the owners decide, it opens when a reader opens a name from a table. It lists the rows of that table with the table's filter, sort and page. Choosing another row replaces the last step of the trail. "Close" closes the panel, and the list toggle of the context row opens it again. A reader with no route has no list panel.
 - **Empty / loading / error:** While the Explorer reads, the head stays and the caption (X195) stands over five bars, each 208 by 16 px. After a failure the failure panel stands under the head with X43 and "Try again", and "Close" stays. When the panel's filter matches no row, one `body-small` sentence (X193) stands with the secondary button "Clear the filter", and the filter row stays. The sheet [R3-States](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-States) draws the three states side by side.
 
 #### Preview panel
@@ -1297,7 +1307,7 @@ A builder makes each of these four parts once, and every page that needs one mou
 
   A preview that lists several relationships gives each one a row with its sentence and a link 44 px high. The panel holds no table, no picture, no JSON viewer, no second filled control and no tabs. At 760 px it floats over the page at the right, as the list panel does at the left.
 
-  Proposed on 2026-12-30: over folded rows (Table card, rule 17) the preview is a sheet as wide as the page's content. It opens under the pressed row and covers the rows below it. The window scrolls only as far as it must to show the row and the sheet. Focus goes to "Close", and closing sends it back to the row's "Preview". What the panel holds is the same.
+  Proposed on 2026-12-30: over folded rows (Table card, rule 17), and on the tables of a concept and of a word in one column, the preview is a sheet as wide as the page's content. It opens under the pressed row and covers the rows below it. The window scrolls only as far as it must to show the row and the sheet. Focus goes to "Close", and closing sends it back to the row's "Preview". What the panel holds is the same.
 - **Behavior:** B14 gives the panel and what a preview holds for each kind of thing. The panel opens from "Preview" on a row, or when a reader selects a node or a line in a picture. "Open" leads to the page of the thing (X194). The preview of a dashed join has "Close" and no "Open", and each of its rows links to the page of one relationship. That link reads the property's name, as in "project". In "Concept headers only" the preview of a line, of a count and of an own-line button also has "Close" and no "Open". A line's rows each link to one relationship's page, and the link reads the type as stored, in `mono`, with the accessible name L30. The panel closes on any move to another page.
 - **Empty / loading / error:** While the Explorer reads, "Close" stays and the caption (X195) stands over three bars: 160, 286 and 240 px wide, each 16 px high. After a failure the failure panel stands under "Close" with X43 and "Try again". The panel has no empty state.
 
@@ -1951,6 +1961,8 @@ Screens: R3-Physics, R3-PhysicsNodes, R3-PhysicsPicture, R3-PhysicsSearch, R3-Bo
 
 ### P5 · A concept
 
+> **Proposed on 2026-12-30, not decided: a concept in two columns.** Under [ADR tapestry-explorer-finish/0010](../../engineering-team/decisions/tapestry-explorer-finish/0010-a-concept-and-a-word-in-two-columns.md), the name, the kind line and the tabs would stand in the left column (see Left column), and the content beside them. On the Overview the names, the description, the counts and "Under which concepts" would be a column of 280 px at the right of "Tapestries that list this concept". It would stand under the rest where the content has less than 760 px. On "Sets" the button "New set" would stand beside the heading for the tree as for the table. The order below is the rule until the owners decide.
+
 Top to bottom:
 
 1. the kind line K3, "Concept · a category of words", and the concept's name as title, with no sentence under it;
@@ -2071,6 +2083,8 @@ It opens the concept page with the kind line K4, "Concept · a concept header wi
 Screen: R3-HeaderNoSuperset.
 
 ### P7 · A word
+
+> **Proposed on 2026-12-30, not decided: a word in two columns.** Under [ADR tapestry-explorer-finish/0010](../../engineering-team/decisions/tapestry-explorer-finish/0010-a-concept-and-a-word-in-two-columns.md), the head and the tabs would stand in the left column, with the name over the kind line. On the Overview the tier line, the fields and the concepts the word belongs to would be a column of 280 px at the right of "Validation nodes". The column would widen while a form in it is open. It would stand under the rest where the content has less than 760 px. A word's Advanced would have the same left column with its own three tabs.
 
 **B10 · A word's page.**
 
@@ -2687,7 +2701,7 @@ Three parts hold looks that no page mounts. The list panel part holds a reading,
 
 ## Responsive behavior
 
-> **Proposed on 2026-12-30, not decided: pages let out of the 760 px floor, starting with Set up.** Under [ADR tapestry-explorer-finish/0008](../../engineering-team/decisions/tapestry-explorer-finish/0008-setup-arrangement-and-per-page-width-floor.md), the 760 px floor would become a rule an Explorer page can opt out of once it has a phone layout. Set up would be the first page let out, drawing down to 320 px wide in Kilim and Linen with no sideways scroll, two columns stacking under 1300 px, step faces stacking under 860 px, and phone sizes under 700 px. Under [ADR tapestry-explorer-finish/0009](../../engineering-team/decisions/tapestry-explorer-finish/0009-the-concepts-page-on-a-phone.md), the concepts page would be the second, for the whole graph and for a tapestry. Every other Explorer page would keep the 760 px floor until its own change. Until the owners decide it, the rules below bind.
+> **Proposed on 2026-12-30, not decided: pages let out of the 760 px floor, starting with Set up.** Under [ADR tapestry-explorer-finish/0008](../../engineering-team/decisions/tapestry-explorer-finish/0008-setup-arrangement-and-per-page-width-floor.md), the 760 px floor would become a rule an Explorer page can opt out of once it has a phone layout. Set up would be the first page let out, drawing down to 320 px wide in Kilim and Linen with no sideways scroll, two columns stacking under 1300 px, step faces stacking under 860 px, and phone sizes under 700 px. Under [ADR tapestry-explorer-finish/0009](../../engineering-team/decisions/tapestry-explorer-finish/0009-the-concepts-page-on-a-phone.md), the concepts page would be the second, for the whole graph and for a tapestry. Under [ADR tapestry-explorer-finish/0010](../../engineering-team/decisions/tapestry-explorer-finish/0010-a-concept-and-a-word-in-two-columns.md), the page of a concept, of a word and of a word's Advanced would follow. Every other Explorer page would keep the 760 px floor until its own change. Until the owners decide it, the rules below bind.
 
 The Explorer is a desktop tool. The design is desktop first at a window 1440 px wide, and the page must hold in a narrow window of 760 px. The narrow window hides nothing: every control and every value of the wide page stays reachable.
 
@@ -2695,7 +2709,7 @@ The three usual widths, desktop, tablet and mobile, map onto two layouts.
 
 - **Desktop**, a window 1024 px wide or wider, takes the wide layout. The screens draw it at 1440.
 - **Tablet**, a window from 760 to 1023 px wide, takes the narrow layout. The screens draw it at 760.
-- **Mobile**, a window under 760 px wide, has no layout of its own. The page keeps the narrow layout at 760 px wide, and the browser scrolls sideways. Proposed on 2026-12-30: Set up and the concepts page are drawn at the width of the window, down to 320 px.
+- **Mobile**, a window under 760 px wide, has no layout of its own. The page keeps the narrow layout at 760 px wide, and the browser scrolls sideways. Proposed on 2026-12-30: Set up, the concepts page, a concept and a word are drawn at the width of the window, down to 320 px.
 
 The change comes at 1024 px. The owner confirmed this width on 2026-12-11 (call 87), and named a layout for phones for a later phase (PRD D57). A window of that width leaves content 976 px wide, which holds a panel of 320 px beside a work column of 640 px. Under 1024 px the top bar, the context row, the tabs, the switch, the field lists and Advanced take the narrow forms of B23. The two panels follow B14 at every width.
 
@@ -2718,7 +2732,7 @@ These rules hold in every window under 1024 px wide. The screens draw them at 76
 - The switch, or the line that stands in its place, takes its own line under the title.
 - The picker and the search panel take the full width.
 - A panel opens over the page whenever the page would keep less than 640 px beside it (B14). At 760 px that is always so: both panels open over the page, cover the page under them, and the work column keeps its full width.
-- Tables scroll sideways inside their cards. (Proposed on 2026-12-30: their cells wrap, and the rows of the concepts page fold into bars.) A table that must show every column keeps a width of at least 664 px, which fits inside its card at 760. A wider table scrolls in its box.
+- Tables scroll sideways inside their cards. (Proposed on 2026-12-30: their cells wrap, and the rows of the concepts page fold into bars. On a concept and a word a table in less than 640 px keeps its cells and scrolls.) A table that must show every column keeps a width of at least 664 px, which fits inside its card at 760. A wider table scrolls in its box.
 - Field lists stack the label over the value.
 - Advanced stacks its cards.
 - Pictures keep their controls.
@@ -2740,7 +2754,7 @@ No screen draws five rules of B23 at 760. They are a concept's seven tabs on two
 
 ### What the first version does not design
 
-- Phone layouts. Phones are out of scope, and no screen is narrower than 760. A window under 760 px keeps the narrow layout and scrolls sideways. *(Proposed exceptions on 2026-12-30, not decided: Set up would draw down to 320 px without sideways scroll under [ADR tapestry-explorer-finish/0008](../../engineering-team/decisions/tapestry-explorer-finish/0008-setup-arrangement-and-per-page-width-floor.md), and the concepts page under [ADR tapestry-explorer-finish/0009](../../engineering-team/decisions/tapestry-explorer-finish/0009-the-concepts-page-on-a-phone.md).)*
+- Phone layouts. Phones are out of scope, and no screen is narrower than 760. A window under 760 px keeps the narrow layout and scrolls sideways. *(Proposed exceptions on 2026-12-30, not decided: Set up would draw down to 320 px without sideways scroll under [ADR tapestry-explorer-finish/0008](../../engineering-team/decisions/tapestry-explorer-finish/0008-setup-arrangement-and-per-page-width-floor.md), the concepts page under [ADR tapestry-explorer-finish/0009](../../engineering-team/decisions/tapestry-explorer-finish/0009-the-concepts-page-on-a-phone.md), and a concept and a word under [ADR tapestry-explorer-finish/0010](../../engineering-team/decisions/tapestry-explorer-finish/0010-a-concept-and-a-word-in-two-columns.md).)*
 - A screen at 1024 px. No screen draws the width where the layout changes.
 
 ## Accessibility baseline

@@ -19,7 +19,9 @@ import NoNode from './NoNode';
 import NotFound from './NotFound';
 import { NonWordHead, nonWordHeadOf } from './NonWordPage';
 import Parts from './Parts';
-import { Bars } from './Reading';
+import PageColumns from './PageColumns';
+import PageLine from './PageLine';
+import { Bars, PageReading } from './Reading';
 import SeenFromSwitch from './SeenFromSwitch';
 import { Card } from './ds/Card';
 import ConfirmDelete, { DeleteControl } from './ConfirmDelete';
@@ -89,16 +91,18 @@ function wordHeadOf(data) {
   return { kind, sentence };
 }
 
-function Head({ data, fail, seen, onChooseSeen, del = null, restore = null }) {
+// A word's page: its head and `tabs` in the left column, and at the top of the content the card of a delete or a restore
+// (ADR tapestry-explorer-finish/0010 Decision 2).
+function Head({ data, fail, seen, onChooseSeen, del = null, restore = null, tabs, children }) {
   const concepts = Array.isArray(data.concepts) ? data.concepts : [];
   const { kind: kindValue, sentence: sentenceValue } = wordHeadOf(data);
   const name = named(data.node && data.node.name);
-  return (
+  const head = (
     <>
       <div className="explorer-head">
-        <KindLine kind={kindValue} />
         <div className="explorer-title-row">
           <h1 className="h2" ref={del ? del.pageTitleRef : undefined} tabIndex={(del && del.titleTakesFocus) || (restore && restore.titleTakesFocus) ? -1 : undefined}>{named(data.node && data.node.name)}</h1>
+          <KindLine kind={kindValue} />
           {concepts.length > 1 && <SeenFromSwitch concepts={concepts} seen={seen} onChoose={onChooseSeen} />}
           {(restore && restore.shown) || (del && del.shown) ? (
             // The restore and "Delete {name}…" stand together, as a concept's title controls do, so under 1024 px they
@@ -117,6 +121,19 @@ function Head({ data, fail, seen, onChooseSeen, del = null, restore = null }) {
           </p>
         )}
       </div>
+      {fail && (
+        <div className="explorer-title-fail">
+          <p className="explorer-title-fail-reason">
+            <Mark mark="fails" />
+            <span className="body-small"><Sentence of={sentenceOf(fail.reason, WORDS)} /></span>
+          </p>
+          {fail.line && <p className="body-small"><Sentence of={sentenceOf({ id: fail.line, fills: {} }, WORDS)} /></p>}
+        </div>
+      )}
+    </>
+  );
+  return (
+    <PageColumns head={head} controls={tabs} title={name} phone>
       {del && del.open ? (
         <ConfirmDelete
           name={name}
@@ -144,16 +161,8 @@ function Head({ data, fail, seen, onChooseSeen, del = null, restore = null }) {
           onTryAgain={restore.retry}
         />
       ) : null}
-      {fail && (
-        <div className="explorer-title-fail">
-          <p className="explorer-title-fail-reason">
-            <Mark mark="fails" />
-            <span className="body-small"><Sentence of={sentenceOf(fail.reason, WORDS)} /></span>
-          </p>
-          {fail.line && <p className="body-small"><Sentence of={sentenceOf({ id: fail.line, fills: {} }, WORDS)} /></p>}
-        </div>
-      )}
-    </>
+      {children}
+    </PageColumns>
   );
 }
 
@@ -187,11 +196,9 @@ function CheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus
   const title = named(data.node && data.node.name);
   const { del, restore, edits } = useWordHead({ nodeKey, data, role, name: title, onReadStatus, refreshWord });
   return (
-    <>
-      <Head data={data} fail={fail} seen={seen} onChooseSeen={onChooseSeen} del={del} restore={restore} />
-      <WordTabs nodeKey={nodeKey} title={title} from={keptFrom} />
+    <Head data={data} fail={fail} seen={seen} onChooseSeen={onChooseSeen} del={del} restore={restore} tabs={<WordTabs nodeKey={nodeKey} title={title} from={keptFrom} />}>
       <Outlet context={{ nodeKey, data, seen, check, onReadStatus, role, placing, refresh, deleteWord: { shown: del.shown, press: del.press }, version, refreshWord, firmwareEdits: edits.answer, refreshEdits: edits.refresh }} />
-    </>
+    </Head>
   );
 }
 
@@ -200,11 +207,9 @@ function UncheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStat
   const title = named(data.node && data.node.name);
   const { del, restore, edits } = useWordHead({ nodeKey, data, role, name: title, onReadStatus, refreshWord });
   return (
-    <>
-      <Head data={data} fail={null} seen={seen} onChooseSeen={onChooseSeen} del={del} restore={restore} />
-      <WordTabs nodeKey={nodeKey} title={title} from={keptFrom} />
+    <Head data={data} fail={null} seen={seen} onChooseSeen={onChooseSeen} del={del} restore={restore} tabs={<WordTabs nodeKey={nodeKey} title={title} from={keptFrom} />}>
       <Outlet context={{ nodeKey, data, seen, check: null, onReadStatus, role, placing, refresh, deleteWord: { shown: del.shown, press: del.press }, version, refreshWord, firmwareEdits: edits.answer, refreshEdits: edits.refresh }} />
-    </>
+    </Head>
   );
 }
 
@@ -243,7 +248,7 @@ export default function WordPage() {
   const at = nodeAddressOf(pathname);
   if (at && at.form === 'found') return <Navigate to={nodePath(at.key)} replace />;
   if (at && at.form === 'more') return <Navigate to={`${nodePath(at.key, null, at.tab)}${search}`} replace />;
-  if (at && at.form === 'none') return <NoNode tapestryKey={at.held} />;
+  if (at && at.form === 'none') return <><PageLine /><NoNode tapestryKey={at.held} /></>;
   const key = at && at.form === 'open' ? at.key : null;
   return <OneWord key={key} nodeKey={key} />;
 }
@@ -280,8 +285,6 @@ function OneWord({ nodeKey }) {
   // of that read keeps the old data (ADR tapestry-explorer-change/0019 Decision 5).
   const [version, setVersion] = useState(0);
   const quiet = useRef(false);
-  const [captionOn, setCaptionOn] = useState(false);
-  useEffect(() => { setCaptionOn(true); }, []);
   const placing = usePlacingMemory();
 
   useEffect(() => {
@@ -401,11 +404,11 @@ function OneWord({ nodeKey }) {
   const reading = activePage.outcome === 'reading';
   let body = null;
   if (reading) {
-    body = (
-      <>
-        <span className="explorer-bar explorer-bar-long" aria-hidden="true" />
+    return (
+      <PageColumns head={<span className="explorer-bar explorer-bar-long" aria-hidden="true" />} phone>
+        <PageReading words={fill(WORDS.X85[3], { name: inAdvanced ? FILLS.thisNode : FILLS.thisWord })} />
         <Card className="explorer-mounted-card"><Bars /></Card>
-      </>
+      </PageColumns>
     );
   } else if (activePage.outcome === 'failed') {
     body = isGraphFailure(activePage.failure)
@@ -417,24 +420,18 @@ function OneWord({ nodeKey }) {
     body = <NotFound title={named(activePage.data.node && activePage.data.node.name)} />;
   } else if (activePage.outcome === 'non-word' && inAdvanced) {
     const { kind, title, caption } = nonWordHeadOf(activePage.data);
-    body = <AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={caption} word={false} tab={advTab} from={null} onReadStatus={onReadStatus} />;
+    return <><PageLine /><AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={caption} word={false} tab={advTab} from={null} onReadStatus={onReadStatus} /></>;
   } else if (activePage.outcome === 'non-word') {
-    body = <NonWordShell nodeKey={nodeKey} data={activePage.data} onReadStatus={onReadStatus} />;
+    return <><PageLine /><NonWordShell nodeKey={nodeKey} data={activePage.data} onReadStatus={onReadStatus} /></>;
   } else if (activePage.outcome === 'word' && inAdvanced) {
     const { kind } = wordHeadOf(activePage.data);
     const title = named(activePage.data.node && activePage.data.node.name);
-    body = <AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={false} word tab={advTab} from={keptFrom} role={role} onReadStatus={onReadStatus} />;
+    return <AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={false} word tab={advTab} from={keptFrom} role={role} onReadStatus={onReadStatus} />;
   } else if (activePage.outcome === 'word') {
     const Word = activePage.data.validationNodes.length ? CheckedWord : UncheckedWord;
-    body = <Word nodeKey={nodeKey} data={activePage.data} seen={seen} keptFrom={keptFrom} onChooseSeen={chooseSeen} onReadStatus={onReadStatus} role={role} placing={placing} refresh={refresh} version={version} refreshWord={refreshWord} />;
+    return <Word nodeKey={nodeKey} data={activePage.data} seen={seen} keptFrom={keptFrom} onChooseSeen={chooseSeen} onReadStatus={onReadStatus} role={role} placing={placing} refresh={refresh} version={version} refreshWord={refreshWord} />;
   }
 
-  return (
-    <>
-      <div role="status" className="explorer-status">
-        {reading && captionOn ? <h1 className="body-small">{fill(WORDS.X85[3], { name: inAdvanced ? FILLS.thisNode : FILLS.thisWord })}</h1> : null}
-      </div>
-      {body}
-    </>
-  );
+  // A page with nothing of the word to show has no left column, so the line that says where it is stands here.
+  return body ? <div className="explorer-phone-page" data-explorer-phone=""><PageLine />{body}</div> : null;
 }

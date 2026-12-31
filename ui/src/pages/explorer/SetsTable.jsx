@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { byName, moreWords } from '@tapestry/explorerConcept';
 import { canChange, loadBearingBlock, setBlockedLines, setChoices, setDeleteRows, setOutcome, setPlaces, strayRows } from '@tapestry/explorerChange';
 import { setPreviewRow } from '@tapestry/explorerPanels';
 import { LOCK_CODES } from '@tapestry/explorerSafety';
+import { Button } from './ds/Button';
 import { Card } from './ds/Card';
 import ConfirmDelete, { DeleteControl } from './ConfirmDelete';
 import ExplorerTable from './ExplorerTable';
@@ -60,14 +62,15 @@ const elementsOf = (row) => (typeof row.elements === 'number' ? row.elements : n
 const noDescription = () => null;
 const CLOSED = { kind: null, key: null };
 
-export default function SetsTable() {
-  const { concept, onReadStatus, role } = useOutletContext();
+export default function SetsTable({ head, slot }) {
+  const { concept, onReadStatus, role, onCounts } = useOutletContext();
   const { link } = useTrailLinks();
-  const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
+  const { saveSnapshot, openPreview, selectedPreviewKey } = usePanels();
   const toast = useToast();
   const name = concept.name || WORDS.X84;
   const writes = canChange('owner-and-admins', role);
   const read = useReadAll(LIST, { concept: concept.key, pov: 'everyone', limit: '200' }, 'sets', onReadStatus);
+  useEffect(() => { if (read.state === IN) onCounts({ sets: read.rows.length }); }, [read.state, read.rows.length, onCounts]);
   const setLinks = useSetLinks(concept.key, writes, onReadStatus);
   const [strays, setStrays] = useState([]);
   const drawn = useMemo(() => strayRows(read.rows, setLinks.links, strays), [read.rows, setLinks.links, strays]);
@@ -92,7 +95,6 @@ export default function SetsTable() {
   const [open, setOpen] = useState(CLOSED);
   // Each set's refused links this visit, { parent, code } by the set's key.
   const [refusedLinks, setRefusedLinks] = useState({});
-  const head = useRef(null);
   const newControl = useRef(null);
   const whereControls = useRef(new Map());
   const deleteControls = useRef(new Map());
@@ -282,7 +284,7 @@ export default function SetsTable() {
     },
   }), []);
   const columns = useMemo(() => {
-    const openSetsList = () => openListFromTable(buildTableListSnapshot({
+    const keepList = () => saveSnapshot(buildTableListSnapshot({
       table: 'sets',
       conceptKey: concept.key,
       conceptName: name,
@@ -299,7 +301,7 @@ export default function SetsTable() {
         cell: (row) => (
           <span className="explorer-set-name">
             <span>
-              <Link {...link({ node: row.tapestryKey }, { table: 'sets', name: nameOf(row) })} onClick={openSetsList} className="explorer-link">
+              <Link {...link({ node: row.tapestryKey }, { table: 'sets', name: nameOf(row) })} onClick={keepList} className="explorer-link">
                 {nameOf(row) || <span className="caption">{WORDS.X84}</span>}
               </Link>
             </span>
@@ -318,7 +320,7 @@ export default function SetsTable() {
       },
       { key: 'elements', term: WORDS.X121[2], numeric: true, width: '20%', cell: (row) => (elementsOf(row) === null ? null : elementsOf(row).toLocaleString('en-US')) },
     ];
-  }, [link, openListFromTable, concept.key, name, rows, view, spec]);
+  }, [link, saveSnapshot, concept.key, name, rows, view, spec]);
 
   // ── each row's controls and its card (Decisions 3, 4 and 9) ──
   const placeOf = (row) => (places && places[row.tapestryKey]) || null;
@@ -387,7 +389,7 @@ export default function SetsTable() {
     if (open.kind === 'delete' && (place.remove || keeps || kept.current === open.key)) {
       return (
         <tr key={`delete-${row.tapestryKey}`} className="explorer-set-confirm-row">
-          <td colSpan={colSpan}>
+          <td colSpan={colSpan} className="explorer-row-under">
             <ConfirmDelete
               name={shown}
               phase={phase}
@@ -418,6 +420,7 @@ export default function SetsTable() {
   } else {
     body = (
       <ExplorerTable
+        label={WORDS.X177[2]}
         rows={rows}
         view={view}
         onView={onView}
@@ -431,7 +434,7 @@ export default function SetsTable() {
         address={address}
         selectedKey={selectedPreviewKey}
         previewKey={(row) => `node:${row.tapestryKey}`}
-        onPreview={(row) => openPreview({ kind: 'set', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, conceptKey: concept.key, row: setPreviewRow(row, rows) })}
+        onPreview={(row, opener) => openPreview({ kind: 'set', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, conceptKey: concept.key, row: setPreviewRow(row, rows) }, opener)}
         rowEnd={rowEnd}
         rowAfter={rowAfter}
         tableClass={writes ? 'explorer-sets-change-table' : null}
@@ -439,19 +442,12 @@ export default function SetsTable() {
     );
   }
 
-  const caption = <p className="explorer-table-head body-small"><Parts of={parts(WORDS.CP4, { concept: name })} /></p>;
   return (
     <Card className="explorer-table-card">
-      {writes ? (
-        <div className="explorer-change-head explorer-sets-change-head" tabIndex={-1} ref={head}>
-          {caption}
-          {formOpen || concept.atomsOnly || (superset && noLink(superset.tapestryKey)) ? null : (
-            <button type="button" className="explorer-text-control body-small" aria-expanded={false} ref={newControl} onClick={() => { closeCard(); setFormOpen(true); }}>
-              {WORDS.CH10}
-            </button>
-          )}
-        </div>
-      ) : caption}
+      {writes && slot && !(formOpen || concept.atomsOnly || (superset && noLink(superset.tapestryKey))) ? createPortal(
+        <Button variant="primary" aria-expanded={false} ref={newControl} onClick={() => { closeCard(); setFormOpen(true); }}>{WORDS.CH10}</Button>,
+        slot,
+      ) : null}
       {writes && formOpen && superset ? (
         <NewSetForm
           concept={concept}

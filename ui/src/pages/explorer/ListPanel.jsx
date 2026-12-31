@@ -14,6 +14,7 @@ import FailurePanel from './FailurePanel';
 import { Status } from './Reading';
 import { FAILED, IN, READING, readAll } from './readAll';
 import { usePanels } from './PanelsContext';
+import useSheet from './useSheet';
 
 const LIST_ENDPOINTS = {
   concepts: { path: '/api/tapestry/graph/list-concepts', field: 'concepts', word: WORDS.X172[0] },
@@ -57,10 +58,11 @@ function normalizeFetchedRow(table, row, conceptKey) {
 }
 
 /**
- * Left ListPanel (story tapestry-explorer-finish/1; ADR tapestry-explorer-finish/0001; design guide B14, B34).
+ * The list of neighbours, where `listPlace` puts it (PanelsContext.jsx; ADR tapestry-explorer-finish/0010 Decision 6):
+ * ListPanel (story tapestry-explorer-finish/1; ADR tapestry-explorer-finish/0001; design guide B14, B34).
  */
 export default function ListPanel({ onReadStatus, conceptNames = EMPTY_NAMES }) {
-  const { listSource, page, getSnapshot, closeList, layoutMode, renames } = usePanels();
+  const { listSource, page, getSnapshot, closeList, layoutMode, renames, listPlace, listToggle } = usePanels();
   const filterId = useId();
   const snapshot = useMemo(() => getSnapshot(listSource), [getSnapshot, listSource]);
 
@@ -112,6 +114,8 @@ export default function ListPanel({ onReadStatus, conceptNames = EMPTY_NAMES }) 
   }, [snapshot, listSource, run, onReadStatus, conceptNames]);
 
   const retry = useCallback(() => setRun((n) => n + 1), []);
+  // In the column's place, or over the page as a sheet, the list takes focus as it opens.
+  const { panel, close } = useSheet({ on: listPlace === 'sheet', takesFocus: listPlace !== 'panel', opener: listToggle, held: fetchState.state });
   if (!listSource) return null;
 
   const spec = LIST_ENDPOINTS[listSource.table] || LIST_ENDPOINTS.concepts;
@@ -131,13 +135,17 @@ export default function ListPanel({ onReadStatus, conceptNames = EMPTY_NAMES }) 
     ? fetchState.rows.map((r) => (r && !r.relationship && renames.has(r.rowKey) ? { ...r, name: renames.get(r.rowKey), lines: [renames.get(r.rowKey)] } : r))
     : fetchState.rows;
   const sliced = sliceListRows(rows, filterText, listPage);
-  const cls = ['explorer-card', 'explorer-list-panel', layoutMode.listFloat && 'explorer-panel-floating'].filter(Boolean).join(' ');
+  const cls = [
+    'explorer-card', 'explorer-list-panel', layoutMode.listFloat && 'explorer-panel-floating', listPlace === 'sheet' && 'explorer-list-sheet',
+    listPlace === 'column' && 'explorer-list-column',
+  ].filter(Boolean).join(' ');
 
   return (
-    <aside role="region" aria-label={regionLabel} className={cls}>
+    <aside ref={panel} role="region" aria-label={regionLabel} className={cls}>
       <div className="explorer-panel-head">
         <span className="explorer-list-head-title body-small">{headText}</span>
         <button
+          ref={close}
           type="button"
           className="explorer-text-control body-small"
           aria-label={WORDS.AN6}

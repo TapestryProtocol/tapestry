@@ -37,7 +37,7 @@
  * failing B. note and draft: no JSON Schema (draft with 350 elements, so four batches). image: no element.
  *
  * What the page is read by (plan, "The page"): the table card is the design system's Card with the class
- * explorer-table-card; its caption a p with the class explorer-table-head; its status region the card's role="status";
+ * explorer-table-card; its caption a p with the class explorer-lead; its status region the card's role="status";
  * the marks column the third cell of each row; a mark an element with the class explorer-mark and one of
  * explorer-mark-passes, explorer-mark-fails or explorer-mark-unchecked, its shape an svg with aria-hidden="true" and its
  * word W3's; the choices the buttons with aria-pressed; a control that cannot be used yet aria-disabled="true", with
@@ -961,10 +961,10 @@ function tableStatus(tree) {
   const regions = card ? all(card, (x) => isNode(x) && x.props.role === 'status') : [];
   return regions.length ? flat(text(regions[0])) : null;
 }
-/** The table card's head: the p with the class explorer-table-head, where the Sets table's CP4 stands. */
+/** The table card's head: the p with the class explorer-lead, where the Sets table's CP4 stands. */
 function captionOf(tree) {
   const card = tableCard(tree);
-  return card ? visibleAll(card, (x) => hasClass(x, 'explorer-table-head'))[0] || null : null;
+  return card ? visibleAll(card, (x) => hasClass(x, 'explorer-lead'))[0] || null : null;
 }
 const marksTerm = (name) => plain(fill(W().X102[2], { concept: name }));
 const choiceButtons = (tree) => visibleAll(tree, (x) => isButton(x) && x.props['aria-pressed'] !== undefined);
@@ -1178,7 +1178,7 @@ test('MK1: dog\'s Elements table reads the caption CP3 with dog in bold, X102\'s
     shown(p, c, 'MK1');
     const cp3 = fill(w.CP3, { concept: 'dog' });
     const cap = captionOf(p.env.tree);
-    assert(cap && flat(vtext(cap)) === plain(cp3) && show(bolds(cap)) === show(boldParts(cp3)), `MK1: the table card's head reads CP3, "${plain(cp3)}", dog in bold, in a p with the class explorer-table-head, as the Sets table's CP4 stands (criterion 1; ${ADR} Decision 4, "The caption"; the plan's "The page"); got ${cap ? show([flat(vtext(cap)), bolds(cap)]) : 'no explorer-table-head in the table card'}`);
+    assert(cap && flat(vtext(cap)) === plain(cp3) && show(bolds(cap)) === show(boldParts(cp3)), `MK1: the table card's head reads CP3, "${plain(cp3)}", dog in bold, in a p with the class explorer-lead, as the Sets table's CP4 stands (criterion 1; ${ADR} Decision 4, "The caption"; the plan's "The page"); got ${cap ? show([flat(vtext(cap)), bolds(cap)]) : 'no explorer-lead in the table card'}`);
     const hs = headings(p.env.tree);
     const third = marksTerm('dog');
     assert(show(hs.map((x) => x.term)) === show([w.X102[0], w.X102[1], third]), `MK1: the headings read X102's three strings, the third "${third}" (criterion 1; ${ADR} Decision 4, "The column"); got ${show(hs.map((x) => x.term))}`);
@@ -1564,7 +1564,7 @@ test('MK10: a concept with no JSON Schema shows X110 in CP3\'s place, two headin
     assert(rs.length === 1 && show(rs[0].query.getAll('nodes')) === show(keysOf(sortedByName(c))), `MK10: one check-elements request for note's three keys (${ADR} Decision 3); got ${rs.length} request(s)`);
     const x110 = fill(w.X110, { concept: 'note' });
     const cap = captionOf(p.env.tree);
-    assert(cap && flat(vtext(cap)) === plain(x110) && show(bolds(cap)) === show(['note']), `MK10: "${plain(x110)}" (X110), note in bold, stands in the table card's head in CP3's place (criterion 6, B33; ${ADR} Decision 4, "The caption"); got ${cap ? show(flat(vtext(cap))) : 'no explorer-table-head'}`);
+    assert(cap && flat(vtext(cap)) === plain(x110) && show(bolds(cap)) === show(['note']), `MK10: "${plain(x110)}" (X110), note in bold, stands in the table card's head in CP3's place (criterion 6, B33; ${ADR} Decision 4, "The caption"); got ${cap ? show(flat(vtext(cap))) : 'no explorer-lead'}`);
     assert(!hasText(p.env.tree, plain(fill(w.CP3, { concept: 'note' }))), 'MK10: CP3 does not stand: it says each word has a check');
     const terms = headings(p.env.tree).map((x) => x.term);
     const cells = bodyRows(p.env.tree).map((r) => r.cells.length);
@@ -1911,7 +1911,7 @@ test('MK23 [node-reduction-verdict #2, AC10]: a concept with value nodes alone s
   const names = (p) => bodyRows(p.env.tree).map((r) => r.name).sort(byCodePoint);
   const x110 = (p, slug, name, when) => {
     const cap = captionOf(p.env.tree);
-    assert(cap && flat(vtext(cap)) === plain(fill(w.X110, { concept: name })) && show(bolds(cap)) === show([name]), `MK23 (${when}): "${plain(fill(w.X110, { concept: name }))}" (X110), ${name} in bold, stands in the table card's head, not CP3, which calls value nodes words (${STORY}); got ${cap ? show(flat(vtext(cap))) : 'no explorer-table-head'}`);
+    assert(cap && flat(vtext(cap)) === plain(fill(w.X110, { concept: name })) && show(bolds(cap)) === show([name]), `MK23 (${when}): "${plain(fill(w.X110, { concept: name }))}" (X110), ${name} in bold, stands in the table card's head, not CP3, which calls value nodes words (${STORY}); got ${cap ? show(flat(vtext(cap))) : 'no explorer-lead'}`);
     const terms = headings(p.env.tree).map((x) => x.term);
     const cells = bodyRows(p.env.tree).map((r) => r.cells.length);
     assert(show(terms) === show(w.X102.slice(0, 2)) && show(cells) === show([2, 2]) && choiceButtons(p.env.tree).length === 0, `MK23 (${when}): two headings, two cells a row and no choice row, as for any concept with no JSON Schema; got ${show(terms)}, ${show(cells)}, ${choiceButtons(p.env.tree).length} choice(s)`);
@@ -1935,7 +1935,7 @@ test('MK23 [node-reduction-verdict #2, AC10]: a concept with value nodes alone s
   await withPage({ at: elementsAt(key('checked-values')) }, async (p) => {
     assert(show(asks(p)) === show([own('checked-values')]), `MK23 (a JSON Schema): one request, for the concept's own key; got ${show(asks(p))}`);
     const cap = captionOf(p.env.tree);
-    assert(cap && flat(vtext(cap)) === plain(fill(w.CP3, { concept: 'checked value' })), `MK23 (a JSON Schema): X110 would be untrue, so CP3 stays; got ${cap ? show(flat(vtext(cap))) : 'no explorer-table-head'}`);
+    assert(cap && flat(vtext(cap)) === plain(fill(w.CP3, { concept: 'checked value' })), `MK23 (a JSON Schema): X110 would be untrue, so CP3 stays; got ${cap ? show(flat(vtext(cap))) : 'no explorer-lead'}`);
     const cells = bodyRows(p.env.tree).map((r) => r.cells[2] && flat(vtext(r.cells[2])));
     assert(show(cells) === show([w.X39, w.X39]), `MK23 (a JSON Schema): each value node reads "${w.X39}" (X39); got ${show(cells)}`);
   });

@@ -6,6 +6,7 @@ import {
 } from '@tapestry/explorerTable';
 import { Button } from './ds/Button';
 import Parts from './Parts';
+import ScrollBox from './ScrollBox';
 import useFilterBox from './useFilterBox';
 import { GAP, barEnd } from './useSheet';
 import Loom from '../../skins/Loom';
@@ -85,7 +86,6 @@ import Loom from '../../skins/Loom';
  *                box goes back to its top
  *   onMoved      (heading) => called before the browser paints when a folded list shows another page, order, filter or
  *                choice, with the control of the sorted column. The preview's sheet closes then: its row moved or went
- * A table that passes none of them draws as before.
  *
  * A Properties table a writer sees (story tapestry-explorer-change #18; ADR tapestry-explorer-change/0018 Decision 6)
  * adds two, each off by default: a column's `className`, added to its heading and to each of its cells, the name cell
@@ -311,7 +311,7 @@ function PanelBar({ panel, id, open, onOpen, on, onClear, openerRef }) {
 export default function ExplorerTable({
   rows, view, onView, spec, columns, choices = null, filterLabel, noun, rowKey, rowName, describe, strip = null, wide = false,
   measure = overflows, address, paged = null, totalTail = '', totalOverride = null, choicesNote = null, holdChoice = false, onShown = null,
-  onPreview = null, canPreview = null, selectedKey = null, previewKey = rowKey, rowEnd = null, rowAfter = null, tableClass = null, panel = null, threads = null, filter = null, folded = false, onMoved = null,
+  onPreview = null, canPreview = null, selectedKey = null, previewKey = rowKey, rowEnd = null, rowAfter = null, tableClass = null, panel = null, threads = null, filter = null, folded = false, onMoved = null, label = null,
 }) {
   const [panelOpen, setPanelOpen] = useState(false);
   const panelId = useId();
@@ -474,7 +474,7 @@ export default function ExplorerTable({
         ) : null
       ) : (
         <>
-          <div ref={scrollBox} className={woven(folded ? 'explorer-scroll explorer-scroll-folded' : 'explorer-scroll')}>
+          <ScrollBox label={label} boxRef={scrollBox} className={woven(folded ? 'explorer-scroll explorer-scroll-folded' : 'explorer-scroll')}>
             {threads && <Loom rows=":scope > table > tbody > tr" {...threads(arranged.rows.map(spec.choice))} tone={arranged.rows.map((row) => (isSelected(row) ? 'black' : 'white'))} />}
             <table role={role('table')} className={['explorer-table', folded && 'explorer-table-folded', anyDescribed && 'explorer-table-described', wide && 'explorer-table-wide', tableClass].filter(Boolean).join(' ')}>
               <thead role={role('rowgroup')}>
@@ -522,7 +522,7 @@ export default function ExplorerTable({
                 })}
               </tbody>
             </table>
-          </div>
+          </ScrollBox>
           <div className="explorer-foot">
             <p className="body-small explorer-total">{totalOverride || (line ? `${totalText(line, noun, panel)}${line.id === 'X77' ? '' : totalTail}` : null)}</p>
             {whole > sizeOf(view) && (

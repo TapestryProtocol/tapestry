@@ -220,7 +220,7 @@ export default function SetsList({
                 className="explorer-text-control body-small explorer-set-list-preview"
                 aria-pressed={previewed}
                 aria-label={fill(WORDS.AN1, { name })}
-                onClick={() => openPreview({ kind: 'word', key: e.tapestryKey, name, fromConceptKey: conceptKey, fromConceptName: conceptName, row: e })}
+                onClick={(ev) => openPreview({ kind: 'word', key: e.tapestryKey, name, fromConceptKey: conceptKey, fromConceptName: conceptName, row: e }, ev ? ev.currentTarget : null)}
               >
                 {WORDS.X69}
               </button>

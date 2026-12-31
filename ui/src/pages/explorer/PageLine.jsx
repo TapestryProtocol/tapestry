@@ -12,14 +12,14 @@ import { TrailLineContext } from './useTrail';
  */
 export default function PageLine() {
   const trail = useContext(TrailLineContext);
-  const { canList, listOpen, toggleList } = usePanels();
+  const { canList, listOpen, toggleList, listToggle } = usePanels();
   if (!trail) return null;
   return (
     <div className="explorer-page-line">
       <Trail items={trail.items} onMore={trail.onMore} />
       <CopyLink />
       {canList ? (
-        <button type="button" className="explorer-text-control explorer-list-toggle body-small" aria-expanded={listOpen} onClick={toggleList}>
+        <button ref={listToggle} type="button" className="explorer-text-control explorer-list-toggle body-small" aria-expanded={listOpen} onClick={toggleList}>
           {listOpen ? WORDS.X16[1] : WORDS.X16[0]}
         </button>
       ) : null}

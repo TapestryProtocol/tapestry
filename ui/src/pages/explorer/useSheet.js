@@ -9,27 +9,36 @@ export const barEnd = (frame) => {
   return bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
 };
 
+/** What a sheet stands under: the row its opener is in, the line of the trail for "Show list", or the opener itself. */
+const anchorOf = (opener) => {
+  const from = opener && 'current' in opener ? opener.current : opener;
+  return from && from.closest ? from.closest('tr') || from.closest('.explorer-page-line') || from : null;
+};
+
 /**
- * The preview as a sheet over a folded list (ADR tapestry-explorer-finish/0009 Decision 4). The panel and the page's
- * content share one cell of a grid (explorer.css), so the panel's upper margin is all that says where it stands: at the
- * lower edge of the row whose `opener` was pressed. It is measured again whenever the content changes size. When the
- * sheet opens, moves or takes its answer (`held`), the window scrolls if the row and the sheet are not both in view.
+ * A panel as a sheet over the page's content (ADR tapestry-explorer-finish/0009 Decision 4 and 0010 Decision 6). The
+ * panel and the content share one cell of a grid (explorer.css), so the panel's upper margin is all that says where it
+ * stands: at the lower edge of what holds `opener`, the control that was pressed or a ref to it. It is measured again
+ * whenever the content changes size. When the sheet opens, moves or takes its answer (`held`), the window scrolls if the
+ * row and the sheet are not both in view.
  *
- * Focus goes to `close` for each press of a "Preview" while `on`, and never for a window that turns narrow by itself.
+ * Focus goes to `close` for each new `preview`, or once as the list opens, while `takesFocus`, and never for a window that
+ * turns narrow by itself.
  */
-export default function useSheet({ on, preview, opener, held }) {
+export default function useSheet({ on, takesFocus = on, preview = true, opener, held }) {
   const panel = useRef(null);
   const close = useRef(null);
-  const sheet = useRef(on);
-  sheet.current = on;
+  const takes = useRef(takesFocus);
+  takes.current = takesFocus;
 
   useLayoutEffect(() => {
     const node = panel.current;
-    const row = opener && opener.closest('tr');
+    const row = anchorOf(opener);
     if (!on || !node || !node.style || !row) return undefined;
     const content = row.closest('main');
     const place = () => {
-      node.style.marginTop = `${Math.max(0, row.getBoundingClientRect().bottom - content.getBoundingClientRect().top)}px`;
+      const at = anchorOf(opener);                 // the page under the list can be another one by now
+      if (at) node.style.marginTop = `${Math.max(0, at.getBoundingClientRect().bottom - content.getBoundingClientRect().top)}px`;
     };
     place();
     const by = sheetScroll({
@@ -45,7 +54,7 @@ export default function useSheet({ on, preview, opener, held }) {
   }, [on, opener, held]);
 
   useEffect(() => {
-    if (preview && sheet.current && close.current) close.current.focus({ preventScroll: true });
+    if (preview && takes.current && close.current) close.current.focus({ preventScroll: true });
   }, [preview]);
 
   return { panel, close };

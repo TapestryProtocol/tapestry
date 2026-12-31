@@ -156,7 +156,7 @@ export default function SetWhere({
   }
   return (
     <tr className="explorer-set-where-row">
-      <td colSpan={colSpan}>
+      <td colSpan={colSpan} className="explorer-row-under">
         <section className="explorer-set-where" tabIndex={-1} ref={placeRef}>
           {body}
         </section>

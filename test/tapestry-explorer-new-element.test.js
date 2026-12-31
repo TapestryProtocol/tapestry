@@ -870,14 +870,14 @@ test('NE1: the owner and an admin see "New element" in the Elements card\'s head
       assert(card, 'NE1: dog\'s Elements tab shows its table card');
       const b = buttonNamed(card, W().CH1);
       assert(b && !isOff(b), `NE1 (${role}): the card holds the control "${W().CH1}" (CH1), usable (story AC1)`);
-      // The head: the caption (explorer-table-head) and the control share their closest ancestor, which is not the card.
-      const caption = visibleAll(card, (x) => hasClass(x, 'explorer-table-head'))[0];
+      // The head: the caption (explorer-lead) and the control share their closest ancestor, which is not the card.
+      const caption = visibleAll(card, (x) => hasClass(x, 'explorer-lead'))[0];
       const pb = caption && pathTo(card, b);
       const pc = caption && pathTo(card, caption);
       let shared = null;
       if (pb && pc) for (let i = 0; i < Math.min(pb.length, pc.length) && pb[i] === pc[i]; i++) shared = pb[i];
       assert(caption && (contains(caption, b) || (shared && shared !== card)), `NE1 (${role}): "${W().CH1}" stands in the card's head row with its caption, not elsewhere in the card (${ADR} Decision 2)`);
-      assert(b.type === 'button' && b.props['data-ds'] !== 'Button', `NE1 (${role}): it is a text control, not the design system's filled Button (guide, "Where a change control sits")`);
+      assert(b.type === 'button' && b.props['data-ds'] === 'Button', `NE1 (${role}): it is the design system's filled Button (ADR tapestry-explorer-finish/0010 Decision 4)`);
     });
   }
   for (const role of ['signed-in', 'refused', null]) {

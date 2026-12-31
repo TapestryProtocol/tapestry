@@ -968,7 +968,7 @@ function x128Wrong(tree, want) {
   const at = orderOf(tree);
   if (card && (contains(card, x) || at.get(x) < at.get(card))) out.push(`X128 stands under the fields card, outside it (${ADR} Decision 6, as R3-WordFails draws it)`);
   const vn = wordCard(tree, w.X130[0]);
-  if (vn && at.get(x) > at.get(vn)) out.push(`X128 stands above "${w.X130[0]}"`);
+  if (vn && at.get(x) < at.get(vn)) out.push(`X128 stands after "${w.X130[0]}", with the facts`);
   const up = [];
   (function go(y, trail) { if (!y || typeof y === 'string') return; if (y === x) { up.push(...trail); return; } (y.children || []).forEach((c) => go(c, trail.concat(y))); })(tree, []);
   const link = isLink(x) ? x : (linksIn(x).length === 1 ? linksIn(x)[0] : (up.find((y) => isLink(y)) || null));
@@ -1006,12 +1006,12 @@ function orderWrong(tree, withX128) {
   const x = withX128 ? blocks(tree, w.X128)[0] : null;
   const vn = wordCard(tree, w.X130[0]);
   const wc = wordCard(tree, w.X134);
-  const seq2 = [['T2', t2], ['the tier line', tl], ['"Fields"', card], ...(withX128 ? [['X128', x]] : []), [`"${w.X130[0]}"`, vn], [`"${w.X134}"`, wc]];
+  const seq2 = [['T2', t2], [`"${w.X130[0]}"`, vn], ['the tier line', tl], ['"Fields"', card], ...(withX128 ? [['X128', x]] : []), [`"${w.X134}"`, wc]];
   const missing = seq2.filter(([, el]) => !el).map(([n]) => n);
   if (missing.length) return [`the page holds ${missing.join(', ')}`];
   const marks = all(tree, (y) => isNode(y) && hasClass(y, 'explorer-mark')).filter((m) => !cardsIn(tree).some((c) => contains(c, m)));
   const out = [];
-  if (marks.some((m) => at.get(m) > at.get(tl))) out.push('the fail under the title belongs to the head, above the tier line');
+  if (marks.some((m) => at.get(m) > at.get(vn))) out.push('the fail under the title belongs to the head, above the content');
   for (let i = 1; i < seq2.length; i++) if (at.get(seq2[i - 1][1]) > at.get(seq2[i][1])) out.push(`${seq2[i - 1][0]} stands above ${seq2[i][0]}`);
   return out.length ? [`the page reads ${seq2.map(([n]) => n).join(', ')}, top to bottom (B10; ${ADR} Decision 6): ${out.join('; ')}`] : [];
 }

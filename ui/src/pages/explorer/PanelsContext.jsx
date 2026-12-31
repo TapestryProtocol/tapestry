@@ -26,14 +26,24 @@ export function buildTableListSnapshot({ table, conceptKey = null, nodeKey = nul
  * Shared state for the Explorer's left ListPanel and right PreviewPanel (story tapestry-explorer-finish/1;
  * ADR tapestry-explorer-finish/0001 Decision 2). Mounted once in ExplorerPage while the gate is open.
  *
+ * A table saves its rows as a name in it is pressed (`saveSnapshot`), so "Show list" on the page that opens lists them as
+ * the table had them, with no second read. Nothing but "Show list" opens the list (ADR tapestry-explorer-finish/0010).
+ *
  * `renames` holds the name each word renamed on its page now has, by tapestryKey, and `renamed(tapestryKey, name)` adds
  * one, so the list panel shows the new name without reading again (story tapestry-explorer-change #20; ADR
  * tapestry-explorer-change/0020 Decision 7).
  *
- * `arrangement` is how a page with a left column stands in the room the docked panels leave it (PageColumns.jsx).
+ * `listPlace` is where the list stands (ADR tapestry-explorer-finish/0010 Decision 6): a page with a left column calls
+ * `holdColumns` while it is drawn, and the list then takes that column's place ('column') or, where the page is in one
+ * column, is a sheet over it ('sheet'). Every other page keeps it in a 'panel' at its side. In the first two, focus goes
+ * into the list as it opens (ListPanel.jsx) and to `listToggle`, "Show list", as it closes.
  *
- * `folded` says that the concepts page draws each row as one bar, `sheet` that its preview stands over those rows, and
- * `opener` is the control that opened it (ADR tapestry-explorer-finish/0009).
+ * `arrangement` is how a page with a left column stands in the room the docked panels leave it, and `alone` how it stands
+ * in the window with no panel beside it, which a concept's and a word's page goes by (PageColumns.jsx).
+ *
+ * `folded` says that the concepts page draws each row as one bar, `sheet` that the preview stands over the rows, there and
+ * on a concept's or a word's page in one column, and `opener` is the control that opened it (ADR
+ * tapestry-explorer-finish/0009).
  *
  * `tabSlot` is the element of the preview panel's tab "Atomization" while that tab is open, else null. The panel sets it, and
  * the page that opened the preview fills it (ADR concept-graphical-view/0002).
@@ -44,8 +54,10 @@ const PanelsContext = createContext({
   listSource: null,
   getSnapshot: () => null,
   saveSnapshot: () => {},
-  openListFromTable: () => {},
   toggleList: () => {},
+  listToggle: null,
+  listPlace: 'panel',
+  holdColumns: () => undefined,
   closeList: () => {},
   preview: null,
   selectedPreviewKey: null,
@@ -54,6 +66,7 @@ const PanelsContext = createContext({
   dropSheet: () => {},
   layoutMode: { floating: false, listFloat: false, previewFloat: false },
   arrangement: 'beside',
+  alone: 'beside',
   folded: false,
   sheet: false,
   opener: null,
@@ -73,6 +86,9 @@ export function PanelsProvider({ children }) {
   const location = useLocation();
   const page = useMemo(() => pageOf(location.pathname, location.search), [location.pathname, location.search]);
   const [listOpen, setListOpen] = useState(false);
+  const [columns, setColumns] = useState(0);
+  const listToggle = useRef(null);
+  const backToToggle = useRef(false);
   const [preview, setPreview] = useState(null);
   const [opener, setOpener] = useState(null);
   const [tabSlot, setTabSlot] = useState(null);
@@ -104,19 +120,33 @@ export function PanelsProvider({ children }) {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
+  const holdColumns = useCallback(() => {
+    setColumns((n) => n + 1);
+    return () => setColumns((n) => n - 1);
+  }, []);
+
+  // The list counts as a panel beside the page only where it is one: in the column's place it takes no room.
+  const listed = Boolean(listOpen && canList);
+  const previewWide = Boolean(preview && preview.wide);
+  const alone = pageArrangement({ windowWidth });
+  const listPlace = columns < 1 ? 'panel' : alone === 'one' ? 'sheet' : 'column';
+  const docked = listed && listPlace === 'panel';
+
   const layoutMode = useMemo(
-    () => panelLayoutMode({ windowWidth, listOpen: Boolean(listOpen && canList), previewOpen: Boolean(preview) }),
-    [windowWidth, listOpen, canList, preview],
+    () => panelLayoutMode({ windowWidth, listOpen: docked, previewOpen: Boolean(preview) }),
+    [windowWidth, docked, preview],
   );
 
-  const arrangement = pageArrangement({
-    windowWidth, listOpen: Boolean(listOpen && canList), previewOpen: Boolean(preview), previewWide: Boolean(preview && preview.wide),
-  });
+  const arrangement = pageArrangement({ windowWidth, listOpen: docked, previewOpen: Boolean(preview), previewWide });
 
   // The concepts page folds its rows while the window alone makes it one column; one column beside a docked panel keeps
-  // its cells. On folded rows the preview is a sheet (ADR tapestry-explorer-finish/0009 Decisions 3 and 4).
-  const folded = page.kind === 'concepts' && pageArrangement({ windowWidth }) === 'one';
-  const sheet = folded && Boolean(preview);
+  // its cells. On folded rows the preview is a sheet (ADR tapestry-explorer-finish/0009 Decisions 3 and 4), and so it is
+  // on a concept's and a word's page in a window that narrow, under the row it was opened from (ADR
+  // tapestry-explorer-finish/0010 Decision 6). A picture's preview has no row and floats as before.
+  const narrow = alone === 'one';
+  const folded = page.kind === 'concepts' && narrow;
+  const sheet = Boolean(preview) && (folded || (narrow && columns > 0 && Boolean(opener)));
+  const listSheet = listed && listPlace === 'sheet';
 
   const closePreview = useCallback(() => {
     setPreview(null);
@@ -131,17 +161,27 @@ export function PanelsProvider({ children }) {
     setPreview(null);
   }, []);
 
+  const closeList = useCallback(() => {
+    backToToggle.current = listPlace !== 'panel';
+    setListOpen(false);
+  }, [listPlace]);
   useEffect(() => {
-    if (typeof window === 'undefined' || !layoutMode.floating) return undefined;
+    if (listOpen || !backToToggle.current) return;
+    backToToggle.current = false;
+    if (listToggle.current) listToggle.current.focus();
+  }, [listOpen]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !(layoutMode.floating || listSheet)) return undefined;
     const onKeyDown = (e) => {
       if (e && e.key === 'Escape') {
         if (preview) closePreview();
-        else if (listOpen) setListOpen(false);
+        else if (listOpen) closeList();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [layoutMode.floating, preview, listOpen, closePreview]);
+  }, [layoutMode.floating, listSheet, preview, listOpen, closePreview, closeList]);
 
   const saveSnapshot = useCallback((snapshot) => {
     const k = snapshotKeyOf(snapshot);
@@ -153,24 +193,18 @@ export function PanelsProvider({ children }) {
     });
   }, []);
 
-  const openListFromTable = useCallback((snapshot) => {
-    if (snapshot) saveSnapshot(snapshot);
-    setListOpen(true);
-  }, [saveSnapshot]);
-
+  // One sheet at a time: the list closes the preview's, and a preview closes the list's.
   const toggleList = useCallback(() => {
+    if (sheet) setPreview(null);
     setListOpen((v) => !v);
-  }, []);
-
-  const closeList = useCallback(() => {
-    setListOpen(false);
-  }, []);
+  }, [sheet]);
 
   // `from` is the control that was pressed, where a sheet opens under its row and sends focus back to it.
   const openPreview = useCallback((target, from = null) => {
+    if (listSheet) setListOpen(false);
     setPreview(target || null);
     setOpener(from);
-  }, []);
+  }, [listSheet]);
 
   const getSnapshot = useCallback((src) => {
     const k = snapshotKeyOf(src);
@@ -189,13 +223,15 @@ export function PanelsProvider({ children }) {
   const selectedPreviewKey = useMemo(() => previewRowKey(preview), [preview]);
 
   const value = useMemo(() => ({
-    listOpen: Boolean(listOpen && canList),
+    listOpen: listed,
+    listToggle,
+    listPlace,
+    holdColumns,
     canList,
     listSource,
     page,
     getSnapshot,
     saveSnapshot,
-    openListFromTable,
     toggleList,
     closeList,
     preview,
@@ -208,14 +244,15 @@ export function PanelsProvider({ children }) {
     folded,
     layoutMode,
     arrangement,
+    alone,
     renames,
     renamed,
     tabSlot,
     setTabSlot,
   }), [
-    listOpen, canList, listSource, page, getSnapshot, saveSnapshot,
-    openListFromTable, toggleList, closeList, preview, selectedPreviewKey,
-    openPreview, closePreview, dropSheet, opener, sheet, folded, layoutMode, arrangement, renames, renamed, tabSlot,
+    listed, listPlace, holdColumns, canList, listSource, page, getSnapshot, saveSnapshot,
+    toggleList, closeList, preview, selectedPreviewKey,
+    openPreview, closePreview, dropSheet, opener, sheet, folded, layoutMode, arrangement, alone, renames, renamed, tabSlot,
   ]);
 
   return <PanelsContext.Provider value={value}>{children}</PanelsContext.Provider>;

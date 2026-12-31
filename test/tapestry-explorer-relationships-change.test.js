@@ -145,7 +145,7 @@ function W() {
   if (wCache) return wCache;
   const one = (id) => words(id)[0];
   wCache = {
-    CH1: one('CH1'), CH8: one('CH8'), CH9: words('CH9'), CH27: one('CH27'), CH30: one('CH30'), CH34: one('CH34'), CH43: one('CH43'),
+    X126: words('X126'), CH1: one('CH1'), CH8: one('CH8'), CH9: words('CH9'), CH27: one('CH27'), CH30: one('CH30'), CH34: one('CH34'), CH43: one('CH43'),
     CH47: one('CH47'), CH52: one('CH52'), CH53: words('CH53'), CH54: one('CH54'), CH64: words('CH64'),
     CH95: [one('CH95'), words('CH95', 'Where it stands').slice(-1)[0]], CH141: one('CH141'),
     CP8: words('CP8', 'Caption')[0], X33: words('X33'), X43: one('X43'), X138: words('X138'), X141: one('X141'), X177: words('X177'), K5: words('K5', 'Kind line')[0],
@@ -862,7 +862,7 @@ async function pick(p, radio, what) {
 
 const kinds = (p, kind) => p.f.calls.filter((c) => c.kind === kind);
 const writes = (p) => p.f.calls.filter((c) => ['add', 'remove', 'batch'].includes(c.kind));
-const headRow = (tree) => visibleAll(tree, (x) => hasClass(x, 'explorer-word-rel-change-head'))[0] || null;
+const headRow = (tree) => visibleAll(tree, (x) => hasClass(x, 'explorer-tab-head'))[0] || null;
 const addControl = (tree) => { const h = headRow(tree); return h ? buttonNamed(h, W().CH8) : null; };
 const dirCard = (tree, i) => cardsIn(tree).find((c) => titleIn(c, W().X138[i])) || null;
 const isTypeLink = (y) => y.type === 'a' && hasClass(y, 'mono');
@@ -893,7 +893,7 @@ const radios = (scope) => visibleAll(scope, (x) => x.type === 'input' && x.props
 const filled = (scope) => visibleAll(scope, (x) => x.props['data-ds'] === 'Button' && x.props['data-variant'] === 'primary');
 const secretShown = (tree) => flat(vtext(tree)).includes(SECRET) || /graph (add|remove)-relationship|batch/.test(flat(vtext(tree)));
 const focusedOn = (p, pred) => { const f = lastFocus(p); return !!f && pred(f); };
-const isHead = (x) => hasClass(x, 'explorer-word-rel-change-head');
+const isHead = (x) => hasClass(x, 'explorer-tab-head');
 const isCH8 = (x) => isButton(x) && flat(vtext(x)) === W().CH8;
 const moveCard = (tree) => visibleAll(tree, (x) => hasClass(x, 'explorer-rel-move'))[0] || null;
 function panelOf(scope) {
@@ -957,16 +957,16 @@ test('RC1: the owner and an admin see CH8 at the head row\'s end, "Move" and "Re
     await withPage({ role }, async (p) => {
       const wrong = [];
       const head = headRow(p.env.tree);
-      if (!head) wrong.push('the caption line is the head row (explorer-word-rel-change-head)');
+      if (!head) wrong.push('the caption line is the head row (explorer-tab-head)');
       else {
         if (String(head.props.tabIndex) !== '-1') wrong.push(`the head row takes focus from code (tabIndex -1); got ${show(head.props.tabIndex)}`);
-        if (!flat(vtext(head)).startsWith(W().CP8)) wrong.push(`the head row holds CP8 at its left; got ${show(flat(vtext(head)))}`);
+        if (!flat(vtext(head)).startsWith(`${W().X126[1]}${W().CP8}`)) wrong.push(`the head row holds the tab's name and CP8 at its left; got ${show(flat(vtext(head)))}`);
         const kids = (head.children || []).filter((x) => x && typeof x === 'object');
         const c = addControl(p.env.tree);
         if (!c) wrong.push(`the head row holds "${W().CH8}" (CH8)`);
         else {
           if (kids[kids.length - 1] !== c) wrong.push('CH8 is the head row\'s last child, at its right end');
-          if (!hasClass(c, 'explorer-text-control')) wrong.push('CH8 is a text control');
+          if (c.props['data-ds'] !== 'Button') wrong.push('CH8 is the filled Button (ADR tapestry-explorer-finish/0010 Decision 4)');
         }
       }
       const t = kinds(p, 'types');
@@ -1643,7 +1643,7 @@ test('RC17: review 1: chosen choosers named by their words then the choice; CH8 
   // NB5: the head row stands in one place of the tab's tree, so focus survives the move between the empty view and the
   // tables'. The stand-in renderer does not model remounting, so the source is read as well.
   const src = fs.readFileSync(path.join(EXPLORER, 'WordRelationships.jsx'), 'utf8');
-  if ((src.match(/\{headRow\}/g) || []).length !== 1) wrong.push('NB5: WordRelationships.jsx draws {headRow} in one place');
+  if (show(src.match(/\{ctx\.nonWord \? [^}]*headRow[^}]*\}/g)) !== show(['{ctx.nonWord ? null : headRow}', '{ctx.nonWord ? headRow : null}'])) wrong.push('NB5: WordRelationships.jsx draws headRow in one place for a word, and in one for any other node');
   await withPage({ at: `${nodePath('tk-barn')}/relationships` }, async (p) => {
     if (!hasText(p.env.tree, W().X141)) { wrong.push(`NB5: the barn has no relationship, so X141 stands; got ${show(flat(vtext(p.env.tree)).slice(150, 900))}`); return; }
     await openForm(p, 'RC17 barn');
@@ -1705,8 +1705,7 @@ test('RC16: explorer.css holds the head row, the controls cell, the muted removi
     return at < 0 ? null : css.slice(at, css.indexOf('}', at));
   };
   for (const [sel, re] of [
-    ['.explorer .explorer-word-rel-change-head', /display:\s*flex/],
-    ['.explorer .explorer-word-rel-change-head > .explorer-text-control', /margin-inline-start:\s*auto/],
+    ['.explorer .explorer-tab-head', /display:\s*flex/],
     ['.explorer .explorer-rel-controls', /white-space:\s*nowrap/],
     ['.explorer .explorer-text-control-going', /color:\s*var\(--text-muted\)/],
     ['.explorer .explorer-rel-move', /max-width:\s*var\(--container-prose\)/],
@@ -1739,7 +1738,7 @@ test('RC16: explorer.css holds the head row, the controls cell, the muted removi
   }
   const tc = rule('.explorer .explorer-text-control');
   if (!tc || !/height:\s*var\(--control-h\)/.test(tc)) wrong.push('the text controls stand var(--control-h) high');
-  const at = css.indexOf('.explorer .explorer-word-rel-change-head {');
+  const at = css.indexOf('.explorer .explorer-rel-controls {');
   const block = at < 0 ? '' : css.slice(at);
   const colors = block.match(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\((?!var\()/g) || [];
   if (colors.length) wrong.push(`the relationships block uses tokens alone; got ${show(colors)}`);

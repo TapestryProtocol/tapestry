@@ -12,6 +12,7 @@ import MarkCell from './MarkCell';
 import MoreList from './MoreList';
 import Parts from './Parts';
 import { Bars, Status } from './Reading';
+import ScrollBox from './ScrollBox';
 import Skeleton from './Skeleton';
 import { FAILED, IN, READING, useReadAll, useReadOne } from './readAll';
 import useMarks, { CHECKING } from './useMarks';
@@ -351,7 +352,7 @@ function SchemaBlock({ concept, data }) {
       </Card>
       <Card className="explorer-table-card">
         <p className="explorer-table-head h4">{WORDS.X153[2]}</p>
-        <div className="explorer-scroll">
+        <ScrollBox label={WORDS.X153[2]}>
           <table className="explorer-table">
             <thead>
               <tr>
@@ -384,7 +385,7 @@ function SchemaBlock({ concept, data }) {
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollBox>
         <div className="explorer-foot">
           <p className="body-small explorer-total">{fieldsTotalText(fields.length, WORDS)}</p>
         </div>

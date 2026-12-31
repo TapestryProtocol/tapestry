@@ -514,6 +514,12 @@
 .explorer .explorer-side .explorer-text-control {
   margin-left: calc(-1 * var(--space-2));
 }
+/* The title, what it is, then what it offers, one under the other. */
+.explorer .explorer-side .explorer-title-row {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
 /* In less room the column goes over the content, and in less again it is one column. PageColumns.jsx gives the classes. */
 .explorer .explorer-columns-over {
   display: block;
@@ -538,6 +544,215 @@
 }
 .explorer .explorer-columns-one .explorer-side-controls {
   margin-top: var(--space-8);
+}
+/* The page of a concept or a word (ADR tapestry-explorer-finish/0010): its tabs are bars one under the other, a tab's
+   count at its right end, and a grid of two where the column goes over the content. */
+.explorer .explorer-columns-tabs .explorer-side-controls {
+  justify-items: stretch;
+  margin-top: 28px;
+}
+.explorer .explorer-side .explorer-tabs {
+  display: grid;
+  gap: 5px;
+}
+.explorer .explorer-side .explorer-tab {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-1);
+  min-width: 0;
+  height: auto;
+  min-height: 46px;
+  padding: 4px 26px;
+  border: 0;
+  line-height: 1.2;
+}
+.explorer .explorer-side .explorer-tab-words {
+  flex: 1 1 0;
+  min-width: 50%;
+}
+.explorer .explorer-tab-count {
+  flex: none;
+  margin-left: auto;
+  overflow-wrap: normal;
+  font-variant-numeric: tabular-nums;
+}
+.explorer .explorer-columns-tabs .explorer-columns-main {
+  padding-top: 34px;
+}
+.explorer .explorer-columns-tabs.explorer-columns-over .explorer-side-controls {
+  margin-top: 0;
+}
+.explorer .explorer-columns-tabs.explorer-columns-over .explorer-columns-main {
+  margin-top: 0;
+  padding-top: 30px;
+}
+.explorer .explorer-columns-tabs.explorer-columns-one .explorer-columns-main {
+  margin-top: 20px;
+}
+.explorer .explorer-columns-tabs.explorer-columns-one .explorer-side-controls {
+  margin-top: var(--space-6);
+}
+/* Two in a row: any number in one column, and more than four beside the name, where a tall stack would push the rows down. */
+.explorer .explorer-columns-over .explorer-side .explorer-tabs-many,
+.explorer .explorer-columns-one .explorer-side .explorer-tabs {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.explorer .explorer-columns-one .explorer-side .explorer-tab {
+  padding: 4px 20px;
+}
+.explorer .explorer-columns-tabs.explorer-columns-one .explorer-side {
+  container-type: inline-size;
+}
+@container (max-width: 328px) {
+  .explorer .explorer-columns-one .explorer-side .explorer-tab {
+    padding-inline: 15px 14px;
+  }
+}
+/* Where two tabs in a row would break their words, there is one. */
+@container (max-width: 240px) {
+  .explorer .explorer-columns-one .explorer-side .explorer-tabs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* A control with less room than its words, such as "Rename" with a long name, grows with them. */
+.explorer .explorer-columns-tabs .explorer-text-control {
+  height: auto;
+  padding-block: var(--space-1);
+  min-height: var(--control-h);
+  text-align: left;
+}
+/* The content of these pages stands on the ground: a card in it has no edge and no padding of its own. */
+.explorer .explorer-columns-tabs .explorer-table-card,
+.explorer .explorer-columns-tabs .explorer-mounted-card,
+.explorer .explorer-columns-tabs .explorer-fields,
+.explorer .explorer-columns-tabs .explorer-advanced-raw,
+.explorer .explorer-columns-tabs .explorer-compared-card {
+  padding: 0;
+  overflow: visible;
+}
+.explorer .explorer-columns-tabs .explorer-filter-row {
+  align-items: end;
+  padding: 0 0 var(--space-3);
+}
+.explorer .explorer-columns-tabs .explorer-filter-row .explorer-filter {
+  display: grid;
+  flex: 0 1 380px;
+  gap: var(--space-1-5);
+}
+.explorer .explorer-columns-tabs .explorer-filter-row .explorer-filter input {
+  width: 100%;
+}
+.explorer .explorer-columns-tabs .explorer-word-rel-head,
+.explorer .explorer-columns-tabs .explorer-set-pad {
+  padding-inline: 0;
+}
+.explorer .explorer-split-rest > p > .explorer-text-control {
+  margin-left: calc(-1 * var(--space-2));
+}
+.explorer .explorer-columns-main .explorer-edit-head,
+.explorer .explorer-columns-main .explorer-edit-foot {
+  padding-inline: 0;
+}
+.explorer .explorer-columns-main .explorer-change-form:not(.explorer-row-card-box) {
+  margin-inline: 0;
+}
+.explorer .explorer-columns-tabs .explorer-raw-table th {
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-columns-tabs .explorer-compared-scroll {
+  container-type: inline-size;
+}
+/* A table with less room than its cells can be read in keeps 640 px and scrolls sideways in its own box. */
+@container (max-width: 639px) {
+  .explorer .explorer-columns-tabs .explorer-scroll > .explorer-table,
+  .explorer .explorer-columns-tabs .explorer-compared-scroll > .explorer-compared-table {
+    min-width: 640px;
+  }
+  /* A form or a card that a row opens under itself is as wide as that box and stays in place while the columns scroll. */
+  .explorer .explorer-columns-tabs .explorer-table td.explorer-row-under {
+    padding-inline: 0;
+  }
+  .explorer .explorer-columns-tabs .explorer-table .explorer-row-under > * {
+    position: sticky;
+    left: 0;
+    box-sizing: border-box;
+    width: 100cqi;
+    margin-inline: 0;
+  }
+}
+/* Over a tab's rows: its name and its line at the left, its button at the right of the same row. */
+.explorer .explorer-tab-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 10px var(--space-6);
+  margin-bottom: var(--space-5);
+}
+.explorer .explorer-tab-head-words {
+  min-width: 0;
+  flex: 1 1 340px;
+  max-width: 62ch;
+}
+.explorer .explorer-tab-head .explorer-lead {
+  max-width: 62ch;
+  margin-top: 6px;
+}
+.explorer .explorer-columns-one .explorer-tab-head {
+  align-items: start;
+}
+/* An Overview: its facts in a column of 280 px beside the rest, or under it where the content has no room for both. */
+.explorer .explorer-split-room {
+  container-type: inline-size;
+}
+.explorer .explorer-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 30px 44px;
+  align-items: start;
+}
+.explorer .explorer-split-rest,
+.explorer .explorer-split-facts {
+  display: grid;
+  gap: 30px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-split-facts {
+  gap: 20px;
+  max-width: 62ch;
+}
+.explorer .explorer-split-facts .explorer-fields-head,
+.explorer .explorer-split-facts .explorer-fields > h2 {
+  padding: 0 0 var(--space-2);
+}
+.explorer .explorer-split-facts .explorer-field-list th,
+.explorer .explorer-split-facts .explorer-field-list td {
+  padding-inline: 0;
+}
+@container (min-width: 760px) {
+  .explorer .explorer-split {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+  /* In 280 px a field's name stands over its value, as it does in a narrow window. */
+  .explorer .explorer-split-facts .explorer-field-list,
+  .explorer .explorer-split-facts .explorer-field-list tbody,
+  .explorer .explorer-split-facts .explorer-field-list tr,
+  .explorer .explorer-split-facts .explorer-field-list th,
+  .explorer .explorer-split-facts .explorer-field-list td {
+    display: block;
+  }
+  .explorer .explorer-split-facts .explorer-field-list th {
+    width: auto;
+    padding-bottom: 0;
+  }
+  .explorer .explorer-split-facts .explorer-field-list td {
+    padding-top: var(--space-1);
+  }
+  .explorer .explorer-split:has(.explorer-split-facts form) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  }
 }
 .explorer .explorer-trail {
   flex: 1 1 auto;
@@ -1496,13 +1711,6 @@
   color: var(--text-muted);
 }
 
-/* A word's page (tapestry-explorer-read #5; ADR tapestry-explorer-read/0005 Decision 7): its two cards one under
-   another, as "Overview" stacks its cards. The title of "Validation nodes" stands over its caption. */
-.explorer .explorer-word-cards {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
 .explorer .explorer-card-head {
   display: flex;
   flex-direction: column;
@@ -1601,7 +1809,6 @@
 }
 /* A word page's text can hold runs with no space to wrap at: a reason's JSON (a constant that is a whole section), a
    long word type, a check's own words. Such a run wraps anywhere rather than run past the card. */
-.explorer .explorer-word-cards,
 .explorer .explorer-title-fail {
   overflow-wrap: anywhere;
 }
@@ -2366,6 +2573,33 @@
   box-shadow: var(--shadow-lg);
 }
 :root[data-appearance="dark"] .explorer .explorer-preview-sheet {
+  border-color: var(--text-muted);
+}
+/* The list in the place of a page's left column, and as a sheet over a page in one column (ADR
+   tapestry-explorer-finish/0010 Decision 6). */
+.explorer .explorer-list-panel.explorer-list-column {
+  box-sizing: border-box;
+  width: var(--side-w);
+  margin-right: calc(var(--side-gap) - var(--space-4));
+}
+.explorer .explorer-columns-listed {
+  display: block;
+}
+.explorer .explorer-body:has(.explorer-list-sheet) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.explorer .explorer-body:has(.explorer-list-sheet) > .explorer-main,
+.explorer .explorer-body:has(.explorer-list-sheet) > .explorer-list-sheet {
+  grid-area: 1 / 1;
+}
+.explorer .explorer-list-panel.explorer-list-sheet {
+  z-index: var(--z-panel);
+  box-sizing: border-box;
+  width: auto;
+  box-shadow: var(--shadow-lg);
+}
+:root[data-appearance="dark"] .explorer .explorer-list-sheet {
   border-color: var(--text-muted);
 }
 .explorer .explorer-panel-head {
@@ -3350,10 +3584,6 @@
   gap: var(--space-2);
   padding-right: var(--space-2);
 }
-.explorer .explorer-change-head .explorer-table-head {
-  flex: 1 1 auto;
-}
-
 /* The form of a new thing: a box with a hairline at the top of the card, above the table. */
 .explorer .explorer-change-form {
   display: flex;
@@ -3897,17 +4127,6 @@
 /* ── A word's relationships: add, remove and move one of its ends (tapestry-explorer-change #8; ADR
    tapestry-explorer-change/0008 Decisions 3 and 11). Tokens only, no motion. ── */
 
-/* The caption line as the head row, "Add a relationship" at its right end. */
-.explorer .explorer-word-rel-change-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  padding-right: 0;
-}
-.explorer .explorer-word-rel-change-head > .explorer-text-control {
-  margin-inline-start: auto;
-}
-
 /* "Move" and "Remove" at a row's end, kept on one line. */
 .explorer .explorer-rel-controls {
   white-space: nowrap;
@@ -4283,17 +4502,6 @@
 
 /* ── A concept's sets: make one, put it under another, take it out, delete an empty one (tapestry-explorer-change #9;
    ADR tapestry-explorer-change/0009 Decisions 3, 4 and 11). Tokens only, no motion. ── */
-
-/* The caption line as the head row, "New set" at its right end. */
-.explorer .explorer-sets-change-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  padding-right: 0;
-}
-.explorer .explorer-sets-change-head > .explorer-text-control {
-  margin-inline-start: auto;
-}
 
 /* "Change where {name} sits" and "Delete {name}…" at a row's end, after "Preview", kept on one line. */
 .explorer .explorer-set-controls {
@@ -4680,24 +4888,6 @@
 }
 .explorer .explorer-set-takeout-title {
   font-weight: var(--font-weight-semibold);
-}
-/* The tree card's foot: "New set", or the form of a new set in its place, under a hairline. */
-.explorer .explorer-set-tree-foot {
-  flex: none;
-  padding-top: var(--space-3);
-  padding-bottom: var(--space-4);
-  border-top: var(--line-1) solid var(--border-hairline);
-}
-/* While the form of a new set is open the tree card grows to hold it, at every width, and shows the parent chooser
-   past its foot; the page scrolls to them. The outline keeps a scroll box of its own, 352 px at most, as under 1024 px
-   (review round 1 of story 4, Blocking 3). */
-.explorer .explorer-set-card.explorer-set-forming {
-  height: auto;
-  overflow: visible;
-}
-.explorer .explorer-set-forming .explorer-set-scroll {
-  flex: none;
-  max-height: 352px;
 }
 
 /* ── The sets workspace's drag and drop (concept-sets-workspace #5; ADR concept-sets-workspace/0005; design guide, "Drag
@@ -5740,4 +5930,16 @@
 }
 .explorer .explorer-move-back > .explorer-text-control {
   padding-inline: 0;
+}
+
+/* The left column's title controls, and what they open at the top of the content (ADR tapestry-explorer-finish/0010
+   Decision 2). Here, after the rules of the pieces themselves. */
+.explorer .explorer-side .explorer-title-controls {
+  margin-inline-start: 0;
+}
+/* The rename form, a confirm card and a refusal stand over a tab's own content. */
+.explorer .explorer-columns-main > .explorer-rename-form,
+.explorer .explorer-columns-main > .explorer-confirm-card,
+.explorer .explorer-columns-main > .explorer-confirm-place {
+  margin-bottom: var(--space-6);
 }

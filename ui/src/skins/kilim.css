@@ -912,8 +912,38 @@
     font-size: 28px;
   }
 }
+/* The tabs in a left column lean, one bar a tab. */
+[data-skin="1"] .explorer .explorer-side .explorer-tab {
+  border: 0;
+  clip-path: polygon(var(--tp-slant) 0, 100% 0, calc(100% - var(--tp-slant)) 100%, 0 100%);
+}
+[data-skin="1"] .explorer .explorer-side .explorer-tab:hover {
+  text-decoration: none;
+}
+[data-skin="1"] .explorer .explorer-side .explorer-tab:hover .explorer-tab-words {
+  text-decoration: underline 2px;
+  text-underline-offset: 4px;
+}
+[data-skin="1"] .explorer .explorer-side .explorer-tab:focus-visible {
+  outline-offset: -6px;
+}
+[data-skin="1"] .explorer .explorer-side .explorer-tab.explorer-tab-current:focus-visible {
+  outline-color: var(--tp-thread-2-on-block);
+}
+[data-skin="1"] .explorer .explorer-tab-count {
+  font-size: 23px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+}
+[data-skin="1"] .explorer .explorer-split-facts dt {
+  font-weight: 700;
+}
 /* Beside a left column the content stands on the page's own ground. */
 [data-skin="1"] .explorer .explorer-columns-main > :is(.explorer-table-card, .explorer-picture-card, .explorer-search-card, .explorer-mounted-card) {
+  border-color: transparent !important;
+  background: none !important;
+}
+[data-skin="1"] .explorer .explorer-columns-tabs :is(.explorer-table-card, .explorer-mounted-card, .explorer-fields, .explorer-advanced-raw, .explorer-compared-card, .explorer-set-card) {
   border-color: transparent !important;
   background: none !important;
 }

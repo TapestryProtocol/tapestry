@@ -265,7 +265,7 @@ function W() {
   if (wCache) return wCache;
   const one = (id) => words(id)[0];
   wCache = {
-    CP4: words('CP4', 'Caption')[0], CH10: one('CH10'), CH16: one('CH16'), CH17: words('CH17'), CH27: one('CH27'), CH30: one('CH30'),
+    X177: words('X177'), CP4: words('CP4', 'Caption')[0], CH10: one('CH10'), CH16: one('CH16'), CH17: words('CH17'), CH27: one('CH27'), CH30: one('CH30'),
     CH32: words('CH32'), CH34: one('CH34'), CH36: one('CH36'), CH43: one('CH43'), CH47: one('CH47'), CH50: words('CH50'),
     CH52: one('CH52'), CH53: words('CH53'), CH54: one('CH54'), CH55: one('CH55'), CH56: one('CH56'), CH57: one('CH57'),
     CH58: one('CH58'), CH59: one('CH59'), CH60: one('CH60'), CH64: words('CH64'), CH140: one('CH140'), CH142: words('CH142'),
@@ -1018,10 +1018,11 @@ async function pick(p, radio, what) {
 
 const kinds = (p, kind) => p.f.calls.filter((c) => c.kind === kind);
 const writes = (p) => p.f.calls.filter((c) => ['create', 'link', 'unlink', 'dry', 'delete'].includes(c.kind));
-const isHead = (x) => hasClass(x, 'explorer-sets-change-head');
+const isHead = (x) => hasClass(x, 'explorer-tab-head');
 const headRow = (tree) => visibleAll(tree, isHead)[0] || null;
 const isCH10 = (x) => isButton(x) && flat(vtext(x)) === W().CH10;
-const newSetControl = (tree) => { const h = headRow(tree); return h ? buttonsIn(h).find(isCH10) || null : null; };
+/** "New set", which the view puts in the head's slot; the harness draws what a portal holds at the portal's own place. */
+const newSetControl = (tree) => { const at = headRow(tree) && visibleAll(tree, (x) => x.type === 'portal-stand-in' && !!x.props.into).find((x) => buttonsIn(x).some(isCH10)); return at ? buttonsIn(at).find(isCH10) : null; };
 const whereOf = (tree, name) => buttonNamed(tree, fill(W().CH110, { name }));
 const deleteOf = (tree, name) => buttonNamed(tree, fill(W().CH111, { name }));
 const rowNamed = (tree, name) => bodyRows(tree).find((r) => r.name === name) || null;
@@ -1148,16 +1149,16 @@ test('ST1: the owner and an admin see CH10 at the head row\'s end, CH110 and CH1
     await withPage({ role, at: SETS }, async (p) => {
       const wrong = [];
       const head = headRow(p.env.tree);
-      if (!head) wrong.push('the caption line is the head row (explorer-sets-change-head)');
+      if (!head) wrong.push('the caption line is the head row (explorer-tab-head)');
       else {
         if (String(head.props.tabIndex) !== '-1') wrong.push(`the head row takes focus from code (tabIndex -1); got ${show(head.props.tabIndex)}`);
-        if (!flat(vtext(head)).startsWith(plain(fill(W().CP4, { concept: 'dog' })))) wrong.push(`the head row holds CP4 at its left; got ${show(flat(vtext(head)))}`);
+        if (!flat(vtext(head)).startsWith(`${W().X177[2]}${plain(fill(W().CP4, { concept: 'dog' }))}`)) wrong.push(`the head row holds the tab's name and CP4 at its left; got ${show(flat(vtext(head)))}`);
         const kids = cellsOf(head);
         const c = newSetControl(p.env.tree);
         if (!c) wrong.push(`the head row holds "${W().CH10}" (CH10)`);
         else {
-          if (kids[kids.length - 1] !== c) wrong.push('CH10 is the head row\'s last child, at its right end');
-          if (!hasClass(c, 'explorer-text-control')) wrong.push('CH10 is a text control');
+          if (!hasClass(kids[kids.length - 1], 'explorer-tab-head-slot')) wrong.push('the head row ends with the place CH10 stands in');
+          if (c.props['data-ds'] !== 'Button') wrong.push('CH10 is the filled Button (ADR tapestry-explorer-finish/0010 Decision 4)');
         }
       }
       const l = kinds(p, 'links');
@@ -1228,7 +1229,7 @@ test('ST2: no control and no links read for a reader who may not write; no row c
   for (const role of ['signed-in', null]) {
     await withPage({ role, at: SETS }, async (p) => {
       if (!rowNamed(p.env.tree, 'working dogs')) { wrong.push(`${show(role)}: the table shows`); return; }
-      if (headRow(p.env.tree) || buttonNamed(p.env.tree, W().CH10)) wrong.push(`${show(role)}: no head row and no "${W().CH10}"`);
+      if (buttonNamed(p.env.tree, W().CH10)) wrong.push(`${show(role)}: no "${W().CH10}"`);
       if (buttonsIn(p.env.tree).some((b) => /^(Change where|Delete) /.test(nameOf(b)))) wrong.push(`${show(role)}: no row control`);
       if (kinds(p, 'links').length) wrong.push(`${show(role)}: no read of list-set-links`);
     });
@@ -1836,9 +1837,9 @@ function rulesFor(css, cls) {
 test('ST14: explorer.css holds the head row, the controls cell, the where card and the narrow rule, tokens only and no motion; the new files; ExplorerTable as before for other tables', async () => {
   const wrong = [];
   const css = fs.readFileSync(CSS, 'utf8');
-  const head = rulesFor(css, '.explorer-sets-change-head');
-  if (!head.length) wrong.push('a rule for .explorer-sets-change-head');
-  if (!rulesFor(css, '.explorer-sets-change-head').some((r) => /margin-inline-start:\s*auto/.test(r.body)) && !/explorer-sets-change-head[^{]*>[^{]*:last-child[^{]*\{[^}]*margin-inline-start:\s*auto/.test(css)) wrong.push('CH10 stands at the head row\'s right end (margin-inline-start: auto)');
+  const head = rulesFor(css, '.explorer-tab-head');
+  if (!head.length) wrong.push('a rule for .explorer-tab-head');
+  if (!head.some((r) => /justify-content:\s*space-between/.test(r.body))) wrong.push('CH10 stands at the head row\'s right end (justify-content: space-between)');
   const ctl = rulesFor(css, '.explorer-set-controls');
   if (!ctl.some((r) => !r.media && /white-space:\s*nowrap/.test(r.body))) wrong.push('.explorer-set-controls keeps its controls on one line (white-space: nowrap)');
   const narrow = ctl.filter((r) => r.media && /max-width:\s*1023px/.test(r.media) && r.sel.includes('.explorer-sets-change-table'));

@@ -1089,7 +1089,7 @@ test('DN3: the confirm card lists what a fresh dry run returns, under its focuse
     if (alertOf(p.env.tree)) wrong.push('no alert stands while the card lists');
     const head = visibleAll(p.env.tree, (x) => hasClass(x, 'explorer-head'))[0];
     const tabs = visibleAll(p.env.tree, (x) => x.type === 'nav' && hasClass(x, 'explorer-tabs'))[0];
-    if (!head || !tabs || !(order(p.env.tree, head) < order(p.env.tree, card) && order(p.env.tree, card) < order(p.env.tree, tabs))) wrong.push('the card stands in place, under the head and over the tabs');
+    if (!head || !tabs || !(order(p.env.tree, head) < order(p.env.tree, tabs) && order(p.env.tree, tabs) < order(p.env.tree, card))) wrong.push('the card stands at the top of the content, after the head and the tabs of the left column (ADR tapestry-explorer-finish/0010 Decision 2)');
     if (deletes(p).length) wrong.push('nothing is deleted');
     if (secretShown(p.env.tree)) wrong.push('the card shows none of the operation\'s words');
     assert(wrong.length === 0, `DN3 (${ADR} Decisions 2 and 3; guide, "Confirm before a destructive change"): ${wrong.join('; ')}`);
@@ -1260,7 +1260,7 @@ test('DN8: deleting disables the card; deleted opens dog\'s Elements tab with th
       if (!close || close.props['aria-label'] !== fill(W().CH64[1], { name: 'Rover' })) wrong.push(`"Close" has CH64's accessible name; got ${show(close && close.props['aria-label'])}`);
     }
     const f = lastFocus(p);
-    if (!f || !hasClass(f, 'explorer-change-head') || f.props.tabIndex !== -1) wrong.push(`focus moves to the Elements card's head; got ${show(f && f.props.className)}`);
+    if (!f || !hasClass(f, 'explorer-tab-head') || f.props.tabIndex !== -1) wrong.push(`focus moves to the Elements card's head; got ${show(f && f.props.className)}`);
     if (bodyRows(p.env.tree).some((r) => r.name === 'Rover')) wrong.push('the Elements table no longer lists Rover');
     if (secretShown(p.env.tree)) wrong.push('none of the operation\'s words');
     assert(wrong.length === 0, `DN8 (${ADR} Decisions 5 and 6): ${wrong.join('; ')}`);
@@ -1419,7 +1419,7 @@ test('DN15: the reader leaves the page while the delete is out: no move and no f
     await calm(p);
     if (p.router.here() !== at) wrong.push(`the Explorer stays where the reader went (${at}); it is at ${p.router.here()}`);
     if (p.router.location().pathname === DOG) wrong.push('no move to dog\'s Elements tab');
-    if (p.focused.slice(focusedBefore).some((x) => hasClass(x, 'explorer-change-head'))) wrong.push('no focus move to the Elements card\'s head');
+    if (p.focused.slice(focusedBefore).some((x) => hasClass(x, 'explorer-tab-head'))) wrong.push('no focus move to the Elements card\'s head');
     const t = toastOf(p.env.tree);
     if (!t || flat(vtext(visibleAll(t, (x) => x.type === 'p')[0])) !== plain(fill(W().CH138, { name: 'Rover' }))) wrong.push(`the toast reads "${plain(fill(W().CH138, { name: 'Rover' }))}" where the reader is; got ${show(t && flat(vtext(t)))}`);
     if (deletes(p).length !== 1) wrong.push(`one delete; got ${deletes(p).length}`);
@@ -2145,7 +2145,7 @@ test('DNL3: "Delete Fido anyway" sends one POST of { node, acceptBreaking: true 
     const sentence = t ? flat(vtext(visibleAll(t, (x) => x.type === 'p')[0])) : null;
     if (sentence !== plain(fill(W().CH138, { name }))) wrong.push(`the toast reads "${plain(fill(W().CH138, { name }))}" (CH138), as any delete's; got ${show(t && flat(vtext(t)))}`);
     const f = lastFocus(p);
-    if (!f || !hasClass(f, 'explorer-change-head') || f.props.tabIndex !== -1) wrong.push(`focus moves to the Elements card's head; got ${show(f && f.props.className)}`);
+    if (!f || !hasClass(f, 'explorer-tab-head') || f.props.tabIndex !== -1) wrong.push(`focus moves to the Elements card's head; got ${show(f && f.props.className)}`);
     if (secretShown(p.env.tree)) wrong.push('none of the operation\'s words');
     assert(wrong.length === 0, `DNL3 (story AC-2; ${LB_ADR} § 1a): ${wrong.join('; ')}`);
   });

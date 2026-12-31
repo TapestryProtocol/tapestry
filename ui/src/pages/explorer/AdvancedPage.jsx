@@ -7,6 +7,7 @@ import CopyText from './CopyText';
 import FailurePanel from './FailurePanel';
 import KindLine from './KindLine';
 import NoNode from './NoNode';
+import PageColumns from './PageColumns';
 import NodeReductionTab from './NodeReductionTab';
 import { Bars, Status } from './Reading';
 import SquareTag from './SquareTag';
@@ -20,7 +21,8 @@ import { useTrailLinks } from './useTrail';
  * 5): the node as the graph stores it. The node page renders AdvancedShell in place of its own shell once its head has
  * read, with the head's kind line and title, so Advanced sends no check read and renders no tab of the node page.
  *
- *   AdvancedShell   the head, a word's tab row, then "Neo4j properties", "Stored JSON" or "Node reduction"
+ *   AdvancedShell   the head, a word's tabs, then "Neo4j properties", "Stored JSON" or "Node reduction". A word's head
+ *                   and tabs are its page's left column (ADR tapestry-explorer-finish/0010 Decision 2)
  *   AdvancedHead    the node's own kind line, its title with "Back to {name}" (X197) beside it, X84 where its page
  *                   shows it, and X196, or X301 on "Node reduction", which changes the graph
  *   AdvancedTabs    a word's tabs (L4): "Neo4j properties", "Stored JSON" and "Node reduction" as links with aria-current
@@ -38,24 +40,25 @@ const GONE = 'gone';
 export function AdvancedShell({ nodeKey, kind, title, caption, word, tab, from, onReadStatus, role = null }) {
   // Only a word has the tab row, so any other node opens "Neo4j properties" whatever the address names.
   const activeTab = word && (tab === 'stored' || tab === 'reduction') ? tab : 'properties';
+  const head = <AdvancedHead nodeKey={nodeKey} kind={kind} title={title} caption={caption} from={from} tab={activeTab} column={word} />;
+  if (!word) return <>{head}<NodeProperties nodeKey={nodeKey} onReadStatus={onReadStatus} /></>;
   return (
-    <>
-      <AdvancedHead nodeKey={nodeKey} kind={kind} title={title} caption={caption} from={from} tab={activeTab} />
-      {word && <AdvancedTabs nodeKey={nodeKey} title={title} active={activeTab} from={from} />}
+    <PageColumns head={head} controls={<AdvancedTabs nodeKey={nodeKey} title={title} active={activeTab} from={from} />} title={title} phone>
       {activeTab === 'stored' && <StoredJsonTab nodeKey={nodeKey} title={title} onReadStatus={onReadStatus} />}
       {activeTab === 'reduction' && <NodeReductionTab nodeKey={nodeKey} title={title} role={role} onReadStatus={onReadStatus} />}
       {activeTab === 'properties' && <NodeProperties nodeKey={nodeKey} onReadStatus={onReadStatus} />}
-    </>
+    </PageColumns>
   );
 }
 
-export function AdvancedHead({ nodeKey, kind, title, caption, from, tab = 'properties' }) {
+export function AdvancedHead({ nodeKey, kind, title, caption, from, tab = 'properties', column = false }) {
   const { nodeTab } = useTrailLinks();
   return (
     <div className="explorer-head">
-      <KindLine kind={kind} />
+      {column ? null : <KindLine kind={kind} />}
       <div className="explorer-title-row">
         <h1 className="h2">{title}</h1>
+        {column ? <KindLine kind={kind} /> : null}
         <Link to={nodeTab('overview', nodeKey, from)} className="explorer-text-control body-small">{fill(WORDS.X197, { name: title })}</Link>
       </div>
       {caption && <p className="caption">{WORDS.X84}</p>}
@@ -73,21 +76,21 @@ export function AdvancedTabs({ nodeKey, title, active = 'properties', from }) {
         aria-current={active === 'properties' ? 'page' : undefined}
         className={`explorer-tab body-small${active === 'properties' ? ' explorer-tab-current' : ''}`}
       >
-        {WORDS.X198[0]}
+        <span className="explorer-tab-words">{WORDS.X198[0]}</span>
       </Link>
       <Link
         to={advanced(nodeKey, from, 'stored')}
         aria-current={active === 'stored' ? 'page' : undefined}
         className={`explorer-tab body-small${active === 'stored' ? ' explorer-tab-current' : ''}`}
       >
-        {WORDS.X198[1]}
+        <span className="explorer-tab-words">{WORDS.X198[1]}</span>
       </Link>
       <Link
         to={advanced(nodeKey, from, 'reduction')}
         aria-current={active === 'reduction' ? 'page' : undefined}
         className={`explorer-tab body-small${active === 'reduction' ? ' explorer-tab-current' : ''}`}
       >
-        {WORDS.X198[2]}
+        <span className="explorer-tab-words">{WORDS.X198[2]}</span>
       </Link>
     </nav>
   );

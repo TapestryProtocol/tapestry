@@ -64,11 +64,10 @@
  * Review round 1's asks (2026-12-21; the harness now sets an object ref as React does, on mount or when the ref given
  * changes, and empties it as its element leaves; p.commitWatchers hear every commit's tree; a form's title titles no
  * card; WC9's move author-claim answers as move-element does, with no author):
- *   WC16       "Make the set" held while another change reads back; focus on "New set" once made; a form folded away
- *              while its call goes holds nothing
+ *   WC16       "Make the set" held while another change reads back; focus on "New set" once made; the form stays when
+ *              the tree is folded, and a set refused leaves no change held
  *   WC17       focus on the list's title when a panel goes with its element; a second panel on a row takes focus
- *   WC18       the tree card grows to hold the form (a class, height auto, overflow visible, a scroll box with a
- *              max-height); a row's choosers keep their width under 1024 px
+ *   WC18       the form stands over both cards and the tree card stays as it was; a row's choosers keep their width under 1024 px
  *   WC19       the lock line after the bar of selected sets
  *   WC20       CH422's region a render before its words; CH422 and aria-disabled through the read-back; an open
  *              chooser closes when a change starts; a waiting card goes when another change starts
@@ -955,7 +954,8 @@ function cardAround(tree, heading, heads) {
 }
 function cards(tree) {
   const heads = headingsIn(tree);
-  const th = heads.find((x) => flat(vtext(x)) === W().CH401[0]) || null;
+  // The tab's own heading over the cards has the same word (ADR tapestry-explorer-finish/0010 Decision 4).
+  const th = heads.find((x) => flat(vtext(x)) === W().CH401[0] && (pathTo(tree, x) || []).some((y) => y.props && y.props['data-ds'] === 'Card')) || null;
   const at = th ? order(tree, th) : -1;
   const lh = th ? heads.find((x) => x !== th && order(tree, x) > at) || null : null;
   return { treeHeading: th, tree: th ? cardAround(tree, th, heads) : null, listHeading: lh, list: lh ? cardAround(tree, lh, heads) : null, listTitle: lh ? flat(vtext(lh)) : null };
@@ -1551,7 +1551,7 @@ function sidePadding(el, rules) {
   }
   return out;
 }
-const LITERAL_COLOUR = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(\s*[\d.]|\b(?:white|black|red|green|blue|gray|grey|silver|navy|purple|orange|yellow|pink|teal|maroon|olive|lime|aqua|fuchsia)\b/i;
+const LITERAL_COLOUR = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(\s*[\d.]|\b(?:white(?!-space)|black|red|green|blue|gray|grey|silver|navy|purple|orange|yellow|pink|teal|maroon|olive|lime|aqua|fuchsia)\b/i;
 
 // ── story 4's fake graph: changes that apply ─────────────────────────────────────────────────────────────────────
 
@@ -1665,6 +1665,8 @@ const TAG = (set) => fill(W().CH419[0], { set });
 const listCard = (p) => cards(p.env.tree).list;
 const treeCard = (p) => cards(p.env.tree).tree;
 const named = (p, name, scope) => visibleAll(scope || p.env.tree, (x) => (isButton(x) || isLink(x)) && accName(p.env.tree, x) === name)[0] || null;
+/** "New set", which the view puts in the tab's head, over both cards (ADR tapestry-explorer-finish/0010 Decision 4). */
+const inHead = (p) => { const b = worded(p, W().CH10[0]); const at = b && (pathTo(p.env.tree, b) || []).find((x) => x.type === 'portal-stand-in'); return at && at.props.into ? b : null; };
 const worded = (p, words, scope) => visibleAll(scope || p.env.tree, (x) => (isButton(x) || isLink(x)) && flat(vtext(x)) === words)[0] || null;
 const elRow = (p, name) => listRows(p.env.tree).find((r) => r.name === name) || null;
 /** The node of a list row's own: its li, else the highest ancestor of the name link that holds no other row's link. */
@@ -1733,7 +1735,7 @@ const opWords = 'The operation\'s own words about this refusal';
 
 // ── WC1 (AC1, AC3, AC4) ──────────────────────────────────────────────────────────────────────────────────────────
 
-test('WC1 (AC1, AC3, AC4): for the owner, a tag of the concept\'s own set has its × (CH418), another concept\'s has none; "Add to a set…" (CH420) while an own set doesn\'t hold the element directly; "Move out of {set}…" (CH421, named CH127) with one set selected that holds it directly, "Move into a set…" from the superset\'s and the no-set rows; "New set" (CH10) at the tree\'s foot', caseOf('WC1', async () => {
+test('WC1 (AC1, AC3, AC4): for the owner, a tag of the concept\'s own set has its × (CH418), another concept\'s has none; "Add to a set…" (CH420) while an own set doesn\'t hold the element directly; "Move out of {set}…" (CH421, named CH127) with one set selected that holds it directly, "Move into a set…" from the superset\'s and the no-set rows; "New set" (CH10) in the tab\'s head', caseOf('WC1', async () => {
   const w = W();
   const wrong = [];
   const world = changeWorld();
@@ -1758,12 +1760,7 @@ test('WC1 (AC1, AC3, AC4): for the owner, a tag of the concept\'s own set has it
       if (direct !== !!mv) wrong.push(`the superset selected, ${r.name} ${direct ? 'shows' : 'shows no'} "${w.CH421[1]}" named "${MOVE(r.name, 'Pets')}"`);
       if (mv && flat(vtext(mv)) !== w.CH421[1]) wrong.push(`the superset's move reads "${w.CH421[1]}"; got "${flat(vtext(mv))}"`);
     }
-    const ns = c.tree && worded(p, w.CH10[0], c.tree);
-    if (!ns) wrong.push(`the tree card shows "${w.CH10[0]}" (CH10)`);
-    else {
-      const last = visibleAll(c.tree, isFocusable).pop();
-      if (last !== ns) wrong.push(`"${w.CH10[0]}" stands at the tree card's foot, its last control; the last is "${last ? accName(p.env.tree, last) : null}"`);
-    }
+    if (!inHead(p)) wrong.push(`the tab's head shows "${w.CH10[0]}" (CH10)`);
   });
   await withPage({ world: changeWorld(), at: setsHref(PETS(), { select: ['none'] }) }, async (p) => {
     needWorkspace(p, 'pets', 'WC1 (the no-set row)');
@@ -1813,7 +1810,7 @@ test('WC2 (AC1): when every add is refused, CH452 by its reason stands once unde
       if (adds.length) wrong.push(`${code}: no row shows "${w.CH420[0]}"; ${show(adds.map((r) => r.name))} do`);
       const xs = listRows(t).filter((r) => r.tagNames.some((s) => named(p, XN(r.name, s), rowBox(p, r.name))));
       const moves = listRows(t).filter((r) => named(p, MOVE(r.name, 'Indoor'), rowBox(p, r.name)));
-      const ns = worded(p, w.CH10[0], c.tree);
+      const ns = inHead(p);
       if (code === 'reserved-key') {
         if (xs.length) wrong.push(`reserved-key: no tag has its ×; ${show(xs.map((r) => r.name))} have one`);
         if (moves.length) wrong.push(`reserved-key: no row shows "${fill(w.CH421[0], { set: 'Indoor' })}"; ${show(moves.map((r) => r.name))} do`);
@@ -1835,14 +1832,14 @@ test('WC2 (AC1): when every add is refused, CH452 by its reason stands once unde
 
 // ── WC3 (AC2) ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('WC2b [node-reduction-verdict #2, AC3]: when no set goes under the concept (list-set-links\' linkRefused, as for atom and tapestry value), the tree card shows no "New set", and CH452 still says why no element is added', caseOf('WC2b', async () => {
+test('WC2b [node-reduction-verdict #2, AC3]: when no set goes under the concept (list-set-links\' linkRefused, as for atom and tapestry value), the tab shows no "New set", and CH452 still says why no element is added', caseOf('WC2b', async () => {
   const w = W();
   for (const linkRefused of ['made-elsewhere', null]) {
     const world = changeWorld((x) => { x.addRefused.set(PETS(), 'made-elsewhere'); x.linkRefused = linkRefused; });
     await withPage({ world, at: SETS(PETS()) }, async (p) => {
       const c = needWorkspace(p, 'pets', `WC2b (${linkRefused})`);
       assert(textHas(p.env.tree, plain(fill(w.CH452[1], { concept: 'pets' }))), `WC2b (${linkRefused}): CH452's second line stands`);
-      assert(!!worded(p, w.CH10[0], c.tree) === (linkRefused === null), `WC2b (${linkRefused}): "${w.CH10[0]}" ${linkRefused ? 'doesn\'t show' : 'shows'} (ADR node-reduction-verdict/0002 Amendment 1, point 4)`);
+      assert(!!inHead(p) === (linkRefused === null), `WC2b (${linkRefused}): "${w.CH10[0]}" ${linkRefused ? 'doesn\'t show' : 'shows'} (ADR node-reduction-verdict/0002 Amendment 1, point 4)`);
     });
   }
 }));
@@ -1892,7 +1889,7 @@ test('WC3 (AC2; ADR Decisions 3 to 6 and 9): "Add to a set…" opens the chooser
       if (!live) wrong.push('CH422 is in a polite live region');
     }
     const cocoX = named(p, XN('Coco', 'Indoor'), rowBox(p, 'Coco'));
-    const offs = [named(p, ADD('Milo'), rowBox(p, 'Milo')), named(p, XN('Milo', 'Cats'), rowBox(p, 'Milo')), cocoX, named(p, ADD('Coco'), rowBox(p, 'Coco')), worded(p, w.CH10[0], treeCard(p))];
+    const offs = [named(p, ADD('Milo'), rowBox(p, 'Milo')), named(p, XN('Milo', 'Cats'), rowBox(p, 'Milo')), cocoX, named(p, ADD('Coco'), rowBox(p, 'Coco')), inHead(p)];
     if (!offs.every(ariaOff)) wrong.push(`while the add goes every change control takes aria-disabled="true" (the row's and every other row's, and "New set"); got ${show(offs.map((x) => (x ? x.props['aria-disabled'] : 'missing')))}`);
     if (cocoX && typeof cocoX.props.onClick === 'function') { await press(p, cocoX, 'Coco\'s × while the add goes'); if (posts(p).length !== 1) wrong.push(`a press on another row's × while the add goes sends nothing; got ${show(posts(p).map((c) => c.kind))}`); }
     h.release(null);
@@ -2143,8 +2140,8 @@ test('WC8 (AC5; ADR Decision 9): "New set" opens the form (CH103), "Put it direc
     await withPage({ world: changeWorld(), at: setsHref(PETS(), { select }) }, async (p) => {
       const what = `WC8 (${select.length ? select.map((k) => nameIn(p.world, k)).join(' and ') : 'the superset'} selected)`;
       needWorkspace(p, 'pets', what);
-      const ns = worded(p, w.CH10[0], treeCard(p));
-      assert(ns, `${what}: the tree card shows "${w.CH10[0]}"`);
+      const ns = inHead(p);
+      assert(ns, `${what}: the tab's head shows "${w.CH10[0]}"`);
       await press(p, ns, '"New set"');
       const formTitle = fill(w.CH103[0], { concept: 'pets' });
       if (!textHas(p.env.tree, formTitle)) { wrong.push(`${what}: "New set" opens the form "${formTitle}" (CH103)`); return; }
@@ -2514,13 +2511,13 @@ function elementsGate() {
 const treeCardBox = (p) => (pathTo(p.env.tree, cards(p.env.tree).treeHeading) || []).find((x) => x.props['data-ds'] === 'Card') || null;
 const narrowMedia4 = (m) => !!m && /max-width:\s*(\d+)px/.test(m) && Number(/max-width:\s*(\d+)px/.exec(m)[1]) <= 1023;
 
-test('WC16 (review round 1: Blocking 1, non-blocking 2 and 3; review round 2: non-blocking 3; ADR Decisions 4 and 9, Departure 2): "Make the set" takes aria-disabled and sends nothing while another change reads back, and takes presses again once it is in; once made, focus is on "New set"; the form folded away while its call goes leaves no change held; a set made while another change reads back is read and selected', caseOf('WC16', async () => {
+test('WC16 (review round 1: Blocking 1, non-blocking 2 and 3; review round 2: non-blocking 3; ADR Decisions 4 and 9, Departure 2): "Make the set" takes aria-disabled and sends nothing while another change reads back, and takes presses again once it is in; once made, focus is on "New set"; under 1024 px the form stays when the tree is folded, and a set refused leaves no change held', caseOf('WC16', async () => {
   const w = W();
   const wrong = [];
   const gate = elementsGate();
   await withPage({ world: changeWorld(), answers: { elements: gate.answer }, at: setsHref(PETS(), { select: [S('Cats')] }) }, async (p) => {
     needWorkspace(p, 'pets', 'WC16');
-    await press(p, worded(p, w.CH10[0], treeCard(p)), '"New set"');
+    await press(p, inHead(p), '"New set"');
     await type(p, nameBoxIn(p), 'Tabby', 'the Name box');
     const back = gate.arm();
     await press(p, named(p, ADD('Milo'), rowBox(p, 'Milo')), 'Milo\'s "Add to a set…"');
@@ -2545,78 +2542,18 @@ test('WC16 (review round 1: Blocking 1, non-blocking 2 and 3; review round 2: no
   const made = hold();
   await withPage({ world: changeWorld(), answers: { create: made }, at: setsHref(PETS(), { select: [S('Cats')] }), narrow: true }, async (p) => {
     needWorkspace(p, 'pets', 'WC16 (under 1024 px)');
-    await press(p, worded(p, w.CH10[0], treeCard(p)), '"New set"');
+    await press(p, inHead(p), '"New set"');
     await type(p, nameBoxIn(p), 'Tabby', 'the Name box');
     await press(p, worded(p, fill(w.CH105[0], { name: 'Tabby' })), '"Make the set Tabby"');
     if (posts(p, 'create').length !== 1) wrong.push(`(sanity) create-set goes; got ${posts(p, 'create').length}`);
     if (!ariaOff(named(p, ADD('Milo'), rowBox(p, 'Milo')))) wrong.push('(sanity) while the form\'s call goes, Milo\'s "Add to a set…" takes aria-disabled');
     await press(p, worded(p, w.CH411[0], treeCard(p)), `"${w.CH411[0]}"`);
-    if (textHas(p.env.tree, fill(w.CH103[0], { concept: 'pets' }))) wrong.push('(sanity) folding the tree takes the form away');
+    if (!textHas(p.env.tree, fill(w.CH103[0], { concept: 'pets' }))) wrong.push('folding the tree leaves the form, which stands over both cards, with what was typed (ADR tapestry-explorer-finish/0010 Decision 4)');
+    if (!ariaOff(named(p, ADD('Milo'), rowBox(p, 'Milo')))) wrong.push('and no other change starts while its call goes');
     made.release(refusedWith(422, 'odd-code'));
     await calm(p);
     const add = named(p, ADD('Milo'), rowBox(p, 'Milo'));
-    if (!add || ariaOff(add)) wrong.push(`the form folded away while its call went, then refused, leaves no change held: Milo's "${w.CH420[0]}" takes presses again (non-blocking 3); got ${show(add && add.props['aria-disabled'])}`);
-  });
-  // Review round 2, non-blocking 3: the form folded away while create-set goes, an add starts and its sets are read
-  // before the set is made, then the set is made while the add's elements read is still out.
-  const late = hold();
-  const gate2 = elementsGate();
-  await withPage({ world: changeWorld(), answers: { create: late, elements: gate2.answer }, at: setsHref(PETS(), { select: [S('Cats')] }), narrow: true }, async (p) => {
-    needWorkspace(p, 'pets', 'WC16 (the set made while an add reads back)');
-    await press(p, worded(p, w.CH10[0], treeCard(p)), '"New set"');
-    await type(p, nameBoxIn(p), 'Tabby', 'the Name box');
-    await press(p, worded(p, fill(w.CH105[0], { name: 'Tabby' })), '"Make the set Tabby"');
-    await press(p, worded(p, w.CH411[0], treeCard(p)), `"${w.CH411[0]}"`);
-    const back = gate2.arm();
-    await press(p, named(p, ADD('Milo'), rowBox(p, 'Milo')), 'Milo\'s "Add to a set…"');
-    await chooseRow(p, chooserIn(p, listCard(p)), 'Outdoor', 'WC16 (the set made while an add reads back)');
-    if (posts(p, 'add').length !== 1) wrong.push(`(sanity) Milo's add goes after the fold; got ${show(posts(p).map((c) => c.kind))}`);
-    const going = fill(w.CH422[0], { name: 'Milo', set: 'Outdoor' });
-    if (!textHas(listCard(p), going)) wrong.push(`(sanity) "${going}" (CH422) stands while the add reads back`);
-    const from = p.f.calls.length;
-    late.release(null);
-    await calm(p);
-    back.release(null);
-    await calm(p);
-    // Review round 3, non-blocking 4: the set made does not take the add's change over; the add ends as itself.
-    const saved = plain(fill(w.CH431[0], { name: 'Milo', set: 'Outdoor' }));
-    if (!toastWith(p, saved)) wrong.push(`the add keeps its own change while the set is made, so its toast reads "${saved}" (CH431) once its read-back is in (review round 3, non-blocking 4); the toasts read ${show(toastTexts(p))}`);
-    if (textHas(p.env.tree, going)) wrong.push(`and "${going}" (CH422) goes once the add is read back`);
-    const made = posts(p, 'create')[0];
-    const key = made && made.answer && made.answer.body && made.answer.body.data && made.answer.body.data.set ? made.answer.body.data.set.tapestryKey : null;
-    if (!key) { wrong.push('(sanity) create-set answers with the new set'); return; }
-    const after = p.f.calls.slice(from).filter((c) => c.method === 'GET').map((c) => c.kind);
-    for (const k of ['sets', 'elements', 'links']) if (!after.includes(k)) wrong.push(`once the set is made while the add reads back, the workspace reads ${k} again, so the new set is in the index and in places (non-blocking 3); the reads after it were ${show(after)}`);
-    const sel = new URLSearchParams(p.router.location().search).get('select');
-    if (sel !== key) wrong.push(`then the new set is selected alone: the address selects ${show(key)}; it reads ${show(p.router.here())}`);
-  });
-  // Review round 3, non-blocking 1: the form folded away while create-set goes, then Bo's take-out card waits for
-  // "Take" when the set is made. The card is a change: it stays while the sets are read again, then goes with Bo's row
-  // as the new set is selected, and focus goes with it to the list's title.
-  const late3 = hold();
-  const gate3 = elementsGate();
-  await withPage({ world: changeWorld(), answers: { create: late3, elements: gate3.answer }, at: setsHref(PETS(), { select: [S('Cats')] }), narrow: true }, async (p) => {
-    needWorkspace(p, 'pets', 'WC16 (the set made while a card waits)');
-    await press(p, worded(p, w.CH10[0], treeCard(p)), '"New set"');
-    await type(p, nameBoxIn(p), 'Tabby', 'the Name box');
-    await press(p, worded(p, fill(w.CH105[0], { name: 'Tabby' })), '"Make the set Tabby"');
-    await press(p, worded(p, w.CH411[0], treeCard(p)), `"${w.CH411[0]}"`);
-    await press(p, named(p, XN('Bo', 'Cats'), rowBox(p, 'Bo')), 'Bo\'s × on Cats');
-    const title = plain(fill(w.CH426[0], { name: 'Bo', set: 'Cats' }));
-    if (!textHas(listCard(p), title)) { wrong.push(`(sanity) after the fold, Bo's take-out out of Cats asks first: "${title}" (CH426); the list reads ${show(flat(vtext(listCard(p))).slice(0, 240))}`); return; }
-    const reads = gate3.arm();
-    late3.release(null);
-    await calm(p);
-    if (!textHas(listCard(p), title)) wrong.push(`a set made while Bo's card waits for "Take" leaves the card standing while the sets are read again: the card is a change, which the set does not take over (review round 3, non-blocking 1); the list reads ${show(flat(vtext(listCard(p))).slice(0, 240))}`);
-    reads.release(null);
-    await calm(p);
-    const made = posts(p, 'create')[0];
-    const key = made && made.answer && made.answer.body && made.answer.body.data && made.answer.body.data.set ? made.answer.body.data.set.tapestryKey : null;
-    const sel = new URLSearchParams(p.router.location().search).get('select');
-    if (!key || sel !== key) wrong.push(`then the new set is selected alone: the address selects ${show(key)}; it reads ${show(p.router.here())}`);
-    if (textHas(listCard(p), title)) wrong.push('(sanity) the new set does not hold Bo, so the card goes with its row');
-    const listTitle = cards(p.env.tree).listTitle;
-    if (focusName(p) !== listTitle) wrong.push(`focus was on the card as it went with its row, so focus moves to the list's title "${listTitle}" (ADR Amendment 2); focus is on ${show(focusName(p))}, and the page's focus is on ${p.doc.activeElement === p.doc.body ? 'its body' : 'an element'}`);
+    if (!add || ariaOff(add)) wrong.push(`a set refused leaves no change held: Milo's "${w.CH420[0]}" takes presses again (non-blocking 3); got ${show(add && add.props['aria-disabled'])}`);
   });
   assert(!wrong.length, `WC16 (${ADR} Decisions 4 and 9): ${wrong.join('; ')}`);
 }));
@@ -2684,26 +2621,17 @@ test('WC17 (review round 1: non-blocking 1 and 4; review round 2: non-blocking 4
   assert(!wrong.length, `WC17 (${ADR} Decision 7): ${wrong.join('; ')}`);
 }));
 
-test('WC18 (review round 1: Blocking 3, non-blocking 10; ADR Decision 10, AC5, AC8): while the form of a new set is open the tree card grows to hold it at every width and shows what stands past it, its outline keeping a scroll box of its own; under 1024 px a row\'s two choosers keep their own width', caseOf('WC18', async () => {
+test('WC18 (review round 1: Blocking 3, non-blocking 10; ADR Decision 10, AC5, AC8): the form of a new set stands over both cards, and the tree card stays as it was; under 1024 px a row\'s two choosers keep their own width', caseOf('WC18', async () => {
   const w = W();
   const wrong = [];
   const css = cssRules(fs.readFileSync(CSS, 'utf8'));
-  const has = (sel, cls) => new RegExp(`\\.${escRe(cls)}(?![\\w-])`).test(sel);
   await withPage({ world: changeWorld(), at: setsHref(PETS(), { select: [S('Indoor')] }) }, async (p) => {
     needWorkspace(p, 'pets', 'WC18');
     const before = classesOf(treeCardBox(p));
-    await press(p, worded(p, w.CH10[0], treeCard(p)), '"New set"');
-    const added = classesOf(treeCardBox(p)).filter((c) => !before.includes(c));
-    if (!added.length) wrong.push(`while the form is open the tree card takes a class of its own; its classes stay ${show(before)}`);
-    else {
-      const own = css.filter((r) => !r.media && added.some((cl) => styles(r, cl)));
-      const says = (prop, okv) => own.some((r) => declsOf(r.body).some(([k, v]) => k === prop && okv(v)));
-      if (!says('height', (v) => v === 'auto')) wrong.push(`a rule at every width gives the card, by ${show(added)}, height: auto, so the form's "Make the set" is not cut off at 1440×800 (Blocking 3)`);
-      if (!says('overflow', (v) => v === 'visible')) wrong.push(`a rule at every width gives the card, by ${show(added)}, overflow: visible, so "Put it directly in"'s rows show past the card at 1440×1000 (Blocking 3)`);
-      const scroll = css.some((r) => !r.media && splitTop(r.sel).some((s) => /\.explorer-set-scroll(?![\w-])/.test(subjectOf(s)) && added.some((cl) => has(s, cl)))
-        && declsOf(r.body).some(([k, v]) => k === 'max-height' && pxOfToken(v) >= 200));
-      if (!scroll) wrong.push(`a rule gives the outline's scroll box, under ${show(added)}, a max-height of at least 200 px, so the outline keeps its rows and scrolls while the form stands under it (Blocking 3)`);
-    }
+    await press(p, inHead(p), '"New set"');
+    const form = visibleAll(p.env.tree, (x) => x.type === 'form')[0];
+    if (!form || contains(treeCardBox(p), form) || !(order(p.env.tree, form) < order(p.env.tree, treeCardBox(p)))) wrong.push('the form stands over both cards, in neither, so no card has to grow to hold it (ADR tapestry-explorer-finish/0010 Decision 4)');
+    if (show(classesOf(treeCardBox(p))) !== show(before)) wrong.push(`the tree card stays as it was; its classes were ${show(before)}, now ${show(classesOf(treeCardBox(p)))}`);
     const add = named(p, ADD('Coco'), rowBox(p, 'Coco'));
     const up = add ? (pathTo(p.env.tree, add) || []) : [];
     if (!up.some((x) => classesOf(x).includes('explorer-set-list-controls')) || !up.some((x) => classesOf(x).includes('explorer-chooser-wrap'))) wrong.push('(sanity) a row\'s chooser stands in .explorer-chooser-wrap inside .explorer-set-list-controls');
@@ -2761,7 +2689,7 @@ test('WC20 (review round 1: non-blocking 5 and 9, test gaps; ADR Decisions 4 to 
     await calm(p);
     if (posts(p, 'add').length !== 1) wrong.push(`(sanity) the add goes once; got ${posts(p, 'add').length}`);
     if (!textHas(listCard(p), going)) wrong.push(`"${going}" (CH422) stands while the add's read-back is out (Departure 3)`);
-    const offs = [named(p, ADD('Coco'), rowBox(p, 'Coco')), named(p, XN('Coco', 'Indoor'), rowBox(p, 'Coco')), worded(p, w.CH10[0], treeCard(p))];
+    const offs = [named(p, ADD('Coco'), rowBox(p, 'Coco')), named(p, XN('Coco', 'Indoor'), rowBox(p, 'Coco')), inHead(p)];
     if (!offs.every(ariaOff)) wrong.push(`while the read-back is out every change control keeps aria-disabled="true" (Departure 3); got ${show(offs.map((x) => (x ? x.props['aria-disabled'] : 'missing')))}`);
     back.release(null);
     await calm(p);
