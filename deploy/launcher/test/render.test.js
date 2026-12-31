@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { renderBrain, parseEnv } = require('../lib/render');
+const passkeys = require('../../../src/lib/passkeys/setting');
 
 const TEMPLATE = fs.readFileSync(path.join(__dirname, '../../templates/brain.compose.yml'), 'utf8');
 const config = {
@@ -117,6 +118,22 @@ test('the template passes the entrypoint its variables', () => {
 test('the template gives the brain\'s own jobs the app\'s port', () => {
   const { tapestry } = services(render().compose);
   assert.match(tapestry, /- TAPESTRY_API_BASE=http:\/\/127\.0\.0\.1:7778\b/);
+});
+
+test('passkeys are on for every brain, at its own address, on either firmware', () => {
+  const before = { TAPESTRY_PASSKEYS: process.env.TAPESTRY_PASSKEYS, DOMAIN_NAME: process.env.DOMAIN_NAME };
+  try {
+    for (const firmware of ['v1', 'v2']) {
+      const { compose, envText } = render({ config: { ...config, ...SETUP }, choices: { ...DEFAULT_CHOICES, firmware } });
+      const [, value] = services(compose).tapestry.match(/^ {6}- TAPESTRY_PASSKEYS=(.*)$/m) || [];
+      process.env.TAPESTRY_PASSKEYS = value ?? '';
+      process.env.DOMAIN_NAME = parseEnv(envText).DOMAIN_NAME;
+      assert.deepEqual(passkeys.problems(), [], 'the brain starts with this value');
+      assert.deepEqual(passkeys.address(), { origin: 'https://one.tapestry.test', siteId: 'one.tapestry.test' }, firmware);
+    }
+  } finally {
+    for (const [k, v] of Object.entries(before)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
 });
 
 test('the password is 32 hex characters and differs between renders', () => {

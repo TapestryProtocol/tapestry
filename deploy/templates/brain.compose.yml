@@ -30,6 +30,8 @@ services:
       - BRAINSTORM_READ_ACCESS=${BRAINSTORM_READ_ACCESS}
       - BRAINSTORM_READ_ACCESS_LEFT_PUBLIC=${BRAINSTORM_READ_ACCESS_LEFT_PUBLIC}
       - TAPESTRY_API_BASE=http://127.0.0.1:7778
+      # The owner can sign in with a passkey, at https:// and DOMAIN_NAME. The first needs a link: deploy/RUNBOOK.md.
+      - TAPESTRY_PASSKEYS=on
     volumes:
       - neo4j:/var/lib/neo4j/data
       - strfry:/var/lib/strfry
