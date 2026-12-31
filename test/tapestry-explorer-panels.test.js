@@ -842,7 +842,7 @@ test('LP-U7: PreviewPanel designed states (X195, X43 + Try again keeping Close) 
 
 const panelOf = (app) => all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-preview-panel'))[0];
 /** The panel's fields, each value's text by its label. */
-const fieldsOf = (panel) => Object.fromEntries(all(panel, (n) => (n.props?.className || '').split(' ').includes('explorer-preview-field'))
+const fieldsOf = (panel) => Object.fromEntries(all(panel, (n) => (n.props?.className || '').split(' ').some((c) => c === 'explorer-preview-field' || c === 'explorer-preview-count'))
   .map((f) => [text(all(f, (n) => n.type === 'dt')[0]).trim(), text(all(f, (n) => n.type === 'dd')[0]).trim()]));
 const setCounts = (app) => {
   const f = fieldsOf(panelOf(app));
@@ -856,9 +856,9 @@ async function pressCard(app, name) {
   await app.env.settle();
 }
 
-test('LP-U10: a docked preview turns the page to the arrangement its room calls for, and closing it turns it back', async () => {
+test('LP-U10: a preview that opens, docked or not, and closes leaves the page in the arrangement its window calls for', async () => {
   const arrangement = (app) => ['over', 'one'].filter((c) => all(app.env.tree, (n) => (n.props?.className || '').split(' ').includes(`explorer-columns-${c}`)).length === 1);
-  for (const [width, closed, open] of [[1920, [], []], [1440, [], ['over']], [1300, ['over'], ['over']], [1100, ['over'], ['over', 'one']], [900, ['over'], ['over']], [800, ['over', 'one'], ['over', 'one']]]) {
+  for (const [width, closed, open = closed] of [[1920, []], [1440, []], [1300, ['over']], [1100, ['over']], [900, ['over']], [800, ['over', 'one']]]) {
     const app = await openApp('/explorer/concepts', { windowWidth: width });
     try {
       assert(show(arrangement(app)) === show(closed), `${width}, no panel: want ${show(closed)}, got ${show(arrangement(app))}`);

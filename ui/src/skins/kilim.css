@@ -653,6 +653,85 @@
   background: var(--tp-thread-1);
   color: var(--tp-ground);
 }
+/* What the block holds (ADR tapestry-explorer-finish/0012): the name, where the thing sits as leaning bars on the block,
+   and the counts. The last bar is the thing itself, in the ground's colour. */
+[data-skin="1"] .explorer .explorer-preview-panel {
+  padding: 22px 24px 30px;
+}
+[data-skin="1"] .explorer .explorer-preview-panel .explorer-preview-name {
+  font-size: 22px;
+}
+[data-skin="1"] .explorer .explorer-preview-panel .explorer-preview-bars {
+  display: grid;
+  gap: 6px;
+}
+[data-skin="1"] .explorer .explorer-preview-panel .explorer-preview-bars > li {
+  padding: 4px calc(var(--tp-slant) + 9px) 4px var(--tp-lane);
+  color: var(--tp-block);
+  font-weight: 660;
+  line-height: 1.15;
+}
+/* With no thread beside them they start where a bar does. */
+[data-skin="1"] .explorer .explorer-preview-panel .explorer-preview-bars.explorer-preview-bars-bare > li {
+  padding-left: calc(var(--tp-slant) + 9px);
+}
+[data-skin="1"] .explorer .explorer-preview-panel .explorer-preview-bars > li:last-child {
+  color: var(--tp-text);
+}
+[data-skin="1"] .explorer .explorer-preview-panel .skin-loom .slab.white {
+  fill: var(--tp-on-block);
+}
+[data-skin="1"] .explorer .explorer-preview-panel .skin-loom .slab.black {
+  fill: var(--tp-ground);
+}
+[data-skin="1"] .explorer .explorer-preview-panel .skin-loom .cut {
+  stroke: var(--tp-block);
+}
+[data-skin="1"] .explorer .explorer-preview-panel .skin-loom .t1 {
+  stroke: var(--tp-thread-1);
+}
+[data-skin="1"] .explorer .explorer-preview-panel .skin-loom .t2 {
+  stroke: var(--tp-thread-2);
+}
+[data-skin="1"] .explorer .explorer-preview-panel .explorer-preview-count {
+  border-top: 3px solid var(--tp-block-line);
+}
+[data-skin="1"] .explorer .explorer-preview-panel .explorer-preview-count > dt {
+  font-weight: 700;
+}
+[data-skin="1"] .explorer .explorer-preview-panel .explorer-preview-figure {
+  font-weight: 720;
+  letter-spacing: -0.02em;
+}
+[data-skin="1"] .explorer .explorer-preview-panel .explorer-tab:focus-visible {
+  outline-color: var(--tp-ground);
+  outline-offset: -6px;                      /* on the tab's own fill, as the tabs of a left column have it */
+}
+[data-skin="1"] .explorer .explorer-preview-panel .explorer-tab.explorer-tab-current:focus-visible {
+  outline-color: var(--tp-thread-1);
+}
+[data-skin="1"] .explorer .explorer-preview-panel .explorer-failure {
+  padding: 18px calc(var(--tp-slant) + 16px) 20px calc(var(--tp-slant) + 16px);
+  clip-path: polygon(var(--tp-slant) 0, 100% 0, calc(100% - var(--tp-slant)) 100%, 0 100%);
+}
+@media (min-width: 861px) {
+  [data-skin="1"] .explorer .explorer-preview-panel {
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 38px), calc(100% - var(--tp-slant)) 100%, 0 100%);
+  }
+}
+@media (max-width: 860px) {
+  [data-skin="1"] .explorer .explorer-preview-panel {
+    padding: 18px 20px 28px;
+  }
+}
+@media (max-width: 699px) {
+  [data-skin="1"] .explorer .explorer-preview-panel .explorer-preview-name {
+    font-size: 20px;
+  }
+  [data-skin="1"] .explorer .explorer-preview-panel .explorer-preview-figure {
+    font-size: 18px;
+  }
+}
 [data-skin="1"] .explorer :is(.explorer-table, .explorer-raw-table, .explorer-compared-table, .explorer-weft-table, .data-table) thead th {
   font-size: 15px;
   color: var(--tp-text);

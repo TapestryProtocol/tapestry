@@ -185,7 +185,7 @@ test('CP6 [AC4]: a row folds at 860 px and not at 861, not beside a docked previ
   for (const [width, want] of [[320, 1], [759, 1], [860, 1], [861, 0], [1440, 0]]) await on('/explorer/concepts', { width }, (app, tree) => same(folded(tree()), want, `${width}`));
   await on('/explorer/concepts', { width: 1100 }, async (app, tree) => {
     await press(app.env, all(tree(), (n) => n.type === 'button' && flat(n) === 'Preview')[0]);
-    same([byClass(tree(), 'explorer-columns-one').length, folded(tree())], [1, 0], 'one column beside a docked preview');
+    same([byClass(tree(), 'explorer-columns-over').length, byClass(tree(), 'explorer-columns-one').length, folded(tree())], [1, 0, 0], 'beside a docked preview the page stands as it did');
     same(reads(barOf(tree(), 'physics manuscript')).slice(1, 4), ['2', '2', '1'], 'its cells as they were');
     same(all(table(tree()), (n) => n.props.role).length, 0, 'and no role added');
   });
@@ -245,15 +245,15 @@ test('CP10 [AC7]: the window scrolls only when the row and the sheet are not bot
   same(at({ top: 40, bottom: 500 }), -32, 'a row under the bar');
 });
 
-test('CP11 [AC8]: in a window of 861 px or more the preview is the card or the column it was, and focus stays where it was when it opens and closes', async () => {
+test('CP11 [AC8]: in a window of 861 px or more the preview is the card or the column it was, focus stays where it was when it opens, and goes to the pressed "Preview" when it closes', async () => {
   for (const [width, floating] of [[861, true], [1023, true], [1024, false], [1440, false]]) {
     await on('/explorer/concepts', { width }, async (app, tree) => {
       const before = app.doc.activeElement;
-      await preview(app, 'physics manuscript');
+      const pressed = await preview(app, 'physics manuscript');
       const p = byClass(tree(), 'explorer-preview-panel')[0];
       same([p.props.className, app.doc.activeElement === before], [`explorer-card explorer-preview-panel${floating ? ' explorer-panel-floating' : ''}`, true], `${width}`);
       await press(app.env, closeOf(tree())); await settle(app);
-      same([byClass(tree(), 'explorer-preview-panel').length, app.doc.activeElement === before], [0, true], `${width}, closed`);
+      same([byClass(tree(), 'explorer-preview-panel').length, app.doc.activeElement === pressed], [0, true], `${width}, closed`);
     });
   }
   await on(`/explorer/nodes${IN}`, {}, async (app, tree) => {

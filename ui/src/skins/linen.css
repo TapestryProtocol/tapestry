@@ -465,6 +465,54 @@
 [data-skin="2"] .explorer :is(.explorer-list-panel, .explorer-preview-panel) {
   box-shadow: var(--tp-lift);
 }
+/* What the block holds (ADR tapestry-explorer-finish/0012): the name, where the thing sits as lines with a thread beside
+   them, and the counts. The last line is the thing itself. */
+[data-skin="2"] .explorer .explorer-preview-panel {
+  padding: 22px 24px 28px;
+}
+[data-skin="2"] .explorer .explorer-preview-panel .explorer-preview-name {
+  font-size: 22px;
+}
+[data-skin="2"] .explorer .explorer-preview-panel .explorer-preview-bars > li {
+  min-height: 42px;
+  padding: 4px 0 4px var(--tp-lane);
+  font-weight: 560;
+  line-height: 1.2;
+}
+/* With no thread beside them they start where a bar does. */
+[data-skin="2"] .explorer .explorer-preview-panel .explorer-preview-bars.explorer-preview-bars-bare > li {
+  padding-left: 0;
+}
+[data-skin="2"] .explorer .explorer-preview-panel .explorer-preview-bars > li:last-child {
+  font-weight: 700;
+}
+[data-skin="2"] .explorer .explorer-preview-panel .explorer-preview-count {
+  padding: 12px 0;
+  border-top: 1px solid var(--tp-line);
+}
+[data-skin="2"] .explorer .explorer-preview-panel .explorer-preview-count > dt {
+  font-weight: 500;
+}
+[data-skin="2"] .explorer .explorer-preview-panel .explorer-preview-figure {
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+[data-skin="2"] .explorer .explorer-preview-panel .explorer-tab:focus-visible {
+  outline-offset: -3px;
+}
+@media (max-width: 860px) {
+  [data-skin="2"] .explorer .explorer-preview-panel {
+    padding: 18px 20px 28px;
+  }
+}
+@media (max-width: 699px) {
+  [data-skin="2"] .explorer .explorer-preview-panel .explorer-preview-name {
+    font-size: 20px;
+  }
+  [data-skin="2"] .explorer .explorer-preview-panel .explorer-preview-figure {
+    font-size: 18px;
+  }
+}
 [data-skin="2"] .explorer :is(.explorer-table, .explorer-raw-table, .explorer-compared-table, .explorer-weft-table, .data-table) thead th {
   font-size: 13px;
   color: var(--tp-text-soft);

@@ -930,6 +930,9 @@ const suites = [
   // tapestry-explorer-finish #18 (ADR tapestry-explorer-finish/0010): a concept and a word in two columns, the tabs in the
   // left column, the facts beside the rest, and the list in the column's place or as a sheet. Stack-free, as above.
   { file: 'tapestry-explorer-concept-columns.test.js' },
+  // tapestry-explorer-finish #19 and #20 (ADRs tapestry-explorer-finish/0011 and 0012): the preview stays in view and opening
+  // it moves nothing, and what it holds is one block. Stack-free, as above.
+  { file: 'tapestry-explorer-preview.test.js' },
   // firmware-safety-switch #3 (ADR firmware-safety-switch/0003): the switch and firmware's controls in the Explorer. The
   // pure safety module (src/lib/explorerSafety.js), the change helpers' locked input and the words CH320 to CH341 are in
   // tapestry-explorer-firmware-safety-lib.test.js (FL, FB, FW); the shared menu's extraSection and openSignal, the

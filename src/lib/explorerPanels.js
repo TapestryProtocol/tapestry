@@ -12,9 +12,6 @@ const LIST_PANEL_W = 256;
 const PREVIEW_PANEL_W = 320;
 const MIN_WORK_W = 640;
 const FRAME_PAD_X = 64;
-const PANEL_GAP = 16; // the gap between a docked panel and the page (.explorer-body)
-const WIDE_PREVIEW_W = 480; // --panel-json-w, in a window of WIDE_PREVIEW_FROM or more
-const WIDE_PREVIEW_FROM = 1280;
 const OVER_AT = 1300;
 const ONE_AT = 860;
 
@@ -181,17 +178,24 @@ function panelLayoutMode({ windowWidth = 1280, listOpen = false, previewOpen = f
 
 /**
  * How a page with a left column stands (ADR tapestry-explorer-finish/0007 Decision 4): the column 'beside' the content,
- * 'over' it, or all in 'one' column. It goes by the room the page has, told as the width of a window with no panel that
- * leaves the same room: each docked panel takes its own width and the gap beside it, and a floating one takes nothing.
+ * 'over' it, or all in 'one' column. It goes by the window alone. A panel that docks narrows the content and moves nothing
+ * else (ADR tapestry-explorer-finish/0011 Decision 2).
  */
-function pageArrangement({ windowWidth = 1280, listOpen = false, previewOpen = false, previewWide = false } = {}) {
+function pageArrangement({ windowWidth = 1280 } = {}) {
   const width = Number(windowWidth) || 1280;
-  const { floating } = panelLayoutMode({ windowWidth: width, listOpen, previewOpen });
-  const preview = previewWide && width >= WIDE_PREVIEW_FROM ? WIDE_PREVIEW_W : PREVIEW_PANEL_W;
-  const taken = floating ? 0 : (listOpen ? LIST_PANEL_W + PANEL_GAP : 0) + (previewOpen ? preview + PANEL_GAP : 0);
-  const room = width - taken;
-  if (room <= ONE_AT) return 'one';
-  return room <= OVER_AT ? 'over' : 'beside';
+  if (width <= ONE_AT) return 'one';
+  return width <= OVER_AT ? 'over' : 'beside';
+}
+
+/**
+ * Where a docked preview stands in the window (ADR tapestry-explorer-finish/0011 Decision 1). `start` is where the page's
+ * content begins, from the top of the window, less than 0 once it has scrolled past; `bar` is the lower edge of the bar
+ * that stays, `gap` the room under it, `foot` the room at the lower edge and `height` the window's height. `top` is where
+ * the panel stops as the page moves, and `room` the most it can be high from where it stands now.
+ */
+function dockedPreview({ start, bar, gap, foot, height }) {
+  const top = bar + gap;
+  return { top, room: Math.max(0, height - foot - Math.max(top, start)) };
 }
 
 /**
@@ -241,6 +245,26 @@ function setPreviewRow(row, rows) {
   return { ...row, setsInside: rows.filter(holds).length };
 }
 
+/**
+ * The bars of a preview, from the top concept down to the thing itself: `names`, and `choices`, for each bar what
+ * threads.conceptThreads takes. Null where the page holds no such line: a kind that has none, a concept whose placement
+ * isn't in, and a word of several concepts or of none. `placement` is the concept's, and `choice` the choice that holds
+ * it (explorerConcepts.choiceOf). Where a word's concept sits is not known here, so its bars have null for a choice, and
+ * no thread.
+ */
+function previewBars(target, kind, { name, placement = null, choice = null, noName }) {
+  const said = (s) => (s && typeof s.name === 'string' && s.name !== '' ? s.name : noName);
+  if (kind === 'concept' || kind === 'headers-concept') {
+    if (!placement || !Array.isArray(placement.chain)) return null;
+    const names = [...placement.chain.map(said).reverse(), name];
+    return { names, choices: names.map(() => choice) };
+  }
+  if (kind !== 'word') return null;
+  const listed = (target.row && Array.isArray(target.row.concepts) && target.row.concepts) || [];
+  const of = target.fromConceptKey ? { name: target.fromConceptName } : listed.length === 1 ? listed[0] : null;
+  return of ? { names: [said(of), name], choices: [null, null] } : null;
+}
+
 function cutValue300(text) {
   if (typeof text !== 'string') return '';
   if (text.length <= 300) return text;
@@ -270,11 +294,13 @@ module.exports = {
   listRowAddress,
   panelLayoutMode,
   pageArrangement,
+  dockedPreview,
   tabScroll,
   sheetScroll,
   previewRowKey,
   previewSummaryKind,
   setPreviewRow,
+  previewBars,
   cutValue300,
   cutPubkey8,
 };
