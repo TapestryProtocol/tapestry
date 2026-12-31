@@ -19,6 +19,7 @@ As a reader, I want every list in the Explorer to look and fold as the concepts 
 - [x] AC6: Given an open preview, then its row looks as it does in the concepts list. In one column the preview closes when the rows under it change.
 - [x] AC7: Given a row that opened a form or a card under itself, then the threads still belong to the right rows, also as the form grows.
 - [x] AC8: Given any of these lists, then its columns, controls, order, filter, pages and empty states are those it had.
+- [x] AC9: Given a window of 1301 or 1440 px in Kilim with no preview open, then a property's controls are in their own column, and the names in Properties and Relationships take no more lines than they did without the threads.
 
 ## Concepts touched
 None.

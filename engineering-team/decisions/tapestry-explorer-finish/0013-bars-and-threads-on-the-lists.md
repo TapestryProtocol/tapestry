@@ -46,17 +46,20 @@ Where a list can open a form under a row, its own rows carry `data-row`, and the
 ### Decision 6: Columns give way to the threads by the width of their box
 The threads take room at the left of every row. Where the columns no longer fit beside them, they change by the width of the list's own box, since an open preview narrows the box and not the window.
 
-- A property's controls stand under its name in a box of 1060 px or less in Kilim and 920 px or less in Linen. Before, they did so in a window under 1024 px.
-- The columns of both Nodes lists and of a concept's Relationships stand closer in a box of 800 px or less in Kilim and 720 px or less in Linen.
+- A property's controls stand under its name in a box of 800 px or less in Kilim and 920 px or less in Linen. Before, they did so in a window under 1024 px.
+- The columns of both Nodes lists and of a concept's Relationships stand closer in a box of 1060 px or less in Kilim and 720 px or less in Linen. In Kilim the columns of Properties do so too, from 800 to 1060 px.
+- In a Kilim box from 800 to 1060 px the name's cell in those four lists has a least width. It holds the threads and about as many words to a line as the cell held with no threads. Without it, names in Relationships took three lines where they had taken two, in a window of 1440 px.
+- In a Kilim box from 800 to 900 px the last cell of a row in Health Audit's lists ends where the bar's slant begins, so "Not reduced" stays on one line.
 - The heading "Elements directly in it" can take two lines.
 
-The widths differ because Kilim's threads take more room.
+Each skin has widths of its own. Kilim's threads take more room than Linen's and its bars slant, so its columns stand closer from a wider box. That closer spacing also lets a property's controls keep their column in a narrower box than in Linen.
 
 ## Options not taken
 - The rule of the concepts lists, no threads until every row is known. A page of marks can take many reads, and a value node never has a mark, so some lists would never have threads.
 - Threads on the choices of these lists. See Decision 3.
 
 ## Consequences
+- In a Kilim box over 1060 px, and in every list for the longest names, a name has less room than it had with no threads and can take more lines.
 - The same thread means a different thing on each list. The words in the row are the only place that says what it means.
 - A list whose threads pass over nothing looks like a list whose facts are not in yet. The words of the rows tell them apart.
 - **Firmware reinstall required?** No.

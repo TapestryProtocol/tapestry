@@ -27,12 +27,16 @@ The LT tests are in `test/tapestry-explorer-list-threads.test.js`. Each was writ
 | AC2 | LT14: the JSON Schemas of the graph | the list had no layer |
 | AC2, AC4 | LT15: Node Status, with the checks in and waiting, and a row under both threads | the list had no layer |
 | AC2, AC4 | LT16: Node Reduction, with the checks in and waiting, and a word that is out of date | the list had no layer |
+| AC9 | LT17: Kilim's rules that keep a property's controls in their column and give the names their room | the controls went under the name in a box up to 1060 px |
+| AC9 | LT18: Kilim's rule for the last cell of a row in Health Audit | no such rule |
+
+LT17 and LT18 read the stylesheet. How many lines a name takes and how tall a row is can only be seen in a browser. They were measured there with the same data in both states, at 1024, 1301, 1366 and 1440 px.
 
 ## Changed tests
 
 - `brain-threads` TH15 named the two concepts lists as the only ones with threads. It now names every list that has them, by which of the two rules it uses.
 - `tapestry-explorer-kilim` KM1 and `tapestry-explorer-linen` LN1 allowed no `@container` in a skin's stylesheet, and their reader passed over one. The reader now reads the rules inside it, so a rule there that does not need the skin fails the test like any other. `parseCss` in `appearance-setting` has an option for this, which only these two suites use.
-- `tapestry-explorer-kilim` KM2 lists the rules that differ between the skins. It has the narrow-box rules, which start at a different width in each skin, and Kilim's gap between the bars of Sets.
+- `tapestry-explorer-kilim` KM2 lists the rules that differ between the skins. It has the narrow-box rules, which start at a different width in each skin, Kilim's rules for columns that stand closer and for the last cell of a row, and its gap between the bars of Sets.
 
 ## How to run
 
