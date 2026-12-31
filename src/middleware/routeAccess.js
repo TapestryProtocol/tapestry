@@ -601,7 +601,7 @@ function compiled() {
  */
 function matching(method, reqPath) {
   const m = String(method || '').toUpperCase();
-  const hits = (want) => (compiled().get(want) || []).filter((e) => (!e.when || e.when()) && e.re.test(reqPath));
+  const hits = (want) => (compiled().get(want) || []).filter((e) => e.re.test(reqPath) && (!e.when || e.when()));
   return m === 'HEAD' ? hits('HEAD').concat(hits('GET')) : hits(m);
 }
 

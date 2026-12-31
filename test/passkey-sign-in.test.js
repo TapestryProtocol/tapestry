@@ -152,6 +152,23 @@ test('AC-1 off: the open paths are the ones they were, and on adds four, each on
   }
 }, { alone: true });
 
+test('AC-1 only a passkey path asks the setting: the rest of the open list and the route table don\'t depend on it', () => {
+  const { ALWAYS_OPEN, isAlwaysOpen } = require('../src/lib/readAccess');
+  const { ROUTE_ACCESS, resolveRouteAccess } = require('../src/middleware/routeAccess');
+  let asked = 0;
+  const { env } = process;
+  process.env = new Proxy({ ...env }, { get: (o, k) => { if (k === 'TAPESTRY_PASSKEYS') asked += 1; return o[k]; } });
+  try {
+    for (const { method, path: p, when } of ALWAYS_OPEN) if (p && !when) isAlwaysOpen(method, p);
+    for (const [key, { when }] of Object.entries(ROUTE_ACCESS)) if (!when) resolveRouteAccess(...key.split(' '));
+    isAlwaysOpen('POST', '/api/made-up');
+    same(asked, 0, 'no other path asks');
+    isAlwaysOpen(...OPEN_ROUTES[0]);
+    resolveRouteAccess(...OPEN_ROUTES[0]);
+    assert(asked >= 2, 'control: a passkey path asks, in both');
+  } finally { process.env = env; }
+}, { alone: true });
+
 test('AC-1 on: the status says so, and a name passkeys can\'t use leaves them off', async () => {
   await inApp({}, async (t) => same((await t.app.ask({ path: '/api/auth/status' })).json, { authenticated: false, pubkey: null, passkeys: true }, 'on'));
   await inApp({ domain: 'localhost' }, async (t) => {
@@ -515,6 +532,9 @@ test('AC-7, AC-8, AC-10 a passkey\'s session ends when the passkey, the owner, t
     const { sessionStands } = require('../src/lib/passkeys');
     const one = save('one');
     same([sessionStands(one, owner.pubkey), sessionStands(one, admin.pubkey)], [true, false], 'a passkey holds up the session of its own key and of no other');
+    process.env.TAPESTRY_PASSKEYS = 'off';
+    same(sessionStands(one, owner.pubkey), false, 'and of nobody while passkeys are off');
+    process.env.TAPESTRY_PASSKEYS = 'http://localhost:4001';
     for (const [what, [happens, putBack]] of Object.entries(ends)) {
       const n = save(what);
       const [byPasskey, byNostr] = [await enter(n), await enter(0)];

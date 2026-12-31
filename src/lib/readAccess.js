@@ -234,7 +234,9 @@ const ALWAYS_OPEN = Object.freeze([
 
 function isAlwaysOpen(method, pathname) {
   const asked = method === 'HEAD' ? 'GET' : method;
-  return ALWAYS_OPEN.some((entry) => entry.method === asked && (!entry.when || entry.when()) && (entry.pattern ? entry.pattern.test(pathname) : entry.path === pathname));
+  return ALWAYS_OPEN.some((entry) => entry.method === asked
+    && (entry.pattern ? entry.pattern.test(pathname) : entry.path === pathname)
+    && (!entry.when || entry.when())); // Asked last, so that no other path depends on it.
 }
 
 // ── The first start ───────────────────────────────────────────────────────────────────────────────────────────────────
