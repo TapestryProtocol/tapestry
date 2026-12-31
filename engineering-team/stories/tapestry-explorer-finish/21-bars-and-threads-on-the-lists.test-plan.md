@@ -21,6 +21,7 @@ The LT tests are in `test/tapestry-explorer-list-threads.test.js`. Each was writ
 | AC7 | LT8: Sets with "Where show dogs sits" open, in columns and folded | no row was marked |
 | AC2, AC5 | LT9: a concept's Properties, and their fold | the list had no layer and no fold |
 | AC2, AC3, AC5 | LT10: a concept's Relationships, and their fold | the list had no layer and no fold |
+| AC2, AC4, AC5 | LT11: the elements in a set, on its page, with the marks in and waiting, and their fold | the list had no layer and no fold |
 
 ## Changed tests
 

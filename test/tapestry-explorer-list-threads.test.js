@@ -77,6 +77,8 @@ const graph = (over = () => null) => (s) => {
     case 'check-elements': return checksOf(q);
     case 'list-sets': return ok({ pov: POV, total: SETS.length, sets: SETS, cursor: null });
     case 'list-properties': return ok({ pov: POV, total: PROPERTIES.length, properties: PROPERTIES, schemaFields: null, cursor: null });
+    case 'list-validation-nodes': return ok({ node: wordRow(SHOW, 'show dogs'), pov: POV, concepts: [ref(k(3), 'set')], validationNodes: [], place: { as: 'set', concept: ref(DOG, 'dog') }, relationshipRecord: false, tapestry: false });
+    case 'describe-part': return ok({ node: wordRow(SHOW, 'show dogs'), pov: POV, role: 'set', concept: ref(DOG, 'dog'), set: { parents: [ref(k(40), 'superset for dogs')], children: [], indirectCount: 0 } });
     case 'list-concept-relationships': return ok({ pov: POV, total: RELATIONSHIPS.length, relationships: RELATIONSHIPS, cursor: null });
     case 'list-set-links': return setLinks();
     default: return null;
@@ -226,6 +228,14 @@ const never = () => false;
 test('LT10 [AC2, AC5]: a concept\'s Relationships: the first thread is over "the class thread" under "Listed by", the second over no row; and they fold', async () => {
   await on(RELATIONSHIPS_AT, {}, (app, tree, given) => same(agrees(tree(), given(), classThread, never, 'Relationships'), [[0], []], 'the rows'));
   await folds(RELATIONSHIPS_AT, null, 0, ['alba', 'IS_A_FRIEND_OF', `${WORDS.X112[2]} bruno`, `${WORDS.X112[3]} ${WORDS.X113[3]}`, WORDS.X69]);
+});
+
+const SET_AT = `/explorer/node/${SHOW}`;
+
+test('LT11 [AC2, AC4, AC5]: the elements in a set, on the set\'s page, are as a concept\'s Elements; and they fold', async () => {
+  await on(SET_AT, {}, (app, tree, given) => same(agrees(tree(), given(), passes, fails, 'a set'), [[0], [1], [], []], 'the rows'));
+  await on(SET_AT, { over: (op) => (op === 'check-elements' ? new Promise(() => {}) : null) }, (app, tree, given) => same(agrees(tree(), given(), passes, fails, 'waiting'), [[], [], [], []], 'nothing known'));
+  await folds(SET_AT, null, 0, ['alba', `${WORDS.X102[1]} show dogs`, WORDS.W3[0]]);
 });
 
 async function run() {

@@ -5,11 +5,14 @@ import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
 import { byName, cellCheck, markRank, typeCell, requiredWords } from '@tapestry/explorerConcept';
 import { opensNothing, valueText } from '@tapestry/explorerNonWord';
 import { fieldsTotalText, needsPartRead, schemaSummaryText, sliceTwelve } from '@tapestry/explorerPart';
+import { markThreads } from '@tapestry/threads';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
+import { FoldedNamed } from './FoldedCell';
 import MarkCell from './MarkCell';
 import MoreList from './MoreList';
+import { usePanels } from './PanelsContext';
 import Parts from './Parts';
 import { Bars, Status } from './Reading';
 import ScrollBox from './ScrollBox';
@@ -51,6 +54,7 @@ function NodeLinksList({ list, link, emptyText, capped = false }) {
 
 function SetElementsTable({ setKey, concept, onReadStatus }) {
   const { link } = useTrailLinks();
+  const { folded } = usePanels();
   const conceptKey = concept && concept.tapestryKey;
   const conceptName = named(concept && concept.name);
   const read = useReadAll(ELEMENTS, { set: setKey, direct: 'true', sets: 'true', pov: 'everyone', limit: '200' }, 'elements', onReadStatus);
@@ -104,12 +108,15 @@ function SetElementsTable({ setKey, concept, onReadStatus }) {
       width: '25%',
       control: (row) => setItems(row).length > 2,
       cell: (row) => <MoreList items={setItems(row)} />,
+      fold: (row) => <FoldedNamed term={WORDS.X102[1]}><MoreList items={setItems(row)} /></FoldedNamed>,
+      foldLine: true,
     },
     {
       key: 'marks',
       term: plainText(parts(WORDS.X102[2], { concept: conceptName })),
       label: <Parts of={parts(WORDS.X102[2], { concept: conceptName })} />,
       width: '40%',
+      foldLine: true,
       cell: (row) => (
         <MarkCell
           entry={marks.marks.get(row.tapestryKey) || null}
@@ -136,6 +143,8 @@ function SetElementsTable({ setKey, concept, onReadStatus }) {
         onView={setView}
         spec={spec}
         columns={columns}
+        rowThreads={(shown) => markThreads(shown.map((r) => markOfKey.get(r.tapestryKey)))}
+        folded={folded}
         filterLabel={WORDS.X79[2]}
         noun={NOUN}
         rowKey={(r) => r.tapestryKey}
