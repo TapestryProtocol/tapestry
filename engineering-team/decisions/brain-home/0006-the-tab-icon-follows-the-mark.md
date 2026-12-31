@@ -1,6 +1,7 @@
 # ADR 0006: The tab icon follows the mark
 
 Status: Proposed. The owners have not approved it.
+Superseded in part by: ADR `brain-home/0007` (2026-12-31, proposed), on who gets the icon and on the browser's part.
 Date: 2026-12-30
 Story: `engineering-team/stories/brain-home/10-the-tab-icon-on-a-brain.md`
 

@@ -1,6 +1,7 @@
 # ADR 0004: A brain says so in the page it serves
 
 **Status:** Proposed. The owners have not approved it.
+**Superseded in part by:** ADR `brain-home/0007` (2026-12-31, proposed), on what a visitor can tell from the page.
 **Date:** 2026-12-30
 **Story:** `engineering-team/stories/brain-home/7-the-first-visit-to-a-brain.md`
 
