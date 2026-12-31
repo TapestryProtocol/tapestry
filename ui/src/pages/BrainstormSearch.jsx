@@ -104,7 +104,7 @@ function MyPovLabel({ user }) {
 const POV_STORAGE_PREFIX = 'bs_pov_';
 
 function UserMenu({ user, login, logout, pov, setPov, filters, setFilters, sortConfig, setSortConfig, onWotReady }) {
-  const { aRelays } = useConfig();
+  const { aRelays, firmware } = useConfig();
   const { onBrain } = useBrainMode();
   const { showAdvanced } = useAdvancedTools();
   const plan = accountMenuPlan({ onBrain, showAdvanced });
@@ -594,7 +594,7 @@ function UserMenu({ user, login, logout, pov, setPov, filters, setFilters, sortC
 
           {plan.showDestinations && (
             <div className="bs-usermenu-section bs-usermenu-links">
-              {destinationLinksFor(user.classification, { onBrain, showAdvanced }).map(link => (
+              {destinationLinksFor(user.classification, { onBrain, showAdvanced, firmware }).map(link => (
                 <AvatarMenuLink key={link.key} link={link} onNavigate={() => setOpen(false)} />
               ))}
             </div>

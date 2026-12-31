@@ -13,7 +13,7 @@ const cors = require('cors');
 const WebSocket = require('ws');
 const { useWebSocketImplementation } = require('nostr-tools/pool');
 const { authMiddleware } = require('./middleware/auth');
-const { appFiles, brainPages, sendAppPage, sendOlderPage } = require('./middleware/appPage');
+const { appFiles, brainPages, sendAppPage, sendNotFound, sendOlderPage } = require('./middleware/appPage');
 const { loadSession } = require('./middleware/loadSession');
 const { atStart: passkeysAtStart } = require('./lib/passkeys');
 const { ownOrigin } = require('./middleware/ownOrigin');
@@ -60,10 +60,6 @@ for (const folder of ['pages/customers', 'pages/manage', 'pages', '.']) {
         const { name } = entry;
         if (entry.isFile() && name.endsWith('.html') && !name.startsWith('.') && !olderPages.has(name)) olderPages.set(name, path.join(at, name));
     }
-}
-
-function sendNotFound(res) {
-    res.status(404).type('text/plain').send('Not found\n');
 }
 
 // Serves an older page by its file's name. A name that isn't on the list is not found.
@@ -161,14 +157,18 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
     app.use(express.json({ limit: '100mb' }));
     app.use(express.urlencoded({ extended: true, limit: '100mb' }));
 
-    // On a brain, the pages the folders below would send as they are, with the brain's tab (ADR brain-home/0007).
-    app.use(brainPages(path.join(__dirname, '../dist'), path.join(__dirname, '../public')));
+    // On a brain, the pages the folders below would send as they are (ADRs brain-home/0007 and 0008). It loads the session
+    // itself, for those pages alone.
+    app.use(brainPages(path.join(__dirname, '../dist'), loadSession(sessionOptions)));
+    // There, a folder's own address is no page.
+    const publicFiles = isV2() ? { index: false, redirect: false } : {};
 
     // Serve React SPA assets (JS, CSS, SVG, fonts) from Vite build output
     app.use(appFiles(path.join(__dirname, '../dist')));
 
     // Serve static files from the public directory (legacy assets: CSS, JS, images)
     app.use(express.static(path.join(__dirname, '../public'), {
+        ...publicFiles,
         setHeaders: (res, path, stat) => {
             if (path.endsWith('.css')) {
                 console.log('Setting CSS MIME type for:', path);
@@ -181,11 +181,11 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
     }));
 
     // Serve static files under /control/ prefix (for nginx-less local/Docker setups)
-    app.use('/control', express.static(path.join(__dirname, '../public')));
+    app.use('/control', express.static(path.join(__dirname, '../public'), publicFiles));
 
     // Serve public assets under /legacy/ so relative paths in legacy HTML pages
     // (e.g. ./components/header/header.js, ./css/common.css) resolve correctly.
-    app.use('/legacy', express.static(path.join(__dirname, '../public')));
+    app.use('/legacy', express.static(path.join(__dirname, '../public'), publicFiles));
 
     // Serve generated assistant composite avatars (ta-avatar #3, ADR 0003).
     // This is the only directory that is BOTH persisted (the tapestry-data volume at
@@ -274,8 +274,10 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
     // legacy HTML pages work without modification. Preserves query string.
     // Use 302 (not 301) — browsers cache 301 redirects permanently, which
     // causes query-string parameters to be lost on subsequent requests.
-    app.get('/:filename.html', (req, res) => {
+    app.get('/:filename.html', (req, res, next) => {
         const filename = `${req.params.filename}.html`;
+        // A brain leads to the pages it keeps, for those who get them.
+        if (isV2()) return serveHtmlFile(filename, req, res, next);
         if (!olderPages.has(filename)) return sendNotFound(res);
         const qs = req._parsedUrl.search || '';
         res.redirect(302, `/legacy/${encodeURIComponent(filename)}${qs}`);

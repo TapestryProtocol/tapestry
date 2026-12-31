@@ -9,6 +9,8 @@ const { WORDS } = require('./brainHomeWords');
 
 const BRAIN_CACHE_PREFIX = 'tapestry_brain_v2_';
 const BRAIN_MARK = 'tapestry-brain';
+// What an element of an older page carries when it has no place on a brain, such as a link to a page a brain doesn't keep.
+const NOT_ON_A_BRAIN = 'data-not-on-a-brain';
 // The tab's icon on a brain: the Tapestry mark, the picture the launch page has (ADR brain-home/0006).
 const BRAIN_ICON = '/brand/tapestry-mark-small.svg';
 const ICON_LINK = /<link\b[^>]*\brel=["'][^"'>]*\bicon\b[^>]*>/gi;
@@ -76,6 +78,15 @@ function withBrainTab(html) {
 function withBrainMark(html) {
   const page = withBrainTab(html);
   return page && page.replace('<head>', `<head>\n    <meta name="${BRAIN_MARK}" content="yes" />`);
+}
+
+/**
+ * An older page as a brain sends it (ADR brain-home/0008): the owner's page, with one style rule at the end of its head that
+ * hides what the page marks as having no place on a brain.
+ */
+function withOlderPageDress(html) {
+  const page = withBrainMark(html);
+  return page && page.replace(/<\/head>/i, `    <style>[${NOT_ON_A_BRAIN}] { display: none !important; }</style>\n</head>`);
 }
 
 /**
@@ -332,6 +343,7 @@ module.exports = {
   writeBrainCache,
   withBrainTab,
   withBrainMark,
+  withOlderPageDress,
   keepServedAnswer,
   readAdvancedCache,
   writeAdvancedCache,

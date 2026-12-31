@@ -4,11 +4,18 @@
  * brain-home/0004); and the older pages in public/, which have a page file each.
  *
  *   appFiles(dist)                  the files of the build, as express.static serves them
- *   brainPages(dist, older)         on a brain, the pages the static folders would answer with, with the brain's tab, and
- *                                   /favicon.ico. It stands above the folders and below the read gate
+ *   brainPages(dist, session)       on a brain, the app's page at /index.html, public/'s .html files, and /favicon.ico. It
+ *                                   stands above the static folders and below the read gate
  *   sendAppPage(file, req, res)     the page, for the catch-all route, which stands below the session
- *   sendOlderPage(file, req, res, done)   a page of public/pages/, for the /legacy routes, which stand below it too. done
- *                                   gets the error when the file can't be sent, as res.sendFile's callback does
+ *   sendOlderPage(file, req, res, done)   a page of public/, for the routes that know the older pages by name, which stand
+ *                                   below it too. done gets the error when the file can't be sent, as res.sendFile's
+ *                                   callback does
+ *   getsOlderPages(req)             whether a brain serves this caller its older pages
+ *   sendNotFound(res)               the plain answer for a page that isn't there
+ *
+ * A brain keeps the older pages it links to, those of src/lib/brainOlderPages.js, for its owner and its admins (ADR
+ * brain-home/0008). Which file a request leads to decides, not how its address is spelled. Any other .html file of public/
+ * is not found on a brain, for every caller.
  *
  * On a brain every page has the Tapestry mark for its icon and no title that says Brainstorm, whoever asks (ADR
  * brain-home/0007). So a visitor who isn't signed in can tell from the tab that this install is a brain, on a private one
@@ -20,9 +27,15 @@
 
 const fs = require('fs');
 const path = require('path');
+const { promisify } = require('util');
 const express = require('express');
 const { isV2 } = require('../lib/installedFirmware');
-const { BRAIN_ICON, withBrainMark, withBrainTab } = require('../lib/brainHome');
+const { BRAIN_ICON, withBrainMark, withBrainTab, withOlderPageDress } = require('../lib/brainHome');
+const { KEPT_PAGES, KEPT_PIECES } = require('../lib/brainOlderPages');
+
+const OLDER = path.join(__dirname, '../../public');
+const PIECES = path.join(__dirname, 'brainPieces');
+const realpath = promisify(fs.realpath.native);
 
 function appFiles(dist) {
   return express.static(dist, {
@@ -36,15 +49,6 @@ function appFiles(dist) {
   });
 }
 
-/** Every .html file below a folder, as paths from it, without the dotfiles that express.static doesn't serve. */
-function pageFiles(folder, at = '') {
-  return fs.readdirSync(path.join(folder, at), { withFileTypes: true }).filter((e) => !e.name.startsWith('.')).flatMap((e) => {
-    const file = path.posix.join(at, e.name);
-    if (e.isDirectory()) return pageFiles(folder, file);
-    return e.name.endsWith('.html') ? [file] : [];
-  });
-}
-
 /** A path below a static folder, read as express.static reads it; null when it can't be read. */
 function pathInFolder(pathname) {
   try {
@@ -55,25 +59,40 @@ function pathInFolder(pathname) {
 }
 
 /**
- * The pages the static folders would send as they are: those of `older`, which src/app.js serves at /, /control and
- * /legacy, and the app's own page at /index.html. Only a file found at the start is ever read, so no path leads out of the
- * folder. There is no session here, so nobody gets the mark, as nobody did.
+ * The .html file below `folder` that a path leads to, as its path from there: the file itself, or the index.html of the
+ * folder the path names. null when it leads to none. The disk says which file it is, so that one file has one name here
+ * however the path is spelled.
  */
-function brainPages(dist, older) {
-  if (!isV2()) return (req, res, next) => next();
-  const pages = new Map();
-  for (const at of pageFiles(older)) {
-    pages.set(at, path.join(older, at));
-    if (path.posix.basename(at) === 'index.html') pages.set(at.slice(0, -'index.html'.length), path.join(older, at));
+async function pageFileAt(folder, pathname) {
+  const at = pathInFolder(pathname);
+  if (at === null) return null;
+  for (const end of ['', 'index.html']) {
+    const file = await realpath(path.resolve(folder, at, end)).then((real) => path.relative(folder, real), () => null);
+    if (file && /\.html$/i.test(file) && !file.startsWith('..')) return file;
   }
+  return null;
+}
+
+/**
+ * What the static folders would send as it is: the .html files of public/, which src/app.js serves at /, /control and
+ * /legacy, and the app's own page at /index.html. `session` loads the caller's session, which isn't there yet.
+ */
+function brainPages(dist, session) {
+  if (!isV2()) return (req, res, next) => next();
+  const older = fs.realpathSync(OLDER);
   return function brainPage(req, res, next) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
     // What a browser asks for on its own, for an answer that names no icon.
     if (req.path === '/favicon.ico') return res.redirect(BRAIN_ICON);
-    const file = pathInFolder(req.path) === 'index.html'
-      ? path.join(dist, 'index.html')
-      : pages.get(pathInFolder(req.path.replace(/^\/(?:control|legacy)(?=\/)/i, '')));
-    return file ? sendBrainPage(file, withBrainTab, res, next) : next();
+    if (pathInFolder(req.path) === 'index.html') return sendBrainPage(path.join(dist, 'index.html'), withBrainTab, res, next);
+    // A path can start with a folder's own address and lead out of it again, so both readings count.
+    const readings = [req.path, req.path.replace(/^\/(?:control|legacy)(?=\/)/i, '')];
+    return Promise.all(readings.map((p) => pageFileAt(older, p))).then((files) => {
+      const file = files.find(Boolean);
+      if (!file) return next();
+      // A session that can't be loaded is nobody's.
+      return session(req, res, () => sendKeptPage(file, req, res, next));
+    }).catch(next);
   };
 }
 
@@ -103,13 +122,36 @@ function sendAppPage(file, req, res, done) {
   return sendBrainPage(file, isToldOfTheBrain(req) ? withBrainMark : withBrainTab, res, () => res.sendFile(file, done));
 }
 
-// The older pages the app links to. The owner and the admins get the mark on these; on the others nobody does.
-const LINKED_OLDER_PAGES = Object.freeze(['index.html', 'manage-administrators.html', 'task.html']);
+/** Who gets the older pages of a brain: its owner and its admins. They are for running it. */
+function getsOlderPages(req) {
+  return isToldOfTheBrain(req);
+}
+
+function sendNotFound(res) {
+  res.status(404).type('text/plain').send('Not found\n');
+}
+
+/**
+ * A brain's answer for one .html file of public/, by the file's path from there. Whoever doesn't get the older pages gets one
+ * answer for all of them, so it doesn't say which are kept.
+ */
+function sendKeptPage(file, req, res, done) {
+  const addresses = KEPT_PAGES.get(file);
+  if (!getsOlderPages(req) || !(addresses || KEPT_PIECES.has(file))) return sendNotFound(res);
+  const from = path.join(OLDER, file);
+  if (!addresses) {
+    const own = KEPT_PIECES.get(file);
+    return sendBrainPage(own ? path.join(PIECES, own) : from, (html) => html, res, () => sendNotFound(res));
+  }
+  if (addresses.includes(req.path)) return sendBrainPage(from, withOlderPageDress, res, () => res.sendFile(from, done));
+  // The address is the list's, and only the query is the caller's.
+  res.set('Cache-Control', 'private, no-cache');
+  return res.redirect(302, addresses[0] + (req._parsedUrl.search || ''));
+}
 
 function sendOlderPage(file, req, res, done) {
   if (!isV2()) return res.sendFile(file, done);
-  if (LINKED_OLDER_PAGES.includes(path.basename(file))) return sendAppPage(file, req, res, done);
-  return sendBrainPage(file, withBrainTab, res, () => res.sendFile(file, done));
+  return sendKeptPage(path.relative(OLDER, file), req, res, done);
 }
 
-module.exports = { appFiles, brainPages, sendAppPage, sendOlderPage, LINKED_OLDER_PAGES };
+module.exports = { appFiles, brainPages, getsOlderPages, sendAppPage, sendNotFound, sendOlderPage };

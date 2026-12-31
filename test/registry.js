@@ -1034,6 +1034,8 @@ const suites = [
   { file: 'brain-pages-quiet-faults.test.js' },
   // Stories brain-home #10 and #11: the Tapestry mark and the title in the browser's tab, for everyone on a brain. Starts the real app.
   { file: 'brain-tab-icon.test.js' },
+  // Story brain-home #12: the older pages a brain keeps, for its owner and admins. Starts the real app.
+  { file: 'brain-older-pages.test.js' },
   // Where an operation's time went: timing.js and the Server-Timing header. Stack-free.
   { file: 'operation-timing.test.js' },
 ];
