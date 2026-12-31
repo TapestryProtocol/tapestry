@@ -110,7 +110,13 @@ export default function SignIn() {
     return (
       <main className="bsp-page" style={place}>
         <div className="bs-login-error-modal">
-          <PasskeySetup key={secret} secret={secret} host={window.location.host} onDone={() => window.location.replace('/')} />
+          <PasskeySetup
+            key={secret}
+            secret={secret}
+            host={window.location.host}
+            onDone={() => window.location.replace('/')}
+            onSaved={() => window.location.replace('/sign-in')}
+          />
         </div>
       </main>
     );

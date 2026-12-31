@@ -96,9 +96,9 @@ function credentialsOf(device, outcomes, asked) {
 
 /**
  * One page in one browser. `page`: 'sign-in' or 'card'. `signer`: whose key a Nostr extension holds, if there is one.
- * `fail`: the paths that get no answer.
+ * `fail`: the paths that are not reached. `lose`: the paths that do their work and whose answer is lost on the way.
  */
-async function browser(t, { page = 'sign-in', search = '', hash = '', cookie = null, device = createDevice(), canUse = true, signer = null, fail = new Set() }, fn) {
+async function browser(t, { page = 'sign-in', search = '', hash = '', cookie = null, device = createDevice(), canUse = true, signer = null, fail = new Set(), lose = new Set() }, fn) {
   const names = ['window', 'document', 'navigator', 'fetch', 'PublicKeyCredential'];
   const before = Object.fromEntries(names.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   const put = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
@@ -125,6 +125,7 @@ async function browser(t, { page = 'sign-in', search = '', hash = '', cookie = n
     try {
       if (fail.has(url)) throw new TypeError('Failed to fetch');
       const r = await t.app.ask({ method, path: url, body, cookie: s.cookie });
+      if (lose.has(url)) throw new TypeError('Failed to fetch');
       if (r.cookie) s.cookie = r.cookie;
       return { status: r.status, ok: r.status < 400, json: async () => JSON.parse(r.text) };
     } finally { pending -= 1; }
@@ -249,6 +250,7 @@ test('AC-2, AC-3 a private brain: a link sets up a passkey, and the button signs
     same(b.labels(), [P.link.button], 'the page of the link');
     assert(b.text().startsWith(`${P.link.heading}${P.link.sentenceBefore}${HOST}${P.link.sentenceAfter}`), `with the whole address; got ${show(b.text())}`);
     same(b.s.bar, [[{ kept: 1 }, '/sign-in']], 'the secret is out of the address bar, and the history entry keeps its state');
+    same(b.passkeyRequests(), [], 'opening the page asks nothing: a link is used by a press alone');
     b.s.outcomes.push('NotAllowedError');
     await b.press(P.link.button);
     same([b.says('status'), b.labels(), b.focus()], [[P.link.cancelled], [P.link.button], ':button'], 'cancelled: it says so, and the button is there, with the focus');
@@ -295,6 +297,24 @@ test('AC-2, AC-3 a private brain: a link sets up a passkey, and the button signs
     same([b.says('status'), b.focus()], [[ADMIN_WORDS.notReached], ':button'], 'no answer, and the focus is on the button that was pressed');
   });
   await browser(t, { canUse: false }, async (b) => same(b.labels(), ['Sign in'], 'a browser with no passkeys has the one button'));
+
+  // Not reached: the link still works. Reached, with the answer lost: the passkey is saved and the link is used up, so the
+  // next press leads to the page where that passkey signs in.
+  const setup = new Set([`${AT}/setup`]);
+  await browser(t, { hash: t.hash(), device: createDevice(), fail: setup }, async (b) => {
+    await b.press(P.link.button);
+    same([b.says('status'), b.labels()], [[ADMIN_WORDS.notReached], [P.link.button]], 'the last step not reached');
+    setup.clear();
+    await b.press(P.link.button);
+    same(b.s.went, ['/'], 'and the next press adds one');
+  });
+  await browser(t, { hash: t.hash(), device: createDevice(), lose: new Set([`${AT}/setup`]) }, async (b) => {
+    const had = t.store.live(owner.pubkey, ORIGIN).length;
+    await b.press(P.link.button);
+    same([b.says('status'), t.store.live(owner.pubkey, ORIGIN).length], [[ADMIN_WORDS.notReached], had + 1], 'saved, and the answer lost');
+    await b.press(P.link.button);
+    same(b.s.went, ['/sign-in'], 'on to the sign-in page, not a link that no longer works');
+  });
 
   // A signed-in owner who opens a link stays on its page, and so does a page that is open already.
   const cookie = await t.cookieOf(owner);
@@ -407,20 +427,55 @@ test('AC-4 to AC-8 the card: none, one, another here, a link, and removing', () 
     await b.press(P.card.keep, b.row(2));
     same([b.focus(), b.rows()], ['2:button', [1, 2]], 'kept, and the focus is back');
     await b.ask(2);
+    all(b.row(2), (n) => n.props && n.props.role === 'group')[0].props.onKeyDown({ key: 'Escape', stopPropagation() {} });
+    await b.settle();
+    same([b.focus(), buttons(b.row(2)).map(text)], ['2:button', [P.card.remove]], 'Escape keeps it too');
+    await b.ask(2);
     b.s.outcomes.push('NotAllowedError');
     await b.press(P.card.remove, b.row(2));
     same([b.says('status'), b.rows()], [[P.card.cancelled], [1, 2]], 'the approval cancelled');
     await b.press(P.card.remove, b.row(2));
-    same([b.says('status'), b.rows(), b.focus()], [[P.card.removed], [1], '1:button'], 'removed, and the focus is on the row beside it');
+    same([b.says('status'), b.rows(), b.focus(), b.s.went], [[P.card.removed], [1], '1:button', []], 'removed, the focus is on the row beside it, and the page stays');
     assert(!all(b.env.tree, (n) => n.type === 'code').length, 'the link went with it');
 
     // The only one, which opened this session.
     await b.ask(1);
     assert(text(b.row(1)).includes(P.card.only), 'the only one says what is left');
     await b.press(P.card.remove, b.row(1));
-    same([b.says('status'), b.rows(), b.focus()], [[P.card.removed], [], ':h2'], 'removed');
-    same((await t.app.ask({ path: '/api/auth/status', cookie: b.s.cookie })).json.authenticated, false, 'and this session is over');
+    same((await t.app.ask({ path: '/api/auth/status', cookie: b.s.cookie })).json.authenticated, false, 'this session is over');
+    same([b.says('status'), b.rows(), b.s.went], [[P.card.removed], [], ['/sign-in']], 'removed, and the page goes to where a person signs in');
   });
+}));
+
+test('AC-5 the kept question: its time runs from when it was asked, however long the device waited', () => inApp({}, async (t) => {
+  const MINUTE = 60 * 1000;
+  const device = createDevice();
+  const cookie = await t.setUp(device);
+  const now = Date.now;
+  let moved = 0;
+  Date.now = () => now() + moved;
+  try {
+    await browser(t, { page: 'card', cookie, device }, async (b) => {
+      const credentials = globalThis.navigator.credentials;
+      const timeouts = [];
+      /** A person who leaves the device's window open for so many minutes, and then cancels. */
+      const leftOpen = (minutes) => { credentials.create = async ({ publicKey }) => { b.s.asked.push('create'); timeouts.push(publicKey.timeout); moved += minutes * MINUTE; throw refusal('NotAllowedError'); }; };
+      leftOpen(2);
+      await b.press(P.card.add);
+      same(b.s.asked, ['get', 'create'], 'approved, and the second ask cancelled after two minutes');
+      leftOpen(1);
+      await b.press(P.card.add);
+      same(b.s.asked.slice(2), ['create'], 'the question is kept');
+      assert(timeouts[0] <= 5 * MINUTE && timeouts[0] > 4.9 * MINUTE && timeouts[1] <= 3 * MINUTE && timeouts[1] > 2.9 * MINUTE, `the device gets only the time that is left; got ${timeouts}`);
+      moved += 1.1 * MINUTE;
+      b.s.asked.length = 0;
+      b.start(P.card.add);
+      await b.env.settle();
+      same(b.says('status'), [P.card.approveThenMake], 'four minutes after it was asked it is not kept, and the page says so');
+      await b.settle();
+      same(b.s.asked, ['get', 'create'], 'a new approval, and a new question');
+    });
+  } finally { Date.now = now; }
 }));
 
 test('AC-6 removing with the Nostr key: the signed text names the brain and the passkey, and another account signs nothing', () => inApp({}, async (t) => {
@@ -485,7 +540,9 @@ test('AC-7 the words: none that only a builder knows, and none of them in a page
   for (const file of ['components/BrainPasskeys.jsx', 'components/PasskeySetup.jsx']) {
     const src = fs.readFileSync(path.join(ROOT, 'ui/src', file), 'utf8');
     assert(!/>\s*[A-Z][a-z]+ [a-z]+[^<{]*</.test(src.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')), `${file} has no sentence of its own`);
-    assert(!/\.message\b/.test(src), `${file} shows no error's own message`);
+  }
+  for (const file of ['components/BrainPasskeys.jsx', 'components/PasskeySetup.jsx', 'pages/SignIn.jsx', 'utils/passkeys.js']) {
+    assert(!/\.message\b/.test(fs.readFileSync(path.join(ROOT, 'ui/src', file), 'utf8')), `${file} shows no error's own message`);
   }
 });
 

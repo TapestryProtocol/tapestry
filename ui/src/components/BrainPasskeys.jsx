@@ -8,8 +8,11 @@ import '../pages/brain-home/brain.css';
 
 const C = WORDS.passkeys.card;
 const HEADING = 'heading';
-/** How long a second question waits for one more press. The server's own limit is five minutes. */
+/** How long after it was asked a question for a new passkey can still wait for one more press. The server's own limit is
+ * five minutes, and a passkey made after that would be on the device and not in the brain. */
 const KEPT_FOR = 4 * 60 * 1000;
+
+const canWait = (question) => Boolean(question) && Date.now() - question.askedAt < KEPT_FOR;
 
 /** What an outcome says, and whether it goes in the line for what went wrong. */
 const SAYS = {
@@ -207,7 +210,7 @@ function Passkeys({ ownerPubkey }) {
   const [signer, setSigner] = useState(false);
   const latest = useRef(0);
   const running = useRef(false);
-  const kept = useRef(null); // a question for a new passkey that waits for one more press: { options, until }
+  const kept = useRef(null); // a question for a new passkey that waits for one more press: { options, askedAt }
   const heading = useRef(null);
   const places = useRef(new Map());
   const wanted = useRef(null); // where the focus goes once the next rows are drawn
@@ -272,26 +275,28 @@ function Passkeys({ ownerPubkey }) {
     if (why === 'gone' || why === 'tooMany') read();
   }
 
-  /** The question for a new passkey: the one that waits for this press, or a new one after an approval. */
+  /** The question for a new passkey as { options, askedAt }: the one that waits, or a new one after an approval. */
   async function askForNew() {
     const waits = kept.current;
     kept.current = null;
-    if (waits && waits.until > Date.now()) return { options: waits.options };
+    if (canWait(waits)) return waits;
     const { approval, why } = await approve({ to: 'add' });
     if (why) return { why };
+    const askedAt = Date.now();
     const next = await askBrain('/add/options', { approval });
     const refused = refusalOf(next);
-    return refused ? { why: refused } : { options: next.body.options };
+    return refused ? { why: refused } : { options: next.body.options, askedAt };
   }
 
-  const onAdd = () => run(kept.current ? WORDS.passkeys.signIn.waiting : C.approveThenMake, async () => {
-    const { options, why } = await askForNew();
+  const onAdd = () => run(canWait(kept.current) ? WORDS.passkeys.signIn.waiting : C.approveThenMake, async () => {
+    const { options, askedAt, why } = await askForNew();
     if (why) return why;
-    const made = await makePasskey(options);
+    // The device waits no longer than the server does.
+    const made = await makePasskey({ ...options, timeout: options.timeout - (Date.now() - askedAt) });
     if (made.why) {
       // Some browsers let a page ask only right after a press, and refuse this second ask. The question has not been
       // answered, so the next press on the button can still answer it.
-      if (made.why === 'cancelled') kept.current = { options, until: Date.now() + KEPT_FOR };
+      if (made.why === 'cancelled') kept.current = { options, askedAt };
       return made.why;
     }
     const refused = refusalOf(await askBrain('/add', { answer: made.answer }));
@@ -325,6 +330,8 @@ function Passkeys({ ownerPubkey }) {
     setList({ ...list, rows });
     setLink(null); // a link doesn't outlive the passkey that approved it
     setSays(C.removed);
+    // One that opened this session took it along. A full page load, so that every provider asks again as a visitor.
+    if (list.rows[at]?.thisSession) window.location.replace('/sign-in');
     return null;
   });
 

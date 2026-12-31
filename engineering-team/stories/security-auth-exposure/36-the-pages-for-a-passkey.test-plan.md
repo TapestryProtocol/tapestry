@@ -19,10 +19,12 @@ the server words another way fails here.
 | AC-3 | the secret leaves the address bar, is in no address asked for, and the setup signs in and goes to the first page |
 | AC-3 | the page shows for a stranger, a signed-in owner and on a public brain; a used link, an already saved passkey and a cancelled one each have their sentence |
 | AC-3 | a browser with no passkeys gets its sentence and keeps the address |
+| AC-3 | opening a link asks no passkey route; the last step not reached can be pressed again; reached with its answer lost, the next press leads to the sign-in page |
 | AC-4 | the rows, their dates and marks; none for an admin |
 | AC-5 | adding here; the second ask refused, then one more press; a link and its Copy; with none and with ten |
-| AC-6 | the question, Keep, Escape; removing with a passkey, with the Nostr key, the only one, and the one that opened this session |
-| AC-7 | every sentence shown in any state above is one of the words, and none holds an error's name |
+| AC-5 | the kept question's time runs from when it was asked, and the device gets only what is left of it |
+| AC-6 | the question, Keep, Escape; removing with a passkey, with the Nostr key, the only one, and the one that opened this session, after which the page goes to the sign-in page |
+| AC-7 | none of the words is one only a builder knows; the card and the link's page have no sentence of their own; no page shows an error's message |
 | AC-8 | the live lines, and where the focus is after each step |
 | AC-9 | the second button has a rule in each look made of that look's own values |
 
@@ -43,6 +45,9 @@ the server words another way fails here.
 | The secret stays in the address bar | AC-3 |
 | The page of a link sends a signed-in owner on | AC-3 |
 | The kept question is dropped, or kept after another step | AC-5 |
+| The kept question's time starts again at each cancel | AC-5 |
+| The page of a link calls it dead after a lost answer | AC-3 |
+| The page stays in Settings after the passkey of this session is removed | AC-6 |
 | The Nostr event leaves out the question or signs another text | AC-6 |
 | A server's message is shown as it is | AC-7 |
 | The focus isn't moved when a row goes | AC-8 |

@@ -12,14 +12,16 @@ const SAYS = {
   notReached: WORDS.admins.refusals.notReached,
 };
 
-/** What the sign-in page shows at the address of a one-time link: one press adds a passkey, and signs the owner in. */
-export default function PasskeySetup({ secret, host, onDone }) {
+/** What the sign-in page shows at the address of a one-time link: one press adds a passkey, and signs the owner in.
+ * `onSaved` is for a passkey that was saved when the answer that says so, and signs in, was lost. */
+export default function PasskeySetup({ secret, host, onDone, onSaved }) {
   const can = canUsePasskeys();
   const [busy, setBusy] = useState(false);
   const [says, setSays] = useState(null);
   const [dead, setDead] = useState(false);
   const button = useRef(null);
   const message = useRef(null);
+  const unanswered = useRef(false); // the last step was sent, and nothing came back
 
   // A button that is off loses the focus. It takes it back when the press is over, or the message does when it is gone.
   useEffect(() => { if (says && !busy) (dead ? message : button).current?.focus(); }, [says, busy, dead]);
@@ -30,14 +32,19 @@ export default function PasskeySetup({ secret, host, onDone }) {
     const refused = refusalOf(first);
     if (refused) return refused;
     const { answer, why } = await makePasskey(first.body.options);
-    return why || refusalOf(await askBrain('/setup', { secret, answer }));
+    if (why) return why;
+    const last = refusalOf(await askBrain('/setup', { secret, answer }));
+    unanswered.current = last === 'notReached';
+    return last;
   }
 
   async function onAdd() {
     setBusy(true);
     setSays(WORDS.passkeys.signIn.waiting);
     const why = await add();
-    if (!why) { onDone(); return; } // The page is left, so the button stays off.
+    // In both the page is left, so the button stays off.
+    if (!why) { onDone(); return; }
+    if (why === 'deadLink' && unanswered.current) { onSaved(); return; } // What used the link up was that last step.
     setBusy(false);
     setDead(why === 'deadLink');
     setSays(SAYS[why] || WORDS.passkeys.signIn.unavailable);
