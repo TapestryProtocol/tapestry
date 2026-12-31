@@ -17,6 +17,7 @@ import { Sentence } from './ValidationNodes';
 import { Status } from './Reading';
 import { FAILED, IN, READING, readAll, readAnswer } from './readAll';
 import { usePanels } from './PanelsContext';
+import useSheet from './useSheet';
 import { useTrailLinks } from './useTrail';
 
 const CONCEPTS_API = '/api/tapestry/graph/list-concepts';
@@ -165,13 +166,17 @@ const HEADERS_KINDS = ['headers-concept', 'headers-line', 'headers-count', 'head
  * word: the third tab, "Atomization", which stands empty here and is filled by the view (`setTabSlot`; ADR
  * concept-graphical-view/0002 Decision 3). The tab stays from one node to the next while the panel stands open. A node
  * without it shows "Overview", and the next that has it shows it again.
+ *
+ * On the folded rows of the concepts page it is a sheet under the row that was pressed (useSheet.js; ADR
+ * tapestry-explorer-finish/0009 Decision 4).
  */
 export default function PreviewPanel({ onReadStatus }) {
-  const { preview, closePreview, layoutMode, setTabSlot } = usePanels();
+  const { preview, closePreview, opener, sheet, layoutMode, setTabSlot } = usePanels();
   const { link } = useTrailLinks();
 
   const [state, setState] = useState({ status: IN, data: null, check: null });
   const [run, setRun] = useState(1);
+  const { panel, close } = useSheet({ on: sheet, preview, opener, held: state.data });
   const [chosenTab, setTab] = useState('overview');
 
   useEffect(() => {
@@ -320,7 +325,7 @@ export default function PreviewPanel({ onReadStatus }) {
 
   const summaryKind = state.kind || previewSummaryKind(preview);
   const name = preview.name || (state.data && state.data.name) || WORDS.X84;
-  const cls = ['explorer-card', 'explorer-preview-panel', preview.wide && 'explorer-preview-wide', layoutMode.previewFloat && 'explorer-panel-floating'].filter(Boolean).join(' ');
+  const cls = ['explorer-card', 'explorer-preview-panel', preview.wide && 'explorer-preview-wide', sheet ? 'explorer-preview-sheet' : layoutMode.previewFloat && 'explorer-panel-floating'].filter(Boolean).join(' ');
 
   const tabs = preview.atoms ? [...JSON_TABS, ATOMS_TAB] : JSON_TABS;
   const tab = tabs.some(([id]) => id === chosenTab) ? chosenTab : 'overview';
@@ -339,13 +344,14 @@ export default function PreviewPanel({ onReadStatus }) {
   }
 
   return (
-    <aside role="region" aria-label={name} className={cls}>
+    <aside ref={panel} role="region" aria-label={name} className={cls}>
       <div className="explorer-panel-head">
         <div className="explorer-preview-title-wrap">
           {kindCaptionFor(summaryKind, preview) && <p className="caption explorer-preview-kind">{kindCaptionFor(summaryKind, preview)}</p>}
           <h2 className="h4 explorer-preview-name">{name}</h2>
         </div>
         <button
+          ref={close}
           type="button"
           className="explorer-text-control body-small"
           aria-label={WORDS.AN5}

@@ -301,7 +301,7 @@ function stripLine(total, missing) {
 }
 
 module.exports = {
-  countWords, namesLine, underLines, moreWords, pageOutcome, byName,
+  COUNTED, countWords, namesLine, underLines, moreWords, pageOutcome, byName,
   typeCell, requiredWords, valuesFromParts, listedByWords, ROLE_WORDS, NOT_SET, coreRows, propertyNotes, openingTypes,
   cellCheck, markRank, markCounts, nextBatch, stripLine,
 };

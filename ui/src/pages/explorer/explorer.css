@@ -34,6 +34,9 @@
     display: none;
   }
 }
+.explorer .explorer-phone-page {
+  display: contents;                         /* the mark's element moves no block of the page */
+}
 :root[data-appearance="dark"] .explorer {
   color-scheme: dark;
 }
@@ -377,6 +380,64 @@
   }
 }
 
+/* On a page let go below 760 px the bar has three parts in a narrow window: its own first row, the tabs in one row that
+   scrolls sideways, then the picker and the search, on one line where both fit (ADR tapestry-explorer-finish/0009
+   Decision 2). */
+@media (max-width: 860px) {
+  .explorer.explorer-wide:has([data-explorer-phone]) .explorer-context-row .explorer-tabs {
+    flex-wrap: nowrap;
+    min-width: 0;
+    margin-inline: calc(-1 * var(--page-pad));   /* a cut tab ends at the window's edge */
+    padding-inline: var(--page-pad);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--page-pad);
+    scrollbar-width: none;
+  }
+  .explorer.explorer-wide:has([data-explorer-phone]) .explorer-context-row .explorer-tab {
+    flex: 1 0 auto;
+    white-space: nowrap;
+  }
+  .explorer.explorer-wide:has([data-explorer-phone]) .explorer-context-tools {
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+  }
+  .explorer.explorer-wide:has([data-explorer-phone]) .explorer-search-field {
+    flex-wrap: wrap;                             /* a label too long for its line goes over the field */
+    gap: var(--space-2);
+  }
+  .explorer.explorer-wide:has([data-explorer-phone]) .explorer-search-wrap,
+  .explorer.explorer-wide:has([data-explorer-phone]) .explorer-search-input {
+    min-width: min(100%, var(--basis-pane));
+  }
+  .explorer.explorer-wide:has([data-explorer-phone]) .explorer-search-wrap {
+    max-width: none;
+  }
+  .explorer.explorer-wide:has([data-explorer-phone]) .explorer-picker-btn {
+    height: auto;                                /* a tapestry's name can take several lines */
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .explorer.explorer-wide:has([data-explorer-phone]) .explorer-picker-whole-link {
+    flex: none;
+  }
+}
+/* A phone zoomed to 200%: the first row takes a second line, so each of its links stands on the bar's ground. */
+@media (max-width: 279px) {
+  .explorer.explorer-wide:has([data-explorer-phone]) .brain-top-bar {
+    height: auto;
+  }
+  .explorer.explorer-wide:has([data-explorer-phone]) .brain-top-bar .brain-top-bar-inner {
+    flex-wrap: wrap;
+    height: auto;
+    gap: var(--space-1);
+    padding: 0 var(--space-1);
+  }
+  .explorer.explorer-wide:has([data-explorer-phone]) .brain-top-bar .brain-top-bar-nav {
+    display: contents;
+  }
+}
+
 /* Where the page is: the trail "Where you are", "Copy link", and "Show list" where there is one
    (tapestry-explorer-connections #1; ADR tapestry-explorer-finish/0007 Decision 5; B23 narrow trail under 1024 px). */
 .explorer .explorer-page-line {
@@ -592,7 +653,7 @@
 .explorer .explorer-table th.explorer-num {
   text-align: right;
 }
-.explorer .explorer-term {
+.explorer .explorer-heading-plain .explorer-term {
   padding-left: var(--space-2);
 }
 .explorer .explorer-table thead th.explorer-inset {
@@ -606,6 +667,41 @@
 }
 .explorer .explorer-table th.explorer-num .explorer-heading {
   justify-content: flex-end;
+}
+/* The heading that sorts (ADR tapestry-explorer-finish/0009 Decision 5). Its arrow keeps its room while it does not
+   show, so no heading moves. In a column of numbers it stands before the words, which end where the numbers do. */
+.explorer .explorer-sort {
+  gap: var(--space-1-5);
+  height: auto;
+  min-height: var(--control-h);
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+}
+.explorer .explorer-num .explorer-sort {
+  flex-direction: row-reverse;
+}
+.explorer .explorer-sort-words {
+  font-weight: var(--font-weight-body);
+}
+.explorer .explorer-sort-arrow {
+  flex: none;
+  width: 10px;
+  height: 8px;
+  fill: currentColor;
+  opacity: 0;
+}
+.explorer .explorer-sort-arrow-down {
+  transform: rotate(180deg);
+}
+.explorer .explorer-sort:hover .explorer-sort-arrow {
+  opacity: 0.5;
+}
+.explorer .explorer-sort:focus-visible .explorer-sort-arrow {
+  opacity: 0.5;
+}
+.explorer th[aria-sort] .explorer-sort .explorer-sort-arrow {
+  opacity: 1;
 }
 .explorer .explorer-table tbody tr {
   height: calc(var(--row-h) + var(--line-1));
@@ -624,20 +720,126 @@
 .explorer .explorer-scroll {
   container-type: inline-size;
 }
-/* In a narrow box the cells stand closer, "Sort" goes under its heading's term, and a heading of many words wraps. */
+/* In a narrow box the cells stand closer, a heading of many words wraps, and an arrow with no room goes under them. */
 @container (max-width: 900px) {
   .explorer .explorer-table td:not(.explorer-count) {
     padding-right: var(--space-1);
   }
   .explorer .explorer-heading {
-    flex-wrap: wrap;
-  }
-  .explorer .explorer-heading-plain {
     white-space: normal;
   }
-  .explorer .explorer-table th.explorer-num .explorer-heading {
-    justify-content: flex-end;
+  .explorer .explorer-sort {
+    flex-wrap: wrap;
+    gap: 0 var(--space-1-5);
+    padding: 0 var(--space-1);
   }
+}
+
+/* A folded row (ExplorerTable's `folded`; ADR tapestry-explorer-finish/0009 Decision 3): one bar that holds the name with
+   "Preview" at its top right, the counts in words, then where the concept sits. The page scrolls and not the box. A bar
+   is a flex line that wraps, so its cells give up the measures they have as columns. These selectors are long to outrank
+   the ones the looks have for a table of threads. */
+.explorer .explorer-scroll.explorer-scroll-folded {
+  overflow: visible;
+  max-height: none;
+}
+.explorer .explorer-table-folded,
+.explorer .explorer-table-folded > thead,
+.explorer .explorer-table-folded > tbody {
+  display: block;
+}
+.explorer .explorer-table-folded thead tr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  padding-bottom: var(--space-2);
+}
+.explorer .explorer-scroll.explorer-scroll-folded .explorer-table.explorer-table-folded thead tr th {
+  position: static;
+  display: block;
+  padding: 0;
+}
+.explorer .explorer-table-folded .explorer-heading {
+  min-height: var(--control-h);
+}
+.explorer .explorer-table-folded .explorer-sort {
+  padding: 0;
+}
+.explorer .explorer-table-folded .explorer-num .explorer-sort {
+  flex-direction: row;
+}
+.explorer .explorer-table-folded thead .explorer-col-preview {
+  display: none;
+}
+.explorer .explorer-table.explorer-table-folded tbody tr {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0-5) var(--space-3);
+  height: auto;
+  padding: var(--fold-top, var(--space-2)) var(--fold-end, var(--space-3)) var(--space-2-5) calc(var(--fold-start, var(--space-3)) + var(--fold-in, 0px));
+}
+.explorer .explorer-table.explorer-table-folded tbody tr.explorer-row-selected {
+  background: var(--tone-brand-bg);
+}
+.explorer .explorer-scroll.explorer-scroll-folded .explorer-table.explorer-table-folded tbody tr th,
+.explorer .explorer-scroll.explorer-scroll-folded .explorer-table.explorer-table-folded tbody tr td {
+  display: block;
+  padding: 0;
+  background: none;                          /* the row is one ground */
+  text-align: left;
+}
+.explorer .explorer-table.explorer-table-folded tbody .explorer-name,
+.explorer .explorer-table.explorer-table-folded tbody .explorer-one-line {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.explorer .explorer-table.explorer-table-folded tbody .explorer-name {
+  margin-left: calc(-1 * var(--fold-in, 0px));
+}
+.explorer .explorer-table-folded .explorer-name-line {
+  align-items: flex-start;
+  padding-right: calc(var(--control-h) * 1.75);   /* "Preview" stands beside the name */
+}
+.explorer .explorer-table.explorer-table-folded tbody .explorer-cell-preview {
+  position: absolute;
+  top: calc(var(--fold-top, var(--space-2)) + (1.625rem - var(--control-h)) / 2);   /* level with a name's first line */
+  right: var(--fold-end, var(--space-3));
+}
+/* A phone zoomed to 200%: a bar has no room for both, so "Preview" is its last line. */
+@media (max-width: 279px) {
+  .explorer .explorer-table-folded .explorer-name-line {
+    padding-right: 0;
+  }
+  .explorer .explorer-table-folded .explorer-name-line > :last-child {
+    min-width: 0;
+  }
+  .explorer .explorer-table.explorer-table-folded tbody .explorer-cell-preview {
+    position: static;
+  }
+}
+/* The triangle's shape stands where a bar's words start, and every other line starts under the names. */
+.explorer .explorer-table-folded .explorer-triangle,
+.explorer .explorer-table-folded .explorer-triangle-space {
+  margin: calc((1lh - var(--control-h)) / 2) 0 calc((1lh - var(--control-h)) / 2) calc((var(--shape-sm) - var(--control-h)) / 2);
+  line-height: inherit;
+  font-size: inherit;
+}
+.explorer .explorer-table-folded.explorer-table-described tbody tr {
+  --fold-in: calc((var(--control-h) + var(--shape-sm)) / 2);
+}
+.explorer .explorer-table-folded .explorer-description-box {
+  padding: 0 0 var(--space-1) var(--fold-in, 0px);
+}
+.explorer .explorer-table-folded .explorer-fold-figure {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-table-folded .explorer-fold-none {
+  color: var(--text-muted);
+}
+.explorer .explorer-table-folded .explorer-bar-count {
+  display: inline-block;
+  margin: 0;
 }
 
 /* A cell that holds a button takes the control padding, so a row of one line keeps 48 px and a line (Table card,
@@ -2145,6 +2347,25 @@
   right: var(--space-6);
 }
 :root[data-appearance="dark"] .explorer .explorer-panel-floating {
+  border-color: var(--text-muted);
+}
+/* The preview as a sheet over folded rows (ADR tapestry-explorer-finish/0009 Decision 4): one cell of a grid holds the
+   page's content and the sheet, so the page is as long as the longer. useSheet.js sets the sheet's upper margin. */
+.explorer .explorer-body:has(.explorer-preview-sheet) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.explorer .explorer-body:has(.explorer-preview-sheet) > .explorer-main,
+.explorer .explorer-body:has(.explorer-preview-sheet) > .explorer-preview-sheet {
+  grid-area: 1 / 1;
+}
+.explorer .explorer-preview-panel.explorer-preview-sheet {
+  z-index: var(--z-panel);
+  box-sizing: border-box;
+  width: auto;
+  box-shadow: var(--shadow-lg);
+}
+:root[data-appearance="dark"] .explorer .explorer-preview-sheet {
   border-color: var(--text-muted);
 }
 .explorer .explorer-panel-head {
@@ -5054,7 +5275,6 @@
 }
 .explorer .explorer-setup-says,
 .explorer .explorer-setup-note,
-.explorer .explorer-setup-count,
 .explorer .explorer-setup-phase,
 .explorer .explorer-setup-packs-lead {
   margin: 0;

@@ -93,7 +93,7 @@ test("FV1: a brain's owner and an admin get the mark in every page of the app, o
     assert(r.status === 200 && /^text\/html/.test(r.headers['content-type']), `${p}: a page; got ${r.status} ${r.headers['content-type']}`);
     assert(count(r.body, MARK) === 1, `${p}: the mark, once; got ${count(r.body, MARK)}`);
     assert(r.body.indexOf(MARK) < r.body.indexOf('<script') && r.body.indexOf(MARK) > r.body.indexOf('<head>'), `${p}: in the head, before the scripts that read it`);
-    assert(r.body.replace(/\n *<meta name="tapestry-brain"[^>]*>/, '') === plain, `${p}: the rest of the page is as it was`);
+    assert(r.body.replace(/\n *<meta name="tapestry-brain"[^>]*>/, '').replace('/brand/tapestry-mark-small.svg', '/brainstorm.svg') === plain, `${p}: but for the tab's icon (ADR brain-home/0006) the rest of the page is as it was`);
     assert(r.headers['cache-control'] === 'private, no-cache', `${p}: kept by no shared cache, and asked for again each time; got ${r.headers['cache-control']}`);
   }
   const head = await ask('/', { key: OWNER, method: 'HEAD' });

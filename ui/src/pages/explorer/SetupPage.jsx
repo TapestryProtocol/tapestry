@@ -14,21 +14,19 @@ import useSetup from './useSetup';
  * environment names them, and no answer holds an address.
  */
 
-const nodesOf = (n) => fill(SETUP.nodes[n === 1 ? 0 : 1], { n: Number(n).toLocaleString('en-US') });
 /** What an item says when the page cannot tell what became of the step it sent, by useSetup's `why`. */
 const UNKNOWN = { unread: SETUP.unreadAfter, unanswered: SETUP.unanswered };
 const packWords = (name) => SETUP.packs[name] || [name.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()), SETUP.packUnknown];
 const visualOf = ({ state, open, job }) => (job ? 'running' : state === 'installed' ? 'done' : !open ? 'later' : 'ready');
 const idOf = (step, pack = null) => `${step}:${pack || ''}`;
 
-function Done({ nodes }) {
+function Done() {
   return (
     <p className="explorer-setup-done body-small">
       <span className="explorer-setup-mark">
         <svg className="explorer-setup-tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5" /></svg>
         <span>{SETUP.installed}</span>
       </span>
-      <span className="explorer-setup-count">{nodesOf(nodes)}</span>
     </p>
   );
 }
@@ -50,7 +48,6 @@ function StepItem({
   says,
   state,
   visual,
-  nodes,
   action,
   note,
   small = false,
@@ -73,7 +70,7 @@ function StepItem({
       </div>
       <div className="explorer-setup-right">
         {job && <SetupProgress name={name} phase={job.phase} percent={job.percent} mirror={mirror} />}
-        {!job && state === 'installed' && <Done nodes={nodes} />}
+        {!job && state === 'installed' && <Done />}
         {!mirror && !job && showButton && (
           <Button variant={state === 'ready' ? 'primary' : 'outline'} disabled={state === 'waiting'} aria-label={`${action} ${name}`} onClick={onInstall}>{action}</Button>
         )}
@@ -301,7 +298,6 @@ export default function SetupPage() {
                     says={says}
                     state={s.state}
                     visual={s.visual}
-                    nodes={s.nodes}
                     action={s.action || SETUP.install}
                     note={s.note}
                     onInstall={actInstall(s.step, null, s.state, s.failure)}
@@ -337,7 +333,6 @@ export default function SetupPage() {
                         says={says}
                         state={p.state}
                         visual={p.visual}
-                        nodes={p.nodes}
                         action={SETUP.install}
                         note={!ready ? SETUP.after.packs : null}
                         small

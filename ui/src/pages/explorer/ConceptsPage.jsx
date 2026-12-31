@@ -14,8 +14,16 @@ import TapestryConceptsTable from './TapestryConceptsTable';
  * P15 GraphFailurePanel on initial graph-unreachable or timeout failure. The whole graph's table takes the reader's
  * role, for "New concept" (story tapestry-explorer-change #15; ADR tapestry-explorer-change/0015 Decision 5); a
  * tapestry's takes none.
+ *
+ * The page is drawn at any width down to 320 px. The mark that lets it go below the Explorer's least width stands around
+ * each of its states, on an element that takes no part in the page's arrangement (ADR tapestry-explorer-finish/0009
+ * Decision 1).
  */
 export default function ConceptsPage() {
+  return <div className="explorer-phone-page" data-explorer-phone=""><Concepts /></div>;
+}
+
+function Concepts() {
   const { onReadStatus, role } = useOutletContext();
   const { graphKey, tapestryData, retryTapestry } = useGraph();
   const [graphFailure, setGraphFailure] = useState(null);

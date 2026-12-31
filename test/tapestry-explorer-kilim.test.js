@@ -74,6 +74,9 @@ const LEFT_OUT = new Map([
   ['[data-skin="1"] .explorer .explorer-columns-main', 'Kilim\'s content stands on the ground, with no sheet'],
   ['[data-skin="1"] .explorer .explorer-columns-main:not(:has(> .explorer-table-card-woven))', 'the same: there is no sheet to pad'],
   ['[data-skin="1"] .explorer .explorer-columns-one .explorer-columns-main', 'the same: there is no sheet to pad'],
+  ['[data-skin="1"] .explorer .explorer-woven .explorer-table-folded tbody tr:hover', 'the drawn bar is a folded row\'s ground, under the pointer too'],
+  ['[data-skin="1"] .explorer .explorer-woven .explorer-table-folded tbody tr.explorer-row-selected:is(*, :hover)', 'the drawing fills the chosen bar'],
+  ['[data-skin="1"] .explorer .explorer-table.explorer-table-folded tbody .explorer-name', 'a Kilim name is 18px in every row; Linen\'s grows to it in a folded one'],
   ['[data-skin="1"] .explorer a:focus-visible', 'Kilim has square corners (0px), so a focused link needs no border-radius'],
   ['[data-skin="1"] .explorer .explorer-input:hover:not(:disabled)', 'Kilim inputs already carry a 3px text-colour edge at rest'],
   ['[data-skin="1"] .explorer :is(.explorer-preview-panel, .explorer-health-audit-tabs) .explorer-tab.explorer-tab-current:is(*, :hover)', 'Health-audit tabs keep the block active tab on a card; preview-panel tabs get inverted block rules of their own'],
@@ -124,12 +127,15 @@ const KILIM_OWN = new Map([
   ['[data-skin="1"] .explorer .explorer-table-card-woven .explorer-foot', 'no line across the ground above the total'],
   ['[data-skin="1"] .explorer .explorer-scroll.explorer-woven', 'room for the ends of the threads'],
   ['[data-skin="1"] .explorer .explorer-woven .explorer-table', 'the gap between bars'],
+  ['[data-skin="1"] .explorer .explorer-woven .explorer-table-folded tbody', 'the same gap between folded rows'],
+  ['[data-skin="1"] .explorer .explorer-table-folded .explorer-fold-figure', 'a figure is heavier on a Kilim bar; Linen\'s has the shared weight'],
   ['[data-skin="1"] .explorer .explorer-woven .explorer-table thead th', 'the heading row stands on the page\'s ground'],
   ['[data-skin="1"] .explorer .explorer-woven .explorer-table tbody tr:is(*, :hover, .explorer-row-selected) > :is(th, td)', 'the drawn bar is the row\'s ground'],
   ['[data-skin="1"] .explorer .explorer-woven .explorer-table tbody td:last-child', 'words clear of the bar\'s leaning end'],
   ['[data-skin="1"] :is(.explorer, .bsp-page, .bs-login-error-modal) :is(strong, b)', 'explicit bold weight capped at 760 so strong/b do not jump to 900'],
   ['[data-skin="1"] .explorer button:is([style*="185, 28, 28"]):not(:disabled)', 'hover fill and ink for destructive button override'],
   ['[data-skin="1"] .explorer button[style*="--font-sans"]:is(:disabled, [aria-disabled="true"]):is(*, :hover)', 'unified Kilim disabled look for every design-system Button variant including outline'],
+  ['[data-skin="1"] .explorer .explorer-setup-step-later button[style*="--font-sans"]:disabled', 'a waiting step on Set up stands on the ground, where the design system\'s own off fill can be told from what is behind it'],
   ['[data-skin="1"] .explorer .explorer-preview-panel .explorer-tab', 'preview-panel tab rests on inverted block surface'],
   ['[data-skin="1"] .explorer .explorer-preview-panel .explorer-tab:hover', 'preview-panel tab hover on inverted block surface'],
   ['[data-skin="1"] .explorer .explorer-preview-panel .explorer-tab.explorer-tab-current:is(*, :hover)', 'active preview-panel tab inverts to ground fill'],
@@ -932,6 +938,9 @@ test('KM10: every focus ring has at least 3:1 contrast against the surface it st
 
 // ── Browser-drawn check: unified disabled controls and Set up's Install button ────────────────────────────────────
 
+/** The one disabled box with a look of its own: Set up's waiting step, always on the ground, never on a card (story 16). */
+const WAITING_STEP_OFF = '[data-skin="1"] .explorer .explorer-setup-step-later button[style*="--font-sans"]:disabled';
+
 test('KM11: disabled boxed controls share one visible, readable look on ground and card, and match Set up\'s real Install button', async () => {
   needKilim();
   const { rules, light, dark } = looks(KILIM_CSS, HERE, DARK);
@@ -941,7 +950,7 @@ test('KM11: disabled boxed controls share one visible, readable look on ground a
     if (r.context) return false;
     if (!/:disabled/.test(r.selector) || /:not\(:disabled|:hover:not\(/.test(r.selector)) return false;
     if (/explorer-text-control/.test(r.selector)) return false;
-    return true;
+    return r.selector !== WAITING_STEP_OFF;
   });
   assert(boxedDisabled.length >= 5, `expected boxed disabled rules; got ${boxedDisabled.length}`);
 
@@ -971,6 +980,19 @@ test('KM11: disabled boxed controls share one visible, readable look on ground a
   }
   for (const look of ['light', 'dark']) {
     if (looksSeen[look].size !== 1) failures.push(`${look}: disabled boxed controls have ${looksSeen[look].size} different looks (${[...looksSeen[look]].join(' vs ')})`);
+  }
+
+  // The waiting step's own look: words at 4.5:1, a fill that is not the ground's, and the reason stands beside it in words.
+  const waiting = rules.filter((r) => !r.context && r.selector === WAITING_STEP_OFF);
+  if (waiting.length !== 1) failures.push(`expected one rule for a waiting step's off button; got ${waiting.length}`);
+  for (const r of waiting) {
+    const map = Object.fromEntries(r.decls);
+    for (const [look, theme] of [['light', light], ['dark', dark]]) {
+      const [fill, ink, ground] = [stripImp(map.background || ''), stripImp(map.color || ''), theme['--tp-ground']].map((v) => resolveColor(v, theme, theme));
+      if (![fill, ink, ground].every(Array.isArray)) { failures.push(`${look} waiting step: unresolved fill or ink`); continue; }
+      if (contrast(ink, fill) < 4.5) failures.push(`${look} waiting step: words on fill is ${contrast(ink, fill).toFixed(2)}:1 (< 4.5)`);
+      if (show(fill) === show(ground)) failures.push(`${look} waiting step: its fill is the ground's`);
+    }
   }
 
   // Inspect real Set up markup and mount ds/Button with variant="outline" disabled={true}.

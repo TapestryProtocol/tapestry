@@ -473,6 +473,7 @@
 [data-skin="2"] .explorer .explorer-table thead th .explorer-text-control {
   color: var(--tp-text-soft);
   font-size: 13px;
+  text-decoration: none;
 }
 [data-skin="2"] .explorer .explorer-table thead th .explorer-text-control:hover:not([aria-disabled="true"]) {
   color: var(--tp-text);
@@ -481,9 +482,6 @@
 [data-skin="2"] .explorer .explorer-table thead th[aria-sort] .explorer-text-control {
   color: var(--tp-text);
   font-weight: 600;
-}
-[data-skin="2"] .explorer .explorer-table thead th[aria-sort] .explorer-text-control {
-  text-decoration: none;
 }
 [data-skin="2"] .explorer .explorer-table tbody .explorer-name {
   font-size: 15.5px;
@@ -616,6 +614,36 @@
 }
 [data-skin="2"] .explorer .explorer-side .explorer-filter label {
   font-weight: 500;
+}
+/* A folded row is one line of the list (explorer.css), so it has the padding and the ground its cells had. */
+[data-skin="2"] .explorer .explorer-woven .explorer-table-folded thead tr {
+  padding-left: calc(var(--tp-lane) + var(--space-2));
+}
+[data-skin="2"] .explorer .explorer-woven .explorer-table-folded tbody tr:is(*, .explorer-row-selected) {
+  --fold-top: 11px;
+  --fold-end: var(--space-2);
+  --fold-start: calc(var(--tp-lane) + var(--space-2));
+  padding-bottom: 12px;
+}
+[data-skin="2"] .explorer .explorer-woven .explorer-table-folded tbody tr:hover {
+  background: color-mix(in srgb, var(--tp-block) 60%, transparent);
+}
+[data-skin="2"] .explorer .explorer-woven .explorer-table-folded tbody tr.explorer-row-selected:is(*, :hover) {
+  border-color: var(--tp-line);
+  background: var(--tp-block);
+}
+[data-skin="2"] .explorer .explorer-table.explorer-table-folded tbody .explorer-name {
+  font-size: 18px;
+  line-height: 24px;
+}
+/* A phone: the sizes a page has there, on a page let go below 760 px. */
+@media (max-width: 699px) {
+  [data-skin="2"] .explorer:has(.explorer-phone-page) {
+    --control-h: 44px;
+  }
+  [data-skin="2"] .explorer .explorer-phone-page h1.h2 {
+    font-size: 28px;
+  }
 }
 /* Beside a left column the content is one white sheet, and the cards in it are part of the sheet. */
 [data-skin="2"] .explorer .explorer-columns-main {
@@ -931,6 +959,7 @@
   border: 1px solid var(--tp-line) !important;
   background: none !important;
   color: var(--tp-text-soft) !important;
+  font-weight: 500 !important;
   opacity: 1 !important;
 }
 @media (max-width: 1300px) {

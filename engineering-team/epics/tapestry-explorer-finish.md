@@ -1,7 +1,7 @@
 # Epic: Tapestry Explorer, Panels, terms and the finish
 
 **Created:** 2026-12-09
-**Status:** Done, with stories 6 and 7 added on 2026-12-29, and stories 8 to 12 on 2026-12-30, waiting for approval (stories 1, 3, 4 Done 2026-12-13; queue story 26 deferred per PRD D58; book closed `engineering-team/audits/tapestry-explorer-first-version/book.md`)
+**Status:** Done, with stories 6 and 7 added on 2026-12-29, and stories 8 to 16 on 2026-12-30, waiting for approval (stories 1, 3, 4 Done 2026-12-13; queue story 26 deferred per PRD D58; book closed `engineering-team/audits/tapestry-explorer-first-version/book.md`)
 **Book:** `engineering-team/audits/tapestry-explorer-first-version/book.md` (PRD-backed)
 **Source PRD:** `product-team/prd/tapestry-explorer.md`
 **Guides:** `product-team/guides/tapestry-explorer-design-guide.md` with its words file `tapestry-explorer-design-words.md`, and `tapestry-explorer-style-guide.md`. Binding at review.
@@ -28,6 +28,9 @@ The fifth block finishes the frame and checks the whole Explorer: the list panel
 11. **An answer nobody can read is no refusal.** Built 2026-12-30, waiting for the owners' approval ([`11-an-answer-nobody-can-read-is-no-refusal.md`](../stories/tapestry-explorer-finish/11-an-answer-nobody-can-read-is-no-refusal.md), [ADR firmware-safety-switch/0003 Amendment 3](../decisions/firmware-safety-switch/0003-explorer-follows-firmware-safety.md), proposed, [test plan](../stories/tapestry-explorer-finish/11-an-answer-nobody-can-read-is-no-refusal.test-plan.md)).
 12. **The page fills the window.** Built 2026-12-30, waiting for the owners' approval ([`12-the-page-fills-the-window.md`](../stories/tapestry-explorer-finish/12-the-page-fills-the-window.md), [ADR 0007](../decisions/tapestry-explorer-finish/0007-two-rows-and-a-left-column.md), [test plan](../stories/tapestry-explorer-finish/12-the-page-fills-the-window.test-plan.md)).
 13. **Set up in two columns, and on a phone.** In progress 2026-12-30 ([`13-set-up-in-two-columns-and-on-a-phone.md`](../stories/tapestry-explorer-finish/13-set-up-in-two-columns-and-on-a-phone.md), [ADR 0008](../decisions/tapestry-explorer-finish/0008-setup-arrangement-and-per-page-width-floor.md), proposed, [test plan](../stories/tapestry-explorer-finish/13-set-up-in-two-columns-and-on-a-phone.test-plan.md)).
+14. **The concepts page on a phone.** In progress 2026-12-30 ([`14-the-concepts-page-on-a-phone.md`](../stories/tapestry-explorer-finish/14-the-concepts-page-on-a-phone.md), [ADR 0009](../decisions/tapestry-explorer-finish/0009-the-concepts-page-on-a-phone.md), proposed, [test plan](../stories/tapestry-explorer-finish/14-the-concepts-page-on-a-phone.test-plan.md)).
+15. **Set up in plain words.** Built 2026-12-30, waiting for the owners' approval ([`15-set-up-in-plain-words.md`](../stories/tapestry-explorer-finish/15-set-up-in-plain-words.md), a copy change, no ADR, [test plan](../stories/tapestry-explorer-finish/15-set-up-in-plain-words.test-plan.md)).
+16. **A waiting step has an off button.** Built 2026-12-30, waiting for the owners' approval ([`16-a-waiting-step-has-an-off-button.md`](../stories/tapestry-explorer-finish/16-a-waiting-step-has-an-off-button.md), no ADR, [test plan](../stories/tapestry-explorer-finish/16-a-waiting-step-has-an-off-button.test-plan.md)).
 
 ## ADRs
 

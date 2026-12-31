@@ -7,6 +7,10 @@
 
 const BRAIN_CACHE_PREFIX = 'tapestry_brain_v2_';
 const BRAIN_MARK = 'tapestry-brain';
+// The tab's icon: the Tapestry mark, the picture the launch page has, and the one ui/index.html names (ADR brain-home/0006).
+const BRAIN_ICON = '/brand/tapestry-mark-small.svg';
+const BUILT_ICON = '/brainstorm.svg';
+const ICON_LINK = /<link\b[^>]*\brel=["'][^"'>]*\bicon\b[^>]*>/gi;
 const ADVANCED_STORAGE_PREFIX = 'tapestry_show_advanced_';
 
 function readBrainCache(storage, host) {
@@ -32,12 +36,20 @@ function writeBrainCache(storage, host, isOn) {
 }
 
 /**
- * The server's half of the mark: the app's page with one line more, right after <head>, so the page's own scripts can read
- * it. null when the page has no <head>. src/middleware/appPage.js says who gets it (ADR brain-home/0004).
+ * The server's half of the mark: the page with one line more, right after <head>, so the page's own scripts can read it,
+ * and with the brain's icon in place of the one it names, so that the browser asks for no other first (ADR
+ * brain-home/0006). null when the page has no <head>. src/middleware/appPage.js says who gets it (ADR brain-home/0004).
  */
 function withBrainMark(html) {
   if (!html.includes('<head>')) return null;
-  return html.replace('<head>', `<head>\n    <meta name="${BRAIN_MARK}" content="yes" />`);
+  const icon = `<link rel="icon" type="image/svg+xml" href="${BRAIN_ICON}" />`;
+  let named = false;
+  const page = html.replace(ICON_LINK, () => {
+    if (named) return '';
+    named = true;
+    return icon;
+  });
+  return page.replace('<head>', `<head>\n    <meta name="${BRAIN_MARK}" content="yes" />${named ? '' : `\n    ${icon}`}`);
 }
 
 /**
@@ -51,6 +63,15 @@ function keepServedAnswer(doc, storage, host) {
     marked = Boolean(meta) && meta.getAttribute('content') === 'yes';
   } catch { /* no document to read */ }
   return marked && writeBrainCache(storage, host, true);
+}
+
+/** Puts the icon that goes with the install's answer in the tab. One that is there already is not asked for again. */
+function wearTabIcon(doc, onBrain) {
+  try {
+    const link = doc.querySelector('link[rel~="icon"]');
+    const icon = onBrain ? BRAIN_ICON : BUILT_ICON;
+    if (link.getAttribute('href') !== icon) link.setAttribute('href', icon);
+  } catch { /* no document, or no icon in it */ }
 }
 
 function readAdvancedCache(storage, pubkey) {
@@ -289,10 +310,13 @@ function recentAddedFromHistory(entries, resolvedNodes, { viewerPubkey, words, e
 module.exports = {
   BRAIN_CACHE_PREFIX,
   ADVANCED_STORAGE_PREFIX,
+  BRAIN_ICON,
+  BUILT_ICON,
   readBrainCache,
   writeBrainCache,
   withBrainMark,
   keepServedAnswer,
+  wearTabIcon,
   readAdvancedCache,
   writeAdvancedCache,
   syncAdvancedCache,

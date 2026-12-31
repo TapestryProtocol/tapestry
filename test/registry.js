@@ -915,6 +915,9 @@ const suites = [
   // tapestry-explorer-finish #12 (ADR tapestry-explorer-finish/0007): the bar's second row, the page as wide as the
   // window, and the left column. Stack-free: the whole Explorer rendered, the stylesheets parsed.
   { file: 'tapestry-explorer-page-frame.test.js' },
+  // tapestry-explorer-finish #14 (ADR tapestry-explorer-finish/0009): the concepts page on a phone, folded rows, the
+  // preview as a sheet, and the heading that sorts. Stack-free, as the suite above.
+  { file: 'tapestry-explorer-concepts-phone.test.js' },
   // firmware-safety-switch #3 (ADR firmware-safety-switch/0003): the switch and firmware's controls in the Explorer. The
   // pure safety module (src/lib/explorerSafety.js), the change helpers' locked input and the words CH320 to CH341 are in
   // tapestry-explorer-firmware-safety-lib.test.js (FL, FB, FW); the shared menu's extraSection and openSignal, the
@@ -983,7 +986,7 @@ const suites = [
   { file: 'firmware-install-callers.test.js' },
   // Dedicated POST /api/neo4j/wipe route: access, firmware safety, single transaction, outcome-unknown, cache invalidation. Stack-free.
   { file: 'neo4j-wipe-route.test.js' },
-  // Explorer Set up page: installed-with-error notice, unread-after-install and lost-answer checks, the two installed pieces, packs offered or not, and SETUP brain wording. Stack-free.
+  // Explorer Set up page: installed-with-error notice, unread-after-install and lost-answer checks, the two installed pieces, packs offered or not, no count of nodes, a waiting step's off button in both looks, and SETUP brain wording. Stack-free.
   { file: 'tapestry-explorer-setup.test.js' },
   // Explorer unreached write answers: unreadable 2xx, uncertain title/sentence, Reload instead of Try again. Stack-free.
   { file: 'tapestry-explorer-unreached.test.js' },
@@ -1006,6 +1009,8 @@ const suites = [
   { file: 'brain-threads.test.js' },
   // Story brain-home #9: blocked storage, no-op cache writes, single-flight Look again, and starting poll limit/cleanup.
   { file: 'brain-pages-quiet-faults.test.js' },
+  // Story brain-home #10: the Tapestry mark in the browser's tab, for whoever is told that the install is a brain.
+  { file: 'brain-tab-icon.test.js' },
   // Where an operation's time went: timing.js and the Server-Timing header. Stack-free.
   { file: 'operation-timing.test.js' },
 ];

@@ -14,6 +14,7 @@ import ExplorerTable, { ChoiceList, FilterBox } from './ExplorerTable';
 import GraphHead from './GraphHead';
 import PageColumns from './PageColumns';
 import useFilterBox from './useFilterBox';
+import { FoldedCount, FoldedSits, FoldedUnread, noCounts } from './FoldedCell';
 import Parts from './Parts';
 import { useTrailLinks } from './useTrail';
 import Skeleton from './Skeleton';
@@ -80,7 +81,7 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
     setFormOpen(false);
     setFocusBack(true);
   }, []);
-  const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
+  const { openListFromTable, openPreview, dropSheet, selectedPreviewKey, folded } = usePanels();
   const [names, setNames] = useState(NAMES.reading);
   const [namesFailure, setNamesFailure] = useState(null);
   const [rows, setRows] = useState([]);
@@ -235,6 +236,14 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
       if (state === COUNTS.pending) return <span className="explorer-bar explorer-bar-sits" aria-hidden="true" />;
       return WORDS.X40[1];
     };
+    const foldCount = (k) => (row) => {
+      const state = cellState(row, counts);
+      return <FoldedCount which={k} n={state === COUNTS.in ? row.counts[k] : state === COUNTS.pending ? 'pending' : null} none={state !== COUNTS.in || noCounts(row.counts)} />;
+    };
+    const foldSits = (row) => {
+      const state = sitsState(row, placement);
+      return state === COUNTS.in || state === COUNTS.pending ? <FoldedSits placement={row.placement}>{sitsCell(row)}</FoldedSits> : <FoldedUnread term={WORDS.X86[4]} words={WORDS.X40[1]} />;
+    };
     const choiceLabel = view.choice === 'all'
       ? null
       : fill(WORDS.X87[CHOICES.indexOf(view.choice)], { n: '' }).replace(/\*\*/g, '').trim();
@@ -253,8 +262,8 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
     };
     return [
       { key: 'name', term: WORDS.X86[0], width: '30%', cell: nameCell },
-      ...COUNT_KEYS.map((k, i) => ({ key: k, term: WORDS.X86[i + 1], numeric: true, width: '11%', cell: countCell(k) })),
-      { key: 'sits-under', term: WORDS.X86[4], width: '37%', oneLine: true, cell: sitsCell },
+      ...COUNT_KEYS.map((k, i) => ({ key: k, term: WORDS.X86[i + 1], numeric: true, width: '11%', cell: countCell(k), fold: foldCount(k) })),
+      { key: 'sits-under', term: WORDS.X86[4], width: '37%', oneLine: true, cell: sitsCell, fold: foldSits },
     ];
   }, [counts, placement, word, link]);
 
@@ -300,10 +309,12 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
           ? <FailurePanel strip title={fill(WORDS.X43, { name: FILLS.counts })} onTryAgain={tryStrip} />
           : null}
         wide
+        folded={folded}
+        onMoved={dropSheet}
         address={location.key}
         selectedKey={selectedPreviewKey}
         previewKey={(row) => `concept:${row.tapestryKey}`}
-        onPreview={(row) => openPreview({ kind: 'concept', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, hasSuperset: row.hasSuperset, row })}
+        onPreview={(row, opener) => openPreview({ kind: 'concept', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, hasSuperset: row.hasSuperset, row }, opener)}
       />
     );
   }

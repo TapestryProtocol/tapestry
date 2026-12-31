@@ -142,6 +142,7 @@ const firstLine = (s) => String(s).split(NL)[0];
 // The marks module and the words of story 5, as the word page reads them: a cell's reasons are built by these, over the
 // entry the fake gave (criterion 3: the table's first reason is the word page's, word for word).
 const EW = require(path.join(ROOT, 'src/lib/explorerWord.js'));
+const { headingWords, orderWords } = require('./helpers/sortHeading');
 const LW = require(path.join(ROOT, 'src/lib/explorerWords.js')).WORDS;
 
 // ── the words file, read at run time ─────────────────────────────────────────────────────────────────────────────
@@ -865,7 +866,7 @@ function bodyRows(tree) {
 function headings(tree) {
   return visibleAll(tree, isHeadCell).map((c) => {
     const bs = buttonsIn(c);
-    return { node: c, term: outsideButtons(c), button: bs[bs.length - 1] || null, sort: c.props['aria-sort'] };
+    return { node: c, term: headingWords(c) ?? outsideButtons(c), button: bs[bs.length - 1] || null, sort: c.props['aria-sort'] };
   });
 }
 const heading = (tree, term) => headings(tree).find((x) => x.term === term);
@@ -1184,7 +1185,7 @@ test('MK1: dog\'s Elements table reads the caption CP3 with dog in bold, X102\'s
     assert(show(bolds(hs[2].node)) === show(['dog']), `MK1: in the third heading dog stands in bold (X102: "**{concept}**"); bold holds ${show(bolds(hs[2].node))}`);
     const b = hs[2].button;
     const name = fill(w.AN3[0], { column: third });
-    assert(b && nameOf(b) === name && flat(vtext(b)) === w.X78[0], `MK1: the marks column's sort button reads "${w.X78[0]}" (X78) and is named "${name}" (AN3, its {column} the column's words as plain text; ${ADR} Decision 4); got ${b ? show([flat(vtext(b)), nameOf(b)]) : 'no sort button'}`);
+    assert(b && nameOf(b) === name && orderWords(b) === null, `MK1: the marks column's sort button shows no order's words and is named "${name}" (AN3, its {column} the column's words as plain text; ${ADR} Decision 4); got ${b ? show([flat(vtext(b)), nameOf(b)]) : 'no sort button'}`);
     const wrong = rowsWrong(p, c, ['Rover'], {});
     assert(wrong.length === 0, `MK1: ${wrong.join('; ')} (criterion 1, check figure: dog's one row, Rover, reads "Passes"; criterion 2: a Passes cell shows the mark alone)`);
   });
@@ -1340,20 +1341,20 @@ test('MK5: "Fails 279" lists only the fails from page 1, writes choice=fails wit
     const c = C(p, 'graph');
     asked(p, 'MK5 (the sort)');
     let h = heading(p.env.tree, term);
-    assert(h && h.button && flat(vtext(h.button)) === w.X78[0] && nameOf(h.button) === fill(w.AN3[0], { column: term }) && h.sort === undefined && !isOff(h.button), `MK5: the marks column carries a sort button like every other column, reading "${w.X78[0]}" (X78) until pressed, named "${fill(w.AN3[0], { column: term })}", usable once every mark is in (criterion 4); got ${h && h.button ? show([flat(vtext(h.button)), nameOf(h.button), h.sort, h.button.props['aria-disabled']]) : 'no marks column with a sort button'}`);
+    assert(h && h.button && orderWords(h.button) === null && nameOf(h.button) === fill(w.AN3[0], { column: term }) && h.sort === undefined && !isOff(h.button), `MK5: the marks column carries a sort button like every other column, with no words of an order until pressed, named "${fill(w.AN3[0], { column: term })}", usable once every mark is in (criterion 4); got ${h && h.button ? show([flat(vtext(h.button)), nameOf(h.button), h.sort, h.button.props['aria-disabled']]) : 'no marks column with a sort button'}`);
     await press(p, h.button, `the sort button of "${term}"`);
     h = heading(p.env.tree, term);
     let last = lastWrite(p);
     const asc = marksOrder(c, 'asc');
     assert(asc[0].name === 'concept graph for the concept of class threads' && show(asc.slice(-5).map((e) => e.name)) === show(['bot team', 'firmware', 'infinite harness', 'installed firmware', 'physics']), `MK5 (the fake): Fails first opens on concept graph for the concept of class threads and ends on the five passes; got ${show([asc[0].name, asc.slice(-5).map((e) => e.name)])}`);
-    assert(h.button && flat(vtext(h.button)) === w.X243[0] && h.sort === 'ascending' && nameOf(h.button) === fill(w.AN3[1], { column: term, state: w.X243[0] }), `MK5: its first press reads "${w.X243[0]}" (X243), aria-sort ascending, named "${fill(w.AN3[1], { column: term, state: w.X243[0] })}" (AN3; criterion 4); got ${h.button ? show([flat(vtext(h.button)), h.sort, nameOf(h.button)]) : 'no button'}`);
+    assert(h.button && orderWords(h.button) === w.X243[0] && h.sort === 'ascending' && nameOf(h.button) === fill(w.AN3[1], { column: term, state: w.X243[0] }), `MK5: its first press reads "${w.X243[0]}" (X243), aria-sort ascending, named "${fill(w.AN3[1], { column: term, state: w.X243[0] })}" (AN3; criterion 4); got ${h.button ? show([flat(vtext(h.button)), h.sort, nameOf(h.button)]) : 'no button'}`);
     assert(last && paramsOf(last).get('sort') === 'marks' && !paramsOf(last).has('dir') && last.options && last.options.replace === true, `MK5: the address carries the sort, sort=marks, with replace (B24; the plan's "The page"); got ${show(last)}`);
     assert(show(names(p.env.tree)) === show(pageOf(asc, 1).map((e) => e.name)), `MK5: Fails first orders the rows Fails, then Could not be checked, then Passes, name order within each, opening on concept graph for the concept of class threads (criterion 4, D56, check figure); got ${show(names(p.env.tree).slice(0, 3))}…`);
     await press(p, h.button, `the sort button of "${term}"`);
     h = heading(p.env.tree, term);
     last = lastWrite(p);
     const desc = marksOrder(c, 'desc');
-    assert(h.button && flat(vtext(h.button)) === w.X243[1] && h.sort === 'descending' && nameOf(h.button) === fill(w.AN3[1], { column: term, state: w.X243[1] }), `MK5: the next press reads "${w.X243[1]}" (X243), aria-sort descending (criterion 4); got ${h.button ? show([flat(vtext(h.button)), h.sort, nameOf(h.button)]) : 'no button'}`);
+    assert(h.button && orderWords(h.button) === w.X243[1] && h.sort === 'descending' && nameOf(h.button) === fill(w.AN3[1], { column: term, state: w.X243[1] }), `MK5: the next press reads "${w.X243[1]}" (X243), aria-sort descending (criterion 4); got ${h.button ? show([flat(vtext(h.button)), h.sort, nameOf(h.button)]) : 'no button'}`);
     assert(last && paramsOf(last).get('sort') === 'marks' && paramsOf(last).get('dir') === 'desc', `MK5: the address carries sort=marks&dir=desc; got ${show(last)}`);
     const top = names(p.env.tree);
     assert(show(top) === show(pageOf(desc, 1).map((e) => e.name)) && show(top.slice(0, 6)) === show(['bot team', 'firmware', 'infinite harness', 'installed firmware', 'physics', 'concept graph for the concept of class threads']), `MK5: Passes first opens on the five passes, then concept graph for the concept of class threads (criterion 4, check figure); got ${show(top.slice(0, 6))}`);

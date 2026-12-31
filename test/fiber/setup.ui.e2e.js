@@ -81,7 +81,7 @@ const inside = (p) => JSON.parse(cp.execFileSync('docker', ['exec', 'tapestry-se
     await button('Try again').click();
     const first = await seen('Firmware', () => button('Install Foundation').isEnabled());
     check(`the firmware's bar moves and never goes back (${first.join(' ')})`, first.length > 4 && rises(first));
-    check('then it has a tick, and the foundation is next', await page.getByText('44 nodes', { exact: true }).count() === 1);
+    check('then it has a tick, and the foundation is next', await page.getByText('Installed', { exact: true }).count() === 1);
     await shot('3-firmware-installed.png');
 
     await button('Install Foundation').click();
@@ -95,7 +95,7 @@ const inside = (p) => JSON.parse(cp.execFileSync('docker', ['exec', 'tapestry-se
     check('the foundation is in, and the way on is open', await button('Go to Home').isEnabled());
 
     await button('Install Dogs').click();
-    await page.getByText('11 nodes', { exact: true }).waitFor();
+    await page.getByText('Installed', { exact: true }).nth(2).waitFor();
     await shot('5-ready.png');
     await page.evaluate(() => localStorage.setItem('tapestry_appearance', 'dark'));
     await page.reload(); await button('Go to Home').waitFor(); await page.waitForLoadState('networkidle');

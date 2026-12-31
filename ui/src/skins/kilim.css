@@ -55,6 +55,8 @@
   --tp-fail-wash: #efe6cb;         /* quiet wash for parity; failure panels fill solid with --tp-fail */
   --tp-off: #efe6cb;               /* disabled control fill: quiet wash on both card and ground */
   --tp-on-off: #5b543d;            /* disabled control ink and edge */
+  --tp-off-ground: #dba70f;        /* an off button that only ever stands on the ground */
+  --tp-on-off-ground: #2b2204;     /* its ink */
   --tp-on-bar-hsl: 222.86 41.18% 6.67%;
   --tp-on-block-hsl: 228 26.32% 96.27%;
   --tp-on-fail-hsl: 46.67 100% 98.24%;
@@ -96,6 +98,8 @@
   --tp-fail-wash: #323d58;
   --tp-off: #323d58;
   --tp-on-off: #a9afbf;
+  --tp-off-ground: #1d2436;
+  --tp-on-off-ground: #a9afbf;
   --tp-on-bar-hsl: 228 26.32% 96.27%;
   --tp-on-block-hsl: 222.86 41.18% 6.67%;
   --tp-on-fail-hsl: 222.86 41.18% 6.67%;
@@ -879,6 +883,35 @@
 [data-skin="1"] .explorer .explorer-side .explorer-filter label {
   font-weight: 700;
 }
+/* A folded row is one bar (explorer.css), so the bar has the padding its cells had. */
+[data-skin="1"] .explorer .explorer-woven .explorer-table-folded thead tr {
+  padding-left: calc(var(--tp-lane) + var(--space-2));
+}
+[data-skin="1"] .explorer .explorer-woven .explorer-table-folded tbody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+[data-skin="1"] .explorer .explorer-woven .explorer-table-folded tbody tr:is(*, .explorer-row-selected) {
+  --fold-top: 9px;
+  --fold-end: calc(var(--tp-slant) + var(--space-2));
+  --fold-start: calc(var(--tp-lane) + var(--space-2));
+  padding-bottom: 11px;
+  border: 0;
+  background: none;                          /* the drawing is its ground */
+}
+[data-skin="1"] .explorer .explorer-table-folded .explorer-fold-figure {
+  font-weight: 640;
+}
+/* A phone: the sizes a page has there, on a page let go below 760 px. */
+@media (max-width: 699px) {
+  [data-skin="1"] .explorer:has(.explorer-phone-page) {
+    --control-h: 44px;
+  }
+  [data-skin="1"] .explorer .explorer-phone-page h1.h2 {
+    font-size: 28px;
+  }
+}
 /* Beside a left column the content stands on the page's own ground. */
 [data-skin="1"] .explorer .explorer-columns-main > :is(.explorer-table-card, .explorer-picture-card, .explorer-search-card, .explorer-mounted-card) {
   border-color: transparent !important;
@@ -1311,6 +1344,13 @@
 }
 [data-skin="1"] .explorer .explorer-setup-step-later .explorer-setup-note {
   color: var(--tp-text);
+}
+/* A step whose turn has not come stands on the ground: its off button is a patch of the ground with no edge. */
+[data-skin="1"] .explorer .explorer-setup-step-later button[style*="--font-sans"]:disabled {
+  border-color: transparent !important;
+  background: var(--tp-off-ground) !important;
+  color: var(--tp-on-off-ground) !important;
+  font-weight: 700 !important;
 }
 [data-skin="1"] .explorer .explorer-setup-step-running {
   --setup-fill: min(100%, max(var(--tp-lane), calc(var(--tp-slant) + var(--setup-p, 0) * (100% - var(--tp-slant)))));

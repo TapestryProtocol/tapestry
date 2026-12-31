@@ -5,10 +5,12 @@
  *
  *   appFiles(dist)                  the files of the build, as express.static serves them
  *   sendAppPage(file, req, res)     the page, for the catch-all route, which stands below the session
+ *   sendOlderPage(file, req, res)   a page of public/pages/, for the /legacy routes, which stand below it too
  *
  * On a brain, its owner and its admins get the page with one line more, the mark of src/lib/brainHome.js, so the app
- * knows what it is before it draws. Anyone else, and everyone on an install that isn't a brain, gets the file as it was
- * built: whoever isn't told by the mark can't tell from its absence either.
+ * knows what it is before it draws, and with the brain's icon for the tab (ADR brain-home/0006). Anyone else, and everyone
+ * on an install that isn't a brain, gets the file as it was built: whoever isn't told by the mark can't tell from its
+ * absence either.
  */
 
 const fs = require('fs');
@@ -49,4 +51,11 @@ function sendAppPage(file, req, res) {
   });
 }
 
-module.exports = { appFiles, sendAppPage };
+// The older pages the app links to. A brain's own icon goes on these; the other older pages are sent as they are.
+const LINKED_OLDER_PAGES = Object.freeze(['index.html', 'manage-administrators.html', 'task.html']);
+
+function sendOlderPage(file, req, res) {
+  return LINKED_OLDER_PAGES.includes(path.basename(file)) ? sendAppPage(file, req, res) : res.sendFile(file);
+}
+
+module.exports = { appFiles, sendAppPage, sendOlderPage, LINKED_OLDER_PAGES };

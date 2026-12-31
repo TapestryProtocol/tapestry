@@ -114,6 +114,7 @@
 const fs = require('fs');
 const path = require('path');
 const { jsxEnv, all, text } = require('./helpers/jsxRender');
+const { headingWords } = require('./helpers/sortHeading');
 
 const ROOT = path.resolve(__dirname, '..');
 const EXPLORER = path.join(ROOT, 'ui/src/pages/explorer');
@@ -1417,7 +1418,7 @@ test('WP1 (AC1): the bare Sets path opens Tree, with the switch "Show the sets a
     const t = p.env.tree;
     const cp4 = plain(fill(w.CP4[0], { concept: 'pets' }));
     if (!textHas(t, cp4)) wrong.push(`Table shows today's Sets table, captioned "${cp4}" (CP4)`);
-    const heads = visibleAll(t, (x) => x.props.role === 'columnheader' || (x.type === 'th' && x.props.scope === 'col')).map((x) => flat(strings(x, isButton).join(' ')));
+    const heads = visibleAll(t, (x) => x.props.role === 'columnheader' || (x.type === 'th' && x.props.scope === 'col')).map((x) => headingWords(x) ?? flat(strings(x, isButton).join(' ')));
     if (!w.X121.every((h) => heads.includes(h))) wrong.push(`Table shows the headings ${show(w.X121)} (X121); got ${show(heads)}`);
     if (!visibleAll(t, (x) => isButton(x) && flat(vtext(x)) === w.CH10[0]).length) wrong.push(`Table shows "${w.CH10[0]}" (CH10) for the owner`);
     const sw3 = theSwitch(t, 'pets');
