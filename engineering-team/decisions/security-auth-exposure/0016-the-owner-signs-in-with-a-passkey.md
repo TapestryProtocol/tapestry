@@ -111,6 +111,8 @@ No concepts, event kinds or firmware are touched.
    - Turning the setting off ends those sessions for good, and so does a start with another owner or address. As the server
      starts, each passkey that doesn't count then gets a new mark. The passkey counts again once the setting, the owner or
      the address is back, and the person signs in again.
+   - That step runs only at a start. The setting and the address can't change without one. The owner's key in the conf file
+     can: if it is changed and put back while the server runs, a session that made no request in between still stands.
    - The mark is there because a number can come again when `passkeys/` is deleted. A session of the passkey that had the
      number before doesn't match the new one.
 
