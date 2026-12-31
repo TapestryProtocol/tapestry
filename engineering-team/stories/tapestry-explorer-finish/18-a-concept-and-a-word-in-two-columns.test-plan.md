@@ -7,7 +7,7 @@
 
 ## Coverage map
 
-The CC tests are in `test/tapestry-explorer-concept-columns.test.js`. They were written before the code, and ten of the twelve failed. CC10 and CC11 passed, and guard what must stay.
+The CC tests are in `test/tapestry-explorer-concept-columns.test.js`. They were written before the code, and ten of the first twelve failed. CC10 and CC11 passed, and guard what must stay.
 
 | Criterion | Test | Before the change |
 |---|---|---|
@@ -21,6 +21,7 @@ The CC tests are in `test/tapestry-explorer-concept-columns.test.js`. They were 
 | AC7 | CC9: the mark on every tab, and the boxes with their names. CC12: the preview as a sheet | no mark |
 | AC7 | in a browser only: no sideways scroll at 320 px, no word cut, the table that scrolls by keyboard | |
 | AC8 | CC10: a node that is no word | passes |
+| AC9 | CC13: how both pages stand before and after a preview docks, at 1440, 1301, 1280 and 1024 px | written after the first build: the tabs went beside the name at 1440 px |
 
 ## Changed tests
 

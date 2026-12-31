@@ -18,6 +18,7 @@
  *   CC10 [AC8]  a node that is no word keeps its head and its row of tabs
  *   CC11 [AC1]  every state of a page has the trail once
  *   CC12 [AC7]  a row's preview in one column is a sheet
+ *   CC13 [AC9]  a docked preview leaves the name and the tabs where they stand
  */
 
 const fs = require('fs');
@@ -75,6 +76,7 @@ const graph = (over = () => null, sent = []) => (s) => {
     case 'describe-node': return ok({ node: wordRow(q.get('node'), 'dog'), author: { as: 'assistant', pubkey: null }, labels: [], tags: { total: 0, items: [] }, properties: [] });
     case 'list-core-nodes': return ok({ pov: POV, coreNodes: [{ role: 'conceptHeader', ...wordRow(DOG, 'dog') }, { role: 'superset', ...wordRow(SUP, 'superset for the concept of dogs') }], missing: [], total: 2, cursor: null });
     case 'list-concept-relationships': return ok({ pov: POV, relationships: [{ type: 'IS_THE_CONCEPT_FOR', from: { ...wordRow(DOG, 'dog'), element: false }, to: { ...wordRow(SUP, 'superset for the concept of dogs'), element: false }, listedBy: [], classThread: true }], total: 1, cursor: null });
+    case 'list-node-relationships': { const row = { type: 'IS_A_FRIEND_OF', from: ROVER, to: SPOT, node: { ...wordRow(SPOT, 'Spot'), kind: 'word', isWord: true } }; const none = { total: 0, matched: 0, offset: 0, relationships: [] }; return ok({ node: wordRow(ROVER, 'Rover'), pov: POV, types: [{ type: row.type, count: 1, out: 1, in: 0 }], tagCount: 0, hasAuthor: false, out: { total: 1, matched: 1, offset: 0, relationships: [row] }, in: none }); }
     case 'list-tapestries': return ok({ pov: POV, tapestries: [], total: 0, cursor: null });
     case 'list-validation-nodes':
       if (q.get('node') === TAG) return ok({ pov: POV, node: wordRow(TAG, null), concepts: [], validationNodes: [], place: null, tapestry: false, relationshipRecord: false });
@@ -277,13 +279,34 @@ test('CC11 [AC1]: reading, not read and not found each have the trail once, and 
   }
 });
 
+const preview = async (app, tree, name) => {
+  const b = all(tree(), (n) => n.type === 'button' && n.props['aria-label'] === fill(WORDS.AN1, { name }))[0];
+  assert(b, `the preview button of ${name}`);
+  b.props.onClick({ currentTarget: { isConnected: true, focus() {}, closest: () => null }, preventDefault() {}, stopPropagation() {} }); await settle(app);
+};
+
 test('CC12 [AC7]: a row\'s preview on a tab in one column is a sheet, and a floating card no more', async () => {
   await on(`${CONCEPT}/elements`, { width: 390 }, async (app, tree) => {
-    const b = all(tree(), (n) => n.type === 'button' && n.props['aria-label'] === fill(WORDS.AN1, { name: 'Rover' }))[0];
-    b.props.onClick({ currentTarget: { isConnected: true, focus() {}, closest: () => null }, preventDefault() {}, stopPropagation() {} }); await settle(app);
+    await preview(app, tree, 'Rover');
     const p = one(tree(), 'explorer-preview-panel');
     same([has(p, 'explorer-preview-sheet'), has(p, 'explorer-panel-floating')], [true, false], 'the preview');
   });
+});
+
+test('CC13 [AC9]: a preview that docks beside a concept\'s or a word\'s page leaves the arrangement as it was', async () => {
+  const stands = (tree) => String(one(tree, 'explorer-columns').props.className);
+  for (const [at, first] of [[`${CONCEPT}/elements`, 'Rover'], [WORD.replace('?', '/relationships?'), 'IS_A_FRIEND_OF']]) {
+    for (const [width, want] of [[1440, []], [1301, []], [1280, ['explorer-columns-over']], [1024, ['explorer-columns-over']]]) {
+      await on(at, { width }, async (app, tree) => {
+        const was = stands(tree());
+        same(['explorer-columns-over', 'explorer-columns-one'].filter((c) => was.split(' ').includes(c)), want, `${at} at ${width}, with no preview`);
+        await preview(app, tree, first);
+        const p = one(tree(), 'explorer-preview-panel');
+        same([has(p, 'explorer-preview-sheet'), has(p, 'explorer-panel-floating')], [false, false], `${at} at ${width}: the preview is docked`);
+        same(stands(tree()), was, `${at} at ${width}: how the page stands with the preview docked`);
+      });
+    }
+  }
 });
 
 async function run() {
