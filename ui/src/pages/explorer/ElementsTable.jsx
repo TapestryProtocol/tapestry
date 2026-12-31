@@ -4,10 +4,12 @@ import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { byName, moreWords, cellCheck, markRank, markCounts, stripLine } from '@tapestry/explorerConcept';
 import { canChange } from '@tapestry/explorerChange';
 import { opensNothing, valueText } from '@tapestry/explorerNonWord';
+import { markThreads } from '@tapestry/threads';
 import { Button } from './ds/Button';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
+import { FoldedNamed } from './FoldedCell';
 import MarkCell from './MarkCell';
 import MoreList from './MoreList';
 import NewElementForm from './NewElementForm';
@@ -52,6 +54,9 @@ import useTableView from './useTableView';
  *
  * After a concept is made (tapestry-explorer-change #15; ADR tapestry-explorer-change/0015 Decision 8) the Explorer
  * opens this tab with { focus: 'new-element' }: "New element" takes focus once for that location, for a reader who sees it.
+ *
+ * The threads beside the rows follow the marks (story tapestry-explorer-finish #21; ADR tapestry-explorer-finish/0013):
+ * the first is over a row that reads "Passes", the second over one that reads "Fails".
  *
  * A value node among the elements (story node-reduction-verdict #2; ADR node-reduction-verdict/0002 Decision 8) shows its
  * value as its name, with no link and no "Preview" unless its value is a UUID. Nothing checks it: its key is never asked
@@ -108,7 +113,7 @@ export default function ElementsTable() {
     newControl.current.focus();
   }, [focusNew, location.key]);
   const { link } = useTrailLinks();
-  const { saveSnapshot, openPreview, selectedPreviewKey } = usePanels();
+  const { saveSnapshot, openPreview, dropSheet, selectedPreviewKey, folded } = usePanels();
   const name = concept.name || WORDS.X84;
   const read = useReadAll(LIST, { concept: concept.key, sets: 'true', pov: 'everyone', limit: '200' }, 'elements', onReadStatus);
   useEffect(() => { if (read.state === IN) onCounts({ elements: read.rows.length }); }, [read.state, read.rows.length, onCounts]);
@@ -183,6 +188,7 @@ export default function ElementsTable() {
       mapRow: (r) => ({ rowKey: r.tapestryKey, name: nameOf(r) || WORDS.X84, lines: [nameOf(r) || WORDS.X84], target: opensNothing(r) ? null : { node: r.tapestryKey, from: concept.key }, from: concept.key }),
     }));
     const heading = parts(WORDS.X102[2], { concept: name });
+    const setsCell = (row) => <MoreList items={(Array.isArray(row.sets) ? row.sets : []).map((s) => ({ name: s.name, linkProps: s.tapestryKey ? link({ node: s.tapestryKey }, { table: 'elements', name: s.name }) : null }))} />;
     return [
       {
         key: 'name',
@@ -199,7 +205,9 @@ export default function ElementsTable() {
         term: WORDS.X102[1],
         width: none ? '55%' : '25%',
         control: (row) => setNames(row).length > 2,
-        cell: (row) => <MoreList items={(Array.isArray(row.sets) ? row.sets : []).map((s) => ({ name: s.name, linkProps: s.tapestryKey ? link({ node: s.tapestryKey }, { table: 'elements', name: s.name }) : null }))} />,
+        cell: setsCell,
+        fold: (row) => <FoldedNamed term={WORDS.X102[1]}>{setsCell(row)}</FoldedNamed>,
+        foldLine: true,
       },
       ...(none ? [] : [{
         key: 'marks',
@@ -209,6 +217,7 @@ export default function ElementsTable() {
         sortWords: WORDS.X243,
         sortOff: checking,
         describedBy,
+        foldLine: true,
         cell: (row) => (
           <MarkCell entry={marks.marks.get(row.tapestryKey) || null} answered={valueText(row) !== null || marks.marks.has(row.tapestryKey)} checking={checking} conceptKey={concept.key} />
         ),
@@ -256,6 +265,9 @@ export default function ElementsTable() {
         onView={onView}
         spec={spec}
         columns={columns}
+        rowThreads={(shown) => markThreads(shown.map((row) => markOfKey.get(row.tapestryKey)))}
+        folded={folded}
+        onMoved={dropSheet}
         choices={choices}
         choicesNote={note}
         holdChoice={checking && view.choice !== VIEW.choices[0]}

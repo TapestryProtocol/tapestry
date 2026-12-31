@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { WORDS, fill } from '@tapestry/explorerWords';
 import { auditOf, TABLE } from '@tapestry/explorerJsonSchemas';
 import { readView, withView } from '@tapestry/explorerTable';
+import { schemaThreads } from '@tapestry/threads';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
 import Mark from './Mark';
@@ -23,6 +24,9 @@ import { useTrailLinks } from './useTrail';
  * The table's view stands in the address. Its panel, closed at first, holds the filters, the sort, the order and the rows
  * a page. A row's one link is its concept's name, to that concept's own Health Audit tab, or to its Overview when it has
  * no superset and so no such tab.
+ *
+ * The first thread is over a JSON Schema that matches its property tree, the second over one that differs (story
+ * tapestry-explorer-finish #21; ADR tapestry-explorer-finish/0013).
  */
 
 const [OPEN, HIDE, FILTERS_ON, FILTER_ON, WHICH, ...PANEL] = WORDS.HA34;
@@ -110,6 +114,7 @@ function Audit({ concepts }) {
         onView={onView}
         spec={TABLE}
         columns={columns}
+        rowThreads={schemaThreads}
         choices={choices}
         choicesNote={without && <p className="body-small explorer-audit-without">{without}</p>}
         filterLabel={WORDS.X79[0]}

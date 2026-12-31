@@ -34,6 +34,11 @@ export function FoldedSits({ placement, children }) {
   return placement && placement.reading === 'under-none' ? <span className="explorer-fold-none">{children}</span> : children;
 }
 
+/** A cell that a bar could not tell from another, after the words of its column's heading. */
+export function FoldedNamed({ term, children }) {
+  return <><span className="explorer-fold-term">{term}</span>{' '}{children}</>;
+}
+
 export function FoldedUnread({ term, words }) {
   return <><span className="explorer-fold-term">{term}</span>{` ${words}`}</>;
 }

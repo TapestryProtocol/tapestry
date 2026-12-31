@@ -5,6 +5,7 @@ import { isNonWordKind, opensNothing } from '@tapestry/explorerNonWord';
 import { LABELS, SPEC, kindWords, shownName, nameCaption, labelTags, conceptsCell, labelsTail } from '@tapestry/explorerNodes';
 import { readView, withView } from '@tapestry/explorerTable';
 import { filterTapestryNodes, graphPhrase, inByLabel, missingLabel, tapestryNodesTotal } from '@tapestry/explorerTapestry';
+import { tapestryNodeThreads } from '@tapestry/threads';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
@@ -54,6 +55,9 @@ function nameWords(row, to = null) {
  * The Nodes table when viewing a single tapestry (`CP9`, `L22`, `X173`–`X176`, `L17`; B29).
  * Shows every held node from `describe-tapestry` plus any unresolved listed entry (`X175`) with no link or Preview.
  * A value whose key is no UUID has neither too (ADR node-reduction-verdict/0002 Decision 8).
+ *
+ * The first thread is over a node the tapestry's list names, the second over one a concept's graph lists (story
+ * tapestry-explorer-finish #21; ADR tapestry-explorer-finish/0013).
  */
 export default function TapestryNodesTable() {
   const { tapestryData, tapestryName, retryTapestry } = useGraph();
@@ -232,12 +236,14 @@ export default function TapestryNodesTable() {
           onView={onView}
           spec={tableSpec}
           columns={columns}
+          rowThreads={tapestryNodeThreads}
           filterLabel={WORDS.X79[1]}
           noun={NOUN}
           rowKey={(row) => (row._missing ? `missing:${row._index}:${row.uuid || row.slug || ''}` : row.tapestryKey)}
           rowName={(row) => (row._missing ? missingLabel(row, WORDS) : (shownName(row) || WORDS.X84))}
           describe={descriptionOf}
           wide
+          tableClass="explorer-table-close"
           address={location.key}
           totalTail={labelsTail(view.labels || [], WORDS)}
           totalOverride={totalOverride}

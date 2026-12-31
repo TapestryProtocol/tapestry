@@ -12,8 +12,11 @@
 
 const fs = require('fs');
 const path = require('path');
-const { parseCss, hexToRgb, contrast } = require('./appearance-setting.test.js').helpers;
+const { parseCss: parse, hexToRgb, contrast } = require('./appearance-setting.test.js').helpers;
 const { jsxEnv } = require('./helpers/jsxRender');
+
+/** A skin's rules inside @container are read too, so that none is outside these checks. */
+const parseCss = (css) => parse(css, { containers: true });
 
 const ROOT = path.resolve(__dirname, '..');
 const NL = String.fromCharCode(10);
@@ -63,11 +66,11 @@ test('LN1: every rule of linen.css needs data-skin="2" on <html>, so without it 
   assert(parseCss(css).length > 100, 'the stylesheet was read');
   assert(loose(css).length === 0, `each selector starts with ${HERE}; these don't: ${show(loose(css))}`);
   // The check finds a rule that would leak: one of its own, one after a comma, and one inside a media query.
-  for (const [leak, want] of [['.explorer a { color: red }', '.explorer a'], [`${HERE} a, .explorer b { color: red }`, '.explorer b'], [`@media (max-width: 9px) { :root { color: red } }`, ':root']]) {
+  for (const [leak, want] of [['.explorer a { color: red }', '.explorer a'], [`${HERE} a, .explorer b { color: red }`, '.explorer b'], [`@media (max-width: 9px) { :root { color: red } }`, ':root'], [`@container (max-width: 9px) { main { color: red } }`, 'main']]) {
     assert(show(loose(`${css}${NL}${leak}`)) === show([want]), `the check names ${want}; got ${show(loose(`${css}${NL}${leak}`))}`);
   }
   const at = [...new Set(bare(css).match(/@[\w-]+/g))].sort();
-  assert(at.every((a) => ['@font-face', '@media'].includes(a)), `and nothing else applies to a page by itself, such as an @import or an @layer; got ${show(at)}`);
+  assert(at.every((a) => ['@container', '@font-face', '@media'].includes(a)), `and nothing else applies to a page by itself, such as an @import or an @layer; got ${show(at)}`);
 });
 
 test("LN2: Linen's fonts have names of their own, and no other stylesheet asks for them", () => {

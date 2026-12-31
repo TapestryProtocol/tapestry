@@ -665,7 +665,7 @@
 }
 /* A table with less room than its cells can be read in keeps 640 px and scrolls sideways in its own box. */
 @container (max-width: 639px) {
-  .explorer .explorer-columns-tabs .explorer-scroll > .explorer-table,
+  .explorer .explorer-columns-tabs .explorer-scroll > .explorer-table:not(.explorer-table-folded),
   .explorer .explorer-columns-tabs .explorer-compared-scroll > .explorer-compared-table {
     min-width: 640px;
   }
@@ -679,6 +679,11 @@
     box-sizing: border-box;
     width: 100cqi;
     margin-inline: 0;
+  }
+  /* It has no room beside the threads, so it stands over them. */
+  .explorer .explorer-columns-tabs .explorer-woven .explorer-row-under > * {
+    z-index: 1;
+    background: var(--surface-card);
   }
 }
 /* Over a tab's rows: its name and its line at the left, its button at the right of the same row. */
@@ -993,7 +998,8 @@
 .explorer .explorer-table-folded .explorer-num .explorer-sort {
   flex-direction: row;
 }
-.explorer .explorer-table-folded thead .explorer-col-preview {
+.explorer .explorer-table-folded thead .explorer-col-preview,
+.explorer .explorer-scroll.explorer-scroll-folded .explorer-table.explorer-table-folded thead tr .explorer-col-controls {
   display: none;
 }
 .explorer .explorer-table.explorer-table-folded tbody tr {
@@ -1030,6 +1036,46 @@
   position: absolute;
   top: calc(var(--fold-top, var(--space-2)) + (1.625rem - var(--control-h)) / 2);   /* level with a name's first line */
   right: var(--fold-end, var(--space-3));
+}
+/* A form or a card under a folded row is a block of its own, not a bar. */
+.explorer .explorer-scroll.explorer-scroll-folded .explorer-table.explorer-table-folded tbody tr:has(td.explorer-row-under) {
+  display: block;
+  padding: 0;
+}
+/* The controls at a row's end are a bar's last lines. */
+.explorer .explorer-table.explorer-table-folded tbody td.explorer-set-controls {
+  flex: 1 1 100%;
+  margin-left: calc(-1 * var(--space-2));    /* a control's words start where the other lines do */
+  white-space: normal;
+}
+/* A property's controls are its bar's last lines, so the copy under its name goes. */
+.explorer .explorer-scroll.explorer-scroll-folded .explorer-table.explorer-table-folded thead tr .explorer-property-controls-col,
+.explorer .explorer-table-folded .explorer-property-stack > .explorer-property-under,
+.explorer .explorer-scroll.explorer-scroll-folded .explorer-table.explorer-table-folded tbody tr td:empty {
+  display: none;
+}
+.explorer .explorer-table.explorer-table-folded tbody td.explorer-property-controls-col {
+  flex: 1 1 100%;
+  width: auto;
+  margin-left: calc(-1 * var(--space-2));
+}
+.explorer .explorer-table.explorer-table-folded :is(th,td)[class*="explorer-prop-col-"] {
+  width: auto;
+}
+.explorer .explorer-table-folded .explorer-property-controls {
+  justify-content: flex-start;
+}
+.explorer .explorer-property-fold {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+}
+.explorer .explorer-property-fold > .explorer-text-control {
+  margin-left: calc(-1 * var(--space-2));
+}
+.explorer .explorer-table-folded .explorer-property-stack > :is(.explorer-property-text,.explorer-property-cap) {
+  padding: 0;
 }
 /* A phone zoomed to 200%: a bar has no room for both, so "Preview" is its last line. */
 @media (max-width: 279px) {
@@ -4592,6 +4638,12 @@
 /* "Change where {name} sits" and "Delete {name}…" at a row's end, after "Preview", kept on one line. */
 .explorer .explorer-set-controls {
   white-space: nowrap;
+  text-align: right;
+}
+
+/* Beside the threads a row has less room, so the count's heading takes two lines. */
+.explorer .explorer-woven > .explorer-sets-change-table thead .explorer-num .explorer-sort {
+  white-space: normal;
   text-align: right;
 }
 

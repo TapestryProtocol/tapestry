@@ -6,8 +6,9 @@ import {
   PAGE, FILTER_PAUSE, LABELS, SPEC, requestOf, pagedOf, labelsTail, kindWords, shownName, nameCaption, labelTags,
   conceptsCell, settleLabels, overOf, labelOff,
 } from '@tapestry/explorerNodes';
-import { markCountsOf, markPage, nodeCell, stitchPage } from '@tapestry/explorerNodeMarks';
+import { markCountsOf, markOfEntry, markPage, nodeCell, stitchPage } from '@tapestry/explorerNodeMarks';
 import { isGraphFailure } from '@tapestry/explorerFailure';
+import { markThreads } from '@tapestry/threads';
 import { Button } from './ds/Button';
 import { Card } from './ds/Card';
 import ExplorerTable, { ChoiceButton } from './ExplorerTable';
@@ -34,6 +35,9 @@ import { usePanels } from './PanelsContext';
  * a newer one. While a read runs after rows show, the rows stay and ExplorerTable reads X77; a failed read keeps them
  * under the strip X35, whose "Try again" repeats that read. A first read shows the skeleton under X85, or X43 when it
  * fails. A graph with no node shows L17. A 401 or a 403 from either read goes to the gate.
+ *
+ * The first thread is over a word that reads "Passes", the second over one that reads "Fails" (story
+ * tapestry-explorer-finish #21; ADR tapestry-explorer-finish/0013).
  *
  * The view lives in the address (useTableView), with the pressed labels. Once the counts are in, a pressed label whose
  * count is 0 leaves the address. An answer for a page past the end names the last page, which the address then takes.
@@ -522,6 +526,7 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
           onView={onView}
           spec={SPEC}
           columns={columns}
+          rowThreads={(shownRows) => markThreads(shownRows.map((row) => (row.kind === 'word' ? markOfEntry(entries.get(row.tapestryKey)) : null)))}
           filterLabel={WORDS.X79[1]}
           noun={NOUN}
           rowKey={(row) => row.tapestryKey}
@@ -529,6 +534,7 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
           describe={descriptionOf}
           strip={strip}
           wide
+          tableClass="explorer-table-close"
           address={address}
           paged={screen.paged}
           totalTail={labelsTail(screen.labels, WORDS)}

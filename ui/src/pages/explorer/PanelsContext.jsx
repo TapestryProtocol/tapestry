@@ -42,7 +42,8 @@ export function buildTableListSnapshot({ table, conceptKey = null, nodeKey = nul
  * `arrangement` is how a page with a left column stands in the window (PageColumns.jsx). A panel beside it changes nothing
  * in it (ADR tapestry-explorer-finish/0011 Decision 2).
  *
- * `folded` says that the concepts page draws each row as one bar, `sheet` that the preview stands over the rows, there and
+ * `folded` says that a list built on the shared table draws each row as one bar, on the concepts page and in the tabs of a
+ * concept and a word, `sheet` that the preview stands over the rows, there and
  * on a concept's or a word's page in one column, and `opener` is the control that opened it (ADR
  * tapestry-explorer-finish/0009).
  *
@@ -164,12 +165,13 @@ export function PanelsProvider({ children }) {
     [windowWidth, docked, preview],
   );
 
-  // The concepts page folds its rows while the window makes it one column. On folded rows the preview is a sheet (ADR tapestry-explorer-finish/0009 Decisions 3 and 4), and so it is
+  // The concepts page, a concept's and a word's fold the rows of their lists while the window makes them one column (ADR
+  // tapestry-explorer-finish/0013 Decision 4). On the concepts page's folded rows the preview is a sheet (ADR tapestry-explorer-finish/0009 Decisions 3 and 4), and so it is
   // on a concept's and a word's page in a window that narrow, under the row it was opened from (ADR
   // tapestry-explorer-finish/0010 Decision 6). A picture's preview has no row and floats as before.
   const narrow = arrangement === 'one';
-  const folded = page.kind === 'concepts' && narrow;
-  const sheet = Boolean(preview) && (folded || (narrow && columns > 0 && Boolean(opener)));
+  const folded = narrow && ['concepts', 'concept', 'node'].includes(page.kind);
+  const sheet = Boolean(preview) && ((page.kind === 'concepts' && narrow) || (narrow && columns > 0 && Boolean(opener)));
   const listSheet = listed && listPlace === 'sheet';
 
   // A sheet moves the window by itself, so only a preview over or beside a wider page is held still.

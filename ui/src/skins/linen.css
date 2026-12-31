@@ -663,6 +663,43 @@
 [data-skin="2"] .explorer .explorer-side .explorer-filter label {
   font-weight: 500;
 }
+/* Beside the threads a property's sixth column has no room in a box this narrow: its controls stand under the name, as
+   they do under 1024 px (explorer.css). */
+@container (max-width: 920px) {
+  [data-skin="2"] .explorer .explorer-woven .explorer-table:not(.explorer-table-folded) .explorer-property-controls-col {
+    display: none;
+  }
+  [data-skin="2"] .explorer .explorer-woven .explorer-table:not(.explorer-table-folded) .explorer-property-under {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  [data-skin="2"] .explorer .explorer-woven .explorer-table:not(.explorer-table-folded) .explorer-prop-col-name {
+    width: 24%;
+  }
+}
+/* Both Nodes lists and a concept's Relationships have columns that do not break. In a box this narrow they stand closer,
+   so that beside the threads the last of them is still in it. */
+@container (max-width: 720px) {
+  [data-skin="2"] .explorer .explorer-woven .explorer-table-close:not(.explorer-table-folded) > :is(thead, tbody) > tr > :is(th, td):not(:first-child, :last-child) {
+    padding-inline: var(--space-1);
+  }
+  [data-skin="2"] .explorer .explorer-woven .explorer-table-close:not(.explorer-table-folded) > tbody > tr > td:last-child {
+    padding-left: var(--space-1);
+  }
+  /* A heading's words are inset by --space-2 of their own, and start where its column's do. */
+  [data-skin="2"] .explorer .explorer-woven .explorer-table-close:not(.explorer-table-folded) > thead > tr > th:not(:first-child) {
+    padding-left: 0;
+  }
+  [data-skin="2"] .explorer .explorer-woven .explorer-table-close:not(.explorer-table-folded) > thead > tr > th:not(:first-child) .explorer-heading {
+    margin-left: calc(-1 * var(--space-1));
+  }
+}
+/* A form or a card that a row opens under itself stands beside the threads where it has room to. */
+@container (min-width: 640px) {
+  [data-skin="2"] .explorer .explorer-scroll.explorer-woven .explorer-table td.explorer-row-under {
+    padding-left: calc(var(--tp-lane) + var(--space-2));
+  }
+}
 /* A folded row is one line of the list (explorer.css), so it has the padding and the ground its cells had. */
 [data-skin="2"] .explorer .explorer-woven .explorer-table-folded thead tr {
   padding-left: calc(var(--tp-lane) + var(--space-2));

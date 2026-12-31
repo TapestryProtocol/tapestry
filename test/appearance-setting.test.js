@@ -284,7 +284,7 @@ test('P4 matchMedia that throws as well: the script falls back to light and neve
  * @font-face, @keyframes and other at-rules skipped. Returns [{ context, selector, decls: [[prop, value]] }], one
  * entry per selector of a selector list.
  */
-function parseCss(text) {
+function parseCss(text, { containers = false } = {}) { // containers: read the rules inside @container too
   const src = text.replace(/\/\*[\s\S]*?\*\//g, '');
   const rules = [];
   function readBlock(start) { // src[start] === '{'; returns [body, indexAfterClose]
@@ -305,7 +305,7 @@ function parseCss(text) {
       if (open === -1 || open >= to) break;
       const prelude = src.slice(i, open).replace(/\s+/g, ' ').trim().replace(/^[;}\s]+/, '');
       const [body, after] = readBlock(open);
-      if (prelude.startsWith('@media') || prelude.startsWith('@supports')) {
+      if (prelude.startsWith('@media') || prelude.startsWith('@supports') || (containers && prelude.startsWith('@container'))) {
         walk(open + 1, after - 1, (context ? context + ' ' : '') + prelude);
       } else if (!prelude.startsWith('@')) {
         const decls = [];

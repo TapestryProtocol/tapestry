@@ -4,9 +4,11 @@ import { WORDS, FILLS, parts, within } from '@tapestry/explorerWords';
 import { listedByWords, openingTypes } from '@tapestry/explorerConcept';
 import { opensNothing, valueText } from '@tapestry/explorerNonWord';
 import { settleTypes } from '@tapestry/explorerTable';
+import { relationshipThreads } from '@tapestry/threads';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
+import { FoldedNamed } from './FoldedCell';
 import Parts from './Parts';
 import TabHead from './TabHead';
 import { useTrailLinks } from './useTrail';
@@ -30,6 +32,9 @@ import { WordRelationshipsView } from './WordRelationships';
  * HAS_ELEMENT; the chosen types live in the address, and once the rows show, a type the table does not hold leaves it.
  * While it reads, X85 over still skeleton rows and no type buttons; a failed read shows X43 with "Try again", which
  * repeats that read alone.
+ *
+ * The first thread is over a relationship along the class thread; the second is over none (story tapestry-explorer-finish
+ * #21; ADR tapestry-explorer-finish/0013).
  *
  * An end that is a value node shows its value in plain text, and its relationship has no page either, so the row has no
  * link on its type and no "Preview" (story node-reduction-verdict #2; ADR node-reduction-verdict/0002 Decision 8).
@@ -71,7 +76,7 @@ export default function RelationshipsTable() {
 
 function ConceptRelationshipsTable({ concept, onReadStatus }) {
   const { link } = useTrailLinks();
-  const { saveSnapshot, openPreview, selectedPreviewKey } = usePanels();
+  const { saveSnapshot, openPreview, dropSheet, selectedPreviewKey, folded } = usePanels();
   const name = concept.name || WORDS.X84;
   const read = useReadAll(LIST, { concept: concept.key, pov: 'everyone', limit: '200' }, 'relationships', onReadStatus);
   const rows = read.rows;
@@ -114,9 +119,9 @@ function ConceptRelationshipsTable({ concept, onReadStatus }) {
     }));
     return [
       { key: 'from', term: WORDS.X112[0], width: '28%', cell: (row) => endCell(row.from, concept.key, link) },
-      { key: 'type', term: WORDS.X112[1], width: '24%', cell: (row) => (opens(row) ? <Link {...link({ relationship: { type: row.type, from: row.from.tapestryKey, to: row.to.tapestryKey } }, { table: 'relationships' })} onClick={keepList} className="explorer-link mono">{row.type}</Link> : <span className="mono">{row.type}</span>) },
-      { key: 'to', term: WORDS.X112[2], width: '28%', cell: (row) => endCell(row.to, concept.key, link) },
-      { key: 'listed', term: WORDS.X112[3], width: '20%', cell: listed },
+      { key: 'type', term: WORDS.X112[1], width: '24%', foldLine: true, cell: (row) => (opens(row) ? <Link {...link({ relationship: { type: row.type, from: row.from.tapestryKey, to: row.to.tapestryKey } }, { table: 'relationships' })} onClick={keepList} className="explorer-link mono">{row.type}</Link> : <span className="mono">{row.type}</span>) },
+      { key: 'to', term: WORDS.X112[2], width: '28%', foldLine: true, cell: (row) => endCell(row.to, concept.key, link), fold: (row) => <FoldedNamed term={WORDS.X112[2]}>{endCell(row.to, concept.key, link)}</FoldedNamed> },
+      { key: 'listed', term: WORDS.X112[3], width: '20%', foldLine: true, cell: listed, fold: (row) => <FoldedNamed term={WORDS.X112[3]}>{listed(row)}</FoldedNamed> },
     ];
   }, [concept.key, link, saveSnapshot, name, rows, view, spec]);
 
@@ -136,6 +141,10 @@ function ConceptRelationshipsTable({ concept, onReadStatus }) {
         onView={onView}
         spec={spec}
         columns={columns}
+        rowThreads={relationshipThreads}
+        folded={folded}
+        tableClass="explorer-table-close"
+        onMoved={dropSheet}
         filterLabel={WORDS.X79[5]}
         noun={NOUN}
         rowKey={rowKey}
