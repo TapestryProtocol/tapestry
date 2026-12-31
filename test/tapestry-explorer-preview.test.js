@@ -12,6 +12,14 @@
  *   PV4  [19 AC2]  every page with a left column stands as it stood when a preview opens and closes
  *   PV5  [19 AC3]  the pressed row, and what a reader sees, are put back where they were
  *   PV6  [19 AC4]  a list of concepts with too little room beside a preview leaves out "Sits under", and no other column
+ *   PV7  [20 AC1]  a concept's preview from top to bottom
+ *   PV8  [20 AC2]  the bars of every reading of where a concept sits, and which thread passes over them
+ *   PV9  [20 AC2]  a word's bars, only where the page holds its one concept, with no thread and no read added
+ *   PV10 [20 AC3]  the figures and the line under each
+ *   PV11 [20 AC4]  every other kind: what it said, in the order it said it, with no bars
+ *   PV12 [20 AC5]  the tabs, the wide form, reading and failure
+ *   PV13 [20 AC1]  the same inside docked, floating and as a sheet
+ *   PV14 [20 AC6]  what both looks say of the block, and the ring of its tabs
  */
 
 const fs = require('fs');
@@ -210,6 +218,137 @@ test('PV6 [19 AC4]: in a box of 700 px or less beside a docked preview, a list o
     same(table.length, 1, 'the class');
     same(flat(all(table[0], (n) => n.type === 'th' && n.props.scope === 'col')[4]), WORDS.X86[4], 'the fifth column');
   });
+});
+
+// ── What it holds ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+const inside = (tree) => byClass(tree, 'explorer-preview-panel')[0];
+const bars = (tree) => byClass(inside(tree), 'explorer-preview-bars').map((ol) => all(ol, (n) => n.type === 'li').map(flat))[0] || null;
+/** What the panel's thread layer was asked to draw. */
+const loomStub = (asked) => (h) => ({ 'skins/Loom': { __esModule: true, default: (p) => { asked.push(p); return h('svg', { className: 'skin-loom', 'aria-hidden': 'true' }); } } });
+const ofPreview = (asked) => asked.filter((p) => p.rows === '.explorer-preview-bars > li').pop() || null;
+/** The parts of the block, in the order a reader meets them. */
+const partsOf = (tree) => all(inside(tree), (n) => ['explorer-preview-kind', 'explorer-preview-name', 'explorer-text-control', 'explorer-preview-bars', 'explorer-preview-under', 'explorer-preview-dl', 'explorer-preview-counts', 'explorer-open-link'].some((c) => has(n, c)))
+  .map((n) => String(n.props.className).split(' ').find((c) => c.startsWith('explorer-preview-') || c === 'explorer-open-link' || c === 'explorer-text-control'));
+const figures = (tree) => byClass(inside(tree), 'explorer-preview-count').map((d) => [flat(all(d, (n) => n.type === 'dt')[0]), flat(byClass(d, 'explorer-preview-figure')[0]), byClass(d, 'explorer-preview-soft').map(flat).join('')]);
+const fields = (tree) => byClass(inside(tree), 'explorer-preview-field').map((d) => [flat(all(d, (n) => n.type === 'dt')[0]), flat(all(d, (n) => n.type === 'dd')[0])]);
+const ask = (path) => (s) => s.includes(path);
+
+/** A preview opened on `target` from the concepts page, as any page opens one. */
+async function showing(target, opts, fn) {
+  let panelsNow = null; const asked = []; grab = () => null;
+  const { over, ...rest } = opts;
+  await on('/explorer/concepts', { ...rest, over, stubs: (h) => ({ ...loomStub(asked)(h), 'pages/explorer/PageLine': { __esModule: true, default: () => { panelsNow = grab(); return null; } } }) }, async (app, tree) => {
+    const { usePanels } = app.env.load(EX('PanelsContext.jsx'));
+    grab = usePanels; app.env.rerender?.(); await settle(app);
+    if (!panelsNow) { await press(app.env, all(tree(), (n) => n.type === 'button' && n.props['aria-sort-key'])[0] || all(tree(), (n) => n.type === 'button' && flat(n) === WORDS.X86[1])[0]); await settle(app); }
+    panelsNow.openPreview(target); await settle(app);
+    await fn(app, tree, asked);
+  });
+}
+let grab = () => null;
+
+test('PV7 [20 AC1]: a concept\'s preview has its kind, its name, "Close", its bars, where it sits, its names and description, its counts, then "Open"', async () => {
+  await on('/explorer/concepts', {}, async (app, tree) => {
+    await preview(app, tree, 'dog');
+    same(partsOf(tree()), ['explorer-preview-kind', 'explorer-preview-name', 'explorer-text-control', 'explorer-preview-bars', 'explorer-preview-under', 'explorer-preview-dl', 'explorer-preview-counts', 'explorer-open-link'], 'the order');
+    same(bars(tree()), ['word', 'mammal', 'dog'], 'the bars, the concept itself last');
+    const under = byClass(inside(tree()), 'explorer-preview-under')[0];
+    same([flat(under), all(under, (n) => n.type === 'a').length, all(under, (n) => n.type === 'strong').map(flat)], ['Under mammal, then word', 0, ['mammal', 'word']], 'where it sits');
+    same(byClass(inside(tree()), 'explorer-preview-bars')[0].props['aria-label'], WORDS.X86[4], 'the bars have the name of the column');
+    same(fields(tree()), [[WORDS.X93[0], fill(WORDS.X93[1], { singular: 'dog', plural: 'dogs' })], [WORDS.X93[2], 'A domesticated canine.']], 'the lines');
+    await press(app.env, closeOf(tree())); await settle(app);
+    await preview(app, tree, 'orphan');
+    same([flat(inside(tree())).includes(WORDS.X92), flat(inside(tree())).includes(WORDS.X100), bars(tree()), figures(tree()), byClass(inside(tree()), 'explorer-open-link').length], [true, true, null, [], 1], 'a concept with no superset');
+  });
+});
+
+test('PV8 [20 AC2]: the bars go from the top concept to the concept itself, for every reading, and the thread over them is the one its row has in the list', async () => {
+  const six = ['one', 'two', 'three', 'four', 'five', 'word'];
+  const cases = [
+    [{ reading: 'reaches-word', chain: [ref(MAMMAL, 'mammal'), ref(WORD, 'word')], steps: [] }, ['word', 'mammal', 'dog'], [0]],
+    [{ reading: 'reaches-word', chain: six.map((n, i) => ref(k(40 + i), n)), steps: [] }, [...six].reverse().concat('dog'), [0]],
+    [{ reading: 'outside', chain: [ref(MAMMAL, 'mammal')], steps: [] }, ['mammal', 'dog'], [1]],
+    [{ reading: 'under-none', chain: [], steps: [] }, ['dog'], [1]],
+    [{ reading: 'is-word', chain: [], steps: [] }, ['dog'], [0]],
+    [{ reading: 'outside', chain: [ref(MAMMAL, null)], steps: [] }, [WORDS.X84, 'dog'], [1]],
+  ];
+  for (const [placement, want, thread] of cases) {
+    const asked = [];
+    await on('/explorer/concepts', { stubs: loomStub(asked), over: (op) => (op === 'list-concepts' ? ok({ pov: POV, concepts: [conceptRow({ placement })], total: 1, cursor: null, word: WORD }) : null) }, async (app, tree) => {
+      await preview(app, tree, 'dog');
+      same(bars(tree()), want, placement.reading);
+      const drawn = ofPreview(asked);
+      same([drawn.over, drawn.threads, drawn.tone], [want.map(() => thread), [true, true], want.map((_, i) => (i === want.length - 1 ? 'black' : 'white'))], `${placement.reading}: the threads`);
+    });
+  }
+});
+
+test('PV9 [20 AC2]: a word\'s preview has the bar of its concept where the page holds one, with no thread and no read added, and none where it belongs to several', async () => {
+  const asked = [];
+  await on('/explorer/nodes', { stubs: loomStub(asked) }, async (app, tree) => {
+    await preview(app, tree, 'Rover');
+    same([bars(tree()), ofPreview(asked).over, ofPreview(asked).threads], [['dog', 'Rover'], [[], []], [false, false]], 'one concept');
+    same(app.sent.filter((s) => /^(list-concepts|describe-concept)/.test(s)).length, 0, 'no read of the concept');
+  });
+  const two = (op) => (op === 'list-nodes' ? ok({ pov: POV, wordKey: WORD, total: 1, matched: 1, offset: 0, nodes: [{ ...wordRow(ROVER, 'Rover'), labels: ['ListItem'], kind: 'word', workedOutName: null, concepts: [ref(DOG, 'dog'), ref(MAMMAL, 'mammal')], description: null }], bound: 50000, held: 1, listed: true }) : null);
+  await on('/explorer/nodes', { over: two }, async (app, tree) => { await preview(app, tree, 'Rover'); same(bars(tree()), null, 'two concepts'); });
+});
+
+test('PV10 [20 AC3]: a concept\'s sets, properties and elements are large figures, each with its label and a line that says what it counts', async () => {
+  await on('/explorer/concepts', {}, async (app, tree) => {
+    await preview(app, tree, 'dog');
+    same(figures(tree()), [[WORDS.X86[1], '2', 'Named groups of those elements'], [WORDS.X86[2], '1', 'The fields those elements have'], [WORDS.X86[3], '1,234,567', 'The words that belong to it']], 'the figures');
+  });
+});
+
+test('PV11 [20 AC4]: every other kind says what it said, in its order, with no bars; a set\'s counts are large', async () => {
+  const nonWord = (data) => (op) => (op === 'describe-non-word' ? ok(data) : null);
+  const cases = [
+    [{ kind: 'set', key: k(30), name: 'puppies', row: { inside: [ref(k(31), 'pets')], elements: 12, setsInside: 3 } }, null, [[WORDS.X147[0], 'pets']], [[WORDS.X147[2], '12', ''], [WORDS.X147[1], '3', '']], 1],
+    [{ kind: 'relationship', name: 'IS_A', relationship: { type: 'IS_A', from: ROVER, to: DOG }, sentence: 'Rover is a dog.', row: { type: 'IS_A', from: ref(ROVER, 'Rover'), to: ref(DOG, 'dog') } }, null, [[WORDS.X159[2], 'Rover'], [WORDS.X159[1], 'IS_A'], [WORDS.X159[3], 'dog']], [], 1],
+    [{ kind: 'tag-node', key: k(32), name: 'json tag' }, nonWord({ tag: { type: 'json', value: '{}', belongsTo: ref(ROVER, 'Rover') } }), [[WORDS.X162[0], 'json'], [WORDS.X162[1], '{}'], [WORDS.X162[2], 'Rover']], [], 1],
+    [{ kind: 'change-entry', key: k(33), name: 'rename' }, nonWord({ change: { at: '2026-12-01', operation: 'rename', touchedCount: 1200 } }), [[WORDS.X163[0], '2026-12-01'], [WORDS.X163[2], 'rename'], [WORDS.X163[3], '1,200']], [], 1],
+    [{ kind: 'placeholder', key: k(34), name: 'placeholder' }, nonWord({ placeholder: { standsFor: 'a cat' } }), [[WORDS.X167[0], 'a cat']], [], 1],
+    [{ kind: 'word-atom', key: k(35), name: 'breed', field: 'dog.breed', value: 'collie', opens: false }, null, [[WORDS.AT11[0], 'dog.breed'], [WORDS.AT11[1], 'collie']], [], 0],
+    [{ kind: 'dashed-join', id: 'j', name: 'a join', items: [{ sentence: 'One provides values for the other.', type: 'IS_A', fromKey: ROVER, toKey: DOG, linkLabel: 'breed' }] }, null, [], [], 0],
+  ];
+  for (const [target, over, lines, counts, opens] of cases) {
+    await showing(target, { over: over || undefined }, async (app, tree) => {
+      same([fields(tree()), figures(tree()), bars(tree()), byClass(inside(tree()), 'explorer-open-link').length], [lines, counts, null, opens], target.kind);
+      if (target.sentence) same(flat(byClass(inside(tree()), 'explorer-preview-fields')[0]).startsWith(target.sentence), true, 'its sentence first');
+      if (target.items) same(all(inside(tree()), (n) => n.type === 'a').map(flat), ['breed'], 'its links');
+    });
+  }
+});
+
+test('PV12 [20 AC5]: the wide form has its tabs under the name and the same block under them; reading and failure stand under the name with "Close"', async () => {
+  await showing({ kind: 'concept', key: DOG, name: 'dog', wide: true, json: true, atoms: true, row: conceptRow() }, {}, async (app, tree) => {
+    same([has(inside(tree()), 'explorer-preview-wide'), all(inside(tree()), (n) => n.props && n.props.role === 'tab').map(flat).length, bars(tree()), figures(tree()).length], [true, 3, ['word', 'mammal', 'dog'], 3], 'wide');
+  });
+  await showing({ kind: 'concept', key: DOG, name: 'dog' }, { over: (op, q) => (op === 'list-concepts' && q.get('concept') ? jsonResp(500, { success: false }) : null) }, async (app, tree) => {
+    const alert = all(inside(tree()), (n) => n.props && n.props.role === 'alert');
+    same([alert.length, flat(alert[0]).includes(fill(WORDS.X43, { name: 'dog' })), all(alert[0], (n) => n.type === 'button').map(flat), Boolean(closeOf(tree())), bars(tree())], [1, true, [WORDS.X33], true, null], 'failure');
+  });
+});
+
+test('PV13 [20 AC1]: docked, floating and as a sheet the block holds the same', async () => {
+  let first = null;
+  for (const width of [1440, 900, 390]) {
+    await on('/explorer/concepts', { width }, async (app, tree) => {
+      await preview(app, tree, 'dog');
+      const now = [partsOf(tree()), flat(inside(tree()))];
+      first = first || now;
+      same(now, first, `${width}`);
+    });
+  }
+});
+
+test('PV14 [20 AC6]: both looks paint the bars, the figures and one ring round a tab of the block', () => {
+  for (const [skin, file] of [[1, 'ui/src/skins/kilim.css'], [2, 'ui/src/skins/linen.css']]) {
+    const css = read(file).replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const part of ['.explorer-preview-name', '.explorer-preview-bars > li', '.explorer-preview-figure', '.explorer-preview-count', '.explorer-tab:focus-visible']) assert(css.includes(`[data-skin="${skin}"] .explorer .explorer-preview-panel ${part}`), `${file} says nothing of ${part}`);
+  }
 });
 
 async function run() {

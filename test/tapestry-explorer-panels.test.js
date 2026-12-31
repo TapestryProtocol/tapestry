@@ -842,7 +842,7 @@ test('LP-U7: PreviewPanel designed states (X195, X43 + Try again keeping Close) 
 
 const panelOf = (app) => all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-preview-panel'))[0];
 /** The panel's fields, each value's text by its label. */
-const fieldsOf = (panel) => Object.fromEntries(all(panel, (n) => (n.props?.className || '').split(' ').includes('explorer-preview-field'))
+const fieldsOf = (panel) => Object.fromEntries(all(panel, (n) => (n.props?.className || '').split(' ').some((c) => c === 'explorer-preview-field' || c === 'explorer-preview-count'))
   .map((f) => [text(all(f, (n) => n.type === 'dt')[0]).trim(), text(all(f, (n) => n.type === 'dd')[0]).trim()]));
 const setCounts = (app) => {
   const f = fieldsOf(panelOf(app));

@@ -1310,6 +1310,17 @@ A builder makes each of these four parts once, and every page that needs one mou
   Proposed on 2026-12-30: over folded rows (Table card, rule 17), and on the tables of a concept and of a word in one column, the preview is a sheet as wide as the page's content. It opens under the pressed row and covers the rows below it. The window scrolls only as far as it must to show the row and the sheet. Focus goes to "Close", and closing sends it back to the row's "Preview". What the panel holds is the same.
 
   Proposed on 2026-12-30: beside the page the panel stays in the window as the page scrolls. It stops 16 px under the bar and ends `--space-6` or more above the window's lower edge, and a longer one scrolls inside itself. Where a list of concepts has 700 px or less beside it, the column "Sits under" is not shown until the panel closes.
+
+  Proposed on 2026-12-30: what the panel holds is one block, in the same order beside the page, over it and as a sheet:
+
+  1. the kind, the name in a section's size (22 px, 20 px under 700 px) and "Close"; then the tabs, where a preview has them;
+  2. for a concept whose place is known, one bar for each concept it sits under, the top one first, and a last bar for the concept itself. The thread over them is the one its row has in the list. For a word of one known concept, two bars and no thread. No other kind has bars;
+  3. the reading of "Sits under" as a sentence, with the names in bold and no links;
+  4. the other fields, as labels and values;
+  5. the counts of a concept and of a set, as figures of 20 px (18 px under 700 px) at the right of their labels. A concept's counts have a line under each label (X304);
+  6. "Open".
+
+  In Kilim the block is inverted and its lower right corner is cut where it stands beside the page or over it. The bars lean, and the last has the ground's colour. In Linen the block is a sheet, the bars are lines with the thread beside them, and the last is bold. The ring of a focused tab stands inside the tab.
 - **Behavior:** B14 gives the panel and what a preview holds for each kind of thing. The panel opens from "Preview" on a row, or when a reader selects a node or a line in a picture. "Open" leads to the page of the thing (X194). The preview of a dashed join has "Close" and no "Open", and each of its rows links to the page of one relationship. That link reads the property's name, as in "project". In "Concept headers only" the preview of a line, of a count and of an own-line button also has "Close" and no "Open". A line's rows each link to one relationship's page, and the link reads the type as stored, in `mono`, with the accessible name L30. The panel closes on any move to another page.
 - **Empty / loading / error:** While the Explorer reads, "Close" stays and the caption (X195) stands over three bars: 160, 286 and 240 px wide, each 16 px high. After a failure the failure panel stands under "Close" with X43 and "Try again". The panel has no empty state.
 
@@ -1543,7 +1554,7 @@ Both panels are closed on an address opened fresh, and neither is part of the ad
 
 | The thing in the preview | The preview holds |
 |---|---|
-| a concept | "Names", the description (six lines), the three counts, the reading of "Sits under" |
+| a concept | its bars, the reading of "Sits under", "Names", the description (six lines), the three counts (order proposed on 2026-12-30) |
 | a concept header with no superset | "No superset in this graph" (X92) and the line X100 |
 | a word | its kind line, its description, the mark for the concept of the table it came from with the first reason, "Directly in these sets" |
 | a set | "Sits inside", the count of elements directly in it, the count of sets inside it |

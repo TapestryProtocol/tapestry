@@ -34,7 +34,7 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | NW | a sentence for a node that is not a word | NW1 to NW10 | 4.6 |
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
-| X | every other string | X1 to X268, X270 to X278, X280 to X303 | 5 |
+| X | every other string | X1 to X268, X270 to X278, X280 to X303, X304 | 5 |
 | AT | the words of a word's tab "Graphical View", which draws its Atoms | AT1 to AT15 | 5.24 |
 | HA | the words of the two Health Audit tabs: the whole graph's, with a placeholder for a tapestry's (HA1 to HA10), a concept's (HA11 to HA25), the whole graph's "JSON Schemas and Property Trees" (HA26 to HA36), its "Overview" (HA37 to HA39, HA56), its "Node Status" (HA40 to HA55), and its "Node Reduction" (HA57 to HA74) | HA1 to HA74 | 5.16, 5.23, 5.25, 5.26, 5.27, 5.28 |
 | CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH219 with CH310 (a property's values from a concept, story 16; CH219 and CH310 by the owner's decision 3 on ADR 0016), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task; CH320 to CH358 for firmware safety and firmware's own items (Loom A12.15.c and A12.15.d; CH354 to CH358 from story 4's addition of 2026-12-21), with CH359 set aside for them; CH360 to CH369 for making a word's Atoms (story 2 of the epic `node-reduction-verdict`); CH400 to CH453 for a concept's sets workspace (Loom A12.16.c, for the stories A12.16.d to A12.16.g), from the range CH400 to CH499 that the epic A12.16 keeps; CH455, beside CH49, for a name that other words' fields still use (graph-operations-first-slice story 136). CH311 to CH319 and CH370 to CH399 stay free | 4.9 |
@@ -1148,7 +1148,7 @@ The rows keep the order of the screens, in twenty-two groups. Nine X ids stand o
 | 5.6 Graph picker | L12, X60 to X66 |
 | 5.7 Leaving a tapestry | X67, X68 |
 | 5.8 Tables, shared | X69 to X75, L20, X76 to X85 |
-| 5.9 Concepts table and a concept's overview | X86 to X101, X242 |
+| 5.9 Concepts table and a concept's overview | X86 to X101, X242, X304 |
 | 5.10 Elements table, and a Concepts or Nodes table with no row | X102 to X105, X243, X106 to X108, L16, L17, X109 to X111 |
 | 5.11 A concept's other tables | X112 to X123 |
 | 5.12 A word's page | X124 to X126, L1, X127 to X129, X247, X130 to X135, L19, X136 to X141, L21 |
@@ -1330,6 +1330,7 @@ See [R3-Concepts](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-
 | X91 | "Sits under", no concept above | "Under no other concept. Outside the concept **word**" | none |
 | X92 | "Sits under", a concept header with no superset; the preview of a lone header in a picture | "No superset in this graph" | none |
 | X93 | overview, first rows | "Names" with "{singular} (singular) · {plural} (plural)" · "Description" | as in "dog (singular) · dogs (plural)" |
+| X304 | a concept's preview, the line under "Sets" · "Properties" · "Elements" | "Named groups of those elements" · "The fields those elements have" · "The words that belong to it" | none. Proposed on 2026-12-30 |
 | X94 | overview, the three counts, each a link | "{n} sets" · "{n} properties" · "{n} elements" | singular: "1 set", "1 property", "1 element" (W6) |
 | X95 | overview, card title | "Under which concepts" | none |
 | X96 | that card, one line for each step of a chain | "The concept **{A}** sits under the concept **{B}**: {superset of A} sits inside {set of B}." | names of the two sets, each a link |

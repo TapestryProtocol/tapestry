@@ -2,16 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { WORDS, fill, parts } from '@tapestry/explorerWords';
 import { relationshipPath } from '@tapestry/explorerAddress';
-import { sitsUnderText } from '@tapestry/explorerConcepts';
+import { choiceOf, sitsUnderParts } from '@tapestry/explorerConcepts';
 import { typeCell, requiredWords, valuesFromParts } from '@tapestry/explorerConcept';
 import { cutPubkey, nonWordMeta, previewTagValue, whoLabel } from '@tapestry/explorerNonWord';
 import { GRAPHICAL_WORDS } from '@tapestry/explorerConceptGraph';
-import { previewSummaryKind, setPreviewRow } from '@tapestry/explorerPanels';
+import { previewBars, previewSummaryKind, setPreviewRow } from '@tapestry/explorerPanels';
 import { sentenceFor } from '@tapestry/explorerRelationship';
 import { markOf, reasonsOf, sentenceOf } from '@tapestry/explorerWord';
 import FailurePanel from './FailurePanel';
 import Mark from './Mark';
 import Parts from './Parts';
+import PreviewBars from './PreviewBars';
 import PreviewJson from './PreviewJson';
 import { Sentence } from './ValidationNodes';
 import { Status } from './Reading';
@@ -40,6 +41,20 @@ function PreviewField({ label, value }) {
     </div>
   );
 }
+
+/** A count as a large figure beside its label. `says` is one line that tells what it counts. */
+function PreviewCount({ label, n, says = null }) {
+  return (
+    <div className="explorer-preview-count">
+      <dt className="body-small">{label}</dt>
+      <dd className="explorer-preview-figure">{countText(n)}</dd>
+      {says && <dd className="caption explorer-preview-soft">{says}</dd>}
+    </div>
+  );
+}
+
+/** The words of "Sits under" with no link in them: a preview has one way on, and that is "Open". */
+const withoutLinks = (said) => said.map(({ text, bold }) => ({ text, bold }));
 
 function kindCaptionFor(summaryKind, target) {
   switch (summaryKind) {
@@ -336,6 +351,9 @@ export default function PreviewPanel({ onReadStatus }) {
   const status = showJson || showAtoms ? null : state.status;
   const tabPanel = preview.json ? { role: 'tabpanel', id: TAB_PANEL_ID, 'aria-labelledby': tabId(tab) } : {};
 
+  const placement = (state.data && state.data.placement) || null;
+  const bars = previewBars(preview, summaryKind, { name, placement, choice: choiceOf({ placement }), noName: WORDS.X84 });
+
   let openTarget = null;
   if (summaryKind === 'concept' || summaryKind === 'concept-no-superset' || summaryKind === 'headers-concept') {
     openTarget = link({ concept: preview.key }, { name, route: preview.route === false ? false : undefined });
@@ -399,21 +417,27 @@ export default function PreviewPanel({ onReadStatus }) {
             </div>
           )}
 
+          {bars && <PreviewBars {...bars} label={summaryKind === 'word' ? WORDS.X168[3] : WORDS.X86[4]} />}
+
           {(summaryKind === 'concept' || summaryKind === 'headers-concept') && (() => {
             const c = state.data;
             const singular = (c.names && c.names.singular) || c.name || WORDS.X84;
             const plural = (c.names && c.names.plural) || c.name || WORDS.X84;
             const counts = c.counts || {};
-            const sits = c.placement ? sitsUnderText(c.placement, WORDS) : WORDS.X83;
             return (
-              <dl className="explorer-preview-dl">
-                <PreviewField label={WORDS.X93[0]} value={fill(WORDS.X93[1], { singular, plural })} />
-                {c.description && <PreviewField label={WORDS.X93[2]} value={<span className="explorer-preview-desc">{c.description}</span>} />}
-                <PreviewField label={WORDS.X86[1]} value={countText(counts.sets)} />
-                <PreviewField label={WORDS.X86[2]} value={countText(counts.properties)} />
-                <PreviewField label={WORDS.X86[3]} value={countText(counts.elements)} />
-                <PreviewField label={WORDS.X86[4]} value={sits} />
-              </dl>
+              <>
+                {c.placement && <p className="body-small explorer-preview-under"><Parts of={withoutLinks(sitsUnderParts(c.placement, WORDS))} /></p>}
+                <dl className="explorer-preview-dl">
+                  {!c.placement && <PreviewField label={WORDS.X86[4]} value={WORDS.X83} />}
+                  <PreviewField label={WORDS.X93[0]} value={fill(WORDS.X93[1], { singular, plural })} />
+                  {c.description && <PreviewField label={WORDS.X93[2]} value={<span className="explorer-preview-desc">{c.description}</span>} />}
+                </dl>
+                <dl className="explorer-preview-counts">
+                  <PreviewCount label={WORDS.X86[1]} n={counts.sets} says={WORDS.X304[0]} />
+                  <PreviewCount label={WORDS.X86[2]} n={counts.properties} says={WORDS.X304[1]} />
+                  <PreviewCount label={WORDS.X86[3]} n={counts.elements} says={WORDS.X304[2]} />
+                </dl>
+              </>
             );
           })()}
 
@@ -446,11 +470,15 @@ export default function PreviewPanel({ onReadStatus }) {
             const s = state.data;
             const inside = Array.isArray(s.inside) && s.inside.length ? s.inside.map((p) => p.name || WORDS.X84).join(', ') : WORDS.X148;
             return (
-              <dl className="explorer-preview-dl">
-                <PreviewField label={WORDS.X147[0]} value={inside} />
-                <PreviewField label={WORDS.X147[2]} value={countText(s.elements)} />
-                <PreviewField label={WORDS.X147[1]} value={countText(s.setsInside)} />
-              </dl>
+              <>
+                <dl className="explorer-preview-dl">
+                  <PreviewField label={WORDS.X147[0]} value={inside} />
+                </dl>
+                <dl className="explorer-preview-counts">
+                  <PreviewCount label={WORDS.X147[2]} n={s.elements} />
+                  <PreviewCount label={WORDS.X147[1]} n={s.setsInside} />
+                </dl>
+              </>
             );
           })()}
 

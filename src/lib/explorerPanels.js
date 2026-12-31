@@ -245,6 +245,26 @@ function setPreviewRow(row, rows) {
   return { ...row, setsInside: rows.filter(holds).length };
 }
 
+/**
+ * The bars of a preview, from the top concept down to the thing itself: `names`, and `choices`, for each bar what
+ * threads.conceptThreads takes. Null where the page holds no such line: a kind that has none, a concept whose placement
+ * isn't in, and a word of several concepts or of none. `placement` is the concept's, and `choice` the choice that holds
+ * it (explorerConcepts.choiceOf). Where a word's concept sits is not known here, so its bars have null for a choice, and
+ * no thread.
+ */
+function previewBars(target, kind, { name, placement = null, choice = null, noName }) {
+  const said = (s) => (s && typeof s.name === 'string' && s.name !== '' ? s.name : noName);
+  if (kind === 'concept' || kind === 'headers-concept') {
+    if (!placement || !Array.isArray(placement.chain)) return null;
+    const names = [...placement.chain.map(said).reverse(), name];
+    return { names, choices: names.map(() => choice) };
+  }
+  if (kind !== 'word') return null;
+  const listed = (target.row && Array.isArray(target.row.concepts) && target.row.concepts) || [];
+  const of = target.fromConceptKey ? { name: target.fromConceptName } : listed.length === 1 ? listed[0] : null;
+  return of ? { names: [said(of), name], choices: [null, null] } : null;
+}
+
 function cutValue300(text) {
   if (typeof text !== 'string') return '';
   if (text.length <= 300) return text;
@@ -280,6 +300,7 @@ module.exports = {
   previewRowKey,
   previewSummaryKind,
   setPreviewRow,
+  previewBars,
   cutValue300,
   cutPubkey8,
 };
