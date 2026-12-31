@@ -57,3 +57,27 @@ node test/brain-home.test.js
 node test/brain-admins.test.js
 node test/passkey-pages.test.js
 ```
+
+## Amendment 1 (2026-12-31): what is left after the key is added
+
+The tests are in `test/brain-admins.test.js`. They were changed first and run on the code as it was. Three failed: BA4, BA14 and BA15.
+
+```
+12 passed, 3 failed
+```
+
+| Criterion | Test | With one fault put in |
+|---|---|---|
+| AC9 | BA4: the words after an add; BA14: the words, letter for letter, in one status line under the field, while the list is read again, after it, and after a read that failed; gone once the field is typed in | the old "Added.": BA4, BA14. One character changed: BA4, BA14. Cleared when the list is read again: BA4, BA14, BA15. Not cleared by typing: BA14. Said outside the status line: BA4, BA14, BA15 |
+| AC10 | BA15: the notice's look on Connect alone, with the rules of the figure on Home in both looks | no such look: BA15. No rules in Kilim: BA15 |
+| AC11 | BA14: Settings, and Connect at a refused address | the new words in Settings: BA14. The new words at a refused address: BA14 |
+
+BA4 expected "Added." on Connect and BA5 looked for that word alone. `test/brain-pages-kilim.test.js` now also measures the contrast of the new words.
+
+Checked in Chromium right after an add, against a stand-in for the server, before and after, in Linen and Kilim, light and dark:
+
+- Connect at 320, 390, 700, 820 and 1440 px. None scrolls sideways. The words take six lines at 320 px, five at 390 and three from 700 up, and the field does not move. Three seconds later they still stood, and one key typed in the field cleared them.
+- Settings at 390 and 1440 px: every picture is the same as before, pixel for pixel.
+- axe-core on each of them found no fault. As before, it can't work out contrast over Linen's gradient.
+
+Not covered: a running brain, any browser but Chromium, a screen reader, and what the script prints.
