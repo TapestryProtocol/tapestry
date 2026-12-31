@@ -14,6 +14,7 @@ import FailurePanel from './FailurePanel';
 import Mark from './Mark';
 import NoNode from './NoNode';
 import { Bars, Status } from './Reading';
+import ScrollBox from './ScrollBox';
 import { Reason } from './ValidationNodes';
 import { Button } from './ds/Button';
 import { Card } from './ds/Card';
@@ -195,7 +196,7 @@ function PairComparison({ pair }) {
         <p className="body-small explorer-compared-summary"><DotLine text={pair.summary} /></p>
       </div>
       {pair.diffs.length > 0 && (
-        <div className="explorer-compared-scroll">
+        <ScrollBox label={pair.title} className="explorer-compared-scroll">
           <table className="explorer-compared-table body-small">
             <thead>
               <tr>
@@ -218,7 +219,7 @@ function PairComparison({ pair }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollBox>
       )}
       {remaining && (
         <button
