@@ -323,6 +323,11 @@ test('LT17 [AC9]: in Kilim a property\'s controls keep their own column in a box
   assert(read('ui/src/pages/explorer/PropertiesTable.jsx').includes("tableClass={controls ? 'explorer-table-properties' : null}"), 'Properties asks for it where it has the column');
 });
 
+test('LT18 [AC9]: in Kilim the slant of a bar takes no more than its own width from a last column of words, and nothing from the concepts lists', () => {
+  const box = inBox('(width > 800px) and (width <= 900px)', '.explorer-table-wide');
+  assert(/\.explorer-table-wide:not\(\.explorer-concepts-table\) > tbody > tr > td:last-child:not\(\.explorer-cell-preview\) \{\s*padding-right: var\(--tp-slant\);/.test(box), 'the last cell ends where the slant begins');
+});
+
 async function run() {
   console.log('\ntapestry-explorer-finish #21: bars and threads on the lists of the shared table');
   let pass = 0;

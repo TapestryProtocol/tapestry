@@ -1017,6 +1017,12 @@
     min-width: 23cqi;
   }
 }
+/* In this box Health Audit's last column is its narrowest, and the bar's slant would take the room its words need. */
+@container (width > 800px) and (width <= 900px) {
+  [data-skin="1"] .explorer .explorer-scroll.explorer-woven .explorer-table-wide:not(.explorer-concepts-table) > tbody > tr > td:last-child:not(.explorer-cell-preview) {
+    padding-right: var(--tp-slant);
+  }
+}
 /* A form or a card that a row opens under itself stands beside the threads where it has room to. */
 @container (min-width: 640px) {
   [data-skin="1"] .explorer .explorer-scroll.explorer-woven .explorer-table td.explorer-row-under {

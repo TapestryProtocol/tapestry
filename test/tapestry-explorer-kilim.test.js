@@ -116,6 +116,7 @@ const LEFT_OUT = new Map([
 const KILIM_OWN = new Map([
   ...narrowBox(0, 'Linen has the same rule from a width of its own'),
   ...CLOSER.map((s) => [`@container (width > 800px) and (width <= 1060px) :: [data-skin="1"] .explorer .explorer-woven ${s}`, 'the room its wider lane takes from the names']),
+  ['@container (width > 800px) and (width <= 900px) :: [data-skin="1"] .explorer .explorer-scroll.explorer-woven .explorer-table-wide:not(.explorer-concepts-table) > tbody > tr > td:last-child:not(.explorer-cell-preview)', 'the room a bar\'s slant takes from a last column of words; Linen has no slant'],
   ['@media (max-width: 1023px) :: [data-skin="1"] .explorer .explorer-woven .explorer-sets-change-table > tbody', 'the gap between bars where a set\'s row is laid out as blocks; Linen\'s lines touch'],
   ['[data-skin="1"] .explorer .explorer-side .explorer-tab:hover', 'the line under the pointer goes under the tab\'s words alone, not its count'],
   ['[data-skin="1"] .explorer .explorer-side .explorer-tab:hover .explorer-tab-words', 'the line under the pointer goes under the tab\'s words alone, not its count'],
