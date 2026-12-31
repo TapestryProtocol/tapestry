@@ -58,7 +58,7 @@ function list() {
   const kept = files().store.all().filter((p) => !p.removed);
   if (kept.length === 0) { say('There are no passkeys.'); return; }
   for (const p of kept) {
-    const facts = [`added ${day(p.added)}`, p.lastUsed ? `last used ${day(p.lastUsed)}` : 'not used yet', ...(p.synced ? ['may be on several devices'] : [])];
+    const facts = [`added ${day(p.added)}${p.by === null ? '' : ` with passkey ${p.by}`}`, p.lastUsed ? `last used ${day(p.lastUsed)}` : 'not used yet', ...(p.synced ? ['may be on several devices'] : [])];
     if (p.owner !== owner) facts.push('doesn\'t count: made for another owner');
     else if (here && p.address !== here.origin) facts.push('doesn\'t count: made for another address');
     say(`${p.n}  ${facts.join(', ')}`);

@@ -7874,11 +7874,15 @@ components:
           description: The text a Nostr signature must hold to remove the passkey. Only there for a removal
     Passkey:
       type: object
-      required: [n, added, lastUsed, synced, keptIn, thisSession]
+      required: [n, by, added, lastUsed, synced, keptIn, thisSession]
       properties:
         n:
           type: integer
           description: Its number, which no other passkey of this instance gets
+        by:
+          type: integer
+          nullable: true
+          description: The number of the passkey that approved it, or null for one made with a link from the host
         added:
           type: string
         lastUsed:

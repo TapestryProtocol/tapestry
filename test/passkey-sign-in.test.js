@@ -46,7 +46,7 @@ const owner = makePerson();
 const admin = makePerson();
 
 /** The app on a data folder, with what a test does to it. */
-async function start({ passkeys = 'on', domain = NAME, readAccess = 'private', data, who = owner } = {}) {
+async function start({ passkeys = 'on', domain = NAME, readAccess = 'private', data, who = owner, env = {} } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'passkey-sign-in-'));
   const folder = data || path.join(root, 'data');
   const clock = path.join(root, 'clock');
@@ -54,7 +54,7 @@ async function start({ passkeys = 'on', domain = NAME, readAccess = 'private', d
   const app = await startBuiltApp({
     readAccess, data: folder,
     conf: [`export BRAINSTORM_OWNER_PUBKEY="${who.pubkey}"`, `export BRAINSTORM_ADMIN_PUBKEYS="${admin.pubkey}"`],
-    env: { TAPESTRY_PASSKEYS: passkeys, DOMAIN_NAME: domain, NODE_OPTIONS: `--require=${PRELOAD}`, PASSKEY_TEST_CLOCK: clock },
+    env: { TAPESTRY_PASSKEYS: passkeys, DOMAIN_NAME: domain, NODE_OPTIONS: `--require=${PRELOAD}`, PASSKEY_TEST_CLOCK: clock, ...env },
   });
   const dir = path.join(folder, 'passkeys');
   const store = createStore({ dir });
@@ -89,7 +89,7 @@ async function start({ passkeys = 'on', domain = NAME, readAccess = 'private', d
       if (options.status !== 200) return options;
       return post('/add', { answer: device.create(options.json.options, { origin, ...wrong }) }, cookie);
     },
-    audit: () => fs.readFileSync(path.join(dir, 'audit.log'), 'utf8').trim().split(NL).map((l) => JSON.parse(l)),
+    audit: (name = 'audit.log') => fs.readFileSync(path.join(dir, name), 'utf8').trim().split(NL).map((l) => JSON.parse(l)),
     stop: async () => { await app.stop(); fs.rmSync(root, { recursive: true, force: true }); },
   };
   return t;
@@ -200,7 +200,8 @@ test('AC-3, AC-4 a link adds a passkey and signs the owner in, and the passkey t
   assert(!show(json).includes(kept.id) && !show(json).includes(kept.publicKey), 'the list holds no id and no key');
   assert(!show(kept).includes(Buffer.from(owner.pubkey, 'hex').toString('base64url')) && kept.handle.length === 43, 'the handle is random and not the Nostr key');
 
-  same(t.audit().map((l) => [l.event, l.passkey]), [['added', 1], ['refused', undefined], ['signed-in', 1]], 'the audit lines');
+  same(t.audit().map((l) => [l.event, l.passkey, l.reason]), [['added', 1, 'by-link'], ['signed-in', 1, undefined]], 'the audit lines');
+  same(t.audit('refused.log').map((l) => [l.event, l.reason]), [['refused', 'link-not-good']], 'and the refusal, in its own file');
   const files = fs.readdirSync(t.dir, { recursive: true }).map((f) => path.join(t.dir, f)).filter((f) => fs.statSync(f).isFile());
   for (const f of files) assert(!fs.readFileSync(f, 'utf8').includes(secret), `the secret is not in ${path.basename(f)}`);
   assert(!t.app.log().includes(secret), 'the secret is not in the log');
@@ -264,7 +265,7 @@ test('AC-2, AC-4, AC-5 a sign-in with any one thing wrong gets the one refusal a
     same(said(await t.post('/sign-in', { answer }, first.cookie)), REFUSED, `the answer ${show(answer)}`);
   }
   same((await t.signIn(device)).status, 200, 'control: the good answer passes after all of them');
-  assert(t.audit().filter((l) => l.event === 'refused').length <= 10, 'the refusals are written a few a minute');
+  assert(t.audit('refused.log').length <= 10, 'the refusals are written a few a minute');
 }));
 
 test('AC-2, AC-5 a setup with any one thing wrong saves nothing and leaves the link good', () => inApp({}, async (t) => {
@@ -351,7 +352,7 @@ test('AC-4 a counter that does not rise is refused, also when two answers arrive
   const firsts = await Promise.all([0, 1].map(() => t.post('/sign-in/options')));
   const answers = firsts.map((f) => device.get(f.json.options, { origin: HERE, counter: 50 }));
   same((await Promise.all(answers.map((answer, i) => t.post('/sign-in', { answer }, firsts[i].cookie)))).map((r) => r.status).sort(), [200, 400], 'one count, two answers');
-  assert(t.audit().some((l) => l.reason === 'counter'), 'the audit file says why');
+  assert(t.audit('refused.log').some((l) => l.reason === 'counter'), 'the audit file says why');
 }));
 
 test('AC-2 two instances on localhost with different ports refuse each other\'s passkeys', () => inApp({ passkeys: 'http://localhost:4001' }, (one) => inApp({ passkeys: 'http://localhost:4002', data: one.data }, async (two) => {
@@ -395,6 +396,33 @@ test('AC-6 adding takes a passkey approval: here, or through a link for another 
   same([made.status, made.json.url.split('#')[0]], [200, `${HERE}/sign-in`], 'a link');
   same((await t.setUp(createDevice(), { secret })).json, { success: true, passkey: 3 }, 'another device sets up through it');
   assert(!t.app.log().includes(secret), 'the secret is not in the log');
+  same((await t.list(cookie)).json.passkeys.map((p) => [p.n, p.by]), [[1, null], [2, 1], [3, 1]], 'the list says which passkey added each');
+  same(t.audit().filter((l) => l.event !== 'signed-in').map((l) => [l.event, l.passkey, l.by, l.reason]), [
+    ['added', 1, undefined, 'by-link'], ['added', 2, 1, 'by-passkey'], ['link-made', undefined, 1, 'by-passkey'], ['added', 3, 1, 'by-link'],
+  ], 'and so do the audit lines');
+}));
+
+test('AC-5 an approval without the person check adds nothing, makes no link and removes nothing', () => inApp({}, async (t) => {
+  const device = createDevice();
+  const { cookie } = await t.setUp(device);
+  const unchecked = async (asked) => (await t.approve(device, cookie, asked, { checked: false })).approval;
+  same(said(await t.post('/add/options', { approval: await unchecked({ to: 'add' }) }, cookie)), REFUSED, 'adding, at the approval');
+  same(said(await t.addHere(device, cookie, { checked: false })), REFUSED, 'adding, at the new passkey');
+  device.passkeys.length = 1;
+  same(said(await t.post('/link', { approval: await unchecked({ to: 'link' }) }, cookie)), REFUSED, 'making a link');
+  same(said(await t.post('/remove', { passkey: 1, approval: await unchecked({ to: 'remove', passkey: 1 }) }, cookie)), REFUSED, 'removing');
+  same([t.store.all().map((p) => p.removed), fs.readdirSync(t.dir).includes('link.json')], [[false], true], 'one passkey is kept');
+  same(t.audit().map((l) => l.event), ['added'], 'and nothing was done');
+}));
+
+test('with the session kept to HTTPS, each passkey route refuses a request that came without it', () => inApp({ env: { TAPESTRY_SECURE_COOKIE: 'on' } }, async (t) => {
+  const https = { 'X-Forwarded-Proto': 'https' };
+  const first = await t.post('/setup/options', { secret: t.link() }, undefined, https);
+  assert(first.status === 200 && first.cookie, `control: over HTTPS it is answered; got ${show(said(first))}`);
+  for (const [method, p] of OPEN_ROUTES) {
+    const r = await t.app.ask({ method, path: p, body: {} });
+    same([r.status, code(r), r.cookie], [400, 'https-required', null], p);
+  }
 }));
 
 test('AC-6 a session alone, a Nostr signature or an admin adds nothing', () => inApp({ readAccess: 'public' }, async (t) => {
@@ -434,9 +462,11 @@ test('AC-6 a passkey removed between approving and saving adds nothing; the elev
   same(code(await t.setUp(createDevice())), 'too-many', 'the eleventh through the host\'s link');
 }));
 
-const removal = (person, { text, challenge }, more = {}) => {
+const removal = (person, { text, challenge }, more = {}, spoil = () => {}) => {
   const { finalizeEvent } = require('nostr-tools');
-  return JSON.parse(show(finalizeEvent({ kind: 22242, created_at: Math.floor(Date.now() / 1000), tags: [['challenge', challenge]], content: text, ...more }, person.sk)));
+  const event = JSON.parse(show(finalizeEvent({ kind: 22242, created_at: Math.floor(Date.now() / 1000), tags: [['challenge', challenge]], content: text, ...more }, person.sk)));
+  spoil(event);
+  return event;
 };
 
 test('AC-7 a passkey approval, or the owner\'s Nostr signature, removes the one passkey it names', () => inApp({}, async (t) => {
@@ -459,6 +489,7 @@ test('AC-7 a passkey approval, or the owner\'s Nostr signature, removes the one 
     'the text for another address': (a) => removal(owner, { ...a, text: other }),
     'another challenge': (a) => removal(owner, { ...a, challenge: 'x' }),
     'another person': (a) => removal(admin, a),
+    'tags that are not lists': (a) => removal(owner, a, { tags: [['challenge', a.challenge]] }, (e) => { e.tags = [null, 7]; }),
     'an old signature': (a) => removal(owner, a, { created_at: Math.floor(Date.now() / 1000) - 3600 }),
   };
   for (const [what, make] of Object.entries(cases)) same(said(await t.post('/remove', { passkey: 3, event: make(await asked()) }, cookie)), REFUSED, what);
@@ -470,6 +501,7 @@ test('AC-7 a passkey approval, or the owner\'s Nostr signature, removes the one 
   same(code(await t.post('/approve/options', { to: 'remove', passkey: 3 }, cookie)), 'no-passkey', 'one that is gone');
   for (const to of [undefined, 'sign-in', 'toString', 7]) same(said(await t.post('/approve/options', { to }, cookie)), REFUSED, `an approval for ${show(to)}`);
   same(t.audit().filter((l) => l.event === 'removed').map((l) => [l.passkey, l.reason]), [[2, 'by-passkey'], [3, 'by-nostr-key']], 'the audit lines');
+  same(t.audit().filter((l) => l.event === 'removed').map((l) => l.by), [1, undefined], 'with the passkey that approved');
 }));
 
 test('AC-7 a session whose passkey was removed gets a stranger\'s answer on every route', () => inApp({}, async (t) => {
@@ -493,6 +525,40 @@ test('AC-7 a session whose passkey was removed gets a stranger\'s answer on ever
   same(differ, [], 'the routes that answer it otherwise');
 }));
 
+test('AC-7 a removed passkey\'s session stays ended once the files are gone and a new passkey is made', async () => {
+  const gone = { 'the folder': (dir) => fs.rmSync(dir, { recursive: true }), 'passkeys.json': (dir) => fs.rmSync(path.join(dir, 'passkeys.json')) };
+  await Promise.all(Object.entries(gone).map(([what, deletes]) => inApp({}, async (t) => {
+    const { cookie } = await t.setUp(createDevice()); // It asks nothing until the end.
+    t.store.remove(1);
+    deletes(t.dir);
+    const device = createDevice();
+    const again = await t.setUp(device);
+    same((await t.whose(again.cookie)).json.signedInAs, owner.pubkey, `${what}: the new passkey's session stands`);
+    same((await t.signIn(device)).status, 200, `${what}: and it signs in`);
+    same((await t.whose(cookie)).status, 401, `${what}: the old session does not`);
+  })));
+});
+
+test('AC-7 a start with passkeys off, for another owner or at another address ends the sessions of passkeys that don\'t count then', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'passkey-start-'));
+  const data = path.join(root, 'data');
+  const device = createDevice();
+  try {
+    await inApp({ data }, async (t) => same((await t.setUp(device)).status, 200, 'control: the setup'));
+    const store = createStore({ dir: path.join(data, 'passkeys') });
+    const mark = () => store.all()[0].mark;
+    const first = mark();
+    await inApp({ data }, async (t) => same((await t.signIn(device)).status, 200, 'control: a new start'));
+    same(mark(), first, 'a start as before leaves its sessions');
+    for (const other of [{ passkeys: 'off' }, { who: makePerson() }, { domain: 'moved.example.com' }]) {
+      const before = mark();
+      await inApp({ data, ...other }, async () => {});
+      assert(mark() !== before, `${show(Object.keys(other))}: its sessions have ended`);
+    }
+    await inApp({ data }, async (t) => same((await t.signIn(device)).status, 200, 'and the passkey signs in again'));
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 // ── What ends a session ───────────────────────────────────────────────────────────────────────────────────────────────
 
 test('AC-7, AC-8, AC-10 a passkey\'s session ends when the passkey, the owner, the address, the file or the setting is gone; a Nostr one doesn\'t', async () => {
@@ -511,11 +577,11 @@ test('AC-7, AC-8, AC-10 a passkey\'s session ends when the passkey, the owner, t
     const { loadSession } = require('../src/middleware/loadSession');
     const dir = path.join(root, 'passkeys');
     const store = createStore({ dir });
-    const save = (id) => store.add({ id, publicKey: 'a', counter: 0, address: 'http://localhost:4001', owner: owner.pubkey, handle: 'h', synced: false, keptIn: null, transports: [], from: `link:${id}` });
+    const save = (id) => store.add({ id, publicKey: 'a', counter: 0, address: 'http://localhost:4001', owner: owner.pubkey, handle: 'h', synced: false, keptIn: null, transports: [], link: `link:${id}`, by: null });
     const sessions = new session.MemoryStore();
     const app = express();
     app.use(loadSession({ store: sessions, secret: 'x', resave: false, saveUninitialized: false }));
-    app.get('/in/:n', (req, res) => { Object.assign(req.session, { authenticated: true, pubkey: owner.pubkey }, req.params.n === '0' ? {} : { passkey: Number(req.params.n) }); res.end(); });
+    app.get('/in/:n', (req, res) => { Object.assign(req.session, { authenticated: true, pubkey: owner.pubkey }, req.params.n === '0' ? {} : { passkey: store.all().find((p) => String(p.n) === req.params.n) }); res.end(); });
     app.get('/', (req, res) => res.json(req.session.authenticated === true));
     server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
     const ask = (p, cookie) => fetch(`http://127.0.0.1:${server.address().port}${p}`, { headers: cookie ? { cookie } : {} });
@@ -529,21 +595,23 @@ test('AC-7, AC-8, AC-10 a passkey\'s session ends when the passkey, the owner, t
       'the setting is off': [() => { process.env.TAPESTRY_PASSKEYS = 'off'; }, () => { process.env.TAPESTRY_PASSKEYS = 'http://localhost:4001'; }],
       'the file is damaged': [() => fs.writeFileSync(path.join(dir, 'passkeys.json'), '{'), () => {}],
     };
-    const { sessionStands } = require('../src/lib/passkeys');
+    const { sessionStands, atStart } = require('../src/lib/passkeys');
     const one = save('one');
     same([sessionStands(one, owner.pubkey), sessionStands(one, admin.pubkey)], [true, false], 'a passkey holds up the session of its own key and of no other');
     process.env.TAPESTRY_PASSKEYS = 'off';
     same(sessionStands(one, owner.pubkey), false, 'and of nobody while passkeys are off');
     process.env.TAPESTRY_PASSKEYS = 'http://localhost:4001';
     for (const [what, [happens, putBack]] of Object.entries(ends)) {
-      const n = save(what);
-      const [byPasskey, byNostr] = [await enter(n), await enter(0)];
+      const { n } = save(what);
+      const [byPasskey, byNostr, asleep] = [await enter(n), await enter(0), await enter(n)];
       assert(await stands(byPasskey), `control: the session stands before ${what}`);
       happens(n);
+      atStart();
       assert(!(await stands(byPasskey)), `${what}: the session has ended`);
       assert(await stands(byNostr), `${what}: a Nostr session goes on`);
       putBack();
       assert(!(await stands(byPasskey)), `${what}: it stays ended`);
+      assert(!(await stands(asleep)), `${what}: and so does one that asked nothing until now`);
     }
   } finally {
     console.log = log;

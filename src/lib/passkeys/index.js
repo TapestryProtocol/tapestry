@@ -23,11 +23,26 @@ function files() {
 /** The key that owns the instance now, or '' when it has no owner, for whom no passkey and no link counts. */
 const ownerKey = () => getConfigFromFile('BRAINSTORM_OWNER_PUBKEY') || '';
 
-/** Whether a session that passkey n opened for this key still stands: the passkey counts, here, for today's owner. */
-function sessionStands(n, pubkey) {
+/** Whether a session that this passkey, { n, mark }, opened for this key still stands: it counts, here, for today's owner. */
+function sessionStands(passkey, pubkey) {
   const here = address();
   const owner = ownerKey();
-  return here !== null && pubkey === owner && files().store.stands(n, owner, here.origin);
+  return here !== null && pubkey === owner && files().store.stands(passkey, owner, here.origin);
 }
 
-module.exports = { files, ownerKey, sessionStands };
+/**
+ * Once, as the server starts. The sessions of every passkey that doesn't count now end for good: with passkeys off, all of
+ * them. Without this, one that asks for nothing meanwhile would stand again once its passkey counts again. It makes no
+ * file where there is none.
+ */
+function atStart() {
+  const here = address();
+  const owner = here && ownerKey();
+  try {
+    files().store.endSessions((p) => here === null || p.owner !== owner || p.address !== here.origin);
+  } catch (err) {
+    console.warn(`Passkeys: the sessions of passkeys that don't count could not be ended (${err.code || err.name}).`);
+  }
+}
+
+module.exports = { files, ownerKey, sessionStands, atStart };

@@ -15,6 +15,7 @@ const { useWebSocketImplementation } = require('nostr-tools/pool');
 const { authMiddleware } = require('./middleware/auth');
 const { appFiles, sendAppPage, sendOlderPage } = require('./middleware/appPage');
 const { loadSession } = require('./middleware/loadSession');
+const { atStart: passkeysAtStart } = require('./lib/passkeys');
 const { ownOrigin } = require('./middleware/ownOrigin');
 const { readAccessGate } = require('./middleware/readAccessGate');
 const { SecureSessionStore } = require('./middleware/secureSessionStore');
@@ -134,6 +135,10 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
     // Middleware
     // First, before anything can read a cookie: a request from another origin has no session.
     app.use(ownOrigin);
+
+    // Before any session is loaded: those of passkeys that don't count now end for good (ADR security-auth-exposure/0016
+    // Decision 6).
+    passkeysAtStart();
 
     const sessionOptions = sessionOptionsFor({ sessionStore, useHTTPS });
 

@@ -23,14 +23,18 @@ Three suites: F is `test/passkey-files.test.js`, S is `test/passkey-sign-in.test
 | AC-4 | a good answer gives the owner's session; one answer wrong in each single way gives the fixed refusal and no session | S | integration |
 | AC-4 | an answer used twice, late, or for another purpose is refused | S | integration |
 | AC-4 | a counter that doesn't rise is refused, also when two answers arrive together; a counter of zero passes | F, S | both |
-| AC-5 | an answer without the person check is refused at setup, sign-in, adding and removing | S | integration |
+| AC-5 | an answer without the person check is refused at setup, sign-in, adding, making a link and removing | S | integration |
 | AC-6 | adding takes a passkey approval; an owner's session alone and a Nostr signature add nothing; the eleventh is refused | F, S | both |
 | AC-7 | a passkey approval and a Nostr signature each remove the one passkey they name; either made for another passkey, or for another address, removes none | S | integration |
 | AC-7 | a session whose passkey was removed gets a stranger's answer on every route, the web server's check route included | S | sweep |
+| AC-7 | a session that asks nothing between the removal and a new passkey, made once the files are deleted, doesn't stand | F, S | both |
+| AC-7 | a start with the setting off, another owner or another address ends the sessions for good, those that asked nothing meanwhile too; the passkey counts again after | F, S | both |
 | AC-8 | after a change of owner or address the earlier passkeys and links don't count | F, S | both |
 | AC-9 | the options and the refusals are equal with no passkey, one, and a removed one | S | integration |
 | AC-10 | a new store on the same folder finds the passkeys; a damaged file is left as it is, and no passkey counts | F, S | both |
-| AC-11 | one line for each event; a word outside the lists is refused; refusals and the file stay within their limits | F | unit |
+| AC-10 | a passkey, a use and a removal are flushed to the disk with their folder before the caller is told | F | unit |
+| AC-11 | one line for each event; a word outside the lists is refused; refusals and the files stay within their limits; however many refusals there are, the other lines stay | F | unit |
+| AC-11 | an added and a removed passkey's line, and both lists, name the passkey that approved it | F, S, C | both |
 | AC-11 | a setup whose line can't be written is refused; a removal goes ahead | S | integration |
 | AC-12 | the command makes, lists and removes, and the running server follows; while passkeys can't work it prints no link | C | integration |
 | AC-13 | `docs/CONFIGURATION.md` names the setting and the command, and every new route is in the API document | S | structural |
@@ -55,5 +59,8 @@ Three suites: F is `test/passkey-files.test.js`, S is `test/passkey-sign-in.test
 | The counter isn't looked at again as it is saved | AC-4, two together |
 | A removal's file isn't read | AC-7 |
 | The session isn't judged where it is loaded | AC-7, the sweep |
+| The mark isn't compared, or the start gives no new one | AC-7, the files deleted; AC-7, the start |
+| A refusal is written to `audit.log` | AC-11 |
+| The HTTPS check is left out of the passkey routes | the test of its own |
 | A damaged file is read as an empty one | AC-10 |
 | A refusal gives its reason in the answer | AC-9 |

@@ -54,7 +54,7 @@ function place(more = {}) {
 }
 function inPlace(fn, more) { const p = place(more); try { return fn(p); } finally { p.end(); } }
 const passkey = (id, more = {}) => ({
-  id, publicKey: 'cHVibGlj', counter: 0, address: HERE, owner: OWNER, handle: 'aGFuZGxl', synced: true, keptIn: null, transports: [], from: 'link:0011223344556677', ...more,
+  id, publicKey: 'cHVibGlj', counter: 0, address: HERE, owner: OWNER, handle: 'aGFuZGxl', synced: true, keptIn: null, transports: [], link: 'link:0011223344556677', by: null, ...more,
 });
 const mode = (p) => (fs.statSync(p).mode & 0o777).toString(8);
 
@@ -119,39 +119,65 @@ test('reading makes no folder, and an empty store has no passkey', () => inPlace
   assert(!fs.existsSync(dir), 'no folder is made');
 }));
 test('a saved passkey is found by a new store on the same folder, in a file only its user can read', () => inPlace(({ store, dir, file, now }) => {
-  const n = store.add(passkey('one'));
-  same(n, 1, 'the first is number 1');
+  const { n, mark } = store.add(passkey('one'));
+  same([n, /^[0-9a-f]{32}$/.test(mark)], [1, true], 'the first is number 1, with a random mark');
   const again = createStore({ dir, now });
   same([again.live(OWNER, HERE).map((p) => p.n), again.byId('one').publicKey, again.handleFor(OWNER)], [[1], 'cHVibGlj', 'aGFuZGxl'], 'what the new store finds');
   same([mode(dir), mode(file('passkeys.json'))], ['700', '600'], 'the modes');
   same(fs.readdirSync(dir), ['passkeys.json'], 'no other file is left');
 }));
 test('a passkey counts for its owner at its address and for nobody else', () => inPlace(({ store }) => {
-  store.add(passkey('one'));
+  const one = store.add(passkey('one'));
   same([store.live(OTHER, HERE), store.live(OWNER, THERE)], [[], []], 'another owner, another address');
-  same([store.stands(1, OWNER, HERE), store.stands(1, OTHER, HERE), store.stands(1, OWNER, THERE), store.stands(2, OWNER, HERE)], [true, false, false, false], 'whether it stands');
+  same([store.stands(one, OWNER, HERE), store.stands(one, OTHER, HERE), store.stands(one, OWNER, THERE)], [true, false, false], 'whether it stands');
+  const { n, mark } = one;
+  for (const other of [{ n: 2, mark }, { n, mark: 'f'.repeat(32) }, { n }, { mark }, {}, null, undefined, 1, 'x']) same(store.stands(other, OWNER, HERE), false, `${show(other)} is not that passkey`);
+}));
+test('a passkey made after the files are gone is not taken for an earlier one', () => {
+  const gone = {
+    'the folder': ({ dir }) => fs.rmSync(dir, { recursive: true }),
+    'passkeys.json': ({ file }) => fs.rmSync(file('passkeys.json')),
+  };
+  for (const [what, deletes] of Object.entries(gone)) inPlace((p) => {
+    const first = p.store.add(passkey('one'));
+    p.store.add(passkey('two', { link: 'link:2' }));
+    p.store.remove(1); p.store.remove(2);
+    deletes(p);
+    const again = p.store.add(passkey('three', { link: 'link:3' }));
+    same([p.store.stands(again, OWNER, HERE), p.store.stands(first, OWNER, HERE)], [true, false], `${what}: the new one counts, and the first doesn't`);
+  });
+});
+test('a new mark ends what the chosen passkeys opened, and they go on counting', () => inPlace(({ store, file, dir }) => {
+  store.endSessions(() => true);
+  assert(!fs.existsSync(dir), 'with no passkey no file is made');
+  const [one, two] = [store.add(passkey('one')), store.add(passkey('two', { link: 'link:2' }))];
+  store.endSessions((p) => p.n === 1);
+  same([store.stands(one, OWNER, HERE), store.stands(two, OWNER, HERE), store.live(OWNER, HERE).map((p) => p.n)], [false, true, [1, 2]], 'the first alone');
+  const before = fs.readFileSync(file('passkeys.json'), 'utf8');
+  store.endSessions(() => false);
+  same(fs.readFileSync(file('passkeys.json'), 'utf8') === before, true, 'with none chosen the file is left alone');
 }));
 test('ten can be kept for one owner at one address, and the eleventh is refused', () => inPlace(({ store }) => {
-  for (let i = 1; i <= 10; i += 1) store.add(passkey(`p${i}`, { from: `link:${i}` }));
-  throwsCode(() => store.add(passkey('p11', { from: 'link:11' })), 'too-many');
+  for (let i = 1; i <= 10; i += 1) store.add(passkey(`p${i}`, { link: `link:${i}` }));
+  throwsCode(() => store.add(passkey('p11', { link: 'link:11' })), 'too-many');
   store.remove(4);
-  same(store.add(passkey('p11', { from: 'link:11' })), 11, 'after a removal there is room, and no number is used again');
+  same(store.add(passkey('p11', { link: 'link:11' })).n, 11, 'after a removal there is room, and no number is used again');
 }));
 test('one id, and one link, is saved once', () => inPlace(({ store }) => {
-  store.add(passkey('one', { from: 'link:aa' }));
-  throwsCode(() => store.add(passkey('one', { from: 'link:bb' })), 'already-saved');
-  throwsCode(() => store.add(passkey('two', { from: 'link:aa' })), 'link-used');
+  store.add(passkey('one', { link: 'link:aa' }));
+  throwsCode(() => store.add(passkey('one', { link: 'link:bb' })), 'already-saved');
+  throwsCode(() => store.add(passkey('two', { link: 'link:aa' })), 'link-used');
   store.remove(1);
-  throwsCode(() => store.add(passkey('two', { from: 'link:aa' })), 'link-used');
-  store.add(passkey('three', { from: 'passkey:1' }));
-  store.add(passkey('four', { from: 'passkey:1' }));
+  throwsCode(() => store.add(passkey('two', { link: 'link:aa' })), 'link-used');
+  store.add(passkey('three', { link: null, by: 1 }));
+  store.add(passkey('four', { link: null, by: 1 }));
 }));
 test('a removed passkey stops counting at once, for a store of another process too', () => inPlace(({ store, dir, now, file }) => {
-  store.add(passkey('one')); store.add(passkey('two', { from: 'link:2' }));
+  const one = store.add(passkey('one')); store.add(passkey('two', { link: 'link:2' }));
   const before = fs.readFileSync(file('passkeys.json'), 'utf8');
   const other = createStore({ dir, now });
   same([other.remove(1), other.remove(1), other.remove(9)], [true, false, false], 'only the first removal does something');
-  same([store.live(OWNER, HERE).map((p) => p.n), store.stands(1, OWNER, HERE), store.byId('one').removed !== null], [[2], false, true], 'the first store follows');
+  same([store.live(OWNER, HERE).map((p) => p.n), store.stands(one, OWNER, HERE), store.byId('one').removed], [[2], false, true], 'the first store follows');
   same(fs.readFileSync(file('passkeys.json'), 'utf8') === before, true, 'a removal leaves the passkeys file alone');
   throwsCode(() => store.used('one', 0), 'not-live');
 }));
@@ -168,24 +194,37 @@ test('a damaged file stops every use and is left as it is', () => {
   for (const text of ['', '{', '[]', 'null', '{"version":2,"next":1,"passkeys":[]}', '{"version":1,"next":1}', '{"version":1,"next":2,"passkeys":[{"n":1}]}']) {
     inPlace(({ store, file, dir }) => {
       fs.mkdirSync(dir); fs.writeFileSync(file('passkeys.json'), text);
-      for (const fn of [() => store.live(OWNER, HERE), () => store.byId('one'), () => store.add(passkey('one')), () => store.used('one', 1), () => store.remove(1)]) throwsCode(fn, 'damaged');
-      same([store.stands(1, OWNER, HERE), fs.readFileSync(file('passkeys.json'), 'utf8')], [false, text], `the file holds ${show(text)}`);
+      for (const fn of [() => store.live(OWNER, HERE), () => store.byId('one'), () => store.add(passkey('one')), () => store.used('one', 1), () => store.remove(1), () => store.endSessions(() => true)]) throwsCode(fn, 'damaged');
+      same([store.stands({ n: 1, mark: 'x' }, OWNER, HERE), fs.readFileSync(file('passkeys.json'), 'utf8')], [false, text], `the file holds ${show(text)}`);
     });
   }
 });
 test('when the removals can\'t be read, no passkey counts', () => inPlace(({ store, file }) => {
-  store.add(passkey('one'));
+  const one = store.add(passkey('one'));
   fs.writeFileSync(file('removed'), 'not a folder');
   throwsCode(() => store.live(OWNER, HERE), 'damaged');
-  same(store.stands(1, OWNER, HERE), false, 'it does not stand');
+  same(store.stands(one, OWNER, HERE), false, 'it does not stand');
 }));
 test('a write that fails leaves the file that was there', () => inPlace(({ store, file }) => {
   store.add(passkey('one'));
   const before = fs.readFileSync(file('passkeys.json'), 'utf8');
   const { renameSync } = fs;
   fs.renameSync = () => { throw Object.assign(new Error('no room'), { code: 'ENOSPC' }); };
-  try { throwsCode(() => store.add(passkey('two', { from: 'link:2' })), 'ENOSPC'); } finally { fs.renameSync = renameSync; }
+  try { throwsCode(() => store.add(passkey('two', { link: 'link:2' })), 'ENOSPC'); } finally { fs.renameSync = renameSync; }
   same([fs.readFileSync(file('passkeys.json'), 'utf8') === before, fs.readdirSync(path.dirname(file('x')))], [true, ['passkeys.json']], 'the old file, and nothing beside it');
+}));
+
+test('a passkey, a use and a removal are on the disk before they are told', () => inPlace(({ store, dir }) => {
+  const { openSync, fsyncSync } = fs;
+  const at = new Map(); let flushed = [];
+  fs.openSync = (p, ...rest) => { const fd = openSync(p, ...rest); at.set(fd, path.relative(dir, String(p)).replace(/^(passkeys\.json)\..*/, '$1')); return fd; };
+  fs.fsyncSync = (fd) => { flushed.push(at.get(fd)); return fsyncSync(fd); };
+  const of = (fn) => { flushed = []; fn(); return flushed; };
+  try {
+    same(of(() => store.add(passkey('one'))), ['passkeys.json', ''], 'a passkey: the file, then the folder it was renamed in');
+    same(of(() => store.used('one', 0)), ['passkeys.json', ''], 'a use');
+    same(of(() => store.remove(1)), ['removed/1', 'removed', ''], 'a removal: its file, and both folders');
+  } finally { Object.assign(fs, { openSync, fsyncSync }); }
 }));
 
 // ── the link ─────────────────────────────────────────────────────────────────
@@ -205,7 +244,8 @@ test('only the hash of a link is on disk', () => inPlace(({ links, dir, file }) 
 test('a link is good until its time is up, and for its owner and address alone', () => inPlace(({ links, clock }) => {
   const s = secretOf(links.make({ owner: OWNER, address: HERE, by: 'host' }).url);
   const at = { owner: OWNER, address: HERE };
-  assert(/^link:[0-9a-f]{16}$/.test(links.check(s, at)), 'it is good, and answers its short name');
+  const { name, by } = links.check(s, at);
+  same([/^link:[0-9a-f]{16}$/.test(name), by], [true, null], 'it is good, and answers its short name; no passkey approved it');
   same([links.check(s, { ...at, owner: OTHER }), links.check(s, { ...at, address: THERE })], [null, null], 'another owner, another address');
   for (const wrong of ['', undefined, null, 5, {}, `${s}A`, s.slice(1), 'A'.repeat(43)]) same(links.check(wrong, at), null, `the secret ${show(wrong)}`);
   clock.at += 15 * MINUTE - 1; assert(links.check(s, at), 'good to the last moment');
@@ -226,18 +266,18 @@ test('a newer link cancels the one before it', () => inPlace(({ links }) => {
 test('a link is spent when a passkey is saved with it, and not before', () => inPlace(({ links, store }) => {
   const at = { owner: OWNER, address: HERE };
   const s = secretOf(links.make({ ...at, by: 'host' }).url);
-  const from = links.check(s, at);
-  same(links.check(s, at), from, 'looking at it spends nothing');
-  store.add(passkey('one', { from }));
+  const { name } = links.check(s, at);
+  same(links.check(s, at).name, name, 'looking at it spends nothing');
+  store.add(passkey('one', { link: name }));
   same(links.check(s, at), null, 'spent');
   store.remove(1);
   same(links.check(s, at), null, 'and still spent once that passkey is removed');
 }));
 test('removing the passkey that approved a link cancels the link', () => inPlace(({ links, store }) => {
   const at = { owner: OWNER, address: HERE };
-  store.add(passkey('one'));
-  const s = secretOf(links.make({ ...at, by: 1 }).url);
-  assert(links.check(s, at), 'good while the passkey stands');
+  const one = store.add(passkey('one'));
+  const s = secretOf(links.make({ ...at, by: one }).url);
+  same(links.check(s, at).by, 1, 'good while the passkey stands, and says which it is');
   store.remove(1);
   same(links.check(s, at), null, 'cancelled');
 }));
@@ -251,23 +291,31 @@ test('a damaged link file is no link', () => {
 // ── the audit file ───────────────────────────────────────────────────────────
 const lines = (p, name = 'audit.log') => fs.readFileSync(p.file(name), 'utf8').trim().split(NL).map((l) => JSON.parse(l));
 test('each event is one line with the time, the event, the passkey and the reason', () => inPlace((p) => {
-  p.audit.write('link-made', { reason: 'by-host' }); p.audit.write('added', { passkey: 1 }); p.audit.write('signed-in', { passkey: 1 });
+  p.audit.write('link-made', { reason: 'by-host' }); p.audit.write('added', { passkey: 2, by: 1, reason: 'by-link' }); p.audit.write('signed-in', { passkey: 1 });
   const at = '2030-01-01T00:00:00.000Z';
-  same(lines(p), [{ at, event: 'link-made', reason: 'by-host' }, { at, event: 'added', passkey: 1 }, { at, event: 'signed-in', passkey: 1 }], 'the lines');
+  same(lines(p), [{ at, event: 'link-made', reason: 'by-host' }, { at, event: 'added', passkey: 2, by: 1, reason: 'by-link' }, { at, event: 'signed-in', passkey: 1 }], 'the lines');
   same(mode(p.file('audit.log')), '600', 'the mode');
 }));
 test('a line takes only the events, reasons and numbers it knows', () => inPlace((p) => {
-  for (const args of [['opened'], ['added', { passkey: 'long-id' }], ['refused', { reason: 'the secret is x' }], ['added', { passkey: 1, id: 'x' }]]) throwsCode(() => p.audit.write(...args), 'audit-words');
+  for (const args of [['opened'], ['added', { passkey: 'long-id' }], ['added', { passkey: 1, by: 'long-id' }], ['refused', { reason: 'the secret is x' }], ['added', { passkey: 1, id: 'x' }]]) throwsCode(() => p.audit.write(...args), 'audit-words');
   assert(!fs.existsSync(p.file('audit.log')), 'nothing was written');
 }));
 test('refusals are written five a minute, and the next line counts the rest', () => inPlace((p) => {
   for (let i = 0; i < 200; i += 1) p.audit.refused({ reason: 'not-accepted' });
-  same(lines(p).length, 5, 'five lines');
+  const refused = () => lines(p, 'refused.log');
+  same(refused().length, 5, 'five lines');
   p.clock.at += MINUTE; p.audit.refused({ reason: 'not-accepted' });
-  same([lines(p).length, lines(p)[5].left_out], [6, 195], 'the sixth says how many were left out');
+  same([refused().length, refused()[5].left_out], [6, 195], 'the sixth says how many were left out');
   p.audit.write('removed', { passkey: 1 });
-  same(lines(p)[6].event, 'removed', 'an owner\'s event is never held back');
+  same(lines(p).map((l) => l.event), ['removed'], 'an owner\'s event is never held back');
 }));
+test('however many are refused, the lines of what was done stay', () => inPlace((p) => {
+  for (const [event, detail] of [['link-made', { reason: 'by-host' }], ['added', { passkey: 1, reason: 'by-link' }], ['signed-in', { passkey: 1 }]]) p.audit.write(event, detail);
+  for (let i = 0; i < 200; i += 1) { p.clock.at += MINUTE; p.audit.refused({ reason: 'not-accepted' }); }
+  same(lines(p).map((l) => l.event), ['link-made', 'added', 'signed-in'], 'they are all there');
+  same(fs.readdirSync(p.dir).sort(), ['audit.log', 'refused.1.log', 'refused.log'], 'the refusals have two files of their own');
+  for (const name of ['refused.1.log', 'refused.log']) assert(fs.statSync(p.file(name)).size <= 2000 && mode(p.file(name)) === '600', `${name} is within its size, for its user alone`);
+}, { maxBytes: 2000 }));
 test('the file and the one before it stay within their size', () => inPlace((p) => {
   for (let i = 0; i < 400; i += 1) p.audit.write('signed-in', { passkey: 1 });
   same(fs.readdirSync(p.dir).sort(), ['audit.1.log', 'audit.log'], 'two files');

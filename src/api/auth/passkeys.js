@@ -136,16 +136,18 @@ async function askForNew(req, more) {
 }
 
 /**
- * Save the new passkey in this answer; → its number. `stillGood` is asked after the answer is checked, in the same step
- * that saves. The audit line is written first, and nothing is saved without it.
+ * Save the new passkey in this answer; → its { n, mark }. `link` is the name of the link it came by, or null, and `by` the
+ * number of the passkey that approved it, or null. `stillGood` is asked after the answer is checked, in the same step that
+ * saves. The audit line is written first, and nothing is saved without it.
  */
-async function saveNew(answer, question, { from, stillGood, reason }) {
+async function saveNew(answer, question, { link, by, stillGood }) {
   const { origin, siteId, owner } = here();
   const made = await verify().newPasskey(answer, { origin, siteId, challenge: question.challenge });
   if (!made) throw new Refusal('not-accepted');
   stillGood();
   const { store, audit } = files();
-  return store.add({ ...made, address: origin, owner, handle: question.handle, from }, (n) => audit.write('added', { passkey: n, reason }));
+  const line = { ...(by === null ? {} : { by }), reason: link === null ? 'by-passkey' : 'by-link' };
+  return store.add({ ...made, address: origin, owner, handle: question.handle, link, by }, (n) => audit.write('added', { passkey: n, ...line }));
 }
 
 // ── Signing in ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -157,15 +159,15 @@ const signInOptions = route(async (req, res) => {
 });
 
 const signIn = route(async (req, res) => {
-  const { n } = await approvedBy(req.body.answer, take(req, 'sign-in'));
-  await finalizeAuthenticatedSession(req, ownerKey(), { passkey: n });
-  files().audit.note('signed-in', { passkey: n });
+  const passkey = await approvedBy(req.body.answer, take(req, 'sign-in'));
+  await finalizeAuthenticatedSession(req, ownerKey(), { passkey });
+  files().audit.note('signed-in', { passkey: passkey.n });
   res.json({ success: true });
 });
 
 // ── Setting up with a link ────────────────────────────────────────────────────────────────────────────────────────────
 
-/** The name of the link whose secret the request brings. */
+/** The link whose secret the request brings, { name, by }. */
 function linkIn(req) {
   const { origin, owner } = here();
   const link = files().links.check(req.body.secret, { owner, address: origin });
@@ -181,11 +183,11 @@ const setupOptions = route(async (req, res) => {
 const setup = route(async (req, res) => {
   const question = take(req, 'setup');
   const passkey = await saveNew(req.body.answer, question, {
-    from: question.link,
-    stillGood: () => { if (linkIn(req) !== question.link) throw new Refusal('link-not-good'); },
+    link: question.link.name, by: question.link.by,
+    stillGood: () => { if (linkIn(req).name !== question.link.name) throw new Refusal('link-not-good'); },
   });
   await finalizeAuthenticatedSession(req, ownerKey(), { passkey });
-  res.json({ success: true, passkey });
+  res.json({ success: true, passkey: passkey.n });
 });
 
 // ── Settings: the owner alone ─────────────────────────────────────────────────────────────────────────────────────────
@@ -194,7 +196,9 @@ const list = route((req, res) => {
   res.json({
     success: true,
     most: MOST,
-    passkeys: live().map(({ n, added, lastUsed, synced, keptIn }) => ({ n, added, lastUsed, synced, keptIn, thisSession: req.session.passkey === n })),
+    passkeys: live().map(({ n, by, added, lastUsed, synced, keptIn }) => ({
+      n, by, added, lastUsed, synced, keptIn, thisSession: Boolean(req.session.passkey) && req.session.passkey.n === n,
+    })),
   });
 });
 
@@ -215,26 +219,26 @@ const approveOptions = route(async (req, res) => {
 });
 
 const addOptions = route(async (req, res) => {
-  const { n } = await approvedBy(req.body.approval, take(req, 'add'));
-  res.json({ success: true, options: await askForNew(req, { purpose: 'new', by: n }) });
+  const { n, mark } = await approvedBy(req.body.approval, take(req, 'add'));
+  res.json({ success: true, options: await askForNew(req, { purpose: 'new', by: { n, mark } }) });
 });
 
 const add = route(async (req, res) => {
   const question = take(req, 'new');
-  const passkey = await saveNew(req.body.answer, question, {
-    from: `passkey:${question.by}`, reason: 'by-passkey',
-    stillGood: () => { if (!live().some((p) => p.n === question.by)) throw new Refusal('not-accepted'); },
+  const { n } = await saveNew(req.body.answer, question, {
+    link: null, by: question.by.n,
+    stillGood: () => { if (!files().store.stands(question.by, ownerKey(), address().origin)) throw new Refusal('not-accepted'); },
   });
-  res.json({ success: true, passkey });
+  res.json({ success: true, passkey: n });
 });
 
 const link = route(async (req, res) => {
-  const { n } = await approvedBy(req.body.approval, take(req, 'link'));
+  const by = await approvedBy(req.body.approval, take(req, 'link'));
   roomForOneMore();
   const { origin, owner } = here();
   const { links, audit } = files();
-  audit.write('link-made', { passkey: n, reason: 'by-passkey' });
-  const { url, expires } = links.make({ owner, address: origin, by: n });
+  audit.write('link-made', { by: by.n, reason: 'by-passkey' });
+  const { url, expires } = links.make({ owner, address: origin, by });
   res.json({ success: true, url, expires });
 });
 
@@ -247,10 +251,11 @@ const remove = route(async (req, res) => {
   const { passkey, approval, event } = req.body;
   const question = take(req, 'remove');
   if (question.passkey !== passkey) throw new Refusal('not-accepted');
-  if (event === undefined) await approvedBy(approval, question);
+  let how = { reason: 'by-nostr-key' };
+  if (event === undefined) how = { by: (await approvedBy(approval, question)).n, reason: 'by-passkey' };
   else if (!signedRemoval(event, question)) throw new Refusal('not-accepted');
   const { store, audit } = files();
-  if (store.remove(passkey)) audit.note('removed', { passkey, reason: event === undefined ? 'by-passkey' : 'by-nostr-key' });
+  if (store.remove(passkey)) audit.note('removed', { passkey, ...how });
   res.json({ success: true, passkey, left: live().length });
 });
 

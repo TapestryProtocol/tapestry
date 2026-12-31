@@ -21,19 +21,22 @@ function createLinks({ dir, store, now = Date.now }) {
 
   return {
     /**
-     * Make a link for this owner at this address; → { url, expires, name }. `by` is 'host', or the number of the passkey
-     * that approved it. The secret is in `url` and nowhere else.
+     * Make a link for this owner at this address; → { url, expires, name }. `by` is 'host', or the { n, mark } of the
+     * passkey that approved it. The secret is in `url` and nowhere else.
      */
     make({ owner, address, by, minutes = 15 }) {
       if (!Number.isInteger(minutes) || minutes < 1 || minutes > LONGEST) throw coded('minutes', `A link lasts from 1 to ${LONGEST} minutes.`);
       const secret = crypto.randomBytes(32).toString('base64url');
       const name = `link:${crypto.randomBytes(8).toString('hex')}`;
       const expires = new Date(now() + minutes * MINUTE).toISOString();
-      writeWhole(file, { version: 1, name, hash: hashOf(secret).toString('hex'), owner, address, by, expires });
+      writeWhole(file, { version: 1, name, hash: hashOf(secret).toString('hex'), owner, address, by: by === 'host' ? by : { n: by.n, mark: by.mark }, expires });
       return { url: `${address}/sign-in#setup=${secret}`, expires, name };
     },
 
-    /** The link's name when this secret is good for this owner at this address now, else null. It spends nothing. */
+    /**
+     * The link when this secret is good for this owner at this address now, else null: { name, by }, where `by` is the number
+     * of the passkey that approved it, or null for the host's. It spends nothing.
+     */
     check(secret, { owner, address }) {
       if (typeof secret !== 'string' || !SECRET.test(secret)) return null;
       let link;
@@ -47,7 +50,7 @@ function createLinks({ dir, store, now = Date.now }) {
       if (!(left > 0 && left <= LONGEST * MINUTE)) return null;
       if (link.owner !== owner || link.address !== address || store.linkUsed(link.name)) return null;
       if (link.by !== 'host' && !store.stands(link.by, owner, address)) return null;
-      return link.name;
+      return { name: link.name, by: link.by === 'host' ? null : link.by.n };
     },
   };
 }

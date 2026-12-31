@@ -104,10 +104,15 @@ No concepts, event kinds or firmware are touched.
      answer that brings a certificate is refused, because checking one can make the server ask other servers.
 
 6. **What a passkey sign-in gives.** The same session as the Nostr sign-in, made by `finalizeAuthenticatedSession` for the
-   owner's key. The session also remembers which passkey opened it. Removing that passkey, or turning the setting off, ends
-   the sessions it opened at their next request. If `passkeys.json` can't be read, a session opened by a passkey doesn't stand.
+   owner's key. The session also remembers which passkey opened it, by its number and a random mark. Removing that passkey
+   ends the sessions it opened at their next request. If `passkeys.json` can't be read, a session opened by a passkey doesn't stand.
    A relay or database connection that is already open may last until it closes. Admins sign in with their Nostr keys as
    before.
+   - Turning the setting off ends those sessions for good, and so does a start with another owner or address. As the server
+     starts, each passkey that doesn't count then gets a new mark. The passkey counts again once the setting, the owner or
+     the address is back, and the person signs in again.
+   - The mark is there because a number can come again when `passkeys/` is deleted. A session of the passkey that had the
+     number before doesn't match the new one.
 
 7. **Adding and removing.** Adding another takes a fresh approval with a live passkey, and then the new passkey may be saved
    on this device or through a link for another device. Removing one takes a fresh approval too, tied to that one passkey.
@@ -131,10 +136,11 @@ No concepts, event kinds or firmware are touched.
 
 10. **Files.** `<data folder>/passkeys/`, mode 0700, with files of mode 0600. `passkeys.json` is written whole and renamed into
     place. If it is there and can't be read, passkeys stop with a plain message, and the file is left as it is. For each
-    passkey it holds the public key, id, counter, address, owner's key, random handle, whether it can sync, where it is
-    kept, and the dates it was added and last used.
+    passkey it holds the public key, id, counter, address, owner's key, random handle, mark, whether it can sync, where it is
+    kept, the link it was made with, the passkey that approved it, and the dates it was added and last used.
     - The server alone writes `passkeys.json`. A removal is a file of its own in `passkeys/removed/`, which the server or the
       host's command makes, so the two never write over each other's work. A passkey counts only while it has no such file.
+    - A saved passkey and a removal are flushed to the disk, with their folder, before the caller is told.
     - The device's handle for the owner is stored with each passkey, and a new one takes the handle of those before it.
     - The instance's own backup doesn't take this folder, so its restore changes no passkey.
     - Any other backup leaves `passkeys/` out, and a restore never writes it. A restore into a new instance therefore starts with
@@ -142,10 +148,10 @@ No concepts, event kinds or firmware are touched.
     - A copy of the whole data folder, made by hand, does hold it. Putting one back would bring back a passkey removed since,
       and the instance can't tell. The guide to restoring such a copy says to delete `passkeys/` first.
 
-11. **The audit file.** `passkeys/audit.log` has a line for each link made, setup, sign-in, removal and refusal, with the time, a
-    short passkey number and a plain reason. It holds times and nothing of what is in the instance, and never a link, a
-    challenge, an answer or a full id. Refusals are written
-    a few times a minute at most, and the file has a size limit. A setup whose line can't be written is refused. A sign-in
+11. **The audit files.** `passkeys/audit.log` has a line for each link made, setup, sign-in and removal, with the time, a short
+    passkey number, the number of the passkey that approved it, and a plain reason. Refusals go to `passkeys/refused.log`, a
+    few a minute at most. Each file has a size limit of its own, so refusals never take the room of the other lines. They
+    hold times and nothing of what is in the instance, and never a link, a challenge, an answer or a full id. A setup whose line can't be written is refused. A sign-in
     or a removal goes ahead and logs a warning.
 
 12. **No lockout and no per-caller limit.** A link and a challenge are 32 random bytes, so counting tries adds nothing. A lockout
@@ -184,8 +190,9 @@ Each part can be replaced alone.
 - **`src/lib/passkeys/verify.js`:** the only file that loads the library.
 - **`src/lib/passkeys/store.js`:** `passkeys.json`, behind an interface with a contract test.
 - **`src/lib/passkeys/link.js`:** makes and checks a link. The command and the page use the same one.
-- **`src/lib/passkeys/audit.js`:** the audit file.
+- **`src/lib/passkeys/audit.js`:** the audit files.
 - **`src/api/auth/passkeys.js`:** the routes under `/api/auth/passkey/`.
+- **`src/lib/passkeys/index.js`:** what the server does with them as it starts, called by `src/app.js`.
 - **`src/middleware/auth.js`:** the session remembers its passkey.
 - **New `src/middleware/loadSession.js`:** the one place that loads a session. It drops one whose passkey no longer stands. The
   read-access gate, the routes and the check route that the web server asks all load sessions through it.

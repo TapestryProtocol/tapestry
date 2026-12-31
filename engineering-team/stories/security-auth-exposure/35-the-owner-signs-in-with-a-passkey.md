@@ -43,14 +43,15 @@ The decisions named here are those of ADR 0016.
       another device. A signature by the Nostr key does neither. The eleventh is refused.
 - [ ] **AC-7 Removing.** Given a fresh approval with a passkey, or a fresh signature by the owner's Nostr key that names the
       address and the passkey, then that passkey and no other is removed. It stops working at once, and every session it opened
-      gets a stranger's answer on every route from its next request.
+      gets a stranger's answer on every route from its next request. That stays so when the files are deleted and a new
+      passkey is made. After a start with the setting off, no session that a passkey opened stands again.
 - [ ] **AC-8 A new owner.** Given the owner's key or the address has changed, then the passkeys made before don't count.
 - [ ] **AC-9 What a stranger learns.** The sign-in options and every refusal are the same whether or not a passkey exists. The one
       exception is Decision 8's answer to the holder of a removed passkey.
 - [ ] **AC-10 The files.** A new process on the same data folder finds the passkeys. A damaged file stops passkeys, ends the
       sessions they opened, and is left as it is. The Nostr sign-in works throughout.
-- [ ] **AC-11 The audit file.** Each event of Decision 11 leaves one line with none of what it rules out. Refusals can't grow the
-      file past its limit.
+- [ ] **AC-11 The audit file.** Each event of Decision 11 leaves one line with none of what it rules out. Refusals have a
+      file and a limit of their own, so they push out none of the other lines.
 - [ ] **AC-12 The command.** It makes a link, lists the passkeys and removes one, without a restart of the server.
       While passkeys can't work it prints no link and says why. Listing and removing still work then.
 - [ ] **AC-13 The docs.** `docs/CONFIGURATION.md` has the setting and the command, and the API document has the routes.

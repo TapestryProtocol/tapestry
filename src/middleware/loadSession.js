@@ -3,7 +3,7 @@
  * The one place that loads a session (ADR security-auth-exposure/0016 Decision 6). The gate of a private brain and the app
  * both load theirs here.
  *
- * A session that a passkey opened holds the passkey's number. It stands only while that passkey counts, so removing the
+ * A session that a passkey opened holds the passkey's number and mark. It stands only while that passkey counts, so removing the
  * passkey, turning passkeys off, or a change of owner or address ends it at its next request: it is taken out of the
  * store, and the request goes on as one with no session. One that can't be taken out counts as none all the same.
  */

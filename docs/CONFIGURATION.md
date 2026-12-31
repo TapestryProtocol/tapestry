@@ -127,7 +127,7 @@ The owner can sign in with a passkey, which a device keeps and approves with a f
 | `on` | They work at `https://` followed by `DOMAIN_NAME`, and at no other address. `DOMAIN_NAME` must be a full host name, without a port. With an IP address, `localhost` or nothing there, passkeys stay off, and a line at start says why. |
 | `http://localhost:<port>` | They work at that address, for trying them out. Every instance on `localhost` shares them. |
 
-Any other value stops the server at start. To turn them on, put `TAPESTRY_PASSKEYS=on` in `.env` and run `docker compose up -d`. If `DOMAIN_NAME` changes later, the passkeys made before stop working.
+Any other value stops the server at start. To turn them on, put `TAPESTRY_PASSKEYS=on` in `.env` and run `docker compose up -d`. If `DOMAIN_NAME` changes later, the passkeys made before stop working. Turning passkeys off ends every sign-in made with one. Turned on again, the passkeys work as before, and the owner signs in again.
 
 **The first passkey** needs a link, which you make on the host:
 
@@ -139,7 +139,7 @@ Open the link on the device that will keep the passkey. It works once, for 15 mi
 
 **To see or remove passkeys** on the host, add `--list`, or `--remove` and a number from the list, to the same command. Both also work while passkeys are off. Removing a passkey ends the sessions it opened at their next request. A relay or database connection that is already open may last until it closes. The device goes on showing the passkey until the person deletes it there.
 
-**The files** are in `passkeys/` in the data folder. They hold the public half of each passkey, and nothing that signs in. `audit.log` there has a line for each link, sign-in, removal and refusal. The instance's own backup leaves the folder out. If you put back a copy of the whole data folder that you made by hand, delete `passkeys/` first, or a passkey removed since the copy works again.
+**The files** are in `passkeys/` in the data folder. They hold the public half of each passkey, and nothing that signs in. `audit.log` there has a line for each link, new passkey, sign-in and removal, and names the passkey that approved it, where one did. `refused.log` has the refused tries. The instance's own backup leaves the folder out. If you put back a copy of the whole data folder that you made by hand, delete `passkeys/` first, or a passkey removed since the copy works again.
 
 ### Where the server keeps its files
 

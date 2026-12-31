@@ -45,7 +45,7 @@ async function inPlace(fn) {
   });
   const store = createStore({ dir: path.join(data, 'passkeys') });
   const save = (id, more = {}) => store.add({
-    id, publicKey: 'a', counter: 0, address: HERE, owner: owner.pubkey, handle: 'h', synced: true, keptIn: 'platform', transports: [], from: `link:${id}`, ...more,
+    id, publicKey: 'a', counter: 0, address: HERE, owner: owner.pubkey, handle: 'h', synced: true, keptIn: 'platform', transports: [], link: `link:${id}`, by: null, ...more,
   });
   try { await fn({ root, data, conf, command, store, save }); } finally { fs.rmSync(root, { recursive: true, force: true }); }
 }
@@ -74,7 +74,7 @@ test('it prints a link that the running app takes, and a removal the running app
     same([removed.code, removed.err], [0, ''], 'the removal ends well');
     same((await list()).status, 401, 'the session it opened has ended');
     const events = fs.readFileSync(path.join(data, 'passkeys/audit.log'), 'utf8').trim().split(NL).map((l) => JSON.parse(l)).map((l) => [l.event, l.passkey, l.reason]);
-    same(events, [['link-made', undefined, 'by-host'], ['added', 1, undefined], ['removed', 1, 'by-host']], 'the audit lines');
+    same(events, [['link-made', undefined, 'by-host'], ['added', 1, 'by-link'], ['removed', 1, 'by-host']], 'the audit lines');
   } finally { await app.stop(); }
 }));
 
@@ -113,9 +113,12 @@ test('--list and --remove work with the setting off, and say which passkeys coun
   assert(!/doesn't count/.test(lines[0]) && /another address/.test(lines[1]) && /another owner/.test(lines[2]), `it says which don't count and why; got ${show(lines)}`);
   assert(!/first|second|third/.test(lines.join(NL)), 'it prints no id');
   same((await command(['--list'], off)).out.trim().split(NL).length, 3, 'with the setting off');
+  save('fifth', { link: null, by: 1 });
+  const says = (await command(['--list'])).out.trim().split(NL).filter((l) => /with passkey/.test(l));
+  assert(says.length === 1 && /^5 .*with passkey 1\b/.test(says[0]), `it says which passkey added another; got ${show(says)}`);
 
   same((await command(['--remove', '1'], off)).code, 0, 'a removal with the setting off');
-  same(store.live(owner.pubkey, HERE).length, 0, 'it is removed');
+  same(store.live(owner.pubkey, HERE).map((p) => p.n), [5], 'it is removed');
   for (const n of ['1', '9']) { const r = await command(['--remove', n], off); assert(r.code === 1 && r.err !== '', `${n}: got ${show(r)}`); }
   for (const args of [['--remove'], ['--remove', 'x'], ['--what'], ['--list', '--remove', '2']]) same((await command(args, off)).code, 2, `the arguments ${show(args)}`);
 }));

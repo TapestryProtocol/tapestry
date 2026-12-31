@@ -48,8 +48,8 @@ function verifyLoginEvent(event, { challenge, expectedPubkey }) {
 
 /**
  * On a verified login, regenerate the session (defeat fixation), then set the minimal
- * authenticated shape. Identity (session.pubkey) is established ONLY here. `passkey` is the number of the passkey that
- * opened the session, when one did: src/middleware/loadSession.js ends the session once that passkey no longer counts.
+ * authenticated shape. Identity (session.pubkey) is established ONLY here. `passkey` is the { n, mark } of the passkey
+ * that opened the session, when one did: src/middleware/loadSession.js ends the session once that passkey no longer counts.
  */
 function finalizeAuthenticatedSession(req, pubkey, { passkey } = {}) {
     return new Promise((resolve, reject) => {
@@ -57,7 +57,7 @@ function finalizeAuthenticatedSession(req, pubkey, { passkey } = {}) {
             if (err) return reject(err);
             req.session.authenticated = true;
             req.session.pubkey = pubkey;
-            if (passkey !== undefined) req.session.passkey = passkey;
+            if (passkey !== undefined) req.session.passkey = { n: passkey.n, mark: passkey.mark };
             req.session.save(saveErr => (saveErr ? reject(saveErr) : resolve()));
         });
     });
