@@ -5,6 +5,8 @@
  *
  * Plan:  engineering-team/stories/brain-home/12-the-older-pages-a-brain-keeps.test-plan.md (BO1-BO12)
  *
+ * And how the three older profile pages write a profile (story brain-home #13, plan beside it, BO13-BO17).
+ *
  * Stack-free. The real app over HTTP on 127.0.0.1 (test/helpers/builtApp.js), with real sign-ins. The pages' own scripts
  * run in node:vm with stand-in elements. How a page looks can't be judged here.
  */
@@ -285,6 +287,7 @@ class Element {
   appendChild(one) { this.held.push(one); return one; }
   replaceChildren(...all) { this.held = all; }
   set textContent(v) { this.held = [v]; }
+  get textContent() { return this.held.map((h) => (h instanceof Element ? h.textContent : String(h))).join(''); }
   set innerHTML(v) { this.held = v === '' ? [] : [{ html: String(v) }]; }
   get inner() { return this.held.map((h) => (h && h.html !== undefined ? h.html : escaped(h))).join(''); }
   get html() {
@@ -298,8 +301,8 @@ class Element {
   remove() {}
 }
 
-/** Runs a page's own script with stand-in elements, and hands over its functions, its values and its elements. */
-function runPage(file, { search = '', fetch = () => new Promise(() => {}) } = {}) {
+/** Runs a page's own script with stand-in elements, and hands over its functions, its values and its elements. `given` is there before it runs. */
+function runPage(file, { search = '', fetch = () => new Promise(() => {}), given: before = {} } = {}) {
   const made = new Map();
   const body = new Element('body');
   const getElementById = (id) => {
@@ -311,6 +314,9 @@ function runPage(file, { search = '', fetch = () => new Promise(() => {}) } = {}
   const document = { body, getElementById, head: new Element('head'), createElement: (tag) => new Element(tag), createTextNode: (t) => t, querySelector: () => new Element('i'), querySelectorAll: () => [], addEventListener() {} };
   const window = { location: { search, href: `http://brain.example/legacy/${path.basename(file)}${search}`, pathname: `/legacy/${path.basename(file)}` } };
   const context = vm.createContext({ document, window, URLSearchParams, URL, fetch, localStorage: { getItem: () => null, setItem() {} }, alert() {}, confirm: () => true, console: { log() {}, error() {} }, setTimeout: () => 0 });
+  // As in a browser, an element of the page with an id is a value of that name.
+  for (const [, id] of page(file).matchAll(/ id="([A-Za-z]\w*)"/g)) if (!(id in context)) context[id] = getElementById(id);
+  Object.assign(context, before);
   vm.runInContext([...page(file).matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n'), context);
   return { run: (code, given = {}) => { Object.assign(context, given); return vm.runInContext(code, context); }, element: getElementById, body };
 }
@@ -407,8 +413,95 @@ test('BO12: the dashboard and the analysis page write names as text, and a value
   assert(row.includes(`href="${escaped(`https://njump.me/p/${encodeURIComponent(ann)}`)}"`), `the row's link; got ${row}`);
 });
 
+// ── How the profile pages write a profile ─────────────────────────────────────────────────────────────────────────────
+
+const PROFILE_PAGES = ['profile', 'profile_deprecated', 'profile_backupBeforeObserverSelector'].map((n) => `pages/${n}.html`);
+const KEY = 'a'.repeat(64);
+
+/** Runs a profile page at an address, for the page's usual observer. */
+const profilePage = (file, search = `?pubkey=${KEY}`, more = {}) => runPage(file, { search, given: { currentObserverPubkey: 'owner' }, ...more });
+/** Shows a profile, with its event, on a page. */
+const showProfile = (p, content, event = {}) => { p.run('displayKind0Data(event)', { event: { ...event, content: JSON.stringify(content) } }); return p; };
+/** The rows of the profile's table: each one's label, and the cell of its value. */
+const fieldsOf = (p) => new Map(p.element('metadataTable').all().filter((e) => e.tag === 'tr').map((row) => { const [label, value] = row.all().filter((e) => e.tag === 'td'); return [label.inner.replace(/\s+/g, ' ').trim(), value]; }));
+/** What an element holds, in order: its text, and each link as its address and its text. */
+const parts = (el) => el.held.filter((h) => h !== '').map((h) => (h instanceof Element ? { tag: h.tag, to: h.href, text: h.inner } : h));
+
+test('BO13: the profile pages write each field of a profile as text, and link the website and the event', () => {
+  const LINK = '<a href="https://ann.example">Ann</a>';
+  for (const file of PROFILE_PAGES) {
+    const p = showProfile(profilePage(file), { name: VALUE, display_name: VALUE, nip05: VALUE, lud16: VALUE, website: `ann.example/${VALUE}`, motto: LINK, [VALUE]: VALUE }, { id: VALUE, created_at: 1767225600 });
+    const fields = fieldsOf(p);
+    assert(show([...fields.keys()]) === show(['Name', 'Display name', 'Nip05', 'Lud16', 'Website', 'Motto', 'Ann &lt;i&gt; B&lt;/i&gt; &quot; C&quot; &#039; D&#039; &amp; $&amp; E', 'Profile Updated', 'Event I D']), `${file}: the labels; got ${show([...fields.keys()])}`);
+    for (const label of ['Name', 'Display name', 'Nip05', 'Lud16']) assert(show(parts(fields.get(label))) === show([VALUE]), `${file}, ${label}: its text; got ${fields.get(label).inner}`);
+    assert(show(parts(fields.get('Motto'))) === show([LINK]), `${file}: a field whose text begins with <a is that text; got ${show(parts(fields.get('Motto')))}`);
+    assert(show(parts(fields.get('Website'))) === show([{ tag: 'a', to: `https://ann.example/${VALUE}`, text: `ann.example/${TEXT}` }]), `${file}: the website; got ${fields.get('Website').inner}`);
+    const [event] = fields.get('Event I D').held;
+    assert(event instanceof Element && event.tag === 'a' && event.href === `https://njump.me/${encodeURIComponent(VALUE)}` && event.inner === TEXT, `${file}: the link to the event; got ${fields.get('Event I D').inner}`);
+    assert(event.target === '_blank' && event.rel === 'noopener', `${file}: it opens in a new tab; got ${event.target} ${event.rel}`);
+    for (const [id, want] of [['displayName', TEXT], ['username', TEXT], ['nip05', `✓ ${TEXT}`]]) assert(p.element(id).inner === want, `${file}, ${id}: got ${p.element(id).inner}`);
+    p.run('showError(name)', { name: VALUE });
+    assert(p.element('errorMessage').inner === TEXT, `${file}: an error; got ${p.element('errorMessage').inner}`);
+  }
+});
+
+test("BO14: the profile pages write the about text as text, with a link where it holds a web address", () => {
+  const [one, two] = ['https://ann.example/?a=1&b=2', 'http://ann.example/"x"<i>'];
+  const link = (at) => ({ tag: 'a', to: at, text: escaped(at) });
+  const cases = [
+    [VALUE, [VALUE]],
+    [`${VALUE}\nSee ${one} and\n${two} too.`, [`${VALUE}\nSee `, link(one), ' and\n', link(two), ' too.']],
+    [one, [link(one)]],
+    ['ann.example, mailto:ann@ann.example, ftp://ann.example', ['ann.example, mailto:ann@ann.example, ftp://ann.example']],
+    [42, ['42']],
+  ];
+  for (const file of PROFILE_PAGES) for (const [about, want] of cases) {
+    const el = showProfile(profilePage(file), { about }).element('aboutText');
+    assert(show(parts(el)) === show(want), `${file}: got ${show(parts(el))}; want ${show(want)}`);
+    for (const a of el.all()) assert(a.target === '_blank' && a.rel === 'noopener noreferrer', `${file}: a link opens in a new tab; got ${a.target} ${a.rel}`);
+  }
+});
+
+test('BO15: the profile pages write the counts and the reports as text, and link each count to its list', () => {
+  const nip56 = { totals: { nip56TotalGrapeRankScore: 1.5, nip56TotalVerifiedReportCount: VALUE, nip56TotalReportCount: null }, byReportType: { [VALUE]: { grapeRankScore: null, verifiedReportCount: VALUE, reportCount: VALUE }, spam: { grapeRankScore: 0.25, verifiedReportCount: 2, reportCount: 3 } } };
+  for (const file of PROFILE_PAGES) {
+    const p = profilePage(file);
+    p.run('displayNeo4jData(data, meta)', { data: { ownerPubkey: VALUE, pubkey: KEY, npub: VALUE, followingCount: VALUE, frenCount: 7, hops: VALUE, nip56 }, meta: { observerPubkey: VALUE, pubkey: KEY } });
+    const rows = p.element('nip56ReportsTableBody').held.map((row) => row.held.map((cell) => `${cell.tag} ${cell.inner}`));
+    assert(show(rows) === show([['td <b>Total</b>', 'td 1.500', `td ${TEXT}`, 'td —'], [`td ${TEXT}`, 'td —', `td ${TEXT}`, `td ${TEXT}`], ['td spam', 'td 0.250', 'td 2', 'td 3']]), `${file}: the reports; got ${show(rows)}`);
+    for (const [id, type, text] of [['followingCountValue', 'follows', TEXT], ['frenCountValue', 'frens', '7'], ['mutualIdolCountValue', 'mutualIdols', '0']]) {
+      const [a, ...rest] = p.element(id).held;
+      const to = `/grapevine-analysis.html?observer=${encodeURIComponent(VALUE)}&observee=${KEY}&interactionType=${type}`;
+      assert(a instanceof Element && !rest.length && a.tag === 'a' && a.href === to && a.className === 'sg-link' && a.title === `View ${type} list` && a.inner === text, `${file}, ${id}: got ${p.element(id).inner}`);
+    }
+    for (const id of ['npubDisplay', 'hopsValue', 'trustHopsValue']) assert(p.element(id).inner === TEXT, `${file}, ${id}: got ${p.element(id).inner}`);
+  }
+});
+
+test('BO16: the profile pages encode each value that they put in an address', () => {
+  const at = encodeURIComponent(VALUE);
+  for (const file of PROFILE_PAGES) {
+    const p = showProfile(profilePage(file, `?pubkey=${at}`), { twitter: `@${VALUE}`, github: 'ann' });
+    assert(p.element('pubkeyDisplay').inner === TEXT, `${file}: the key; got ${p.element('pubkeyDisplay').inner}`);
+    for (const [id, to] of [['grapeRankReviewLink', `graperank-calculations-review.html?pubkey=${at}`], ['profileNjumpLink', `https://njump.me/p/${at}`]]) assert(p.element(id).href === to, `${file}, ${id}: got ${p.element(id).href}`);
+    const social = p.element('profileLinks').all().map((a) => [a.href, a.inner]);
+    assert(show(social) === show([[`https://twitter.com/${at}`, 'Twitter'], ['https://github.com/ann', 'GitHub']]), `${file}: got ${show(social)}`);
+  }
+  const asked = [];
+  profilePage('pages/profile.html', `?npub=${at}`, { fetch: (to) => { asked.push(to); return new Promise(() => {}); } });
+  assert(show(asked) === show([`/api/get-pubkey-from-npub?npub=${at}`]), `the key asked for; got ${show(asked)}`);
+});
+
+test("BO17: the profile pages show a picture at a web address or at a path of the install, and their own picture otherwise", () => {
+  for (const file of PROFILE_PAGES) for (const [picture, shown] of [['https://ann.example/ann.png?size="big"&of=<ann>', true], ['http://ann.example/ann.png', true], ['/img/ann.png', true], ['ftp://ann.example/ann.png', false], ['mailto:ann@ann.example', false], ['http://', false]]) {
+    const img = showProfile(profilePage(file), { picture }).element('profilePicture');
+    assert(img.src === (shown ? picture : undefined), `${file}, ${picture}: got ${img.src}`);
+    if (shown) { img.onerror(); assert(img.src === '/img/default-avatar.png', `${file}: a picture that doesn't load; got ${img.src}`); }
+  }
+});
+
 async function run() {
-  console.log('\nbrain-home #12: the older pages a brain keeps');
+  console.log('\nbrain-home #12 and #13: the older pages a brain keeps, and the older profile pages');
   let pass = 0;
   let fail = 0;
   const failures = [];
