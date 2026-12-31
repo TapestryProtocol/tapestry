@@ -140,6 +140,7 @@ async function startBuiltApp({ readAccess, conf = [], env: more = {}, data: give
     ask,
     signIn,
     url: `http://127.0.0.1:${port}`,
+    data,
     log: () => log,
     clearLog: () => { log = ''; },
     logged: async (pattern, ms = 5000) => {

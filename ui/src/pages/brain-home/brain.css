@@ -435,6 +435,48 @@
   margin-left: 0;
 }
 
+/* The owner's passkeys: the parts of the admins' card, with what is said and pressed under the list set off from it. */
+.brain-passkeys > :is(.brain-status:not(:empty), .brain-inline-error, .brain-admin-ask) {
+  margin-top: 0.75rem;
+}
+
+.brain-passkeys > .brain-admin-choices {
+  margin-top: 1rem;
+}
+
+.brain-passkeys .brain-connect-address {
+  margin: 0;
+  word-break: break-all; /* a link breaks at the edge, never after a hyphen */
+}
+
+/* A third choice that falls to a line of its own: its words stand in a tall button, which spaces them already. */
+.brain-passkeys .brain-admin-ask > .brain-admin-choices {
+  row-gap: 0.375rem;
+}
+
+/* Two dates with a dot between them. Each has its dot before it, and the first of a line has it outside, where it is
+   cut off, so that dates under each other have none. */
+.brain-passkey-dates {
+  overflow: hidden;
+}
+
+.brain-passkey-dates > div {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -0.75em;
+}
+
+.brain-passkey-dates span {
+  white-space: nowrap;
+}
+
+.brain-passkey-dates span::before {
+  content: "·";
+  display: inline-block;
+  width: 0.75em;
+  text-align: center;
+}
+
 /* A button drawn as words with a line under them: Remove beside its row, and Keep. */
 .brain-text-button {
   flex: 0 0 auto;

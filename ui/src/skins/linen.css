@@ -1043,6 +1043,9 @@
   color: var(--tp-text-soft);
   font-size: 15.5px;
 }
+[data-skin="2"] .bs-login-error-message:last-child {
+  margin-bottom: 0;
+}
 [data-skin="2"] .bs-login-error-title + .bs-login-error-btn {
   margin-top: 16px;
 }
@@ -1063,6 +1066,25 @@
   border-color: var(--tp-thread-1);
   background: var(--tp-thread-1);
   color: var(--tp-bar);
+}
+/* Two ways in, one under the other and as wide as each other. The second is the brain pages' outlined button, at this
+   page's size. */
+[data-skin="2"] .bs-login-error-choices {
+  display: inline-grid;
+  gap: 12px;
+}
+[data-skin="2"] .bs-login-error-title + .bs-login-error-choices {
+  margin-top: 16px;
+}
+[data-skin="2"] .bs-login-error-btn-second {
+  border-color: var(--tp-edge);
+  background: var(--tp-bar);
+  color: var(--tp-text);
+}
+[data-skin="2"] .bs-login-error-btn-second:hover:not(:disabled) {
+  border-color: var(--tp-text);
+  background: var(--tp-bar);
+  color: var(--tp-text);
 }
 [data-skin="2"] .bs-login-error-btn:disabled {
   border-color: var(--tp-line);

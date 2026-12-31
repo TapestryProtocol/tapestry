@@ -80,6 +80,7 @@ No concepts, event kinds or firmware are touched.
 
 4. **The link.** `node bin/passkey-link.js` prints one. It opens `/sign-in`, with the secret after the `#`, so the browser
    doesn't send the secret when it opens the page. The page takes it out of the address bar and sends it in a request body.
+   A browser that can't use passkeys keeps it there, because "open in another browser" takes the address along.
    - It is 32 random bytes. Only its SHA-256 hash is stored, in a file that holds one link, so a new link cancels an
      earlier one.
    - It lasts 15 minutes, or up to an hour if the command says so. It works once: the saved passkey names the link that
@@ -190,6 +191,9 @@ Each part can be replaced alone.
 
 - **`src/lib/passkeys/setting.js`:** the setting, the one address, the start-up lines.
 - **`src/lib/passkeys/verify.js`:** the only file that loads the library.
+- **The pages (story 36):** `ui/src/utils/passkeys.js` asks the device, and `src/lib/passkeyPages.js` reads the server's answers.
+  The words are in `src/lib/brainHomeWords.js`. The sign-in page always wears Linen or Kilim, so its second button is
+  drawn in those two sheets, and `styles.css` has no rule for it.
 - **`src/lib/passkeys/store.js`:** `passkeys.json`, behind an interface with a contract test.
 - **`src/lib/passkeys/link.js`:** makes and checks a link. The command and the page use the same one.
 - **`src/lib/passkeys/audit.js`:** the audit files.
