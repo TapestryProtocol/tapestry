@@ -1008,6 +1008,8 @@ const suites = [
   { file: 'brain-threads.test.js' },
   // Story brain-home #9: blocked storage, no-op cache writes, single-flight Look again, and starting poll limit/cleanup.
   { file: 'brain-pages-quiet-faults.test.js' },
+  // Story brain-home #10: the Tapestry mark in the browser's tab, for whoever is told that the install is a brain.
+  { file: 'brain-tab-icon.test.js' },
   // Where an operation's time went: timing.js and the Server-Timing header. Stack-free.
   { file: 'operation-timing.test.js' },
 ];
