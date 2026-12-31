@@ -307,6 +307,12 @@ test('CC13 [AC9]: a preview that docks beside a concept\'s or a word\'s page lea
       });
     }
   }
+  await on(listed.replace('?', '/relationships?'), { width: 1440 }, async (app, tree) => {
+    await press(app.env, toggle(tree())); await settle(app);
+    const was = String(list(tree())[0].props.className);
+    await preview(app, tree, 'IS_A_FRIEND_OF');
+    same([byClass(tree(), 'explorer-preview-panel').length, String(list(tree())[0].props.className)], [1, was], 'the list in the column\'s place, with the preview docked');
+  });
 });
 
 async function run() {

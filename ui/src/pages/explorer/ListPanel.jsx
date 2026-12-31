@@ -62,7 +62,7 @@ function normalizeFetchedRow(table, row, conceptKey) {
  * ListPanel (story tapestry-explorer-finish/1; ADR tapestry-explorer-finish/0001; design guide B14, B34).
  */
 export default function ListPanel({ onReadStatus, conceptNames = EMPTY_NAMES }) {
-  const { listSource, page, getSnapshot, closeList, layoutMode, renames, listPlace, listToggle, arrangement } = usePanels();
+  const { listSource, page, getSnapshot, closeList, layoutMode, renames, listPlace, listToggle } = usePanels();
   const filterId = useId();
   const snapshot = useMemo(() => getSnapshot(listSource), [getSnapshot, listSource]);
 
@@ -137,7 +137,7 @@ export default function ListPanel({ onReadStatus, conceptNames = EMPTY_NAMES }) 
   const sliced = sliceListRows(rows, filterText, listPage);
   const cls = [
     'explorer-card', 'explorer-list-panel', layoutMode.listFloat && 'explorer-panel-floating', listPlace === 'sheet' && 'explorer-list-sheet',
-    listPlace === 'column' && 'explorer-list-column', listPlace === 'column' && arrangement === 'over' && 'explorer-list-column-over',
+    listPlace === 'column' && 'explorer-list-column',
   ].filter(Boolean).join(' ');
 
   return (
