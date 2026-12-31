@@ -22,7 +22,7 @@ export default function Tabs({ conceptKey, title, noSuperset = false, counts = {
   const items = noSuperset ? ['overview', 'relationships'] : TABS;
   const labels = noSuperset ? WORDS.X178 : [...WORDS.X177, GRAPHICAL_WORDS.tab, WORDS.HA11];
   return (
-    <nav className="explorer-tabs" aria-label={fill(WORDS.L4, { name: title })}>
+    <nav className={items.length > 4 ? 'explorer-tabs explorer-tabs-many' : 'explorer-tabs'} aria-label={fill(WORDS.L4, { name: title })}>
       {items.map((tab, i) => (
         <NavLink
           key={tab}

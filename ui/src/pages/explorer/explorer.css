@@ -593,6 +593,8 @@
 .explorer .explorer-columns-tabs.explorer-columns-one .explorer-side-controls {
   margin-top: var(--space-6);
 }
+/* Two in a row: any number in one column, and more than four beside the name, where a tall stack would push the rows down. */
+.explorer .explorer-columns-over .explorer-side .explorer-tabs-many,
 .explorer .explorer-columns-one .explorer-side .explorer-tabs {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }

@@ -330,9 +330,9 @@ test('CC14 [AC10]: every form or card a row opens in a row under it is marked, a
 
 test('CC15 [AC11]: where the tabs stand beside the name, a concept\'s nine stand two in a row by the rule of one column, and the few of a word one under the other', async () => {
   const nav = [[CONCEPT, 9], [`/explorer/concept/${BARE}`, 2], [WORD, 4], [`/explorer/node/${ROVER}?advanced=properties`, 3]];
-  for (const [at, n] of nav) await on(at, { width: 1280 }, (app, tree) => { same(tabNames(tree()).length, n, at); assert(has(one(tree(), 'explorer-columns'), 'explorer-columns-over'), `${at}: the tabs stand beside the name`); });
+  for (const [at, n] of nav) await on(at, { width: 1280 }, (app, tree) => { same([tabNames(tree()).length, has(pageTabs(tree()), 'explorer-tabs-many')], [n, n > 4], at); assert(has(one(tree(), 'explorer-columns'), 'explorer-columns-over'), `${at}: the tabs stand beside the name`); });
   const css = read('ui/src/pages/explorer/explorer.css').replace(/\/\*[\s\S]*?\*\//g, '');
-  assert(/\.explorer \.explorer-columns-over \.explorer-side \.explorer-tabs:has\(> :nth-child\(5\)\),\s*\.explorer \.explorer-columns-one \.explorer-side \.explorer-tabs \{\s*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);\s*\}/.test(css), 'one rule: five tabs or more beside the name, and any number in one column');
+  assert(/\.explorer \.explorer-columns-over \.explorer-side \.explorer-tabs-many,\s*\.explorer \.explorer-columns-one \.explorer-side \.explorer-tabs \{\s*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);\s*\}/.test(css), 'one rule: five tabs or more beside the name, and any number in one column');
 });
 
 async function run() {

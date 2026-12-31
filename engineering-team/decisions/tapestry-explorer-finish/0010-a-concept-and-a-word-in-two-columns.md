@@ -17,6 +17,8 @@ A table saves its rows when a name in it is pressed, and "Show list" on the page
 ### Decision 2: The tabs are the controls of the left column
 `PageColumns` takes the tabs as the controls of a table are taken, so they stand under the head, at its right where the column goes over the content, and under it again in one column. They stay links with `aria-current`. In the column the name comes first and the kind line under it. A rename form, a delete card and a restore card stand at the top of the content, since a form needs more than 332 px. The controls that open them stay in the head.
 
+Where the tabs stand at the right of the head, more than four of them stand two in a row, by the grid rule one column has (`explorer-tabs-many`). A concept's nine are then five rows, and its first row stands 176 to 204 px higher than with one tab a row. Four tabs or fewer, as on a word, stand one under the other.
+
 These two pages stand as the window alone has them. A preview that docks beside them narrows the content and leaves the name and the tabs where they are, and a table with too little room then scrolls in its own box (Decision 7). On every other page with a left column a docked panel still counts as window taken away, as ADR 0007 Decision 4 has it.
 
 A node that is no word keeps its head and its row of tabs over the content, and so does its Advanced.
