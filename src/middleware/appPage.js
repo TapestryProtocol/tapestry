@@ -7,7 +7,8 @@
  *   brainPages(dist, older)         on a brain, the pages the static folders would answer with, with the brain's tab, and
  *                                   /favicon.ico. It stands above the folders and below the read gate
  *   sendAppPage(file, req, res)     the page, for the catch-all route, which stands below the session
- *   sendOlderPage(file, req, res)   a page of public/pages/, for the /legacy routes, which stand below it too
+ *   sendOlderPage(file, req, res, done)   a page of public/pages/, for the /legacy routes, which stand below it too. done
+ *                                   gets the error when the file can't be sent, as res.sendFile's callback does
  *
  * On a brain every page has the Tapestry mark for its icon and no title that says Brainstorm, whoever asks (ADR
  * brain-home/0007). So a visitor who isn't signed in can tell from the tab that this install is a brain, on a private one
@@ -97,18 +98,18 @@ function sendBrainPage(file, dress, res, asItIs) {
   });
 }
 
-function sendAppPage(file, req, res) {
-  if (!isV2()) return res.sendFile(file);
-  return sendBrainPage(file, isToldOfTheBrain(req) ? withBrainMark : withBrainTab, res, () => res.sendFile(file));
+function sendAppPage(file, req, res, done) {
+  if (!isV2()) return res.sendFile(file, done);
+  return sendBrainPage(file, isToldOfTheBrain(req) ? withBrainMark : withBrainTab, res, () => res.sendFile(file, done));
 }
 
 // The older pages the app links to. The owner and the admins get the mark on these; on the others nobody does.
 const LINKED_OLDER_PAGES = Object.freeze(['index.html', 'manage-administrators.html', 'task.html']);
 
-function sendOlderPage(file, req, res) {
-  if (!isV2()) return res.sendFile(file);
-  if (LINKED_OLDER_PAGES.includes(path.basename(file))) return sendAppPage(file, req, res);
-  return sendBrainPage(file, withBrainTab, res, () => res.sendFile(file));
+function sendOlderPage(file, req, res, done) {
+  if (!isV2()) return res.sendFile(file, done);
+  if (LINKED_OLDER_PAGES.includes(path.basename(file))) return sendAppPage(file, req, res, done);
+  return sendBrainPage(file, withBrainTab, res, () => res.sendFile(file, done));
 }
 
 module.exports = { appFiles, brainPages, sendAppPage, sendOlderPage, LINKED_OLDER_PAGES };

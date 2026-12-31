@@ -314,6 +314,8 @@ const suites = [
   { file: 'read-access-policy.test.js' },
   // What a private brain answers, to whom, and what a public one still answers. Stack-free: the real app over HTTP.
   { file: 'read-access-gate.test.js' },
+  // Story security-auth-exposure #38: the older pages by their files' names. Stack-free: the real app over HTTP.
+  { file: 'older-pages.test.js' },
   // The sign-in page of a private brain and the address it returns to. Stack-free: the real page and providers, rendered
   // in Node with a stand-in server.
   { file: 'sign-in-return.test.js' },
