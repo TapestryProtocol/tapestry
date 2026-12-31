@@ -49,6 +49,9 @@ const setThreads = facts((s) => Array.isArray(s.inside) && s.inside.length > 0, 
 /** `rows`: a concept's properties as list-properties answers them. Required, and with a source its values come from. */
 const propertyThreads = facts((p) => p.required === true, (p) => Array.isArray(p.valuesFrom) && p.valuesFrom.length > 0);
 
+/** `rows`: relationships as list-concept-relationships answers them. One that no graph lists is along the class thread. */
+const relationshipThreads = facts((r) => !(Array.isArray(r.listedBy) && r.listedBy.length), null);
+
 // ── The drawing ───────────────────────────────────────────────────────────────────────────────────────────────────
 // Where the threads run in a lane of `lane` px, from the start of a row: [first, second], how far they sway, and how
 // thick they are. `small` is a narrow window, and the key's buttons at any width. Skin 1's are the launch page's list of
@@ -126,4 +129,4 @@ function drawing(skin, { rows, over, threads, tone = rows.map(() => 'white'), sl
   return rows.map((r, i) => `<g transform="translate(${n(r.left)} 0)">${draw({ rows: [r], over: [over[i]], threads, tone: [tone[i]], slant, small: true, key, lead: 3.5, tail: 3.5 })}</g>`).join('');
 }
 
-module.exports = { conceptThreads, threadsByYouOrAnother, markThreads, setThreads, propertyThreads, drawing };
+module.exports = { conceptThreads, threadsByYouOrAnother, markThreads, setThreads, propertyThreads, relationshipThreads, drawing };

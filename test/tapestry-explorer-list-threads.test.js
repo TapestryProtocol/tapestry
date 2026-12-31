@@ -59,6 +59,13 @@ const from = (name) => ({ concept: ref(k(70), name), start: ref(k(71), `superset
 const property = (n, name, o) => ({ ...wordRow(k(n), name), type: 'string', required: false, description: null, parents: [], valuesFrom: [], primary: false, ...o });
 const PROPERTIES = [property(50, 'age', { type: 'integer' }), property(51, 'breed', { required: true, valuesFrom: [from('dog breed')] }), property(52, 'color', { required: null, valuesFrom: [from('color')] }), property(53, 'name', { required: true })];
 
+const end = (n, name) => ({ ...ref(k(n), name), element: true });
+const relationship = (from, type, to, listedBy) => ({ type, from, to, listedBy });
+const RELATIONSHIPS = [
+  relationship(end(20, 'alba'), 'IS_A_FRIEND_OF', end(21, 'bruno'), []),
+  relationship(end(21, 'bruno'), 'IS_A_FRIEND_OF', end(22, 'cleo'), [{ ...ref(k(80), 'concept graph for dogs'), role: 'conceptGraph' }]),
+];
+
 const graph = (over = () => null) => (s) => {
   if (!s.includes('/graph/')) return null;
   const u = new URL(s, 'https://x.example'); const q = u.searchParams; const op = u.pathname.split('/').pop();
@@ -70,6 +77,7 @@ const graph = (over = () => null) => (s) => {
     case 'check-elements': return checksOf(q);
     case 'list-sets': return ok({ pov: POV, total: SETS.length, sets: SETS, cursor: null });
     case 'list-properties': return ok({ pov: POV, total: PROPERTIES.length, properties: PROPERTIES, schemaFields: null, cursor: null });
+    case 'list-concept-relationships': return ok({ pov: POV, total: RELATIONSHIPS.length, relationships: RELATIONSHIPS, cursor: null });
     case 'list-set-links': return setLinks();
     default: return null;
   }
@@ -209,6 +217,15 @@ const hasValues = (said) => said[4].replace(`${WORDS.X116[4]} `, '') !== WORDS.X
 test('LT9 [AC2, AC5]: a concept\'s Properties: the first thread is over "Yes" under "Required", the second over a row that names a concept under "Takes its values from"; and they fold', async () => {
   await on(PROPERTIES_AT, {}, (app, tree, given) => same(agrees(tree(), given(), required, hasValues, 'Properties'), [[], [0, 1], [1], [0]], 'the rows'));
   await folds(PROPERTIES_AT, null, 1, ['breed', 'text (string)', `${WORDS.X116[2]} ${WORDS.X118[0]}`, '', `${WORDS.X116[4]} dog breed`, WORDS.X69]);
+});
+
+const RELATIONSHIPS_AT = `/explorer/concept/${DOG}/relationships`;
+const classThread = (said) => said[3].replace(`${WORDS.X112[3]} `, '') === WORDS.X113[3];
+const never = () => false;
+
+test('LT10 [AC2, AC5]: a concept\'s Relationships: the first thread is over "the class thread" under "Listed by", the second over no row; and they fold', async () => {
+  await on(RELATIONSHIPS_AT, {}, (app, tree, given) => same(agrees(tree(), given(), classThread, never, 'Relationships'), [[0], []], 'the rows'));
+  await folds(RELATIONSHIPS_AT, null, 0, ['alba', 'IS_A_FRIEND_OF', `${WORDS.X112[2]} bruno`, `${WORDS.X112[3]} ${WORDS.X113[3]}`, WORDS.X69]);
 });
 
 async function run() {
