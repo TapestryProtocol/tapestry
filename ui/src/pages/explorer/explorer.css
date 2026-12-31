@@ -949,6 +949,16 @@
     padding: 0 var(--space-1);
   }
 }
+/* A list of concepts beside a docked preview, in a box too narrow for all of its columns: "Sits under" gives its room to
+   the others while the preview is open, and the preview says it (ADR tapestry-explorer-finish/0011 Decision 3). */
+@container (max-width: 700px) {
+  .explorer .explorer-body:has(.explorer-preview-panel:not(.explorer-panel-floating):not(.explorer-preview-sheet)) .explorer-concepts-table tr > :nth-child(5) {
+    display: none;
+  }
+  .explorer .explorer-body:has(.explorer-preview-panel:not(.explorer-panel-floating):not(.explorer-preview-sheet)) .explorer-concepts-table thead th:first-child {
+    width: 67% !important;                    /* its own 30% and the 37% that column had, which the page writes inline */
+  }
+}
 
 /* A folded row (ExplorerTable's `folded`; ADR tapestry-explorer-finish/0009 Decision 3): one bar that holds the name with
    "Preview" at its top right, the counts in words, then where the concept sits. The page scrolls and not the box. A bar
@@ -2513,6 +2523,13 @@
 }
 .explorer .explorer-preview-panel {
   width: var(--panel-w);
+}
+/* A preview beside the page stays in the window as the page moves, and scrolls inside itself when it is longer (ADR
+   tapestry-explorer-finish/0011 Decision 1). useDocked.js sets where it stops and how high it can be. */
+.explorer .explorer-preview-panel:not(.explorer-panel-floating):not(.explorer-preview-sheet) {
+  position: sticky;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 /* The Graphical View's preview is wider where the picture keeps its 640 px beside it (ledger row
    2026-12-26-graphical-view-panel-shows-json). A page with that view never has the list panel, so docking is as it was. What it adds

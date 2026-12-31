@@ -18,6 +18,7 @@ import { Status } from './Reading';
 import { FAILED, IN, READING, readAll, readAnswer } from './readAll';
 import { usePanels } from './PanelsContext';
 import useSheet from './useSheet';
+import useDocked from './useDocked';
 import { useTrailLinks } from './useTrail';
 
 const CONCEPTS_API = '/api/tapestry/graph/list-concepts';
@@ -177,6 +178,7 @@ export default function PreviewPanel({ onReadStatus }) {
   const [state, setState] = useState({ status: IN, data: null, check: null });
   const [run, setRun] = useState(1);
   const { panel, close } = useSheet({ on: sheet, preview, opener, held: state.data });
+  useDocked({ on: Boolean(preview) && !sheet && !layoutMode.previewFloat, panel, preview });
   const [chosenTab, setTab] = useState('overview');
 
   useEffect(() => {

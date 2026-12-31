@@ -537,13 +537,13 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
           selectedKey={selectedPreviewKey}
           canPreview={(row) => !opensNothing(row)}
           previewKey={(row) => `node:${row.tapestryKey}`}
-          onPreview={(row) => openPreview({
+          onPreview={(row, pressed) => openPreview({
             kind: row.kind === 'outside' ? 'word' : row.kind,
             key: row.tapestryKey,
             name: shownName(row) || WORDS.X84,
             route: false,
             ...(row.kind === 'word' ? { row } : {}),
-          })}
+          }, null, pressed)}
         />
       </>
     );

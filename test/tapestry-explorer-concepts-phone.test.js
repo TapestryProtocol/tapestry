@@ -185,7 +185,7 @@ test('CP6 [AC4]: a row folds at 860 px and not at 861, not beside a docked previ
   for (const [width, want] of [[320, 1], [759, 1], [860, 1], [861, 0], [1440, 0]]) await on('/explorer/concepts', { width }, (app, tree) => same(folded(tree()), want, `${width}`));
   await on('/explorer/concepts', { width: 1100 }, async (app, tree) => {
     await press(app.env, all(tree(), (n) => n.type === 'button' && flat(n) === 'Preview')[0]);
-    same([byClass(tree(), 'explorer-columns-one').length, folded(tree())], [1, 0], 'one column beside a docked preview');
+    same([byClass(tree(), 'explorer-columns-over').length, byClass(tree(), 'explorer-columns-one').length, folded(tree())], [1, 0, 0], 'beside a docked preview the page stands as it did');
     same(reads(barOf(tree(), 'physics manuscript')).slice(1, 4), ['2', '2', '1'], 'its cells as they were');
     same(all(table(tree()), (n) => n.props.role).length, 0, 'and no role added');
   });

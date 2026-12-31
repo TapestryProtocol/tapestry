@@ -244,13 +244,13 @@ export default function TapestryNodesTable() {
           canPreview={(row) => !row._missing && !opensNothing(row)}
           selectedKey={selectedPreviewKey}
           previewKey={(row) => `node:${row.tapestryKey}`}
-          onPreview={(row) => openPreview({
+          onPreview={(row, pressed) => openPreview({
             kind: row.kind === 'outside' ? 'word' : row.kind,
             key: row.tapestryKey,
             name: shownName(row) || WORDS.X84,
             route: false,
             ...(row.kind === 'word' ? { row } : {}),
-          })}
+          }, null, pressed)}
         />
       </>
     );

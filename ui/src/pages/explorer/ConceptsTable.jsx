@@ -314,6 +314,7 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
         address={location.key}
         selectedKey={selectedPreviewKey}
         previewKey={(row) => `concept:${row.tapestryKey}`}
+        tableClass="explorer-concepts-table"
         onPreview={(row, opener) => openPreview({ kind: 'concept', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, hasSuperset: row.hasSuperset, row }, opener)}
       />
     );
