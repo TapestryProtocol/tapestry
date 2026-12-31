@@ -246,6 +246,10 @@ const WRITERS = Object.freeze({
   'src/api/normalize/index.js': 'POST /api/normalize/skeleton and create-concept make today\'s link',
 });
 const MODULE = 'src/lib/primaryPropertyLink.js';
+/** The one page whose query a suite runs as written, so it can't call the module: each pattern it has must be the module's, word for word. */
+const WORD_FOR_WORD = Object.freeze({
+  'ui/src/pages/concepts/ConceptList.jsx': (L) => [L.up('pp'), L.toSchema('p:Property', 'js', 1)],
+});
 function sources() {
   const out = [];
   const walk = (dir) => {
@@ -276,7 +280,12 @@ test('OP10 [AC1-AC3, Decision 1]: no query pattern names the relationship outsid
   const left = [];
   for (const rel of sources()) {
     if (rel === MODULE) continue;
-    const found = patternsIn(rel, fs.readFileSync(path.join(ROOT, rel), 'utf8')).filter((f) => !(f.write && WRITERS[rel]));
+    let text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    for (const pattern of WORD_FOR_WORD[rel] ? WORD_FOR_WORD[rel](require(path.join(ROOT, MODULE))) : []) {
+      assert(text.includes(pattern), `OP10: ${rel} holds ${pattern}, as ${MODULE} writes it`);
+      text = text.replace(pattern, '');
+    }
+    const found = patternsIn(rel, text).filter((f) => !(f.write && WRITERS[rel]));
     if (found.length) left.push(`${rel}:${found.map((f) => f.line).join(',')}`);
   }
   assert(!left.length, `OP10 (${ADR} Decision 1): each reader takes its pattern from ${MODULE}; ${left.length} files don't: ${left.join('\n      ')}`);
