@@ -126,15 +126,16 @@ function AdminRow({ row, onRemove, placeFocus }) {
 
 /**
  * The admins of a brain, for its owner: a field that adds a key, and the list with Remove. Connect has it in step 2,
- * with the field first; Settings has it as a card, where the heading comes first.
+ * with the field first and the steps that follow, its children, before the list; Settings has it as a card, where the
+ * heading comes first.
  */
-export default function BrainAdmins({ onConnect = false }) {
+export default function BrainAdmins({ onConnect = false, children = null }) {
   const { user } = useAuth() || {};
   const isOwner = Boolean(user && user.classification === 'owner');
-  return isOwner ? <Admins ownerPubkey={user.pubkey} onConnect={onConnect} /> : null;
+  return isOwner ? <Admins ownerPubkey={user.pubkey} onConnect={onConnect}>{children}</Admins> : null;
 }
 
-function Admins({ ownerPubkey, onConnect }) {
+function Admins({ ownerPubkey, onConnect, children }) {
   const id = useId();
   const [value, setValue] = useState('');
   const [adding, setAdding] = useState(false);
@@ -312,6 +313,7 @@ function Admins({ ownerPubkey, onConnect }) {
   return onConnect ? (
     <>
       {form}
+      {children}
       <section className="brain-admins" aria-labelledby={`${id}heading`}>{head}{list}</section>
     </>
   ) : (

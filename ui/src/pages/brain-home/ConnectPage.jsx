@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react';
-import { WORDS } from '@tapestry/brainHomeWords';
+import { Link } from 'react-router-dom';
+import { WORDS, connectLine } from '@tapestry/brainHomeWords';
+import { SETUP_PATH } from '@tapestry/explorerAddress';
 import { useAuth } from '../../context/AuthContext';
 import { useBrainMode } from '../../context/BrainModeContext';
 import { usePageSkin } from '../../skins/skin';
 import BrainTopBar from '../../components/BrainTopBar';
 import BrainAdmins from '../../components/BrainAdmins';
 import './brain.css';
+
+const C = WORDS.connect;
 
 function currentHost() {
   try {
@@ -20,7 +24,7 @@ export default function ConnectPage({ notFound = null }) {
   const { onBrain, cachedYes, settled } = useBrainMode();
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
-  const host = currentHost();
+  const line = connectLine(currentHost());
   const isOwner = Boolean(user && user.classification === 'owner');
   const waiting = authLoading || !settled;
   const showTitle = (waiting && cachedYes) || (!waiting && onBrain);
@@ -30,7 +34,7 @@ export default function ConnectPage({ notFound = null }) {
   useEffect(() => {
     if (!showTitle || typeof document === 'undefined') return undefined;
     const prev = document.title;
-    document.title = WORDS.connect.heading;
+    document.title = C.heading;
     return () => { document.title = prev; };
   }, [showTitle]);
 
@@ -41,7 +45,7 @@ export default function ConnectPage({ notFound = null }) {
       return;
     }
     try {
-      await navigator.clipboard.writeText(host);
+      await navigator.clipboard.writeText(line);
       setCopied(true);
       setCopyFailed(false);
     } catch {
@@ -56,7 +60,7 @@ export default function ConnectPage({ notFound = null }) {
         <div className="bsp-page brain-page">
           <BrainTopBar current="connect" />
           <main className="brain-main">
-            <h1 className="brain-heading">{WORDS.connect.heading}</h1>
+            <h1 className="brain-heading">{C.heading}</h1>
             <p className="brain-status" role="status">{WORDS.loading}</p>
           </main>
         </div>
@@ -67,41 +71,53 @@ export default function ConnectPage({ notFound = null }) {
 
   if (!onBrain) return notFound;
 
+  const lastSteps = (
+    <>
+      <p className="brain-connect-step">{C.goBack}</p>
+      <p className="brain-connect-note">{isOwner ? C.stoppedBefore : C.stoppedBeforeAdmin}<span className="brain-connect-option">{C.stoppedOption}</span>{C.stoppedAfter}</p>
+    </>
+  );
+
   return (
     <div className="bsp-page brain-page">
       <BrainTopBar current="connect" />
       <main className="brain-main">
-        <h1 className="brain-heading">{WORDS.connect.heading}</h1>
-        <p className="brain-connect-body">{WORDS.connect.kitIntro}</p>
-        <p className="brain-connect-body">{WORDS.connect.twoThings}</p>
-        <div className="brain-connect-steps">
-          <p className="brain-connect-step">
-            <span>{WORDS.connect.step1Label}</span>
-            {' '}
-            <code className="brain-connect-address">{host}</code>
-            {' '}
-            <button type="button" className="brain-connect-copy" onClick={onCopy}>
-              {copied ? WORDS.connect.copied : WORDS.connect.copy}
-            </button>
-            {copyFailed && (
-              <>
-                {' '}
-                <span className="brain-inline-error" role="alert">{WORDS.connect.copyFailed}</span>
-              </>
-            )}
-          </p>
-          <p className="brain-connect-step">
-            <span>{WORDS.connect.step2Label}</span>
-            {!isOwner && (
-              <>
-                {' '}
-                <span className="brain-connect-note">{WORDS.connect.ownerOnly}</span>
-              </>
-            )}
-          </p>
-          {isOwner && <BrainAdmins onConnect />}
-        </div>
-        <p className="brain-connect-note">{WORDS.connect.notBuiltYet}</p>
+        <h1 className="brain-heading">{C.heading}</h1>
+        <p className="brain-connect-body">{C.intro}</p>
+        <p className="brain-connect-body">
+          {C.setupBefore}<Link to={SETUP_PATH} className="brain-check-link">{C.setupLink}</Link>{C.setupAfter}
+        </p>
+        {line ? (
+          <>
+            <div className="brain-connect-steps">
+              <p className="brain-connect-step">{C.pasteLine}</p>
+              <p className="brain-connect-line"><code className="brain-connect-address">{line}</code></p>
+              <div className="brain-admin-choices brain-connect-choices">
+                <button type="button" className="brain-connect-copy" onClick={onCopy}>
+                  {copied ? C.copied : C.copy}
+                </button>
+                {copyFailed && <span className="brain-inline-error" role="alert">{C.copyFailed}</span>}
+              </div>
+              <p className="brain-connect-step">{C.addKeyHere}</p>
+              <p className="brain-connect-body">{C.whereItGoes}</p>
+              {isOwner ? <BrainAdmins onConnect>{lastSteps}</BrainAdmins> : (
+                <>
+                  <p className="brain-connect-step">{C.ownerOnly}</p>
+                  {lastSteps}
+                </>
+              )}
+            </div>
+            <h2 className="brain-connect-about-heading">{C.lineHeading}</h2>
+            <p className="brain-connect-about">{C.lineDoes}</p>
+            <h2 className="brain-connect-about-heading">{C.needsHeading}</h2>
+            <p className="brain-connect-about">{C.needs}</p>
+          </>
+        ) : (
+          <>
+            <p className="brain-connect-body">{C.noLine}</p>
+            {isOwner && <BrainAdmins onConnect />}
+          </>
+        )}
       </main>
     </div>
   );

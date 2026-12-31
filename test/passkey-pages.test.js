@@ -412,7 +412,7 @@ test('AC-4 to AC-8 the card: none, one, another here, a link, and removing', () 
     assert(b.text().includes(P.card.linkSentence) && b.focus() === ':div', 'under its sentence, which has the focus');
     b.s.copyFails = true;
     await b.press(WORDS.connect.copy);
-    same(b.says('alert'), [WORDS.connect.copyFailed], 'a copy that fails says so');
+    same(b.says('alert'), ['Could not copy. Select the address and copy it.'], 'a copy that fails says so');
     b.s.copyFails = false;
     await b.press(WORDS.connect.copy);
     same([b.s.copied, b.labels().includes(WORDS.connect.copied), b.says('alert')], [[url], true, []], 'copied');

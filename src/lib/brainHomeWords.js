@@ -59,17 +59,29 @@ const WORDS = Object.freeze({
   }),
   connect: Object.freeze({
     heading: 'Connect your assistant',
-    kitIntro: 'For now an assistant is connected from your own computer, with a small kit. Ask the person who set you up with this brain for the kit.',
-    twoThings: 'The kit asks you for two things from here.',
-    step1Label: "1. Your brain's address:",
+    intro: 'An assistant is connected from your own computer. One line in Terminal sets it up.',
+    setupBefore: 'If you have not finished ',
+    setupLink: 'Set up',
+    setupAfter: ' yet, do that first.',
+    pasteLine: '1. Copy this line and paste it into Terminal:',
     copy: 'Copy',
     copied: 'Copied',
-    copyFailed: 'Could not copy. Select the address and copy it.',
-    step2Label: '2. The key it makes for your assistant, added here as an admin:',
-    addKey: 'Add the key',
-    ownerOnly: "Only the brain's owner can add a key.",
-    notBuiltYet: 'Connecting by one link, with no kit, is not built yet.',
+    copyFailed: 'Could not copy. Select the line and copy it.',
+    noLine: "There is no line to copy here. This brain's address has a character that Terminal could misread.",
+    addKeyHere: '2. After a minute or two the line shows a key for your assistant and waits. Add that key here as an admin:',
+    whereItGoes: 'What your assistant reads from your brain goes to the company that runs the assistant. For Claude Code that is Anthropic.',
     keyLabel: "Your assistant's key",
+    addKey: 'Add the key',
+    ownerOnly: "Only the brain's owner can add a key. Give them the key the line shows.",
+    goBack: '3. Go back to Terminal and press Enter.',
+    stoppedBefore: 'If the line stopped, add the key here and paste the line again. With ',
+    stoppedBeforeAdmin: 'If the line stopped, paste the line again once the owner has added the key. With ',
+    stoppedOption: '--no-wait',
+    stoppedAfter: ' at its end it skips the wait.',
+    lineHeading: 'What the line does on your computer',
+    lineDoes: "It fetches one script from our public kit at a fixed version, so the same script runs every time. The script makes the folder ~/tapestry-assistant. It installs the tapestry command inside that folder and, unless you already have one, on your PATH. It makes a key for the assistant and keeps it in ~/.config/tapestry-assistant. It fetches from GitHub and npm, checks the two pages it fetches against fingerprints before it uses them, and sends only to your brain's address. To read the script before it runs, open the address inside the line in a browser.",
+    needsHeading: 'What your computer needs',
+    needs: 'Claude Code, git, npm, curl, and Node 20 or newer. So far this has been tried on a Mac.',
   }),
   admins: Object.freeze({
     heading: 'Admins of this brain',
@@ -134,6 +146,7 @@ const WORDS = Object.freeze({
       add: 'Add a passkey',
       makeLink: 'Make a link for another device',
       approveThenMake: 'Approve with a passkey you have. Then your device makes the new one.',
+      copyFailed: 'Could not copy. Select the address and copy it.',
       linkSentence: 'Open this on the other device. It works once, for 15 minutes. Whoever opens it can sign in as you.',
       remove: 'Remove',
       questionBefore: 'Remove ',
@@ -149,4 +162,15 @@ const WORDS = Object.freeze({
   }),
 });
 
-module.exports = { WORDS };
+/** The script that Connect's line runs, at one commit of the public kit, so that what it leads to never changes. */
+const CONNECT_SCRIPT = 'https://raw.githubusercontent.com/aburra16/stem-releases/ea9779c523b8acdcf2e9f1bb09f25a8042bc7dda/assistant-setup/connect-assistant.sh';
+
+/**
+ * The line that Connect gives for the brain at `host`, or null. A browser lets a host hold characters that a shell acts on,
+ * such as $ ( ) ; and `, so a host with anything but letters, digits, dots, hyphens and a port gets no line.
+ */
+function connectLine(host) {
+  return /^[a-z0-9.-]+(?::[0-9]+)?$/.test(host) ? `bash <(curl -fsSL ${CONNECT_SCRIPT}) https://${host}` : null;
+}
+
+module.exports = { WORDS, CONNECT_SCRIPT, connectLine };
