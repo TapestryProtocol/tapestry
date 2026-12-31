@@ -27,6 +27,7 @@ A thread passes over a row only where a word in the row says the fact. These are
 | A concept's Relationships | "the class thread" under "Listed by" | none |
 | The elements in a set, on the set's page | reads "Passes" | reads "Fails" |
 | Every node of the graph | reads "Passes" | reads "Fails" |
+| The nodes of a tapestry | reads "the tapestry's list" under "In by" | reads "a concept's graph" there |
 
 ### Decision 3: The rows decide, not the choices
 `ExplorerTable` takes `rowThreads`. It is given the rows on screen and answers which threads pass over each. The rules are functions in `src/lib/threads.js`, one for each kind of list. The choices over such a list ("Passes 44") get no threads. In the concepts lists the choices are the key to the threads, and that key has not been designed for the other lists.

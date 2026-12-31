@@ -11,7 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const { all, text, press } = require('./helpers/jsxRender');
-const { mountExplorer, jsonResp } = require('./tapestry-explorer-tapestry.test.js').helpers;
+const { mountExplorer, jsonResp, keys } = require('./tapestry-explorer-tapestry.test.js').helpers;
 const { WORDS } = require('../src/lib/explorerWords.js');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -249,6 +249,17 @@ test('LT12 [AC2, AC4]: every node of the graph, over \"Passes\" and \"Fails\"; a
   await on('/explorer/nodes', {}, (app, tree, given) => same(agrees(tree(), given(), passes, fails, 'Nodes'), [[0], [1], [], []], 'the rows'));
   await on('/explorer/nodes', { over: (op) => (op === 'check-nodes' ? new Promise(() => {}) : null) }, (app, tree, given) => same(agrees(tree(), given(), passes, fails, 'waiting'), [[], [], [], []], 'nothing known'));
   await on('/explorer/nodes', { width: 390 }, (app, tree) => same(byClass(tree(), 'explorer-table-folded').length, 0, 'the list keeps its columns on a phone'));
+});
+
+test('LT13 [AC2]: the nodes of a tapestry, over the two words under \"In by\" that say what lists them; an entry the graph lacks reads as in the tapestry\'s list', async () => {
+  const [, list, concept, thread] = WORDS.X173;
+  await on(`/explorer/nodes?graph=${keys.physics}`, {}, (app, tree, given) => {
+    const over = agrees(tree(), given(), (said) => said.includes(list), (said) => said.includes(concept), 'a tapestry');
+    const rows = mainRows(tree()).map(reads);
+    const at = rows.findIndex((r) => r[0].startsWith('Not in this graph'));
+    same(over[at], [0], 'an entry that is not in the graph');
+    same(rows.map((r) => r.includes(thread)), over.map((o) => o.length === 0), 'only a node along a class thread has neither');
+  });
 });
 
 async function run() {

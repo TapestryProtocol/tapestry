@@ -5,6 +5,7 @@ import { isNonWordKind, opensNothing } from '@tapestry/explorerNonWord';
 import { LABELS, SPEC, kindWords, shownName, nameCaption, labelTags, conceptsCell, labelsTail } from '@tapestry/explorerNodes';
 import { readView, withView } from '@tapestry/explorerTable';
 import { filterTapestryNodes, graphPhrase, inByLabel, missingLabel, tapestryNodesTotal } from '@tapestry/explorerTapestry';
+import { tapestryNodeThreads } from '@tapestry/threads';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
@@ -232,12 +233,14 @@ export default function TapestryNodesTable() {
           onView={onView}
           spec={tableSpec}
           columns={columns}
+          rowThreads={tapestryNodeThreads}
           filterLabel={WORDS.X79[1]}
           noun={NOUN}
           rowKey={(row) => (row._missing ? `missing:${row._index}:${row.uuid || row.slug || ''}` : row.tapestryKey)}
           rowName={(row) => (row._missing ? missingLabel(row, WORDS) : (shownName(row) || WORDS.X84))}
           describe={descriptionOf}
           wide
+          tableClass="explorer-nodes-table"
           address={location.key}
           totalTail={labelsTail(view.labels || [], WORDS)}
           totalOverride={totalOverride}
