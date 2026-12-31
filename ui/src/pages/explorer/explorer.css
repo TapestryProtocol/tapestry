@@ -2555,6 +2555,33 @@
 :root[data-appearance="dark"] .explorer .explorer-preview-sheet {
   border-color: var(--text-muted);
 }
+/* The list in the place of a page's left column, and as a sheet over a page in one column (ADR
+   tapestry-explorer-finish/0010 Decision 6). */
+.explorer .explorer-list-panel.explorer-list-column {
+  box-sizing: border-box;
+  width: var(--side-w);
+  margin-right: calc(var(--side-gap) - var(--space-4));
+}
+.explorer .explorer-columns-listed {
+  display: block;
+}
+.explorer .explorer-body:has(.explorer-list-sheet) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.explorer .explorer-body:has(.explorer-list-sheet) > .explorer-main,
+.explorer .explorer-body:has(.explorer-list-sheet) > .explorer-list-sheet {
+  grid-area: 1 / 1;
+}
+.explorer .explorer-list-panel.explorer-list-sheet {
+  z-index: var(--z-panel);
+  box-sizing: border-box;
+  width: auto;
+  box-shadow: var(--shadow-lg);
+}
+:root[data-appearance="dark"] .explorer .explorer-list-sheet {
+  border-color: var(--text-muted);
+}
 .explorer .explorer-panel-head {
   display: flex;
   align-items: flex-start;
