@@ -5,6 +5,8 @@ import { coreRows, NOT_SET } from '@tapestry/explorerConcept';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
 import Parts from './Parts';
+import ScrollBox from './ScrollBox';
+import TabHead from './TabHead';
 import { useTrailLinks } from './useTrail';
 import { usePanels } from './PanelsContext';
 import Skeleton from './Skeleton';
@@ -78,7 +80,7 @@ export default function CoreNodesTable() {
   } else {
     body = (
       <>
-        <div className="explorer-scroll">
+        <ScrollBox label={WORDS.X177[4]}>
           <table className="explorer-table">
             <thead>
               <tr>
@@ -105,7 +107,7 @@ export default function CoreNodesTable() {
                           type="button"
                           className="explorer-text-control body-small"
                           aria-label={fill(WORDS.AN1, { name: nameOf(r.node) || WORDS.X84 })}
-                          onClick={() => openPreview({ kind: 'word', key: nKey, name: nameOf(r.node) || WORDS.X84, row: r.node })}
+                          onClick={(ev) => openPreview({ kind: 'word', key: nKey, name: nameOf(r.node) || WORDS.X84, row: r.node }, ev ? ev.currentTarget : null)}
                         >
                           {WORDS.X69}
                         </button>
@@ -116,7 +118,7 @@ export default function CoreNodesTable() {
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollBox>
         <div className="explorer-foot">
           <p className="body-small explorer-total">{nodesWords(rows.filter((r) => r.node).length)}</p>
         </div>
@@ -126,7 +128,7 @@ export default function CoreNodesTable() {
 
   return (
     <Card className="explorer-table-card">
-      <p className="explorer-table-head body-small">{WORDS.CP6}</p>
+      <TabHead title={WORDS.X177[4]} lead={WORDS.CP6} />
       <p role="status" className="explorer-status body-small">
         {captionOn && read.state !== IN && read.state !== FAILED ? <Parts of={parts(coreNodesOf, { concept: name })} /> : null}
       </p>

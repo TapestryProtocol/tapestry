@@ -661,6 +661,27 @@
 .explorer .explorer-columns-tabs .explorer-compared-scroll {
   container-type: inline-size;
 }
+/* Over a tab's rows: its name and its line at the left, its button at the right of the same row. */
+.explorer .explorer-tab-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 10px var(--space-6);
+  margin-bottom: var(--space-5);
+}
+.explorer .explorer-tab-head-words {
+  min-width: 0;
+  flex: 1 1 340px;
+  max-width: 62ch;
+}
+.explorer .explorer-tab-head .explorer-lead {
+  max-width: 62ch;
+  margin-top: 6px;
+}
+.explorer .explorer-columns-one .explorer-tab-head {
+  align-items: start;
+}
 .explorer .explorer-trail {
   flex: 1 1 auto;
   min-width: 0;

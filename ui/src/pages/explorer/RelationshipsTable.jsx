@@ -8,6 +8,7 @@ import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
 import Parts from './Parts';
+import TabHead from './TabHead';
 import { useTrailLinks } from './useTrail';
 import { buildTableListSnapshot, usePanels } from './PanelsContext';
 import Skeleton from './Skeleton';
@@ -129,6 +130,7 @@ function ConceptRelationshipsTable({ concept, onReadStatus }) {
   } else {
     body = (
       <ExplorerTable
+        label={WORDS.X177[5]}
         rows={rows}
         view={view}
         onView={onView}
@@ -143,14 +145,14 @@ function ConceptRelationshipsTable({ concept, onReadStatus }) {
         selectedKey={selectedPreviewKey}
         canPreview={opens}
         previewKey={(row) => `rel:${row.type}:${row.from.tapestryKey}:${row.to.tapestryKey}`}
-        onPreview={(row) => openPreview({ kind: 'relationship', relationship: { type: row.type, from: row.from.tapestryKey, to: row.to.tapestryKey }, name: row.type, row })}
+        onPreview={(row, opener) => openPreview({ kind: 'relationship', relationship: { type: row.type, from: row.from.tapestryKey, to: row.to.tapestryKey }, name: row.type, row }, opener)}
       />
     );
   }
 
   return (
     <Card className="explorer-table-card">
-      <p className="explorer-table-head body-small"><Parts of={parts(WORDS.CP7, { concept: name })} /></p>
+      <TabHead title={WORDS.X177[5]} lead={<Parts of={parts(WORDS.CP7, { concept: name })} />} />
       <p role="status" className="explorer-status body-small">
         {captionOn && read.state !== IN && read.state !== FAILED ? <Parts of={parts(relationshipsOf, { concept: name })} /> : null}
       </p>

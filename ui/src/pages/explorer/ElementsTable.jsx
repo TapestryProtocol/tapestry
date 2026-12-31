@@ -4,6 +4,7 @@ import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { byName, moreWords, cellCheck, markRank, markCounts, stripLine } from '@tapestry/explorerConcept';
 import { canChange } from '@tapestry/explorerChange';
 import { opensNothing, valueText } from '@tapestry/explorerNonWord';
+import { Button } from './ds/Button';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
@@ -12,6 +13,7 @@ import MoreList from './MoreList';
 import NewElementForm from './NewElementForm';
 import NothingToShow from './NothingToShow';
 import Parts from './Parts';
+import TabHead from './TabHead';
 import { useTrailLinks } from './useTrail';
 import { buildTableListSnapshot, usePanels } from './PanelsContext';
 import Skeleton from './Skeleton';
@@ -69,7 +71,7 @@ const countText = (n) => n.toLocaleString('en-US');
 const plainText = (list) => list.map((p) => p.text).join('');
 
 export default function ElementsTable() {
-  const { concept, onReadStatus, role } = useOutletContext();
+  const { concept, onReadStatus, role, onCounts } = useOutletContext();
   // Only graph create-atoms makes the elements of atom and tapestry value, so no reader makes one here.
   const canWrite = canChange('owner-and-admins', role) && !concept.atomsOnly;
   // A retired concept takes nothing new (ADR fibercode-v2/0013).
@@ -109,6 +111,7 @@ export default function ElementsTable() {
   const { saveSnapshot, openPreview, selectedPreviewKey } = usePanels();
   const name = concept.name || WORDS.X84;
   const read = useReadAll(LIST, { concept: concept.key, sets: 'true', pov: 'everyone', limit: '200' }, 'elements', onReadStatus);
+  useEffect(() => { if (read.state === IN) onCounts({ elements: read.rows.length }); }, [read.state, read.rows.length, onCounts]);
   const rows = useMemo(() => byName(read.rows), [read.rows]);
   const shows = read.state === IN && rows.length > 0;
   // check-elements takes the keys of words, so a value node's is left out: one would fail its whole request. With value
@@ -247,6 +250,7 @@ export default function ElementsTable() {
   } else {
     body = (
       <ExplorerTable
+        label={WORDS.X177[1]}
         rows={rows}
         view={view}
         onView={onView}
@@ -266,7 +270,7 @@ export default function ElementsTable() {
         selectedKey={selectedPreviewKey}
         previewKey={(row) => `node:${row.tapestryKey}`}
         canPreview={(row) => !opensNothing(row)}
-        onPreview={(row) => openPreview({ kind: 'word', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, fromConceptKey: concept.key, fromConceptName: name, row })}
+        onPreview={(row, opener) => openPreview({ kind: 'word', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, fromConceptKey: concept.key, fromConceptName: name, row }, opener)}
       />
     );
   }
@@ -277,12 +281,9 @@ export default function ElementsTable() {
 
   return (
     <Card className="explorer-table-card">
-      <div ref={head} tabIndex={-1} className="explorer-change-head">
-        <p className="explorer-table-head body-small"><Parts of={parts(none ? WORDS.X110 : WORDS.CP3, { concept: name })} /></p>
-        {canMake && !formOpen ? (
-          <button ref={newControl} type="button" className="explorer-text-control body-small" onClick={() => setFormOpen(true)}>{WORDS.CH1}</button>
-        ) : null}
-      </div>
+      <TabHead headRef={head} title={WORDS.X177[1]} lead={<Parts of={parts(none ? WORDS.X110 : WORDS.CP3, { concept: name })} />}>
+        {canMake && !formOpen ? <Button ref={newControl} variant="primary" onClick={() => setFormOpen(true)}>{WORDS.CH1}</Button> : null}
+      </TabHead>
       {formOpen ? <NewElementForm concept={{ key: concept.key, name: concept.name }} onReadStatus={onReadStatus} onClose={closeForm} /> : null}
       <p role="status" className="explorer-status body-small">{status}</p>
       {shows && off && <span id={describedBy} className="explorer-sr-only" hidden>{WORDS.X105}</span>}
