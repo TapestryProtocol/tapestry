@@ -1311,6 +1311,8 @@ A builder makes each of these four parts once, and every page that needs one mou
 
   Proposed on 2026-12-30: beside the page the panel stays in the window as the page scrolls. It stops 16 px under the bar and ends `--space-6` or more above the window's lower edge, and a longer one scrolls inside itself. Where a list of concepts has 700 px or less beside it, the column "Sits under" is not shown until the panel closes.
 
+  Proposed on 2026-12-30: over the page, from 861 to 1023 px, the panel stays in the window in the same way and takes no width from the page. "Close" on a panel beside or over the page gives focus back to the control that opened it, or to the page's heading when that control is gone. Escape closes such a panel only while focus is inside it.
+
   Proposed on 2026-12-30: what the panel holds is one block, in the same order beside the page, over it and as a sheet:
 
   1. the kind, the name in a section's size (22 px, 20 px under 700 px) and "Close"; then the tabs, where a preview has them;
