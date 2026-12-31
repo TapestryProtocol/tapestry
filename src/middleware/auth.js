@@ -37,7 +37,7 @@ function verifyLoginEvent(event, { challenge, expectedPubkey }) {
     if (!event || typeof event !== 'object') return { ok: false, reason: 'no event' };
     if (!AUTH_EVENT_KINDS.has(event.kind)) return { ok: false, reason: 'bad kind' };
     if (event.pubkey !== expectedPubkey) return { ok: false, reason: 'pubkey mismatch' };
-    const tag = Array.isArray(event.tags) && event.tags.find(t => t[0] === 'challenge');
+    const tag = Array.isArray(event.tags) && event.tags.find(t => Array.isArray(t) && t[0] === 'challenge');
     if (!tag || tag[1] !== challenge) return { ok: false, reason: 'bad challenge' };
     const now = Math.floor(Date.now() / 1000);
     if (Math.abs(now - Number(event.created_at)) > AUTH_EVENT_MAX_AGE_S) return { ok: false, reason: 'stale' };
