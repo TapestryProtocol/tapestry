@@ -85,6 +85,8 @@ async function withServer(firmware, fn) {
 }
 
 const MARK = '<meta name="tapestry-brain" content="yes" />';
+/** A brain's page with the tab's icon and title put back as built: every caller's page has those two (ADR brain-home/0007). */
+const asBuilt = (body) => body.replace('/brand/tapestry-mark-small.svg', '/brainstorm.svg').replace('<title>Your brain</title>', '<title>Brainstorm Search</title>');
 
 test("FV1: a brain's owner and an admin get the mark in every page of the app, once, before any script", () => withServer('v2', async ({ ask }) => {
   const plain = read('ui/index.html');
@@ -93,29 +95,25 @@ test("FV1: a brain's owner and an admin get the mark in every page of the app, o
     assert(r.status === 200 && /^text\/html/.test(r.headers['content-type']), `${p}: a page; got ${r.status} ${r.headers['content-type']}`);
     assert(count(r.body, MARK) === 1, `${p}: the mark, once; got ${count(r.body, MARK)}`);
     assert(r.body.indexOf(MARK) < r.body.indexOf('<script') && r.body.indexOf(MARK) > r.body.indexOf('<head>'), `${p}: in the head, before the scripts that read it`);
-    assert(r.body.replace(/\n *<meta name="tapestry-brain"[^>]*>/, '').replace('/brand/tapestry-mark-small.svg', '/brainstorm.svg') === plain, `${p}: but for the tab's icon (ADR brain-home/0006) the rest of the page is as it was`);
+    assert(asBuilt(r.body.replace(/\n *<meta name="tapestry-brain"[^>]*>/, '')) === plain, `${p}: but for the tab's icon and title (ADR brain-home/0007) the rest of the page is as it was`);
     assert(r.headers['cache-control'] === 'private, no-cache', `${p}: kept by no shared cache, and asked for again each time; got ${r.headers['cache-control']}`);
   }
   const head = await ask('/', { key: OWNER, method: 'HEAD' });
   assert(head.status === 200 && head.body === '', 'HEAD answers with no body');
 }));
 
-test('FV2: a stranger, a signed-in stranger and a session that cannot be read get the page of an install that is not a brain, header for header', async () => {
-  const answers = {};
-  for (const firmware of ['v2', null]) {
-    await withServer(firmware, async ({ ask, page }) => {
-      const when = new Date('2026-01-02T03:04:05Z'); // the same file on both installs
-      fs.utimesSync(page, when, when);
-      answers[firmware] = {};
-      for (const p of PAGES) for (const key of [undefined, STRANGER, 'broken']) for (const method of ['GET', 'HEAD']) answers[firmware][`${method} ${p} ${key}`] = await ask(p, { key, method });
-    });
-  }
+test("FV2: a stranger, a signed-in stranger and a session that cannot be read get one page, which is the built one but for the tab", () => withServer('v2', async ({ ask }) => {
   const plain = read('ui/index.html');
-  for (const [k, r] of Object.entries(answers.v2)) {
-    assert(show(r) === show(answers.null[k]), `${k}: ${show(r.headers)} on a brain, ${show(answers.null[k].headers)} off one`);
-    if (k.startsWith('GET')) assert(r.status === 200 && r.body === plain, `${k}: the page as built`);
+  for (const method of ['GET', 'HEAD']) {
+    const first = await ask('/', { method });
+    for (const p of PAGES) for (const key of [undefined, STRANGER, 'broken']) {
+      const r = await ask(p, { key, method });
+      assert(show(r) === show(first), `${method} ${p} ${key}: the same page and headers for each; got ${show(r.headers)}, not ${show(first.headers)}`);
+    }
+    assert(first.status === 200 && !first.body.includes(MARK), `${method}: a page without the mark`);
+    if (method === 'GET') assert(first.body !== plain && asBuilt(first.body) === plain, 'the page as built, but for the icon and the title');
   }
-});
+}));
 
 test('FV3: off a brain the owner gets the page as built, with the file\'s own headers', async () => {
   for (const firmware of [null, 'v1']) {

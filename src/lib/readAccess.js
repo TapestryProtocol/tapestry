@@ -212,6 +212,7 @@ const ALWAYS_OPEN = Object.freeze([
   { method: 'GET', path: '/sign-in', why: 'the page where the owner signs in' },
   { method: 'GET', pattern: /^\/assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/, why: "the web app's own code and styles, the same in every install" },
   { method: 'GET', path: '/brainstorm.svg', why: "the sign-in page's icon" },
+  { method: 'GET', path: '/brand/tapestry-mark-small.svg', why: "the sign-in page's icon on a brain, the same file in every install" },
   { method: 'GET', pattern: /^\/fonts\/(?:figtree-latin|figtree-latin-ext|ibm-plex-mono-500-latin|ibm-plex-mono-600-latin|instrument-sans-latin|red-hat-mono-500-latin|commissioner-latin)\.woff2$/, why: "the web app's own fonts, the same in every install" },
   { method: 'GET', path: '/api/auth/status', why: 'tells the page whether this browser is signed in, and answers about the caller only' },
   { method: 'POST', path: '/api/auth/verify', why: "the first step of the owner's sign-in" },

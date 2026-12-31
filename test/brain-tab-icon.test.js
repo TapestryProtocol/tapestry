@@ -1,12 +1,13 @@
 'use strict';
 /**
- * The browser tab's icon on a brain (story brain-home #10, ADR brain-home/0006): the Tapestry mark for whoever is told
- * that the install is a brain, and Brainstorm's icon for everyone else.
+ * The browser's tab on a brain (stories brain-home #10 and #11, ADRs brain-home/0006 and 0007): the Tapestry mark and a
+ * title without "Brainstorm" for everyone who asks a brain for a page, and nothing changed on an install that is not one.
  *
- * Plan:  engineering-team/stories/brain-home/10-the-tab-icon-on-a-brain.test-plan.md (TI1-TI8)
+ * Plan:  engineering-team/stories/brain-home/11-the-tab-on-a-brain-for-everyone.test-plan.md (TI1-TI14)
  *
- * Stack-free. The server's half answers over HTTP on 127.0.0.1 with stand-in sessions. The browser's half runs the real
- * BrainModeProvider through test/helpers/jsxRender.js. What a browser puts in its tab can't be judged here.
+ * Stack-free. The server's half answers over HTTP on 127.0.0.1: some tests with stand-in sessions, and TI10, TI11 and TI14
+ * with the real app in a child process (test/helpers/builtApp.js). The browser's half runs the real BrainModeProvider
+ * through test/helpers/jsxRender.js. What a browser puts in its tab can't be judged here.
  */
 
 const fs = require('fs');
@@ -14,7 +15,10 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 const { jsxEnv } = require('./helpers/jsxRender');
+const { startBuiltApp, makePerson } = require('./helpers/builtApp');
 const L = require('../src/lib/brainHome');
+const { WORDS } = require('../src/lib/brainHomeWords');
+const { isAlwaysOpen } = require('../src/lib/readAccess');
 const { sendAppPage, sendOlderPage, LINKED_OLDER_PAGES } = require('../src/middleware/appPage');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -27,6 +31,8 @@ const ADMIN = '22'.repeat(32);
 const STRANGER = '33'.repeat(32);
 const BRAIN = '/brand/tapestry-mark-small.svg';
 const BUILT = '/brainstorm.svg';
+const TITLE = 'Your brain';
+const MARK = '<meta name="tapestry-brain" content="yes" />';
 
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
@@ -36,25 +42,32 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 /** The address of each icon a page names, in order. */
 const icons = (html) => [...html.matchAll(/<link\b[^>]*\brel="[^"]*\bicon\b[^"]*"[^>]*>/g)].map((m) => (m[0].match(/\bhref="([^"]*)"/) || [])[1]);
 
+/** The page's title: what its head names, or null. */
+const title = (html) => (html.split(/<\/head>/i)[0].match(/<title\b[^>]*>([^<]*)<\/title>/i) || [])[1] ?? null;
+/** Every .html file below a folder of the repo, as paths from that folder. */
+const htmlBelow = (rel) => fs.readdirSync(path.join(ROOT, rel), { withFileTypes: true, recursive: true })
+  .filter((e) => e.isFile() && e.name.endsWith('.html')).map((e) => path.relative(path.join(ROOT, rel), path.join(e.parentPath || e.path, e.name))).sort();
+
 /** Runs fn with an app of its own, set up by `mount`, for whoever the header X-Test-Key names. */
-async function withServer(firmware, mount, fn) {
+async function withServer(firmware, mount, fn, { owner = OWNER, admin = ADMIN, env = {} } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tab-icon-'));
-  const names = ['BRAINSTORM_CONF_PATH', 'TAPESTRY_SETTINGS_PATH', 'TAPESTRY_FIRMWARE'];
+  const names = ['BRAINSTORM_CONF_PATH', 'TAPESTRY_SETTINGS_PATH', 'TAPESTRY_FIRMWARE', ...Object.keys(env)];
   const before = Object.fromEntries(names.map((k) => [k, process.env[k]]));
   const log = console.log;
   let server;
   try {
-    fs.writeFileSync(path.join(dir, 'brainstorm.conf'), `export BRAINSTORM_OWNER_PUBKEY="${OWNER}"\nexport BRAINSTORM_ADMIN_PUBKEYS="${ADMIN}"\n`);
+    fs.writeFileSync(path.join(dir, 'brainstorm.conf'), `export BRAINSTORM_OWNER_PUBKEY="${owner}"\nexport BRAINSTORM_ADMIN_PUBKEYS="${admin}"\n`);
     process.env.BRAINSTORM_CONF_PATH = path.join(dir, 'brainstorm.conf');
     process.env.TAPESTRY_SETTINGS_PATH = path.join(dir, 'settings.json');
     if (firmware === null) delete process.env.TAPESTRY_FIRMWARE; else process.env.TAPESTRY_FIRMWARE = firmware;
+    Object.assign(process.env, env);
     console.log = () => {};
     const app = require('express')();
     app.use((req, res, next) => { const key = req.headers['x-test-key']; if (key) req.session = { authenticated: true, pubkey: key }; next(); });
     mount(app);
     server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
-    return await fn((p, key) => new Promise((resolve, reject) => {
-      http.request({ host: '127.0.0.1', port: server.address().port, path: p, headers: { Connection: 'close', ...(key ? { 'X-Test-Key': key } : {}) } }, (res) => {
+    return await fn((p, key, more = {}) => new Promise((resolve, reject) => {
+      http.request({ host: '127.0.0.1', port: server.address().port, path: p, headers: { Connection: 'close', ...(key ? { 'X-Test-Key': key } : {}), ...more } }, (res) => {
         let body = '';
         res.setEncoding('utf8');
         res.on('data', (c) => { body += c; });
@@ -69,59 +82,90 @@ async function withServer(firmware, mount, fn) {
   }
 }
 
-test("TI1: the brain's icon is the launch page's own picture, and the other is the one ui/index.html names", () => {
-  assert(L.BRAIN_ICON === BRAIN && L.BUILT_ICON === BUILT, `src/lib/brainHome.js names both; got ${show([L.BRAIN_ICON, L.BUILT_ICON])}`);
+test("TI1: the brain's icon is the launch page's own picture, its title is Home's own words, and each is written once", () => {
+  assert(L.BRAIN_ICON === BRAIN && WORDS.homeHeading === TITLE, `the icon and Home's heading; got ${show([L.BRAIN_ICON, WORDS.homeHeading])}`);
   const launch = decodeURIComponent(read('deploy/launcher/public/index.html').match(/<link rel="icon" href="data:image\/svg\+xml,([^"]+)"/)[1]);
   assert(read(`ui/public${BRAIN}`).trim() === launch.trim(), 'the file and the launch page hold the same drawing');
-  assert(show(icons(read('ui/index.html'))) === show([BUILT]), `ui/index.html names one icon; got ${show(icons(read('ui/index.html')))}`);
+  assert(show(icons(read('ui/index.html'))) === show([BUILT]) && title(read('ui/index.html')) === 'Brainstorm Search', 'control: ui/index.html names the other icon and title');
+  for (const f of ['src/lib/brainHome.js', 'src/middleware/appPage.js', 'src/app.js', 'src/manage/taskQueue/queue/bullBoardMount.js']) {
+    assert(!read(f).includes(`'${TITLE}'`), `${f} takes the title from src/lib/brainHomeWords.js`);
+    assert(f === 'src/lib/brainHome.js' || !read(f).includes('tapestry-mark-small'), `${f} takes the icon from src/lib/brainHome.js`);
+  }
 });
 
-test("TI2: the page a brain hands its owner or an admin names the brain's icon alone; anyone else, and everyone off a brain, gets the icon as built", async () => {
-  const mount = (app) => app.get('*', (req, res) => sendAppPage(path.join(ROOT, 'ui/index.html'), req, res));
-  for (const firmware of ['v2', 'v1', null]) {
-    await withServer(firmware, mount, async (ask) => {
-      for (const p of ['/', '/settings', '/explorer/concepts', '/search', '/sign-in']) for (const key of [OWNER, ADMIN, STRANGER, undefined]) {
-        const told = firmware === 'v2' && (key === OWNER || key === ADMIN);
-        const { body } = await ask(p, key);
-        assert(show(icons(body)) === show([told ? BRAIN : BUILT]), `${firmware} ${p} ${key}: got ${show(icons(body))}`);
-        assert(told || body === read('ui/index.html'), `${firmware} ${p} ${key}: the page as built`);
-      }
+const ADDRESSES = ['/', '/settings', '/explorer/concepts', '/search', '/sign-in', '/sign-in?next=%2F', '/no-such-page'];
+const appPage = (app) => app.get('*', (req, res) => sendAppPage(path.join(ROOT, 'ui/index.html'), req, res));
+
+test("TI2: every caller's page of a brain has the brain's icon and title; the line is the owner's and the admins'; off a brain it is the file", async () => {
+  const built = read('ui/index.html');
+  const forEveryone = built.replace(BUILT, BRAIN).replace('<title>Brainstorm Search</title>', `<title>${TITLE}</title>`);
+  const forTheTold = forEveryone.replace('<head>', `<head>\n    ${MARK}`);
+  await withServer('v2', appPage, async (ask) => {
+    for (const p of ADDRESSES) for (const key of [OWNER, ADMIN, STRANGER, undefined]) {
+      const { status, headers, body } = await ask(p, key);
+      const told = key === OWNER || key === ADMIN;
+      assert(status === 200 && body === (told ? forTheTold : forEveryone), `${p} ${key}: the built page with the icon${told ? ', the title and the line' : ' and the title'}, and nothing else; got ${show([icons(body), title(body), body.includes(MARK)])}`);
+      assert(headers['cache-control'] === 'private, no-cache', `${p} ${key}: kept by no shared cache; got ${headers['cache-control']}`);
+    }
+  });
+  const file = (app) => app.get('*', (req, res) => res.sendFile(path.join(ROOT, 'ui/index.html')));
+  for (const firmware of ['v1', null]) {
+    const want = await withServer(firmware, file, (ask) => ask('/'));
+    await withServer(firmware, appPage, async (ask) => {
+      for (const p of ADDRESSES) for (const key of [OWNER, ADMIN, STRANGER, undefined]) assert(show(await ask(p, key)) === show(want), `${firmware} ${p} ${key}: the file, header for header`);
     });
   }
 });
 
-test('TI3: however a page names its icon, the marked page names one, the brain\'s', () => {
-  for (const given of [
-    '<link rel="icon" type="image/svg+xml" href="/brainstorm.svg" />', '<link rel="shortcut icon" href="/control/img/brainstorm010.svg">', '<link href="/a.svg" rel="icon">',
-    "<link rel='icon' href='/a.svg'>", '<LINK REL="ICON" HREF="/a.svg">', '<link rel="alternate icon" href="/a.png">\n<link rel="icon" href="/a.svg">', '',
-  ]) {
-    const got = L.withBrainMark(`<html><head>\n${given}\n<link rel="stylesheet" href="/icon.css"></head><body>rel="icon"</body></html>`);
-    assert(show(icons(got)) === show([BRAIN]), `${given}: got ${show(icons(got))}`);
-    assert(!/\/a\.|brainstorm/.test(got) && got.includes('<link rel="stylesheet" href="/icon.css">') && got.includes('<body>rel="icon"</body>'), `${given}: nothing else is touched; got ${got}`);
+test("TI3: however a page names its icon, a brain's page names one, the brain's; a title loses the word Brainstorm, and any other stays", () => {
+  for (const dress of [L.withBrainTab, L.withBrainMark]) {
+    for (const given of [
+      '<link rel="icon" type="image/svg+xml" href="/brainstorm.svg" />', '<link rel="shortcut icon" href="/control/img/brainstorm010.svg">', '<link href="/a.svg" rel="icon">',
+      "<link rel='icon' href='/a.svg'>", '<LINK REL="ICON" HREF="/a.svg">', '<link rel="alternate icon" href="/a.png">\n<link rel="icon" href="/a.svg">', '',
+    ]) {
+      const got = dress(`<html><head>\n${given}\n<link rel="stylesheet" href="/icon.css"></head><body>rel="icon"</body></html>`);
+      assert(show(icons(got)) === show([BRAIN]), `${given}: got ${show(icons(got))}`);
+      assert(!/\/a\.|brainstorm/.test(got) && got.includes('<link rel="stylesheet" href="/icon.css">') && got.includes('<body>rel="icon"</body>'), `${given}: nothing else is touched; got ${got}`);
+    }
+    for (const [given, want] of [
+      ['Brainstorm Search', TITLE], ['Brainstorm', TITLE], ['Brainstorm Customer Sign Up', TITLE], ['brainSToRm', TITLE], ['\n  Brainstorm\n', TITLE],
+      ['Manage Administrators', 'Manage Administrators'], ['', ''],
+      // Joined to something else at its start or its end, the word goes and the rest stays.
+      ['Task Explorer - Brainstorm', 'Task Explorer'], ['Brainstorm - Profile Search', 'Profile Search'], ['Neo4j - Logs - brainstorm', 'Neo4j - Logs'], ['NIP-56 - Brainstorm', 'NIP-56'],
+      // Whatever is left may not say it either, and an empty title is none.
+      ['Brainstorm - Brainstorm', TITLE], ['Brainstorm - About Brainstorm', TITLE], ['Search - Brainstorm - Help', TITLE], ['Brainstorm - ', TITLE], ['Task-Brainstorm', TITLE],
+    ]) {
+      const got = dress(`<html><head><title>${given}</title></head><body><h1>Brainstorm</h1><svg><title>Brainstorm</title></svg></body></html>`);
+      assert(title(got) === want, `${show(given)}: ${show(want)}; got ${show(title(got))}`);
+      assert(got.endsWith('<body><h1>Brainstorm</h1><svg><title>Brainstorm</title></svg></body></html>'), `${show(given)}: the words in the page stay; got ${got}`);
+    }
+    const untitled = dress('<html><head></head><body><svg><title>Brainstorm</title></svg></body></html>');
+    assert(untitled.endsWith('<svg><title>Brainstorm</title></svg></body></html>'), 'a picture in the page keeps its own title');
+    assert(dress('<nav>Brainstorm</nav>') === null, 'a piece of a page, with no head, is not a page');
   }
+  assert(!L.withBrainTab('<head></head>').includes('<meta') && L.withBrainMark('<head></head>').includes(MARK), 'only withBrainMark writes the line');
 });
 
-test("TI4: an older page a brain links to has the brain's icon for its owner and admins, and is the file for anyone else", async () => {
+test("TI4: every older page has the brain's icon for everyone, and the line only where it was: the linked ones, for the owner and the admins", async () => {
   const files = { 'index.html': OLDER('index.html'), 'manage-administrators.html': OLDER('manage/manage-administrators.html'), 'task.html': OLDER('manage/task.html'), 'about.html': OLDER('about.html') };
+  const titles = { 'index.html': TITLE, 'manage-administrators.html': 'Manage Administrators', 'task.html': 'Task Details', 'about.html': TITLE };
   const mount = (app) => app.get('/legacy/:name', (req, res) => sendOlderPage(files[req.params.name], req, res));
-  const plain = {};
-  await withServer(null, mount, async (ask) => { for (const f of Object.keys(files)) for (const key of [OWNER, STRANGER, undefined]) plain[`${f} ${key}`] = await ask(`/legacy/${f}`, key); });
   await withServer('v2', mount, async (ask) => {
-    for (const f of Object.keys(files)) {
-      const html = fs.readFileSync(files[f], 'utf8');
-      for (const key of [OWNER, ADMIN]) {
-        const r = await ask(`/legacy/${f}`, key);
-        if (f === 'about.html') { assert(r.body === html, 'a page no link leads to is left alone'); continue; }
-        assert(show(icons(r.body)) === show([BRAIN]), `${f}: got ${show(icons(r.body))}`);
-        assert(r.headers['cache-control'] === 'private, no-cache', `${f}: kept by no shared cache; got ${r.headers['cache-control']}`);
-      }
-      for (const key of [STRANGER, undefined]) assert(show(await ask(`/legacy/${f}`, key)) === show(plain[`${f} ${key}`]), `${f} ${key}: the answer of an install that is not a brain, header for header`);
+    for (const f of Object.keys(files)) for (const key of [OWNER, ADMIN, STRANGER, undefined]) {
+      const { headers, body } = await ask(`/legacy/${f}`, key);
+      const told = (key === OWNER || key === ADMIN) && LINKED_OLDER_PAGES.includes(f);
+      assert(show(icons(body)) === show([BRAIN]) && title(body) === titles[f], `${f} ${key}: got ${show([icons(body), title(body)])}`);
+      assert(body.includes(MARK) === told, `${f} ${key}: ${told ? 'has the line' : 'has no line'}`);
+      assert(headers['cache-control'] === 'private, no-cache', `${f} ${key}: got ${headers['cache-control']}`);
     }
   });
-  for (const f of Object.keys(files)) assert(plain[`${f} ${OWNER}`].body === fs.readFileSync(files[f], 'utf8'), `${f}: off a brain the owner gets the file`);
+  const plain = await withServer(null, (app) => app.get('/legacy/:name', (req, res) => res.sendFile(files[req.params.name])), async (ask) => Object.fromEntries(await Promise.all(Object.keys(files).map(async (f) => [f, await ask(`/legacy/${f}`)]))));
+  await withServer(null, mount, async (ask) => {
+    for (const f of Object.keys(files)) for (const key of [OWNER, STRANGER, undefined]) assert(show(await ask(`/legacy/${f}`, key)) === show(plain[f]), `${f} ${key}: off a brain the file, header for header`);
+  });
 });
 
-test('TI5: the older pages with the icon are those the app links to, and src/app.js serves them through sendOlderPage', () => {
+test('TI5: the older pages with the line are those the app links to, and src/app.js serves them through sendOlderPage', () => {
   const under = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? under(path.join(dir, e.name)) : [path.join(dir, e.name)]));
   const code = [...under(UI('')), path.join(ROOT, 'src/lib/brainAdvancedLinks.js')].filter((f) => /\.jsx?$/.test(f)).map((f) => fs.readFileSync(f, 'utf8')).join('\n');
   const linked = [...new Set([...code.matchAll(/\b(?:to: |href=\{?)['"`]\/legacy\/([\w-]+\.html)?/g)].map((m) => m[1] || 'index.html'))].sort();
@@ -136,14 +180,17 @@ const person = (classification) => ({ pubkey: OWNER, classification });
 const answer = (on) => async () => ({ ok: true, status: 200, json: async () => ({ success: true, data: { on, graph: 'ready' } }) });
 const never = () => new Promise(() => {});
 
-/** Mounts the real provider on a page whose icon is `served`, and hands over every address the icon is given. */
-async function inTab({ served = BUILT, kept = null, user = null, loading = false, fetchImpl = never }, fn) {
+/** Mounts the real provider on a page with this icon and title, and hands over all that is written to either. */
+async function inTab({ served = BRAIN, pageTitle = TITLE, kept = null, user = null, loading = false, fetchImpl = never }, fn) {
   const names = ['window', 'document', 'fetch'];
   const before = Object.fromEntries(names.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   const store = new Map(kept ? [[KEPT, kept]] : []);
-  const tab = { now: served, written: [] };
+  const tab = { now: served, written: [], titles: [] };
   const link = { getAttribute: (n) => (n === 'href' ? tab.now : null), setAttribute: (n, v) => { if (n === 'href') { tab.now = v; tab.written.push(v); } } };
-  const document = { title: 'Brainstorm Search', querySelector: (q) => (/^link\[rel~="icon"\]$/.test(q) ? link : null), addEventListener() {}, removeEventListener() {} };
+  const document = {
+    get title() { return tab.titles.at(-1) ?? pageTitle; }, set title(v) { tab.titles.push(v); },
+    querySelector: (q) => (/^link\[rel/.test(q) ? link : null), querySelectorAll: (q) => (/^link\[rel/.test(q) ? [link] : []), addEventListener() {}, removeEventListener() {},
+  };
   const localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { store.set(k, String(v)); } };
   const put = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
   put('document', document);
@@ -161,29 +208,35 @@ async function inTab({ served = BUILT, kept = null, user = null, loading = false
   }
 }
 
-test("TI6: in the browser the icon follows the install's answer, and is left alone until there is one", async () => {
-  for (const [what, given, want] of [
-    ['owner, a brain, a page without the mark', { user: person('owner'), fetchImpl: answer(true) }, [BRAIN]],
-    ['admin, a brain, a page without the mark', { user: person('admin'), fetchImpl: answer(true) }, [BRAIN]],
-    ['owner, a brain, the page the server marked', { served: BRAIN, user: person('owner'), fetchImpl: answer(true) }, []],
-    ['owner, the marked page, no answer yet', { served: BRAIN, user: person('owner') }, []],
-    ['owner, not a brain', { user: person('owner'), fetchImpl: answer(false) }, []],
-    ['owner, an old "yes", not a brain any more', { kept: 'yes', user: person('owner'), fetchImpl: answer(false) }, []],
-    ['nobody signed in', {}, []],
-    ['nobody signed in, in a browser that kept a "yes"', { kept: 'yes' }, []],
-    ['a "yes" kept, and who is asking not known yet', { kept: 'yes', loading: true }, []],
-    ['signed in, neither owner nor admin, a "yes" kept', { kept: 'yes', user: person('guest'), fetchImpl: answer(true) }, []],
+test('TI6: the browser writes neither the icon nor the title, whoever is there and whatever the install answers', async () => {
+  for (const [what, given] of [
+    ['owner, a brain', { user: person('owner'), fetchImpl: answer(true) }],
+    ['admin, a brain', { user: person('admin'), fetchImpl: answer(true) }],
+    ['owner, no answer yet', { user: person('owner') }],
+    ['owner, no answer at all', { kept: 'yes', user: person('owner'), fetchImpl: async () => { throw new Error('down'); } }],
+    ['nobody signed in', {}],
+    ['nobody signed in, in a browser that kept a "yes"', { kept: 'yes' }],
+    ['a "yes" kept, and who is asking not known yet', { kept: 'yes', loading: true }],
+    ['signed in, neither owner nor admin', { user: person('guest'), fetchImpl: answer(true) }],
+    ['owner, not a brain', { served: BUILT, pageTitle: 'Brainstorm Search', user: person('owner'), fetchImpl: answer(false) }],
+    ['owner, an old "yes", not a brain any more', { served: BUILT, pageTitle: 'Brainstorm Search', kept: 'yes', user: person('owner'), fetchImpl: answer(false) }],
+    ['nobody signed in, not a brain', { served: BUILT, pageTitle: 'Brainstorm Search' }],
   ]) {
-    await inTab(given, ({ tab }) => { assert(show(tab.written) === show(want), `${what}: ${show(want)}; got ${show(tab.written)}`); });
+    await inTab(given, ({ tab }) => { assert(show([tab.written, tab.titles]) === show([[], []]), `${what}: got ${show([tab.written, tab.titles])}`); });
+  }
+  const under = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? under(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+  for (const f of under(UI('')).filter((x) => /\.jsx?$/.test(x))) {
+    const text = fs.readFileSync(f, 'utf8');
+    assert(!/rel~?=\\?["'][^"']*\bicon\b/.test(text), `${path.relative(ROOT, f)} leaves the tab's icon to the page`);
+    for (const [line] of text.matchAll(/document\.title\s*=.*/g)) assert(!/brainstorm/i.test(line), `${path.relative(ROOT, f)}: ${line}`);
   }
 });
 
-test('TI7: signing in and out without a page load changes the icon with the page', () => inTab({ fetchImpl: answer(true) }, async ({ tab, draw }) => {
-  assert(tab.now === BUILT, `signed out: as built; got ${tab.now}`);
-  await draw({ user: person('owner') });
-  assert(tab.now === BRAIN, `signed in: the brain's; got ${tab.now}`);
-  await draw({ user: null });
-  assert(tab.now === BUILT, `signed out again: as built; got ${tab.now}`);
+test('TI7: signing in and out without a page load leaves the tab as the server made it', () => inTab({ fetchImpl: answer(true) }, async ({ tab, draw }) => {
+  for (const [what, user] of [['signed in', person('owner')], ['signed out', null], ['signed in as neither', person('guest')], ['signed out again', null]]) {
+    await draw({ user });
+    assert(tab.now === BRAIN && show([tab.written, tab.titles]) === show([[], []]), `${what}: got ${show(tab)}`);
+  }
 }));
 
 test("TI8: the owner's Task Queues page has the brain's icon on a brain, and its own off one", async () => {
@@ -200,8 +253,118 @@ test("TI8: the owner's Task Queues page has the brain's icon on a brain, and its
   }
 });
 
+test('TI9: after a sign-in or a sign-out a kept copy is not taken for the other page, nor is one from before the update', async () => {
+  const again = (r) => ({ 'If-None-Match': r.headers.etag, ...(r.headers['last-modified'] ? { 'If-Modified-Since': r.headers['last-modified'] } : {}) });
+  const old = await withServer(null, appPage, (ask) => ask('/'));
+  await withServer('v2', appPage, async (ask) => {
+    const [stranger, guest, owner, admin] = [await ask('/'), await ask('/', STRANGER), await ask('/', OWNER), await ask('/', ADMIN)];
+    assert(show(stranger) === show(guest) && show(owner) === show(admin), 'one page for those who are told and one for all others, header for header');
+    assert(stranger.headers.etag && owner.headers.etag && new Set([old, stranger, owner].map((r) => r.headers.etag)).size === 3, 'each has a tag of its own');
+    for (const [what, kept, key, status] of [['a sign-in', stranger, OWNER, 200], ['a sign-out', owner, undefined, 200], ['the update, signed out', old, undefined, 200], ['the update, signed in', old, OWNER, 200],
+      ['no change, signed out', stranger, undefined, 304], ['no change, signed in', owner, OWNER, 304]]) {
+      const r = await ask('/', key, again(kept));
+      assert(r.status === status && (status === 304 || r.body === (key ? owner : stranger).body), `${what}: ${status}; got ${r.status}`);
+    }
+  });
+});
+
+const MOUNTS = ['', '/control', '/legacy'];
+const FILES = htmlBelow('public');
+const url = (p) => p.split('/').map(encodeURIComponent).join('/');
+/** Each address a file of public/ has below the three folders, a folder's own address for its index.html included. */
+const addressesOf = (f) => MOUNTS.flatMap((m) => [`${m}/${url(f)}`, ...(f.endsWith('/index.html') ? [`${m}/${url(f).slice(0, -'index.html'.length)}`] : [])]);
+
+test('TI10: on a brain each page file has the tab at each of its addresses, for a visitor, and a piece of a page is untouched', async () => {
+  const app = await startBuiltApp({ readAccess: 'public', env: { TAPESTRY_FIRMWARE: 'v2' } });
+  try {
+    let pages = 0;
+    for (const f of FILES) {
+      const file = fs.readFileSync(path.join(ROOT, 'public', f), 'utf8');
+      for (const p of [...addressesOf(f), ...(/^pages\/(?:manage\/|customers\/)?[^/ ]+$/.test(f) ? [`/legacy/${path.basename(f)}`] : [])]) {
+        const { status, headers, text } = await app.ask({ path: p });
+        assert(status === 200 && /^text\/html/.test(headers['content-type']), `${p}: a page; got ${status} ${headers['content-type']}`);
+        if (!file.includes('<head>')) { assert(text === file, `${p}: a piece of a page, as it is`); continue; }
+        pages += 1;
+        assert(show(icons(text)) === show([BRAIN]) && !/brainstorm/i.test(title(text) || ''), `${p}: got ${show([icons(text), title(text)])}`);
+        assert(!text.includes(MARK), `${p}: no line for a visitor`);
+        assert(headers['cache-control'] === 'private, no-cache' && headers.etag && !headers['last-modified'], `${p}: a tag of its own; got ${show(headers)}`);
+      }
+    }
+    assert(pages > 200, `control: many pages; got ${pages}`);
+    for (const p of ['/CONTROL/pages/about.html', '//pages/about.html', '/pages//about.html', '/pages/./about.html', '/pages/%61bout.html', '/pages/about.html?x=1']) {
+      const { status, text } = await app.ask({ path: p });
+      assert(status === 200 && show([icons(text), title(text)]) === show([[BRAIN], TITLE]), `${p}: got ${status} ${show([icons(text), title(text)])}`);
+    }
+    for (const p of ['/pages/../../package.json', '/control/%2e%2e/package.json', '/pages/%00.html', '/pages/%zz.html']) assert(!(await app.ask({ path: p })).text.includes('"dependencies"'), `${p}: nothing outside the folder`);
+    const head = await app.ask({ method: 'HEAD', path: '/pages/about.html' });
+    assert(head.status === 200 && head.text === '' && head.headers['cache-control'] === 'private, no-cache', `HEAD: the same headers and no body; got ${show(head.headers)}`);
+    assert((await app.ask({ method: 'POST', path: '/pages/about.html' })).status === 404, 'only a page asked for is answered');
+    const docs = await app.ask({ path: '/docs/' });
+    assert(show(icons(docs.text)) === show([BRAIN]) && title(docs.text) === 'Tapestry API Docs', `the API's documentation; got ${show([icons(docs.text), title(docs.text)])}`);
+    const ico = await app.ask({ path: '/favicon.ico' });
+    assert(ico.status === 302 && ico.headers.location === BRAIN, `/favicon.ico leads to the mark; got ${ico.status} ${ico.headers.location}`);
+  } finally { await app.stop(); }
+});
+
+test('TI11: off a brain each of those addresses answers every caller with the file, by the headers a plain static folder gives it', async () => {
+  const people = { owner: makePerson(), guest: makePerson() };
+  const app = await startBuiltApp({ readAccess: 'public', conf: [`export BRAINSTORM_OWNER_PUBKEY="${people.owner.pubkey}"`] });
+  const express = require('express');
+  const plain = (a) => { for (const m of MOUNTS) a.use(m || '/', express.static(path.join(ROOT, 'public'))); };
+  try {
+    const cookies = [undefined, (await app.signIn(people.owner)).cookie, (await app.signIn(people.guest)).cookie];
+    await withServer(null, plain, async (ask) => {
+      for (const f of FILES) for (const p of addressesOf(f)) {
+        const want = await ask(p);
+        for (const cookie of cookies) {
+          const got = await app.ask({ path: p, cookie });
+          assert(got.status === want.status && got.text === want.body, `${p}: the file`);
+          for (const h of ['content-type', 'cache-control', 'etag', 'last-modified', 'content-length', 'accept-ranges']) assert(got.headers[h] === want.headers[h], `${p}: ${h} is ${want.headers[h]}; got ${got.headers[h]}`);
+        }
+      }
+    });
+    for (const cookie of cookies) {
+      const ico = await app.ask({ path: '/favicon.ico', cookie });
+      assert(ico.status === 404 && ico.text === 'Not found\n', `/favicon.ico: missing, as before; got ${ico.status} ${show(ico.text)}`);
+      const docs = await app.ask({ path: '/docs/', cookie });
+      assert(show(icons(docs.text)) === show(['./favicon-32x32.png', './favicon-16x16.png']), `/docs/: its own icons; got ${show(icons(docs.text))}`);
+    }
+  } finally { await app.stop(); }
+});
+
+test('TI12: the signed-out page of a private brain can show its icon, and nothing else beside it is open', () => {
+  assert(isAlwaysOpen('GET', BRAIN) && isAlwaysOpen('HEAD', BRAIN), `${BRAIN} is open`);
+  assert(isAlwaysOpen('GET', BUILT), 'and so is the icon of an install that is not a brain');
+  for (const p of ['/brand/', '/brand', '/brand/tapestry-logo.svg', '/brand/tapestry-logo-reversed.svg', '/brand/tapestry-mark-small-reversed.svg', '/brand/Tapestry-mark-small.svg', `${BRAIN}/`, '/favicon.ico']) assert(!isAlwaysOpen('GET', p), `${p} is not`);
+  assert(!isAlwaysOpen('POST', BRAIN), 'nor is another method');
+  assert(!/['"(]\/brand\//.test(read('ui/src/pages/SignIn.jsx')), 'control: the sign-in page itself asks for nothing in /brand/');
+});
+
+test('TI13: two brains with other names, owners and looks give a visitor the same page, byte for byte', async () => {
+  const brains = [
+    { owner: OWNER, admin: ADMIN, env: { DOMAIN_NAME: 'ada.brains.example' }, host: 'ada.brains.example', look: 'linen' },
+    { owner: '44'.repeat(32), admin: '55'.repeat(32), env: { DOMAIN_NAME: 'grace.brains.example' }, host: 'grace.brains.example', look: 'kilim' },
+  ];
+  const pages = [];
+  for (const b of brains) await withServer('v2', appPage, async (ask) => { pages.push(await ask('/sign-in', undefined, { Host: b.host, Cookie: `tapestry_look=${b.look}` })); }, b);
+  assert(pages[0].status === 200 && show(pages[0]) === show(pages[1]), 'the same page and headers');
+  assert(show([icons(pages[0].body), title(pages[0].body)]) === show([[BRAIN], TITLE]), `got ${show([icons(pages[0].body), title(pages[0].body)])}`);
+  for (const b of brains) for (const word of [b.owner, b.admin, b.host, b.host.split('.')[0]]) assert(!pages[0].body.includes(word), `the page holds no ${word}`);
+  assert(!pages[0].body.includes(MARK), 'and no line');
+});
+
+test('TI14: a private brain still refuses a visitor its older pages, its documentation and /favicon.ico', async () => {
+  const app = await startBuiltApp({ readAccess: 'private', env: { TAPESTRY_FIRMWARE: 'v2' } });
+  try {
+    for (const p of ['/index.html', '/pages/about.html', '/control/pages/about.html', '/legacy/', '/legacy/about.html', '/kg/', '/docs/', '/favicon.ico', '/brand/tapestry-logo.svg']) {
+      const r = await app.ask({ path: p, headers: { Accept: 'text/html' } });
+      assert(r.status === 302 && r.text === '' && r.headers.location === `/sign-in?next=${encodeURIComponent(p)}`, `${p}: sent to the sign-in page; got ${r.status} ${r.headers.location}`);
+    }
+  } finally { await app.stop(); }
+});
+
 async function run() {
-  console.log('\nbrain-home #10: the tab icon on a brain');
+  console.log('\nbrain-home #10 and #11: the tab on a brain');
   let pass = 0;
   let fail = 0;
   const failures = [];

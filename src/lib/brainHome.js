@@ -1,16 +1,19 @@
 'use strict';
 /**
- * Pure helpers for the brain front page, per-host mode cache, the mark on the page a brain serves its owner, and
- * per-pubkey Advanced tools cache.
- * Zero requires so Node suites and Vite share one module via @tapestry/brainHome.
+ * Pure helpers for the brain front page, per-host mode cache, the browser's tab on the pages a brain serves, the mark on
+ * those it serves its owner, and per-pubkey Advanced tools cache.
+ * It requires only the brain's words, so Node suites and Vite share one module via @tapestry/brainHome.
  */
+
+const { WORDS } = require('./brainHomeWords');
 
 const BRAIN_CACHE_PREFIX = 'tapestry_brain_v2_';
 const BRAIN_MARK = 'tapestry-brain';
-// The tab's icon: the Tapestry mark, the picture the launch page has, and the one ui/index.html names (ADR brain-home/0006).
+// The tab's icon on a brain: the Tapestry mark, the picture the launch page has (ADR brain-home/0006).
 const BRAIN_ICON = '/brand/tapestry-mark-small.svg';
-const BUILT_ICON = '/brainstorm.svg';
 const ICON_LINK = /<link\b[^>]*\brel=["'][^"'>]*\bicon\b[^>]*>/gi;
+const TITLE = /(<title\b[^>]*>)([^<]*)(?=<\/title>)/i;
+const JOINED_NAME = /^\s*brainstorm - | - brainstorm\s*$/gi;
 const ADVANCED_STORAGE_PREFIX = 'tapestry_show_advanced_';
 
 function readBrainCache(storage, host) {
@@ -36,25 +39,48 @@ function writeBrainCache(storage, host, isOn) {
 }
 
 /**
- * The server's half of the mark: the page with one line more, right after <head>, so the page's own scripts can read it,
- * and with the brain's icon in place of the one it names, so that the browser asks for no other first (ADR
- * brain-home/0006). null when the page has no <head>. src/middleware/appPage.js says who gets it (ADR brain-home/0004).
+ * A page's title on a brain, which never says Brainstorm (ADR brain-home/0007). "Task Explorer - Brainstorm" and
+ * "Brainstorm - Profile Search" keep the rest, so that tabs can be told apart; any other that says it is Home's heading.
  */
-function withBrainMark(html) {
-  if (!html.includes('<head>')) return null;
-  const icon = `<link rel="icon" type="image/svg+xml" href="${BRAIN_ICON}" />`;
-  let named = false;
-  const page = html.replace(ICON_LINK, () => {
-    if (named) return '';
-    named = true;
-    return icon;
-  });
-  return page.replace('<head>', `<head>\n    <meta name="${BRAIN_MARK}" content="yes" />${named ? '' : `\n    ${icon}`}`);
+function brainTitle(title) {
+  if (!/brainstorm/i.test(title)) return title;
+  const rest = title.replace(JOINED_NAME, '');
+  return rest.trim() && !/brainstorm/i.test(rest) ? rest : WORDS.homeHeading;
 }
 
 /**
- * The browser's half: a page that came with the mark is the install's newest answer, so it is kept as one, over an older
- * "no". A page without it says nothing. Returns whether an answer was kept.
+ * What everyone on a brain gets (ADR brain-home/0007): the page with the brain's icon in place of the one it names, so that
+ * the browser asks for no other first, and with a title that doesn't say Brainstorm. Only the head is changed. null when
+ * the page has no <head>, as a piece of a page has none.
+ */
+function withBrainTab(html) {
+  if (!html.includes('<head>')) return null;
+  const end = html.search(/<\/head>/i);
+  const [head, rest] = end === -1 ? [html, ''] : [html.slice(0, end), html.slice(end)];
+  const icon = `<link rel="icon" type="image/svg+xml" href="${BRAIN_ICON}" />`;
+  let named = false;
+  const dressed = head
+    .replace(ICON_LINK, () => {
+      if (named) return '';
+      named = true;
+      return icon;
+    })
+    .replace(TITLE, (all, tag, title) => tag + brainTitle(title));
+  return (named ? dressed : dressed.replace('<head>', `<head>\n    ${icon}`)) + rest;
+}
+
+/**
+ * What only the owner and the admins get: the same page with one line more, the mark, right after <head>, so the page's own
+ * scripts can read it (ADR brain-home/0004). src/middleware/appPage.js says who is who.
+ */
+function withBrainMark(html) {
+  const page = withBrainTab(html);
+  return page && page.replace('<head>', `<head>\n    <meta name="${BRAIN_MARK}" content="yes" />`);
+}
+
+/**
+ * The browser's half of the mark: a page that came with it is the install's newest answer, so it is kept as one, over an
+ * older "no". A page without it says nothing. Returns whether an answer was kept.
  */
 function keepServedAnswer(doc, storage, host) {
   let marked = false;
@@ -63,15 +89,6 @@ function keepServedAnswer(doc, storage, host) {
     marked = Boolean(meta) && meta.getAttribute('content') === 'yes';
   } catch { /* no document to read */ }
   return marked && writeBrainCache(storage, host, true);
-}
-
-/** Puts the icon that goes with the install's answer in the tab. One that is there already is not asked for again. */
-function wearTabIcon(doc, onBrain) {
-  try {
-    const link = doc.querySelector('link[rel~="icon"]');
-    const icon = onBrain ? BRAIN_ICON : BUILT_ICON;
-    if (link.getAttribute('href') !== icon) link.setAttribute('href', icon);
-  } catch { /* no document, or no icon in it */ }
 }
 
 function readAdvancedCache(storage, pubkey) {
@@ -311,12 +328,11 @@ module.exports = {
   BRAIN_CACHE_PREFIX,
   ADVANCED_STORAGE_PREFIX,
   BRAIN_ICON,
-  BUILT_ICON,
   readBrainCache,
   writeBrainCache,
+  withBrainTab,
   withBrainMark,
   keepServedAnswer,
-  wearTabIcon,
   readAdvancedCache,
   writeAdvancedCache,
   syncAdvancedCache,

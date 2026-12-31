@@ -638,7 +638,7 @@ function makeInvalidEphemeralEvent(secretKey) {
 }
 
 async function runAlwaysOpenChecks({ origin, timeoutMs, report }) {
-  for (const p of ['/api/ready', '/api/auth/status', '/robots.txt']) {
+  for (const p of ['/api/ready', '/api/auth/status', '/robots.txt', '/brand/tapestry-mark-small.svg']) {
     const res = await httpRequest(origin, { path: p, timeoutMs });
     const cut = res.ok && res.truncated ? '; body cut at 64 KiB' : '';
     const ok = res.ok && res.status >= 200 && res.status < 300 && (res.body.length > 0 || res.truncated);

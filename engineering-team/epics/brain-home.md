@@ -18,3 +18,4 @@ Give a firmware v2 brain viewed by its owner or an admin a focused front page ca
 8. Threads in the concepts list and on Home (`engineering-team/stories/brain-home/8-threads-in-the-concepts-list-and-on-home.md`), built, awaiting owner approval.
 9. Four quiet faults on a brain's pages (`engineering-team/stories/brain-home/9-four-quiet-faults-on-a-brains-pages.md`), built, awaiting owner approval.
 10. The tab icon on a brain (`engineering-team/stories/brain-home/10-the-tab-icon-on-a-brain.md`), built, awaiting owner approval.
+11. The tab on a brain, for everyone (`engineering-team/stories/brain-home/11-the-tab-on-a-brain-for-everyone.md`), built, awaiting owner approval.

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { isOwnerOrAdmin, readBrainCache, wearTabIcon, writeBrainCache } from '@tapestry/brainHome';
+import { isOwnerOrAdmin, readBrainCache, writeBrainCache } from '@tapestry/brainHome';
 import { useAuth } from './AuthContext';
 import { useConfig } from './ConfigContext';
 
@@ -245,12 +245,6 @@ export function BrainModeProvider({ children }) {
         : { onBrain: true, cachedYes: prev.cachedYes, settled: true, setupData: null, setupError: errMsg }
     ));
   }, [firmware, authLoading, roleAllowed]);
-
-  // Until there is an answer the tab keeps the icon the page came with: the server has put the brain's there for whoever
-  // may know (ADR brain-home/0006).
-  useEffect(() => {
-    if (state.settled) wearTabIcon(document, state.onBrain);
-  }, [state.settled, state.onBrain]);
 
   const checking = state.cachedYes && !state.settled;
 

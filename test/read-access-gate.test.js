@@ -163,7 +163,7 @@ test('a request that is refused says nothing of the brain', async () => {
 // ── What is open to everyone ──────────────────────────────────────────────────────────────────────────────────────────
 
 const OPEN = [
-  ['GET', '/sign-in'], ['GET', '/assets/index-Ab_1.js'], ['GET', '/assets/index-Ab_1.css'], ['GET', '/brainstorm.svg'],
+  ['GET', '/sign-in'], ['GET', '/assets/index-Ab_1.js'], ['GET', '/assets/index-Ab_1.css'], ['GET', '/brainstorm.svg'], ['GET', '/brand/tapestry-mark-small.svg'],
   ...['figtree-latin', 'figtree-latin-ext', 'ibm-plex-mono-500-latin', 'ibm-plex-mono-600-latin', 'instrument-sans-latin', 'red-hat-mono-500-latin', 'commissioner-latin'].map((f) => ['GET', `/fonts/${f}.woff2`]),
   ['GET', '/api/auth/status'], ['POST', '/api/auth/verify'], ['POST', '/api/auth/verify-user'], ['POST', '/api/auth/login'], ['POST', '/api/auth/login-user'],
   ['POST', '/api/auth/logout'], ['GET', '/api/ready'], ['GET', '/robots.txt'],
@@ -196,6 +196,7 @@ test('the page to sign in on, what it needs, the sign-in itself, the ready check
 
 test('an open path in another case, with a slash or with an escape is not open', async () => {
   const others = ['/Sign-In', '/sign-in/', '/sign%2Din', '/%73ign-in', '//sign-in', '/sign-in/x', '/sign-in.html', '/./sign-in', '/ROBOTS.txt', '/robots.txt/', '/robots%2Etxt', '/brainstorm.SVG',
+    '/brand', '/brand/', '/brand/tapestry-mark-small.SVG', '/brand/tapestry-mark-small.svg/', '/brand/tapestry-mark%2Dsmall.svg', '/brand/tapestry-mark-small-reversed.svg', '/brand/tapestry-logo.svg', '/tapestry-mark-small.svg',
     '/assets', '/assets/', '/assets/a/b.js', '/assets/a%2Fb.js', '/assets/%2e%2e/index.html', '/assets/../index.html', '/assets/..%2Findex.html', '/assets/.hidden', '/assets/a%0A', '/assets/a%00.js', '/ASSETS/a.js',
     '/fonts/README.md', '/fonts/', '/fonts/figtree-latin.woff', '/fonts/figtree-latinxwoff2',
     '/api/ready/', '/API/ready', '/api/Ready', '/api/ready%20', '/api/readyx', '/api/auth/status/', '/api/auth/Status', '/api/auth/status/x', '/api/auth/user-classification', '/api//ready'];
