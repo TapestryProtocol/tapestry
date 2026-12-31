@@ -53,12 +53,15 @@ There may be others: some older suites use stand-ins that answer by a query's te
 
 ## Found while building
 
-**Two more existing tests need a change, which waits for the owner's yes.** Each was tried in a separate copy.
+**Three more existing tests need a change, which waits for the owner's yes.** Each was tried in a separate copy.
 
 | Test | Today | After |
 |---|---|---|
 | PR3, `test/operations/graph/list-properties.test.js` | every row has exactly eleven named fields | a primary property's row also has `primaryFor`, which ADR 0139 Decision 3 adds; every other row has the same eleven |
 | CS7 and CS11, `test/operations/graph/core-nodes-graph-slug.test.js` | they run two old routes cut out of their file, with each thing those use handed to them by name | the module of patterns is handed to them too; what they assert stays |
+| WT1, `test/operations/graph/firmware-from-list.test.js` | it refuses any change to the rule `word-types-hold-concept-keys` but the ones the owner approved, which it lists | the list has one more: the three changed lines by which the rule's scan of one concept finds the primary property in either shape |
+
+HL5's approved change was made, and its text then had to be a little wider than first written: the read names two relationships for a concept whose JSON has its own section, and calls the node `section`. What HL5 asserts stays.
 
 **Five of this story's own new tests asked for something the design doesn't do.** They were corrected while building:
 
@@ -72,8 +75,19 @@ OP6 gained a second call of the route, after the JSON Schema is back.
 **Where the build goes past the ADR or beside it:**
 
 - The search for a cut-off primary property (Decision 5) runs whenever the primary property is missing, and not only when the JSON Schema is missing too. Otherwise the skeleton route, called twice, would lose sight of it. It counts only a property that is under nothing, so a concept in today's shape is treated as before.
+- `ui/src/pages/concepts/ConceptList.jsx` writes the two patterns out in its query, since an existing suite runs that query as written. OP10 holds them to the module's, word for word.
 - `src/api/brain/index.js` writes its own query for the hygiene check. Several existing tests list the only modules it may load.
 - `src/firmware/install.js` still looks for a primary property by today's shape alone (it needs it to file one as an element of another concept). ADR 0139 Decision 6 leaves the installer as it is, and a test watches it for changes. The next story, which changes the writers, must change it.
+
+## The gate, 2026-12-30
+
+Run over a copy of c446ba9e7 with PR3's and CS7's and CS11's changes: 881 of 892 suites passed. Of the eleven others:
+
+- **Seven** (`mcp-server`, the four shares of `mcp-server-http`, `mcp-server-http-commit-confirmation`, `stack-free-npm-test`) failed because the copy lacked the MCP client's packages. With them installed, all pass.
+- **One** (`brains-launcher-service`) fails here because the container runs as root.
+- **Three** were this story's: HL5, WT1 and `concepts-list-shows-concepts-with-no-event`. The first and the last pass after the fixes above; WT1 passes in the copy with its change.
+
+The whole gate runs again in review, after staging is merged in.
 
 ## Test infrastructure
 
