@@ -379,7 +379,7 @@
   font-size: 16px;
   line-height: 1.4;
 }
-[data-skin="1"] .brain-search-label {
+[data-skin="1"] :is(.brain-search-label, .brain-connect-about-heading) {
   font-size: 16px;
   font-weight: 700;
 }
@@ -394,7 +394,7 @@
   border-top: 3px solid var(--tp-text);
   border-bottom: 3px solid var(--tp-text);
 }
-[data-skin="1"] .brain-figure-label {
+[data-skin="1"] :is(.brain-figure-label, .brain-connect-about) {
   color: var(--tp-text);
   font-size: 15px;
 }
@@ -442,8 +442,11 @@
 [data-skin="1"] .brain-connect-address {
   font: 500 14px/1.4 var(--tp-mono);
 }
-[data-skin="1"] .brain-page .brain-connect-copy {
-  margin-right: 8px;                         /* a failed copy says so beside it */
+[data-skin="1"] .brain-connect-line {
+  border: 1px solid var(--tp-line);
+  border-radius: var(--tp-round);
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
 }
 [data-skin="1"] .brain-inline-error {
   color: var(--tp-fail);
@@ -636,10 +639,6 @@
   [data-skin="1"] :is(header.brain-top-bar, .brain-page, .bss-page) :is(.bs-usermenu-pov-btn, .bs-appearance-option),
   [data-skin="1"] :is(.brain-page .brain-connect-copy, .bss-page .bss-link-btn, .bss-page .bss-brainstorm-btn, .bss-page .bss-action-btn, .bss-page .bss-filter-input, .bss-page .bss-select) {
     min-height: 44px;
-  }
-  /* The button falls below the address here: room for its ring. */
-  [data-skin="1"] .brain-page .brain-connect-copy {
-    margin-block: 6px;
   }
   [data-skin="1"] :is(.brain-heading, .bss-page .bss-title) {
     font-size: 28px;

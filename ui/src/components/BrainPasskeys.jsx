@@ -186,7 +186,7 @@ function LinkMade({ url }) {
         <button type="button" className="brain-connect-copy" onClick={onCopy}>
           {copy === 'copied' ? WORDS.connect.copied : WORDS.connect.copy}
         </button>
-        {copy === 'failed' && <span className="brain-inline-error" role="alert">{WORDS.connect.copyFailed}</span>}
+        {copy === 'failed' && <span className="brain-inline-error" role="alert">{C.copyFailed}</span>}
       </div>
     </div>
   );

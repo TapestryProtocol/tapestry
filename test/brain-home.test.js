@@ -1138,64 +1138,121 @@ test('j: EXPLORER_PATH is /explorer; SETUP.open is Go to Home and SetupPage navi
 
 // ── k. Connect page ────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('k: Connect page shows exact copy, Copy -> Copied, Add the key for owner, owner-only line for admin', async () => {
-  // Owner
-  const g1 = setupGlobals();
-  try {
-    const { env, elem } = mountWithBrain(UI('pages/brain-home/ConnectPage.jsx'), {
-      user: userOf('owner', OWNER_PK),
-      onBrain: true,
-      extraStubs: (h) => ({
-        'components/BrainTopBar': { __esModule: true, default: () => h('header', null) },
-      }),
-    });
-    await env.mount(elem);
-    const full = norm(text(all(env.tree, (n) => n.type === 'main')[0]));
-    const ordered = [
-      'Connect your assistant',
-      'For now an assistant is connected from your own computer, with a small kit. Ask the person who set you up with this brain for the kit.',
-      'The kit asks you for two things from here.',
-      "1. Your brain's address:",
-      HOST,
-      '2. The key it makes for your assistant, added here as an admin:',
-      'Add the key',
-      'Connecting by one link, with no kit, is not built yet.',
-    ];
-    let pos = -1;
-    for (const s of ordered) {
-      const next = full.indexOf(s, pos + 1);
-      assert(next > pos, `Connect page missing or out of order: ${show(s)} in ${show(full)}`);
-      pos = next;
-    }
-    const copyBtn = all(env.tree, (n) => n.type === 'button' && norm(text(n)) === 'Copy')[0];
-    assert(copyBtn, 'missing Copy button');
-    await press(env, copyBtn);
-    assert(g1.copied[0] === HOST, `expected clipboard write ${HOST}, got ${show(g1.copied)}`);
-    assert(all(env.tree, (n) => n.type === 'button' && norm(text(n)) === 'Copied').length === 1, 'button should read Copied after click');
-    // Story 5 put the adding on this page, so it is a button and nothing leads to the older one (test/brain-admins.test.js).
-    assert(all(env.tree, (n) => n.type === 'button' && norm(text(n)) === 'Add the key').length === 1, 'owner must have the Add the key button');
-    assert(all(env.tree, (n) => n.type === 'a').length === 0, 'no link of the page leaves it');
-    assert(!full.includes("Only the brain's owner can add a key."), 'owner must not see admin-only note');
-  } finally {
-    g1.restore();
-  }
+const SCRIPT = 'https://raw.githubusercontent.com/aburra16/stem-releases/ea9779c523b8acdcf2e9f1bb09f25a8042bc7dda/assistant-setup/connect-assistant.sh';
+const LINE = `bash <(curl -fsSL ${SCRIPT}) https://${HOST}`;
+const ABOUT = [
+  'What the line does on your computer',
+  "It fetches one script from our public kit at a fixed version, so the same script runs every time. The script makes the folder ~/tapestry-assistant. It installs the tapestry command inside that folder and, unless you already have one, on your PATH. It makes a key for the assistant and keeps it in ~/.config/tapestry-assistant. It fetches from GitHub and npm, checks the two pages it fetches against fingerprints before it uses them, and sends only to your brain's address. To read the script before it runs, open the address inside the line in a browser.",
+  'What your computer needs',
+  'Claude Code, git, npm, curl, and Node 20 or newer. So far this has been tried on a Mac.',
+];
+const START = [
+  'Connect your assistant',
+  'An assistant is connected from your own computer. One line in Terminal sets it up.',
+  'If you have not finished Set up yet, do that first.',
+];
+const STEP1 = ['1. Copy this line and paste it into Terminal:', LINE, 'Copy'];
+const STEP2 = '2. After a minute or two the line shows a key for your assistant and waits. Add that key here as an admin:';
+const WHERE = 'What your assistant reads from your brain goes to the company that runs the assistant. For Claude Code that is Anthropic.';
+const STEP3 = [
+  '3. Go back to Terminal and press Enter.',
+  'If the line stopped, add the key here and paste the line again. With --no-wait at its end it skips the wait.',
+];
+const STEP3_ADMIN = [
+  STEP3[0],
+  'If the line stopped, paste the line again once the owner has added the key. With --no-wait at its end it skips the wait.',
+];
+const NO_LINE = "There is no line to copy here. This brain's address has a character that Terminal could misread.";
+const OWNER_ONLY = "Only the brain's owner can add a key. Give them the key the line shows.";
 
-  // Admin
-  const g2 = setupGlobals();
+/** Connect for `cls` at `host`, with the admins component of the page itself. */
+async function onConnect({ cls = 'owner', host = HOST, ...globals }, fn) {
+  const g = setupGlobals({ host, ...globals });
+  const asked = [];
+  const answer = global.fetch;
+  global.fetch = (url, ...rest) => { asked.push(String(url)); return answer(url, ...rest); };
   try {
     const { env, elem } = mountWithBrain(UI('pages/brain-home/ConnectPage.jsx'), {
-      user: userOf('admin', ADMIN_PK),
+      user: userOf(cls, cls === 'owner' ? OWNER_PK : ADMIN_PK),
       onBrain: true,
       extraStubs: (h) => ({
         'components/BrainTopBar': { __esModule: true, default: () => h('header', null) },
       }),
     });
     await env.mount(elem);
-    const full = norm(text(all(env.tree, (n) => n.type === 'main')[0]));
-    assert(full.includes("Only the brain's owner can add a key."), 'admin must see owner-only note');
-    assert(!full.includes('Add the key') && !full.includes('Admins of this brain'), 'admin must see neither the field nor the list');
+    const main = () => all(env.tree, (n) => n.type === 'main')[0];
+    await fn({ g, env, asked, main, words: () => norm(text(main())), button: (w) => all(env.tree, (n) => n.type === 'button' && norm(text(n)) === w) });
   } finally {
-    g2.restore();
+    g.restore();
+  }
+}
+
+function assertInOrder(full, ordered, who) {
+  let pos = 0;
+  for (const s of ordered) {
+    const next = full.indexOf(s, pos);
+    assert(next >= pos, `${who}: missing or out of order: ${show(s)} in ${show(full)}`);
+    pos = next + s.length;
+  }
+}
+
+test('k: Connect gives the owner the steps in order, with the line and the key box, and an admin the line without the box', async () => {
+  await onConnect({}, async ({ g, env, words, button, main }) => {
+    const full = words();
+    assertInOrder(full, [...START, ...STEP1, STEP2, WHERE, "Your assistant's key", 'Add the key', ...STEP3, 'Admins of this brain', ...ABOUT], 'the owner');
+    assert(full.replace(/\s/g, '').startsWith([...START, ...STEP1, STEP2, WHERE].join('').replace(/\s/g, '')), `nothing else stands among the first words; got ${show(full)}`);
+    assert(!full.includes("Only the brain's owner") && !full.includes(STEP3_ADMIN[1]), 'the owner reads neither sentence meant for an admin');
+    assert(show(all(env.tree, (n) => n.type === 'code').map(text)) === show([LINE]), 'the line stands whole, in one piece');
+    assert(button('Add the key').length === 1, 'the owner has the button');
+    assert(show(all(main(), (n) => n.type === 'a').map((n) => [n.props.href, text(n)])) === show([['/explorer/setup', 'Set up']]), 'the one link of the page is Set up');
+    await press(env, button('Copy')[0]);
+    assert(show(g.copied) === show([LINE]), `Copy takes the line and nothing else; got ${show(g.copied)}`);
+    assert(button('Copied').length === 1, 'the button then reads Copied');
+  });
+  await onConnect({ cls: 'admin' }, async ({ g, env, words, button }) => {
+    const full = words();
+    assert(full.replace(/\s/g, '') === [...START, ...STEP1, STEP2, WHERE, OWNER_ONLY, ...STEP3_ADMIN, ...ABOUT].join('').replace(/\s/g, ''), `an admin reads these words and no others; got ${show(full)}`);
+    assert(!full.includes(STEP3[1]), 'an admin is not told to add the key here');
+    assert(all(env.tree, (n) => n.type === 'input').length === 0, 'and has no key box');
+    await press(env, button('Copy')[0]);
+    assert(show(g.copied) === show([LINE]), 'and can copy the line');
+  });
+});
+
+test("k2: the line is the one constant and the brain's address, the page asks for nothing at the script's address, and the earlier words are gone", async () => {
+  const { WORDS, CONNECT_SCRIPT, connectLine } = requireFresh(LIB('brainHomeWords.js'));
+  assert(CONNECT_SCRIPT === SCRIPT, `the script's address; got ${show(CONNECT_SCRIPT)}`);
+  assert(/\/[0-9a-f]{40}\//.test(CONNECT_SCRIPT), 'it names a whole commit, so what it leads to never changes');
+  assert(connectLine('other.example:8443') === `bash <(curl -fsSL ${CONNECT_SCRIPT}) https://other.example:8443`, "another brain's line has that brain's address, its port included");
+  await onConnect({ host: 'other.example:8443' }, async ({ env, asked }) => {
+    assert(show(all(env.tree, (n) => n.type === 'code').map(text)) === show([connectLine('other.example:8443')]), 'and the page takes the address from where it is open');
+    assert(asked.every((u) => u.startsWith('/api/')), `the page asks its own brain alone; got ${show(asked)}`);
+  });
+  for (const gone of ['kitIntro', 'twoThings', 'step1Label', 'step2Label', 'notBuiltYet']) assert(!(gone in WORDS.connect), `connect.${gone} is gone`);
+  const named = [];
+  (function walk(dir) {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const f = path.join(dir, e.name);
+      if (e.isDirectory()) { if (e.name !== 'node_modules') walk(f); } else if (/\.(js|jsx)$/.test(e.name) && fs.readFileSync(f, 'utf8').includes('stem-releases')) named.push(path.relative(REPO, f));
+    }
+  }(path.join(REPO, 'src')));
+  assert(show(named) === show(['src/lib/brainHomeWords.js']) && !fs.readFileSync(UI('pages/brain-home/ConnectPage.jsx'), 'utf8').includes('stem-releases'), `the address is written once; got ${show(named)}`);
+});
+
+test('k3: an address with anything but letters, digits, dots, hyphens and a port gives no line, and the page says so', async () => {
+  const { connectLine } = requireFresh(LIB('brainHomeWords.js'));
+  for (const good of ['my.brain.example', 'a-b.example', 'xn--bcher-kva.example', '127.0.0.1', 'localhost:7778', `${'a'.repeat(60)}.example`]) assert(connectLine(good) === `bash <(curl -fsSL ${SCRIPT}) https://${good}`, `${good} has a line`);
+  // A browser lets most of these stand in a host: the URL standard refuses only some of what a shell reads.
+  const odd = [...'$`;&|()<>{}[]!*?~\'"\\#%=+,@/ \n\t_'].map((c) => `my${c}brain.example`);
+  for (const bad of ['', '$(id).example', 'my.brain.example\n', '\nmy.brain.example', 'my.brain.example:', 'my.brain.example:80;id', '[::1]:7778', 'bücher.example', ...odd]) assert(connectLine(bad) === null, `${show(bad)} has none; got ${show(connectLine(bad))}`);
+  for (const cls of ['owner', 'admin']) {
+    await onConnect({ cls, host: "$(id).brain.example" }, async ({ env, words, button }) => {
+      const full = words();
+      assertInOrder(full, [...START, NO_LINE], cls);
+      assert(!/bash|curl|\$\(/.test(full) && all(env.tree, (n) => n.type === 'code').length === 0 && button('Copy').length === 0, `${cls}: no line and no Copy; got ${show(full)}`);
+      for (const s of [STEP2, WHERE, ...STEP3, STEP3_ADMIN[1], ...ABOUT]) assert(!full.includes(s), `${cls}: nothing speaks of a line that is not there: ${show(s)}`);
+      assert(full.includes('Add the key') === (cls === 'owner') && full.includes('Admins of this brain') === (cls === 'owner'), `${cls}: the admins are the owner's, as elsewhere`);
+    });
   }
 });
 
@@ -1249,7 +1306,12 @@ test('l: no forbidden words on Home, Connect, top bar, or Advanced tools; every 
         }),
       });
       await env.mount(elem);
-      assertNoForbidden(env.tree, `Connect (${cls})`);
+      // The line, the folders, the command and Node are names a person will meet on their computer. The words round them are held.
+      const { connectLine } = requireFresh(LIB('brainHomeWords.js'));
+      const names = [connectLine(HOST), '~/.config/tapestry-assistant', '~/tapestry-assistant', 'the tapestry command', 'Node 20'];
+      const plain = collectVisibleStrings(env.tree).map((t) => names.reduce((out, n) => out.replace(n, ''), t));
+      const hits = plain.filter((t) => FORBIDDEN.test(t));
+      assert(hits.length === 0, `Connect (${cls}) uses a forbidden word in ${show(hits)}`);
     } finally {
       g.restore();
     }
@@ -1716,7 +1778,7 @@ test('q: long URL and 64-character id wrap inside Added lately without breaking 
 
 // ── r. Copy failure and Advanced save failure show words and revert ────────────────────────────────────────────────
 
-test('r: copy failure shows error with selectable address; failed Advanced save reverts switch and shows error', async () => {
+test('r: copy failure shows error with selectable line; failed Advanced save reverts switch and shows error', async () => {
   // 1a. Missing clipboard API
   {
     const g = setupGlobals();
@@ -1732,7 +1794,7 @@ test('r: copy failure shows error with selectable address; failed Advanced save 
       await env.mount(elem);
       const copyBtn = all(env.tree, (n) => n.type === 'button' && norm(text(n)) === 'Copy')[0];
       await press(env, copyBtn);
-      assert(text(env.tree).includes('Could not copy. Select the address and copy it.'), 'missing clipboard must show copy error');
+      assert(text(env.tree).includes('Could not copy. Select the line and copy it.'), 'missing clipboard must show copy error');
       assert(all(env.tree, (n) => n.type === 'button' && norm(text(n)) === 'Copy').length === 1, 'button must stay Copy on failure');
     } finally {
       g.restore();
@@ -1753,7 +1815,7 @@ test('r: copy failure shows error with selectable address; failed Advanced save 
       await env.mount(elem);
       const copyBtn = all(env.tree, (n) => n.type === 'button' && norm(text(n)) === 'Copy')[0];
       await press(env, copyBtn);
-      assert(text(env.tree).includes('Could not copy. Select the address and copy it.'), 'rejected clipboard must show copy error');
+      assert(text(env.tree).includes('Could not copy. Select the line and copy it.'), 'rejected clipboard must show copy error');
     } finally {
       g.restore();
     }

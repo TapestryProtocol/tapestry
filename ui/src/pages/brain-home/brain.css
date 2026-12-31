@@ -288,6 +288,18 @@
   overflow-wrap: anywhere;
 }
 
+/* The line to paste, in a box where it breaks at the edge, with Copy under it. */
+.brain-connect-line {
+  padding: 0.75rem;
+  background: var(--bsp-surface, var(--bg-secondary));
+  border: 1px solid var(--bsp-line-1, var(--border));
+}
+
+.brain-connect-line .brain-connect-address {
+  margin: 0;
+  word-break: break-all;
+}
+
 .brain-connect-copy {
   min-height: 2.75rem;
   padding: 0.375rem 1rem;
@@ -298,6 +310,39 @@
   color: var(--bsp-ink, var(--text));
   border: 1px solid var(--bsp-border, var(--border));
   margin-left: 0.25rem;
+}
+
+.brain-connect-choices {
+  margin: 0.75rem 0 1.5rem;
+}
+
+.brain-connect-choices .brain-connect-copy {
+  margin-left: 0;
+}
+
+/* An option is typed as it stands, so it never breaks at a hyphen. */
+.brain-connect-option {
+  white-space: nowrap;
+}
+
+.brain-connect-steps > .brain-admins {
+  margin-top: 2rem;
+}
+
+/* What the line does and what it needs: plain text under small headings, after the steps. */
+.brain-connect-about-heading {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+  margin-bottom: 0.25rem;
+}
+
+.brain-connect-about {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  margin-bottom: 1.25rem;
+  overflow-wrap: break-word;
+  color: var(--bsp-ink-2, var(--text-muted));
 }
 
 .brain-connect-link {
