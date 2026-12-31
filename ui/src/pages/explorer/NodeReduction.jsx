@@ -4,6 +4,7 @@ import { isNodeKey } from '@tapestry/explorerAddress';
 import { reasonWords, reductionOf, tableOf } from '@tapestry/explorerNodeReduction';
 import { readView, withView } from '@tapestry/explorerTable';
 import { WORDS, fill } from '@tapestry/explorerWords';
+import { reductionThreads } from '@tapestry/threads';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
 import { Bars, Status } from './Reading';
@@ -203,6 +204,7 @@ function Shown({ answer, checked, state, retryWords }) {
             onView={onView}
             spec={spec}
             columns={columns}
+            rowThreads={reductionThreads}
             choices={choices}
             holdChoice={checking && (view.choice !== 'all' || view.also !== 'all')}
             filterLabel={WORDS.X79[1]}

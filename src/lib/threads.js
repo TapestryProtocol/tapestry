@@ -61,6 +61,9 @@ const schemaThreads = facts((r) => r.kind === 'match', (r) => r.kind === 'differ
 /** `rows`: the nodes of Node Status as statusOf has them. A word that passes its checks, and one that is reduced. */
 const statusThreads = facts((r) => r.validation.mark === 'passes', (r) => r.reduced.is === true);
 
+/** `rows`: the words of Node Reduction as reductionOf has them. Reduced, with Atoms that still match, and ready to be. */
+const reductionThreads = facts((r) => r.state.key === 'reduced' && !r.old, (r) => r.state.key === 'ready');
+
 // ── The drawing ───────────────────────────────────────────────────────────────────────────────────────────────────
 // Where the threads run in a lane of `lane` px, from the start of a row: [first, second], how far they sway, and how
 // thick they are. `small` is a narrow window, and the key's buttons at any width. Skin 1's are the launch page's list of
@@ -138,4 +141,4 @@ function drawing(skin, { rows, over, threads, tone = rows.map(() => 'white'), sl
   return rows.map((r, i) => `<g transform="translate(${n(r.left)} 0)">${draw({ rows: [r], over: [over[i]], threads, tone: [tone[i]], slant, small: true, key, lead: 3.5, tail: 3.5 })}</g>`).join('');
 }
 
-module.exports = { conceptThreads, threadsByYouOrAnother, markThreads, setThreads, propertyThreads, relationshipThreads, tapestryNodeThreads, schemaThreads, statusThreads, drawing };
+module.exports = { conceptThreads, threadsByYouOrAnother, markThreads, setThreads, propertyThreads, relationshipThreads, tapestryNodeThreads, schemaThreads, statusThreads, reductionThreads, drawing };

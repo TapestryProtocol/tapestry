@@ -80,6 +80,7 @@ const statusOf = () => ok({ pov: POV, total: 4, words: 4, reduced: 2, orphans: {
 /** What a check of each word of STATUS answers: `of` has one answer for each. */
 const answersOf = (q, of) => ok({ pov: POV, entries: q.getAll('nodes').map((node) => ({ node, ...of[STATUS.findIndex((r) => r.tapestryKey === node)] })) });
 const VALIDATIONS = [{ outcome: 'passes', causes: [], concepts: [] }, { outcome: 'fails', causes: ['does-not-fit'], concepts: [ref(DOG, 'dog')] }, { outcome: 'passes', causes: [], concepts: [] }, { outcome: null, causes: [], concepts: [] }];
+const REDUCTIONS = [{ state: 'reduced', part: null, atoms: { count: 2, current: true }, reasons: [] }, { state: 'ready', part: null, atoms: null, reasons: [] }, { state: 'not-ready', part: null, atoms: null, reasons: [{ reason: 'no-json', names: [], more: 0 }] }, { state: 'reduced', part: null, atoms: { count: 2, current: false }, reasons: [] }];
 
 const graph = (over = () => null) => (s) => {
   if (!s.includes('/graph/')) return null;
@@ -100,6 +101,7 @@ const graph = (over = () => null) => (s) => {
     case 'check-json-schemas': return ok({ pov: POV, total: SCHEMAS.length, concepts: SCHEMAS, cursor: null });
     case 'list-node-status': return statusOf();
     case 'check-validation': return answersOf(q, VALIDATIONS);
+    case 'check-reduction-states': return answersOf(q, REDUCTIONS);
     case 'list-concept-relationships': return ok({ pov: POV, total: RELATIONSHIPS.length, relationships: RELATIONSHIPS, cursor: null });
     case 'list-set-links': return setLinks();
     default: return null;
@@ -120,7 +122,8 @@ async function preview(app, tree, i) {
   all(tree(), (n) => n.type === 'button' && flat(n) === WORDS.X69)[i].props.onClick({ currentTarget: { isConnected: true, focus() {}, closest: () => null }, preventDefault() {} });
   await settle(app);
 }
-const table = (tree) => byClass(tree, 'explorer-table')[0];
+/** The list: the last table of its page, since Node Reduction has one of its own above. */
+const table = (tree) => byClass(tree, 'explorer-table').pop();
 const bodyRows = (tree) => all(all(table(tree), (n) => n.type === 'tbody')[0], (n) => n.type === 'tr');
 /** The rows of the list, without a row that one of them opened under itself. */
 const mainRows = (tree) => bodyRows(tree).filter((r) => r.children.some((c) => c && c.type === 'th'));
@@ -288,6 +291,16 @@ test('LT15 [AC2, AC4]: Node Status, over \"Passes\" once a word is checked and o
   const reduced = (said) => said[4] === WORDS.HA49[8];
   await on(`${AUDIT}/node-status`, {}, (app, tree, given) => same(agrees(tree(), given(), passes, reduced, 'Node Status'), [[], [0, 1], [0], [1]], 'the problem first'));
   await on(`${AUDIT}/node-status`, holding('check-validation'), (app, tree, given) => same(agrees(tree(), given(), passes, reduced, 'waiting'), [[1], [], [], [1]], 'validation is not known'));
+});
+
+test('LT16 [AC2, AC4]: Node Reduction, over the states \"Reduced\" and \"Ready\" once a word is checked; a word whose Atoms are out of date has neither', async () => {
+  const state = (words) => (said) => said[1] === words;
+  await on(`${AUDIT}/node-reduction`, {}, (app, tree, given) => {
+    const over = agrees(tree(), given(), state(WORDS.HA69[0]), state(WORDS.HA69[2]), 'Node Reduction');
+    same(over.flat().sort(), [0, 1], 'one of each');
+    assert(mainRows(tree()).some((r) => reads(r)[1] === WORDS.HA69[1]), 'and one that reads as out of date');
+  });
+  await on(`${AUDIT}/node-reduction`, holding('check-reduction-states'), (app, tree, given) => same(agrees(tree(), given(), state(WORDS.HA69[0]), state(WORDS.HA69[2]), 'waiting'), [[], [], [], []], 'nothing known'));
 });
 
 async function run() {

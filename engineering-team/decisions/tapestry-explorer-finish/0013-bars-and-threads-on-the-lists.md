@@ -30,6 +30,7 @@ A thread passes over a row only where a word in the row says the fact. These are
 | The nodes of a tapestry | reads "the tapestry's list" under "In by" | reads "a concept's graph" there |
 | Health Audit, JSON Schemas and Property Trees | reads "Match" | reads "Differs" |
 | Health Audit, Node Status | reads "Passes" under "Validation" | reads "Reduced" |
+| Health Audit, Node Reduction | reads "Reduced" under "State", not "Reduced, out of date" | reads "Ready" |
 
 ### Decision 3: The rows decide, not the choices
 `ExplorerTable` takes `rowThreads`. It is given the rows on screen and answers which threads pass over each. The rules are functions in `src/lib/threads.js`, one for each kind of list. The choices over such a list ("Passes 44") get no threads. In the concepts lists the choices are the key to the threads, and that key has not been designed for the other lists.
