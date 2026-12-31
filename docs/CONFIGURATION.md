@@ -137,6 +137,8 @@ docker exec tapestry node /usr/local/lib/node_modules/brainstorm/bin/passkey-lin
 
 Open the link on the device that will keep the passkey. It works once, for 15 minutes (`--minutes 60` makes it an hour), and a newer link cancels it. Whoever opens it first can sign in as the owner, so give it to nobody else. An owner who has lost every passkey gets back in the same way. After the first, the owner can add another by approving with one they have.
 
+**In the browser,** the sign-in page of a private brain has a second button, "Sign in with a passkey". Settings has a Passkeys card for the owner, to add and remove passkeys and to make a link for another device.
+
 **To see or remove passkeys** on the host, add `--list`, or `--remove` and a number from the list, to the same command. Both also work while passkeys are off. Removing a passkey ends the sessions it opened at their next request. A relay or database connection that is already open may last until it closes. The device goes on showing the passkey until the person deletes it there.
 
 **The files** are in `passkeys/` in the data folder. They hold the public half of each passkey, and nothing that signs in. `audit.log` there has a line for each link, new passkey, sign-in and removal, and names the passkey that approved it, where one did. `refused.log` has the refused tries. The instance's own backup leaves the folder out. If you put back a copy of the whole data folder that you made by hand, delete `passkeys/` first, or a passkey removed since the copy works again.

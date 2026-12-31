@@ -32,6 +32,8 @@ export function AuthProvider({ children }) {
   // AuthProvider sits inside ConfigProvider (main.jsx): refreshUser() also refreshes which key is the owner's own.
   const { refreshOwnerAssistant } = useConfig() || {};
   const [loading, setLoading] = useState(true);
+  // Whether this install takes passkeys (ADR security-auth-exposure/0016). The status says so only while it does.
+  const [passkeys, setPasskeys] = useState(false);
   // { code, message } | null — surfaced in the shared LoginErrorModal below so
   // every login entry point reports the reason instead of failing silently.
   const [loginError, setLoginError] = useState(null);
@@ -48,11 +50,13 @@ export function AuthProvider({ children }) {
     setSessionPubkey(user?.pubkey || null);
   }, [user?.pubkey]);
 
+  // The sign-in page calls it too, once a passkey has opened a session.
   async function checkStatus() {
     try {
       setLoading(true);
       const res = await fetch('/api/auth/status');
       const data = await res.json();
+      setPasskeys(data.passkeys === true);
 
       if (data.authenticated && data.pubkey) {
         // Get classification
@@ -209,7 +213,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, loading, passkeys, login, logout, refreshUser, checkStatus }}>
       {children}
       <LoginErrorModal error={loginError} onClose={() => setLoginError(null)} />
     </AuthContext.Provider>
