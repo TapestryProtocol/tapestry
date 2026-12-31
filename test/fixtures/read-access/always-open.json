@@ -89,6 +89,42 @@
     },
     {
       "method": "POST",
+      "path": "/api/auth/passkey/sign-in/options",
+      "doors": [
+        "mount /api/auth/passkey (readPasskeyBody)",
+        "route POST /api/auth/passkey/sign-in/options"
+      ],
+      "why": "the first step of the owner's sign-in with a passkey"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/passkey/sign-in",
+      "doors": [
+        "mount /api/auth/passkey (readPasskeyBody)",
+        "route POST /api/auth/passkey/sign-in"
+      ],
+      "why": "the approved step of the owner's sign-in with a passkey"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/passkey/setup/options",
+      "doors": [
+        "mount /api/auth/passkey (readPasskeyBody)",
+        "route POST /api/auth/passkey/setup/options"
+      ],
+      "why": "the first step of adding a passkey with a one-time link, which it asks for"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/passkey/setup",
+      "doors": [
+        "mount /api/auth/passkey (readPasskeyBody)",
+        "route POST /api/auth/passkey/setup"
+      ],
+      "why": "the approved step of adding a passkey with a one-time link, which it asks for"
+    },
+    {
+      "method": "POST",
       "path": "/api/auth/logout",
       "doors": [
         "route POST /api/auth/logout"

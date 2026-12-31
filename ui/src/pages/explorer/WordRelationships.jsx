@@ -15,7 +15,10 @@ import {
   withRelView,
 } from '@tapestry/explorerWordRelationships';
 import FailurePanel from './FailurePanel';
+import ScrollBox from './ScrollBox';
 import Skeleton from './Skeleton';
+import TabHead from './TabHead';
+import { Button } from './ds/Button';
 import { Card } from './ds/Card';
 import { readPage, IN } from './readAll';
 import { useTrailLinks } from './useTrail';
@@ -116,7 +119,7 @@ function DirectionCard({ direction, title, bucket, view, reading, asked, onPage,
     const seen = new Map();
     body = (
       <>
-        <div className="explorer-scroll">
+        <ScrollBox label={title}>
           <table className={change ? 'explorer-table explorer-rel-change-table' : 'explorer-table'}>
             <thead>
               <tr>
@@ -148,7 +151,7 @@ function DirectionCard({ direction, title, bucket, view, reading, asked, onPage,
                           type="button"
                           className="explorer-text-control body-small"
                           aria-label={fill(WORDS.AN1, { name: row.type })}
-                          onClick={() => openPreview({ kind: 'relationship', relationship: { type: row.type, from: row.from, to: row.to }, name: row.type })}
+                          onClick={(ev) => openPreview({ kind: 'relationship', relationship: { type: row.type, from: row.from, to: row.to }, name: row.type }, ev ? ev.currentTarget : null)}
                         >
                           {WORDS.X69}
                         </button>
@@ -162,7 +165,7 @@ function DirectionCard({ direction, title, bucket, view, reading, asked, onPage,
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollBox>
         <div className="explorer-foot">
           <p className="body-small explorer-total">{state.totalLine}</p>
           {state.pages > 1 && (
@@ -419,22 +422,12 @@ export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: prop
       />
     ) : null),
   } : null;
-  const headRow = change ? (
-    <div className="explorer-change-head explorer-word-rel-change-head" tabIndex={-1} ref={head}>
-      <p className="body-small explorer-word-rel-caption">{WORDS.CP8}</p>
-      {formOpen ? null : (
-        <button
-          type="button"
-          className="explorer-text-control body-small"
-          aria-expanded={false}
-          ref={addControl}
-          onClick={() => setFormOpen(true)}
-        >
-          {WORDS.CH8}
-        </button>
-      )}
-    </div>
-  ) : <p className="body-small explorer-word-rel-caption">{WORDS.CP8}</p>;
+  const addButton = change && !formOpen
+    ? <Button variant="primary" aria-expanded={false} ref={addControl} onClick={() => setFormOpen(true)}>{WORDS.CH8}</Button>
+    : null;
+  // Under the tabs of a node that is no word the caption stands by itself, as it did; a word's tab has a heading.
+  const heading = (button = null) => <TabHead headRef={change ? head : null} title={WORDS.X126[1]} lead={WORDS.CP8}>{button}</TabHead>;
+  const headRow = ctx.nonWord ? <p className="body-small explorer-word-rel-caption">{WORDS.CP8}</p> : heading(addButton);
   const form = change && formOpen ? (
     <NewRelationshipForm
       word={nodeKey}
@@ -457,6 +450,7 @@ export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: prop
   if (state.status === 'reading' && !answer) {
     return (
       <div className="explorer-word-rel">
+        {ctx.nonWord ? null : heading()}
         <p role="status" className="explorer-status body-small">
           {captionOn ? fill(WORDS.X85[3], { name: FILLS.wordRelationships }) : null}
         </p>
@@ -468,6 +462,7 @@ export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: prop
   if (state.status === 'failed' && !answer) {
     return (
       <div className="explorer-word-rel">
+        {ctx.nonWord ? null : heading()}
         <p role="status" className="explorer-status body-small">{null}</p>
         <FailurePanel title={fill(WORDS.X43, { name: FILLS.wordRelationships })} onTryAgain={retry} />
       </div>
@@ -488,31 +483,34 @@ export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: prop
   const allTypeNames = (answer.types || []).map((t) => t.type);
   const chosenSet = new Set(view.types === null ? allTypeNames : view.types);
 
+  const typeRow = empty ? null : (
+    <div className="explorer-filter-row">
+      <span className="explorer-choices">
+        {answer.types.map((t) => (
+          <button
+            key={t.type}
+            type="button"
+            className="explorer-choice body-small"
+            aria-pressed={chosenSet.has(t.type)}
+            onClick={() => updateView(toggleRelType(view, t.type, allTypeNames))}
+          >
+            <code className="mono">{t.type}</code>
+            {' '}
+            <span className="explorer-choice-count">{countText(t.count)}</span>
+          </button>
+        ))}
+      </span>
+    </div>
+  );
+
   return (
     <div className="explorer-word-rel">
+      {ctx.nonWord ? null : headRow}
       <p role="status" className="explorer-status body-small">{null}</p>
-      {empty ? null : (
-      <div className="explorer-filter-row">
-        <span className="explorer-choices">
-          {answer.types.map((t) => (
-            <button
-              key={t.type}
-              type="button"
-              className="explorer-choice body-small"
-              aria-pressed={chosenSet.has(t.type)}
-              onClick={() => updateView(toggleRelType(view, t.type, allTypeNames))}
-            >
-              <code className="mono">{t.type}</code>
-              {' '}
-              <span className="explorer-choice-count">{countText(t.count)}</span>
-            </button>
-          ))}
-        </span>
-      </div>
-      )}
-      {headRow}
+      {ctx.nonWord ? null : form}
+      {typeRow}
+      {ctx.nonWord ? headRow : null}
       {reservedShown ? <p className="body-small explorer-word-rel-reserved">{WORDS.CH74}</p> : null}
-      {form}
       {!empty && state.failedLater && (
         <div role="alert" className="explorer-failure explorer-strip">
           <span className="body-small">{WORDS.X35}</span>

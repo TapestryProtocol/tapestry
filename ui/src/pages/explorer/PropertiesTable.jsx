@@ -4,6 +4,7 @@ import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { above } from '@tapestry/explorerPicture';
 import { byName, moreWords, typeCell, requiredWords, valuesFromParts, propertyNotes } from '@tapestry/explorerConcept';
 import { authorWords, failsAddress, propertiesWriter, propertyFailure, propertyRows, propertyToast, theirsLine } from '@tapestry/explorerChange';
+import { Button } from './ds/Button';
 import { Card } from './ds/Card';
 import ChangeFailure, { Runs, boldWords } from './ChangeFailure';
 import ChangePropertyCard, { valuesOf } from './ChangePropertyCard';
@@ -16,6 +17,7 @@ import LockLine from './LockLine';
 import MoreList from './MoreList';
 import NewPropertyForm from './NewPropertyForm';
 import Parts from './Parts';
+import TabHead from './TabHead';
 import { useTrailLinks } from './useTrail';
 import { buildTableListSnapshot, usePanels } from './PanelsContext';
 import Skeleton from './Skeleton';
@@ -114,12 +116,13 @@ const ENUMERATE = '/api/tapestry/graph/enumerate';
 const UNENUMERATE = '/api/tapestry/graph/unenumerate';
 
 export default function PropertiesTable() {
-  const { concept, onReadStatus, role } = useOutletContext();
+  const { concept, onReadStatus, role, onCounts } = useOutletContext();
   const { link, tab } = useTrailLinks();
   const toast = useToast();
-  const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
+  const { saveSnapshot, openPreview, selectedPreviewKey } = usePanels();
   const name = concept.name || WORDS.X84;
   const { read, facts, author, reread } = useProperties(concept, role, onReadStatus);
+  useEffect(() => { if (read.state === IN) onCounts({ properties: read.rows.length }); }, [read.state, read.rows.length, onCounts]);
   const rows = useMemo(() => byName(read.rows), [read.rows]);
   // A primary property hangs under its JSON Schema node by either of two links.
   const parentsOf = (row) => above(row, concept.key);
@@ -332,7 +335,7 @@ export default function PropertiesTable() {
     },
   }), []);
   const columns = useMemo(() => {
-    const openPropsList = () => openListFromTable(buildTableListSnapshot({
+    const keepList = () => saveSnapshot(buildTableListSnapshot({
       table: 'properties',
       conceptKey: concept.key,
       conceptName: name,
@@ -342,7 +345,7 @@ export default function PropertiesTable() {
       mapRow: (r) => ({ rowKey: r.tapestryKey, name: nameOf(r) || WORDS.X84, lines: [nameOf(r) || WORDS.X84], target: { node: r.tapestryKey } }),
     }));
     const nameLink = (row, className) => (
-      <Link {...link({ node: row.tapestryKey }, { table: 'properties', name: nameOf(row) })} onClick={openPropsList} className={className}>
+      <Link {...link({ node: row.tapestryKey }, { table: 'properties', name: nameOf(row) })} onClick={keepList} className={className}>
         {nameOf(row) || <span className="caption">{WORDS.X84}</span>}
       </Link>
     );
@@ -394,7 +397,7 @@ export default function PropertiesTable() {
       cell: (row) => (hasControls(row) ? <span className="explorer-property-controls">{rowControls(row, 'col')}</span> : null),
     });
     return own;
-  }, [link, openListFromTable, concept.key, name, rows, view, spec, controls, models, open, going]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [link, saveSnapshot, concept.key, name, rows, view, spec, controls, models, open, going]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A confirm card closes when its control goes, as a word's does, so it never comes back holding an old dry run (story
   // firmware-safety-switch #3, review round 1; ADR firmware-safety-switch/0003 § 4). Amendment 2 (review round 2): one
@@ -420,7 +423,7 @@ export default function PropertiesTable() {
     if (row.tapestryKey !== open.key) return null;
     return (
       <tr key={`${open.kind}:${open.key}:card`} className="explorer-row-card">
-        <td colSpan={colSpan}>{rowCard()}</td>
+        <td colSpan={colSpan} className="explorer-row-under">{rowCard()}</td>
       </tr>
     );
   } : null;
@@ -489,6 +492,7 @@ export default function PropertiesTable() {
     if (rows.length) {
       body = (
         <ExplorerTable
+          label={WORDS.X177[3]}
           rows={rows}
           view={view}
           onView={onView}
@@ -502,7 +506,7 @@ export default function PropertiesTable() {
           address={address}
           selectedKey={selectedPreviewKey}
           previewKey={(row) => `node:${row.tapestryKey}`}
-          onPreview={(row) => openPreview({ kind: 'property', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, conceptKey: concept.key, row })}
+          onPreview={(row, opener) => openPreview({ kind: 'property', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, conceptKey: concept.key, row }, opener)}
           rowAfter={rowAfter}
         />
       );
@@ -511,12 +515,9 @@ export default function PropertiesTable() {
 
   return (
     <Card className="explorer-table-card">
-      <div ref={head} tabIndex={-1} className="explorer-change-head">
-        <p className="explorer-table-head body-small"><Parts of={parts(WORDS.CP5, { concept: name })} /></p>
-        {controls && !addOpen ? (
-          <button ref={addControl} type="button" className="explorer-text-control body-small" onClick={() => { setFocusTo(null); setFailure(null); setOpen({ kind: 'add' }); }}>{WORDS.CH7}</button>
-        ) : null}
-      </div>
+      <TabHead headRef={head} title={WORDS.X177[3]} lead={<Parts of={parts(WORDS.CP5, { concept: name })} />}>
+        {controls && !addOpen ? <Button ref={addControl} variant="primary" onClick={() => { setFocusTo(null); setFailure(null); setOpen({ kind: 'add' }); }}>{WORDS.CH7}</Button> : null}
+      </TabHead>
       {writer === 'firmware' ? <p className="body-small explorer-properties-note"><LockLine sentence={fill(WORDS.CH335, { concept: name })} /></p> : null}
       {lines.map((l, i) => <p key={i} className="body-small explorer-properties-note">{boldWords(l)}</p>)}
       {failure ? (

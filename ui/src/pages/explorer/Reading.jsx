@@ -26,3 +26,10 @@ export function Bars() {
     </div>
   );
 }
+
+/** The words of a page that reads itself, as its title, a render after their status region stands. */
+export function PageReading({ words }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => { setOn(true); }, []);
+  return <div role="status" className="explorer-status">{on ? <h1 className="body-small">{words}</h1> : null}</div>;
+}

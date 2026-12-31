@@ -100,7 +100,7 @@ async function open({ picture = 'graphical', tapestry = null, answers = null, ho
       },
       'pages/explorer/PanelsContext': {
         __esModule: true,
-        usePanels: () => ({ preview: opened.length ? opened[opened.length - 1] : null, openPreview: (t) => opened.push(t), closePreview: () => opened.push(null) }),
+        usePanels: () => ({ preview: opened.length ? opened[opened.length - 1] : null, openPreview: (t) => opened.push(t), closePreview: () => opened.push(null), holdColumns: () => undefined }),
       },
       'pages/explorer/GraphContext': {
         __esModule: true,

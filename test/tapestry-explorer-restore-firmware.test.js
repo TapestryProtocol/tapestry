@@ -46,7 +46,7 @@
  *   RF3a no control, and no panel or skeleton (decision 76), when the answer lists nothing (Rover; Fido) and when the
  *        read throws or answers 500; the read is sent in each
  *   RF3b no control and no read for an admin, on a word with own false, and on a page outside every concept
- *   RF4  the press opens the card under the title row, over the tabs: its h2 CH349 focused, with tabIndex -1; CH350;
+ *   RF4  the press opens the card at the top of the content: its h2 CH349 focused, with tabIndex -1; CH350;
  *        the filled CH351, then CH352; the control aria-expanded true; no red; nothing sent
  *   RF5  CH352, Esc and the control again each close the card, send nothing, and put focus back on the control
  *   RF6  CH351 sends one JSON POST of { take: [Fido's key] } to lifecycle/seed-firmware, with no takeRelationships key;
@@ -1157,7 +1157,7 @@ test('RF3b: no control and no edits read for an admin, on a word with own false,
 
 // ── RF4 and RF5: the card ──────────────────────────────────────────────────────────────────────────────────────
 
-test('RF4: the press opens the card under the title row: its h2 CH349 focused, CH350, the filled CH351 then CH352, the control open, no red, and nothing sent', async () => {
+test('RF4: the press opens the card at the top of the content: its h2 CH349 focused, CH350, the filled CH351 then CH352, the control open, no red, and nothing sent', async () => {
   await withPage({ at: FIDO, graph: fidoChanged() }, async (p) => {
     const wrong = [];
     const before = posts(p).length;
@@ -1179,7 +1179,7 @@ test('RF4: the press opens the card under the title row: its h2 CH349 focused, C
     if (redIn(card) || alertOf(p.env.tree)) wrong.push('no red and no alert');
     const row = titleRow(p.env.tree);
     const tabs = tabsOf(p.env.tree);
-    if (!row || !tabs || !(order(p.env.tree, row) < order(p.env.tree, card) && order(p.env.tree, card) < order(p.env.tree, tabs))) wrong.push('the card stands under the title row and over the tabs');
+    if (!row || !tabs || !(order(p.env.tree, row) < order(p.env.tree, tabs) && order(p.env.tree, tabs) < order(p.env.tree, card))) wrong.push('the card stands at the top of the content, after the title row and the tabs of the left column (ADR tapestry-explorer-finish/0010 Decision 2)');
     if (posts(p).length !== before) wrong.push(`opening the card sends nothing; got ${show(posts(p).slice(before).map((x) => x.kind))}`);
     if (secretShown(p.env.tree)) wrong.push('none of the operation\'s words');
     assert(wrong.length === 0, `RF4 (story AC-8, AC-12; guide, 'Story 4: "Restore firmware's version"', the confirm): ${wrong.join('; ')}`);
@@ -1329,7 +1329,7 @@ test('RF9: a refused restore stands as a failure panel in the card\'s place, tit
         if (panel.title !== (v.retry ? W().CH506 : W().CH43)) wrong.push(`${v.what}: titled "${v.retry ? W().CH506 : W().CH43}"; got ${show(panel.title)}`);
         const row = titleRow(p.env.tree);
         const tabs = tabsOf(p.env.tree);
-        if (!row || !tabs || !(order(p.env.tree, row) < order(p.env.tree, panel.alert) && order(p.env.tree, panel.alert) < order(p.env.tree, tabs))) wrong.push(`${v.what}: the panel stands in the card's place, under the title row`);
+        if (!row || !tabs || !(order(p.env.tree, tabs) < order(p.env.tree, panel.alert))) wrong.push(`${v.what}: the panel stands in the card's place, at the top of the content`);
         if (!restoreControl(p.env.tree)) wrong.push(`${v.what}: "${W().CH348}" stays`);
         if (wordReads(p) !== reads0) wrong.push(`${v.what}: the page is not read again; got ${wordReads(p) - reads0} more`);
         if (secretShown(p.env.tree)) wrong.push(`${v.what}: none of the operation's words`);

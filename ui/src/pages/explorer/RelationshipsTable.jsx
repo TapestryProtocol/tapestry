@@ -8,6 +8,7 @@ import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
 import Parts from './Parts';
+import TabHead from './TabHead';
 import { useTrailLinks } from './useTrail';
 import { buildTableListSnapshot, usePanels } from './PanelsContext';
 import Skeleton from './Skeleton';
@@ -70,7 +71,7 @@ export default function RelationshipsTable() {
 
 function ConceptRelationshipsTable({ concept, onReadStatus }) {
   const { link } = useTrailLinks();
-  const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
+  const { saveSnapshot, openPreview, selectedPreviewKey } = usePanels();
   const name = concept.name || WORDS.X84;
   const read = useReadAll(LIST, { concept: concept.key, pov: 'everyone', limit: '200' }, 'relationships', onReadStatus);
   const rows = read.rows;
@@ -96,7 +97,7 @@ function ConceptRelationshipsTable({ concept, onReadStatus }) {
     },
   }), []);
   const columns = useMemo(() => {
-    const openRelsList = () => openListFromTable(buildTableListSnapshot({
+    const keepList = () => saveSnapshot(buildTableListSnapshot({
       table: 'relationships',
       conceptKey: concept.key,
       conceptName: name,
@@ -113,11 +114,11 @@ function ConceptRelationshipsTable({ concept, onReadStatus }) {
     }));
     return [
       { key: 'from', term: WORDS.X112[0], width: '28%', cell: (row) => endCell(row.from, concept.key, link) },
-      { key: 'type', term: WORDS.X112[1], width: '24%', cell: (row) => (opens(row) ? <Link {...link({ relationship: { type: row.type, from: row.from.tapestryKey, to: row.to.tapestryKey } }, { table: 'relationships' })} onClick={openRelsList} className="explorer-link mono">{row.type}</Link> : <span className="mono">{row.type}</span>) },
+      { key: 'type', term: WORDS.X112[1], width: '24%', cell: (row) => (opens(row) ? <Link {...link({ relationship: { type: row.type, from: row.from.tapestryKey, to: row.to.tapestryKey } }, { table: 'relationships' })} onClick={keepList} className="explorer-link mono">{row.type}</Link> : <span className="mono">{row.type}</span>) },
       { key: 'to', term: WORDS.X112[2], width: '28%', cell: (row) => endCell(row.to, concept.key, link) },
       { key: 'listed', term: WORDS.X112[3], width: '20%', cell: listed },
     ];
-  }, [concept.key, link, openListFromTable, name, rows, view, spec]);
+  }, [concept.key, link, saveSnapshot, name, rows, view, spec]);
 
   let body;
   if (read.state === FAILED) {
@@ -129,6 +130,7 @@ function ConceptRelationshipsTable({ concept, onReadStatus }) {
   } else {
     body = (
       <ExplorerTable
+        label={WORDS.X177[5]}
         rows={rows}
         view={view}
         onView={onView}
@@ -143,14 +145,14 @@ function ConceptRelationshipsTable({ concept, onReadStatus }) {
         selectedKey={selectedPreviewKey}
         canPreview={opens}
         previewKey={(row) => `rel:${row.type}:${row.from.tapestryKey}:${row.to.tapestryKey}`}
-        onPreview={(row) => openPreview({ kind: 'relationship', relationship: { type: row.type, from: row.from.tapestryKey, to: row.to.tapestryKey }, name: row.type, row })}
+        onPreview={(row, opener) => openPreview({ kind: 'relationship', relationship: { type: row.type, from: row.from.tapestryKey, to: row.to.tapestryKey }, name: row.type, row }, opener)}
       />
     );
   }
 
   return (
     <Card className="explorer-table-card">
-      <p className="explorer-table-head body-small"><Parts of={parts(WORDS.CP7, { concept: name })} /></p>
+      <TabHead title={WORDS.X177[5]} lead={<Parts of={parts(WORDS.CP7, { concept: name })} />} />
       <p role="status" className="explorer-status body-small">
         {captionOn && read.state !== IN && read.state !== FAILED ? <Parts of={parts(relationshipsOf, { concept: name })} /> : null}
       </p>

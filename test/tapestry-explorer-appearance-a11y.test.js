@@ -702,6 +702,7 @@ test('AA6: every input has visible <label> and no placeholder, real non-nested c
     `/explorer/node/${K.tagNode}`,
     `/explorer/node/${K.rover}?advanced=properties`,
     `/explorer/search?q=ro`,
+    `/explorer/node/${K.rover}?route=concepts`,
     `/explorer/node/${uuid(999)}`,
   ];
   const interactive = (el) => el && (el.type === 'a' || el.type === 'button');
@@ -754,20 +755,18 @@ test('AA6: every input has visible <label> and no placeholder, real non-nested c
         assert(!String(lbl.props.className || '').includes('explorer-sr-only'), `${p}: input ${inp.props.id} label must be visible`);
       }
 
-      // Open ListPanel from Concepts link -> verify its filter label is visible X79[0]
-      if (p === '/explorer/concepts') {
-        const conceptLink = all(tree, (n) => isNode(n) && n.type === 'a' && n.props.href && n.props.href.includes(`/concept/${K.dog}`))[0];
-        if (conceptLink) {
-          await click(app, conceptLink);
-          const listAside = all(app.env.tree, (n) => isNode(n) && n.props && String(n.props.className || '').includes('explorer-list-panel'))[0];
-          if (listAside) {
-            const inp = all(listAside, (n) => isNode(n) && n.type === 'input')[0];
-            const lbl = all(listAside, (n) => isNode(n) && n.type === 'label')[0];
-            assert(inp && inp.props.placeholder === undefined, 'ListPanel filter input has no placeholder');
-            assert(lbl && !String(lbl.props.className || '').includes('explorer-sr-only') && flat(text(lbl)) === 'Filter these concepts by name',
-              `ListPanel filter input uses visible label WORDS.X79[0]; got ${show(lbl && flat(text(lbl)))}`);
-          }
-        }
+      // The list panel, opened by "Show list" (story tapestry-explorer-finish #17): its filter has the visible label X79[0].
+      if (p.endsWith('?route=concepts')) {
+        const showList = all(tree, (n) => isNode(n) && n.type === 'button' && flat(text(n)) === 'Show list')[0];
+        assert(showList, 'a page whose route holds the concepts table has "Show list"');
+        await click(app, showList);
+        const listAside = all(app.env.tree, (n) => isNode(n) && n.props && String(n.props.className || '').includes('explorer-list-panel'))[0];
+        assert(listAside, '"Show list" opens the list panel');
+        const inp = all(listAside, (n) => isNode(n) && n.type === 'input')[0];
+        const lbl = all(listAside, (n) => isNode(n) && n.type === 'label')[0];
+        assert(inp && inp.props.placeholder === undefined, 'ListPanel filter input has no placeholder');
+        assert(lbl && !String(lbl.props.className || '').includes('explorer-sr-only') && flat(text(lbl)) === 'Filter these concepts by name',
+          `ListPanel filter input uses visible label WORDS.X79[0]; got ${show(lbl && flat(text(lbl)))}`);
       }
     } finally {
       app.cleanup();
@@ -816,7 +815,7 @@ test('AA7: Focus outline, AN/L ids, three mark shapes + W3 words, and PictureFoo
     `PictureFoot renders X188 + Open {table}: ${show(footText)}`);
 });
 
-test('AA8: 760 px floor is a per-page opt-out rule and only Set up and the concepts page opt out today', () => {
+test('AA8: 760 px floor is a per-page opt-out rule and only Set up, the concepts page and the pages of a concept and a word opt out today', () => {
   const rules = parseCss(fs.readFileSync(EXPLORER_CSS, 'utf8'));
   assert(hasRule(rules, '.explorer', null, 'min-width', /^760px$/), '.explorer keeps the 760 px floor by default');
   assert(hasRule(rules, '.explorer:has([data-explorer-phone])', null, 'min-width', /^0(px)?$/), '.explorer:has([data-explorer-phone]) drops the floor to 0');
@@ -826,7 +825,7 @@ test('AA8: 760 px floor is a per-page opt-out rule and only Set up and the conce
     .filter((f) => /\.jsx$/.test(f))
     .filter((f) => fs.readFileSync(path.join(EXPLORER, f), 'utf8').includes('data-explorer-phone'))
     .sort();
-  assert(show(optOuts) === show(['ConceptsPage.jsx', 'SetupPage.jsx']), `Only ConceptsPage.jsx and SetupPage.jsx opt out today; got ${show(optOuts)}`);
+  assert(show(optOuts) === show(['ConceptPage.jsx', 'ConceptsPage.jsx', 'PageColumns.jsx', 'SetupPage.jsx', 'WordPage.jsx']), `Only those pages, by their own files and PageColumns.jsx, opt out today; got ${show(optOuts)}`);
 });
 
 async function run() {

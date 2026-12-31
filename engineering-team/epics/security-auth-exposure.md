@@ -51,6 +51,8 @@ The write surface signs events **as the instance's Tapestry Assistant** and can 
 
 33. `stories/security-auth-exposure/33-the-session-cookie-can-be-kept-to-https.md`: a named setting keeps the session cookie to HTTPS on an instance behind an HTTPS proxy (ADR 0014). Book: `audits/private-by-default/`. **Done** (reviewed 2026-12-27).
 34. `stories/security-auth-exposure/34-the-owner-opens-and-closes-a-brain-in-settings.md`: the owner opens and closes a brain on Settings → Accounts, and an admin sees which it is (ADR 0015). Book: `audits/private-by-default/`. **Done** (built and reviewed 2026-12-27, over two rounds and a look in a browser).
+35. `stories/security-auth-exposure/35-the-owner-signs-in-with-a-passkey.md`: the server checks a passkey and gives the owner's session, behind a setting that is off (ADR 0016). **In Progress**.
+36. `stories/security-auth-exposure/36-the-pages-for-a-passkey.md`: the button on the sign-in page, the page a one-time link opens, and a card in Settings, shown only while passkeys are on (ADR 0016). **In Progress**.
 
 *(Further stories drawn at Planning as the work proceeds.)*
 

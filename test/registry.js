@@ -326,6 +326,15 @@ const suites = [
   // security-auth-exposure #34 (ADR 0015): the owner opens and closes a brain on Settings → Accounts, an admin sees it, and
   // who may ask the route. Stack-free: the real component, notice and providers, rendered in Node, over the real app.
   { file: 'read-access-switch.test.js' },
+  // security-auth-exposure #35 (ADR 0016): passkey sign-in. The setting and its address, the file passkeys are kept in, the
+  // one-time link and the audit file. Stack-free: no request, no library, a temp folder for each test.
+  { file: 'passkey-files.test.js' },
+  // The same story over the real app in child processes, with a stand-in device: the routes, the sessions, and the setting off.
+  { file: 'passkey-sign-in.test.js' },
+  // The host's command, run as a program beside a running app.
+  { file: 'passkey-command.test.js' },
+  // security-auth-exposure #36 (ADR 0016): the pages for a passkey, rendered in Node over the real app and a stand-in device.
+  { file: 'passkey-pages.test.js' },
   // security-auth-exposure #8 — the admin-action sweep: one total route table, default-deny (ADR 0005). The structural
   // half (route-walk coverage, AC-6, resolver agreement) and the behavioural half (AC-1/2/3/4/5/7 + the two owner-only
   // parameter rules) through the real middleware and the conf seam. The named half pins class-A members and the two
@@ -918,6 +927,9 @@ const suites = [
   // tapestry-explorer-finish #14 (ADR tapestry-explorer-finish/0009): the concepts page on a phone, folded rows, the
   // preview as a sheet, and the heading that sorts. Stack-free, as the suite above.
   { file: 'tapestry-explorer-concepts-phone.test.js' },
+  // tapestry-explorer-finish #18 (ADR tapestry-explorer-finish/0010): a concept and a word in two columns, the tabs in the
+  // left column, the facts beside the rest, and the list in the column's place or as a sheet. Stack-free, as above.
+  { file: 'tapestry-explorer-concept-columns.test.js' },
   // firmware-safety-switch #3 (ADR firmware-safety-switch/0003): the switch and firmware's controls in the Explorer. The
   // pure safety module (src/lib/explorerSafety.js), the change helpers' locked input and the words CH320 to CH341 are in
   // tapestry-explorer-firmware-safety-lib.test.js (FL, FB, FW); the shared menu's extraSection and openSignal, the

@@ -11,6 +11,7 @@ import { usePageSkin } from '../skins/skin';
 import BrainTopBar from '../components/BrainTopBar';
 import AdvancedToolsSection from '../components/AdvancedToolsSection';
 import BrainAdmins from '../components/BrainAdmins';
+import BrainPasskeys from '../components/BrainPasskeys';
 import BrainstormUserMenu, { useHouseProfile } from '../components/BrainstormUserMenu';
 import AppearanceControl from '../components/AppearanceControl';
 import LookControl from '../components/LookControl';
@@ -475,6 +476,8 @@ export default function BrainstormSettings() {
 
           <BrainAdmins />
 
+          <BrainPasskeys />
+
           <AdvancedToolsSection />
         </main>
       </div>
@@ -540,6 +543,8 @@ export default function BrainstormSettings() {
         <AppearanceCard onBrain={onBrain} />
 
         {onBrain && <BrainAdmins />}
+
+        {onBrain && <BrainPasskeys />}
 
         {onBrain && <AdvancedToolsSection />}
 

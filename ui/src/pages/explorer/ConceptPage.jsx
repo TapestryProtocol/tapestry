@@ -9,7 +9,9 @@ import GraphFailurePanel from './GraphFailurePanel';
 import KindLine from './KindLine';
 import NoNode from './NoNode';
 import NotFound from './NotFound';
-import { Bars } from './Reading';
+import PageColumns from './PageColumns';
+import PageLine from './PageLine';
+import { Bars, PageReading } from './Reading';
 import { Card } from './ds/Card';
 import ConceptHead from './ConceptHead';
 import Tabs from './Tabs';
@@ -20,9 +22,9 @@ import { useTrailLinks } from './useTrail';
  * /explorer/concept/{key}: one concept's page (tapestry-explorer-read #3; ADR tapestry-explorer-read/0003 Decisions 5, 6
  * and 7). It stays mounted across its tabs, and starts afresh for each key, so its own read runs once a concept.
  *
- * The page read runs first. While it runs, the main area reads "Reading this concept…" (X85), a render after its
- * status region so a screen reader hears it, over a bar for the title and a mounted card of three bars (design guide,
- * Page frame), and no other read starts. It answers one of four ways (pageOutcome): a concept with a superset shows
+ * The page read runs first. While it runs, the content reads "Reading this concept…" (X85), a render after its status
+ * region so a screen reader hears it, over a mounted card of three bars, with a bar for the title in the left column
+ * (design guide, Page frame), and no other read starts. It answers one of four ways (pageOutcome): a concept with a superset shows
  * the head (K3's kind line, the name, K3's sentence no wider than --container-prose), the tabs and the tab in view,
  * through the outlet; a key that names no node, or that is no tapestryKey at all, shows the not-found card of P14
  * (NoNode, ADR tapestry-explorer-connections/0005 Decision 3); a header
@@ -62,9 +64,10 @@ function OneConcept({ conceptKey }) {
   // The name of a node of another kind: { state: 'reading' | 'in' | 'failed', name }.
   const [other, setOther] = useState({ state: 'reading', name: null });
   const [otherRun, setOtherRun] = useState(0);
-  // The status region stands from the first render and takes X85 a render later, as the tables' regions do.
-  const [captionOn, setCaptionOn] = useState(false);
-  useEffect(() => { setCaptionOn(true); }, []);
+  // What the page has counted, by tab: the Overview's three counts, then each table's own total as it reads (ADR
+  // tapestry-explorer-finish/0010 Decision 3).
+  const [counts, setCounts] = useState({});
+  const onCounts = useCallback((some) => setCounts((c) => ({ ...c, ...some })), []);
 
   useEffect(() => {
     let live = true;
@@ -136,17 +139,18 @@ function OneConcept({ conceptKey }) {
   const context = useMemo(() => ({
     onReadStatus,
     role,
+    onCounts,
     concept: row ? { key: conceptKey, name: typeof row.name === 'string' && row.name !== '' ? row.name : null, names: row.names, description: row.description, retired: typeof row.retired === 'string' ? row.retired : null, hasSuperset: activePage.outcome === 'concept', atomsOnly: row.atomsOnly === true } : null,
-  }), [onReadStatus, role, conceptKey, row, activePage.outcome]);
+  }), [onReadStatus, role, onCounts, conceptKey, row, activePage.outcome]);
 
   const reading = activePage.outcome === 'reading' || (activePage.outcome === 'other-kind' && other.state === 'reading');
   let body = null;
   if (reading) {
-    body = (
-      <>
-        <span className="explorer-bar explorer-bar-long" aria-hidden="true" />
+    return (
+      <PageColumns head={<span className="explorer-bar explorer-bar-long" aria-hidden="true" />} phone>
+        <PageReading words={fill(WORDS.X85[3], { name: FILLS.thisConcept })} />
         <Card className="explorer-mounted-card"><Bars /></Card>
-      </>
+      </PageColumns>
     );
   } else if (activePage.outcome === 'failed') {
     body = isGraphFailure(activePage.failure)
@@ -160,17 +164,20 @@ function OneConcept({ conceptKey }) {
     if (location.pathname !== overviewPath && location.pathname !== relPath) {
       return <Navigate to={`${overviewPath}${location.search}`} replace />;
     }
-    body = (
-      <>
-        <div className="explorer-head">
-          <KindLine kind={WORDS.K4} />
+    const head = (
+      <div className="explorer-head">
+        <div className="explorer-title-row">
           <h1 className="h2">{title}</h1>
-          <p className="body-small explorer-sentence">{WORDS.X100}</p>
-          <p className="body-small explorer-sentence">{WORDS.X101}</p>
+          <KindLine kind={WORDS.K4} />
         </div>
-        <Tabs conceptKey={conceptKey} title={title} noSuperset />
+        <p className="body-small explorer-sentence">{WORDS.X100}</p>
+        <p className="body-small explorer-sentence">{WORDS.X101}</p>
+      </div>
+    );
+    return (
+      <PageColumns head={head} controls={<Tabs conceptKey={conceptKey} title={title} noSuperset />} title={title} phone>
         <Outlet context={context} />
-      </>
+      </PageColumns>
     );
   } else if (activePage.outcome === 'other-kind' && other.state === 'failed') {
     body = isGraphFailure(other.failure)
@@ -179,21 +186,20 @@ function OneConcept({ conceptKey }) {
   } else if (activePage.outcome === 'other-kind' && other.state === 'in') {
     body = <NotFound title={named(other.name)} />;
   } else if (activePage.outcome === 'concept') {
-    body = (
-      <>
-        <ConceptHead row={row} conceptKey={conceptKey} role={role} onReadStatus={onReadStatus} onRenamed={renamed} />
-        <Tabs conceptKey={conceptKey} title={title} />
+    return (
+      <ConceptHead
+        row={row}
+        conceptKey={conceptKey}
+        role={role}
+        onReadStatus={onReadStatus}
+        onRenamed={renamed}
+        tabs={<Tabs conceptKey={conceptKey} title={title} counts={counts} />}
+      >
         <Outlet key={version} context={context} />
-      </>
+      </ConceptHead>
     );
   }
 
-  return (
-    <>
-      <div role="status" className="explorer-status">
-        {reading && captionOn ? <h1 className="body-small">{fill(WORDS.X85[3], { name: FILLS.thisConcept })}</h1> : null}
-      </div>
-      {body}
-    </>
-  );
+  // A page with nothing of the concept to show has no left column, so the line that says where it is stands here.
+  return body ? <div className="explorer-phone-page" data-explorer-phone=""><PageLine />{body}</div> : null;
 }

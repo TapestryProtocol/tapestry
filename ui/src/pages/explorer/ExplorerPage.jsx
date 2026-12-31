@@ -83,8 +83,8 @@ const OPEN = ['owner', 'admin'];
 // The name the account menu shows for the reader: the profile's name, else the pubkey's first eight characters.
 const accountName = (reader) => (reader.profile && reader.profile.name) || `${reader.pubkey.slice(0, 8)}…`;
 
-// The pages with a left column, which holds the trail (PageColumns.jsx).
-const COLUMNS = /^\/explorer\/(concepts|nodes|picture|health-audit|findings|wefts|search)(\/|$)/;
+// The pages that place the trail themselves, in a left column where they have one (PageColumns.jsx).
+const COLUMNS = /^\/explorer\/(concepts|concept|node|nodes|picture|health-audit|findings|wefts|search)(\/|$)/;
 
 function ExplorerShell({ gate, signedOut, open, status, body, readStatus }) {
   const { listOpen, preview } = usePanels();

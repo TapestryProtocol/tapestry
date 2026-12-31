@@ -1,7 +1,7 @@
 # Epic: Tapestry Explorer, Panels, terms and the finish
 
 **Created:** 2026-12-09
-**Status:** Done, with stories 6 and 7 added on 2026-12-29, and stories 8 to 16 on 2026-12-30, waiting for approval (stories 1, 3, 4 Done 2026-12-13; queue story 26 deferred per PRD D58; book closed `engineering-team/audits/tapestry-explorer-first-version/book.md`)
+**Status:** Done, with stories 6 and 7 added on 2026-12-29, and stories 8 to 18 on 2026-12-30, waiting for approval (stories 1, 3, 4 Done 2026-12-13; queue story 26 deferred per PRD D58; book closed `engineering-team/audits/tapestry-explorer-first-version/book.md`)
 **Book:** `engineering-team/audits/tapestry-explorer-first-version/book.md` (PRD-backed)
 **Source PRD:** `product-team/prd/tapestry-explorer.md`
 **Guides:** `product-team/guides/tapestry-explorer-design-guide.md` with its words file `tapestry-explorer-design-words.md`, and `tapestry-explorer-style-guide.md`. Binding at review.
@@ -31,6 +31,8 @@ The fifth block finishes the frame and checks the whole Explorer: the list panel
 14. **The concepts page on a phone.** In progress 2026-12-30 ([`14-the-concepts-page-on-a-phone.md`](../stories/tapestry-explorer-finish/14-the-concepts-page-on-a-phone.md), [ADR 0009](../decisions/tapestry-explorer-finish/0009-the-concepts-page-on-a-phone.md), proposed, [test plan](../stories/tapestry-explorer-finish/14-the-concepts-page-on-a-phone.test-plan.md)).
 15. **Set up in plain words.** Built 2026-12-30, waiting for the owners' approval ([`15-set-up-in-plain-words.md`](../stories/tapestry-explorer-finish/15-set-up-in-plain-words.md), a copy change, no ADR, [test plan](../stories/tapestry-explorer-finish/15-set-up-in-plain-words.test-plan.md)).
 16. **A waiting step has an off button.** Built 2026-12-30, waiting for the owners' approval ([`16-a-waiting-step-has-an-off-button.md`](../stories/tapestry-explorer-finish/16-a-waiting-step-has-an-off-button.md), no ADR, [test plan](../stories/tapestry-explorer-finish/16-a-waiting-step-has-an-off-button.test-plan.md)).
+17. **The list of neighbours opens on "Show list".** Built 2026-12-30, waiting for the owners' approval ([`17-the-list-opens-on-show-list.md`](../stories/tapestry-explorer-finish/17-the-list-opens-on-show-list.md), [ADR 0010](../decisions/tapestry-explorer-finish/0010-a-concept-and-a-word-in-two-columns.md), proposed, [test plan](../stories/tapestry-explorer-finish/17-the-list-opens-on-show-list.test-plan.md)).
+18. **A concept and a word in two columns, down to a phone.** Built 2026-12-30, waiting for the owners' approval ([`18-a-concept-and-a-word-in-two-columns.md`](../stories/tapestry-explorer-finish/18-a-concept-and-a-word-in-two-columns.md), [ADR 0010](../decisions/tapestry-explorer-finish/0010-a-concept-and-a-word-in-two-columns.md), proposed, [test plan](../stories/tapestry-explorer-finish/18-a-concept-and-a-word-in-two-columns.test-plan.md)).
 
 ## ADRs
 

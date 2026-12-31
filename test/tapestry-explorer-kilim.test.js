@@ -67,6 +67,10 @@ function hslToRgb(h, s, l) {
 
 /** Selectors from linen.css (with data-skin="2" rewritten to "1") intentionally left out of kilim.css. */
 const LEFT_OUT = new Map([
+  ['[data-skin="1"] .explorer .explorer-columns-tabs.explorer-columns-over .explorer-columns-main', 'the content is no sheet, so it needs no room over it'],
+  ['[data-skin="1"] .explorer .explorer-side .explorer-tabs', 'the shared rule already has the bars 5 px apart'],
+  ['[data-skin="1"] .explorer .explorer-side .explorer-tab.explorer-tab-current', 'the shared current tab is bold on the inverted block already'],
+  ['[data-skin="1"] .explorer .explorer-split-facts', 'the facts have the page\'s own type size'],
   ['@media (max-width: 860px) :: [data-skin="1"] .explorer .explorer-context-row .explorer-tabs', 'Kilim\'s first tab starts at the page\'s edge at every width'],
   ['[data-skin="1"] .explorer .explorer-choices-stacked .explorer-choice:hover:not(:disabled)', 'a bar\'s words are underlined under the pointer, by the shared choice rule'],
   ['[data-skin="1"] .explorer .explorer-choices-stacked .explorer-choice[aria-pressed="true"]:is(*, :hover)', 'the drawing fills the pressed bar'],
@@ -97,6 +101,9 @@ const LEFT_OUT = new Map([
 
 /** Selectors unique to kilim.css that linen.css lacks. */
 const KILIM_OWN = new Map([
+  ['[data-skin="1"] .explorer .explorer-side .explorer-tab:hover', 'the line under the pointer goes under the tab\'s words alone, not its count'],
+  ['[data-skin="1"] .explorer .explorer-side .explorer-tab:hover .explorer-tab-words', 'the line under the pointer goes under the tab\'s words alone, not its count'],
+  ['[data-skin="1"] .explorer .explorer-side .explorer-tab.explorer-tab-current:focus-visible', 'a ring on the current bar\'s black'],
   ['[data-skin="1"] .explorer .explorer-context-row', 'the bar\'s second row has the bar\'s own ground, where Linen\'s stands on the page\'s'],
   ['[data-skin="1"] .explorer .explorer-context-row .explorer-tab:first-child', 'a leaning tab laps the one before it, and the first has none before it'],
   ['[data-skin="1"] .explorer .explorer-context-row .explorer-tab:hover', 'a tab on the bar\'s ground'],
@@ -853,6 +860,8 @@ test('KM9: every state-filled element beats rest colour rules without !important
 // ── Browser-drawn check: focus rings against surrounding surface ──────────────────────────────────────────────────
 
 const FOCUS_SURFACES = new Map([
+  [`${HERE} .explorer .explorer-side .explorer-tab:focus-visible`, ['--tp-bar']],
+  [`${HERE} .explorer .explorer-side .explorer-tab.explorer-tab-current:focus-visible`, ['--tp-block']],
   [`${HERE} .explorer .explorer-context-row .explorer-tab:focus-visible`, ['--tp-block']],
   [`${HERE} .explorer .explorer-context-row .explorer-tab:hover:focus-visible`, ['--tp-block-line']],
   [`${HERE} .explorer .explorer-context-row .explorer-tab.explorer-tab-current:focus-visible:is(*, :hover)`, ['--tp-ground']],

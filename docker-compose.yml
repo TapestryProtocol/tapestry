@@ -32,6 +32,9 @@ services:
       # BRAINSTORM_READ_ACCESS=public in .env opens it to every visitor. See
       # docs/CONFIGURATION.md, "Read access".
       - BRAINSTORM_READ_ACCESS=${BRAINSTORM_READ_ACCESS:-}
+      # Whether the owner can sign in with a passkey (ADR security-auth-exposure/0016). Unset
+      # means off. See docs/CONFIGURATION.md, "Passkeys".
+      - TAPESTRY_PASSKEYS=${TAPESTRY_PASSKEYS:-}
       # Neo4j memory override (OPEN.md row 186) — set in .env on shared-VM dev
       # machines where MemTotal overcounts what is actually available; leave
       # unset on droplets, where the entrypoint formula stays authoritative.

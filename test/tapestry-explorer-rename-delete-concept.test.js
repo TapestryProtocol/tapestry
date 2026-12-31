@@ -1108,7 +1108,7 @@ test('RD3: the rename form opens in place with CH280, Name and Plural filled, CH
     if (!rn || String(rn.props['aria-expanded']) !== 'true' || !hasClass(rn, 'explorer-control-open')) wrong.push('"Rename cat" reads open (aria-expanded true, explorer-control-open)');
     const head = visibleAll(p.env.tree, (x) => hasClass(x, 'explorer-head'))[0];
     const tabs = visibleAll(p.env.tree, (x) => x.type === 'nav' && hasClass(x, 'explorer-tabs'))[0];
-    if (!head || !tabs || !(before(p.env.tree, head, form) || contains(head, form)) || !before(p.env.tree, form, tabs)) wrong.push('the form stands in place, under the title block and over the tabs');
+    if (!head || !tabs || !before(p.env.tree, head, tabs) || !before(p.env.tree, tabs, form)) wrong.push('the form stands at the top of the content, after the title block and the tabs of the left column (ADR tapestry-explorer-finish/0010 Decision 2)');
     if (writes(p).length) wrong.push('opening the form sends nothing');
     assert(wrong.length === 0, `RD3 (${ADR} Decisions 3 and 4): ${wrong.join('; ')}`);
   });

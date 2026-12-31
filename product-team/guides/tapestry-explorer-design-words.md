@@ -599,7 +599,7 @@ Every rule of section 2 holds. Three more hold here:
 
 | Id | Where it stands | Exact text | Fill slots |
 |---|---|---|---|
-| CH1 | head of a concept's Elements table card | "New element" | none |
+| CH1 | head of a concept's Elements table card. Proposed on 2026-12-30: beside the tab's heading | "New element" | none |
 | CH2 | head of the Concepts table card | "New concept" | none |
 | CH3 | head of a word's Fields card | "Edit {name}'s fields" | {name}: the word's name. Real: Rover |
 | CH4 | foot of the edit form | "Add a field to {concept}" | {concept}: the concept the page is seen from |
@@ -1190,7 +1190,7 @@ See [R3-TopBarMenu](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R
 | X13 | beside the trail, and in Advanced | "Copy link" | none |
 | X14 | on "Copy key" or "Copy link" for two seconds after the reader presses it | "Copied" | none |
 | X15 | beside that button when the browser refuses | "Could not copy. Select the text and copy it yourself." | none |
-| X16 | the list toggle in the context row | "Show list" · "Hide list" | none |
+| X16 | the list toggle in the context row. Proposed on 2026-12-30: after "Copy link" | "Show list" · "Hide list" | none |
 | X17 | trail, a button in place of hidden middle steps | "… {n} more" | {n}: hidden steps |
 | X18 | trail, in place of steps the address did not keep | "… earlier steps not kept" | none |
 | X19 | a hint, before the example, in a later phase (PRD D58) | "Example: " | none |
@@ -1392,7 +1392,7 @@ See [R3-Rover](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Rov
 |---|---|---|---|
 | X124 | the switch, a menu button | "Seen from: {concept}" | {concept}: its name, semibold |
 | X125 | in place of the switch, a word with one concept | "Seen from the concept **{concept}**. The graph joins this word to no other concept." | real: Rover, dog |
-| X126 | tabs, and the quiet link at the end of the row | "Overview" · "Relationships" · "Advanced" | none |
+| X126 | tabs, and the quiet link at the end of the row. Proposed on 2026-12-30: "Advanced" is the last of the bars, and a tab's name is also the heading over its rows | "Overview" · "Relationships" · "Advanced" | none |
 | L1 | the fields card, title | "Fields" | none |
 | X127 | Tier 1 fields | "Name" · "Description" | a concept header shows "Names" as X93 |
 | X128 | under a Tier 1 fields card, a link to Advanced | "Everything else this word holds is in Advanced." | none |

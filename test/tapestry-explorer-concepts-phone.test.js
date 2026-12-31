@@ -80,7 +80,7 @@ const decl = (selector, prop, context = '') => {
   return out;
 };
 
-test('CP1 [AC1]: the concepts page has the mark in each of its states, for the whole graph and for a tapestry, and the other pages of a graph have none', async () => {
+test('CP1 [AC1]: the concepts page has the mark in each of its states, for the whole graph and for a tapestry, a concept\'s page has it too, and the other pages of a graph have none', async () => {
   const held = (part) => concepts((s) => (s.includes(part) ? new Promise(() => {}) : null));
   const states = {
     'the whole graph': ['/explorer/concepts', {}],
@@ -95,9 +95,10 @@ test('CP1 [AC1]: the concepts page has the mark in each of its states, for the w
     'a tapestry whose graph was not reached': [`/explorer/concepts?graph=${keys.down}`, {}],
   };
   for (const [name, [at, opts]] of Object.entries(states)) await on(at, opts, (app, tree) => same(phone(tree()), 1, name));
-  for (const at of ['/explorer/nodes', '/explorer/picture', '/explorer/health-audit', `/explorer/concept/${keys.manuscript}`, '/explorer/search?q=photon']) {
+  for (const at of ['/explorer/nodes', '/explorer/picture', '/explorer/health-audit', '/explorer/search?q=photon']) {
     await on(at, {}, (app, tree) => same(phone(tree()), 0, at));
   }
+  await on(`/explorer/concept/${keys.manuscript}`, {}, (app, tree) => same(phone(tree()), 1, 'a concept'));
   same(decl('.explorer .explorer-phone-page', 'display'), 'contents', 'the element moves no block of the page');
 });
 

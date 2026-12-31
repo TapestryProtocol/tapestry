@@ -34,7 +34,7 @@ const descriptionOf = (row) => (typeof row.description === 'string' && row.descr
 export default function TapestryConceptsTable() {
   const { tapestryData, tapestryName, retryTapestry } = useGraph();
   const { link } = useTrailLinks();
-  const { openListFromTable, openPreview, dropSheet, selectedPreviewKey, folded } = usePanels();
+  const { saveSnapshot, openPreview, dropSheet, selectedPreviewKey, folded } = usePanels();
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   // A concept deleted from its page opens this page with { focus: 'concepts-head' }: the text under the title takes focus once for that
@@ -90,7 +90,7 @@ export default function TapestryConceptsTable() {
     const choiceLabel = view.choice === 'all'
       ? null
       : fill(WORDS.X87[CHOICES.indexOf(view.choice)], { n: '' }).replace(/\*\*/g, '').trim();
-    const openConceptList = () => openListFromTable(buildTableListSnapshot({
+    const keepList = () => saveSnapshot(buildTableListSnapshot({
       table: 'concepts',
       choiceLabel,
       rows,
@@ -100,14 +100,14 @@ export default function TapestryConceptsTable() {
     }));
     const nameCell = (row) => {
       const name = nameOf(row) || <span className="caption">{WORDS.X84}</span>;
-      return <Link {...link({ concept: row.tapestryKey }, { table: 'concepts', name: nameOf(row) })} onClick={openConceptList} className="explorer-link">{name}</Link>;
+      return <Link {...link({ concept: row.tapestryKey }, { table: 'concepts', name: nameOf(row) })} onClick={keepList} className="explorer-link">{name}</Link>;
     };
     return [
       { key: 'name', term: WORDS.X86[0], width: '30%', cell: nameCell },
       ...COUNT_KEYS.map((k, i) => ({ key: k, term: WORDS.X86[i + 1], numeric: true, width: '11%', cell: countCell(k), fold: foldCount(k) })),
       { key: 'sits-under', term: WORDS.X86[4], width: '37%', oneLine: true, cell: sitsCell, fold: foldSits },
     ];
-  }, [rows, view, spec, word, link, openListFromTable]);
+  }, [rows, view, spec, word, link, saveSnapshot]);
 
   const choices = CHOICES.map((key, i) => ({
     key,

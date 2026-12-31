@@ -645,6 +645,33 @@
     font-size: 28px;
   }
 }
+/* The tabs in a left column are lines of one list, and the open one is a small sheet. */
+[data-skin="2"] .explorer .explorer-side .explorer-tabs {
+  gap: 0;
+}
+[data-skin="2"] .explorer .explorer-side .explorer-tab {
+  min-height: 44px;
+  padding: 4px 14px;
+  border-radius: 8px;
+  font-size: 14.5px;
+}
+[data-skin="2"] .explorer .explorer-side .explorer-tab.explorer-tab-current {
+  font-weight: 600;
+}
+[data-skin="2"] .explorer .explorer-side .explorer-tab:focus-visible {
+  outline-offset: -3px;
+}
+[data-skin="2"] .explorer .explorer-tab-count {
+  font-size: 14px;
+  font-weight: 500;
+}
+[data-skin="2"] .explorer .explorer-split-facts {
+  font-size: 14.5px;
+}
+[data-skin="2"] .explorer .explorer-split-facts dt {
+  font-size: 13px;
+  font-weight: 500;
+}
 /* Beside a left column the content is one white sheet, and the cards in it are part of the sheet. */
 [data-skin="2"] .explorer .explorer-columns-main {
   padding: 14px 26px 26px;
@@ -663,7 +690,16 @@
 [data-skin="2"] .explorer .explorer-columns-main:not(:has(> .explorer-table-card-woven)) {
   padding-top: 28px;
 }
+[data-skin="2"] .explorer .explorer-columns-tabs.explorer-columns-over .explorer-columns-main {
+  margin-top: 26px;
+}
 [data-skin="2"] .explorer .explorer-columns-main > :is(.explorer-table-card, .explorer-picture-card, .explorer-search-card, .explorer-mounted-card) {
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+[data-skin="2"] .explorer .explorer-columns-tabs :is(.explorer-table-card, .explorer-mounted-card, .explorer-fields, .explorer-advanced-raw, .explorer-compared-card, .explorer-set-card) {
   border-color: transparent !important;
   border-radius: 0 !important;
   background: none !important;
@@ -1043,6 +1079,9 @@
   color: var(--tp-text-soft);
   font-size: 15.5px;
 }
+[data-skin="2"] .bs-login-error-message:last-child {
+  margin-bottom: 0;
+}
 [data-skin="2"] .bs-login-error-title + .bs-login-error-btn {
   margin-top: 16px;
 }
@@ -1063,6 +1102,25 @@
   border-color: var(--tp-thread-1);
   background: var(--tp-thread-1);
   color: var(--tp-bar);
+}
+/* Two ways in, one under the other and as wide as each other. The second is the brain pages' outlined button, at this
+   page's size. */
+[data-skin="2"] .bs-login-error-choices {
+  display: inline-grid;
+  gap: 12px;
+}
+[data-skin="2"] .bs-login-error-title + .bs-login-error-choices {
+  margin-top: 16px;
+}
+[data-skin="2"] .bs-login-error-btn-second {
+  border-color: var(--tp-edge);
+  background: var(--tp-bar);
+  color: var(--tp-text);
+}
+[data-skin="2"] .bs-login-error-btn-second:hover:not(:disabled) {
+  border-color: var(--tp-text);
+  background: var(--tp-bar);
+  color: var(--tp-text);
 }
 [data-skin="2"] .bs-login-error-btn:disabled {
   border-color: var(--tp-line);

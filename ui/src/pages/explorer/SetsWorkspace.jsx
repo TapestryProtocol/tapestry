@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { setsPath, setsSelectionOf } from '@tapestry/explorerAddress';
@@ -8,6 +9,7 @@ import {
   settleSelection, tagControls, tally as tallyOf, toggleSet,
 } from '@tapestry/explorerSetsWorkspace';
 import { boldWords } from './ChangeFailure';
+import { Button } from './ds/Button';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
 import NewSetForm from './NewSetForm';
@@ -40,12 +42,10 @@ import { usePanels } from './PanelsContext';
  * Story concept-sets-workspace #4 (ADR concept-sets-workspace/0004 Decisions 1, 4 and 9): an owner or an admin
  * (canChange, the outlet's role) changes what the sets hold, once list-set-links is in (setPlaces). The workspace holds
  * the one change (useWorkspaceChange) and hands the controls to the list. When every add is refused, CH452 by its
- * reason stands under the view switch, over both cards. "New set" (CH10) stands at the tree card's foot and opens
- * NewSetForm there, on the selected set when one of the concept's own sets is selected alone, else on the superset;
+ * reason stands under the view switch, over both cards. "New set" (CH10) stands in the tab's head (`slot`) and opens
+ * NewSetForm over both cards, on the selected set when one of the concept's own sets is selected alone, else on the superset;
  * once a set is made the three reads come back and the new set is selected alone, its holders' rows opened, and focus
- * is on "New set". While another change goes, the form's "Make the set" is aria-disabled and does nothing. While the
- * form is open the tree card (.explorer-set-forming) grows to hold it and its chooser, and the outline scrolls in a box
- * of its own (review round 1 of the story, Blocking 1 and 3, non-blocking 2).
+ * is on "New set". While another change goes, the form's "Make the set" is aria-disabled and does nothing.
  *
  * Story concept-sets-workspace #5 (ADR concept-sets-workspace/0005): an element's row can be dragged onto a set
  * (useSetDrag, SetDropTree) while the tree shows and no change goes. A drop is one of story 4's changes: an add, or a move
@@ -101,7 +101,7 @@ function platformOf() {
   return (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
 }
 
-export default function SetsWorkspace() {
+export default function SetsWorkspace({ slot }) {
   const { concept, onReadStatus, role } = useOutletContext();
   const name = concept.name || WORDS.X84;
   const { pathname, search } = useLocation();
@@ -176,7 +176,7 @@ export default function SetsWorkspace() {
     if (newSetRef.current && typeof newSetRef.current.focus === 'function') newSetRef.current.focus();
   }, [focusNew]);
 
-  const top = useTop(workspaceRef, `${ready}:${noAdd || ''}`);
+  const top = useTop(workspaceRef, `${ready}:${noAdd || ''}:${formOpen}`);
   const workspaceStyle = top === null ? undefined : { '--sets-top': `${top}px` };
 
   // Once the sets are read, the address names the settled selection; one rewrite, with replace, when settling changed it.
@@ -270,10 +270,10 @@ export default function SetsWorkspace() {
   }
 
   const treeCard = (
-    <Card className={!foldedNow && ready && canMake && formOpen ? 'explorer-set-card explorer-set-tree explorer-set-forming' : 'explorer-set-card explorer-set-tree'}>
+    <Card className="explorer-set-card explorer-set-tree">
       <div className="explorer-set-pad explorer-set-card-top">
         <div className="explorer-set-card-head">
-          <h2 className="h4">{WORDS.CH401[0]}</h2>
+          <h2 className="h4 explorer-sr-only">{WORDS.CH401[0]}</h2>
           {narrow ? (
             <button type="button" className="explorer-text-control body-small" aria-expanded={!foldedNow} onClick={() => setFolded((f) => !f)}>
               {foldedNow ? WORDS.CH411[1] : WORDS.CH411[0]}
@@ -288,42 +288,35 @@ export default function SetsWorkspace() {
         )}
       </div>
       {foldedNow ? null : treeBody}
-      {!foldedNow && ready && canMake ? (
-        <div className="explorer-set-pad explorer-set-tree-foot">
-          {formOpen ? (
-            <NewSetForm
-              concept={concept}
-              conceptName={name}
-              choices={setChoices(sets.rows, places, [])}
-              superset={supersetChoice}
-              start={start}
-              onDone={made}
-              onCancel={closeForm}
-              onReadStatus={onReadStatus}
-              onSending={change.formSending}
-              held={change.busy && !(change.change && change.change.kind === 'new-set')}
-            />
-          ) : (
-            <button
-              type="button"
-              ref={newSetRef}
-              className="explorer-chooser-button explorer-set-new body-small"
-              aria-disabled={change.busy || undefined}
-              onClick={() => { if (!change.busy) setFormOpen(true); }}
-            >
-              {WORDS.CH10}
-            </button>
-          )}
-        </div>
-      ) : null}
     </Card>
   );
+
+  const newSet = !ready || !canMake ? null : formOpen ? (
+    <NewSetForm
+      concept={concept}
+      conceptName={name}
+      choices={setChoices(sets.rows, places, [])}
+      superset={supersetChoice}
+      start={start}
+      onDone={made}
+      onCancel={closeForm}
+      onReadStatus={onReadStatus}
+      onSending={change.formSending}
+      held={change.busy && !(change.change && change.change.kind === 'new-set')}
+    />
+  ) : slot ? createPortal(
+    <Button variant="primary" ref={newSetRef} aria-disabled={change.busy || undefined} onClick={() => { if (!change.busy) setFormOpen(true); }}>
+      {WORDS.CH10}
+    </Button>,
+    slot,
+  ) : null;
 
   const noAddLineEl = noAdd ? <p className="body-small explorer-sets-no-add">{boldWords(noAdd)}</p> : null;
   const names = ready ? selection.keys.map((k) => (index.byKey.get(k) || {}).name || WORDS.X84) : [];
   // One shape before and after the sets are read, so the tree card keeps its place.
   return (
     <>
+      {newSet}
       {noAddLineEl}
       <div ref={workspaceRef} className="explorer-sets-workspace" style={workspaceStyle}>
         {treeCard}

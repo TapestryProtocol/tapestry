@@ -74,6 +74,8 @@ function sweep() {
       HOME: dir, TMPDIR: dir, BRAINSTORM_CONF_PATH: at('brainstorm.conf'), BRAINSTORM_BASE_DIR: at('data'), BRAINSTORM_LOG_DIR: at('logs'),
       TAPESTRY_SETTINGS_PATH: at('data', 'settings.json'), BRAINSTORM_SECURE_STORAGE_ENV: at('none.env'), TA_PUBKEY: '22'.repeat(32),
       NEO4J_URI: conf.NEO4J_URI, NEO4J_PASSWORD: conf.NEO4J_PASSWORD, REDIS_HOST: '127.0.0.1', REDIS_PORT: '1',
+      // On, so that every entry of the list is there. test/passkey-sign-in.test.js asks the same routes with passkeys off.
+      TAPESTRY_PASSKEYS: 'http://localhost:4001',
     };
     for (const k of ['USE_HTTPS', 'TASK_QUEUE_ENABLED', 'SESSION_SECRET', 'TAPESTRY_LOCAL_TRUST', 'CONTROL_PANEL_HOST', 'DOMAIN_NAME', 'ALLOW_INDEXING',
       'BRAINSTORM_OWNER_PUBKEY', 'BRAINSTORM_ADMIN_PUBKEYS', 'BRAINSTORM_READ_ACCESS', 'BRAINSTORM_READ_ACCESS_LEFT_PUBLIC']) delete env[k];

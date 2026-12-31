@@ -123,6 +123,17 @@ test('the general sign-in gives a failed signature one answer, whoever the key b
   }
 });
 
+test('a signed event whose tags are not lists gets the failed signature\'s answer', async () => {
+  const want = { '/api/auth/login': [200, 'Challenge verification failed'], '/api/auth/login-user': [400, 'Invalid signed event'] };
+  for (const [login, [status, message]] of Object.entries(want)) {
+    for (const tags of [[null], [7, 'challenge'], [[]], {}, null]) {
+      const first = await post(owned, '/api/auth/verify-user', { pubkey: OWNER.pubkey });
+      const r = await post(owned, login, { event: { ...signChallenge(OWNER, first.json.challenge), tags } }, first.cookie);
+      assert(r.status === status && show(r.json) === show({ success: false, message }), `${login}, tags ${show(tags)}: ${status} ${message}; got ${r.status} ${r.text}`);
+    }
+  }
+});
+
 test('a refused sign-in leaves no signed-in session and spends the challenge', async () => {
   for (const [app, person] of [[owned, STRANGER], [owned, ADMIN], [unowned, OWNER]]) {
     const r = await app.signIn(person, OWNERS_ROUTES);

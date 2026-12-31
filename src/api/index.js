@@ -28,6 +28,7 @@ const {
 } = require('../middleware/auth');
 const { handleGetUserClassification } = require('./auth/getUserClassification');
 const { handleSignUpNewCustomer } = require('./auth/signUpNewCustomer');
+const passkeys = require('./auth/passkeys');
 const { handleGetOwnerInfo } = require('./owner/ownerInfo');
 const { handleGetGrapevineInteraction } = require('./grapevineInteractions/queries');
 const { handleGetGrapevineFollows } = require('./grapevineInteractions/queries/followsWithMetrics');
@@ -160,6 +161,9 @@ async function register(app) {
     app.post('/api/auth/logout', handleAuthLogout);
     
     app.get('/api/auth/status', handleAuthStatus);
+
+    // The owner's sign-in with a passkey (ADR security-auth-exposure/0016). Passed over while TAPESTRY_PASSKEYS is off.
+    passkeys.register(app);
     
     // Get user classification (owner/customer/regular user)
     app.get('/api/auth/user-classification', handleGetUserClassification);

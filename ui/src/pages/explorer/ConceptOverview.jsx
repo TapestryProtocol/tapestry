@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
 import { countWords, namesLine, underLines, byName } from '@tapestry/explorerConcept';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
 import Parts from './Parts';
+import Split from './Split';
 import { useTrailLinks } from './useTrail';
 import { Bars, Status } from './Reading';
 import { FAILED, IN, useReadAll, useReadOne } from './readAll';
@@ -24,6 +25,9 @@ import { FAILED, IN, useReadAll, useReadOne } from './readAll';
  * measured before it paints, as the table's descriptions are. The quiet link "Open the concept header as a word" (X99)
  * stands last, after the cards, and opens the concept header's word page (ADR tapestry-explorer-read/0005 Decision 6;
  * design guide B6).
+ *
+ * The first two cards are the page's facts and stand beside the rest, or under it where there is no room (Split.jsx; ADR
+ * tapestry-explorer-finish/0010 Decision 5).
  */
 
 const LIST = '/api/tapestry/graph/list-concepts';
@@ -90,47 +94,55 @@ function NoSupersetOverview({ concept }) {
   const { link } = useTrailLinks();
   const names = namesLine(concept.names, WORDS) || concept.name;
   const description = typeof concept.description === 'string' && concept.description !== '' ? concept.description : null;
+  const facts = (
+    <Card className="explorer-mounted-card">
+      <dl className="explorer-facts">
+        <div className="explorer-fact">
+          <dt className="caption">{WORDS.X93[0]}</dt>
+          <dd className="body-small">{names || WORDS.X83}</dd>
+        </div>
+        <div className="explorer-fact">
+          <dt className="caption">{WORDS.X93[2]}</dt>
+          <dd className="body-small explorer-description-box">
+            {description ? <Description text={description} /> : WORDS.X83}
+          </dd>
+        </div>
+      </dl>
+      <ul className="explorer-counts">
+        {COUNTED.map((k) => (
+          <li key={k} className="body-small">{countWords(k, 0, WORDS)}</li>
+        ))}
+      </ul>
+    </Card>
+  );
   return (
-    <div className="explorer-overview">
-      <Card className="explorer-mounted-card">
-        <dl className="explorer-facts">
-          <div className="explorer-fact">
-            <dt className="caption">{WORDS.X93[0]}</dt>
-            <dd className="body-small">{names || WORDS.X83}</dd>
-          </div>
-          <div className="explorer-fact">
-            <dt className="caption">{WORDS.X93[2]}</dt>
-            <dd className="body-small explorer-description-box">
-              {description ? <Description text={description} /> : WORDS.X83}
-            </dd>
-          </div>
-        </dl>
-        <ul className="explorer-counts">
-          {COUNTED.map((k) => (
-            <li key={k} className="body-small">{countWords(k, 0, WORDS)}</li>
-          ))}
-        </ul>
-      </Card>
+    <Split className="explorer-overview" facts={facts}>
       <p>
         <Link {...link({ node: concept.key }, { name: concept.name })} className="explorer-text-control body-small">{WORDS.X242}</Link>
       </p>
-    </div>
+    </Split>
   );
 }
 
 export default function ConceptOverview() {
-  const { concept, onReadStatus } = useOutletContext();
+  const { concept, onReadStatus, onCounts } = useOutletContext();
   if (concept && concept.hasSuperset === false) return <NoSupersetOverview concept={concept} />;
-  return <FullConceptOverview concept={concept} onReadStatus={onReadStatus} />;
+  return <FullConceptOverview concept={concept} onReadStatus={onReadStatus} onCounts={onCounts} />;
 }
 
-function FullConceptOverview({ concept, onReadStatus }) {
+function FullConceptOverview({ concept, onReadStatus, onCounts }) {
   const { link } = useTrailLinks();
   const key = concept.key;
   const counts = useReadOne(LIST, { concept: key, counts: 'true', pov: 'everyone' }, (data) => {
     const row = rowOf(data);
     return row && row.counts ? row.counts : null;
   }, onReadStatus);
+  // The tabs of the three things counted here show the same numbers, with no read of their own.
+  useEffect(() => {
+    if (counts.state !== IN) return;
+    const { elements, sets, properties } = counts.value;
+    onCounts({ elements, sets, properties });
+  }, [counts.state, counts.value, onCounts]);
   const placement = useReadOne(LIST, { concept: key, placement: 'true', pov: 'everyone' }, (data) => {
     const row = rowOf(data);
     return row && row.placement ? { placement: row.placement, word: typeof data.word === 'string' ? data.word : null } : null;
@@ -170,8 +182,8 @@ function FullConceptOverview({ concept, onReadStatus }) {
 
   const reading = (read) => read.state !== IN && read.state !== FAILED;
 
-  return (
-    <div className="explorer-overview">
+  const facts = (
+    <>
       <Card className="explorer-mounted-card">
         {(names || description) && (
           <dl className="explorer-facts">
@@ -197,6 +209,11 @@ function FullConceptOverview({ concept, onReadStatus }) {
         <Status caption={reading(placement) ? fill(WORDS.X85[3], { name: FILLS.under }) : null} />
         {under}
       </Card>
+    </>
+  );
+
+  return (
+    <Split className="explorer-overview" facts={facts}>
       <Card className="explorer-mounted-card">
         <h2 className="h4">{WORDS.X98[0]}</h2>
         <Status caption={reading(tapestries) ? fill(WORDS.X85[3], { name: FILLS.tapestries }) : null} />
@@ -205,6 +222,6 @@ function FullConceptOverview({ concept, onReadStatus }) {
       <p>
         <Link {...link({ node: key }, { name: concept.name })} className="explorer-text-control body-small">{WORDS.X99}</Link>
       </p>
-    </div>
+    </Split>
   );
 }

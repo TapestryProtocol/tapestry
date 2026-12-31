@@ -966,7 +966,8 @@ function cardAround(tree, heading, heads) {
 }
 function cards(tree) {
   const heads = headingsIn(tree);
-  const th = heads.find((x) => flat(vtext(x)) === W().CH401[0]) || null;
+  // The tab's own heading over the cards has the same word (ADR tapestry-explorer-finish/0010 Decision 4).
+  const th = heads.find((x) => flat(vtext(x)) === W().CH401[0] && (pathTo(tree, x) || []).some((y) => y.props && y.props['data-ds'] === 'Card')) || null;
   const at = th ? order(tree, th) : -1;
   const lh = th ? heads.find((x) => x !== th && order(tree, x) > at) || null : null;
   return { treeHeading: th, tree: th ? cardAround(tree, th, heads) : null, listHeading: lh, list: lh ? cardAround(tree, lh, heads) : null, listTitle: lh ? flat(vtext(lh)) : null };
@@ -2270,7 +2271,7 @@ function sidePadding(el, rules) {
   }
   return out;
 }
-const LITERAL_COLOUR = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(\s*[\d.]|\b(?:white|black|red|green|blue|gray|grey|silver|navy|purple|orange|yellow|pink|teal|maroon|olive|lime|aqua|fuchsia)\b/i;
+const LITERAL_COLOUR = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(\s*[\d.]|\b(?:white(?!-space)|black|red|green|blue|gray|grey|silver|navy|purple|orange|yellow|pink|teal|maroon|olive|lime|aqua|fuchsia)\b/i;
 
 test('WP7 (AC7): the tab order is the guide\'s, no row is a tab stop, and no one-key shortcut; under 1024 px CH411 folds the tree card and the long list scrolls with the window, over it the list scrolls in its card; every string is a word or data; the styles give 44 px targets, the outline 352 px under 1024 px, and tokens only', caseOf('WP7', async () => {
   const k = P();
