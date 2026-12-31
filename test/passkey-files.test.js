@@ -76,6 +76,14 @@ test('a value nobody knows is a problem that names the setting and not the value
     });
   }
 });
+test('the server\'s start asks this setting too, with the others', () => {
+  const start = require('../src/lib/instance-access');
+  const lines = () => [start.problems(), start.bootLines()];
+  const [problems, boot] = withEnv('off', 'one.example.com', lines);
+  withEnv('true', 'one.example.com', () => same(start.problems(), [...problems, ...setting.problems()], 'a problem stops the start'));
+  withEnv('on', 'one.example.com', () => same(lines(), [problems, [...boot, ...setting.bootLines()]], 'one more line says where passkeys work'));
+  withEnv('on', '203.0.113.5', () => same(lines(), [problems, [...boot, ...setting.bootLines()]], 'or why they don\'t'));
+});
 test('on gives the one address, https and the full host name', () => {
   for (const name of ['one.example.com', 'ONE.Example.com', ' one.example.com ']) {
     withEnv('on', name, () => same(setting.address(), { origin: HERE, siteId: 'one.example.com' }, `the name is ${show(name)}`));

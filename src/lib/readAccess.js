@@ -40,6 +40,7 @@ const fs = require('fs');
 const path = require('path');
 const { confPath, dataPath } = require('./instance-paths');
 const { isDirectLocal } = require('./instance-access');
+const { isOn: passkeysOn } = require('./passkeys/setting');
 
 const PRIVATE = 'private';
 const PUBLIC = 'public';
@@ -204,7 +205,8 @@ const WHY_LENGTH = 20;
 
 /**
  * The whole list. An entry names a `path`, matched exactly, or a `pattern` that holds the whole path, and says why the
- * path is open. A GET entry covers HEAD. Case, a slash at the end and an escape all count: another spelling isn't open.
+ * path is open. One with `when` is open only while when() says so. A GET entry covers HEAD. Case, a slash at the end and
+ * an escape all count: another spelling isn't open.
  */
 const ALWAYS_OPEN = Object.freeze([
   { method: 'GET', path: '/sign-in', why: 'the page where the owner signs in' },
@@ -216,6 +218,10 @@ const ALWAYS_OPEN = Object.freeze([
   { method: 'POST', path: '/api/auth/verify-user', why: "the first step of a person's sign-in" },
   { method: 'POST', path: '/api/auth/login', why: "the signed step of the owner's sign-in" },
   { method: 'POST', path: '/api/auth/login-user', why: "the signed step of a person's sign-in" },
+  { method: 'POST', path: '/api/auth/passkey/sign-in/options', when: passkeysOn, why: "the first step of the owner's sign-in with a passkey" },
+  { method: 'POST', path: '/api/auth/passkey/sign-in', when: passkeysOn, why: "the approved step of the owner's sign-in with a passkey" },
+  { method: 'POST', path: '/api/auth/passkey/setup/options', when: passkeysOn, why: 'the first step of adding a passkey with a one-time link, which it asks for' },
+  { method: 'POST', path: '/api/auth/passkey/setup', when: passkeysOn, why: 'the approved step of adding a passkey with a one-time link, which it asks for' },
   { method: 'POST', path: '/api/auth/logout', why: "ends the caller's own session" },
   { method: 'GET', path: '/api/ready', why: 'says only whether the instance is ready, for whoever waits on its start' },
   { method: 'GET', path: '/robots.txt', why: 'tells crawlers to stay out' },
@@ -228,7 +234,7 @@ const ALWAYS_OPEN = Object.freeze([
 
 function isAlwaysOpen(method, pathname) {
   const asked = method === 'HEAD' ? 'GET' : method;
-  return ALWAYS_OPEN.some((entry) => entry.method === asked && (entry.pattern ? entry.pattern.test(pathname) : entry.path === pathname));
+  return ALWAYS_OPEN.some((entry) => entry.method === asked && (!entry.when || entry.when()) && (entry.pattern ? entry.pattern.test(pathname) : entry.path === pathname));
 }
 
 // ── The first start ───────────────────────────────────────────────────────────────────────────────────────────────────

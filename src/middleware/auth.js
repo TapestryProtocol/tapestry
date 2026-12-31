@@ -10,6 +10,7 @@ const CustomerManager = require('../utils/customerManager');
 const { resolveRouteAccess, matchesRoute } = require('./routeAccess');
 const { isDirectLocal, isOwnOrigin, secureCookieOn, arrivedOverHttps } = require('../lib/instance-access');
 const { answerFailure } = require('../lib/answer-failure');
+const { isOn: passkeysOn } = require('../lib/passkeys/setting');
 
 // ── Signed-challenge verification (ADR security-auth-exposure/0003) ──
 // Loaded by name (ADR graph-operations-first-slice/0068 Decision 1), and resilient: with nostr-tools missing this module
@@ -47,14 +48,16 @@ function verifyLoginEvent(event, { challenge, expectedPubkey }) {
 
 /**
  * On a verified login, regenerate the session (defeat fixation), then set the minimal
- * authenticated shape. Identity (session.pubkey) is established ONLY here.
+ * authenticated shape. Identity (session.pubkey) is established ONLY here. `passkey` is the number of the passkey that
+ * opened the session, when one did: src/middleware/loadSession.js ends the session once that passkey no longer counts.
  */
-function finalizeAuthenticatedSession(req, pubkey) {
+function finalizeAuthenticatedSession(req, pubkey, { passkey } = {}) {
     return new Promise((resolve, reject) => {
         req.session.regenerate(err => {
             if (err) return reject(err);
             req.session.authenticated = true;
             req.session.pubkey = pubkey;
+            if (passkey !== undefined) req.session.passkey = passkey;
             req.session.save(saveErr => (saveErr ? reject(saveErr) : resolve()));
         });
     });
@@ -68,7 +71,7 @@ const HTTPS_REQUIRED = Object.freeze({ success: false, code: 'https-required', e
 /**
  * With the session cookie kept to HTTPS, a sign-in request that did not arrive over HTTPS can't be given a session. Each
  * of the four sign-in routes tells it so before it looks at anything else, and nothing is kept or spent (ADR
- * security-auth-exposure/0014 Decision 5). Returns whether it answered.
+ * security-auth-exposure/0014 Decision 5). The passkey routes ask it too. Returns whether it answered.
  */
 function refusedWithoutHttps(req, res) {
     if (!secureCookieOn() || arrivedOverHttps(req)) return false;
@@ -196,7 +199,8 @@ function handleAuthStatus(req, res) {
     const isAuthenticated = req.session && req.session.authenticated === true;
     return res.json({
         authenticated: isAuthenticated,
-        pubkey: isAuthenticated ? req.session.pubkey : null
+        pubkey: isAuthenticated ? req.session.pubkey : null,
+        ...(passkeysOn() ? { passkeys: true } : {})
     });
 }
 
@@ -442,6 +446,9 @@ module.exports = {
     handleAuthTest,
     handleAuthVerifyUser,
     handleAuthLoginUser,
+    verifyLoginEvent,
+    finalizeAuthenticatedSession,
+    refusedWithoutHttps,
     authMiddleware,
     isOwner,
     isOwnerOrAdmin,

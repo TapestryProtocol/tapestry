@@ -11,8 +11,8 @@
  * with a response object of their own (src/firmware/install.js). The second time it judges the session.
  */
 
-const session = require('express-session');
 const { mayRead, isAlwaysOpen } = require('../lib/readAccess');
+const { loadSession } = require('./loadSession');
 
 const CLOSED = Object.freeze({ success: false, code: 'sign-in-required', error: 'Sign in as the owner or an admin to open this.' });
 
@@ -44,10 +44,10 @@ function close(req, res) {
 
 /** @param {object} sessionOptions  the app's own express-session options, so both read a session the same way */
 function readAccessGate(sessionOptions) {
-  const loadSession = session(sessionOptions);
+  const load = loadSession(sessionOptions);
   return function gate(req, res, next) {
     if (mayRead(req) || isAlwaysOpen(req.method, req.path)) return next();
-    return loadSession(req, res, (err) => {
+    return load(req, res, (err) => {
       if (err) console.error(`Read access: a session could not be read (${err.code || err.name}), so the request got the closed answer.`);
       if (!err && mayRead(req)) return next();
       return close(req, res);

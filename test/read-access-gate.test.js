@@ -168,6 +168,8 @@ const OPEN = [
   ['GET', '/api/auth/status'], ['POST', '/api/auth/verify'], ['POST', '/api/auth/verify-user'], ['POST', '/api/auth/login'], ['POST', '/api/auth/login-user'],
   ['POST', '/api/auth/logout'], ['GET', '/api/ready'], ['GET', '/robots.txt'],
 ];
+// Open only while passkeys are on, and they are off here. test/passkey-sign-in.test.js asks them with passkeys on.
+const OPEN_WITH_PASSKEYS = ['sign-in/options', 'sign-in', 'setup/options', 'setup'].map((p) => ['POST', `/api/auth/passkey/${p}`]);
 
 test('the page to sign in on, what it needs, the sign-in itself, the ready check and robots.txt are open, and nothing else is', async () => {
   for (const [method, p] of OPEN) {
@@ -185,7 +187,10 @@ test('the page to sign in on, what it needs, the sign-in itself, the ready check
   }
   const { ALWAYS_OPEN } = require('../src/lib/readAccess');
   assert(Object.isFrozen(ALWAYS_OPEN) && ALWAYS_OPEN.every(Object.isFrozen), 'the list is frozen');
-  const unused = ALWAYS_OPEN.filter((e) => !OPEN.some(([m, p]) => m === e.method && (e.pattern ? e.pattern.test(p) : e.path === p)));
+  for (const [method, p] of OPEN_WITH_PASSKEYS) assertRefused(await brain.ask({ method, path: p }), `${method} ${p}, with passkeys off`);
+  const conditional = ALWAYS_OPEN.filter((e) => e.when);
+  assert(show(conditional.map((e) => [e.method, e.path])) === show(OPEN_WITH_PASSKEYS), `the entries with a condition are the passkey ones; got ${show(conditional)}`);
+  const unused = ALWAYS_OPEN.filter((e) => !e.when && !OPEN.some(([m, p]) => m === e.method && (e.pattern ? e.pattern.test(p) : e.path === p)));
   assert(unused.length === 0, `the list opens nothing that this test does not name; got ${show(unused)}`);
 });
 

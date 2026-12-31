@@ -290,6 +290,479 @@ paths:
                     type: boolean
                   pubkey:
                     type: string
+                  passkeys:
+                    type: boolean
+                    description: True while the owner can sign in with a passkey here, and otherwise not there
+
+  /api/auth/passkey/sign-in/options:
+    post:
+      tags: [Auth]
+      summary: Ask what a device needs, to sign in with a passkey
+      description: >-
+        The first step of the owner's sign-in with a passkey. The answer names no passkey and is the same whether or not one is saved.
+        It is kept in the session with what it is for, for five minutes and one answer.
+        The route is there only while `TAPESTRY_PASSKEYS` is on.
+      responses:
+        '200':
+          description: The question for the device
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyQuestion'
+        '400':
+          description: With TAPESTRY_SECURE_COOKIE=on, the request did not arrive over HTTPS (code https-required)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+
+  /api/auth/passkey/sign-in:
+    post:
+      tags: [Auth]
+      summary: Sign in with a passkey
+      description: >-
+        The second step. A good answer gives the owner's session, which ends when its passkey is removed. Every answer that is not good gets
+        the same refusal; only the holder of a removed passkey is told that it was removed.
+        The route is there only while `TAPESTRY_PASSKEYS` is on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answer]
+              properties:
+                answer:
+                  type: object
+                  description: The device's answer to the question
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          description: The answer was not accepted (code not-accepted), or its passkey was removed (code removed-passkey)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+        '503':
+          description: The passkeys file can't be read (code unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+
+  /api/auth/passkey/setup/options:
+    post:
+      tags: [Auth]
+      summary: Ask what a device needs, to add a passkey with a one-time link
+      description: >-
+        Takes the secret of a link that `bin/passkey-link.js` or `POST /api/auth/passkey/link` made, and does not use the link up.
+        It is kept in the session with what it is for, for five minutes and one answer.
+        The route is there only while `TAPESTRY_PASSKEYS` is on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [secret]
+              properties:
+                secret:
+                  type: string
+                  description: What follows `#setup=` in the link
+      responses:
+        '200':
+          description: The question for the device
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyQuestion'
+        '400':
+          description: The link does not work (code link-not-good)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+        '409':
+          description: The owner has ten passkeys (code too-many)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+        '503':
+          description: The passkeys file can't be read (code unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+
+  /api/auth/passkey/setup:
+    post:
+      tags: [Auth]
+      summary: Add a passkey with a one-time link
+      description: >-
+        Saves the new passkey for the owner, uses the link up, and signs the caller in as the owner.
+        The route is there only while `TAPESTRY_PASSKEYS` is on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [secret, answer]
+              properties:
+                secret:
+                  type: string
+                  description: What follows `#setup=` in the link
+                answer:
+                  type: object
+                  description: The device's answer to the question
+      responses:
+        '200':
+          description: The passkey is saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, passkey]
+                properties:
+                  success:
+                    type: boolean
+                  passkey:
+                    type: integer
+                    description: The new passkey's number
+        '400':
+          description: The link does not work (code link-not-good), or the answer was not accepted (code not-accepted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+        '409':
+          description: The owner has ten passkeys (code too-many), or this one is saved already (code already-saved)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+        '503':
+          description: The passkeys file can't be read (code unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+
+  /api/auth/passkey/list:
+    get:
+      tags: [Auth]
+      summary: The owner's passkeys
+      description: >-
+        The passkeys that count at this address, for the owner alone.
+        The route is there only while `TAPESTRY_PASSKEYS` is on.
+      responses:
+        '200':
+          description: The passkeys
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, most, passkeys]
+                properties:
+                  success:
+                    type: boolean
+                  most:
+                    type: integer
+                    description: How many an owner can have
+                  passkeys:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Passkey'
+        '401':
+          description: Nobody is signed in, or a local caller has no session
+        '403':
+          description: The caller is not the owner
+        '503':
+          description: The passkeys file can't be read (code unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+
+  /api/auth/passkey/approve/options:
+    post:
+      tags: [Auth]
+      summary: Ask what a device needs, to approve one thing
+      description: >-
+        For the owner alone, before adding a passkey here, making a link or removing a passkey. The approval is good for that one thing.
+        It is kept in the session with what it is for, for five minutes and one answer.
+        The route is there only while `TAPESTRY_PASSKEYS` is on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to]
+              properties:
+                to:
+                  type: string
+                  description: '`add`, `link` or `remove`'
+                passkey:
+                  type: integer
+                  description: The number of the passkey to remove, with `remove`
+      responses:
+        '200':
+          description: The question for the device. With `remove`, `text` is what a Nostr signature must hold instead
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyQuestion'
+        '401':
+          description: Nobody is signed in, or a local caller has no session
+        '403':
+          description: The caller is not the owner
+        '400':
+          description: '`to` is none of the three (code not-accepted)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+        '409':
+          description: There is no passkey to approve with, or none with this number (code no-passkey)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+        '503':
+          description: The passkeys file can't be read (code unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+
+  /api/auth/passkey/add/options:
+    post:
+      tags: [Auth]
+      summary: Ask what a device needs, to make another passkey here
+      description: >-
+        Takes the approval that `POST /api/auth/passkey/approve/options` asked for with `add`. A Nostr signature is not one.
+        It is kept in the session with what it is for, for five minutes and one answer.
+        The route is there only while `TAPESTRY_PASSKEYS` is on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approval]
+              properties:
+                approval:
+                  type: object
+                  description: The device's answer to the approval
+      responses:
+        '200':
+          description: The question for the device
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyQuestion'
+        '401':
+          description: Nobody is signed in, or a local caller has no session
+        '403':
+          description: The caller is not the owner
+        '400':
+          description: The approval was not accepted (code not-accepted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+        '409':
+          description: The owner has ten passkeys (code too-many)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+        '503':
+          description: The passkeys file can't be read (code unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+
+  /api/auth/passkey/add:
+    post:
+      tags: [Auth]
+      summary: Save another passkey made here
+      description: >-
+        The last step of adding one on this device.
+        The route is there only while `TAPESTRY_PASSKEYS` is on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answer]
+              properties:
+                answer:
+                  type: object
+                  description: The device's answer to the question
+      responses:
+        '200':
+          description: The passkey is saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, passkey]
+                properties:
+                  success:
+                    type: boolean
+                  passkey:
+                    type: integer
+                    description: The new passkey's number
+        '401':
+          description: Nobody is signed in, or a local caller has no session
+        '403':
+          description: The caller is not the owner
+        '400':
+          description: The answer was not accepted, or the passkey that approved it was removed (code not-accepted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+        '409':
+          description: The owner has ten passkeys (code too-many), or this one is saved already (code already-saved)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+        '503':
+          description: The passkeys file can't be read (code unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+
+  /api/auth/passkey/link:
+    post:
+      tags: [Auth]
+      summary: Make a one-time link for another device
+      description: >-
+        Takes the approval that was asked for with `link`. The link works once, for 15 minutes, and cancels an earlier one.
+        The route is there only while `TAPESTRY_PASSKEYS` is on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approval]
+              properties:
+                approval:
+                  type: object
+                  description: The device's answer to the approval
+      responses:
+        '200':
+          description: The link
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, url, expires]
+                properties:
+                  success:
+                    type: boolean
+                  url:
+                    type: string
+                    description: The link, which is shown this once
+                  expires:
+                    type: string
+                    description: When it stops working
+        '401':
+          description: Nobody is signed in, or a local caller has no session
+        '403':
+          description: The caller is not the owner
+        '400':
+          description: The approval was not accepted (code not-accepted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+        '409':
+          description: The owner has ten passkeys (code too-many)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+        '503':
+          description: The passkeys file can't be read (code unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+
+  /api/auth/passkey/remove:
+    post:
+      tags: [Auth]
+      summary: Remove a passkey
+      description: >-
+        Takes the approval that was asked for with `remove` and this passkey, or an event signed by the owner's Nostr key: kind 22242 or
+        27235, with the question's challenge in its `challenge` tag and the question's `text` as its content. The sessions the passkey opened
+        end at their next request.
+        The route is there only while `TAPESTRY_PASSKEYS` is on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [passkey]
+              properties:
+                passkey:
+                  type: integer
+                  description: The passkey's number
+                approval:
+                  type: object
+                  description: The device's answer to the approval
+                event:
+                  type: object
+                  description: The signed event, instead of an approval
+      responses:
+        '200':
+          description: The passkey is removed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, passkey, left]
+                properties:
+                  success:
+                    type: boolean
+                  passkey:
+                    type: integer
+                    description: The removed passkey's number
+                  left:
+                    type: integer
+                    description: How many are left
+        '401':
+          description: Nobody is signed in, or a local caller has no session
+        '403':
+          description: The caller is not the owner
+        '400':
+          description: The approval or the signature was not accepted (code not-accepted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
+        '503':
+          description: The passkeys file can't be read (code unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyRefusal'
 
   /api/auth/user-classification:
     get:
@@ -7385,6 +7858,53 @@ components:
         code:
           type: string
           enum: [https-required]
+        error:
+          type: string
+    PasskeyQuestion:
+      type: object
+      required: [success, options]
+      properties:
+        success:
+          type: boolean
+        options:
+          type: object
+          description: What the browser's passkey call takes, with its bytes as base64url
+        text:
+          type: string
+          description: The text a Nostr signature must hold to remove the passkey. Only there for a removal
+    Passkey:
+      type: object
+      required: [n, added, lastUsed, synced, keptIn, thisSession]
+      properties:
+        n:
+          type: integer
+          description: Its number, which no other passkey of this instance gets
+        added:
+          type: string
+        lastUsed:
+          type: string
+          nullable: true
+        synced:
+          type: boolean
+          description: Whether it can be on several devices of the person's
+        keptIn:
+          type: string
+          nullable: true
+          description: "`platform` for the device itself, `cross-platform` for another one, or null when the browser didn't say"
+        thisSession:
+          type: boolean
+          description: Whether this session was opened with it
+    PasskeyRefusal:
+      type: object
+      required: [success, code, error]
+      additionalProperties: false
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        code:
+          type: string
+          enum: [not-accepted, removed-passkey, link-not-good, no-passkey, already-saved, too-many, unavailable, https-required]
         error:
           type: string
     AuthLoginRefusal:

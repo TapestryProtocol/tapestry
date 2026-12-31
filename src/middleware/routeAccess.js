@@ -18,6 +18,7 @@
  *                         through the operations, where the protected-concepts guard holds it
  *   kind    'read'        changes nothing and starts no heavy work
  *           'action'      changes something the instance keeps, or starts heavy work, whatever the HTTP method
+ *   when    optional: the entry counts only while when() says so
  *   why     required on every action open to 'public' or 'signed-in'. Those entries ARE the allowlist (story AC-4):
  *           each says who may use it and why. Anything else is the owner's side's.
  *
@@ -39,6 +40,8 @@
  * the owner-or-local handler checks, the owner-only parameter checks); the table never widens what they allow.
  */
 
+const { isOn: passkeysOn } = require('../lib/passkeys/setting');
+
 const ACCESS_ORDER = Object.freeze(['public', 'signed-in', 'owner', 'owner-only']);
 const KINDS = new Set(['read', 'action']);
 const KEY_RE = /^(GET|HEAD|POST|PUT|PATCH|DELETE|USE) \/\S*$/;
@@ -50,8 +53,12 @@ const OWNER_ONLY_READ = Object.freeze({ access: 'owner-only', kind: 'read' });
 const OWNER_ONLY_ACTION = Object.freeze({ access: 'owner-only', kind: 'action' });
 /** An allowlist entry: an action opened to `access` ('public' or 'signed-in'), with the reason. */
 const allow = (access, why) => Object.freeze({ access, kind: 'action', why });
+/** An entry for a route that is there only while passkeys are on. While they are off, the table doesn't have it. */
+const whenPasskeys = (entry) => Object.freeze({ ...entry, when: passkeysOn });
 
 const WHY_HANDSHAKE = 'The sign-in handshake: it must work before anyone is signed in (ADR 0003).';
+const WHY_PASSKEY_SIGN_IN = 'The sign-in with a passkey: it must work before anyone is signed in (ADR 0016).';
+const WHY_PASSKEY_LINK = 'Adds a passkey with a one-time link, before anyone is signed in; the handler asks for the link (ADR 0016).';
 const WHY_MY_HEADERS = 'Your own list headers, signed by your own browser signer.';
 const WHY_MY_ASSISTANT_HEADERS = 'Your own Assistant dispositions its own list header; bound to your session.';
 
@@ -134,6 +141,16 @@ const ROUTE_ACCESS = Object.freeze({
   'POST /api/auth/login': allow('public', WHY_HANDSHAKE),
   'POST /api/auth/login-user': allow('public', WHY_HANDSHAKE),
   'POST /api/auth/logout': allow('public', "Signing out ends your own session; harmless without one (ADR 0003)."),
+  'POST /api/auth/passkey/add': whenPasskeys(OWNER_ONLY_ACTION),
+  'POST /api/auth/passkey/add/options': whenPasskeys(OWNER_ONLY_ACTION),
+  'POST /api/auth/passkey/approve/options': whenPasskeys(OWNER_ONLY_ACTION),
+  'POST /api/auth/passkey/link': whenPasskeys(OWNER_ONLY_ACTION),
+  'GET /api/auth/passkey/list': whenPasskeys(OWNER_ONLY_READ),
+  'POST /api/auth/passkey/remove': whenPasskeys(OWNER_ONLY_ACTION),
+  'POST /api/auth/passkey/setup': whenPasskeys(allow('public', WHY_PASSKEY_LINK)),
+  'POST /api/auth/passkey/setup/options': whenPasskeys(allow('public', WHY_PASSKEY_LINK)),
+  'POST /api/auth/passkey/sign-in': whenPasskeys(allow('public', WHY_PASSKEY_SIGN_IN)),
+  'POST /api/auth/passkey/sign-in/options': whenPasskeys(allow('public', WHY_PASSKEY_SIGN_IN)),
   'POST /api/auth/sign-up-new-customer': allow('signed-in',
     "Makes the caller a customer of this instance; the handler admits a guest only while the owner's open sign-up is on."),
   'GET /api/auth/status': PUBLIC_READ,
@@ -572,7 +589,7 @@ function compiled() {
     if (method === 'USE') continue; // a mount outside the API prefix, never resolved per request
     if (!map.has(method)) map.set(method, []);
     const re = pathToRegexp(key.slice(sp + 1), [], { ...EXPRESS_ROUTE_OPTIONS });
-    map.get(method).push({ key, re, access: v.access });
+    map.get(method).push({ key, re, access: v.access, when: v.when });
   }
   byMethod = map;
   return byMethod;
@@ -584,7 +601,7 @@ function compiled() {
  */
 function matching(method, reqPath) {
   const m = String(method || '').toUpperCase();
-  const hits = (want) => (compiled().get(want) || []).filter((e) => e.re.test(reqPath));
+  const hits = (want) => (compiled().get(want) || []).filter((e) => (!e.when || e.when()) && e.re.test(reqPath));
   return m === 'HEAD' ? hits('HEAD').concat(hits('GET')) : hits(m);
 }
 

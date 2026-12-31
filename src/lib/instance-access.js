@@ -14,9 +14,14 @@
  *   TAPESTRY_SECURE_COOKIE  `on`, exactly, keeps the session cookie to HTTPS. Unset, empty or `off` leave it as it is;
  *                         bin/control-panel.js refuses to start on anything else.
  *
- * It requires nothing and reads process.env on each call, so a test can change a setting between two calls and the
+ * problems() and bootLines() also carry the lines of the passkey setting (ADR security-auth-exposure/0016), which
+ * src/lib/passkeys/setting.js reads.
+ *
+ * It requires nothing else and reads process.env on each call, so a test can change a setting between two calls and the
  * middleware answers each request by the value it finds then.
  */
+
+const passkeys = require('./passkeys/setting');
 
 const HOST = 'CONTROL_PANEL_HOST';
 const TRUST = 'TAPESTRY_LOCAL_TRUST';
@@ -136,12 +141,14 @@ function isDirectLocal(req) {
  * value; [] when there is none.
  */
 function problems() {
-  return [[TRUST, 'on'], [SECURE_COOKIE, 'off']]
+  const onOrOff = [[TRUST, 'on'], [SECURE_COOKIE, 'off']]
     .filter(([name]) => ![undefined, '', 'on', 'off'].includes(process.env[name]))
     .map(([name, unset]) => `${name} must be "on" or "off" (unset means ${unset}). The server did not start.`);
+  return [...onOrOff, ...passkeys.problems()];
 }
 
-/** The three lines the server logs once it listens: the address, whether local trust is on, and whether the cookie's setting is. */
+/** The lines the server logs once it listens: the address, whether local trust is on, and whether the cookie's setting is.
+ * With passkeys turned on, one more says where they work, or why they don't. */
 function bootLines() {
   const host = listenHost();
   return [
@@ -152,6 +159,7 @@ function bootLines() {
     secureCookieOn()
       ? `The session cookie is kept to HTTPS (${SECURE_COOKIE}=on).`
       : `The session cookie's HTTPS setting is off (${SECURE_COOKIE} is not on).`,
+    ...passkeys.bootLines(),
   ];
 }
 

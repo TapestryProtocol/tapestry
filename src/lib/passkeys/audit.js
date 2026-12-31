@@ -10,7 +10,7 @@ const { makeFolder, coded } = require('./files');
 
 const EVENTS = new Set(['link-made', 'added', 'signed-in', 'removed', 'refused']);
 const REASONS = new Set([
-  'by-host', 'by-passkey', 'by-nostr-key', 'last-one', 'not-accepted', 'link-not-good', 'removed-passkey', 'counter', 'too-many',
+  'by-host', 'by-passkey', 'by-nostr-key', 'not-accepted', 'link-not-good', 'removed-passkey', 'counter', 'too-many',
 ]);
 const FIELDS = new Set(['passkey', 'reason']);
 const MINUTE = 60 * 1000;

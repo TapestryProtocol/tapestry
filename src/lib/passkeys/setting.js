@@ -47,6 +47,9 @@ function address() {
   return siteId ? { origin: `https://${siteId}`, siteId } : null;
 }
 
+/** Whether passkeys work here. The two lists of routes ask it. */
+const isOn = () => address() !== null;
+
 /** Why passkeys don't work here, as a sentence, or null when they do. */
 function whyNot() {
   if (address()) return null;
@@ -72,4 +75,4 @@ function bootLines() {
     : `Passkeys are on at ${at.origin}.`];
 }
 
-module.exports = { address, whyNot, problems, bootLines };
+module.exports = { address, isOn, whyNot, problems, bootLines };

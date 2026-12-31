@@ -9,12 +9,12 @@
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
-const session = require('express-session');
 const cors = require('cors');
 const WebSocket = require('ws');
 const { useWebSocketImplementation } = require('nostr-tools/pool');
 const { authMiddleware } = require('./middleware/auth');
 const { appFiles, sendAppPage, sendOlderPage } = require('./middleware/appPage');
+const { loadSession } = require('./middleware/loadSession');
 const { ownOrigin } = require('./middleware/ownOrigin');
 const { readAccessGate } = require('./middleware/readAccessGate');
 const { SecureSessionStore } = require('./middleware/secureSessionStore');
@@ -28,6 +28,7 @@ useWebSocketImplementation(WebSocket);
 
 // Import API modules
 const api = require('./api');
+const passkeys = require('./api/auth/passkeys');
 
 // Import centralized configuration utility
 const { getConfigFromFile } = require('./utils/config');
@@ -152,6 +153,8 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
         });
     }));
 
+    // The passkey routes read their own bodies, which are small (ADR security-auth-exposure/0016 Decision 12).
+    app.use(passkeys.AT, passkeys.passkeyBody());
     app.use(express.json({ limit: '100mb' }));
     app.use(express.urlencoded({ extended: true, limit: '100mb' }));
 
@@ -251,7 +254,7 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
     });
 
     // Session middleware. It skips a request whose session the gate has read.
-    app.use(session(sessionOptions));
+    app.use(loadSession(sessionOptions));
 
     // Legacy Brainstorm pages — served under /legacy/
     app.get('/legacy', (req, res) => {

@@ -78,14 +78,18 @@ function createStore({ dir, now = Date.now }) {
     /** Whether a passkey was ever saved with this link. */
     linkUsed(link) { return read().passkeys.some((p) => p.from === link); },
 
-    /** Save a new passkey; → its number. Throws `too-many`, `already-saved` or `link-used`. */
-    add(passkey) {
+    /**
+     * Save a new passkey; → its number. Throws `too-many`, `already-saved` or `link-used`. `before(n)` runs when all is
+     * judged and nothing is written yet, and a throw from it saves nothing.
+     */
+    add(passkey, before = () => {}) {
       const { next, passkeys } = read();
       if (passkeys.some((p) => p.id === passkey.id)) throw coded('already-saved', 'This passkey is already saved.');
       if (passkey.from.startsWith('link:') && passkeys.some((p) => p.from === passkey.from)) throw coded('link-used', 'This link was already used.');
       if (passkeys.filter((p) => isLive(p, passkey.owner, passkey.address)).length >= MOST) throw coded('too-many', `An owner can have ${MOST} passkeys.`);
       const saved = { ...passkey, n: next, added: new Date(now()).toISOString(), lastUsed: null, removed: false };
       if (!isPasskey(saved)) throw new TypeError('The passkey to save is missing a field.');
+      before(next);
       write({ next: next + 1, passkeys: [...passkeys, saved] });
       return next;
     },

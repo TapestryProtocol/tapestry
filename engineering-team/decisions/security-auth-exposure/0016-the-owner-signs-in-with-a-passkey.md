@@ -92,16 +92,16 @@ No concepts, event kinds or firmware are touched.
      The command says to send it to nobody else.
 
 5. **What is checked, at setup and at every approval.** The library checks the challenge, the kind of answer, the origin,
-   the site id, the person check, the signature and the counter. This server adds what the library leaves to its caller:
+   the site id, the person check and the signature. This server adds what the library leaves to its caller:
    - An answer marked as made inside another site's frame is refused, whether or not the browser names the outer site.
    - A request from another origin starts no session and keeps no waiting request, as with the Nostr sign-in.
    - The waiting request is taken out of the session before anything is checked, so it is used at most once. It runs out
      after five minutes.
    - An owner handle in the answer must be the stored one. It is random, and is never the Nostr key or made from it.
    - The passkey must be live, made for this address, and belong to the key that owns the instance now.
-   - The counter and the link are looked at again in the same step that saves, so two answers can't both pass on one counter or
-     one link.
-   - Setup asks for no attestation, and for a passkey that the device can offer without being told which.
+   - The counter and the link are judged in the same step that saves, so two answers can't both pass on one counter or one link.
+   - Setup asks for no certificate (attestation), and for a passkey that the device can offer without being told which. An
+     answer that brings a certificate is refused, because checking one can make the server ask other servers.
 
 6. **What a passkey sign-in gives.** The same session as the Nostr sign-in, made by `finalizeAuthenticatedSession` for the
    owner's key. The session also remembers which passkey opened it. Removing that passkey, or turning the setting off, ends
@@ -143,7 +143,8 @@ No concepts, event kinds or firmware are touched.
       and the instance can't tell. The guide to restoring such a copy says to delete `passkeys/` first.
 
 11. **The audit file.** `passkeys/audit.log` has a line for each link made, setup, sign-in, removal and refusal, with the time, a
-    short passkey number and a plain reason. It holds times and nothing of what is in the instance, and never a link, a challenge, an answer or a full id. Refusals are written
+    short passkey number and a plain reason. It holds times and nothing of what is in the instance, and never a link, a
+    challenge, an answer or a full id. Refusals are written
     a few times a minute at most, and the file has a size limit. A setup whose line can't be written is refused. A sign-in
     or a removal goes ahead and logs a warning.
 
@@ -170,7 +171,8 @@ CI run. The root `package.json` says Node 18 or later and would say 22. The vers
 - **Trying it on a real phone** takes one hosted test instance with the setting on, because a phone can't open another machine's
   `localhost`. That is a change to that instance's settings and is made apart from this work.
 - Not tested: Android, approving on one device for another, and password managers other than the browser's and the system's.
-- **Later:** a way to make a first link that doesn't need the host, passkeys for the MCP server's pages, telling a device to drop a removed passkey, and accepting another signer as
+- **Later:** a way to make a first link that doesn't need the host, passkeys for the MCP server's pages, telling a device to
+  drop a removed passkey, and accepting another signer as
   proof of the site. Such a signer would have to prove the site, the one request, that it is fresh, and the owner.
 - **Firmware reinstall required?** No.
 
@@ -185,13 +187,15 @@ Each part can be replaced alone.
 - **`src/lib/passkeys/audit.js`:** the audit file.
 - **`src/api/auth/passkeys.js`:** the routes under `/api/auth/passkey/`.
 - **`src/middleware/auth.js`:** the session remembers its passkey.
-- **New `src/lib/loadSession.js`:** the one place that loads a session. It drops one whose passkey no longer stands. The
+- **New `src/middleware/loadSession.js`:** the one place that loads a session. It drops one whose passkey no longer stands. The
   read-access gate, the routes and the check route that the web server asks all load sessions through it.
 - **`src/lib/readAccess.js`, `src/middleware/routeAccess.js`:** the sign-in and link routes, each as one method and
-  one exact path with its reason. Listing, adding and removing are `owner-only`.
+  one exact path with its reason. Listing, adding and removing are `owner-only`. Every entry has a `when`, and neither list has
+  the entry while passkeys are off. A caller then gets the answer of a path that isn't there.
 - **Tests:** a stand-in authenticator in `test/helpers/`, over the real app. It covers each check failing alone, two instances on
   `localhost` with different ports, and a new process on the same data folder. A sweep shows that a session whose passkey was
-  removed gets a stranger's answer on every route. With the setting off, the list of open paths answers as before. A browser run with a virtual authenticator
+  removed gets a stranger's answer on every route. With the setting off, the list of open paths answers as before. A browser
+  run with a virtual authenticator
   isn't part of CI.
 
 ## Out of scope
