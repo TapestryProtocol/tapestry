@@ -119,7 +119,7 @@ docker exec tapestry curl -s localhost:7778/api/read-access
 
 ### Passkeys
 
-The owner can sign in with a passkey, which a device keeps and approves with a fingerprint, a face or its code. It gives the same session as the owner's Nostr key, and the Nostr key goes on working. Passkeys are off unless you turn them on.
+The owner can sign in with a passkey, which a device keeps and approves with a fingerprint, a face or its code. It gives the same session as the owner's Nostr key, and the Nostr key goes on working. Passkeys are off unless you turn them on. A brain made from `deploy/templates/brain.compose.yml` has them on.
 
 | `TAPESTRY_PASSKEYS` | What it does |
 |---------------------|--------------|
