@@ -14,7 +14,7 @@ const cors = require('cors');
 const WebSocket = require('ws');
 const { useWebSocketImplementation } = require('nostr-tools/pool');
 const { authMiddleware } = require('./middleware/auth');
-const { appFiles, sendAppPage } = require('./middleware/appPage');
+const { appFiles, sendAppPage, sendOlderPage } = require('./middleware/appPage');
 const { ownOrigin } = require('./middleware/ownOrigin');
 const { readAccessGate } = require('./middleware/readAccessGate');
 const { SecureSessionStore } = require('./middleware/secureSessionStore');
@@ -37,7 +37,7 @@ const {
 } = require('./utils/siteTrust');
 
 // Helper function to serve HTML files
-function serveHtmlFile(filename, res) {
+function serveHtmlFile(filename, req, res) {
     console.log(`[SERVER] Attempting to serve file: ${filename}`);
     
     try {
@@ -66,16 +66,16 @@ function serveHtmlFile(filename, res) {
         // Determine which file to serve
         if (customersExists) {
             console.log(`[SERVER] Serving from customers directory: ${customersPath}`);
-            res.sendFile(customersPath);
+            sendOlderPage(customersPath, req, res);
         } else if (manageExists) {
             console.log(`[SERVER] Serving from manage directory: ${managePath}`);
-            res.sendFile(managePath);
+            sendOlderPage(managePath, req, res);
         } else if (pagesExists) {
             console.log(`[SERVER] Serving from pages directory: ${pagesPath}`);
-            res.sendFile(pagesPath);
+            sendOlderPage(pagesPath, req, res);
         } else if (originalExists) {
             console.log(`[SERVER] Serving from original directory: ${originalPath}`);
-            res.sendFile(originalPath);
+            sendOlderPage(originalPath, req, res);
         } else {
             console.log(`[SERVER] File not found in either location: ${filename}`);
             res.status(404).send(`File not found: ${filename}<br>
@@ -255,12 +255,12 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
 
     // Legacy Brainstorm pages — served under /legacy/
     app.get('/legacy', (req, res) => {
-        serveHtmlFile('index.html', res);
+        serveHtmlFile('index.html', req, res);
     });
     app.get('/legacy/:filename.html', (req, res) => {
         const filename = req.params.filename + '.html';
         console.log(`[SERVER] Legacy route hit: /legacy/${filename}`);
-        serveHtmlFile(filename, res);
+        serveHtmlFile(filename, req, res);
     });
 
     // Redirect bare /*.html requests to /legacy/*.html so internal links in

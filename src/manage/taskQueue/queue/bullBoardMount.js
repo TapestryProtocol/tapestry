@@ -37,6 +37,8 @@ function mountBullBoard(app, { queues, authMiddleware }) {
   const { createBullBoard } = require('@bull-board/api');
   const { BullMQAdapter } = require('@bull-board/api/bullMQAdapter');
   const { ExpressAdapter } = require('@bull-board/express');
+  const { isV2 } = require('../../../lib/installedFirmware');
+  const { BRAIN_ICON } = require('../../../lib/brainHome');
 
   const serverAdapter = new ExpressAdapter();
   serverAdapter.setBasePath('/admin/queues');
@@ -48,6 +50,8 @@ function mountBullBoard(app, { queues, authMiddleware }) {
       uiConfig: {
         boardTitle: 'Tapestry Task Queue (owner only)',
         boardLogo: { path: '' },
+        // On a brain the tab has the brain's icon. Only the owner gets this page (ADR brain-home/0006).
+        ...(isV2() ? { favIcon: { default: BRAIN_ICON, alternative: BRAIN_ICON } } : {}),
         // Story #19 / ADR 0017 — back-link from BullBoard's header to the
         // Tapestry dashboard so operators close the navigation loop.
         miscLinks: [
