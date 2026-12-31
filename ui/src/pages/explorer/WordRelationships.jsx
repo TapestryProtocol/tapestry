@@ -131,7 +131,7 @@ function DirectionCard({ direction, title, bucket, view, reading, asked, onPage,
             {...drawn}
             tone={rows.map((row) => (selectedPreviewKey === `rel:${row.type}:${row.from}:${row.to}` ? 'black' : 'white'))}
           />
-          <table role={role('table')} className={['explorer-table', 'explorer-table-close', change && 'explorer-rel-change-table', folded && 'explorer-table-folded explorer-table-unsorted'].filter(Boolean).join(' ')}>
+          <table role={role('table')} className={['explorer-table', 'explorer-table-close', 'explorer-word-rel-table', change && 'explorer-rel-change-table', folded && 'explorer-table-folded explorer-table-unsorted'].filter(Boolean).join(' ')}>
             <thead role={role('rowgroup')}>
               <tr role={role('row')}>
                 <th scope="col" role={role('columnheader')} className="body-small" style={folded ? undefined : { width: '30%' }}>{WORDS.X138[2]}</th>

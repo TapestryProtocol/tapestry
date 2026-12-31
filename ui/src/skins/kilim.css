@@ -940,6 +940,10 @@
   padding-block: var(--space-0-5);
   padding-left: var(--tp-lane);
 }
+[data-skin="1"] .explorer .explorer-woven .explorer-word-rel-table:not(.explorer-table-folded) > :is(thead, tbody) > tr > th:first-child {
+  box-sizing: content-box;
+  padding-right: var(--space-2);
+}
 [data-skin="1"] .explorer .explorer-woven .explorer-table tbody td:last-child {
   padding-right: calc(var(--tp-slant) + var(--space-2));
 }
@@ -966,7 +970,6 @@
   clip-path: polygon(var(--tp-slant) 0, 100% 0, calc(100% - var(--tp-slant)) 100%, 0 100%);
 }
 [data-skin="1"] .explorer .explorer-several .explorer-choice:hover:not(:disabled, [aria-disabled="true"]) {
-  border-color: transparent;
   background: var(--tp-bar);
   text-decoration: underline 2px;
   text-underline-offset: 4px;
@@ -995,7 +998,7 @@
 }
 @media (max-width: 860px) {
   [data-skin="1"] .explorer .explorer-several .explorer-choice {
-    padding-inline: 20px;
+    padding-inline: 16px;
   }
 }
 @media (forced-colors: active) {
@@ -1003,15 +1006,19 @@
     gap: 6px;
     padding-right: 0;
   }
-  [data-skin="1"] .explorer .explorer-several .explorer-choice {
+  [data-skin="1"] .explorer .explorer-several .explorer-choice:is(*, :hover) {
     margin-right: 0;
     border: 2px solid ButtonText;
     clip-path: none;
   }
-  [data-skin="1"] .explorer .explorer-several .explorer-choice[aria-pressed="true"] {
-    border-color: SelectedItem;
+  [data-skin="1"] .explorer .explorer-several .explorer-choice[aria-pressed="true"]:is(*, :hover) {
+    border: 2px solid ButtonText;
     background: SelectedItem;
     color: SelectedItemText;
+  }
+  [data-skin="1"] .explorer .explorer-several .explorer-choice:is(:disabled, [aria-disabled="true"]) {
+    border: 2px solid GrayText;
+    color: GrayText;
   }
 }
 /* The choices one under the other are bars of one list, as the rows are. */
@@ -1118,6 +1125,9 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 5px;
+  }
+  [data-skin="1"] .explorer .explorer-woven .explorer-rel-change-table:not(.explorer-table-folded) tr {
+    grid-template-columns: minmax(max-content, calc(var(--tp-lane) + 27%)) minmax(0, 4.5fr) minmax(0, 2.5fr) auto;
   }
   [data-skin="1"] .explorer .explorer-woven .explorer-rel-change-table:not(.explorer-table-folded) td.explorer-rel-controls {
     padding-left: var(--tp-lane);

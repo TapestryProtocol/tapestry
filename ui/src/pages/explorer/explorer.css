@@ -1252,6 +1252,15 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+.explorer .explorer-several {
+  max-width: 100%;
+}
+.explorer .explorer-several .explorer-choice {
+  max-width: 100%;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
 /* X246 under the label buttons on a graph too large to list at once: a caption, in line with the filter row's edge
    (ADR tapestry-explorer-nodes/0001 Amendment 3). */
 .explorer .explorer-choices-caption {
@@ -2324,6 +2333,14 @@
 }
 .explorer .explorer-word-rel-heading {
   margin: 0;
+}
+/* A word relationship's type name stays whole above the fold width, and its heading stays on one line. */
+.explorer .explorer-word-rel-table:not(.explorer-table-folded) thead th:first-child {
+  white-space: nowrap;
+}
+.explorer .explorer-word-rel-table:not(.explorer-table-folded) tbody th {
+  overflow-wrap: normal;
+  white-space: nowrap;
 }
 .explorer .explorer-word-rel-other {
   display: flex;

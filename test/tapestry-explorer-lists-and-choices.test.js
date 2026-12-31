@@ -13,6 +13,7 @@ const { all, text, press } = require('./helpers/jsxRender');
 const { mountExplorer, jsonResp, keys } = require('./tapestry-explorer-tapestry.test.js').helpers;
 const FX = require('./helpers/conceptHeadersFixture');
 const { WORDS } = require('../src/lib/explorerWords.js');
+const { parseCss } = require('./appearance-setting.test.js').helpers;
 const { INTEGRATION_WORDS } = require('../src/lib/explorerIntegrationGraph.js');
 const { TRUST_WORDS } = require('../src/lib/explorerTrust.js');
 const { NOT_SET } = require('../src/lib/explorerConcept.js');
@@ -265,36 +266,6 @@ const graph = (over = () => null) => (s) => {
     default: return null;
   }
 };
-
-/** Renders `start` and records every Loom layer props object rendered on the current pass. */
-async function on(start, opts, fn) {
-  let layers = [];
-  const orig = globalThis.__lcRenderReset;
-  const app = await mountExplorer({
-    start, width: 1440, role: 'owner', ...opts, answer: graph(opts.over || undefined),
-    stubs: () => ({
-      'skins/Loom': {
-        __esModule: true,
-        default: (props) => {
-          layers.push(props);
-          return null;
-        },
-      },
-    }),
-  });
-  const freshLayers = () => {
-    // jsxRender re-renders the whole tree on each state update; keep only the last render's occurrences by reading the
-    // trailing slice matching the mounted Loom count via a marker pass isn't available, so instead track by index map:
-    return layers;
-  };
-  try {
-    await settle(app);
-    return await fn(app, () => app.env.tree, () => layers, () => { layers = []; });
-  } finally {
-    globalThis.__lcRenderReset = orig;
-    app.cleanup();
-  }
-}
 
 /** Keeps the latest Loom props per unique render slot (rows selector + sequential order after clearing on click). */
 async function onLatest(start, opts, fn) {
@@ -761,6 +732,13 @@ test('LC15: Control 7 (TrustLens) carries explorer-several, keeps words and pres
     const second = all(byClass(tree(), 'explorer-trust-controls')[0], (n) => n.type === 'button')[1];
     same(second.props['aria-disabled'], true, 'unavailable second button keeps aria-disabled');
     assert(second.props['aria-describedby'], 'unavailable second button keeps aria-describedby');
+    // Pressing the unavailable button must do nothing while aria-disabled is set.
+    await press(app.env, second);
+    await settle(app);
+    const afterPress = all(byClass(tree(), 'explorer-trust-controls')[0], (n) => n.type === 'button');
+    same(afterPress[0].props['aria-pressed'], true, 'first button stays on after pressing unavailable second');
+    same(afterPress[1].props['aria-pressed'], false, 'unavailable second button stays unpressed after press');
+    assert(!flat(byClass(tree(), 'explorer-trust-lens')[0]).includes('Showing '), 'no filtered Showing note appears');
   });
 });
 
@@ -780,6 +758,253 @@ test('LC16: CSS rules for explorer-several match the design in both skins, and c
   await onLatest(`/explorer/concept/${DOG}/sets`, { width: 1440 }, (app, tree) => {
     same(byClass(tree(), 'explorer-several').length, 0, 'SetsTab link choices have no explorer-several');
   });
+});
+
+// ── Selectors Level 4 cascade helper for forced-colours checks ────────────────────────────────────────────────────
+
+function splitTop(str, sep = ',') {
+  const out = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < str.length; i += 1) {
+    const ch = str[i];
+    if (ch === '(' || ch === '[') depth += 1;
+    else if (ch === ')' || ch === ']') depth -= 1;
+    else if (ch === sep && depth === 0) { out.push(str.slice(start, i).trim()); start = i + 1; }
+  }
+  out.push(str.slice(start).trim());
+  return out.filter(Boolean);
+}
+
+function cmpSpec(a, b) {
+  for (let i = 0; i < 3; i += 1) if (a[i] !== b[i]) return a[i] - b[i];
+  return 0;
+}
+
+function maxSpec(list) {
+  return list.reduce((best, cur) => (cmpSpec(cur, best) > 0 ? cur : best), [0, 0, 0]);
+}
+
+/** Specificity [id, class/attr/pseudo-class, type] with :is() and :not() evaluated by Selectors Level 4. */
+function specOf(selector) {
+  let a = 0; let b = 0; let c = 0;
+  let i = 0;
+  while (i < selector.length) {
+    const ch = selector[i];
+    if (ch === ' ' || ch === '>' || ch === '+' || ch === '~' || ch === '*') { i += 1; continue; }
+    if (ch === '#') { a += 1; i += 1; while (i < selector.length && /[\w-]/.test(selector[i])) i += 1; continue; }
+    if (ch === '.') { b += 1; i += 1; while (i < selector.length && /[\w-]/.test(selector[i])) i += 1; continue; }
+    if (ch === '[') { b += 1; let d = 1; i += 1; while (i < selector.length && d > 0) { if (selector[i] === '[') d += 1; else if (selector[i] === ']') d -= 1; i += 1; } continue; }
+    if (ch === ':') {
+      if (selector[i + 1] === ':') { c += 1; i += 2; while (i < selector.length && /[\w-]/.test(selector[i])) i += 1; continue; }
+      i += 1;
+      let name = '';
+      while (i < selector.length && /[\w-]/.test(selector[i])) { name += selector[i]; i += 1; }
+      if (selector[i] === '(') {
+        let d = 1; const argStart = i + 1; i += 1;
+        while (i < selector.length && d > 0) { if (selector[i] === '(') d += 1; else if (selector[i] === ')') d -= 1; i += 1; }
+        const arg = selector.slice(argStart, i - 1);
+        if (name === 'is' || name === 'not' || name === 'has') {
+          const [ma, mb, mc] = maxSpec(splitTop(arg, ',').map(specOf));
+          a += ma; b += mb; c += mc;
+        } else if (name !== 'where') {
+          b += 1;
+        }
+      } else {
+        b += 1;
+      }
+      continue;
+    }
+    if (/[a-zA-Z_]/.test(ch)) { c += 1; i += 1; while (i < selector.length && /[\w-]/.test(selector[i])) i += 1; continue; }
+    i += 1;
+  }
+  return [a, b, c];
+}
+
+function splitCombinators(sel) {
+  const parts = [];
+  let depth = 0; let start = 0;
+  for (let i = 0; i < sel.length; i += 1) {
+    const ch = sel[i];
+    if (ch === '(' || ch === '[') depth += 1;
+    else if (ch === ')' || ch === ']') depth -= 1;
+    else if (depth === 0 && /\s/.test(ch)) {
+      if (start < i) parts.push(sel.slice(start, i));
+      while (i + 1 < sel.length && /\s/.test(sel[i + 1])) i += 1;
+      start = i + 1;
+    }
+  }
+  if (start < sel.length) parts.push(sel.slice(start));
+  return parts;
+}
+
+function parseCompound(str) {
+  const tokens = [];
+  let i = 0;
+  while (i < str.length) {
+    const ch = str[i];
+    if (ch === '*') { i += 1; continue; }
+    if (ch === '.') { i += 1; let v = ''; while (i < str.length && /[\w-]/.test(str[i])) { v += str[i]; i += 1; } tokens.push(['cls', v]); continue; }
+    if (ch === '#') { i += 1; let v = ''; while (i < str.length && /[\w-]/.test(str[i])) { v += str[i]; i += 1; } tokens.push(['id', v]); continue; }
+    if (ch === '[') {
+      let d = 1; const s = i + 1; i += 1;
+      while (i < str.length && d > 0) { if (str[i] === '[') d += 1; else if (str[i] === ']') d -= 1; i += 1; }
+      tokens.push(['attr', str.slice(s, i - 1).trim()]);
+      continue;
+    }
+    if (ch === ':') {
+      if (str[i + 1] === ':') return null;
+      i += 1; let name = ''; while (i < str.length && /[\w-]/.test(str[i])) { name += str[i]; i += 1; }
+      let arg = null;
+      if (str[i] === '(') {
+        let d = 1; const s = i + 1; i += 1;
+        while (i < str.length && d > 0) { if (str[i] === '(') d += 1; else if (str[i] === ')') d -= 1; i += 1; }
+        arg = str.slice(s, i - 1);
+      }
+      tokens.push(['pseudo', name, arg]);
+      continue;
+    }
+    if (/[a-zA-Z_]/.test(ch)) { let v = ''; while (i < str.length && /[\w-]/.test(str[i])) { v += str[i]; i += 1; } tokens.push(['tag', v]); continue; }
+    return null;
+  }
+  return tokens;
+}
+
+function matchSimple(el, compound) {
+  const tokens = parseCompound(compound);
+  if (!tokens) return false;
+  for (const [kind, val, arg] of tokens) {
+    if (kind === 'tag' && el.tag !== val) return false;
+    if (kind === 'cls' && !el.classes.includes(val)) return false;
+    if (kind === 'id' && el.id !== val) return false;
+    if (kind === 'attr') {
+      const m = /^([\w-]+)(?:(\*?=)"([^"]*)")?$/.exec(val);
+      if (!m) return false;
+      const got = el.attrs[m[1]];
+      if (!m[2] && got === undefined) return false;
+      if (m[2] === '=' && got !== m[3]) return false;
+      if (m[2] === '*=' && (got === undefined || !String(got).includes(m[3]))) return false;
+    }
+    if (kind === 'pseudo') {
+      if (val === 'is') { if (!splitTop(arg, ',').some((sub) => matchSimple(el, sub))) return false; }
+      else if (val === 'not') { if (splitTop(arg, ',').some((sub) => matchSimple(el, sub))) return false; }
+      else if (val === 'root') { if (el.tag !== 'html') return false; }
+      else if (!el.pseudos.includes(val)) return false;
+    }
+  }
+  return true;
+}
+
+function matchChain(chain, sel) {
+  const parts = splitCombinators(sel);
+  if (!parts.length || parts.some((p) => p === '>' || p === '+' || p === '~')) return false;
+  if (!matchSimple(chain[chain.length - 1], parts[parts.length - 1])) return false;
+  let idx = chain.length - 2;
+  for (let p = parts.length - 2; p >= 0; p -= 1) {
+    let found = false;
+    while (idx >= 0) {
+      if (matchSimple(chain[idx], parts[p])) { found = true; idx -= 1; break; }
+      idx -= 1;
+    }
+    if (!found) return false;
+  }
+  return true;
+}
+
+/** Expand border/border-color/border-width/border-style declarations in cascade order. */
+function resolveProps(rules, chain, allowedContexts) {
+  const hits = [];
+  rules.forEach((r, order) => {
+    if (r.context && !allowedContexts.has(r.context)) return;
+    if (!matchChain(chain, r.selector)) return;
+    const spec = specOf(r.selector);
+    for (const [prop, val] of r.decls) {
+      const important = /!important\s*$/.test(val);
+      const clean = val.replace(/\s*!important\s*$/, '').trim();
+      if (prop === 'border') {
+        if (/^(0|none)$/i.test(clean)) {
+          for (const [p, v] of [['border-width', '0'], ['border-style', 'none'], ['border-color', 'currentcolor']]) {
+            hits.push({ prop: p, val: v, spec, order, important });
+          }
+        } else {
+          const toks = clean.split(/\s+/);
+          const w = toks.find((t) => /^\d/.test(t)) || 'medium';
+          const st = toks.find((t) => /^(solid|dashed|dotted|double|none)$/i.test(t)) || 'solid';
+          const c = toks.find((t) => t !== w && t !== st) || 'currentcolor';
+          hits.push({ prop: 'border-width', val: w, spec, order, important });
+          hits.push({ prop: 'border-style', val: st, spec, order, important });
+          hits.push({ prop: 'border-color', val: c, spec, order, important });
+        }
+      } else {
+        hits.push({ prop, val: clean, spec, order, important });
+      }
+    }
+  });
+  const out = {};
+  const best = {};
+  for (const h of hits) {
+    const prev = best[h.prop];
+    const wins = !prev
+      || (h.important !== prev.important ? h.important : (cmpSpec(h.spec, prev.spec) > 0 || (cmpSpec(h.spec, prev.spec) === 0 && h.order > prev.order)));
+    if (wins) { best[h.prop] = h; out[h.prop] = h.val; }
+  }
+  return out;
+}
+
+test('LC17: forced-colors rules win the cascade for every several-choice state in Kilim and Linen', () => {
+  const states = [
+    ['unpressed', { attrs: { 'aria-pressed': 'false' }, pseudos: [] }],
+    ['unpressed:hover', { attrs: { 'aria-pressed': 'false' }, pseudos: ['hover'] }],
+    ['pressed', { attrs: { 'aria-pressed': 'true' }, pseudos: [] }],
+    ['pressed:hover', { attrs: { 'aria-pressed': 'true' }, pseudos: ['hover'] }],
+    ['disabled', { attrs: { 'aria-pressed': 'false', disabled: '' }, pseudos: ['disabled'] }],
+    ['aria-disabled', { attrs: { 'aria-pressed': 'false', 'aria-disabled': 'true' }, pseudos: [] }],
+  ];
+  for (const [skin, file] of [['1', 'ui/src/skins/kilim.css'], ['2', 'ui/src/skins/linen.css']]) {
+    const rules = parseCss(read(file), { containers: true });
+    const ctx = new Set(['@media (forced-colors: active)']);
+    for (const [name, over] of states) {
+      const chain = [
+        { tag: 'html', classes: [], attrs: { 'data-skin': skin }, pseudos: ['root'] },
+        { tag: 'div', classes: ['explorer'], attrs: {}, pseudos: [] },
+        { tag: 'span', classes: ['explorer-choices', 'explorer-several'], attrs: {}, pseudos: [] },
+        { tag: 'button', classes: ['explorer-choice', 'body-small'], attrs: over.attrs, pseudos: over.pseudos },
+      ];
+      const style = resolveProps(rules, chain, ctx);
+      const label = `${file} (${name})`;
+      assert(style['border-width'] && style['border-width'] !== '0' && style['border-width'] !== '0px', `${label}: border-width must be visible, got ${show(style['border-width'])}`);
+      assert(style['border-style'] === 'solid', `${label}: border-style must be solid, got ${show(style['border-style'])}`);
+      assert(style['border-color'] && style['border-color'] !== 'transparent', `${label}: border-color must be visible, got ${show(style['border-color'])}`);
+      if (skin === '1') {
+        same(style['clip-path'], 'none', `${label}: clip-path removed in forced colours`);
+      }
+      if (name === 'pressed' || name === 'pressed:hover') {
+        same(style.background, 'SelectedItem', `${label}: pressed uses SelectedItem ground`);
+        same(style.color, 'SelectedItemText', `${label}: pressed uses SelectedItemText ink`);
+      }
+      if (name === 'disabled' || name === 'aria-disabled') {
+        same(style.color, 'GrayText', `${label}: disabled uses GrayText ink`);
+        same(style['border-color'], 'GrayText', `${label}: disabled uses GrayText border`);
+      }
+    }
+  }
+});
+
+test('LC18: Word Relationships keeps type names whole with threads beside them, and several-choice buttons stay within 320 px', async () => {
+  await onLatest(`/explorer/node/${ROVER}/relationships`, { width: 1440 }, (app, tree) => {
+    const tables = byClass(tree(), 'explorer-word-rel-table');
+    same(tables.length, 2, 'both Word Relationships tables carry explorer-word-rel-table');
+  });
+  const eCss = read('ui/src/pages/explorer/explorer.css');
+  assert(/\.explorer \.explorer-word-rel-table:not\(\.explorer-table-folded\) thead th:first-child\s*\{[^}]*white-space:\s*nowrap/.test(eCss), 'Word Relationships first heading stays on one line above fold');
+  assert(/\.explorer \.explorer-word-rel-table:not\(\.explorer-table-folded\) tbody th\s*\{[^}]*overflow-wrap:\s*normal[^}]*white-space:\s*nowrap/.test(eCss), 'Word Relationships type names stay whole above fold');
+  assert(/\.explorer \.explorer-several\s*\{[^}]*max-width:\s*100%/.test(eCss), 'explorer-several bounded to container width');
+  assert(/\.explorer \.explorer-several \.explorer-choice\s*\{[^}]*max-width:\s*100%[^}]*overflow-wrap:\s*anywhere/.test(eCss), 'several-choice button wraps within 320 px');
+  for (const [skin, file] of [['1', 'ui/src/skins/kilim.css'], ['2', 'ui/src/skins/linen.css']]) {
+    const css = read(file);
+    assert(new RegExp(`\\[data-skin="${skin}"\\] \\.explorer \\.explorer-woven \\.explorer-word-rel-table:not\\(\\.explorer-table-folded\\) > :is\\(thead, tbody\\) > tr > th:first-child\\s*\\{[^}]*box-sizing:\\s*content-box`).test(css), `${file}: thread lane added outside column width via content-box`);
+    assert(new RegExp(`\\[data-skin="${skin}"\\] \\.explorer \\.explorer-woven \\.explorer-rel-change-table:not\\(\\.explorer-table-folded\\) tr\\s*\\{[^}]*grid-template-columns:\\s*minmax\\(max-content,`).test(css), `${file}: <=1023px grid keeps room for thread lane and whole type name`);
+  }
 });
 
 async function run() {

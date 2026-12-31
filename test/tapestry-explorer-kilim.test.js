@@ -131,8 +131,7 @@ const KILIM_OWN = new Map([
   ['[data-skin="1"] .explorer .explorer-several .explorer-choice[aria-pressed="true"]:focus-visible', 'uses the on-block focus ring inside pressed several-choice buttons'],
   ['@media (max-width: 860px) :: [data-skin="1"] .explorer .explorer-several .explorer-choice', 'tightens side padding of leaning several-choice buttons on narrow windows'],
   ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-several', 'separates several-choice buttons with a gap when forced colours remove the slant overlap'],
-  ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-several .explorer-choice', 'restores an unclipped border so forced colours distinguish neighbouring several-choice buttons'],
-  ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-several .explorer-choice[aria-pressed="true"]', 'distinguishes pressed several-choice buttons in forced colours'],
+  ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-several .explorer-choice:is(*, :hover)', 'restores an unclipped border so forced colours distinguish neighbouring several-choice buttons'],
   ['[data-skin="1"] .explorer .explorer-side .explorer-tab:hover', 'the line under the pointer goes under the tab\'s words alone, not its count'],
   ['[data-skin="1"] .explorer .explorer-side .explorer-tab:hover .explorer-tab-words', 'the line under the pointer goes under the tab\'s words alone, not its count'],
   ['[data-skin="1"] .explorer .explorer-side .explorer-tab.explorer-tab-current:focus-visible', 'a ring on the current bar\'s black'],
@@ -1066,10 +1065,15 @@ test('KM11: disabled boxed controls share one visible, readable look on ground a
       if (show(fill) === show(bar)) failures.push(`${look} several-choice off: its fill is the bar's`);
     }
   }
-  const forcedSeveral = rules.filter((r) => r.context === '@media (forced-colors: active)' && r.selector === '[data-skin="1"] .explorer .explorer-several .explorer-choice');
+  const forcedSeveral = rules.filter((r) => r.context === '@media (forced-colors: active)' && r.selector === '[data-skin="1"] .explorer .explorer-several .explorer-choice:is(*, :hover)');
   const forcedMap = forcedSeveral.length === 1 ? Object.fromEntries(forcedSeveral[0].decls) : null;
   if (!forcedMap || !forcedMap.border || forcedMap['clip-path'] !== 'none') {
-    failures.push('forced-colors must restore an unclipped border on .explorer-several .explorer-choice');
+    failures.push('forced-colors must restore an unclipped border on .explorer-several .explorer-choice:is(*, :hover)');
+  }
+  const forcedOff = rules.filter((r) => r.context === '@media (forced-colors: active)' && r.selector === SEVERAL_OFF);
+  const forcedOffMap = forcedOff.length === 1 ? Object.fromEntries(forcedOff[0].decls) : null;
+  if (!forcedOffMap || !/GrayText/.test(forcedOffMap.border || '') || forcedOffMap.color !== 'GrayText') {
+    failures.push('forced-colors must restore a GrayText border and ink on disabled several-choice buttons');
   }
 
   // Inspect real Set up markup and mount ds/Button with variant="outline" disabled={true}.
