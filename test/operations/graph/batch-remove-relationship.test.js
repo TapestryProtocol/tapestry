@@ -248,11 +248,11 @@ test('BR10: the table, the words, the catalog\'s row and the CLI skill\'s line n
   const d = require(path.join(ROOT, 'src/operations/catalog/graph/batch.js'));
   assert(B.KINDS['remove-relationship'] && B.KINDS['remove-relationship'].made === null && B.KINDS['remove-relationship'].declaration === require(path.join(ROOT, 'src/operations/catalog/graph/remove-relationship.js')),
     `the table's row: remove-relationship's declaration, making no node (ADR 0002 Decision 1); got ${show(Object.keys(B.KINDS))}`);
-  assert(/create-element, add-relationship, remove-relationship, update-node and update-concept/.test(B.STEP_NOT_ALLOWED.when), `step-not-allowed names each kind (ADR graph-operations-first-slice/0136 Amendment 1), as English joins them; got ${show(B.STEP_NOT_ALLOWED.when)}`);
+  assert(/create-element, add-relationship, remove-relationship, update-node, update-concept, create-concept and link-set/.test(B.STEP_NOT_ALLOWED.when), `step-not-allowed names each kind (ADR graph-operations-first-slice/0136 Amendment 1), as English joins them; got ${show(B.STEP_NOT_ALLOWED.when)}`);
   assert(/remove-relationship/.test(B.BAD_LABEL.when), `bad-label says a removal step takes no label; got ${show(B.BAD_LABEL.when)}`);
   const unknown = B.stepRefusals().find((r) => r.code === 'unknown-node');
   assert(unknown && unknown.status === 404 && /remove-relationship/.test(unknown.when), `unknown-node's when names remove-relationship; got ${show(unknown)}`);
-  assert(/create-element, add-relationship, remove-relationship, update-node and update-concept steps/.test(d.summary), `the summary; got ${show(d.summary)}`);
+  assert(/create-element, add-relationship, remove-relationship, update-node, update-concept, create-concept and link-set steps/.test(d.summary), `the summary; got ${show(d.summary)}`);
   assert(/remove-relationship/.test(d.description.split('\n\n')[0]) && /remove-relationship/.test(d.result.schema.properties.steps.items.properties.data.description), 'the description\'s first paragraph and the result\'s data name it');
   const all = JSON.stringify({ summary: d.summary, description: d.description, result: d.result, refusals: d.refusals.map((r) => r.when) });
   assert(!/\b[A-Z]\d+\.\d+\b/.test(all) && !/\bP-\d+\b/.test(all), 'no task id in the words');

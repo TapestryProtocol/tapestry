@@ -27,7 +27,10 @@
  *   isAbove(up, key), chain(up, from, to)          whether a walk reached `key`, and the path up from `from` to `to`
  *   childrenOf(read, key)                          R4: a node's direct sets
  *   requireEnds(tx, { set, parent })               link-set's and unlink-set's first two steps (Decision 1), and the
- *                                                  properties-set refusal (story #127, ADR 0127 Decision 4)
+ *                                                  properties-set refusal (story #127, ADR 0127 Decision 4); a concept
+ *                                                  header stands for its superset (story #140, ADR 0140 Decision 2)
+ *   lockedEnds(tx, { set, parent }, end)           the lock on one end, 'set' or 'parent', then requireEnds; a header's
+ *                                                  superset is locked too, and the ends read again (ADR 0140 Decision 2)
  *   refusePropertiesSet(read, node, input)         properties-set when the node is a concept's Properties Set
  *   firmwareSetOf(uuid)                            the installed-firmware list's address, when firmware made the set
  *   isFirmwareLink(read, parentNode, setNode)      { part, what } when firmware made the link, or null; reads nothing
@@ -80,6 +83,9 @@ function aliases() {
 const UNKNOWN_SET_OR_PARENT = Object.freeze({ code: 'unknown-node', status: 404, when: 'A set or parent that names no node of the graph (a change entry is not one); the refusal names which' });
 const NOT_A_SET = Object.freeze({ code: 'not-a-set', status: 409, when: "A set that is neither a set nor a superset: an element, a concept header (the refusal names its superset, the key to pass), a node with no address, such as one of the trust pipeline's card sets, or any other node" });
 const NOT_A_PARENT = Object.freeze({ code: 'not-a-parent', status: 409, when: "A parent that is neither a superset nor a set: an element, a concept header (the refusal names its superset, the key to pass), a node with no address, such as one of the trust pipeline's card sets, or any other node" });
+/** link-set's and unlink-set's, which take a concept header for its superset (story #140, ADR 0140 Decision 2). */
+const NOT_A_SET_END = Object.freeze({ code: 'not-a-set', status: 409, when: "A set that is neither a set, a superset nor the header of a concept with a superset: an element, a node with no address, such as one of the trust pipeline's card sets, or any other node" });
+const NOT_A_PARENT_END = Object.freeze({ code: 'not-a-parent', status: 409, when: "A parent that is neither a superset, a set nor the header of a concept with a superset: an element, a node with no address, such as one of the trust pipeline's card sets, or any other node" });
 /**
  * A concept's Properties Set as a set write's set, parent, from or to (story graph-operations-first-slice #127, ADR
  * graph-operations-first-slice/0127 Decision 4): its links belong to its concept's property writes, as word's link to a
@@ -107,10 +113,8 @@ function describe(node) {
 }
 
 const say = {
-  notASet(node, superset) {
-    return superset
-      ? `${describe(node)}, which set names, is a concept header, not a set or a superset. To put its concept under another parent, or take it out from under one, pass its superset's tapestryKey, ${superset}.`
-      : `${describe(node)}, which set names, is neither a set nor a superset. A set or a superset is a node labelled Set or Superset that has an address, its uuid; a node with no address, such as one of the trust pipeline's card sets, isn't one. Pass the tapestryKey of a set or of a concept's superset.`;
+  notASet(node) {
+    return `${describe(node)}, which set names, is neither a set nor a superset. A set or a superset is a node labelled Set or Superset that has an address, its uuid; a node with no address, such as one of the trust pipeline's card sets, isn't one. Pass the tapestryKey of a set or of a concept's superset.`;
   },
   notAParent(node, superset) {
     return superset
@@ -268,19 +272,29 @@ function chain(up, from, to) {
 }
 
 // ── both operations' first two steps (Decision 1) ──
+/** The node an end stands for: itself, a set or a superset, or a concept header's superset; null for any other node. */
+async function endOf(read, node) {
+  if (kindOf(node) !== 'other') return node;
+  const superset = await nodeOf(read, await supersetOf(read, node.key));
+  return superset && kindOf(superset) !== 'other' ? superset : null;
+}
+
 /**
  * Refuse unknown-node, naming the input, unless `set` and `parent` each name a node; then not-a-set unless `set` is a
- * set or a superset, and not-a-parent unless `parent` is a superset or a set, naming a concept header's superset as the
- * key to pass. → { setNode, parentNode }
+ * set or a superset, and not-a-parent unless `parent` is a superset or a set. A concept header stands for its concept's
+ * superset at either end (story graph-operations-first-slice #140, ADR graph-operations-first-slice/0140 Decision 2), so
+ * the nodes answered are the ends of the link, and their keys may not be the ones given. → { setNode, parentNode }
  */
 async function requireEnds(tx, { set, parent }) {
   await N.requireNodes(tx, [['set', set], ['parent', parent]]);
   const read = (cypher, params) => tx.read(cypher, params);
-  const setNode = await nodeOf(read, set);
-  const parentNode = await nodeOf(read, parent);
-  if (!setNode || !parentNode) throw new Error('the set or the parent went missing after it was found');
-  if (kindOf(setNode) === 'other') throw refusal(NOT_A_SET.code, say.notASet(setNode, await supersetOf(read, set)), { input: 'set' });
-  if (kindOf(parentNode) === 'other') throw refusal(NOT_A_PARENT.code, say.notAParent(parentNode, await supersetOf(read, parent)), { input: 'parent' });
+  const setGiven = await nodeOf(read, set);
+  const parentGiven = await nodeOf(read, parent);
+  if (!setGiven || !parentGiven) throw new Error('the set or the parent went missing after it was found');
+  const setNode = await endOf(read, setGiven);
+  if (!setNode) throw refusal(NOT_A_SET_END.code, say.notASet(setGiven), { input: 'set' });
+  const parentNode = await endOf(read, parentGiven);
+  if (!parentNode) throw refusal(NOT_A_PARENT_END.code, say.notAParent(parentGiven, null), { input: 'parent' });
   await refusePropertiesSet(read, setNode, 'set');
   await refusePropertiesSet(read, parentNode, 'parent');
   return { setNode, parentNode };
@@ -302,6 +316,23 @@ const LOCK_STATEMENT = `UNWIND $rows AS row
 async function lockNode(tx, key) {
   await tx.run(LOCK_STATEMENT, { rows: [{ key, props: { [LOCK_PROPERTY]: true } }] });
   await tx.run(LOCK_STATEMENT, { rows: [{ key, props: { [LOCK_PROPERTY]: null } }] });
+}
+
+/**
+ * lockNode's lock on one end of a link, 'set' or 'parent', before anything is read, then requireEnds. When that end was
+ * named by its concept's header, the superset it stands for is locked as well and the ends are read again, so what the
+ * caller judges was read under the lock on the node the link is on (ADR graph-operations-first-slice/0140 Decision 2).
+ */
+async function lockedEnds(tx, ends, end) {
+  const locked = new Set();
+  let key = ends[end];
+  for (;;) {
+    await lockNode(tx, key);
+    locked.add(key);
+    const found = await requireEnds(tx, ends);
+    ({ key } = found[`${end}Node`]);
+    if (locked.has(key)) return found;
+  }
 }
 
 /** lockNode's lock on each of `keys`, in the order given, in two statements (story graph-operations-first-slice #17, ADR 0017 Amendment 2). */
@@ -462,7 +493,8 @@ async function ownLetters(read, parentNode, setNode) {
 /**
  * Decision 4: refuse unknown-node, naming parent, unless `parent` names a node; then not-a-parent unless it is a
  * superset or a set, naming a concept header's superset as the key to pass. These are the reads and the words
- * requireEnds uses on link-set's parent, so the two accept and refuse the same nodes. → the parent node, as R1 reads it
+ * requireEnds uses on link-set's parent, so the two accept and refuse the same nodes, but for a concept header, which
+ * link-set takes for its superset (ADR graph-operations-first-slice/0140 Decision 2). → the parent node, as R1 reads it
  */
 async function requireParent(tx, parent) {
   await N.requireNodes(tx, [['parent', parent]]);
@@ -695,6 +727,8 @@ module.exports = {
   refusePropertiesSet,
   NOT_A_SET,
   NOT_A_PARENT,
+  NOT_A_SET_END,
+  NOT_A_PARENT_END,
   LINK,
   say,
   aliases,
@@ -709,6 +743,7 @@ module.exports = {
   isAbove,
   chain,
   requireEnds,
+  lockedEnds,
   lockNode,
   lockNodes,
   descriptorsOf,
