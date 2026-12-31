@@ -1,0 +1,192 @@
+# ADR 0016: The owner signs in with a passkey
+
+**Status:** Proposed. Merging this record does not accept it.
+**Date:** 2026-12-30
+**Story:** `engineering-team/stories/security-auth-exposure/35-the-owner-signs-in-with-a-passkey.md` (the server's part; the pages
+are a story of their own)
+**Builds on:** ADRs 0003 (a session is made only after a proof), 0008 (fixed failure answers), 0011 (which requests have a
+session), 0012 (what a private brain keeps open), 0014 (the cookie over HTTPS) and `brain-home/0004` (what a page may say).
+**Supersedes:** nothing. Signing in with a Nostr key works as before.
+
+## Context
+
+The owner of an instance signs in with a Nostr key held by a browser extension. A phone or a borrowed computer often has
+no such extension. A passkey is a key pair that a device or a password manager keeps. The device checks the person by
+fingerprint, face or device code and signs an answer for one site. The instance keeps the public half.
+
+The project owner ruled on 2026-12-23, and on 2026-12-30 that the instance's own sign-in comes first:
+
+- The instance checks each approval itself. No secret of the person's reaches it, and no key is unlocked in a page.
+- The fingerprint, face or device code check is required every time, and the instance checks that it happened.
+- A one-time link sets up the first passkey, and is the way back in after losing every one.
+- An owner can add another passkey after approving with one they have. An approval by an extension alone never makes a link.
+- The Nostr key stays as a way to sign in and to own an instance.
+
+What the code gives this record to work with:
+
+- `finalizeAuthenticatedSession` in `src/middleware/auth.js` is the one place that makes a signed-in session.
+- A private instance answers a stranger only on the paths in `ALWAYS_OPEN` (`src/lib/readAccess.js`), each with a reason.
+- `DOMAIN_NAME` holds the full host name. The web server in front passes the host name on without its port.
+- The data folder outlives an update. The instance's own backup copies a fixed list of files from it.
+
+No concepts, event kinds or firmware are touched.
+
+## Options considered
+
+### Who checks an approval
+
+- **A: a maintained library, `@simplewebauthn/server`** *(chosen)*. It reads the formats and checks the signatures.
+- **B: a verifier written here.** It would add no packages. Refused: the project writes no cryptography of its own, and the
+  formats have many cases to get wrong.
+
+### Where passkeys are kept
+
+- **C: a file of their own in the data folder** *(chosen)*. One module reads and writes it.
+- **D: the graph.** Refused: admins can write the graph, and parts of it are exported and shared.
+- **E: `settings.json`.** Refused: general settings routes write it, and admins can use them.
+
+### How a request is tied to what was approved
+
+- **F: the server keeps the purpose with the challenge** *(chosen)*. The session holds one waiting request: a random
+  challenge, what it is for, which passkey it concerns, and when it runs out. The answer names none of these.
+- **G: a challenge computed from the action, the address and the body.** It suits pages with no session. This sign-in has
+  one, so it would add a format of our own and no protection.
+
+## Decision
+
+**Options A, C and F, behind a setting that is off.**
+
+1. **The setting.** `TAPESTRY_PASSKEYS` is `off`, `on` or `http://localhost:<port>`. Unset and empty mean `off`. Any other
+   value stops the start, and the message names the setting without its value.
+   - `off`: the routes answer as a path that doesn't exist, no file is made, the library isn't loaded, and every other
+     answer is byte for byte what it was.
+   - `on`: the one address is `https://` and `DOMAIN_NAME`, with no port. If `DOMAIN_NAME` is missing, an IP address or
+     `localhost`, passkeys stay off, a start-up line says why, and the rest of the instance runs.
+   - `http://localhost:<port>`: for tests and for trying it out. A start-up line says so.
+
+2. **One address, compared whole.** The site id is the full host name, never a parent of it. The origin must equal the one
+   address, with scheme, host and port.
+   - Browsers leave the port out of a site id. Two instances on one host name with different ports would share it, and a
+     device would offer either one's passkeys at both. That is why `on` takes no port.
+   - Everything on `localhost` shares one site id. The device may offer a passkey of another local instance, and the
+     server refuses it.
+   - Each passkey is stored with the address it was made for. After a change of address it no longer counts.
+
+3. **A one-time link adds the first passkey.** A command on the host makes the link. The same way leads back in after the last
+   passkey is lost, and the Nostr key goes on working beside it. Settings offers no way to add a first passkey: the page says
+   to ask whoever looks after the instance for a link. Two ways were refused: adding it in Settings after a Nostr sign-in,
+   and doing so only until an owner can be without a Nostr key. An owner's passkey then always starts from access to the
+   host or from another passkey.
+
+4. **The link.** `node bin/passkey-link.js` prints one. It opens `/sign-in`, with the secret after the `#`, so the browser
+   doesn't send the secret when it opens the page. The page takes it out of the address bar and sends it in a request body.
+   - It is 32 random bytes. Only its SHA-256 hash is stored, in a file that holds one link, so a new link cancels an
+     earlier one.
+   - It lasts 15 minutes, or up to an hour if the command says so. It works once: the saved passkey names the link that
+     made it, and a link that is named is spent. A cancelled try leaves it good.
+   - Setting up through a link also signs the person in. Until it is used or runs out, a link is worth as much as the
+     owner's own sign-in.
+   - Whoever opens it first can add a passkey for the owner. Its short life, its single use and the audit line limit that.
+     The command says to send it to nobody else.
+
+5. **What is checked, at setup and at every approval.** The library checks the challenge, the kind of answer, the origin,
+   the site id, the person check, the signature and the counter. This server adds what the library leaves to its caller:
+   - An answer marked as made inside another site's frame is refused, whether or not the browser names the outer site.
+   - A request from another origin starts no session and keeps no waiting request, as with the Nostr sign-in.
+   - The waiting request is taken out of the session before anything is checked, so it is used at most once. It runs out
+     after five minutes.
+   - An owner handle in the answer must be the stored one. It is random, and is never the Nostr key or made from it.
+   - The passkey must be live, made for this address, and belong to the key that owns the instance now.
+   - Checks and the save that follows run one at a time, so two answers can't both pass on one counter or one link.
+   - Setup asks for no attestation, and for a passkey that the device can offer without being told which.
+
+6. **What a passkey sign-in gives.** The same session as the Nostr sign-in, made by `finalizeAuthenticatedSession` for the
+   owner's key. The session also remembers which passkey opened it. Removing that passkey, or turning the setting off, ends
+   the sessions it opened at their next request. If `passkeys.json` can't be read, a session opened by a passkey doesn't stand.
+   A relay or database connection that is already open may last until it closes. Admins sign in with their Nostr keys as
+   before.
+
+7. **Adding and removing.** Adding another takes a fresh approval with a live passkey, and then the new passkey may be saved
+   on this device or through a link for another device. Removing one takes a fresh approval too, tied to that one passkey.
+   `node bin/passkey-link.js --list` and `--remove <n>` do the same on the host. An owner can have ten.
+   - A fresh signature by the owner's Nostr key may remove one too, so an owner who has lost the device can end its access
+     without the host. The text that is signed names the instance's address and the passkey to remove, and the server checks
+     both. It is used once and leaves an audit line.
+   - Removing the last one shows first which ways back are left.
+   - A passkey that syncs is one passkey on many devices, so removing it for a lost phone removes it on all of them. The
+     device still shows it until the person deletes it there.
+
+8. **What a caller can learn.** The options for signing in name no passkey and are of the same form whether or not one exists.
+   A refusal is one fixed answer. The exception is a removed passkey whose signature is good: its holder is told that it was
+   removed. `/api/auth/status` says that passkeys are on only when they are. That is true of any install, so it doesn't say
+   that this one is a brain.
+
+9. **What the person reads.** No browser error name, HTTP number or raw message is shown. Each case has words of its own and a
+   next step that works. A browser gives one answer for a cancelled approval and for a device with no passkey, so one
+   message covers both.
+
+10. **Files.** `<data folder>/passkeys/`, mode 0700, with files of mode 0600. `passkeys.json` is written whole and renamed into
+    place. If it is there and can't be read, passkeys stop with a plain message, and the file is left as it is. For each
+    passkey it holds the public key, id, counter, address, owner's key, random handle, whether it can sync, where it is
+    kept, and the dates it was added, last used and removed.
+    - The instance's own backup doesn't take this folder, so its restore changes no passkey.
+    - A copy of the whole data folder does. Putting one back would bring back a passkey removed since, and the instance can't
+      tell. Only the guide to restoring such a copy covers this: it says to delete `passkeys/` first, and the owner then sets
+      up again.
+
+11. **The audit file.** `passkeys/audit.log` has a line for each link made, setup, sign-in, removal and refusal, with the time, a
+    short passkey number and a plain reason. It holds times and nothing of what is in the instance, and never a link, a challenge, an answer or a full id. Refusals are written
+    a few times a minute at most, and the file has a size limit. A setup whose line can't be written is refused. A sign-in
+    or a removal goes ahead and logs a warning.
+
+12. **No lockout and no per-caller limit.** A link and a challenge are 32 random bytes, so counting tries adds nothing. A lockout
+    would let strangers shut the owner out. The routes refuse a body larger than an answer can be.
+
+## What a passkey doesn't show
+
+The device's window names the site and never says what is being approved. The page says it, and the server ties the approval to
+it, so the person relies on the page for the words. An extension's window does show the text it signs.
+
+## The library
+
+`@simplewebauthn/server` 14.2.1, MIT licence, released 2026-12-15, one maintainer, ten direct dependencies. It has one published
+advisory (GHSA-6hxq-p678-4hr2, low, on attestation certificates), fixed in 13.3.2. Version 14 needs Node 22, which the image and
+CI run. The root `package.json` says Node 18 or later and would say 22. The version is pinned.
+
+## Consequences
+
+- An owner can sign in on a device that has no Nostr extension.
+- Pages that ask the extension to sign something still need it.
+- An instance at a bare IP address, or at a host name with a port, can't use passkeys.
+- Whoever can write to the data folder can add a passkey. They can already change the owner's key.
+- Not tested: Android, approving on one device for another, and password managers other than the browser's and the system's.
+- **Later:** a way to make a first link that doesn't need the host, passkeys for the MCP server's pages, telling a device to drop a removed passkey, and accepting another signer as
+  proof of the site. Such a signer would have to prove the site, the one request, that it is fresh, and the owner.
+- **Firmware reinstall required?** No.
+
+## Implementation notes
+
+Each part can be replaced alone.
+
+- **`src/lib/passkeys/setting.js`:** the setting, the one address, the start-up lines.
+- **`src/lib/passkeys/verify.js`:** the only file that loads the library.
+- **`src/lib/passkeys/store.js`:** `passkeys.json`, behind an interface with a contract test.
+- **`src/lib/passkeys/link.js`:** makes and checks a link. The command and the page use the same one.
+- **`src/lib/passkeys/audit.js`:** the audit file.
+- **`src/api/auth/passkeys.js`:** the routes under `/api/auth/passkey/`.
+- **`src/middleware/auth.js`:** the session remembers its passkey.
+- **New `src/lib/loadSession.js`:** the one place that loads a session. It drops one whose passkey no longer stands. The
+  read-access gate, the routes and the check route that the web server asks all load sessions through it.
+- **`src/lib/readAccess.js`, `src/middleware/routeAccess.js`:** the sign-in and link routes, each as one method and
+  one exact path with its reason. Listing, adding and removing are `owner-only`.
+- **Tests:** a stand-in authenticator in `test/helpers/`, over the real app. It covers each check failing alone, two instances on
+  `localhost` with different ports, and a new process on the same data folder. A sweep shows that a session whose passkey was
+  removed gets a stranger's answer on every route. With the setting off, the list of open paths answers as before. A browser run with a virtual authenticator
+  isn't part of CI.
+
+## Out of scope
+
+- An owner with no Nostr key.
+- Passkeys for admins and guests.
+- Sending a link by email.
+- Turning the setting on for hosted brains.
