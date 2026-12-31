@@ -25,6 +25,7 @@ The LT tests are in `test/tapestry-explorer-list-threads.test.js`. Each was writ
 | AC2, AC4 | LT12: Nodes of the whole graph, with the marks in and waiting, and its columns on a phone | the list had no layer |
 | AC2 | LT13: Nodes of a tapestry, with an entry the graph lacks | the list had no layer |
 | AC2 | LT14: the JSON Schemas of the graph | the list had no layer |
+| AC2, AC4 | LT15: Node Status, with the checks in and waiting, and a row under both threads | the list had no layer |
 
 ## Changed tests
 

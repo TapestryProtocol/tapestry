@@ -70,10 +70,16 @@ const NODES = [...ELEMENTS.slice(0, 3).map((e) => node(e, 'word')), node(ref(k(9
 /** graph check-nodes: the checks of ELEMENTS, each beside its row. */
 const nodeChecks = (q) => ok({ pov: POV, entries: checksIn(q).map((e) => ({ ...e, element: undefined, word: true, row: NODES.find((n) => n.tapestryKey === e.node) })) });
 
-// The lists of the whole graph's Health Audit.
+// The three lists of the whole graph's Health Audit.
 const FITS = { outcome: 'passes', cause: null };
 const schemaOf = (n, name, match) => ({ tapestryKey: k(n), name, key: name, firmware: false, hasSuperset: true, schemas: [{ tapestryKey: k(n + 10), name: `JSON schema for ${name}`, tapestryJson: FITS, usable: { ...FITS, problem: null }, propertyTree: { ...FITS, primaryProperties: [k(1)] }, propertyTreeMatch: { ...FITS, blockedBy: null, unreadable: 0, differences: { schema: 0, tree: 0, type: 0 }, ...match }, fields: { named: 3, held: 3 } }] });
 const SCHEMAS = [schemaOf(100, 'cat', null), schemaOf(101, 'dog', { outcome: 'fails', cause: 'differs', differences: { schema: 2, tree: 0, type: 0 } }), schemaOf(102, 'pet', { outcome: 'fails', cause: 'no-section' })];
+const statusRow = (e, reduced) => ({ tapestryKey: e.tapestryKey, name: e.name, kind: 'word', concepts: [0], orphan: false, key: 'unique', holders: 1, reduced });
+const STATUS = ELEMENTS.map((e, i) => statusRow(e, i === 0 || i === 3));
+const statusOf = () => ok({ pov: POV, total: 4, words: 4, reduced: 2, orphans: { total: 0, tags: 0, changes: 0, people: 0, cards: 0, others: 0 }, keys: { outcome: 'passes', missing: 0, shared: 0, sharers: 0 }, listed: true, concepts: [ref(DOG, 'dog')], rows: STATUS });
+/** What a check of each word of STATUS answers: `of` has one answer for each. */
+const answersOf = (q, of) => ok({ pov: POV, entries: q.getAll('nodes').map((node) => ({ node, ...of[STATUS.findIndex((r) => r.tapestryKey === node)] })) });
+const VALIDATIONS = [{ outcome: 'passes', causes: [], concepts: [] }, { outcome: 'fails', causes: ['does-not-fit'], concepts: [ref(DOG, 'dog')] }, { outcome: 'passes', causes: [], concepts: [] }, { outcome: null, causes: [], concepts: [] }];
 
 const graph = (over = () => null) => (s) => {
   if (!s.includes('/graph/')) return null;
@@ -92,6 +98,8 @@ const graph = (over = () => null) => (s) => {
     case 'list-labels': return ok({ pov: POV, labels: [{ label: 'TapestryNode', count: 4 }], bound: 50000, stored: false });
     case 'check-nodes': return nodeChecks(q);
     case 'check-json-schemas': return ok({ pov: POV, total: SCHEMAS.length, concepts: SCHEMAS, cursor: null });
+    case 'list-node-status': return statusOf();
+    case 'check-validation': return answersOf(q, VALIDATIONS);
     case 'list-concept-relationships': return ok({ pov: POV, total: RELATIONSHIPS.length, relationships: RELATIONSHIPS, cursor: null });
     case 'list-set-links': return setLinks();
     default: return null;
@@ -269,10 +277,17 @@ test('LT13 [AC2]: the nodes of a tapestry, over the two words under \"In by\" th
 });
 
 const AUDIT = '/explorer/health-audit';
+const holding = (name) => ({ over: (op) => (op === name ? new Promise(() => {}) : null) });
 
 test('LT14 [AC2]: the JSON Schemas of the graph, over \"Match\" and \"Differs\" in the last column, and over no other', async () => {
   const last = (words) => (said) => said[said.length - 1].startsWith(words);
   await on(`${AUDIT}/json-schemas`, {}, (app, tree, given) => same(agrees(tree(), given(), last(WORDS.HA30[5]), last(WORDS.HA30[6]), 'JSON Schemas'), [[1], [], [0]], 'the problems first'));
+});
+
+test('LT15 [AC2, AC4]: Node Status, over \"Passes\" once a word is checked and over \"Reduced\" at once; a row can have both', async () => {
+  const reduced = (said) => said[4] === WORDS.HA49[8];
+  await on(`${AUDIT}/node-status`, {}, (app, tree, given) => same(agrees(tree(), given(), passes, reduced, 'Node Status'), [[], [0, 1], [0], [1]], 'the problem first'));
+  await on(`${AUDIT}/node-status`, holding('check-validation'), (app, tree, given) => same(agrees(tree(), given(), passes, reduced, 'waiting'), [[1], [], [], [1]], 'validation is not known'));
 });
 
 async function run() {

@@ -4,6 +4,7 @@ import { isNodeKey } from '@tapestry/explorerAddress';
 import { WORDS, fill } from '@tapestry/explorerWords';
 import { statusOf, tableOf } from '@tapestry/explorerNodeStatus';
 import { readView, withView } from '@tapestry/explorerTable';
+import { statusThreads } from '@tapestry/threads';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
 import Mark from './Mark';
@@ -124,6 +125,7 @@ function Nodes({ status }) {
         onView={onView}
         spec={spec}
         columns={columns}
+        rowThreads={statusThreads}
         choices={choices}
         holdChoice={choices.some((c) => c.off && c.key === view.choice)}
         filterLabel={WORDS.X79[1]}
