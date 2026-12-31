@@ -7,7 +7,7 @@ Epic: `brain-home`
 
 On a firmware v2 brain, signing in as owner or admin currently opens nostr profile search at `/`. Nothing on `/` explains whether the brain needs setup, is ready and empty, or is in use. The account menu's `Explorer` link goes directly to `/explorer/concepts` and skips `/explorer`'s setup check, and the account menu shows older dashboards to everyone.
 
-This story adds a front page called Home at `/` for a firmware v2 brain (`lifecycle/setup-status` returns `on: true`) viewed by its owner or an admin. Everywhere else, including firmware v1 installs, signed-out visitors, guests, and customers, behavior stays as it is today apart from the two link updates in AC9.
+This story adds a front page called Home at `/` for a firmware v2 brain (`lifecycle/setup-status` returns `on: true`) viewed by its owner or an admin. Everywhere else, including firmware v1 installs, signed-out visitors, guests, and customers, behavior stays as it is today apart from the two link updates in AC9. On a brain the account menus now offer the legacy dashboard to the owner and the admins alone (story 12).
 
 No server route, response shape, or access rule changes in this story.
 

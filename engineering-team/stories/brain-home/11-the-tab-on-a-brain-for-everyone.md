@@ -14,7 +14,7 @@ As the owner of a brain, I want its tab to show the Tapestry mark and a title th
 
 ## Acceptance criteria
 
-- AC1 (Every page, every caller): On a brain, every page the server sends names the Tapestry mark as its icon, for a visitor who is not signed in, a person who is neither the owner nor an admin, an admin and the owner. That covers the app at all its addresses, the older pages at all of theirs, the API's documentation and Task Queues. `/favicon.ico` leads to the mark.
+- AC1 (Every page, every caller): On a brain, every page the server sends names the Tapestry mark as its icon, for a visitor who is not signed in, a person who is neither the owner nor an admin, an admin and the owner. That covers the app at all its addresses, the older pages a brain keeps (story 12), the API's documentation and Task Queues. `/favicon.ico` leads to the mark.
 - AC2 (Titles): On a brain no title says Brainstorm. Where the page file's title joins the word to something else with " - ", at its start or its end, the word goes and the rest stays: "Task Explorer - Brainstorm" is "Task Explorer". Any other title that says it becomes the heading of the brain's Home. Every other title stays.
 - AC3 (Nothing else in the page): The line that tells the app it is on a brain still goes to the owner and the admins alone. The look, the fonts and the words in the page are as they were for every caller.
 - AC4 (Off a brain): An install that is not a brain answers as before, byte for byte, for every caller and address, with one exception: the file of AC7 is open on a private one too, because the list of open addresses is the same for every install.

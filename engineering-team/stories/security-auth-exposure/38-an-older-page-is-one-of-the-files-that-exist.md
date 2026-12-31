@@ -21,14 +21,15 @@ As someone who opens an older page, I want each page at its own name, and a plai
       Only regular files count, and none whose name starts with a dot. A folder that isn't there has no pages. A name in
       more than one folder is the first folder's page, in that order.
 - [ ] **AC-2 Every page keeps its addresses.** Each of those pages is served at `/legacy/<name>`, and `/<name>` leads
-      there with its query, for every caller who may read the install, on a brain and off one. Where the web app is built,
+      there with its query, for every caller who may read the install. On a brain that holds for the pages it keeps, for its
+      owner and its admins (story brain-home #12). Where the web app is built,
       `/index.html` is the app's own page.
 - [ ] **AC-3 A page that is not there gets a plain answer.** For any other name that the server can decode, both addresses
       answer `404` with the fixed text `Not found`, as plain text, the same for every caller who may read the install. A
       name that it cannot decode is refused before the route.
 - [ ] **AC-4 A page that can't be served gets a plain answer.** When a page's file can't be read, the answer is `500` with a
       fixed sentence, as plain text.
-- [ ] **AC-5 The log holds no name from a request.** The route writes a line only when a page can't be served, and the
+- [ ] **AC-5 The route writes no name from a request to the log.** It writes a line only when a page can't be served, and the
       line doesn't name the page.
 
 ## Concepts touched

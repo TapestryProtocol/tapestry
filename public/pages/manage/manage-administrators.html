@@ -276,7 +276,7 @@
 
                 return `
                     <div class="admin-card">
-                        <a href="/legacy/manage-administrator.html?pubkey=${pubkey}" style="display:flex;align-items:center;gap:1rem;flex:1;min-width:0;text-decoration:none;color:inherit;">
+                        <a href="/legacy/manage-administrator.html?pubkey=${escapeHtml(encodeURIComponent(admin.pubkey))}" style="display:flex;align-items:center;gap:1rem;flex:1;min-width:0;text-decoration:none;color:inherit;">
                             ${avatar}
                             <div class="admin-info">
                                 <div class="admin-name">${name}</div>
@@ -284,7 +284,7 @@
                                 <div class="admin-pubkey">${displayPubkey}</div>
                             </div>
                         </a>
-                        <button class="admin-remove-btn" onclick="removeAdmin('${pubkey}', '${escapeHtml(name)}')">Remove</button>
+                        <button class="admin-remove-btn" data-pubkey="${pubkey}" data-name="${name}" onclick="removeAdmin(this.dataset.pubkey, this.dataset.name)">Remove</button>
                     </div>
                 `;
             }).join('');

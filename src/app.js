@@ -13,7 +13,7 @@ const cors = require('cors');
 const WebSocket = require('ws');
 const { useWebSocketImplementation } = require('nostr-tools/pool');
 const { authMiddleware } = require('./middleware/auth');
-const { appFiles, brainPages, sendAppPage, sendOlderPage } = require('./middleware/appPage');
+const { appFiles, brainPages, sendAppPage, sendNotFound, sendOlderPage } = require('./middleware/appPage');
 const { loadSession } = require('./middleware/loadSession');
 const { atStart: passkeysAtStart } = require('./lib/passkeys');
 const { ownOrigin } = require('./middleware/ownOrigin');
@@ -62,21 +62,19 @@ for (const folder of ['pages/customers', 'pages/manage', 'pages', '.']) {
     }
 }
 
-function sendNotFound(res) {
-    res.status(404).type('text/plain').send('Not found\n');
-}
-
 // Serves an older page by its file's name. A name that isn't on the list is not found.
 function serveHtmlFile(filename, req, res, next) {
     const file = olderPages.get(filename);
     if (!file) return sendNotFound(res);
     const done = (error) => {
-        // Nothing went wrong, the answer has begun, or whoever asked has gone.
-        if (!error || res.headersSent || error.code === 'ECONNABORTED') return;
+        // Nothing went wrong, or whoever asked has gone.
+        if (!error || error.code === 'ECONNABORTED') return;
+        // The answer has begun: Express ends the connection.
+        if (res.headersSent) return next(error);
         // The file is fine, and the request asked for a part or a version of it that it doesn't have.
         if (error.status === 412 || error.status === 416) return next(error);
         console.error(`[SERVER] An older page could not be served (${error.code || error.name}).`);
-        for (const header of ['Accept-Ranges', 'Cache-Control', 'ETag', 'Last-Modified']) res.removeHeader(header);
+        for (const header of ['Accept-Ranges', 'Cache-Control', 'Content-Range', 'ETag', 'Last-Modified']) res.removeHeader(header);
         res.status(500).type('text/plain').send('This page could not be served.\n');
     };
     try {
@@ -159,14 +157,21 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
     app.use(express.json({ limit: '100mb' }));
     app.use(express.urlencoded({ extended: true, limit: '100mb' }));
 
-    // On a brain, the pages the folders below would send as they are, with the brain's tab (ADR brain-home/0007).
-    app.use(brainPages(path.join(__dirname, '../dist'), path.join(__dirname, '../public')));
+    // The app's one session step. It is mounted below the static folders, and brainPages runs it above them.
+    const loadAppSession = loadSession(sessionOptions);
+
+    // On a brain, the pages the folders below would send as they are (ADRs brain-home/0007 and 0008). It runs the session
+    // step itself, for those pages alone.
+    app.use(brainPages(path.join(__dirname, '../dist'), loadAppSession));
+    // There, a folder's own address is no page.
+    const publicFiles = isV2() ? { index: false, redirect: false } : {};
 
     // Serve React SPA assets (JS, CSS, SVG, fonts) from Vite build output
     app.use(appFiles(path.join(__dirname, '../dist')));
 
     // Serve static files from the public directory (legacy assets: CSS, JS, images)
     app.use(express.static(path.join(__dirname, '../public'), {
+        ...publicFiles,
         setHeaders: (res, path, stat) => {
             if (path.endsWith('.css')) {
                 console.log('Setting CSS MIME type for:', path);
@@ -179,11 +184,11 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
     }));
 
     // Serve static files under /control/ prefix (for nginx-less local/Docker setups)
-    app.use('/control', express.static(path.join(__dirname, '../public')));
+    app.use('/control', express.static(path.join(__dirname, '../public'), publicFiles));
 
     // Serve public assets under /legacy/ so relative paths in legacy HTML pages
     // (e.g. ./components/header/header.js, ./css/common.css) resolve correctly.
-    app.use('/legacy', express.static(path.join(__dirname, '../public')));
+    app.use('/legacy', express.static(path.join(__dirname, '../public'), publicFiles));
 
     // Serve generated assistant composite avatars (ta-avatar #3, ADR 0003).
     // This is the only directory that is BOTH persisted (the tapestry-data volume at
@@ -257,8 +262,8 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
         }
     });
 
-    // Session middleware. It skips a request whose session the gate has read.
-    app.use(loadSession(sessionOptions));
+    // Session middleware. It skips a request whose session the gate or brainPages has read.
+    app.use(loadAppSession);
 
     // Legacy Brainstorm pages — served under /legacy/
     app.get('/legacy', (req, res, next) => {
@@ -272,8 +277,10 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
     // legacy HTML pages work without modification. Preserves query string.
     // Use 302 (not 301) — browsers cache 301 redirects permanently, which
     // causes query-string parameters to be lost on subsequent requests.
-    app.get('/:filename.html', (req, res) => {
+    app.get('/:filename.html', (req, res, next) => {
         const filename = `${req.params.filename}.html`;
+        // A brain leads to the pages it keeps, for those who get them.
+        if (isV2()) return serveHtmlFile(filename, req, res, next);
         if (!olderPages.has(filename)) return sendNotFound(res);
         const qs = req._parsedUrl.search || '';
         res.redirect(302, `/legacy/${encodeURIComponent(filename)}${qs}`);

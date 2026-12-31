@@ -199,13 +199,14 @@ export function personalLinks({ pubkey, assistantPubkey, classification, profile
  *
  * `audience: 'owner-or-admin'` marks an entry for the instance's owner and admins
  * alone. The menus render destinationLinksFor(classification), which drops it for
- * everyone else.
+ * everyone else. `audienceOnBrain` marks one for them on a brain alone: a brain
+ * serves its older pages to them and to nobody else (ADR brain-home/0008).
  */
 export const destinationLinks = [
   { key: 'brainstorm-landing', icon: '🔍', label: 'Brainstorm Landing Page', to: '/' },
   { key: 'tapestry-dashboard', icon: '📊', label: 'Tapestry Dashboard', to: '/tapestry/' },
   { key: 'explorer', icon: '🔭', label: 'Explorer', to: EXPLORER_PATH, audience: 'owner-or-admin' },
-  { key: 'legacy-dashboard', icon: '🗂️', label: 'Legacy Dashboard', to: '/legacy/', external: true },
+  { key: 'legacy-dashboard', icon: '🗂️', label: 'Legacy Dashboard', to: '/legacy/', external: true, audienceOnBrain: 'owner-or-admin' },
   { key: 'reading-views', icon: '📚', label: 'Reading Views (experimental)', to: READING_VIEWS_PATH },
 ];
 
@@ -214,16 +215,19 @@ export const destinationLinks = [
  * `audience: 'owner-or-admin'` for the owner and admins alone (ADR tapestry-explorer-read/0001 Decision 6). An entry
  * marked with any other audience shows to nobody, so an audience this function does not know hides its entry.
  * On a firmware v2 brain viewed by owner/admin, `options.onBrain` hides destinations when Advanced is off and rewrites
- * Brainstorm Landing Page to /search when Advanced is on.
+ * Brainstorm Landing Page to /search when Advanced is on. `options.firmware` is 'v2' on a brain, whoever is looking, and
+ * none until the app knows it.
  * @param {?string} classification  'owner', 'admin', 'customer', 'guest' or 'unauthenticated', or none
- * @param {{ onBrain?: boolean, showAdvanced?: boolean }} [options]
+ * @param {{ onBrain?: boolean, showAdvanced?: boolean, firmware?: ?string }} [options]
  */
 export function destinationLinksFor(classification, options = {}) {
   const onBrain = Boolean(options && options.onBrain);
   const showAdvanced = Boolean(options && options.showAdvanced);
   if (onBrain && !showAdvanced) return [];
   const ownerOrAdmin = classification === 'owner' || classification === 'admin';
-  const filtered = destinationLinks.filter((link) => !link.audience || (link.audience === 'owner-or-admin' && ownerOrAdmin));
+  const isFor = (audience) => !audience || (audience === 'owner-or-admin' && ownerOrAdmin);
+  const isBrain = Boolean(options) && options.firmware === 'v2';
+  const filtered = destinationLinks.filter((link) => isFor(link.audience) && (!isBrain || isFor(link.audienceOnBrain)));
   if (!onBrain) return filtered;
   return filtered.map((link) => (link.key === 'brainstorm-landing' ? { ...link, to: SEARCH_PATH } : link));
 }

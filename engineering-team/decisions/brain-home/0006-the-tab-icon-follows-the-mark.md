@@ -45,7 +45,7 @@ We chose Option C.
 
 ### Decision 3: Older pages the app links to
 
-`sendOlderPage` sends the legacy dashboard, Manage Administrators and a task's details the way the app's page is sent, so the same callers get the line and the icon. The list of three is in `src/middleware/appPage.js`, and test TI5 holds it to the links in the app. The other older pages go out as before.
+`sendOlderPage` sends the legacy dashboard, Manage Administrators and a task's details the way the app's page is sent, so the same callers get the line and the icon. The list is in `src/lib/brainOlderPages.js` (ADR brain-home/0008), and test TI5 holds it to the links in the app. The other older pages go out as before.
 
 Task Queues is another project's page with an icon of its own. Only the owner gets it, so on a brain its icon is set when it is mounted.
 

@@ -19,7 +19,8 @@ const { startBuiltApp, makePerson } = require('./helpers/builtApp');
 const L = require('../src/lib/brainHome');
 const { WORDS } = require('../src/lib/brainHomeWords');
 const { isAlwaysOpen } = require('../src/lib/readAccess');
-const { sendAppPage, sendOlderPage, LINKED_OLDER_PAGES } = require('../src/middleware/appPage');
+const { KEPT_PAGES } = require('../src/lib/brainOlderPages');
+const { sendAppPage, sendOlderPage } = require('../src/middleware/appPage');
 
 const ROOT = path.resolve(__dirname, '..');
 const UI = (p) => path.join(ROOT, 'ui/src', p);
@@ -146,16 +147,15 @@ test("TI3: however a page names its icon, a brain's page names one, the brain's;
   assert(!L.withBrainTab('<head></head>').includes('<meta') && L.withBrainMark('<head></head>').includes(MARK), 'only withBrainMark writes the line');
 });
 
-test("TI4: every older page has the brain's icon for everyone, and the line only where it was: the linked ones, for the owner and the admins", async () => {
-  const files = { 'index.html': OLDER('index.html'), 'manage-administrators.html': OLDER('manage/manage-administrators.html'), 'task.html': OLDER('manage/task.html'), 'about.html': OLDER('about.html') };
-  const titles = { 'index.html': TITLE, 'manage-administrators.html': 'Manage Administrators', 'task.html': 'Task Details', 'about.html': TITLE };
+test("TI4: an older page a brain keeps has the brain's icon, the title and the line, and off a brain it is the file", async () => {
+  const files = { 'index.html': OLDER('index.html'), 'manage-administrators.html': OLDER('manage/manage-administrators.html'), 'manage-administrator.html': OLDER('manage/manage-administrator.html'), 'task.html': OLDER('manage/task.html'), 'about.html': OLDER('about.html') };
+  const titles = { 'index.html': TITLE, 'manage-administrators.html': 'Manage Administrators', 'manage-administrator.html': title(fs.readFileSync(files['manage-administrator.html'], 'utf8')), 'task.html': 'Task Details' };
   const mount = (app) => app.get('/legacy/:name', (req, res) => sendOlderPage(files[req.params.name], req, res));
   await withServer('v2', mount, async (ask) => {
-    for (const f of Object.keys(files)) for (const key of [OWNER, ADMIN, STRANGER, undefined]) {
+    for (const f of Object.keys(titles)) for (const key of [OWNER, ADMIN]) {
       const { headers, body } = await ask(`/legacy/${f}`, key);
-      const told = (key === OWNER || key === ADMIN) && LINKED_OLDER_PAGES.includes(f);
       assert(show(icons(body)) === show([BRAIN]) && title(body) === titles[f], `${f} ${key}: got ${show([icons(body), title(body)])}`);
-      assert(body.includes(MARK) === told, `${f} ${key}: ${told ? 'has the line' : 'has no line'}`);
+      assert(body.includes(MARK), `${f} ${key}: has the line`);
       assert(headers['cache-control'] === 'private, no-cache', `${f} ${key}: got ${headers['cache-control']}`);
     }
   });
@@ -165,11 +165,14 @@ test("TI4: every older page has the brain's icon for everyone, and the line only
   });
 });
 
-test('TI5: the older pages with the line are those the app links to, and src/app.js serves them through sendOlderPage', () => {
+test('TI5: each older page the app links to is one a brain keeps, at that address, and src/app.js serves them through sendOlderPage', () => {
   const under = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? under(path.join(dir, e.name)) : [path.join(dir, e.name)]));
   const code = [...under(UI('')), path.join(ROOT, 'src/lib/brainAdvancedLinks.js')].filter((f) => /\.jsx?$/.test(f)).map((f) => fs.readFileSync(f, 'utf8')).join('\n');
-  const linked = [...new Set([...code.matchAll(/\b(?:to: |href=\{?)['"`]\/legacy\/([\w-]+\.html)?/g)].map((m) => m[1] || 'index.html'))].sort();
-  assert(show(linked) === show([...LINKED_OLDER_PAGES].sort()), `links lead to ${show(linked)}; the list holds ${show(LINKED_OLDER_PAGES)}`);
+  const linked = [...new Set([...code.matchAll(/\b(?:to: |href=\{?)['"`](\/legacy\/(?:[\w-]+\.html)?)/g)].map((m) => m[1]))].sort();
+  assert(show(linked) === show(['/legacy/', '/legacy/manage-administrators.html', '/legacy/task.html']), `control: the app's links; got ${show(linked)}`);
+  // The admin list opens the fourth, one admin's page.
+  const own = [...KEPT_PAGES.values()].map(([address]) => address).filter((a) => a !== '/legacy/manage-administrator.html').sort();
+  assert(show(linked) === show(own), `links lead to ${show(linked)}; the list holds ${show(own)}`);
   const serve = read('src/app.js').split('function serveHtmlFile(')[1].split('\n}\n')[0];
   assert((serve.match(/sendOlderPage\(file, req, res, done\)/g) || []).length === 1 && !/res\.sendFile/.test(serve), 'whichever folder a page is in');
 });
@@ -274,31 +277,28 @@ const url = (p) => p.split('/').map(encodeURIComponent).join('/');
 /** Each address a file of public/ has below the three folders, a folder's own address for its index.html included. */
 const addressesOf = (f) => MOUNTS.flatMap((m) => [`${m}/${url(f)}`, ...(f.endsWith('/index.html') ? [`${m}/${url(f).slice(0, -'index.html'.length)}`] : [])]);
 
-test('TI10: on a brain each page file has the tab at each of its addresses, for a visitor, and a piece of a page is untouched', async () => {
-  const app = await startBuiltApp({ readAccess: 'public', env: { TAPESTRY_FIRMWARE: 'v2' } });
+test('TI10: on a brain the older pages it keeps have the tab, every other page file is not found, and so are all of them to a visitor', async () => {
+  const owner = makePerson();
+  const app = await startBuiltApp({ readAccess: 'public', conf: [`export BRAINSTORM_OWNER_PUBKEY="${owner.pubkey}"`], env: { TAPESTRY_FIRMWARE: 'v2' } });
   try {
-    let pages = 0;
-    for (const f of FILES) {
-      const file = fs.readFileSync(path.join(ROOT, 'public', f), 'utf8');
-      for (const p of [...addressesOf(f), ...(/^pages\/(?:manage\/|customers\/)?[^/ ]+$/.test(f) ? [`/legacy/${path.basename(f)}`] : [])]) {
-        const { status, headers, text } = await app.ask({ path: p });
-        assert(status === 200 && /^text\/html/.test(headers['content-type']), `${p}: a page; got ${status} ${headers['content-type']}`);
-        if (!file.includes('<head>')) { assert(text === file, `${p}: a piece of a page, as it is`); continue; }
-        pages += 1;
-        assert(show(icons(text)) === show([BRAIN]) && !/brainstorm/i.test(title(text) || ''), `${p}: got ${show([icons(text), title(text)])}`);
-        assert(!text.includes(MARK), `${p}: no line for a visitor`);
-        assert(headers['cache-control'] === 'private, no-cache' && headers.etag && !headers['last-modified'], `${p}: a tag of its own; got ${show(headers)}`);
-      }
+    const { cookie } = await app.signIn(owner);
+    for (const f of FILES) for (const p of addressesOf(f)) {
+      const visitor = await app.ask({ path: p });
+      assert(visitor.status === 404 && visitor.text === 'Not found\n', `${p}: not a visitor's; got ${visitor.status}`);
+      if (/^components\//.test(f)) continue;
+      const got = await app.ask({ path: p, cookie });
+      const kept = KEPT_PAGES.get(f);
+      assert(kept ? got.status === 302 && got.headers.location === kept[0] : got.status === 404 && got.text === 'Not found\n', `${p}: ${kept ? `leads to ${kept[0]}` : 'not found'}; got ${got.status} ${got.headers.location}`);
     }
-    assert(pages > 200, `control: many pages; got ${pages}`);
-    for (const p of ['/CONTROL/pages/about.html', '//pages/about.html', '/pages//about.html', '/pages/./about.html', '/pages/%61bout.html', '/pages/about.html?x=1']) {
-      const { status, text } = await app.ask({ path: p });
-      assert(status === 200 && show([icons(text), title(text)]) === show([[BRAIN], TITLE]), `${p}: got ${status} ${show([icons(text), title(text)])}`);
+    for (const [address] of KEPT_PAGES.values()) {
+      const { status, headers, text } = await app.ask({ path: address, cookie });
+      assert(status === 200 && show(icons(text)) === show([BRAIN]) && !/brainstorm/i.test(title(text) || ''), `${address}: got ${status} ${show([icons(text), title(text)])}`);
+      assert(headers['cache-control'] === 'private, no-cache' && headers.etag && !headers['last-modified'], `${address}: a tag of its own; got ${show(headers)}`);
     }
-    for (const p of ['/pages/../../package.json', '/control/%2e%2e/package.json', '/pages/%00.html', '/pages/%zz.html']) assert(!(await app.ask({ path: p })).text.includes('"dependencies"'), `${p}: nothing outside the folder`);
-    const head = await app.ask({ method: 'HEAD', path: '/pages/about.html' });
+    for (const p of ['/pages/../../package.json', '/control/%2e%2e/package.json', '/pages/%00.html', '/pages/%zz.html']) assert(!(await app.ask({ path: p, cookie })).text.includes('"dependencies"'), `${p}: nothing outside the folder`);
+    const head = await app.ask({ method: 'HEAD', path: '/legacy/', cookie });
     assert(head.status === 200 && head.text === '' && head.headers['cache-control'] === 'private, no-cache', `HEAD: the same headers and no body; got ${show(head.headers)}`);
-    assert((await app.ask({ method: 'POST', path: '/pages/about.html' })).status === 404, 'only a page asked for is answered');
+    assert((await app.ask({ method: 'POST', path: '/legacy/', cookie })).status === 404, 'only a page asked for is answered');
     const docs = await app.ask({ path: '/docs/' });
     assert(show(icons(docs.text)) === show([BRAIN]) && title(docs.text) === 'Tapestry API Docs', `the API's documentation; got ${show([icons(docs.text), title(docs.text)])}`);
     const ico = await app.ask({ path: '/favicon.ico' });

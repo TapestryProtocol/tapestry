@@ -211,6 +211,14 @@
                       .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
         }
 
+        function isWebAddress(address) {
+            try {
+                return ['http:', 'https:'].includes(new URL(address, window.location.href).protocol);
+            } catch {
+                return false;
+            }
+        }
+
         function getPubkeyFromUrl() {
             const params = new URLSearchParams(window.location.search);
             return params.get('pubkey');
@@ -264,9 +272,9 @@
 
             // Fields
             const fields = [];
-            if (npub) fields.push({ label: 'npub', value: npub });
+            if (npub) fields.push({ label: 'npub', value: escapeHtml(npub) });
             fields.push({ label: 'pubkey', value: pubkey });
-            if (website) fields.push({ label: 'Website', value: `<a href="${escapeHtml(website)}" target="_blank">${escapeHtml(website)}</a>` });
+            if (website) fields.push({ label: 'Website', value: isWebAddress(website) ? `<a href="${escapeHtml(website)}" target="_blank">${escapeHtml(website)}</a>` : escapeHtml(website) });
             if (lud16) fields.push({ label: 'Lightning', value: escapeHtml(lud16) });
 
             document.getElementById('profileFields').innerHTML = fields.map(f =>
@@ -276,13 +284,13 @@
             // Links
             const links = [];
             links.push({ icon: '🔍', label: 'Brainstorm Search Profile', href: `/user/${pubkey}` });
-            links.push({ icon: '👤', label: 'Legacy Profile Page', href: `/profile.html?pubkey=${pubkey}` });
+            links.push({ icon: '👤', label: 'Legacy Profile Page', href: `/profile.html?pubkey=${pubkey}`, notOnABrain: true });
             if (npub) {
-                links.push({ icon: '🌐', label: 'View on njump.me', href: `https://njump.me/${npub}` });
+                links.push({ icon: '🌐', label: 'View on njump.me', href: `https://njump.me/${encodeURIComponent(npub)}` });
             }
 
             document.getElementById('profileLinks').innerHTML = links.map(l =>
-                `<a href="${escapeHtml(l.href)}" class="admin-link-item" ${l.href.startsWith('http') ? 'target="_blank"' : ''}>${l.icon} ${escapeHtml(l.label)}</a>`
+                `<a href="${escapeHtml(l.href)}" class="admin-link-item" ${l.href.startsWith('http') ? 'target="_blank"' : ''}${l.notOnABrain ? ' data-not-on-a-brain' : ''}>${l.icon} ${escapeHtml(l.label)}</a>`
             ).join('');
         }
 

@@ -52,7 +52,7 @@ function MenuItem({ link, onGo }) {
 }
 
 export default function Header({ onToggleSidebar }) {
-  const { taPubkey: TA_PUBKEY } = useConfig();
+  const { taPubkey: TA_PUBKEY, firmware } = useConfig();
   const { user, loading, login, logout } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -92,7 +92,7 @@ export default function Header({ onToggleSidebar }) {
   const { onBrain } = useBrainMode();
   const { showAdvanced } = useAdvancedTools();
   const plan = accountMenuPlan({ onBrain, showAdvanced });
-  const destLinks = destinationLinksFor(user?.classification, { onBrain, showAdvanced });
+  const destLinks = destinationLinksFor(user?.classification, { onBrain, showAdvanced, firmware });
 
   // The Tapestry menu keeps "My Profile" on the control-panel user pages
   // (navigation-scaffolding #2). The classification decides whether "My

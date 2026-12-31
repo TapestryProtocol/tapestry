@@ -3,10 +3,10 @@
  * The older pages behind /legacy/<name> and /<name> (story security-auth-exposure #38): a page's name is one of the files
  * that exist, and any other name gets a plain answer.
  *
- * Plan:  engineering-team/stories/security-auth-exposure/38-an-older-page-is-one-of-the-files-that-exist.test-plan.md (OP1-OP9)
+ * Plan:  engineering-team/stories/security-auth-exposure/38-an-older-page-is-one-of-the-files-that-exist.test-plan.md (OP1-OP10)
  *
  * Stack-free. The real app over HTTP on 127.0.0.1 (test/helpers/builtApp.js), with real sign-ins, on a brain and on an
- * install that isn't one.
+ * install that isn't one. Which pages a brain keeps, and for whom, is test/brain-older-pages.test.js's (story brain-home #12).
  */
 
 const fs = require('fs');
@@ -51,8 +51,6 @@ async function withApp({ firmware, readAccess = 'public', env = {} }, fn) {
 
 const isPlain = (r, status, text) => r.status === status && r.headers['content-type'] === 'text/plain; charset=utf-8' && r.text === text && !r.headers.location;
 const said = (r) => `${r.status} ${r.headers['content-type']} ${show(r.headers.location)} ${show(r.text.slice(0, 120))}`;
-/** A page's text without its head, which a brain changes (stories brain-home #10 and #11). */
-const body = (html) => html.slice(html.search(/<\/head>/i));
 
 /** Runs fn with a file of code that the app's process runs first. */
 async function withStub(code, fn) {
@@ -96,31 +94,29 @@ const NAMES = [
   'a'.repeat(3000), // a long name
 ];
 
-test('OP1: every page comes under its own name, for every caller, on a brain and off one', async () => {
+test('OP1: every page comes under its own name, for every caller', async () => {
   assert(PAGES.size > 60 && PAGES.has('profiles copy.html'), `control: many pages, one with a space in its name; got ${PAGES.size}`);
-  for (const [install, firmware] of INSTALLS) await withApp({ firmware }, async (app, callers) => {
+  await withApp({ firmware: 'v1' }, async (app, callers) => {
     for (const [name, file] of PAGES) for (const [who, more] of callers) {
       const r = await app.ask({ path: `/legacy/${encodeURIComponent(name)}`, ...more });
-      const want = fs.readFileSync(file, 'utf8');
-      const same = firmware === 'v2' ? body(r.text) === body(want) : r.text === want;
-      assert(r.status === 200 && /^text\/html/i.test(r.headers['content-type']) && same, `${install}, ${who}, ${name}: the page of ${path.relative(ROOT, file)}; got ${said(r)}`);
+      assert(r.status === 200 && /^text\/html/i.test(r.headers['content-type']) && r.text === fs.readFileSync(file, 'utf8'), `${who}, ${name}: the page of ${path.relative(ROOT, file)}; got ${said(r)}`);
     }
   });
 });
 
 test("OP2: a page's name alone leads to the page, with its query, but for index.html where the app's own page has that address", async () => {
   const built = fs.existsSync(APP_PAGE);
-  for (const [install, firmware] of INSTALLS) await withApp({ firmware }, async (app) => {
+  await withApp({ firmware: 'v1' }, async (app) => {
     for (const name of PAGES.keys()) for (const query of ['', '?a=1&b=2']) {
       const r = await app.ask({ path: `/${encodeURIComponent(name)}${query}` });
-      if (name === 'index.html' && built) assert(r.status === 200 && body(r.text) === body(fs.readFileSync(APP_PAGE, 'utf8')), `${install}, ${name}${query}: the app's own page; got ${said(r)}`);
-      else assert(r.status === 302 && r.headers.location === `/legacy/${encodeURIComponent(name)}${query}`, `${install}, ${name}${query}: got ${said(r)}`);
+      if (name === 'index.html' && built) assert(r.status === 200 && r.text === fs.readFileSync(APP_PAGE, 'utf8'), `${name}${query}: the app's own page; got ${said(r)}`);
+      else assert(r.status === 302 && r.headers.location === `/legacy/${encodeURIComponent(name)}${query}`, `${name}${query}: got ${said(r)}`);
     }
     const spaced = 'profiles copy.html';
     const { headers: { location } } = await app.ask({ path: '/profiles%20copy.html' });
-    assert(location === '/legacy/profiles%20copy.html', `${install}: the space is encoded; got ${show(location)}`);
+    assert(location === '/legacy/profiles%20copy.html', `the space is encoded; got ${show(location)}`);
     const page = await app.ask({ path: location });
-    assert(page.status === 200 && body(page.text) === body(fs.readFileSync(PAGES.get(spaced), 'utf8')), `${install}: and the page comes; got ${said(page)}`);
+    assert(page.status === 200 && page.text === fs.readFileSync(PAGES.get(spaced), 'utf8'), `and the page comes; got ${said(page)}`);
   });
 });
 
@@ -129,6 +125,8 @@ test('OP3: a name that is not a page gets the plain answer at both addresses, fo
     for (const name of NAMES) for (const at of ['/legacy/', '/']) for (const [who, more] of callers) {
       const r = await app.ask({ path: `${at}${name}.html`, ...more });
       assert(isPlain(r, 404, NOT_FOUND), `${install}, ${who}, ${at}${name.slice(0, 60)}.html: the plain answer; got ${said(r)}`);
+      const kept = r.headers['cache-control'];
+      assert(kept === (firmware === 'v2' ? 'private, no-cache' : undefined), `${install}, ${who}, ${at}${name.slice(0, 60)}.html: got Cache-Control ${kept}`);
     }
     const head = await app.ask({ method: 'HEAD', path: '/legacy/no-such-page.html' });
     assert(head.status === 404 && head.text === '', `${install}, HEAD: got ${said(head)}`);
@@ -148,26 +146,31 @@ test('OP4: the log holds no name from a request', async () => {
 });
 
 test("OP5: a page that can't be read gets a plain answer with none of the error in it, on a brain and off one", async () => {
-  // gone.html and task.html are listed, and no such file is in the folder. The app links to a task.html.
-  // unread.html is there for whoever looks, and can't be opened.
-  const code = `${listing('pages/customers', [{ name: 'gone.html' }, { name: 'task.html' }, { name: 'unread.html' }])}{
+  // gone.html is listed, and no such file is in the folder. unread.html is there for whoever looks, and can't be opened. A
+  // brain keeps task.html, which can't be found when it is asked for.
+  const code = `${listing('pages/customers', [{ name: 'gone.html' }, { name: 'unread.html' }])}{
   const fs = require('fs'); const { stat, createReadStream } = fs;
   const real = (file) => file === ${show(path.join(PUBLIC, 'pages/customers/unread.html'))} ? ${show(path.join(PUBLIC, 'pages/about.html'))} : file;
-  fs.stat = (file, ...more) => stat(real(file), ...more);
+  const none = (file) => file === ${show(PAGES.get('task.html'))} ? file + '.none' : real(file);
+  const { readFile } = fs;
+  fs.readFile = (file, ...more) => readFile(none(file), ...more);
+  fs.stat = (file, ...more) => stat(none(file), ...more);
   fs.createReadStream = (file, options) => createReadStream(real(file) === file ? file : file + '.none', options);
 }
 `;
   await withStub(code, async (env) => {
     for (const [install, firmware] of INSTALLS) await withApp({ firmware, env }, async (app, callers) => {
-      for (const name of ['gone.html', 'task.html', 'unread.html']) for (const [who, more] of callers) {
+      const brain = firmware === 'v2';
+      const asked = brain ? [['task.html']] : [['gone.html'], ['task.html'], ['unread.html'], ['unread.html', { Range: 'bytes=0-9' }]];
+      for (const [name, headers] of asked) for (const [who, more] of callers.filter(([c]) => !brain || c === 'owner' || c === 'admin')) {
         app.clearLog();
-        const r = await app.ask({ path: `/legacy/${name}`, ...more });
+        const r = await app.ask({ path: `/legacy/${name}`, headers, ...more });
         assert(isPlain(r, 500, NOT_SERVED), `${install}, ${who}, ${name}: the fixed sentence; got ${said(r)}`);
-        assert(!r.headers['cache-control'] && !r.headers['last-modified'] && !r.headers['accept-ranges'], `${install}, ${who}, ${name}: nothing of a file's headers; got ${show(r.headers)}`);
+        assert(!r.headers['cache-control'] && !r.headers['last-modified'] && !r.headers['accept-ranges'] && !r.headers['content-range'], `${install}, ${who}, ${name}: nothing of a file's headers; got ${show(r.headers)}`);
         const log = await app.logged(/could not be served/);
         assert(/could not be served \(ENOENT\)/.test(log) && !log.includes(name), `${install}, ${who}, ${name}: one line, without the name; got ${show(log)}`);
       }
-      const page = await app.ask({ path: '/legacy/about.html' });
+      const page = await app.ask({ path: '/legacy/manage-administrators.html', ...Object.fromEntries(callers).owner });
       assert(page.status === 200, `${install}, control: another page comes; got ${said(page)}`);
     });
   });
@@ -176,9 +179,10 @@ test("OP5: a page that can't be read gets a plain answer with none of the error 
 test('OP6: a private install answers a visitor the same for a page and for a name that is not one', async () => {
   for (const [install, firmware] of INSTALLS) await withApp({ firmware, readAccess: 'private' }, async (app, callers) => {
     for (const [who, more] of callers) {
-      const [page, none] = [await app.ask({ path: '/legacy/about.html', ...more }), await app.ask({ path: '/legacy/no-such-page.html', ...more })];
+      const [page, none] = [await app.ask({ path: '/legacy/task.html', ...more }), await app.ask({ path: '/legacy/no-such-page.html', ...more })];
       if (who === 'a visitor' || who === 'guest') assert(page.status === 401 && none.status === 401 && page.text === none.text, `${install}, ${who}: closed; got ${said(page)} and ${said(none)}`);
-      else assert(page.status === 200 && isPlain(none, 404, NOT_FOUND), `${install}, ${who}: got ${said(page)} and ${said(none)}`);
+      // To a brain a local caller with no session is neither its owner nor an admin.
+      else assert((firmware === 'v2' && who === 'a local caller' ? isPlain(page, 404, NOT_FOUND) : page.status === 200) && isPlain(none, 404, NOT_FOUND), `${install}, ${who}: got ${said(page)} and ${said(none)}`);
     }
   });
 });
@@ -205,11 +209,29 @@ fs.readdirSync = (folder, ...more) => list(folder === gone ? folder + '-none' : 
   }));
 });
 
-test('OP9: a request for a part of a page that it does not have is answered as before', async () => {
+test('OP9: a request for a part of a page that it does not have is answered with 416', async () => {
   await withApp({ firmware: 'v1' }, async (app) => {
     const r = await app.ask({ path: '/legacy/about.html', headers: { Range: 'bytes=99999999-' } });
     assert(r.status === 416, `got ${said(r)}`);
   });
+});
+
+test('OP10: when a page stops partway, the connection ends', async () => {
+  // half.html is listed, and reading it gives a few bytes and then an error.
+  const code = `${listing('pages/customers', [{ name: 'half.html' }])}{
+  const fs = require('fs'); const { Readable } = require('stream'); const { stat, createReadStream } = fs;
+  const half = ${show(path.join(PUBLIC, 'pages/customers/half.html'))};
+  fs.stat = (file, ...more) => stat(file === half ? ${show(path.join(PUBLIC, 'pages/about.html'))} : file, ...more);
+  fs.createReadStream = (file, options) => (file === half ? Readable.from((async function* () { yield 'half'; await new Promise((go) => setTimeout(go, 50)); throw new Error('stopped'); })()) : createReadStream(file, options));
+}
+`;
+  await withStub(code, (env) => withApp({ firmware: 'v1', env }, async (app) => {
+    let timer;
+    const waited = new Promise((resolve) => { timer = setTimeout(() => resolve('still open'), 5000); });
+    const got = await Promise.race([app.ask({ path: '/legacy/half.html' }).then(said, (e) => e.code), waited]);
+    clearTimeout(timer);
+    assert(got === 'ECONNRESET', `the connection ends; got ${got}`);
+  }));
 });
 
 async function run() {

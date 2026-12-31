@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { usePov } from '../context/PovContext';
+import { useConfig } from '../context/ConfigContext';
 import { useBrainMode } from '../context/BrainModeContext';
 import { useAdvancedTools } from '../context/AdvancedToolsContext';
 import { personalLinks, destinationLinksFor, accountLinks, accountMenuPlan } from '../config/avatarMenuLinks';
@@ -177,10 +178,11 @@ export default function BrainstormUserMenu({
   const picture = user.profile?.picture;
   const isOwnerOrAdmin = user.classification === 'owner' || user.classification === 'admin';
   const { onBrain } = useBrainMode();
+  const { firmware } = useConfig();
   const { showAdvanced } = useAdvancedTools();
   const plan = accountMenuPlan({ onBrain, showAdvanced });
   const effectiveShowIcons = plan.showIcons !== null ? plan.showIcons : showIcons;
-  const destLinks = destinationLinksFor(user.classification, { onBrain, showAdvanced });
+  const destLinks = destinationLinksFor(user.classification, { onBrain, showAdvanced, firmware });
 
   const houseName = houseProfile?.name || 'House';
 
