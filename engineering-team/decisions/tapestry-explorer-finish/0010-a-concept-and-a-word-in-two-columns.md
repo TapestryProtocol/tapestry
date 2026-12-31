@@ -40,6 +40,8 @@ In one column the list is a sheet under the page's first line, by the same code 
 ### Decision 7: Both pages go below 760 px
 Each puts `data-explorer-phone` on its columns. Rows do not fold. In a box of less than 640 px a table keeps 640 px and scrolls sideways in that box, which takes focus and is named by the heading over it. This amends ADR 0007 Decision 2 for these pages, where a table never scrolls sideways.
 
+A form or a card that a row opens under itself is as wide as that box, whatever the table is, and stays in place while the columns scroll. The cell that holds it has the class `explorer-row-under`. Four rows open one: a property's, a set's "Where {name} sits", a set's delete card and a relationship's move form.
+
 ## Options not taken
 - The tabs as an ARIA tab list. They change the address, and "back" goes from tab to tab.
 - A read of the counts for every tab. The Overview's read counts in the graph, and a reader who opens another tab may not want it.

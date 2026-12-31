@@ -667,6 +667,17 @@
   .explorer .explorer-columns-tabs .explorer-compared-scroll > .explorer-compared-table {
     min-width: 640px;
   }
+  /* A form or a card that a row opens under itself is as wide as that box and stays in place while the columns scroll. */
+  .explorer .explorer-columns-tabs .explorer-table td.explorer-row-under {
+    padding-inline: 0;
+  }
+  .explorer .explorer-columns-tabs .explorer-table .explorer-row-under > * {
+    position: sticky;
+    left: 0;
+    box-sizing: border-box;
+    width: 100cqi;
+    margin-inline: 0;
+  }
 }
 /* Over a tab's rows: its name and its line at the left, its button at the right of the same row. */
 .explorer .explorer-tab-head {

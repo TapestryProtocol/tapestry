@@ -85,7 +85,7 @@ export default function MoveRelationship({ row, wordKey, wordName, known, colSpa
   const label = other ? fill(WORDS.CH99, { new: endName(other) }) : '';
   return (
     <tr className="explorer-rel-move-row">
-      <td colSpan={colSpan}>
+      <td colSpan={colSpan} className="explorer-row-under">
         <section className="explorer-rel-move" tabIndex={-1} ref={card}>
           {panel || (
           <ChangeForm

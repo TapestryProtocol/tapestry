@@ -420,7 +420,7 @@ export default function PropertiesTable() {
     if (row.tapestryKey !== open.key) return null;
     return (
       <tr key={`${open.kind}:${open.key}:card`} className="explorer-row-card">
-        <td colSpan={colSpan}>{rowCard()}</td>
+        <td colSpan={colSpan} className="explorer-row-under">{rowCard()}</td>
       </tr>
     );
   } : null;

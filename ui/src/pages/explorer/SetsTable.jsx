@@ -389,7 +389,7 @@ export default function SetsTable({ head, slot }) {
     if (open.kind === 'delete' && (place.remove || keeps || kept.current === open.key)) {
       return (
         <tr key={`delete-${row.tapestryKey}`} className="explorer-set-confirm-row">
-          <td colSpan={colSpan}>
+          <td colSpan={colSpan} className="explorer-row-under">
             <ConfirmDelete
               name={shown}
               phase={phase}
