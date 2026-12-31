@@ -19,6 +19,7 @@
  *   CC11 [AC1]  every state of a page has the trail once
  *   CC12 [AC7]  a row's preview in one column is a sheet
  *   CC13 [AC9]  a docked preview leaves the name and the tabs where they stand
+ *   CC14 [AC10] what a row opens under itself is as wide as the box, and stays while the table scrolls
  */
 
 const fs = require('fs');
@@ -313,6 +314,17 @@ test('CC13 [AC9]: a preview that docks beside a concept\'s or a word\'s page lea
     await preview(app, tree, 'IS_A_FRIEND_OF');
     same([byClass(tree(), 'explorer-preview-panel').length, String(list(tree())[0].props.className)], [1, was], 'the list in the column\'s place, with the preview docked');
   });
+});
+
+test('CC14 [AC10]: every form or card a row opens in a row under it is marked, and on these pages it is as wide as the box and stays in place while the table scrolls', async () => {
+  const dir = path.join(ROOT, 'ui/src/pages/explorer');
+  const cells = fs.readdirSync(dir).filter((f) => f.endsWith('.jsx')).flatMap((f) => (read(`ui/src/pages/explorer/${f}`).match(/<td\b[^>]*colSpan[^>]*>/g) || []).map((td) => [f, td]));
+  same(cells.map(([f]) => f), ['MoveRelationship.jsx', 'PropertiesTable.jsx', 'SetWhere.jsx', 'SetsTable.jsx'], 'the cells that span a table');
+  for (const [f, td] of cells) assert(/className="explorer-row-under"/.test(td), `${f}: the cell has the mark; got ${td}`);
+  const css = read('ui/src/pages/explorer/explorer.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = (sel) => { const at = css.indexOf(`${sel} {`); assert(at >= 0, `a rule for ${sel}`); return css.slice(at, css.indexOf('}', at)); };
+  const held = rule('.explorer .explorer-columns-tabs .explorer-table .explorer-row-under > *');
+  for (const d of ['position: sticky', 'left: 0', 'box-sizing: border-box', 'width: 100cqi']) assert(held.includes(`${d};`), `what stands in it has ${d}; got ${held}`);
 });
 
 async function run() {

@@ -22,6 +22,8 @@ The CC tests are in `test/tapestry-explorer-concept-columns.test.js`. They were 
 | AC7 | in a browser only: no sideways scroll at 320 px, no word cut, the table that scrolls by keyboard | |
 | AC8 | CC10: a node that is no word | passes |
 | AC9 | CC13: how both pages stand before and after a preview docks, at 1440, 1301, 1280 and 1024 px | written after the first build: the tabs went beside the name at 1440 px |
+| AC10 | CC14: the mark on the four cells that hold a form or a card, and the rule for what stands in them | written after the first build: a form was as wide as the table and cut at the right |
+| AC10 | in a browser only: each form and card at 320 and 390 px, still while the table scrolls | |
 
 ## Changed tests
 
