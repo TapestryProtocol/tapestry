@@ -1048,6 +1048,35 @@
   margin-left: calc(-1 * var(--space-2));    /* a control's words start where the other lines do */
   white-space: normal;
 }
+/* A property's controls are its bar's last lines, so the copy under its name goes. */
+.explorer .explorer-scroll.explorer-scroll-folded .explorer-table.explorer-table-folded thead tr .explorer-property-controls-col,
+.explorer .explorer-table-folded .explorer-property-stack > .explorer-property-under,
+.explorer .explorer-scroll.explorer-scroll-folded .explorer-table.explorer-table-folded tbody tr td:empty {
+  display: none;
+}
+.explorer .explorer-table.explorer-table-folded tbody td.explorer-property-controls-col {
+  flex: 1 1 100%;
+  width: auto;
+  margin-left: calc(-1 * var(--space-2));
+}
+.explorer .explorer-table.explorer-table-folded :is(th, td)[class*="explorer-prop-col-"] {
+  width: auto;
+}
+.explorer .explorer-table-folded .explorer-property-controls {
+  justify-content: flex-start;
+}
+.explorer .explorer-property-fold {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+}
+.explorer .explorer-property-fold > .explorer-text-control {
+  margin-left: calc(-1 * var(--space-2));
+}
+.explorer .explorer-table-folded .explorer-property-stack > :is(.explorer-property-text, .explorer-property-cap) {
+  padding: 0;
+}
 /* A phone zoomed to 200%: a bar has no room for both, so "Preview" is its last line. */
 @media (max-width: 279px) {
   .explorer .explorer-table-folded .explorer-name-line {

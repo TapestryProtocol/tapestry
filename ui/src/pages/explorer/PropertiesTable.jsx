@@ -4,6 +4,7 @@ import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { above } from '@tapestry/explorerPicture';
 import { byName, moreWords, typeCell, requiredWords, valuesFromParts, propertyNotes } from '@tapestry/explorerConcept';
 import { authorWords, failsAddress, propertiesWriter, propertyFailure, propertyRows, propertyToast, theirsLine } from '@tapestry/explorerChange';
+import { propertyThreads } from '@tapestry/threads';
 import { Button } from './ds/Button';
 import { Card } from './ds/Card';
 import ChangeFailure, { Runs, boldWords } from './ChangeFailure';
@@ -13,6 +14,7 @@ import ConfirmPropertyDelete from './ConfirmPropertyDelete';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
 import { useFirmwareSafety } from './FirmwareSafetyContext';
+import { FoldedNamed } from './FoldedCell';
 import LockLine from './LockLine';
 import MoreList from './MoreList';
 import NewPropertyForm from './NewPropertyForm';
@@ -61,6 +63,9 @@ import useChange from './useChange';
  * one closes the other, asking nothing. A change's answer closes it, shows the toast (explorerChange.propertyToast,
  * with CH188 to the Elements tab's failing elements), reads the list and the facts again, and puts focus back: on
  * CH7 after the form, on the shown copy of the row's control after a card, on the card's head after a delete.
+ *
+ * The first thread is over a property that is required, the second over one that takes its values from a concept (story
+ * tapestry-explorer-finish #21; ADR tapestry-explorer-finish/0013).
  *
  * Where a property's values come from (story tapestry-explorer-change #16; ADR tapestry-explorer-change/0016 Decisions 6
  * to 9; Properties.dc.html states 14 to 17). On a row propertyRows gives `values`, the "Takes its values from" cell
@@ -119,7 +124,7 @@ export default function PropertiesTable() {
   const { concept, onReadStatus, role, onCounts } = useOutletContext();
   const { link, tab } = useTrailLinks();
   const toast = useToast();
-  const { saveSnapshot, openPreview, selectedPreviewKey } = usePanels();
+  const { saveSnapshot, openPreview, dropSheet, selectedPreviewKey, folded } = usePanels();
   const name = concept.name || WORDS.X84;
   const { read, facts, author, reread } = useProperties(concept, role, onReadStatus);
   useEffect(() => { if (read.state === IN) onCounts({ properties: read.rows.length }); }, [read.state, read.rows.length, onCounts]);
@@ -349,18 +354,25 @@ export default function PropertiesTable() {
         {nameOf(row) || <span className="caption">{WORDS.X84}</span>}
       </Link>
     );
+    const parentCell = (row) => <MoreList items={parentsOf(row).map((p) => ({ name: p.name, linkProps: p.tapestryKey ? link({ node: p.tapestryKey }, { table: 'properties', name: p.name }) : null }))} />;
+    // In a bar each cell starts with its heading's words, but for the type, and a cell with nothing to read has no line.
+    const named = (at, reads, cell, foldLine = true) => ({
+      cell,
+      fold: (row) => (reads(row) ? <FoldedNamed term={WORDS.X116[at]}>{cell(row)}</FoldedNamed> : null),
+      foldLine,
+    });
     const phase1 = [
       { key: 'name', term: WORDS.X116[0], width: '24%', cell: (row) => nameLink(row, 'explorer-link') },
       { key: 'type', term: WORDS.X116[1], width: '18%', cell: (row) => <TypeWords type={row.type} /> },
-      { key: 'required', term: WORDS.X116[2], width: '12%', cell: (row) => requiredWords(row.required, WORDS) },
+      { key: 'required', term: WORDS.X116[2], width: '12%', ...named(2, (row) => requiredWords(row.required, WORDS), (row) => requiredWords(row.required, WORDS), false) },
       {
         key: 'parent',
         term: WORDS.X116[3],
         width: '23%',
         control: (row) => parentNames(row).length > 2,
-        cell: (row) => <MoreList items={parentsOf(row).map((p) => ({ name: p.name, linkProps: p.tapestryKey ? link({ node: p.tapestryKey }, { table: 'properties', name: p.name }) : null }))} />,
+        ...named(3, (row) => parentNames(row).length, parentCell),
       },
-      { key: 'values', term: WORDS.X116[4], width: '23%', cell: (row) => <ValuesFrom row={row} /> },
+      { key: 'values', term: WORDS.X116[4], width: '23%', ...named(4, () => true, (row) => <ValuesFrom row={row} />) },
     ];
     if (!controls) return phase1;
     // A writer's table: the widths in CSS, each column its class, and a sixth column of the row's controls (Decision 6).
@@ -387,6 +399,12 @@ export default function PropertiesTable() {
           {valuesControl(row)}
         </span>
       ) : <ValuesFrom row={row} />),
+      fold: (row) => (hasValues(row) ? (
+        <span className="explorer-property-fold">
+          <span>{phase1[4].fold(row)}</span>
+          {valuesControl(row)}
+        </span>
+      ) : phase1[4].fold(row)),
     };
     own.push({
       key: 'controls',
@@ -498,6 +516,9 @@ export default function PropertiesTable() {
           onView={onView}
           spec={spec}
           columns={columns}
+          rowThreads={propertyThreads}
+          folded={folded}
+          onMoved={dropSheet}
           filterLabel={WORDS.X79[4]}
           noun={NOUN}
           rowKey={(row) => row.tapestryKey}

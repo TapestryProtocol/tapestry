@@ -55,6 +55,10 @@ const SETS = [
 ];
 const setLinks = () => ok({ concept: DOG, sets: SETS.map((s) => ({ tapestryKey: s.tapestryKey, kind: s.superset ? 'superset' : 'set', core: s.superset, deleteRefused: s.superset ? 'superset' : null, linkRefused: null, links: s.inside.map((p) => ({ parent: p.tapestryKey, firmware: false, peer: null })) })) });
 
+const from = (name) => ({ concept: ref(k(70), name), start: ref(k(71), `superset for ${name}`) });
+const property = (n, name, o) => ({ ...wordRow(k(n), name), type: 'string', required: false, description: null, parents: [], valuesFrom: [], primary: false, ...o });
+const PROPERTIES = [property(50, 'age', { type: 'integer' }), property(51, 'breed', { required: true, valuesFrom: [from('dog breed')] }), property(52, 'color', { required: null, valuesFrom: [from('color')] }), property(53, 'name', { required: true })];
+
 const graph = (over = () => null) => (s) => {
   if (!s.includes('/graph/')) return null;
   const u = new URL(s, 'https://x.example'); const q = u.searchParams; const op = u.pathname.split('/').pop();
@@ -65,6 +69,7 @@ const graph = (over = () => null) => (s) => {
     case 'list-elements': return ok({ pov: POV, total: ELEMENTS.length, elements: ELEMENTS, cursor: null });
     case 'check-elements': return checksOf(q);
     case 'list-sets': return ok({ pov: POV, total: SETS.length, sets: SETS, cursor: null });
+    case 'list-properties': return ok({ pov: POV, total: PROPERTIES.length, properties: PROPERTIES, schemaFields: null, cursor: null });
     case 'list-set-links': return setLinks();
     default: return null;
   }
@@ -195,6 +200,15 @@ test('LT8 [AC7]: a card under a row of Sets is no row of the drawing, in columns
       agrees(tree(), given(), inASet, holdsSome, 'with a card open');
     });
   }
+});
+
+const PROPERTIES_AT = `/explorer/concept/${DOG}/properties`;
+const required = (said) => said[2].replace(`${WORDS.X116[2]} `, '') === WORDS.X118[0];
+const hasValues = (said) => said[4].replace(`${WORDS.X116[4]} `, '') !== WORDS.X118[2];
+
+test('LT9 [AC2, AC5]: a concept\'s Properties: the first thread is over "Yes" under "Required", the second over a row that names a concept under "Takes its values from"; and they fold', async () => {
+  await on(PROPERTIES_AT, {}, (app, tree, given) => same(agrees(tree(), given(), required, hasValues, 'Properties'), [[], [0, 1], [1], [0]], 'the rows'));
+  await folds(PROPERTIES_AT, null, 1, ['breed', 'text (string)', `${WORDS.X116[2]} ${WORDS.X118[0]}`, '', `${WORDS.X116[4]} dog breed`, WORDS.X69]);
 });
 
 async function run() {

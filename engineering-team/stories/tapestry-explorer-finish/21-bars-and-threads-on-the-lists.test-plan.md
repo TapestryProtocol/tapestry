@@ -19,6 +19,7 @@ The LT tests are in `test/tapestry-explorer-list-threads.test.js`. Each was writ
 | AC5 | LT6: which tables keep 640 px in a narrow box | every table did |
 | AC2, AC5 | LT7: a concept's Sets, and their fold | the list had no layer and no fold |
 | AC7 | LT8: Sets with "Where show dogs sits" open, in columns and folded | no row was marked |
+| AC2, AC5 | LT9: a concept's Properties, and their fold | the list had no layer and no fold |
 
 ## Changed tests
 

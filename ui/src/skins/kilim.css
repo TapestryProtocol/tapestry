@@ -962,6 +962,20 @@
 [data-skin="1"] .explorer .explorer-side .explorer-filter label {
   font-weight: 700;
 }
+/* Beside the threads a property's sixth column has no room in a box this narrow: its controls stand under the name, as
+   they do under 1024 px (explorer.css). */
+@container (max-width: 1060px) {
+  [data-skin="1"] .explorer .explorer-woven .explorer-table:not(.explorer-table-folded) .explorer-property-controls-col {
+    display: none;
+  }
+  [data-skin="1"] .explorer .explorer-woven .explorer-table:not(.explorer-table-folded) .explorer-property-under {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  [data-skin="1"] .explorer .explorer-woven .explorer-table:not(.explorer-table-folded) .explorer-prop-col-name {
+    width: 24%;
+  }
+}
 /* A form or a card that a row opens under itself stands beside the threads where it has room to. */
 @container (min-width: 640px) {
   [data-skin="1"] .explorer .explorer-scroll.explorer-woven .explorer-table td.explorer-row-under {
