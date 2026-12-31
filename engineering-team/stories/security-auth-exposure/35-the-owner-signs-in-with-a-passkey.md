@@ -1,6 +1,6 @@
 # Story 35: The owner signs in with a passkey, the server's part
 
-**Status:** Draft
+**Status:** In Progress
 **Created:** 2026-12-30
 **Type:** Feature
 **Epic:** `security-auth-exposure`
@@ -72,5 +72,5 @@ None.
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/security-auth-exposure/0016-the-owner-signs-in-with-a-passkey.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/security-auth-exposure/35-the-owner-signs-in-with-a-passkey.test-plan.md`
 - Review: (filled in after Review phase)

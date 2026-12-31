@@ -99,7 +99,8 @@ No concepts, event kinds or firmware are touched.
      after five minutes.
    - An owner handle in the answer must be the stored one. It is random, and is never the Nostr key or made from it.
    - The passkey must be live, made for this address, and belong to the key that owns the instance now.
-   - Checks and the save that follows run one at a time, so two answers can't both pass on one counter or one link.
+   - The counter and the link are looked at again in the same step that saves, so two answers can't both pass on one counter or
+     one link.
    - Setup asks for no attestation, and for a passkey that the device can offer without being told which.
 
 6. **What a passkey sign-in gives.** The same session as the Nostr sign-in, made by `finalizeAuthenticatedSession` for the
@@ -131,7 +132,10 @@ No concepts, event kinds or firmware are touched.
 10. **Files.** `<data folder>/passkeys/`, mode 0700, with files of mode 0600. `passkeys.json` is written whole and renamed into
     place. If it is there and can't be read, passkeys stop with a plain message, and the file is left as it is. For each
     passkey it holds the public key, id, counter, address, owner's key, random handle, whether it can sync, where it is
-    kept, and the dates it was added, last used and removed.
+    kept, and the dates it was added and last used.
+    - The server alone writes `passkeys.json`. A removal is a file of its own in `passkeys/removed/`, which the server or the
+      host's command makes, so the two never write over each other's work. A passkey counts only while it has no such file.
+    - The device's handle for the owner is stored with each passkey, and a new one takes the handle of those before it.
     - The instance's own backup doesn't take this folder, so its restore changes no passkey.
     - Any other backup leaves `passkeys/` out, and a restore never writes it. A restore into a new instance therefore starts with
       no passkey, and the owner signs in with the Nostr key or asks for a link.
