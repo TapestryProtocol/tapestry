@@ -15,7 +15,7 @@ The PV tests are in `test/tapestry-explorer-preview.test.js`. PV1 to PV5 were wr
 | AC2 | PV4: Concepts and Nodes at five widths, before, open and closed | at 1440 px the column went over the content |
 | AC3 | PV5: a row in a scroll box, a row in the window, a page too short to scroll, a box that gets lower, a row that is gone | the row moved |
 | AC4 | PV6: the rule, the class and which column is the fifth | written after the first pictures: at 1301 px "Preview" was cut off at the right |
-| AC5 | PV3: which widths follow the page | passes at the narrow widths |
+| AC5 | PV3: which widths follow the window, and that the one over the page takes no width | from 861 to 1023 px it stood at the page's top |
 | AC1, AC3 | in a browser only: ten pages, their first and last rows, at 1024, 1290, 1301, 1320, 1360 and 1440 px in both looks. The row's place before, open and closed, and the preview's edges against the window's | |
 
 ## Changed tests

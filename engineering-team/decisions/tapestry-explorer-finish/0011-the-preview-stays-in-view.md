@@ -16,6 +16,8 @@ This record amends ADR 0007 Decision 4 and ADR 0010 Decision 2 for every page wi
 
 CSS can't know two things: how high the bar is, since its links wrap in a narrow window, and how much of the window is left under the panel's upper edge. `useDocked.js` measures both when the page scrolls, when the window changes and when the bar changes size. It sets `top`, 16 px under the bar, and `max-height`, so that the panel ends 24 px above the window's lower edge, as far as the page's own padding. The panel scrolls inside itself, and a scroll that reaches its end doesn't go on to the page.
 
+A preview that floats over the page, in a window under 1024 px, does the same. It was placed at the page's top right corner, out of sight for a row far down. It is now sticky too. A negative margin as wide as the panel and its gap leaves the page its whole width. Its right edge is the page's own, as a docked one's is.
+
 ### Decision 2: The arrangement follows the window alone, and the row is put back
 `pageArrangement` takes the window's width and nothing else. The content beside a preview gets narrower, so its rows get higher and those above the pressed row push it down. `useStill.js` notes where the row stands before a preview opens or closes, and scrolls the row's own box and then the window until it stands there again, before the browser paints.
 
@@ -27,7 +29,6 @@ With the column kept beside the content, a list of concepts has 483 to 670 px be
 ## Options not taken
 - `position: fixed`, for the reason in Decision 1.
 - The browser's own scroll anchoring. It holds whatever is first in the window and not the pressed row, it doesn't work in every browser, and it can't scroll a page that is too short.
-- Moving the preview that floats between 861 and 1023 px. The place it opens in is not this story's.
 
 ## Consequences
 - The columns of a concept's tables were already scrolled sideways beside a preview (ADR 0010 Decision 7). The Nodes table and a list of concepts now have less room than before in a window of 1301 to 1636 px.

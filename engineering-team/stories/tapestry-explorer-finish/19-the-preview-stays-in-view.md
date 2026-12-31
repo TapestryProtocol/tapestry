@@ -15,14 +15,13 @@ As a reader, I want the preview to be in front of me wherever I am in a list, an
 - [ ] AC2: Given a page with a left column, when a preview opens beside it or closes, then the column, the filter and the controls stand where they stood and only the content changes width.
 - [ ] AC3: Given a pressed row, when the preview opens or closes, then the row is on the line of the screen it was on, in the window and in a box that scrolls. When the pressed row is out of view, the row in the middle of the window is held in its place.
 - [ ] AC4: Given a list of concepts with 700 px or less beside a preview, then "Sits under" is not shown until the preview closes, and the other columns keep their order.
-- [ ] AC5: Given a window under 1024 px, then the preview opens where it opened before.
+- [ ] AC5: Given a window under 1024 px, when a preview floats over the page, then it is inside the window as in AC1 and the page under it keeps its width. A sheet under a row opens where it opened before.
 
 ## Concepts touched
 None.
 
 ## Out of scope
 - What the preview holds (story 20).
-- The preview that floats over the page between 861 and 1023 px. It stands at the top right of the page as before, so a row far down still opens it out of view there.
 
 ## Open questions
 None.

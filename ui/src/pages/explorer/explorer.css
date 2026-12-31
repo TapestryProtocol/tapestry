@@ -2567,8 +2567,14 @@
 .explorer .explorer-list-panel.explorer-panel-floating {
   left: var(--space-6);
 }
+/* A preview over the page stops under the bar and scrolls as one beside it does (useDocked.js; ADR
+   tapestry-explorer-finish/0011 Decision 1). It is an item of the page's row whose margin gives back its width and the gap,
+   so the page beside it keeps all of its own. */
 .explorer .explorer-preview-panel.explorer-panel-floating {
-  right: var(--space-6);
+  position: sticky;
+  margin-left: calc(-1 * (var(--panel-w) + var(--space-4)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 :root[data-appearance="dark"] .explorer .explorer-panel-floating {
   border-color: var(--text-muted);

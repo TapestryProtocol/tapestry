@@ -8,7 +8,7 @@
  *
  *   PV1  [19 AC1]  how high a docked preview can be, and where it stops
  *   PV2  [19 AC1]  the docked panel follows the page: its place is taken again as the page scrolls and as the bar grows
- *   PV3  [19 AC1]  the floating card and the sheet are left alone
+ *   PV3  [19 AC1, AC5]  the card over the page follows it too, and the sheet is left alone
  *   PV4  [19 AC2]  every page with a left column stands as it stood when a preview opens and closes
  *   PV5  [19 AC3]  the pressed row, and what a reader sees, are put back where they were
  *   PV6  [19 AC4]  a list of concepts with too little room beside a preview leaves out "Sits under", and no other column
@@ -143,14 +143,17 @@ test('PV2 [19 AC1]: a docked preview takes its place and its height again when t
   for (const d of ['position: sticky', 'overflow-y: auto', 'overscroll-behavior: contain']) assert(rule[1].includes(`${d};`), `it has ${d}; got ${rule[1]}`);
 });
 
-test('PV3 [19 AC1]: only a preview that stands beside the page follows it: the floating card and the sheet are left as they are', async () => {
-  for (const [width, want] of [[1440, true], [1024, true], [1023, false], [390, false]]) {
+test('PV3 [19 AC1, AC5]: a preview beside the page and one over it both follow the window, and the sheet under a row is left as it is', async () => {
+  for (const [width, want] of [[1440, true], [1024, true], [1023, true], [861, true], [860, false], [390, false]]) {
     let got = null;
     await on('/explorer/concepts', { width, stubs: () => ({ 'pages/explorer/useDocked': { __esModule: true, default: (o) => { got = o.on; } } }) }, async (app, tree) => {
       await preview(app, tree, 'dog');
       same(got, want, `${width}`);
     });
   }
+  const css = read('ui/src/pages/explorer/explorer.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = /\.explorer \.explorer-preview-panel\.explorer-panel-floating \{([^}]*)\}/.exec(css);
+  for (const d of ['position: sticky', 'overflow-y: auto', 'margin-left: calc(-1 * (var(--panel-w) + var(--space-4)))']) assert(rule && rule[1].includes(`${d};`), `the one over the page has ${d}, so it takes no width; got ${rule && rule[1]}`);
 });
 
 test('PV4 [19 AC2]: on every page with a left column a preview that opens beside it, and closes, leaves the arrangement as it was', async () => {

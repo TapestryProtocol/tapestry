@@ -197,7 +197,7 @@ export default function PreviewPanel({ onReadStatus }) {
   const [state, setState] = useState({ status: IN, data: null, check: null });
   const [run, setRun] = useState(1);
   const { panel, close } = useSheet({ on: sheet, preview, opener, held: state.data });
-  useDocked({ on: Boolean(preview) && !sheet && !layoutMode.previewFloat, panel, preview });
+  useDocked({ on: Boolean(preview) && !sheet, panel, preview });
   const [chosenTab, setTab] = useState('overview');
 
   useEffect(() => {
