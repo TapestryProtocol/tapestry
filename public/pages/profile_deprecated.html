@@ -308,8 +308,8 @@
             showError('No pubkey specified. Please provide a valid pubkey parameter.');
         } else {
             // Configure GrapeRank Review link
-            document.getElementById('grapeRankReviewLink').href = `graperank-calculations-review.html?pubkey=${pubkey}`;
-            document.getElementById('profileNjumpLink').href = `https://njump.me/p/${pubkey}`;
+            document.getElementById('grapeRankReviewLink').href = `graperank-calculations-review.html?pubkey=${encodeURIComponent(pubkey)}`;
+            document.getElementById('profileNjumpLink').href = `https://njump.me/p/${encodeURIComponent(pubkey)}`;
             
             // Base URL for API calls
             const baseUrl = '/api';
@@ -448,6 +448,31 @@
                 });
         }
         
+        // Function to make a link. The address, the text and the rest are set as properties.
+        function makeLink(address, text, rest) {
+            return Object.assign(document.createElement('a'), { href: address, textContent: text, ...rest });
+        }
+        
+        // Function to make a table row. Each cell holds a text or an element.
+        function makeRow(...cells) {
+            const row = document.createElement('tr');
+            for (const cell of cells) {
+                const td = document.createElement('td');
+                td.append(cell);
+                row.appendChild(td);
+            }
+            return row;
+        }
+        
+        // Function to tell whether an address is one of the web or of this install
+        function isWebAddress(address) {
+            try {
+                return ['http:', 'https:'].includes(new URL(address, window.location.href).protocol);
+            } catch {
+                return false;
+            }
+        }
+        
         // Function to display Neo4j data
         function displayNeo4jData(data) {
             // Influence, hops, confidence, pagerank
@@ -491,22 +516,24 @@
                 nip56ReportsTable.innerHTML = '';
                 // Add totals row
                 if (nip56.totals) {
-                    const tr = document.createElement('tr');
-                    tr.innerHTML = `<td><b>Total</b></td>
-                        <td>${nip56.totals.nip56TotalGrapeRankScore !== null ? nip56.totals.nip56TotalGrapeRankScore.toFixed(3) : '—'}</td>
-                        <td>${nip56.totals.nip56TotalVerifiedReportCount ?? '—'}</td>
-                        <td>${nip56.totals.nip56TotalReportCount ?? '—'}</td>`;
-                    nip56ReportsTable.appendChild(tr);
+                    const total = document.createElement('b');
+                    total.textContent = 'Total';
+                    nip56ReportsTable.appendChild(makeRow(
+                        total,
+                        nip56.totals.nip56TotalGrapeRankScore !== null ? nip56.totals.nip56TotalGrapeRankScore.toFixed(3) : '—',
+                        nip56.totals.nip56TotalVerifiedReportCount ?? '—',
+                        nip56.totals.nip56TotalReportCount ?? '—'
+                    ));
                 }
                 // Add row for each report type
                 if (nip56.byReportType) {
                     for (const [type, vals] of Object.entries(nip56.byReportType)) {
-                        const tr = document.createElement('tr');
-                        tr.innerHTML = `<td>${type}</td>
-                            <td>${vals.grapeRankScore !== null ? vals.grapeRankScore.toFixed(3) : '—'}</td>
-                            <td>${vals.verifiedReportCount ?? '—'}</td>
-                            <td>${vals.reportCount ?? '—'}</td>`;
-                        nip56ReportsTable.appendChild(tr);
+                        nip56ReportsTable.appendChild(makeRow(
+                            type,
+                            vals.grapeRankScore !== null ? vals.grapeRankScore.toFixed(3) : '—',
+                            vals.verifiedReportCount ?? '—',
+                            vals.reportCount ?? '—'
+                        ));
                     }
                 }
                 document.querySelector('.nip56-section').style.display = '';
@@ -541,7 +568,7 @@
                 if (el) {
                     const value = el.textContent;
                     const url = `/grapevine-analysis.html?observer=${encodeURIComponent(observer)}&observee=${encodeURIComponent(observee)}&interactionType=${encodeURIComponent(type)}`;
-                    el.innerHTML = `<a href="${url}" class="sg-link" title="View ${type} list">${value}</a>`;
+                    el.replaceChildren(makeLink(url, value, { className: 'sg-link', title: `View ${type} list` }));
                 }
             });
             
@@ -577,7 +604,7 @@
                 }
                 
                 // Update profile picture
-                if (profileContent.picture) {
+                if (profileContent.picture && isWebAddress(profileContent.picture)) {
                     profilePicture.src = profileContent.picture;
                     profilePicture.onerror = () => {
                         profilePicture.src = '/img/default-avatar.png';
@@ -592,13 +619,10 @@
                 
                 // Update about text
                 if (profileContent.about) {
-                    aboutText.textContent = profileContent.about;
-                    
-                    // Convert URLs to links
-                    aboutText.innerHTML = aboutText.innerHTML.replace(
-                        /(https?:\/\/[^\s]+)/g, 
-                        '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>'
-                    );
+                    // The text, with a link for each web address in it. The addresses are every second part.
+                    aboutText.replaceChildren(...String(profileContent.about).split(/(https?:\/\/\S+)/).map((part, i) =>
+                        i % 2 ? makeLink(part, part, { target: '_blank', rel: 'noopener noreferrer' }) : part
+                    ));
                 }
                 
                 // Add website link if available
@@ -621,7 +645,7 @@
                 for (const [platform, info] of Object.entries(socialPlatforms)) {
                     if (profileContent[platform]) {
                         const username = profileContent[platform].replace('@', '');
-                        addProfileLink(info.label, `${info.url}${username}`);
+                        addProfileLink(info.label, `${info.url}${encodeURIComponent(username)}`);
                     }
                 }
                 
@@ -640,7 +664,7 @@
                 }
                 if (data.id) {
                     // Add as clickable link to njump.me
-                    addMetadataRow('Event ID', `<a href="https://njump.me/${data.id}" target="_blank" rel="noopener">${data.id}</a>`);
+                    addMetadataRow('Event ID', makeLink(`https://njump.me/${encodeURIComponent(data.id)}`, data.id, { target: '_blank', rel: 'noopener' }));
                 }
             } catch (error) {
                 console.error('Error parsing profile content:', error);
@@ -676,7 +700,7 @@
             profileLinks.appendChild(link);
         }
         
-        // Function to add metadata row
+        // Function to add metadata row. The value is a text, or a link the page made.
         function addMetadataRow(key, value) {
             const row = document.createElement('tr');
             
@@ -700,10 +724,8 @@
                 a.rel = 'noopener noreferrer';
                 a.textContent = value;
                 valueCell.appendChild(a);
-            } else if (typeof value === 'string' && value.startsWith('<a ')) {
-                valueCell.innerHTML = value;
             } else {
-                valueCell.textContent = value;
+                valueCell.append(value);
             }
             
             row.appendChild(keyCell);
