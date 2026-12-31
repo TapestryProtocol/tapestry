@@ -6,6 +6,7 @@ import ConceptBlocked from './ConceptBlocked';
 import ConfirmDelete, { DeleteControl } from './ConfirmDelete';
 import { useFirmwareSafety } from './FirmwareSafetyContext';
 import KindLine from './KindLine';
+import PageColumns from './PageColumns';
 import RenameConceptForm from './RenameConceptForm';
 import { useToast } from './ToastContext';
 import useDeleteConcept from './useDeleteConcept';
@@ -14,8 +15,10 @@ import { useTrailLinks } from './useTrail';
 /**
  * A concept's head with its two changes (story tapestry-explorer-change #11; ADR tapestry-explorer-change/0011
  * Decisions 2, 3, 6 and 8): K3's kind line, then the title row, the name and, at its end, "Rename {concept}" (CH12)
- * and "Delete {concept}…" (CH13) as conceptControls shows them from the page read's facts, then K3's sentence. Under
- * the head stands the rename form or the confirm card, never both: opening one closes the other and drops what it held.
+ * and "Delete {concept}…" (CH13) as conceptControls shows them from the page read's facts, then K3's sentence. The head
+ * and `tabs` are the page's left column. The rename form or the confirm card stands at the top of its content, over
+ * `children`, never both: opening one closes the other and drops what it held (ADR tapestry-explorer-finish/0010
+ * Decision 2).
  *
  * Renamed, the page patches its row and reads again (onRenamed); the head shows the toast (renameToast, or CH286 when
  * nothing changed) and returns focus to "Rename {concept}". The confirm card is ConfirmDelete over useDeleteConcept,
@@ -31,7 +34,7 @@ import { useTrailLinks } from './useTrail';
 
 const REFUSED = { 'shared-part': 'CH300', 'no-superset': 'CH301', 'too-many-relationships': 'CH302' };
 
-export default function ConceptHead({ row, conceptKey, role, onReadStatus, onRenamed }) {
+export default function ConceptHead({ row, conceptKey, role, onReadStatus, onRenamed, tabs, children }) {
   const name = typeof row.name === 'string' && row.name !== '' ? row.name : WORDS.X84;
   const { locked } = useFirmwareSafety();
   const controls = conceptControls(role, row, locked);
@@ -82,33 +85,36 @@ export default function ConceptHead({ row, conceptKey, role, onReadStatus, onRen
   const refused = o && o.kind === 'refused' && REFUSED[o.code] ? boldWords(fill(WORDS[REFUSED[o.code]], { concept: name })) : null;
   const blocked = o && o.kind === 'blocked' ? <ConceptBlocked reasons={o.reasons} concept={name} conceptKey={conceptKey} /> : null;
 
-  return (
-    <>
-      <div className="explorer-head">
+  const head = (
+    <div className="explorer-head">
+      <div className="explorer-title-row">
+        <h1 className="h2" ref={titleRef} tabIndex={titleTakesFocus ? -1 : undefined}>{name}</h1>
         <KindLine kind={WORDS.K3.kind} />
-        <div className="explorer-title-row">
-          <h1 className="h2" ref={titleRef} tabIndex={titleTakesFocus ? -1 : undefined}>{name}</h1>
-          {controls.rename || controls.delete ? (
-            <div className="explorer-title-controls">
-              {controls.rename ? (
-                <button
-                  ref={renameRef}
-                  type="button"
-                  className={formOpen ? 'explorer-text-control body-small explorer-control-open' : 'explorer-text-control body-small'}
-                  aria-expanded={formOpen}
-                  onClick={pressRename}
-                >
-                  {fill(WORDS.CH12, { concept: name })}
-                </button>
-              ) : null}
-              {controls.delete ? (
-                <DeleteControl name={name} words={fill(WORDS.CH13, { concept: name })} open={card.open} onPress={pressDelete} controlRef={card.controlRef} />
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-        {typeof row.retired === 'string' ? <p className="body-small explorer-sentence">{fill(WORDS.CH504, { weft: row.retired })}</p> : null}
+        {controls.rename || controls.delete ? (
+          <div className="explorer-title-controls">
+            {controls.rename ? (
+              <button
+                ref={renameRef}
+                type="button"
+                className={formOpen ? 'explorer-text-control body-small explorer-control-open' : 'explorer-text-control body-small'}
+                aria-expanded={formOpen}
+                onClick={pressRename}
+              >
+                {fill(WORDS.CH12, { concept: name })}
+              </button>
+            ) : null}
+            {controls.delete ? (
+              <DeleteControl name={name} words={fill(WORDS.CH13, { concept: name })} open={card.open} onPress={pressDelete} controlRef={card.controlRef} />
+            ) : null}
+          </div>
+        ) : null}
       </div>
+      {typeof row.retired === 'string' ? <p className="body-small explorer-sentence">{fill(WORDS.CH504, { weft: row.retired })}</p> : null}
+    </div>
+  );
+
+  return (
+    <PageColumns head={head} controls={tabs} title={name} phone>
       {formOpen && formStays ? (
         <RenameConceptForm concept={row} onReadStatus={onReadStatus} onRenamed={renamed} onCancel={closeForm} />
       ) : null}
@@ -130,6 +136,7 @@ export default function ConceptHead({ row, conceptKey, role, onReadStatus, onRen
           firmwareWords={WORDS.CH341[1]}
         />
       ) : null}
-    </>
+      {children}
+    </PageColumns>
   );
 }
