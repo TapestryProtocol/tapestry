@@ -53,7 +53,7 @@ There may be others: some older suites use stand-ins that answer by a query's te
 
 ## Found while building
 
-**Three more existing tests need a change, which waits for the owner's yes.** Each was tried in a separate copy.
+**Three more existing tests needed a change.** The owner approved them on 2026-12-31, with HL5's wider text and the corrections to this story's own tests below.
 
 | Test | Today | After |
 |---|---|---|

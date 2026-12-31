@@ -235,6 +235,7 @@ function routeSandbox(cypher = () => []) {
     firmwareLock: { isInstallRequest: () => true, refuseLockedAddresses: () => false, refuseLockedWrite: () => false, refuseLockedNode: () => false, refuseLockedLink: () => false },
     JSON_SCHEMA_WORD_TYPES,
     REL,
+    primaryLink: require(path.join(ROOT, 'src/lib/primaryPropertyLink.js')), // the patterns of story graph-operations-first-slice #139
   };
   vm.createContext(ctx);
   const src = CC.source();

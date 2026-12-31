@@ -244,8 +244,8 @@ test('PR3: dog has one row, its primary property: primary, under its JSON Schema
   assert(r && r.name === 'primary property for the concept of dogs' && r.address === seed.addresses['dog-pp'] && r.author === S.TA && r.own === true, `a row carries R.NODE's facts: name, address, author, own; got ${show(r)}`);
   assert(r.parents.length === 1 && r.parents[0].name === 'JSON schema for the concept of dogs', `dog's primary property sits under "JSON schema for the concept of dogs"; got ${show(r.parents)}`);
   compare('custom nip\'s rows', ok(a, 'custom-nip'), seed, 'custom-nip');
-  const shaped = CONCEPT_IDS.flatMap((id) => ok(a, id).properties).filter((x) => !same(Object.keys(x).sort(), ROW_KEYS));
-  assert(shaped.length === 0, `each row is ${show(ROW_KEYS)}, in that key set and no other; got ${show(shaped.slice(0, 2))}`);
+  const shaped = CONCEPT_IDS.flatMap((id) => ok(a, id).properties).filter((x) => !same(Object.keys(x).sort(), x.primary ? [...ROW_KEYS, 'primaryFor'].sort() : ROW_KEYS));
+  assert(shaped.length === 0, `each row is ${show(ROW_KEYS)}, and primaryFor on a primary property's (ADR graph-operations-first-slice/0139 Decision 3), in that key set and no other; got ${show(shaped.slice(0, 2))}`);
 });
 
 test('PR4: legacy thing\'s old shapes: type from property.type, a type tag or a list of types (its first type that is not null); required from the parent\'s property.required list or the node\'s own flag; a description from the JSON or from a tag alone; no stored type reads null', () => {
