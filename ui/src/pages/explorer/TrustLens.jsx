@@ -21,7 +21,7 @@ export default function TrustLensBar({ lens }) {
 
   return (
     <div className="explorer-trust-lens" data-trust-lens={on ? 'on' : 'off'}>
-      <div className="explorer-trust-controls">
+      <div className="explorer-trust-controls explorer-several">
         <button type="button" className="explorer-choice" aria-pressed={on} onClick={lens.toggle}>
           {TRUST_WORDS.toggle}
         </button>

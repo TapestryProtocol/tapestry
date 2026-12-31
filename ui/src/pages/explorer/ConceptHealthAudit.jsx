@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, SHOW_DETAILS, fill } from '@tapestry/explorerWords';
 import { healthOf } from '@tapestry/explorerConceptHealth';
+import { markThreads } from '@tapestry/threads';
+import Loom from '../../skins/Loom';
 import FailurePanel from './FailurePanel';
 import Mark from './Mark';
 import { Bars, Status } from './Reading';
@@ -95,17 +97,20 @@ function Checks({ answer, conceptKey }) {
         <h2 className="h2"><Sentence of={verdict.line} /></h2>
         <p className="body-small"><Sentence of={more} /></p>
       </div>
-      <ol className="explorer-reduction-rows explorer-health-rows">
-        {rows.map((row) => (
-          <li key={row.id} className="explorer-reduction-row">
-            {row.mark && <Mark mark={row.mark} />}
-            <h3 className="body-small explorer-reduction-label">{row.label}</h3>
-            <div className={row.mark ? 'explorer-reduction-under explorer-health-entries' : 'explorer-health-entries'}>
-              {row.entries.map((entry, i) => <Entry key={entry.schema ? entry.schema.tapestryKey : i} entry={entry} conceptKey={conceptKey} />)}
-            </div>
-          </li>
-        ))}
-      </ol>
+      <div className="explorer-woven explorer-woven-list">
+        <Loom rows=":scope > ol > li" {...markThreads(rows.map((row) => row.mark))} tone={rows.map(() => 'white')} />
+        <ol className="explorer-reduction-rows explorer-health-rows">
+          {rows.map((row) => (
+            <li key={row.id} className="explorer-reduction-row">
+              {row.mark && <Mark mark={row.mark} />}
+              <h3 className="body-small explorer-reduction-label">{row.label}</h3>
+              <div className={row.mark ? 'explorer-reduction-under explorer-health-entries' : 'explorer-health-entries'}>
+                {row.entries.map((entry, i) => <Entry key={entry.schema ? entry.schema.tapestryKey : i} entry={entry} conceptKey={conceptKey} />)}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
     </Card>
   );
 }

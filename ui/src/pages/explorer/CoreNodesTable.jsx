@@ -2,8 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { coreRows, NOT_SET } from '@tapestry/explorerConcept';
+import { coreNodeThreads } from '@tapestry/threads';
+import Loom from '../../skins/Loom';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
+import { FoldedNamed } from './FoldedCell';
 import Parts from './Parts';
 import ScrollBox from './ScrollBox';
 import TabHead from './TabHead';
@@ -48,7 +51,7 @@ function nodesWords(count) {
 
 export default function CoreNodesTable() {
   const { concept, onReadStatus } = useOutletContext();
-  const { saveSnapshot, openPreview, selectedPreviewKey } = usePanels();
+  const { saveSnapshot, openPreview, selectedPreviewKey, folded } = usePanels();
   const name = concept.name || WORDS.X84;
   const read = useReadAll(LIST, { concept: concept.key, pov: 'everyone', limit: '200' }, 'coreNodes', onReadStatus);
   const missing = read.data && Array.isArray(read.data.missing) ? read.data.missing : NO_ROLES;
@@ -78,30 +81,40 @@ export default function CoreNodesTable() {
   } else if (read.state !== IN) {
     body = <Skeleton />;
   } else {
+    const drawn = coreNodeThreads(rows);
+    const role = (name) => (folded ? name : undefined);
     body = (
       <>
-        <ScrollBox label={WORDS.X177[4]}>
-          <table className="explorer-table">
-            <thead>
-              <tr>
+        <ScrollBox label={WORDS.X177[4]} className={folded ? 'explorer-scroll explorer-scroll-folded explorer-woven' : 'explorer-scroll explorer-woven'}>
+          <Loom
+            rows=":scope > table > tbody > tr"
+            {...drawn}
+            tone={rows.map((r) => (selectedPreviewKey && r.node && r.node.tapestryKey && selectedPreviewKey === `node:${r.node.tapestryKey}` ? 'black' : 'white'))}
+          />
+          <table role={role('table')} className={['explorer-table', folded && 'explorer-table-folded explorer-table-unsorted'].filter(Boolean).join(' ')}>
+            <thead role={role('rowgroup')}>
+              <tr role={role('row')}>
                 {WORDS.X122.map((term, i) => (
-                  <th key={term} scope="col" className="caption" style={{ width: WIDTHS[i] }}>
+                  <th key={term} scope="col" role={role('columnheader')} className="caption" style={folded ? undefined : { width: WIDTHS[i] }}>
                     <span className="explorer-heading explorer-heading-plain"><span className="explorer-term">{term}</span></span>
                   </th>
                 ))}
-                <th scope="col" className="caption explorer-col-preview" />
+                <th scope="col" role={role('columnheader')} className="caption explorer-col-preview" />
               </tr>
             </thead>
-            <tbody>
+            <tbody role={role('rowgroup')}>
               {rows.map((r) => {
                 const nKey = r.node && r.node.tapestryKey;
                 const selected = selectedPreviewKey && nKey && selectedPreviewKey === `node:${nKey}`;
+                const labels = r.node && labelsOf(r.node).length ? <code className="mono">{labelsOf(r.node).join(', ')}</code> : null;
                 return (
-                  <tr key={nKey ? `${r.role} ${nKey}` : r.role} className={selected ? 'explorer-row-selected' : undefined}>
-                    <th scope="row" className="body-small explorer-name">{r.words}</th>
-                    <td className="body-small">{r.node ? <NodeName node={r.node} onLeave={keepList} /> : NOT_SET}</td>
-                    <td className="body-small">{r.node && labelsOf(r.node).length ? <code className="mono">{labelsOf(r.node).join(', ')}</code> : null}</td>
-                    <td className="body-small explorer-cell-control explorer-cell-preview">
+                  <tr key={nKey ? `${r.role} ${nKey}` : r.role} role={role('row')} className={selected ? 'explorer-row-selected' : undefined}>
+                    <th scope="row" role={role('rowheader')} className="body-small explorer-name">
+                      <span className="explorer-name-line">{r.words}</span>
+                    </th>
+                    <td role={role('cell')} className={folded ? 'body-small explorer-one-line' : 'body-small'}>{r.node ? <NodeName node={r.node} onLeave={keepList} /> : NOT_SET}</td>
+                    <td role={role('cell')} className={folded ? 'body-small explorer-one-line' : 'body-small'}>{labels && folded ? <FoldedNamed term={WORDS.X122[2]}>{labels}</FoldedNamed> : labels}</td>
+                    <td role={role('cell')} className="body-small explorer-cell-control explorer-cell-preview">
                       {nKey && (
                         <button
                           type="button"

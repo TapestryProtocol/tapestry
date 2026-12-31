@@ -283,8 +283,8 @@ test('TH15: only the lists named here ask for threads, each by one of its two ru
   const asks = (prop) => files.filter((f) => new RegExp(`\\s${prop}=`).test(read(`ui/src/pages/explorer/${f}`)));
   same(asks('threads'), ['ConceptsTable.jsx', 'TapestryConceptsTable.jsx'], 'whose choices are the key');
   same(asks('rowThreads'), ['ElementsTable.jsx', 'JsonSchemasAudit.jsx', 'NodeReduction.jsx', 'NodeStatus.jsx', 'NodesTable.jsx', 'PropertiesTable.jsx', 'RelationshipsTable.jsx', 'SetsTable.jsx', 'TapestryNodesTable.jsx', 'WordPartBlock.jsx'], 'whose rows say it in words');
-  const whole = fs.readdirSync(UI('pages/explorer')).filter((f) => /\.jsx$/.test(f) && /<Loom\b/.test(read(`ui/src/pages/explorer/${f}`)));
-  same(whole, ['ExplorerTable.jsx', 'PreviewBars.jsx'], 'who draws the layer');
+  const whole = fs.readdirSync(UI('pages/explorer')).filter((f) => /\.jsx$/.test(f) && /<Loom\b/.test(read(`ui/src/pages/explorer/${f}`))).sort();
+  same(whole, ['ConceptHealthAudit.jsx', 'CoreNodesTable.jsx', 'ExplorerTable.jsx', 'HealthAuditOverview.jsx', 'NodeReduction.jsx', 'NodeStatus.jsx', 'NonWordPage.jsx', 'PreviewBars.jsx', 'ValidationNodes.jsx', 'WordPartBlock.jsx', 'WordRelationships.jsx'], 'who draws the layer');
 });
 
 // ── The sheets ────────────────────────────────────────────────────────────────────────────────────────────────────

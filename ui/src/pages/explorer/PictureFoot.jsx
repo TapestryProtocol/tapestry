@@ -139,17 +139,19 @@ export default function PictureFoot({
       {showTypes && onToggleType && (
         <div className="explorer-picture-types">
           <h3 className="explorer-picture-types-head body-small">{WORDS.L9}</h3>
-          {types.map((type) => (
-            <button
-              key={type}
-              type="button"
-              className="explorer-choice mono"
-              aria-pressed={pressedTypes.includes(type)}
-              onClick={() => onToggleType(type)}
-            >
-              {type}
-            </button>
-          ))}
+          <span className="explorer-choices explorer-several">
+            {types.map((type) => (
+              <button
+                key={type}
+                type="button"
+                className="explorer-choice mono"
+                aria-pressed={pressedTypes.includes(type)}
+                onClick={() => onToggleType(type)}
+              >
+                {type}
+              </button>
+            ))}
+          </span>
         </div>
       )}
 

@@ -109,6 +109,7 @@ const LEFT_OUT = new Map([
   ['[data-skin="1"] .explorer .explorer-setup-alert', 'Linen adds bottom separation under alerts inside its zero-gap sheet; Kilim uses the 7px gap between leaning bars'],
   ['[data-skin="1"] .explorer .explorer-setup button[style*="--font-sans"]:disabled', 'Kilim already covers all disabled design-system buttons globally'],
   ['@media (max-width: 1300px) :: [data-skin="1"] .explorer .explorer-setup-main', 'Linen adds top spacing above its stacked white sheet; Kilim uses explorer.css base spacing'],
+  ['[data-skin="1"] .explorer .explorer-woven-list > :is(.explorer-status-checks, .explorer-mark-rows) > li:first-child', 'Kilim removes top hairlines on every woven list item'],
   ['@media (max-width: 860px) :: [data-skin="1"] .explorer .explorer-setup-main', 'Linen tightens the inner padding of its white sheet on narrow screens'],
 ]);
 
@@ -118,6 +119,20 @@ const KILIM_OWN = new Map([
   ...CLOSER.map((s) => [`@container (width > 800px) and (width <= 1060px) :: [data-skin="1"] .explorer .explorer-woven ${s}`, 'the room its wider lane takes from the names']),
   ['@container (width > 800px) and (width <= 900px) :: [data-skin="1"] .explorer .explorer-scroll.explorer-woven .explorer-table-wide:not(.explorer-concepts-table) > tbody > tr > td:last-child:not(.explorer-cell-preview)', 'the room a bar\'s slant takes from a last column of words; Linen has no slant'],
   ['@media (max-width: 1023px) :: [data-skin="1"] .explorer .explorer-woven .explorer-sets-change-table > tbody', 'the gap between bars where a set\'s row is laid out as blocks; Linen\'s lines touch'],
+  ['@media (max-width: 1023px) :: [data-skin="1"] .explorer .explorer-woven .explorer-rel-change-table > tbody', 'the gap between bars where a word relationship row is laid out as blocks; Linen\'s lines touch'],
+  ['@media (max-width: 1023px) :: [data-skin="1"] .explorer .explorer-woven .explorer-rel-change-table:not(.explorer-table-folded) td.explorer-rel-controls', 'indents word relationship controls clear of Kilim\'s threads between 861 and 1023 px'],
+  ['[data-skin="1"] .explorer .explorer-table-card:has(> .explorer-woven)', 'drops the card edge and ground behind non-word Relationships so Kilim\'s leaning bars sit on the ground'],
+  ['[data-skin="1"] .explorer .explorer-table-card:has(> .explorer-woven) .explorer-foot', 'clears the card footer line under non-word Relationships in Kilim'],
+  ['[data-skin="1"] .explorer .explorer-several .explorer-choice:hover:not(:disabled, [aria-disabled="true"])', 'keeps leaning several-choice buttons borderless and underlined under the pointer in Kilim'],
+  ['[data-skin="1"] .explorer .explorer-whole-kinds.explorer-several .explorer-choice:is(*, :hover)', 'unpressed Graphical View line-kind buttons take --tp-wash on a pale card in Kilim'],
+  ['[data-skin="1"] .explorer .explorer-several .explorer-choice[aria-pressed="true"]:is(*, :hover)', 'pressed several-choice buttons fill as the dark block without border in Kilim'],
+  ['[data-skin="1"] .explorer .explorer-several .explorer-choice:is(:disabled, [aria-disabled="true"])', 'disabled several-choice buttons take the quiet disabled ground without border in Kilim'],
+  ['[data-skin="1"] .explorer .explorer-several .explorer-choice:focus-visible', 'keeps the focus ring inside clipped leaning several-choice buttons'],
+  ['[data-skin="1"] .explorer .explorer-several .explorer-choice[aria-pressed="true"]:focus-visible', 'uses the on-block focus ring inside pressed several-choice buttons'],
+  ['@media (max-width: 860px) :: [data-skin="1"] .explorer .explorer-several .explorer-choice', 'tightens side padding of leaning several-choice buttons on narrow windows'],
+  ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-several', 'separates several-choice buttons with a gap when forced colours remove the slant overlap'],
+  ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-several .explorer-choice', 'restores an unclipped border so forced colours distinguish neighbouring several-choice buttons'],
+  ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-several .explorer-choice[aria-pressed="true"]', 'distinguishes pressed several-choice buttons in forced colours'],
   ['[data-skin="1"] .explorer .explorer-side .explorer-tab:hover', 'the line under the pointer goes under the tab\'s words alone, not its count'],
   ['[data-skin="1"] .explorer .explorer-side .explorer-tab:hover .explorer-tab-words', 'the line under the pointer goes under the tab\'s words alone, not its count'],
   ['[data-skin="1"] .explorer .explorer-side .explorer-tab.explorer-tab-current:focus-visible', 'a ring on the current bar\'s black'],
@@ -892,6 +907,8 @@ const FOCUS_SURFACES = new Map([
   [`${HERE} .explorer .explorer-context-row .explorer-tab.explorer-tab-current:focus-visible:is(*, :hover)`, ['--tp-ground']],
   [`${HERE} .explorer .explorer-choices-stacked .explorer-choice:focus-visible`, ['--tp-bar']],
   [`${HERE} .explorer .explorer-choices-stacked .explorer-choice[aria-pressed="true"]:focus-visible`, ['--tp-block']],
+  [`${HERE} .explorer .explorer-several .explorer-choice:focus-visible`, ['--tp-bar', '--tp-wash']],
+  [`${HERE} .explorer .explorer-several .explorer-choice[aria-pressed="true"]:focus-visible`, ['--tp-block']],
   [`${HERE} .explorer .explorer-context-row :focus-visible`, ['--tp-block']],
   [`${HERE} .explorer .explorer-context-row :is(.explorer-picker-panel, .explorer-search-panel) :focus-visible`, ['--tp-bar']],
   [`${HERE} .explorer :focus-visible`, ['--tp-ground', '--tp-bar']],
@@ -975,6 +992,8 @@ test('KM10: every focus ring has at least 3:1 contrast against the surface it st
 
 /** The one disabled box with a look of its own: Set up's waiting step, always on the ground, never on a card (story 16). */
 const WAITING_STEP_OFF = '[data-skin="1"] .explorer .explorer-setup-step-later button[style*="--font-sans"]:disabled';
+/** Borderless slanted several-choice chips (story 23): clipped by polygon, so forced-colors restores their edge. */
+const SEVERAL_OFF = '[data-skin="1"] .explorer .explorer-several .explorer-choice:is(:disabled, [aria-disabled="true"])';
 
 test('KM11: disabled boxed controls share one visible, readable look on ground and card, and match Set up\'s real Install button', async () => {
   needKilim();
@@ -985,7 +1004,7 @@ test('KM11: disabled boxed controls share one visible, readable look on ground a
     if (r.context) return false;
     if (!/:disabled/.test(r.selector) || /:not\(:disabled|:hover:not\(/.test(r.selector)) return false;
     if (/explorer-text-control/.test(r.selector)) return false;
-    return r.selector !== WAITING_STEP_OFF;
+    return r.selector !== WAITING_STEP_OFF && r.selector !== SEVERAL_OFF;
   });
   assert(boxedDisabled.length >= 5, `expected boxed disabled rules; got ${boxedDisabled.length}`);
 
@@ -1028,6 +1047,29 @@ test('KM11: disabled boxed controls share one visible, readable look on ground a
       if (contrast(ink, fill) < 4.5) failures.push(`${look} waiting step: words on fill is ${contrast(ink, fill).toFixed(2)}:1 (< 4.5)`);
       if (show(fill) === show(ground)) failures.push(`${look} waiting step: its fill is the ground's`);
     }
+  }
+
+  // Borderless slanted several-choice chips: --tp-off fill, --tp-on-off ink at 4.5:1, distinct from ground and bar,
+  // with an unclipped border restored in forced colours.
+  const severalOff = rules.filter((r) => !r.context && r.selector === SEVERAL_OFF);
+  if (severalOff.length !== 1) failures.push(`expected one rule for disabled several-choice buttons; got ${severalOff.length}`);
+  for (const r of severalOff) {
+    const map = Object.fromEntries(r.decls);
+    if (stripImp(map.background || '') !== 'var(--tp-off)' || stripImp(map.color || '') !== 'var(--tp-on-off)') {
+      failures.push(`disabled several-choice buttons must use --tp-off fill and --tp-on-off ink`);
+    }
+    for (const [look, theme] of [['light', light], ['dark', dark]]) {
+      const [fill, ink, ground, bar] = [stripImp(map.background || ''), stripImp(map.color || ''), theme['--tp-ground'], theme['--tp-bar']].map((v) => resolveColor(v, theme, theme));
+      if (![fill, ink, ground, bar].every(Array.isArray)) { failures.push(`${look} several-choice off: unresolved colour`); continue; }
+      if (contrast(ink, fill) < 4.5) failures.push(`${look} several-choice off: words on fill is ${contrast(ink, fill).toFixed(2)}:1 (< 4.5)`);
+      if (show(fill) === show(ground)) failures.push(`${look} several-choice off: its fill is the ground's`);
+      if (show(fill) === show(bar)) failures.push(`${look} several-choice off: its fill is the bar's`);
+    }
+  }
+  const forcedSeveral = rules.filter((r) => r.context === '@media (forced-colors: active)' && r.selector === '[data-skin="1"] .explorer .explorer-several .explorer-choice');
+  const forcedMap = forcedSeveral.length === 1 ? Object.fromEntries(forcedSeveral[0].decls) : null;
+  if (!forcedMap || !forcedMap.border || forcedMap['clip-path'] !== 'none') {
+    failures.push('forced-colors must restore an unclipped border on .explorer-several .explorer-choice');
   }
 
   // Inspect real Set up markup and mount ds/Button with variant="outline" disabled={true}.
@@ -1391,7 +1433,8 @@ const ROW_WORDS = ['span', 'span.caption', 'code.mono'];
 const TABLE_ROW = ['table.explorer-table', 'tbody', 'tr.explorer-row-selected'];
 const FILLED_BY_STATE = [
   ['pressed choice', ['button.explorer-choice.body-small[aria-pressed="true"]'], ['code.mono', 'span.explorer-choice-count']],
-  ['pressed line-kind chip', ['div.explorer-whole-kinds', 'button.explorer-choice.body-small[data-type="SUBSUMES"][aria-pressed="true"]'], []],
+  ['pressed several-choice button', ['span.explorer-choices.explorer-several', 'button.explorer-choice.body-small[aria-pressed="true"]'], []],
+  ['pressed line-kind chip', ['div.explorer-whole-kinds.explorer-several', 'button.explorer-choice.body-small[data-type="SUBSUMES"][aria-pressed="true"]'], []],
   ['current choice link', ['a.explorer-choice.body-small[aria-current="page"]'], []],
   ['pressed "Also in" button', ['button.explorer-set-also[aria-pressed="true"]'], []],
   ['pressed "Also in" button on a selected set row', ['li.explorer-set-row.explorer-set-row-selected', 'button.explorer-set-also[aria-pressed="true"]'], []],
@@ -1520,7 +1563,7 @@ test('KM17: a line-kind chip keeps the box of its sample when it is pressed, so 
     for (const type of ['SUBSUMES', 'HAS_INSTANCE', 'PROVIDES_VALUES_FOR']) {
       const box = (pressed) => {
         const chain = [
-          { ...elementOf(`html[data-skin="1"][data-appearance="${look}"]`), pseudos: ['root'] }, elementOf('div.explorer'), elementOf('div.explorer-whole-kinds'),
+          { ...elementOf(`html[data-skin="1"][data-appearance="${look}"]`), pseudos: ['root'] }, elementOf('div.explorer'), elementOf('div.explorer-whole-kinds.explorer-several'),
           elementOf(`button.explorer-choice.body-small[data-type="${type}"][aria-pressed="${pressed}"]`), elementOf('svg'),
         ];
         return Object.fromEntries([...cascade(rules, chain, {}).winners].filter(([p]) => !roomless.test(p)).map(([p, w]) => [p, w.value]).sort());

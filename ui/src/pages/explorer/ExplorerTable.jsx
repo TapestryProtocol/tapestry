@@ -408,7 +408,7 @@ export default function ExplorerTable({
     <>
       {typed && (
         <div className="explorer-filter-row">
-          <span className="explorer-choices">
+          <span className="explorer-choices explorer-several">
             {types.map(({ type: t, count }) => (
               <button key={t} type="button" className="explorer-choice body-small" aria-pressed={chosen.includes(t)} onClick={() => pressType(t)}>
                 <code className="mono">{t}</code>

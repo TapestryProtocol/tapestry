@@ -212,7 +212,7 @@ export default function TapestryNodesTable() {
       <>
         {availableLabels.length > 0 && (
           <div className="explorer-filter-row">
-            <span className="explorer-choices">
+            <span className="explorer-choices explorer-several">
               {availableLabels.map(({ label, meaning }) => (
                 <TapestryLabelButton
                   key={label}

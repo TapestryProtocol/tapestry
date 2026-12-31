@@ -12,9 +12,14 @@ import {
   valueText,
   whoLabel,
 } from '@tapestry/explorerNonWord';
+import { nonWordRelationshipThreads } from '@tapestry/threads';
+import Loom from '../../skins/Loom';
 import FailurePanel from './FailurePanel';
+import { FoldedNamed } from './FoldedCell';
 import KindLine from './KindLine';
+import { usePanels } from './PanelsContext';
 import { Status } from './Reading';
+import ScrollBox from './ScrollBox';
 import { Card } from './ds/Card';
 import { IN, READING, FAILED, readAnswer } from './readAll';
 import { useTrailLinks } from './useTrail';
@@ -336,6 +341,7 @@ export function NonWordOverview() {
 export function NonWordRelationships() {
   const { nonWord, nodeKey, onReadStatus } = useOutletContext();
   const { link } = useTrailLinks();
+  const { folded } = usePanels();
   const q = relationshipQuery(nonWord.kind);
   const [cursors, setCursors] = useState([null]);
   const [pageIdx, setPageIdx] = useState(0);
@@ -411,73 +417,81 @@ export function NonWordRelationships() {
           <p className="body-small">{WORDS.X83}</p>
         </div>
       )}
-      {rows.length > 0 && (
-        <>
-          <div className="explorer-scroll">
-            <table className="explorer-table">
-              <thead>
-                <tr>
-                  <th className="body-small" style={{ width: '30%' }}>{WORDS.X138[2]}</th>
-                  <th className="body-small" style={{ width: '50%' }}>{WORDS.X138[3]}</th>
-                  <th className="body-small" style={{ width: '20%' }}>{WORDS.X138[4]}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, idx) => {
-                  const other = row.node;
-                  const otherLabel = other
-                    ? (other.name || (other.tapestryKey ? `${other.tapestryKey.slice(0, 8)}…` : WORDS.X84))
-                    : WORDS.X84;
-                  return (
-                    <tr key={`${row.type}-${row.from}-${row.to}-${idx}`}>
-                      <th scope="row" className="body-small">
-                        <Link {...link({ relationship: { type: row.type, from: row.from, to: row.to } })} className="explorer-link mono">
-                          {row.type}
-                        </Link>
-                      </th>
-                      <td className="body-small">
-                        {other && other.tapestryKey
-                          ? <Link {...link({ node: other.tapestryKey }, { name: other.name })} className="explorer-link">{otherLabel}</Link>
-                          : otherLabel}
-                      </td>
-                      <td className="body-small">{row.direction}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <div className="explorer-foot">
-            <p className="body-small explorer-total">
-              {reading
-                ? fill(WORDS.X77, { a: countText(fromIdx), b: countText(Math.max(fromIdx, toIdx)) })
-                : (total === 1 && fromIdx === 1
-                  ? fill(WORDS.X75, { n: '1' })
-                  : fill(WORDS.X72, { a: countText(fromIdx), b: countText(toIdx), n: countText(total) }))}
-            </p>
-            {(pageIdx > 0 || (data && data.cursor)) && (
-              <span className="explorer-pager">
-                <button
-                  type="button"
-                  className="explorer-text-control body-small"
-                  disabled={reading || pageIdx <= 0}
-                  onClick={onPrev}
-                >
-                  {WORDS.X71[0]}
-                </button>
-                <button
-                  type="button"
-                  className="explorer-text-control body-small"
-                  disabled={reading || !data.cursor}
-                  onClick={onNext}
-                >
-                  {WORDS.X71[1]}
-                </button>
-              </span>
-            )}
-          </div>
-        </>
-      )}
+      {rows.length > 0 && (() => {
+        const drawn = nonWordRelationshipThreads(rows);
+        const role = (name) => (folded ? name : undefined);
+        return (
+          <>
+            <ScrollBox className={folded ? 'explorer-scroll explorer-scroll-folded explorer-woven' : 'explorer-scroll explorer-woven'}>
+              <Loom rows=":scope > table > tbody > tr" {...drawn} tone={rows.map(() => 'white')} />
+              <table role={role('table')} className={['explorer-table', folded && 'explorer-table-folded explorer-table-unsorted'].filter(Boolean).join(' ')}>
+                <thead role={role('rowgroup')}>
+                  <tr role={role('row')}>
+                    <th scope="col" role={role('columnheader')} className="body-small" style={folded ? undefined : { width: '30%' }}>{WORDS.X138[2]}</th>
+                    <th scope="col" role={role('columnheader')} className="body-small" style={folded ? undefined : { width: '50%' }}>{WORDS.X138[3]}</th>
+                    <th scope="col" role={role('columnheader')} className="body-small" style={folded ? undefined : { width: '20%' }}>{WORDS.X138[4]}</th>
+                  </tr>
+                </thead>
+                <tbody role={role('rowgroup')}>
+                  {rows.map((row, idx) => {
+                    const other = row.node;
+                    const otherLabel = other
+                      ? (other.name || (other.tapestryKey ? `${other.tapestryKey.slice(0, 8)}…` : WORDS.X84))
+                      : WORDS.X84;
+                    const otherNode = other && other.tapestryKey
+                      ? <Link {...link({ node: other.tapestryKey }, { name: other.name })} className="explorer-link">{otherLabel}</Link>
+                      : otherLabel;
+                    return (
+                      <tr key={`${row.type}-${row.from}-${row.to}-${idx}`} role={role('row')}>
+                        <th scope="row" role={role('rowheader')} className={folded ? 'body-small explorer-name' : 'body-small'}>
+                          <Link {...link({ relationship: { type: row.type, from: row.from, to: row.to } })} className="explorer-link mono">
+                            {row.type}
+                          </Link>
+                        </th>
+                        <td role={role('cell')} className={folded ? 'body-small explorer-one-line' : 'body-small'}>
+                          {folded ? <FoldedNamed term={WORDS.X138[3]}>{otherNode}</FoldedNamed> : otherNode}
+                        </td>
+                        <td role={role('cell')} className={folded ? 'body-small explorer-one-line' : 'body-small'}>
+                          {folded ? <FoldedNamed term={WORDS.X138[4]}>{row.direction}</FoldedNamed> : row.direction}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </ScrollBox>
+            <div className="explorer-foot">
+              <p className="body-small explorer-total">
+                {reading
+                  ? fill(WORDS.X77, { a: countText(fromIdx), b: countText(Math.max(fromIdx, toIdx)) })
+                  : (total === 1 && fromIdx === 1
+                    ? fill(WORDS.X75, { n: '1' })
+                    : fill(WORDS.X72, { a: countText(fromIdx), b: countText(toIdx), n: countText(total) }))}
+              </p>
+              {(pageIdx > 0 || (data && data.cursor)) && (
+                <span className="explorer-pager">
+                  <button
+                    type="button"
+                    className="explorer-text-control body-small"
+                    disabled={reading || pageIdx <= 0}
+                    onClick={onPrev}
+                  >
+                    {WORDS.X71[0]}
+                  </button>
+                  <button
+                    type="button"
+                    className="explorer-text-control body-small"
+                    disabled={reading || !data.cursor}
+                    onClick={onNext}
+                  >
+                    {WORDS.X71[1]}
+                  </button>
+                </span>
+              )}
+            </div>
+          </>
+        );
+      })()}
     </Card>
   );
 }

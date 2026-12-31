@@ -441,7 +441,7 @@
   font-size: 18px;
   line-height: 24px;
 }
-/* The kinds of line, each a button that hides or shows it: its sample stays in its color, and a hidden kind is struck out. */
+/* The kinds of line, each a button that hides or shows it: its sample stays in its color and fades while the kind is hidden. */
 .explorer .explorer-whole-kinds {
   display: flex;
   flex-wrap: wrap;
@@ -451,9 +451,6 @@
 }
 .explorer .explorer-whole-kinds .explorer-choice {
   gap: var(--space-2);
-}
-.explorer .explorer-whole-kinds [data-type][aria-pressed="false"] {
-  text-decoration: line-through;
 }
 .explorer .explorer-whole-kinds [data-type][aria-pressed="false"] svg {
   opacity: 0.4;
