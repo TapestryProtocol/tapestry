@@ -5,6 +5,7 @@
  * Story: engineering-team/stories/brain-home/5-add-the-key-on-connect.md
  * ADR:   engineering-team/decisions/brain-home/0003-admins-on-connect-and-settings.md
  * Plan:  engineering-team/stories/brain-home/5-add-the-key-on-connect.test-plan.md (BA1-BA13)
+ *        engineering-team/stories/brain-home/14-one-line-on-connect.test-plan.md, amendment 1 (BA14, BA15)
  *
  * Stack-free. The page runs through test/helpers/jsxRender.js. The admin calls are answered by the server's own handlers
  * (src/api/admin/index.js) over a conf and a settings file made for this suite, so a refusal the server words another way
@@ -83,13 +84,13 @@ const has = (n, c) => String((n.props && n.props.className) || '').split(/\s+/).
  * Mounts a page. `answer(method, url, body, nth)` gives { status, body }, 'html' for a gateway's page, or throws. The refs
  * get stand-in elements that take the focus, and know the row they are in.
  */
-async function onPage({ file = 'pages/brain-home/ConnectPage.jsx', role = 'owner', onBrain = true, showAdvanced = false, answer }, fn) {
+async function onPage({ file = 'pages/brain-home/ConnectPage.jsx', host = 'my.brain.example', role = 'owner', onBrain = true, showAdvanced = false, answer }, fn) {
   const names = ['window', 'document', 'fetch', 'localStorage']; const before = Object.fromEntries(names.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   const put = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
   const doc = { title: '', body: { contains: () => false }, activeElement: null, documentElement: { setAttribute() {}, removeAttribute() {}, getAttribute: () => null }, addEventListener() {}, removeEventListener() {} };
   const store = { getItem: () => null, setItem() {}, removeItem() {} };
   let confirms = 0;
-  put('window', { document: doc, localStorage: store, location: { host: 'my.brain.example', hostname: 'my.brain.example', pathname: '/connect', search: '', hash: '' }, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {}, confirm: () => { confirms += 1; return true; } });
+  put('window', { document: doc, localStorage: store, location: { host, hostname: host, pathname: '/connect', search: '', hash: '' }, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {}, confirm: () => { confirms += 1; return true; } });
   put('document', doc); put('localStorage', store);
   const sent = [];
   put('fetch', async (url, init = {}) => {
@@ -151,6 +152,7 @@ async function onPage({ file = 'pages/brain-home/ConnectPage.jsx', role = 'owner
 const asOwner = (call) => (method, url, body) => call(method, url, body);
 const list = (...ks) => ({ status: 200, body: { success: true, admins: ks.map((pubkey) => ({ pubkey, name: NAMES[pubkey] })) } });
 const SETTINGS = 'pages/BrainstormSettings.jsx';
+const ADDED_NEXT = 'Added. Set-up is not finished yet. Go back to Terminal. If the line is waiting there, press Enter. If it has stopped, paste the line again. Set-up is finished when Terminal shows "What to do now" and three steps.';
 const deferred = () => { let go; const p = new Promise((r) => { go = r; }); return { p, go }; };
 
 // ── The tests ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -215,7 +217,7 @@ test('BA4: adding sends the key once, in the body, trimmed, then empties the fie
       assert(s.url === '/api/admin/add' && show(s.body) === show({ identifier: npub(KIT) }) && s.headers['Content-Type'] === 'application/json', `sent ${show(s)}`);
       gate.go(); await p.settle(); await p.settle();
       assert(p.field().props.value === '' && !p.field().props.readOnly && p.focus() === ':input', `the field is empty and has the focus; ${show([p.field().props.value, p.focus()])}`);
-      assert(p.says('status').includes(A.added), `it is announced; got ${show(p.says('status'))}`);
+      assert(p.says('status').includes(ADDED_NEXT), `it is announced; got ${show(p.says('status'))}`);
       assert(show(p.rows()) === show([KIT]) && text(p.row(KIT)).includes('Claude'), 'the new admin is on the list, by name');
       assert(p.sent.every((x) => !x.url.includes('npub') && !x.url.includes(KIT)), 'no address holds the key');
     });
@@ -230,7 +232,7 @@ test('BA5: each refusal is said beside the field, which keeps what was typed; a 
     const why = all(p.env.tree, (n) => n.props && n.props.id === p.field().props['aria-describedby'])[0];
     assert(why && text(why) === A.refusals[want], `${want}: the field is described by it`);
     assert(Boolean(p.field().props['aria-invalid']) === !['notReached', 'notSaved', 'signedOut', 'notOwner'].includes(want), `${want}: the field is marked only when the key is at fault`);
-    assert(!p.says('status').includes(A.added), `${want}: nothing was added`);
+    assert(p.says('status').every((w) => !w.startsWith(A.added)), `${want}: nothing was added`);
     await p.type('x'); assert(p.says('alert').length === 0, `${want}: it goes when the text changes`);
     return p;
   }));
@@ -381,6 +383,48 @@ test('BA13: the question before a removal does not promise that an open connecti
       const effect = all(p.row(ANA), (n) => n.props.id === group.props['aria-describedby']).map(text).join();
       assert(effect === 'This key stops being an admin. Anything it already has open may keep working until it closes. You can add the key again later.', `${file}: ${show(effect)}`);
     });
+  }
+});
+
+test('BA14: after a key is added Connect says what is left to do, until the field is typed in; Settings, and Connect without a line, say "Added."', async () => {
+  assert(WORDS.connect.addedNext === ADDED_NEXT && A.added === 'Added.', `the words; got ${show([WORDS.connect.addedNext, A.added])}`);
+  const under = (p) => all(p.env.tree, (n) => has(n, 'brain-key-said')).flatMap((n) => all(n, (c) => c.props && c.props.role === 'status')).map(text);
+  for (const [where, page, want] of [['Connect', {}, ADDED_NEXT], ['Settings', { file: SETTINGS }, 'Added.'], ['Connect without a line', { host: '$(id).brain.example' }, 'Added.']]) {
+    const slow = deferred(); let reads = 0;
+    const answer = async (m, u) => { if (!u.endsWith('/list')) return { status: 200, body: { success: true, pubkey: KIT } }; reads += 1; if (reads === 1) return list(); if (reads === 2) await slow.p; return list(KIT); };
+    await onPage({ ...page, answer }, async (p) => {
+      const says = (words, when) => assert(show(under(p)) === show([words]), `${where}, ${when}: one status line under the field says ${show(words)}; got ${show(under(p))}`);
+      says('', 'on arrival, where the empty line already stands');
+      await p.add(npub(KIT));
+      says(want, 'after the add');
+      assert(reads === 2 && !text(p.row(KIT)).includes('Claude'), `${where}: the list is still being read again`);
+      slow.go(); await p.settle(); await p.settle();
+      assert(text(p.row(KIT)).includes('Claude'), `${where}: the list has been read again`);
+      says(want, 'after the list is read again');
+      assert(p.words().split(want).length === 2 || want === 'Added.', `${where}: it is said once`);
+      await p.type('n');
+      says('', 'once the field is typed in');
+    });
+  }
+  // The read after the add fails: what is left to do still stands.
+  let first = true;
+  await onPage({ answer: (m, u) => { if (!u.endsWith('/list')) return { status: 200, body: { success: true, pubkey: KIT } }; if (!first) return 'html'; first = false; return list(); } }, async (p) => {
+    await p.add(npub(KIT));
+    assert(p.says('alert').includes(A.unread) && show(under(p)) === show([ADDED_NEXT]), `a list that could not be read changes nothing there; got ${show(under(p))}`);
+  });
+});
+
+test('BA15: what is left to do stands between two rules, as a notice does, in both looks; the plain "Added." does not', async () => {
+  const look = async (page) => { let c; await onPage({ ...page, answer: (m, u) => (u.endsWith('/list') ? list() : { status: 200, body: { success: true, pubkey: KIT } }) }, async (p) => {
+    const line = () => all(p.env.tree, (n) => has(n, 'brain-key-said')).flatMap((n) => all(n, (x) => x.props && x.props.role === 'status'))[0].props.className;
+    const before = line(); await p.add(npub(KIT)); c = [before, line()];
+  }); return c; };
+  assert(show(await look({})) === show(['brain-status', 'brain-status brain-key-next']), `Connect: ${show(await look({}))}`);
+  assert(show(await look({ file: SETTINGS })) === show(['brain-status', 'brain-status']), 'Settings');
+  for (const [file, figure] of [['ui/src/pages/brain-home/brain.css', '.brain-figure'], ['ui/src/skins/kilim-brain.css', '[data-skin="1"] .brain-figure']]) {
+    const edges = (part) => parseCss(read(file)).filter((r) => !r.context && r.selector.split(',').some((x) => x.trim() === part)).flatMap((r) => r.decls.map((d) => d.join(': '))).filter((d) => /^border/.test(d)).sort();
+    const next = figure.replace('brain-figure', 'brain-key-next');
+    assert(edges(next).length === 2 && show(edges(next)) === show(edges(figure)), `${file}: the rules are the figure's; got ${show([edges(next), edges(figure)])}`);
   }
 });
 

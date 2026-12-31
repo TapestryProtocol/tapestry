@@ -390,7 +390,8 @@
   padding: 4px 12px;
 }
 /* The figure stands between two rules, as a notice does. */
-[data-skin="1"] .brain-figure {
+[data-skin="1"] .brain-figure,
+[data-skin="1"] .brain-key-next {
   border-top: 3px solid var(--tp-text);
   border-bottom: 3px solid var(--tp-text);
 }

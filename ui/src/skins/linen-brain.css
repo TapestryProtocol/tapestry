@@ -343,6 +343,9 @@
 [data-skin="2"] :is(.brain-lead, .brain-status, .brain-check) {
   color: var(--tp-text-soft);
 }
+[data-skin="2"] .brain-key-next {
+  color: var(--tp-text);
+}
 [data-skin="2"] :is(.brain-check-link, .brain-connect-link, .brain-advanced-link) {
   color: var(--tp-text);
   text-decoration: underline 1px var(--tp-edge);
