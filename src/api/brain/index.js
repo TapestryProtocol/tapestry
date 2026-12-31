@@ -522,12 +522,20 @@ async function handleGetProposals(req, res) {
 // direction-erasure produced the false defect inventory this story corrects.
 
 // A header's full directed edge inventory, both directions, with labels.
+// A primary property that points to the JSON schema node instead of the header counts as wired to the header (ADR
+// graph-operations-first-slice/0139). This module may load only the ones its tests list, so the types stand in the WHERE
+// here instead of in a pattern from src/lib/primaryPropertyLink.js.
 const HEADER_EDGES_CYPHER = `
   MATCH (h:NostrEvent|TapestryNode {uuid: $headerUuid})-[r]->(t)
   RETURN 'out' AS direction, type(r) AS rel, t.uuid AS otherUuid, labels(t) AS otherLabels
   UNION ALL
   MATCH (h:NostrEvent|TapestryNode {uuid: $headerUuid})<-[r]-(s)
-  RETURN 'in' AS direction, type(r) AS rel, s.uuid AS otherUuid, labels(s) AS otherLabels`;
+  RETURN 'in' AS direction, type(r) AS rel, s.uuid AS otherUuid, labels(s) AS otherLabels
+  UNION ALL
+  MATCH (h:NostrEvent|TapestryNode {uuid: $headerUuid})<-[up]-(:JSONSchema)<-[r]-(s:Property)
+  WHERE type(up) = 'IS_THE_JSON_SCHEMA_FOR' AND type(r) = 'IS_THE_PRIMARY_PROPERTY_FOR'
+    AND NOT EXISTS { MATCH (s)-[own]->(h) WHERE type(own) = 'IS_THE_PRIMARY_PROPERTY_FOR' }
+  RETURN DISTINCT 'in' AS direction, type(r) AS rel, s.uuid AS otherUuid, labels(s) AS otherLabels`;
 
 // Explicit members via the directed downward walk (the 0001 EXPLICIT_CYPHER
 // shape), each annotated with whether its z-tag declaration is present.

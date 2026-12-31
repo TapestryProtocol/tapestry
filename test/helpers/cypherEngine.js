@@ -120,7 +120,7 @@ const PROCEDURES = Object.freeze({
   'db.labels': Object.freeze({ column: 'label', k: 'dbLabels' }),
 });
 const FUNCTIONS = new Set(['coalesce', 'keys', 'head', 'last', 'size', 'tostring', 'tointeger', 'tofloat', 'tolower', 'toupper',
-  'trim', 'split', 'replace', 'substring', 'labels', 'type', 'elementid', 'properties', 'startnode', 'endnode', 'randomuuid',
+  'trim', 'split', 'replace', 'substring', 'left', 'labels', 'type', 'elementid', 'properties', 'startnode', 'endnode', 'randomuuid',
   'timestamp', 'range', 'reverse', 'abs', 'valuetype']);
 const UPDATE_CLAUSES = ['CREATE', 'MERGE', 'SET', 'REMOVE', 'DELETE', 'DETACH', 'FOREACH'];
 const desc = (t) => (t ? String(t.raw || t.v) : 'the end');
@@ -907,6 +907,7 @@ function callFunction(e, args, ctx) {
     case 'split': if (nil || args[1] === null || args[1] === undefined) return null; return String(x).split(String(args[1]));
     case 'replace': if (nil || args[1] == null || args[2] == null) return null; return String(x).split(String(args[1])).join(String(args[2]));
     case 'substring': { if (nil) return null; const from = num(args[1]); const len = args[2] === undefined ? undefined : num(args[2]); return String(x).substr(from, len); }
+    case 'left': { if (nil) return null; if (typeof x !== 'string') throw typeError('something that is not a string'); return x.slice(0, num(args[1])); }
     case 'labels': if (nil) return null; if (!g.isNode(x)) throw typeError('something that is not a node'); return [...x.labels];
     case 'type': if (nil) return null; if (!g.isRel(x)) throw typeError('something that is not a relationship'); return x.type;
     case 'elementid': if (nil) return null; if (!g.isEntity(x)) throw typeError('something that is not a node or a relationship'); return `5:00000000-0000-4000-8000-00000000fa4e:${x.eid}`;

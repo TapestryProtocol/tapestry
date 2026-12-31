@@ -12,20 +12,22 @@ import { dispositionOf } from '../../utils/bDisposition';
 import { STATES, matchesState, needsPublication, unconfirmedCount, normalizeState } from '../../utils/conceptStateFilter';
 
 // Every header, with an event or not. A concept graph create-concept made has no event, so no NostrEvent label (D7),
-// only the shared one; hasEvent tells the two apart (story graph-operations-first-slice #44).
+// only the shared one; hasEvent tells the two apart (story graph-operations-first-slice #44). A plain template, since a
+// suite runs it as written: its two patterns of the primary property's link are src/lib/primaryPropertyLink.js's, word for
+// word, which test/both-shapes-on-the-older-pages.test.js holds (OP10).
 const QUERY = `
   MATCH (h:NostrEvent|TapestryNode)
   WHERE (h:ListHeader OR h:ConceptHeader) AND h.kind IN [9998, 39998]
   OPTIONAL MATCH (h)-[:IS_THE_CONCEPT_FOR]->(s:Superset)
   OPTIONAL MATCH (js:JSONSchema)-[:IS_THE_JSON_SCHEMA_FOR]->(h)
-  OPTIONAL MATCH (pp)-[:IS_THE_PRIMARY_PROPERTY_FOR]->(h)
+  OPTIONAL MATCH (pp)-[:IS_THE_PRIMARY_PROPERTY_FOR]->()-[:IS_THE_JSON_SCHEMA_FOR*0..1]->(h)
   OPTIONAL MATCH (props)-[:IS_THE_PROPERTIES_SET_FOR]->(h)
   OPTIONAL MATCH (g1)-[:IS_THE_CORE_GRAPH_FOR]->(h)
   OPTIONAL MATCH (g2)-[:IS_THE_CONCEPT_GRAPH_FOR]->(h)
   OPTIONAL MATCH (g3)-[:IS_THE_PROPERTY_TREE_GRAPH_FOR]->(h)
   OPTIONAL MATCH (h)-[:IS_THE_CONCEPT_FOR]->(s)-[:IS_A_SUPERSET_OF*0..5]->(ss)-[:HAS_ELEMENT]->(explicitElem:NostrEvent|ListItem)
   OPTIONAL MATCH (h)-[:IS_THE_CONCEPT_FOR]->(s)-[:IS_A_SUPERSET_OF*0..5]->(setNode)
-  OPTIONAL MATCH (p:Property)-[:IS_A_PROPERTY_OF]->(js)
+  OPTIONAL MATCH (p:Property)-[:IS_A_PROPERTY_OF|IS_THE_PRIMARY_PROPERTY_FOR]->(js)
   OPTIONAL MATCH (h)-[:HAS_TAG]->(bt:NostrEventTag {type: 'b'})
   WITH h,
     collect(DISTINCT bt.value) AS bValues,

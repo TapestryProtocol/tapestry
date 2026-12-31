@@ -1,4 +1,5 @@
 import { useRef, useEffect, useState, useMemo } from 'react';
+import primaryLink from '@tapestry/primaryPropertyLink';
 import { useCypher } from '../../hooks/useCypher';
 
 /**
@@ -45,9 +46,9 @@ export default function PropertyTreeView({ uuid, conceptName }) {
     uuid ? `
       MATCH (h:NostrEvent|TapestryNode {uuid: '${uuid}'})
       OPTIONAL MATCH (js)-[:IS_THE_JSON_SCHEMA_FOR]->(h)
-      OPTIONAL MATCH (pp)-[:IS_THE_PRIMARY_PROPERTY_FOR]->(h)
+      OPTIONAL MATCH ${primaryLink.up('pp')}
       WITH h, js, pp
-      OPTIONAL MATCH path = (prop:Property)-[:IS_A_PROPERTY_OF*1..10]->(js)
+      OPTIONAL MATCH path = ${primaryLink.toSchema('prop:Property', 'js', 10)}
       WITH h, js, pp, prop, relationships(path) AS rels
       UNWIND (CASE WHEN rels IS NULL THEN [null] ELSE rels END) AS r
       WITH h,
@@ -56,7 +57,8 @@ export default function PropertyTreeView({ uuid, conceptName }) {
            collect(DISTINCT prop) AS allProps,
            collect(DISTINCT {
              fromUuid: CASE WHEN r IS NOT NULL THEN startNode(r).uuid ELSE null END,
-             toUuid: CASE WHEN r IS NOT NULL THEN endNode(r).uuid ELSE null END
+             toUuid: CASE WHEN r IS NOT NULL THEN endNode(r).uuid ELSE null END,
+             type: CASE WHEN r IS NOT NULL THEN type(r) ELSE null END
            }) AS rawEdges
       RETURN h.uuid AS headerUuid, h.name AS headerName,
              js0.uuid AS schemaUuid, js0.name AS schemaName,
@@ -105,7 +107,10 @@ export default function PropertyTreeView({ uuid, conceptName }) {
       });
     }
 
-    const edges = (row.edges || []).filter(e => e.fromUuid && e.toUuid);
+    // One line between two nodes: where a primary property has both links to its JSON Schema, the property tree's own.
+    const all = (row.edges || []).filter(e => e.fromUuid && e.toUuid);
+    const edges = all.filter(e => e.type !== primaryLink.NAMES.PRIMARY
+      || !all.some(x => x.type === primaryLink.NAMES.MEMBER && x.fromUuid === e.fromUuid && x.toUuid === e.toUuid));
 
     return { nodesMap, edges, schemaUuid: row.schemaUuid, primaryUuid: row.primaryUuid };
   }, [treeData]);
@@ -164,13 +169,13 @@ export default function PropertyTreeView({ uuid, conceptName }) {
         });
       }
 
-      // Add edges (IS_A_PROPERTY_OF: child → parent)
+      // Add edges (IS_A_PROPERTY_OF: child → parent; or a primary property's own link to its JSON Schema)
       for (const e of edges) {
         if (!visNodes.get(e.fromUuid) || !visNodes.get(e.toUuid)) continue;
         visEdges.add({
           from: e.fromUuid,
           to: e.toUuid,
-          label: 'PROPERTY_OF',
+          label: e.type === primaryLink.NAMES.PRIMARY ? 'PRIMARY_PROPERTY_FOR' : 'PROPERTY_OF',
           color: { color: EDGE_COLOR, highlight: '#e6edf3' },
           font: { color: '#8b949e', size: 8, strokeWidth: 0 },
           arrows: 'to',

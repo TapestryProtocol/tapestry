@@ -7,7 +7,8 @@
  *                  `protected` (found through that concept's class thread). A marked concept is protected, and so is
  *                  every concept whose superset the marked concept's superset reaches along the class thread.
  *   Its nodes      a protected concept's header, its core nodes, its superset and sets (the class thread, so a
- *                  subconcept's superset and sets too), its property tree and its elements.
+ *                  subconcept's superset and sets too), its property tree and its elements. A primary property that was
+ *                  cut off when the concept lost its JSON Schema node is among them, with what hangs under it.
  *   The controls   the own concepts whose slugs are `protected` and `ruling`. The header, core nodes, superset, sets and
  *                  property tree of each, and the elements of `ruling`, change only for the owner or a local caller.
  *                  No ruling opens them.
@@ -106,18 +107,20 @@ async function nodesOf(read, keys) {
   const K = require('./catalog/graph/_concepts');
   const P = require('./catalog/graph/_properties');
   const { topOf, isTop } = require('./catalog/graph/_tops');
+  const L = require('../lib/primaryPropertyLink');
   const R = K.rel();
   const nodes = new Map();
   const elements = new Map();
   if (!keys.length) return { nodes, elements };
   for (const k of keys) addTo(nodes, k, k);
   const core = await read(
-    `MATCH (h:TapestryNode)<-[:${[R.SCHEMA, R.PRIMARY, R.PROPERTIES, R.TREE, R.CORE, R.GRAPH].join('|')}]-(c:TapestryNode)
-     WHERE h.tapestryKey IN $keys
-     RETURN DISTINCT h.tapestryKey AS concept, c.tapestryKey AS node`,
+    `MATCH ${L.coreDown([R.SCHEMA, R.PRIMARY, R.PROPERTIES, R.TREE, R.CORE, R.GRAPH], { h: 'h:TapestryNode', c: 'c:TapestryNode' }, R)}
+     WHERE h.tapestryKey IN $keys AND ${L.isCore({}, R)}
+     RETURN DISTINCT h.tapestryKey AS concept, h.uuid AS address, c.tapestryKey AS node, type(r) AS type`,
     { keys },
   );
-  for (const r of core) addTo(nodes, r.concept, r.node);
+  const cores = new Map();
+  for (const r of core) { addTo(nodes, r.concept, r.node); cores.set(r.concept, { address: r.address, primary: r.type === R.PRIMARY || !!(cores.get(r.concept) || {}).primary }); }
   // A class thread may hold a loop: WITH DISTINCT takes each node of it once, however many routes reach it.
   const thread = await read(
     `MATCH (h:TapestryNode)-[:${R.INIT}]->(s:Superset)
@@ -137,6 +140,14 @@ async function nodesOf(read, keys) {
     { keys },
   );
   for (const r of tree) addTo(nodes, r.concept, r.node);
+  // A concept with no primary property: one that was cut off when the JSON Schema node was lost is its own all the same,
+  // with what hangs under it (ADR graph-operations-first-slice/0139 Decision 5).
+  for (const [concept, { address, primary }] of cores) {
+    const cut = primary ? [] : (await K.cutOffPrimaries(read, address)).map((p) => p.key);
+    if (!cut.length) continue;
+    const under = await read(`MATCH (p:TapestryNode)-[:${R.MEMBER}*0..${P.MAX_DEPTH + 1}]->(pp:TapestryNode) WHERE pp.tapestryKey IN $cut RETURN DISTINCT p.tapestryKey AS node`, { cut });
+    for (const r of under) addTo(nodes, concept, r.node);
+  }
   return { nodes, elements };
 }
 
@@ -145,7 +156,8 @@ async function nodesOf(read, keys) {
  *   { empty, control: Map(key → Set(control concept)), byNode: Map(key → Set(protected concept)),
  *     up: Map(protected concept → Set(itself and each protected concept it is below)), rulings: Set(ruling keys),
  *     rulingKeys: [the `ruling` concepts' section keys] }
- * One read when the instance has neither control concept; five when it has one. With no assistant key the instance has
+ * One read when the instance has neither control concept; five when it has one, and
+ * four more for each of its concepts with no primary property, to look for one that was cut off. With no assistant key the instance has
  * no own concepts, so the state is EMPTY: the guard holds nothing then, and every write through the path refuses on its
  * own, since a write needs that key (not-installed, or a refusal of its own).
  */

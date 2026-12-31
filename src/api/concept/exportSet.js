@@ -18,6 +18,9 @@
  */
 
 const { exec } = require('child_process');
+const primaryLink = require('../../lib/primaryPropertyLink');
+
+const CORE_TYPES = ['IS_THE_JSON_SCHEMA_FOR', 'IS_THE_PRIMARY_PROPERTY_FOR', 'IS_THE_PROPERTIES_SET_FOR', 'IS_THE_PROPERTY_TREE_GRAPH_FOR', 'IS_THE_CORE_GRAPH_FOR', 'IS_THE_CONCEPT_GRAPH_FOR'];
 const { runCypher } = require('../../lib/neo4j-driver');
 const { getOwnerAssistantPubkey } = require('../../utils/assistantKeys');
 
@@ -55,7 +58,7 @@ async function handleConceptExportSet(req, res) {
       OPTIONAL MATCH (h)-[:IS_THE_CONCEPT_FOR]->(s:Superset)
       OPTIONAL MATCH (h)-[:IS_THE_CONCEPT_FOR]->(:Superset)-[:IS_A_SUPERSET_OF*0..6]->(ss)
       OPTIONAL MATCH (ss)-[:HAS_ELEMENT]->(elem)
-      OPTIONAL MATCH (core)-[:IS_THE_JSON_SCHEMA_FOR|IS_THE_PRIMARY_PROPERTY_FOR|IS_THE_PROPERTIES_SET_FOR|IS_THE_PROPERTY_TREE_GRAPH_FOR|IS_THE_CORE_GRAPH_FOR|IS_THE_CONCEPT_GRAPH_FOR]->(h)
+      OPTIONAL MATCH ${primaryLink.coreUp(CORE_TYPES, { c: 'core' })} WHERE ${primaryLink.isCore()}
       WITH collect(DISTINCT h) + collect(DISTINCT s) + collect(DISTINCT ss) + collect(DISTINCT elem) + collect(DISTINCT core) AS ns
       UNWIND ns AS n
       WITH DISTINCT n

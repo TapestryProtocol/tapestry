@@ -39,7 +39,7 @@ const SCHEMA = {
       },
     },
     propertyTree: {
-      type: 'object', required: ['outcome', 'cause', 'primaryProperties'], description: "One primary property of the concept is joined to it through IS_A_PROPERTY_OF, or the concept is a firmware v2 file's, which has none",
+      type: 'object', required: ['outcome', 'cause', 'primaryProperties'], description: "One primary property of the concept is joined to it through IS_A_PROPERTY_OF or IS_THE_PRIMARY_PROPERTY_FOR, or the concept is a firmware v2 file's, which has none",
       properties: {
         outcome: OUTCOME,
         cause: causeOf(['none', 'several'], 'none: no primary property is joined to it; several: more than one is; null when it passes'),

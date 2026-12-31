@@ -529,6 +529,7 @@ const suites = [
   // as graph create-concept makes one, and its row offers no Disposition… until it has one. Stack-free in every run;
   // its live checks run only against a scratch container (tapestry-scratch…).
   { file: 'concepts-list-shows-concepts-with-no-event.test.js' },
+  { file: 'both-shapes-on-the-older-pages.test.js' },
   // graph-operations-first-slice #46: an element of `word` fits the `word` schema an install leaves, since install no
   // longer writes the wordType pair that compares `word.wordTypes` with itself (Loom P-156). Stack-free in every run:
   // the install's enumeration step and Pass 2 run in a child over a fake graph (test/helpers/saveSchemaChild.js).

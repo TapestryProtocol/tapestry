@@ -47,6 +47,7 @@
  */
 
 const { types, asCount } = require('./_walk');
+const L = require('../../../lib/primaryPropertyLink');
 const { rel, firmwareUuid, holdsNoWords, ROLES } = require('./_concepts');
 const { refusal } = require('../../refusal');
 const R = require('../../reads');
@@ -358,10 +359,11 @@ const supersetsStatement = (rels) => `MATCH (h:TapestryNode {tapestryKey: $key})
      MATCH (h)-[:${rels.INIT}]->(n:Superset)
      RETURN DISTINCT ${R.nodeColumns('n')}, labels(n) AS labels`;
 
-/** Each node that points to the header through a wiring type, with that type and its labels. */
+/** Each node that points to the header through a wiring type, or to its JSON Schema node as its primary property, with that type and its labels. */
 const wiredStatement = (rels) => `MATCH (h:TapestryNode {tapestryKey: $key})
      WHERE h:ConceptHeader OR h:ListHeader
-     MATCH (h)<-[r:${Object.keys(wiringRoles(rels)).join('|')}]-(n)
+     MATCH ${L.coreDown(Object.keys(wiringRoles(rels)), { c: 'n' }, rels)}
+     WHERE ${L.isCore({}, rels)}
      RETURN DISTINCT type(r) AS type, ${R.nodeColumns('n')}, labels(n) AS labels`;
 
 /** Labels from A to Z without case, then as written. */

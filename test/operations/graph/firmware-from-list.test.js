@@ -205,6 +205,13 @@ test('WT1 [the owner\'s ruling 4]: the rule word-types-hold-concept-keys prints 
     ],
   };
   if (same({ minus, plus }, RECORD)) return;
+  // The scan of one concept's nodes finds its primary property in either shape of its link (ADR
+  // graph-operations-first-slice/0139 Decision 1).
+  const BOTH_SHAPES = {
+    minus: ['-        `MATCH (n)-[:${SCHEMA}|${PRIMARY}|${PROPERTIES}|${TREE}|${CORE}|${GRAPH}]->(h:TapestryNode {tapestryKey: $key})', "-         WHERE ${JUDGEABLE('n')}"],
+    plus: ["+const L = require('../../lib/primaryPropertyLink');", "+        `MATCH ${L.coreUp([SCHEMA, PRIMARY, PROPERTIES, TREE, CORE, GRAPH], { c: 'n', h: 'h:TapestryNode {tapestryKey: $key}' })}", "+         WHERE ${L.isCore()} AND ${JUDGEABLE('n')}"],
+  };
+  if (same({ minus, plus }, BOTH_SHAPES)) return;
   assert(minus.length === 1 && plus.length === 1 && /firmware\.problems/.test(minus[0]) && plus[0] === `+${LINE}`, `only the ruled line changes; got ${show({ minus, plus })}`);
 });
 

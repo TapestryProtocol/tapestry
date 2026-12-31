@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import primaryLink from '@tapestry/primaryPropertyLink';
 import { useOutletContext } from 'react-router-dom';
 import { useCypher } from '../../hooks/useCypher';
 import useProfiles from '../../hooks/useProfiles';
@@ -15,7 +16,7 @@ export default function ConceptOverview() {
     MATCH (h:ListHeader {uuid: $conceptUuid})
     OPTIONAL MATCH (h)-[:HAS_TAG]->(nt:NostrEventTag {type: 'names'})
     OPTIONAL MATCH (h)-[:HAS_TAG]->(dt:NostrEventTag {type: 'description'})
-    OPTIONAL MATCH (p:Property)-[:IS_A_PROPERTY_OF]->(:JSONSchema)-[:IS_THE_JSON_SCHEMA_FOR]->(h)
+    OPTIONAL MATCH ${primaryLink.toSchema('p:Property', ':JSONSchema', 1)}-[:IS_THE_JSON_SCHEMA_FOR]->(h)
     RETURN h.name AS name, h.pubkey AS author, h.created_at AS createdAt,
            nt.value AS singular, nt.value1 AS plural,
            dt.value AS description,

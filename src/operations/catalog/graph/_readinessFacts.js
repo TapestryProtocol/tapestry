@@ -14,6 +14,7 @@
  */
 
 const { types, conceptsOf, isReachedWord } = require('./_walk');
+const L = require('../../../lib/primaryPropertyLink');
 const { rel, headersByKey, holdsNoWords } = require('./_concepts');
 const { placementGraph, conceptOrder, wiringRoles, nameOrder } = require('./_conceptParts');
 const { schemaNodesOf, storedJsonOf } = require('./_word');
@@ -28,7 +29,7 @@ const uniq = (list) => [...new Set(list)];
 const nodesStatement = (roles) => `UNWIND $keys AS k
      MATCH (n:TapestryNode {tapestryKey: k})
      WITH n WHERE ${KIND} IS NULL
-     OPTIONAL MATCH (n)-[r:${roles.join('|')}]->(h) WHERE h:ConceptHeader OR h:ListHeader
+     OPTIONAL MATCH ${L.coreUp(roles, { c: 'n' })} WHERE (h:ConceptHeader OR h:ListHeader) AND ${L.isCore()}
      WITH n, collect(DISTINCT [type(r), h.tapestryKey]) AS wired
      RETURN n.tapestryKey AS key, coalesce(n.tapestryValue, n.name) AS name, labels(n) AS labels, (n:ConceptHeader OR n:ListHeader) AS header, wired,
             EXISTS { MATCH (n)-[:HAS_TAG]->(:NostrEventTag {type: 'json'}) } AS jsonTag,

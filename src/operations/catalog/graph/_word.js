@@ -63,6 +63,7 @@
  */
 
 const R = require('../../reads');
+const L = require('../../../lib/primaryPropertyLink');
 const { refusal } = require('../../refusal');
 const { types, setsByElement } = require('./_walk');
 const { rel, headersByKey, holdsNoWords } = require('./_concepts');
@@ -149,8 +150,8 @@ async function wordOf(read, key, { keys = false, schemas = false, json = false }
 }
 
 /** Each header the node keyed $key points to through a wiring type, with that type: partOfPart's statement in graph describe-node. */
-const wiredStatement = (types) => `MATCH (n:TapestryNode {tapestryKey: $key})-[r:${types.join('|')}]->(h)
-     WHERE h:ConceptHeader OR h:ListHeader
+const wiredStatement = (types) => `MATCH ${L.coreUp(types, { c: 'n:TapestryNode {tapestryKey: $key}' })}
+     WHERE (h:ConceptHeader OR h:ListHeader) AND ${L.isCore()}
      RETURN DISTINCT type(r) AS type, h.tapestryKey AS concept`;
 
 /** Where the node keyed `key` sits (see above). */

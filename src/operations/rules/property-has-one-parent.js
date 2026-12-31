@@ -1,7 +1,8 @@
 'use strict';
 /**
  * property-has-one-parent: every property node that hangs under anything hangs, by IS_A_PROPERTY_OF, under exactly one
- * node — a concept's primary property under its own concept's JSON schema node, every other property under a Property:
+ * node — a concept's primary property under its own concept's JSON schema node, by that link or by
+ * IS_THE_PRIMARY_PROPERTY_FOR (ADR graph-operations-first-slice/0139 Decision 4), every other property under a Property:
  * its concept's primary property at the top level, or its parent property when nested (BIBLE §6; story
  * graph-operations-first-slice #45, ADR graph-operations-first-slice/0045 Decision 1 and Amendment 1). Its entry in the
  * rules document is docs/GRAPH_RULES.md, entry 11.
@@ -17,6 +18,8 @@
  *
  * Its reads go through `read` and nothing else, and it requires what it reads with only when violations() or scan() runs.
  */
+
+const L = require('../../lib/primaryPropertyLink');
 
 const NAME = 'property-has-one-parent';
 const MAX_DEPTH = 33;
@@ -36,9 +39,18 @@ const NODES = `UNWIND $keys AS key
   MATCH (p:TapestryNode {tapestryKey: key})
   WHERE p:Property AND NOT p:GraphChange
   RETURN key, coalesce(p.tapestryValue, p.name) AS name, p.uuid AS address, p.pubkey AS author`;
-const PRIMARY_OF = (PRIMARY) => `UNWIND $keys AS key
-  MATCH (p:TapestryNode {tapestryKey: key})-[:${PRIMARY}]->(h:TapestryNode)
-  RETURN key, h.tapestryKey AS header`;
+// What each node's IS_THE_PRIMARY_PROPERTY_FOR runs to: its header, its JSON schema node, or both (ADR 0139 Decision 4).
+const PRIMARY_TO = (T) => `UNWIND $keys AS key
+  MATCH ${L.direct('p:TapestryNode {tapestryKey: key}', 'x:TapestryNode', T)}
+  RETURN key, x.tapestryKey AS tapestryKey, coalesce(x.tapestryValue, x.name) AS name, x.uuid AS address, x.pubkey AS author, labels(x) AS labels`;
+// The header each is the primary property of, in either shape.
+const PRIMARY_OF = (T) => `UNWIND $keys AS key
+  MATCH ${L.up('p:TapestryNode {tapestryKey: key}', 'h:TapestryNode', T)}
+  WHERE h:ConceptHeader OR h:ListHeader
+  RETURN DISTINCT key, h.tapestryKey AS header`;
+const JSONS = `UNWIND $keys AS key
+  MATCH (p:TapestryNode {tapestryKey: key})-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
+  RETURN key, t.value AS json`;
 const PARENTS = (MEMBER) => `UNWIND $keys AS key
   MATCH (p:TapestryNode {tapestryKey: key})-[:${MEMBER}]->(up:TapestryNode)
   WHERE p:Property
@@ -46,8 +58,8 @@ const PARENTS = (MEMBER) => `UNWIND $keys AS key
 const SCHEMA_OF = (SCHEMA) => `UNWIND $keys AS key
   MATCH (s:TapestryNode {tapestryKey: key})-[:${SCHEMA}]->(h:TapestryNode)
   RETURN key, h.tapestryKey AS header`;
-const TREES_OF = (MEMBER, PRIMARY) => `UNWIND $keys AS key
-  MATCH (p:TapestryNode {tapestryKey: key})-[:${MEMBER}*1..${MAX_DEPTH}]->(pp:Property)-[:${PRIMARY}]->(h:TapestryNode)
+const TREES_OF = (T) => `UNWIND $keys AS key
+  MATCH (p:TapestryNode {tapestryKey: key})-[:${T.MEMBER}*1..${MAX_DEPTH}]->${L.up('pp:Property', 'h:TapestryNode', T)}
   WHERE p:Property AND (h:ConceptHeader OR h:ListHeader)
   RETURN DISTINCT key, h.tapestryKey AS header`;
 const HEADERS = `UNWIND $keys AS key
@@ -68,7 +80,8 @@ function grouped(rows, col) {
 
 // ── scan (Decision 2; its page, ADR graph-operations-first-slice/0053 Decision 3) ──
 async function scan(read, scope, page) {
-  const { MEMBER, PRIMARY, SCHEMA } = rels();
+  const T = rels();
+  const { MEMBER, SCHEMA } = T;
   const { pagedKeys, pageClauses } = require('./index');
   const keysOf = (rows) => rows.map((r) => r.key).filter((k) => typeof k === 'string' && k);
   let keys = [];
@@ -77,12 +90,13 @@ async function scan(read, scope, page) {
     // below. Each read lists a property only when it has the label TapestryNode, as the judging reads find it (ADR
     // graph-operations-first-slice/0053 Decision 8).
     const { where, tail, params } = pageClauses('p.tapestryKey', page);
-    keys = keysOf(await read(`MATCH (p:Property)-[:${MEMBER}]->(x:TapestryNode) WHERE p:TapestryNode AND ${where} RETURN DISTINCT p.tapestryKey AS key${tail}`, params));
+    // A primary property that points to its JSON schema node hangs by that link alone (ADR 0139 Decision 4).
+    keys = keysOf(await read(`MATCH ${L.toSchema('p:Property', 'x:TapestryNode', 1, T)} WHERE p:TapestryNode AND (x:JSONSchema OR EXISTS { MATCH (p)-[:${MEMBER}]->(x) }) AND ${where} RETURN DISTINCT p.tapestryKey AS key${tail}`, params));
   } else if (scope.kind === 'concept') {
     const params = { key: scope.key };
     keys = [
-      ...keysOf(await read(`MATCH (pp:Property)-[:${PRIMARY}]->(h:TapestryNode {tapestryKey: $key}) WHERE pp:TapestryNode RETURN DISTINCT pp.tapestryKey AS key`, params)),
-      ...keysOf(await read(`MATCH (p:Property)-[:${MEMBER}*1..${MAX_DEPTH}]->(pp:Property)-[:${PRIMARY}]->(h:TapestryNode {tapestryKey: $key}) WHERE p:TapestryNode RETURN DISTINCT p.tapestryKey AS key`, params)),
+      ...keysOf(await read(`MATCH ${L.up('pp:Property', 'h:TapestryNode {tapestryKey: $key}', T)} WHERE pp:TapestryNode RETURN DISTINCT pp.tapestryKey AS key`, params)),
+      ...keysOf(await read(`MATCH (p:Property)-[:${MEMBER}*1..${MAX_DEPTH}]->${L.up('pp:Property', 'h:TapestryNode {tapestryKey: $key}', T)} WHERE p:TapestryNode RETURN DISTINCT p.tapestryKey AS key`, params)),
       ...keysOf(await read(`MATCH (p:Property)-[:${MEMBER}]->(js:JSONSchema)-[:${SCHEMA}]->(h:TapestryNode {tapestryKey: $key}) WHERE p:TapestryNode RETURN DISTINCT p.tapestryKey AS key`, params)),
     ];
   } else if (scope.kind === 'node') {
@@ -95,57 +109,84 @@ async function scan(read, scope, page) {
 async function violations(items, read) {
   const keys = uniq((items || []).map((it) => (isObject(it) && typeof it.node === 'string' ? it.node : null)).filter(Boolean));
   if (!keys.length) return [];
-  const { MEMBER, PRIMARY, SCHEMA } = rels();
+  const T = rels();
+  const { MEMBER, SCHEMA } = T;
   const R = require('../reads');
   const K = require('../catalog/graph/_concepts');
   const own = R.ownKeys();
 
   // V1: the nodes, whether each is a primary property, and its parents.
   const nodes = new Map((await read(NODES, { keys })).filter((r) => typeof r.key === 'string').map((r) => [r.key, r]));
-  const primaryOf = grouped(await read(PRIMARY_OF(PRIMARY), { keys: [...nodes.keys()] }), 'header');
-  const parentRows = await read(PARENTS(MEMBER), { keys: [...nodes.keys()] });
-  const parentsOf = new Map();
-  for (const r of parentRows) {
-    if (typeof r.key !== 'string' || typeof r.tapestryKey !== 'string') continue;
-    if (!parentsOf.has(r.key)) parentsOf.set(r.key, []);
-    const list = parentsOf.get(r.key);
-    if (!list.some((p) => p.tapestryKey === r.tapestryKey)) list.push({ ...r, labels: Array.isArray(r.labels) ? r.labels : [] });
-  }
+  const listed = (rows) => {
+    const of = new Map();
+    for (const r of rows) {
+      if (typeof r.key !== 'string' || typeof r.tapestryKey !== 'string') continue;
+      if (!of.has(r.key)) of.set(r.key, []);
+      const list = of.get(r.key);
+      if (!list.some((p) => p.tapestryKey === r.tapestryKey)) list.push({ ...r, labels: Array.isArray(r.labels) ? r.labels : [] });
+    }
+    return of;
+  };
+  const primaryTo = listed(await read(PRIMARY_TO(T), { keys: [...nodes.keys()] }));
+  const parentsOf = listed(await read(PARENTS(MEMBER), { keys: [...nodes.keys()] }));
 
   // Judge each node's shape.
   const judged = [];
   for (const key of keys) {
     const n = nodes.get(key);
     if (!n) continue;
-    const ups = (parentsOf.get(key) || []).sort((a, b) => byKey(a.tapestryKey, b.tapestryKey));
+    const members = parentsOf.get(key) || [];
+    const to = primaryTo.get(key) || [];
+    const schemas = to.filter((x) => x.labels.includes('JSONSchema'));
+    // What it hangs under: a primary property also under each JSON schema node it is the primary property for.
+    const ups = [...members, ...schemas.filter((x) => !members.some((m) => m.tapestryKey === x.tapestryKey))].sort((a, b) => byKey(a.tapestryKey, b.tapestryKey));
     if (!ups.length) continue;
-    judged.push({ key, n, ups, primaryFor: primaryOf.get(key) || [] });
+    judged.push({ key, n, ups, primary: to.length > 0, schemas, headers: to.filter((x) => !schemas.includes(x)).map((x) => x.tapestryKey).sort(byKey) });
   }
   if (!judged.length) return [];
 
   // The shape, from V1 alone, with one more read for what the primary properties hang under.
-  const primaryParents = uniq(judged.filter((j) => j.primaryFor.length).flatMap((j) => j.ups.map((u) => u.tapestryKey)));
+  const primaryParents = uniq(judged.filter((j) => j.primary).flatMap((j) => j.ups.map((u) => u.tapestryKey)));
   const schemaOfPrimaryParents = primaryParents.length ? grouped(await read(SCHEMA_OF(SCHEMA), { keys: primaryParents }), 'header') : new Map();
+  // What a primary property that points to a JSON schema node says of itself: the headers its JSON names, by address.
+  const pointing = judged.filter((j) => j.schemas.length);
+  const saysOf = new Map();
+  const addressOf = new Map();
+  if (pointing.length) {
+    for (const r of await read(JSONS, { keys: pointing.map((j) => j.key) })) {
+      const json = K.readJson(r.json);
+      const of = isObject(json) && isObject(json.word) && Array.isArray(json.word.coreMemberOf) ? json.word.coreMemberOf : [];
+      saysOf.set(r.key, of.map((m) => (isObject(m) ? text(m.uuid) : null)).filter(Boolean));
+    }
+    const over = uniq(pointing.flatMap((j) => j.schemas.flatMap((x) => schemaOfPrimaryParents.get(x.tapestryKey) || [])));
+    for (const r of await read(HEADERS, { keys: over })) addressOf.set(r.key, text(r.address));
+  }
+  /** Whether a primary property that points to a JSON schema node is in place: that node alone, of its own concept. */
+  const inPlace = ({ key, ups, schemas, headers }) => {
+    const of = schemaOfPrimaryParents.get(schemas[0].tapestryKey) || [];
+    const says = saysOf.get(key) || [];
+    return ups.length === 1 && of.length > 0 && headers.every((h) => of.includes(h)) && (!says.length || of.some((h) => says.includes(addressOf.get(h))));
+  };
   const shaped = [];
   for (const j of judged) {
-    const { ups, primaryFor } = j;
-    const primary = primaryFor.length > 0;
+    const { ups, primary } = j;
+    const primaryFor = uniq([...j.headers, ...j.schemas.flatMap((x) => schemaOfPrimaryParents.get(x.tapestryKey) || [])]).sort(byKey);
     let code = null;
     if (primary) {
-      const ownSchema = ups.length === 1 && ups[0].labels.includes('JSONSchema') && (schemaOfPrimaryParents.get(ups[0].tapestryKey) || []).some((h) => primaryFor.includes(h));
+      const ownSchema = j.schemas.length ? inPlace(j) : ups.length === 1 && ups[0].labels.includes('JSONSchema') && (schemaOfPrimaryParents.get(ups[0].tapestryKey) || []).some((h) => primaryFor.includes(h));
       if (!ownSchema) code = 'primary-property-misplaced';
     } else if (ups.length > 1) code = 'more-than-one-parent';
     else if (!ups[0].labels.includes('Property')) code = 'parent-not-a-property';
-    if (code) shaped.push({ ...j, primary, code });
+    if (code) shaped.push({ ...j, primaryFor, code });
   }
   if (!shaped.length) return [];
 
   // V2, for the findings alone: what each parent is, and whose trees hold the node and its property parents.
   const parentKeys = uniq(shaped.flatMap((f) => f.ups.map((u) => u.tapestryKey)));
-  const parentPrimary = grouped(await read(PRIMARY_OF(PRIMARY), { keys: parentKeys }), 'header');
+  const parentPrimary = grouped(await read(PRIMARY_OF(T), { keys: parentKeys }), 'header');
   const parentSchema = grouped(await read(SCHEMA_OF(SCHEMA), { keys: parentKeys }), 'header');
   const propertyParents = parentKeys.filter((k) => shaped.some((f) => f.ups.some((u) => u.tapestryKey === k && u.labels.includes('Property'))));
-  const trees = grouped(await read(TREES_OF(MEMBER, PRIMARY), { keys: uniq([...shaped.filter((f) => !f.primary).map((f) => f.key), ...propertyParents]) }), 'header');
+  const trees = grouped(await read(TREES_OF(T), { keys: uniq([...shaped.filter((f) => !f.primary).map((f) => f.key), ...propertyParents]) }), 'header');
   const findings0 = shaped.map((f) => ({ ...f, concepts: f.primary ? f.primaryFor : (trees.get(f.key) || []) }));
 
   // The headers the findings name, read once.

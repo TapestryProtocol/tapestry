@@ -33,6 +33,7 @@
  */
 
 const { runCypher } = require('../../lib/neo4j-driver');
+const primaryLink = require('../../lib/primaryPropertyLink');
 const { getConceptCoreNodes } = require('../../lib/conceptCoreNodes');
 const { listConceptHeaders } = require('../../lib/conceptHeaders');
 const { readNodeJson } = require('../../lib/nodeJson');
@@ -61,7 +62,7 @@ async function handleSummaries(req, res) {
       OPTIONAL MATCH (n)-[:IS_THE_CONCEPT_FOR]->(:Superset)-[:IS_A_SUPERSET_OF*0..5]->(ss)-[:HAS_ELEMENT]->(e:NostrEvent|ListItem)
       OPTIONAL MATCH (n)-[:IS_THE_CONCEPT_FOR]->(:Superset)-[:IS_A_SUPERSET_OF*0..5]->(s)
       WITH n, count(distinct e) AS elementCount, count(distinct s) AS setCount
-      OPTIONAL MATCH (p:Property)-[:IS_THE_PRIMARY_PROPERTY_FOR]->(n)
+      OPTIONAL MATCH ${primaryLink.up('p:Property', 'n')}
       WITH n, elementCount, setCount, count(distinct p) AS propertyCount
       OPTIONAL MATCH (n)-[:HAS_TAG]->(jt:NostrEventTag {type: 'json'})
       WITH n, elementCount, setCount, propertyCount, jt

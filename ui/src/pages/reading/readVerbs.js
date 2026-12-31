@@ -18,6 +18,7 @@
  * "scope") with the things filed under it, or a top concept (a child of entry-point, or a root other
  * than Tapestry's own "word" and "debris") with its whole subtree. Keys: project:<handle>, concept:<handle>.
  */
+import primaryLink from '@tapestry/primaryPropertyLink';
 import { cypher } from '../../api/cypher';
 import { queryRelay } from '../../api/relay';
 import { fetchFromRelays } from '../../utils/nostrPublish';
@@ -392,7 +393,7 @@ async function build(part, ta) {
     if (r.a !== r.c) links.push({ from: r.a, to: r.c, type: r.ty, ...(Object.keys(pr).length ? { props: pr } : {}) });
   }
   for (const r of await R('MATCH (sup:Superset)-[:ENUMERATES]->(p:Property) MATCH (k:ConceptHeader)-[:IS_THE_CONCEPT_FOR]->(sup) '
-    + 'MATCH (p)-[:IS_A_PROPERTY_OF*1..3]->(:JSONSchema)-[:IS_THE_JSON_SCHEMA_FOR]->(t:ConceptHeader) '
+    + `MATCH ${primaryLink.toSchema('p', ':JSONSchema', 3)}` + '-[:IS_THE_JSON_SCHEMA_FOR]->(t:ConceptHeader) '
     + 'WHERE k.uuid IN $all AND t.uuid IN $all RETURN DISTINCT k.uuid AS a, t.uuid AS c, p.name AS f', { all: ids })) {
     links.push({ from: r.a, to: r.c, type: 'ENUMERATES', props: { field: r.f } });
   }
@@ -780,7 +781,7 @@ export async function community(_, ta, config = {}) {
 
   // a concept's fields as its schema defines them (the property tree), beside the ones its header's tags name
   const schema = {};
-  for (const r of await R('MATCH (p:Property)-[:IS_A_PROPERTY_OF*1..3]->(:JSONSchema)-[:IS_THE_JSON_SCHEMA_FOR]->(h:ConceptHeader) '
+  for (const r of await R(`MATCH ${primaryLink.toSchema('p:Property', ':JSONSchema', 3)}` + '-[:IS_THE_JSON_SCHEMA_FOR]->(h:ConceptHeader) '
     + "WHERE NOT p.name STARTS WITH 'primary property for' "
     + "OPTIONAL MATCH (p)-[:HAS_TAG]->(j:NostrEventTag {type:'json'}) RETURN h.uuid AS u, p.name AS n, head(collect(j.value)) AS j")) {
     let pr; try { pr = (JSON.parse(r.j || '{}') || {}).property || {}; } catch { pr = {}; }
@@ -841,7 +842,7 @@ export async function community(_, ta, config = {}) {
     return { concept: r.concept, concept_author: r.concept.split(':')[1], element_author: r.author, count: r.n };
   });
   const enumerates = (await R('MATCH (sup:Superset)-[:ENUMERATES]->(p:Property) MATCH (k:ConceptHeader)-[:IS_THE_CONCEPT_FOR]->(sup) '
-    + 'MATCH (p)-[:IS_A_PROPERTY_OF*1..3]->(:JSONSchema)-[:IS_THE_JSON_SCHEMA_FOR]->(t:ConceptHeader) '
+    + `MATCH ${primaryLink.toSchema('p', ':JSONSchema', 3)}` + '-[:IS_THE_JSON_SCHEMA_FOR]->(t:ConceptHeader) '
     + 'RETURN DISTINCT k.uuid AS a, t.uuid AS c, p.name AS f')).map((r) => ({ from: r.a, to: r.c, field: r.f }));
 
   // on the community relay, not held here

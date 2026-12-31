@@ -50,6 +50,7 @@
  */
 
 const { rel } = require('./_concepts');
+const L = require('../../../lib/primaryPropertyLink');
 const { propertiesWalkOf } = require('./_conceptParts');
 const { MAX_DEPTH, MAX_PROPERTIES } = require('./_properties');
 
@@ -74,9 +75,9 @@ const isList = (type) => [].concat(type).includes('array') && ![].concat(type).i
 
 const treeStatement = (rels) => `${propertiesWalkOf(rels, 'p')}
      WITH DISTINCT h, p
-     OPTIONAL MATCH (p)-[:${rels.MEMBER}]->(up)
+     OPTIONAL MATCH ${L.toSchema('p', 'up', 1, rels)}
      RETURN h.tapestryKey AS concept, elementId(p) AS id, p.tapestryKey AS tapestryKey, p:Property AS property,
-            EXISTS { MATCH (p)-[:${rels.PRIMARY}]->(h) } AS primary, elementId(up) AS up, up.tapestryKey AS upKey`;
+            EXISTS { MATCH ${L.up('p', 'h', rels)} } AS primary, elementId(up) AS up, up.tapestryKey AS upKey`;
 
 const treeRowsOf = async (read, keys) => (keys.length ? read(treeStatement(rel()), { keys }) : []);
 const treeRows = (read, concept) => treeRowsOf(read, [concept]);

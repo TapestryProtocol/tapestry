@@ -38,8 +38,9 @@ function notASet(facts, hit) {
 /** The type by which a node is wired to a concept header as one of its core nodes, as an imported properties set or superset labelled Set is; or null. */
 async function wiredAsCore(read, key) {
   const T = K.rel();
+  const types = [T.INIT, T.SCHEMA, T.PRIMARY, T.PROPERTIES, T.TREE, T.CORE, T.GRAPH]; // whatever is at the other end
   const rows = await read(
-    `MATCH (n:TapestryNode {tapestryKey: $key})-[r:${[T.INIT, T.SCHEMA, T.PRIMARY, T.PROPERTIES, T.TREE, T.CORE, T.GRAPH].join('|')}]-(h) RETURN type(r) AS type LIMIT 1`,
+    `MATCH (n:TapestryNode {tapestryKey: $key})-[r:${types.join('|')}]-(h) RETURN type(r) AS type LIMIT 1`,
     { key },
   );
   return rows.length ? rows[0].type : null;

@@ -44,6 +44,7 @@
  */
 
 const dtag = require('../../../lib/dtag');
+const L = require('../../../lib/primaryPropertyLink');
 const CN = require('../../../lib/conceptNames');
 const { refusal } = require('../../refusal');
 const K = require('./_concepts');
@@ -825,7 +826,7 @@ async function conceptsOfProperty(read, key, { seek = false } = {}) {
  * current schema (step 6). `setSchema` never refuses for the current schema: set-schema makes the tree match its own,
  * against the tree as it is. `missing` gives the refusal for a key that names no concept header.
  * `word` is whether it is firmware's word, by its address (ADR word-property-nodes/0001 Decision 1).
- * → { inst, header, oKey, word, schemaNode, treeGraph, propertiesSet, doc0, section0, before, problem0, t0, t1, plan0, section1 }
+ * → { rootLink, inst, header, oKey, word, schemaNode, treeGraph, propertiesSet, doc0, section0, before, problem0, t0, t1, plan0, section1 }
  */
 async function load(read, concept, { inst, setSchema = false, missing = null } = {}) {
   const facts = await K.conceptFacts(read, concept);
@@ -892,7 +893,12 @@ async function load(read, concept, { inst, setSchema = false, missing = null } =
     t1 = p.tree;
     if (p.added.length || p.changed.length || p.removed.length || p.rootChanged) plan0 = p;
   }
+  const { MEMBER, PRIMARY } = K.rel();
+  const root = t0.recs.get(t0.root);
+  const byPrimary = !tops[0].schema && !root.ups.includes(schemaNode.key)
+    && (await read(`MATCH ${L.direct('pp:TapestryNode {tapestryKey: $pp}', 'js:TapestryNode {tapestryKey: $js}')} RETURN count(js) AS n`, { pp: root.key, js: schemaNode.key })).some((r) => Number(r.n) > 0);
   return {
+    rootLink: byPrimary ? PRIMARY : MEMBER,
     inst, header: h, oKey, word, schemaNode, treeGraph: coreOf(facts.roles.propertyTreeGraph), propertiesSet: coreOf(facts.roles.properties), propertySuperset: coreOf(inst.superset),
     doc0, before, problem0, t0, t1, plan0, section1: problem0 ? null : sectionOf(t1),
   };
@@ -1402,11 +1408,13 @@ async function edge(tx, type, from, to) {
 
 /**
  * The property tree graph's JSON as the write leaves it (Decision 1): the schema node, the primary property, the
- * properties set and every property node, each { slug, uuid }, and each one's IS_A_PROPERTY_OF, in create-concept's
+ * properties set and every property node, each { slug, uuid }, and each one's IS_A_PROPERTY_OF, or for a primary property
+ * joined to the schema node by IS_THE_PRIMARY_PROPERTY_FOR alone, that link (ADR 0139 Decision 2), in create-concept's
  * shape. A property node goes by its d-tag, since two properties under different parents can share a key. Null when the
  * concept has no tree graph whose JSON can be read: it is left as it is.
  */
 function treeGraphJson(st, t2, ids, MEMBER) {
+  const link = st.rootLink || MEMBER; // from the primary property to the JSON schema node
   const tg = st.treeGraph;
   if (!tg || !isObject(tg.json)) return null;
   const old = tg.json;
@@ -1417,7 +1425,7 @@ function treeGraphJson(st, t2, ids, MEMBER) {
   const ppSlug = slugOf(root);
   const nodes = [{ slug: schemaSlug, uuid: st.schemaNode.uuid }, { slug: ppSlug, uuid: root.uuid }];
   if (st.propertiesSet) nodes.push({ slug: slugOf(st.propertiesSet), uuid: st.propertiesSet.uuid });
-  const relationships = [{ nodeFrom: { slug: ppSlug }, relationshipType: { slug: MEMBER }, nodeTo: { slug: schemaSlug } }];
+  const relationships = [{ nodeFrom: { slug: ppSlug }, relationshipType: { slug: link }, nodeTo: { slug: schemaSlug } }];
   for (const r of below(t2)) {
     const uuid = ids.get(r.ref).uuid;
     const parent = t2.recs.get(r.parent);
@@ -1425,7 +1433,7 @@ function treeGraphJson(st, t2, ids, MEMBER) {
     relationships.push({ nodeFrom: { slug: dOf(uuid) }, relationshipType: { slug: MEMBER }, nodeTo: { slug: parent.ref === t2.root ? ppSlug : dOf(ids.get(parent.ref).uuid) } });
   }
   const graph = Object.fromEntries([...Object.entries(g).filter(([k]) => !['nodes', 'relationshipTypes', 'relationships', 'imports'].includes(k)),
-    ['nodes', nodes], ['relationshipTypes', [{ slug: MEMBER }]], ['relationships', relationships], ['imports', Array.isArray(g.imports) ? g.imports : []]]);
+    ['nodes', nodes], ['relationshipTypes', [...new Set([link, MEMBER])].map((slug) => ({ slug }))], ['relationships', relationships], ['imports', Array.isArray(g.imports) ? g.imports : []]]);
   return Object.fromEntries([...Object.entries(old).map(([k, v]) => (k === 'graph' ? [k, graph] : [k, v])), ...(has(old, 'graph') ? [] : [['graph', graph]])]);
 }
 

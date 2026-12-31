@@ -12,6 +12,8 @@
  * (shapeCoreNodes / coerceJson) is unit-testable stack-free.
  */
 
+const primaryLink = require('./primaryPropertyLink');
+
 // Neo4j read: from a ListHeader uuid, collect the header + its 8 core nodes and each one's
 // `json` tag value. Keyed on $uuid — moved verbatim from src/api/firmware/index.js.
 const CORE_NODES_CYPHER = `MATCH (h:ListHeader {uuid: $uuid})
@@ -23,7 +25,7 @@ const CORE_NODES_CYPHER = `MATCH (h:ListHeader {uuid: $uuid})
        OPTIONAL MATCH (js:JSONSchema)-[:IS_THE_JSON_SCHEMA_FOR]->(h)
        OPTIONAL MATCH (js)-[:HAS_TAG]->(jsj:NostrEventTag {type: 'json'})
 
-       OPTIONAL MATCH (pp:Property)-[:IS_THE_PRIMARY_PROPERTY_FOR]->(h)
+       OPTIONAL MATCH ${primaryLink.up()}
        OPTIONAL MATCH (pp)-[:HAS_TAG]->(ppj:NostrEventTag {type: 'json'})
 
        OPTIONAL MATCH (props)-[:IS_THE_PROPERTIES_SET_FOR]->(h)

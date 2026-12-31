@@ -15,6 +15,7 @@
  */
 
 const graph = require('../../graph');
+const L = require('../../../lib/primaryPropertyLink');
 const R = require('../../reads');
 const { KEY_PATTERN } = require('./_nodes');
 const { asCount } = require('./_walk');
@@ -51,7 +52,7 @@ function pageOf(rels, limit) {
   if (!Number.isInteger(limit) || limit < 1) throw new Error(`graph list-properties' page: the limit must be a whole number from 1; got ${JSON.stringify(limit)}`);
   return `${rowsOf(rels)}
        AND ($after IS NULL OR p.tapestryKey > $after)
-     RETURN ${R.nodeColumns('p')}, p.name AS field, EXISTS { MATCH (p)-[:${rels.PRIMARY}]->(h) } AS primary
+     RETURN ${R.nodeColumns('p')}, p.name AS field, EXISTS { MATCH ${L.up('p', 'h', rels)} } AS primary
      ORDER BY tapestryKey
      LIMIT ${limit}`;
 }
@@ -76,6 +77,12 @@ const sourcesOf = (rels) => `MATCH (p:TapestryNode)
      RETURN DISTINCT p.tapestryKey AS key, elementId(s) AS id, s.tapestryKey AS startKey, coalesce(s.tapestryValue, s.name) AS startName,
             elementId(h) AS conceptId, h.tapestryKey AS conceptKey, coalesce(h.tapestryValue, h.name) AS conceptName`;
 
+/** Each node a row of the page keyed in $keys points to through IS_THE_PRIMARY_PROPERTY_FOR: a header, a JSON Schema node, or both. */
+const primaryForRead = (rels) => `MATCH (p:TapestryNode)
+     WHERE p.tapestryKey IN $keys
+     MATCH ${L.direct('p', 'x', rels)}
+     RETURN DISTINCT p.tapestryKey AS key, elementId(x) AS id, x.tapestryKey AS tapestryKey, coalesce(x.tapestryValue, x.name) AS name`;
+
 /** Each row of the page keyed in $keys: its json, type and description tags. */
 const TAGS = `MATCH (p:TapestryNode)
      WHERE p.tapestryKey IN $keys
@@ -92,7 +99,7 @@ const walkOf = (rels) => `${propertiesWalk(rels, 'p')}
      WITH DISTINCT h, p
      OPTIONAL MATCH (p)-[:${rels.MEMBER}]->(up)
      RETURN elementId(p) AS id, p.tapestryKey AS tapestryKey, p.name AS field, p:Property AS property,
-            EXISTS { MATCH (p)-[:${rels.PRIMARY}]->(h) } AS primary, EXISTS { MATCH (p)-[:${rels.SCHEMA}]->(h) } AS schema, elementId(up) AS up`;
+            EXISTS { MATCH ${L.up('p', 'h', rels)} } AS primary, EXISTS { MATCH (p)-[:${rels.SCHEMA}]->(h) } AS schema, elementId(up) AS up`;
 
 /** A node an answer names, { tapestryKey, name }: a key of {} or none, and a name of '' or none, read as null. */
 const refOf = (key, name) => ({ tapestryKey: keyed(key) ? key : null, name: text(name) });
@@ -178,8 +185,9 @@ const PROPERTY = {
   description: 'A property node of the concept: the node, answered (C3), with its place, its type, whether it is required, its description and where its values come from',
   properties: {
     ...R.NODE.properties,
-    primary: { type: 'boolean', description: "Whether it points to the concept's header through IS_THE_PRIMARY_PROPERTY_FOR: a primary property" },
-    parents: { type: 'array', items: REF, description: 'Each node it points to directly through IS_A_PROPERTY_OF, once, by name; for a primary property, the JSON Schema node' },
+    primary: { type: 'boolean', description: "Whether it points through IS_THE_PRIMARY_PROPERTY_FOR to the concept's header or to its JSON Schema node: a primary property" },
+    parents: { type: 'array', items: REF, description: 'Each node it points to directly through IS_A_PROPERTY_OF, once, by name; for a primary property whose IS_THE_PRIMARY_PROPERTY_FOR runs to the header, the JSON Schema node' },
+    primaryFor: { type: 'array', items: REF, description: 'On a primary property alone: each node it points to directly through IS_THE_PRIMARY_PROPERTY_FOR, once, by name: the concept header, or its JSON Schema node, or both' },
     type: { type: 'string', nullable: true, description: "The stored JSON type: its piece's, else its JSON's property.type, else its type tag; a list's first type other than null; null when it holds none" },
     required: { type: 'boolean', nullable: true, description: "Whether it is required. A primary property is when the concept's JSON Schema lists the concept's key in its top-level required, and reads null when that schema can't be read. Another node is when a parent's piece or property.required list holds its name, or its own JSON's property.required is true" },
     description: { type: 'string', nullable: true, description: "Its piece's description, else its JSON's property.description, else its description tag; null when it has none" },
@@ -206,7 +214,7 @@ module.exports = {
   summary: "A concept's property nodes, each with its type, whether it is required, its parents and where its values come from",
   description: [
     "The property nodes of a concept (`concept`, its header's tapestryKey): its primary property, then every node labelled Property that reaches it through IS_A_PROPERTY_OF, to any depth, once, with a tapestryKey other than the placeholder {}. A file's concept with no primary property has those that reach its JSON Schema node. The rows are the properties graph list-concepts counts in `counts.properties`. A property is structure: it counts whoever wrote it.",
-    "`properties` holds the page, each as { tapestryKey, name, address, author, own, primary, parents, type, required, description, valuesFrom }. `primary` is true for a node that points to this header through IS_THE_PRIMARY_PROPERTY_FOR. `parents` lists each node it points to directly through IS_A_PROPERTY_OF, as { tapestryKey, name }, by name from A to Z without case, then as written, then by tapestryKey. `type` is the stored JSON type, or null. `required` is true or false, and null for a primary property whose concept's JSON Schema can't be read. `description` is a string or null. `valuesFrom` lists each node that points to it through ENUMERATES, as { start, concept }, `concept` null for a start no concept header points to.",
+    "`properties` holds the page, each as { tapestryKey, name, address, author, own, primary, parents, type, required, description, valuesFrom }. `primary` is true for a node that points through IS_THE_PRIMARY_PROPERTY_FOR to this header, or to its JSON Schema node; such a row also has `primaryFor`, the nodes that link runs to, given as `parents` gives its own. `parents` lists each node it points to directly through IS_A_PROPERTY_OF, as { tapestryKey, name }, by name from A to Z without case, then as written, then by tapestryKey. `type` is the stored JSON type, or null. `required` is true or false, and null for a primary property whose concept's JSON Schema can't be read. `description` is a string or null. `valuesFrom` lists each node that points to it through ENUMERATES, as { start, concept }, `concept` null for a start no concept header points to.",
     "`schemaFields` is { read, withNoNode } on every page. `read` says whether the concept's JSON Schema could be read. `withNoNode` lists the fields of the concept's own section (its schema's properties under the concept's key) that no property node stands for, to any depth, as paths joined with dots, in the order the schema holds them. A list's item fields stay out.",
     "Read from a point of view, the owner's by default or `pov=everyone`. The point of view decides nothing here, and the answer says which it read from.",
     "Up to `limit` rows a page in tapestryKey order; `total` counts every row across the whole list. Pass the answer's `cursor` to get the next page; it is null on the last. A cursor works only with the `concept` and the `pov` that gave it.",
@@ -258,6 +266,7 @@ module.exports = {
     const page = R.pageOf(rows, limit, (last) => R.encodeCursor(READ, scope, last.tapestryKey));
     const keys = page.items.map((r) => r.tapestryKey);
     const parents = new Map(keys.map((k) => [k, new Map()]));
+    const primaryFor = new Map(keys.map((k) => [k, new Map()]));
     const sources = new Map(keys.map((k) => [k, new Map()]));
     const tags = new Map(keys.map((k) => [k, []]));
     if (keys.length) {
@@ -265,6 +274,8 @@ module.exports = {
         const held = parents.get(r.key);
         if (held && !held.has(r.id)) held.set(r.id, { id: String(r.id), ...refOf(r.tapestryKey, r.name), json: K.readJson(r.json) });
       }
+      const primaries = page.items.filter((r) => r.primary === true).map((r) => r.tapestryKey);
+      if (primaries.length) for (const r of await read(primaryForRead(rels), { keys: primaries })) primaryFor.get(r.key).set(r.id, { id: String(r.id), ...refOf(r.tapestryKey, r.name) });
       for (const r of await read(sourcesOf(rels), { keys })) {
         const held = sources.get(r.key);
         if (!held) continue;
@@ -302,6 +313,7 @@ module.exports = {
         ...R.nodeOf(r, pov.own),
         primary,
         parents: ups.map((up) => ({ tapestryKey: up.tapestryKey, name: up.name })),
+        ...(primary ? { primaryFor: [...primaryFor.get(r.tapestryKey).values()].sort(nameOrder).map((x) => ({ tapestryKey: x.tapestryKey, name: x.name })) } : {}),
         type: viewType({ type: typeOfRec({ piece, json, tags: own }) }),
         required,
         description,
