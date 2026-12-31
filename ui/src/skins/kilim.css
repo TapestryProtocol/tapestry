@@ -964,7 +964,7 @@
 }
 /* Beside the threads a property's sixth column has no room in a box this narrow: its controls stand under the name, as
    they do under 1024 px (explorer.css). */
-@container (max-width: 1060px) {
+@container (max-width: 800px) {
   [data-skin="1"] .explorer .explorer-woven .explorer-table:not(.explorer-table-folded) .explorer-property-controls-col {
     display: none;
   }
@@ -991,6 +991,30 @@
   }
   [data-skin="1"] .explorer .explorer-woven .explorer-table-close:not(.explorer-table-folded) > thead > tr > th:not(:first-child) .explorer-heading {
     margin-left: calc(-1 * var(--space-1));
+  }
+}
+/* From there to 1060 px those lists, and a concept's Properties with its sixth column, have room beside the threads where
+   the cells after the name stand closer. The name's cell then keeps the room for words that it would have with no
+   threads. */
+@container (width > 800px) and (width <= 1060px) {
+  [data-skin="1"] .explorer .explorer-woven :is(.explorer-table-close, .explorer-table-properties) > :is(thead, tbody) > tr > :is(th, td):not(:first-child, :last-child) {
+    padding-inline: var(--space-1);
+  }
+  [data-skin="1"] .explorer .explorer-woven :is(.explorer-table-close, .explorer-table-properties) > tbody > tr > td:last-child {
+    padding-left: var(--space-1);
+  }
+  [data-skin="1"] .explorer .explorer-woven :is(.explorer-table-close, .explorer-table-properties) > thead > tr > th:not(:first-child) {
+    padding-left: 0;
+  }
+  [data-skin="1"] .explorer .explorer-woven :is(.explorer-table-close, .explorer-table-properties) > thead > tr > th:not(:first-child) .explorer-heading {
+    margin-left: calc(-1 * var(--space-1));
+  }
+  [data-skin="1"] .explorer .explorer-woven .explorer-table-close > tbody > tr > th {
+    min-width: 29cqi;
+    padding-right: var(--space-1);
+  }
+  [data-skin="1"] .explorer .explorer-woven .explorer-table-properties > tbody > tr > th {
+    min-width: 23cqi;
   }
 }
 /* A form or a card that a row opens under itself stands beside the threads where it has room to. */

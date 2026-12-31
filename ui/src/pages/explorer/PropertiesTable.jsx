@@ -517,6 +517,7 @@ export default function PropertiesTable() {
           spec={spec}
           columns={columns}
           rowThreads={propertyThreads}
+          tableClass={controls ? 'explorer-table-properties' : null}
           folded={folded}
           onMoved={dropSheet}
           filterLabel={WORDS.X79[4]}

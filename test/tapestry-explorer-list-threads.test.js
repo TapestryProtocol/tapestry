@@ -303,6 +303,26 @@ test('LT16 [AC2, AC4]: Node Reduction, over the states \"Reduced\" and \"Ready\"
   await on(`${AUDIT}/node-reduction`, holding('check-reduction-states'), (app, tree, given) => same(agrees(tree(), given(), state(WORDS.HA69[0]), state(WORDS.HA69[2]), 'waiting'), [[], [], [], []], 'nothing known'));
 });
 
+// ── What the threads leave the columns in Kilim ───────────────────────────────────────────────────────────────────
+
+const KILIM = read('ui/src/skins/kilim.css');
+/** The body of Kilim's one @container of this condition that holds `part`. */
+const inBox = (condition, part) => {
+  const found = KILIM.split('\n@container ').slice(1).map((b) => b.slice(0, b.indexOf('\n}'))).filter((b) => b.startsWith(`${condition} {`) && b.includes(part));
+  same(found.length, 1, `one @container ${condition} with ${part}`);
+  return found[0];
+};
+
+test('LT17 [AC9]: in Kilim a property\'s controls keep their own column in a box over 800 px, where the cells after the name stand closer and the name keeps its room', () => {
+  assert(/controls-col \{\s*display: none;/.test(inBox('(max-width: 800px)', '.explorer-property-controls-col')), 'they go under the name from 800 px down');
+  same((KILIM.match(/\.explorer-property-controls-col \{\s*display: none;/g) || []).length, 1, 'and no other rule of the skin puts them there');
+  const wide = inBox('(width > 800px) and (width <= 1060px)', '.explorer-table-properties');
+  assert(/:is\(\.explorer-table-close, \.explorer-table-properties\) > :is\(thead, tbody\) > tr > :is\(th, td\):not\(:first-child, :last-child\) \{\s*padding-inline: var\(--space-1\);/.test(wide), 'the cells after the name stand closer');
+  for (const list of ['close', 'properties']) assert(new RegExp(`\\.explorer-table-${list} > tbody > tr > th \\{\\s*min-width: \\d+cqi;`).test(wide), `the name's cell has a least width in ${list}`);
+  assert(!wide.includes('concepts'), 'the concepts lists are as they were');
+  assert(read('ui/src/pages/explorer/PropertiesTable.jsx').includes("tableClass={controls ? 'explorer-table-properties' : null}"), 'Properties asks for it where it has the column');
+});
+
 async function run() {
   console.log('\ntapestry-explorer-finish #21: bars and threads on the lists of the shared table');
   let pass = 0;

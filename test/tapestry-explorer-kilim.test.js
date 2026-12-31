@@ -68,16 +68,18 @@ function hslToRgb(h, s, l) {
   return [f(0), f(8), f(4)];
 }
 
-/** The rules on a list in a narrow box, whose lane is wider in Kilim: the same rules, each skin from a width of its own. */
+/** The rules on a list in a narrow box: the same rules, each skin from a width of its own. */
 const NARROW_BOX = [
-  [1060, 920, ['.explorer-table:not(.explorer-table-folded) .explorer-property-controls-col', '.explorer-table:not(.explorer-table-folded) .explorer-property-under', '.explorer-table:not(.explorer-table-folded) .explorer-prop-col-name']],
+  [800, 920, ['.explorer-table:not(.explorer-table-folded) .explorer-property-controls-col', '.explorer-table:not(.explorer-table-folded) .explorer-property-under', '.explorer-table:not(.explorer-table-folded) .explorer-prop-col-name']],
   [800, 720, [' > :is(thead, tbody) > tr > :is(th, td):not(:first-child, :last-child)', ' > tbody > tr > td:last-child', ' > thead > tr > th:not(:first-child)', ' > thead > tr > th:not(:first-child) .explorer-heading'].map((s) => `.explorer-table-close:not(.explorer-table-folded)${s}`)],
 ];
+/** Kilim's rules for a list whose columns fit beside its wider lane once the cells after the name stand closer. */
+const CLOSER = [':is(.explorer-table-close, .explorer-table-properties) > :is(thead, tbody) > tr > :is(th, td):not(:first-child, :last-child)', ':is(.explorer-table-close, .explorer-table-properties) > tbody > tr > td:last-child', ':is(.explorer-table-close, .explorer-table-properties) > thead > tr > th:not(:first-child)', ':is(.explorer-table-close, .explorer-table-properties) > thead > tr > th:not(:first-child) .explorer-heading', '.explorer-table-close > tbody > tr > th', '.explorer-table-properties > tbody > tr > th'];
 const narrowBox = (which, why) => NARROW_BOX.flatMap((n) => n[2].map((s) => [`@container (max-width: ${n[which]}px) :: [data-skin="1"] .explorer .explorer-woven ${s}`, why]));
 
 /** Selectors from linen.css (with data-skin="2" rewritten to "1") intentionally left out of kilim.css. */
 const LEFT_OUT = new Map([
-  ...narrowBox(1, 'Kilim has the same rule from a wider box, since its lane is wider'),
+  ...narrowBox(1, 'Kilim has the same rule from a width of its own'),
   ['[data-skin="1"] .explorer .explorer-columns-tabs.explorer-columns-over .explorer-columns-main', 'the content is no sheet, so it needs no room over it'],
   ['[data-skin="1"] .explorer .explorer-side .explorer-tabs', 'the shared rule already has the bars 5 px apart'],
   ['[data-skin="1"] .explorer .explorer-side .explorer-tab.explorer-tab-current', 'the shared current tab is bold on the inverted block already'],
@@ -112,7 +114,8 @@ const LEFT_OUT = new Map([
 
 /** Selectors unique to kilim.css that linen.css lacks. */
 const KILIM_OWN = new Map([
-  ...narrowBox(0, 'Linen has the same rule from a narrower box, since its lane is narrower'),
+  ...narrowBox(0, 'Linen has the same rule from a width of its own'),
+  ...CLOSER.map((s) => [`@container (width > 800px) and (width <= 1060px) :: [data-skin="1"] .explorer .explorer-woven ${s}`, 'the room its wider lane takes from the names']),
   ['@media (max-width: 1023px) :: [data-skin="1"] .explorer .explorer-woven .explorer-sets-change-table > tbody', 'the gap between bars where a set\'s row is laid out as blocks; Linen\'s lines touch'],
   ['[data-skin="1"] .explorer .explorer-side .explorer-tab:hover', 'the line under the pointer goes under the tab\'s words alone, not its count'],
   ['[data-skin="1"] .explorer .explorer-side .explorer-tab:hover .explorer-tab-words', 'the line under the pointer goes under the tab\'s words alone, not its count'],
