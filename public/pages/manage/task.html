@@ -667,7 +667,7 @@
     <div id="headerContainer"></div>
 
     <div class="page-content task-container">
-        <a href="/task-explorer.html" class="back-link">
+        <a href="/task-explorer.html" class="back-link" data-not-on-a-brain>
             ← Back to Task Explorer
         </a>
 
@@ -772,6 +772,26 @@
         // Task Details JavaScript
         let taskData = null;
         let taskName = null;
+
+        // Makes an element with a class. What it holds is elements and text.
+        function make(tag, className, ...content) {
+            const element = document.createElement(tag);
+            if (className) element.className = className;
+            element.append(...content);
+            return element;
+        }
+
+        // Makes a button that runs onClick
+        function makeButton(className, label, onClick) {
+            const button = make('button', className, label);
+            button.addEventListener('click', onClick);
+            return button;
+        }
+
+        // Makes a row of a label and its value
+        function makeRow(prefix, label, value) {
+            return make('div', `${prefix}-item`, make('span', `${prefix}-label`, label), make('span', `${prefix}-value`, value));
+        }
 
         // Get task name from URL parameters
         function getTaskNameFromURL() {
@@ -882,105 +902,70 @@
 
         // Create session element
         function createSessionElement(session, index) {
-            const sessionDiv = document.createElement('div');
-            sessionDiv.className = 'session-row';
-
             const startTime = session.startTime ? new Date(session.startTime).toLocaleString() : 'Unknown';
             const duration = session.duration ? formatDuration(session.duration) : 'Unknown';
             const phaseCount = session.phases.length;
 
-            sessionDiv.innerHTML = `
-                <div class="session-compact" onclick="toggleSessionExpanded(${index})">
-                    <div class="session-status ${session.status}"></div>
-                    <div class="session-info">
-                        <div class="session-time">${startTime}</div>
-                        <div class="session-duration">${duration}</div>
-                        <div class="session-phases">${phaseCount} phase${phaseCount !== 1 ? 's' : ''}</div>
-                        <div class="session-pid">PID: ${session.pid}</div>
-                        <button class="session-expand-btn" onclick="event.stopPropagation(); toggleSessionExpanded(${index})">
-                            ⓘ
-                        </button>
-                    </div>
-                </div>
-                <div class="session-expanded" id="session-expanded-${index}">
-                    ${createSessionExpandedContent(session)}
-                </div>
-            `;
+            const compact = make('div', 'session-compact',
+                make('div', `session-status ${session.status}`),
+                make('div', 'session-info',
+                    make('div', 'session-time', startTime),
+                    make('div', 'session-duration', duration),
+                    make('div', 'session-phases', `${phaseCount} phase${phaseCount !== 1 ? 's' : ''}`),
+                    make('div', 'session-pid', `PID: ${session.pid}`),
+                    makeButton('session-expand-btn', 'ⓘ', (event) => {
+                        event.stopPropagation();
+                        toggleSessionExpanded(index);
+                    })
+                )
+            );
+            compact.addEventListener('click', () => toggleSessionExpanded(index));
 
-            return sessionDiv;
+            const expanded = make('div', 'session-expanded', ...createSessionExpandedContent(session));
+            expanded.id = `session-expanded-${index}`;
+
+            return make('div', 'session-row', compact, expanded);
         }
 
         // Create expanded session content
         function createSessionExpandedContent(session) {
-            let html = `
-                <div class="session-details">
-                    <div class="detail-group">
-                        <div class="detail-title">Session Information</div>
-                        <div class="detail-item">
-                            <span class="detail-label">Session ID:</span>
-                            <span class="detail-value">${session.sessionId}</span>
-                        </div>
-                        <div class="detail-item">
-                            <span class="detail-label">Process ID:</span>
-                            <span class="detail-value">${session.pid}</span>
-                        </div>
-                        <div class="detail-item">
-                            <span class="detail-label">Status:</span>
-                            <span class="detail-value">${session.status}</span>
-                        </div>
-                        <div class="detail-item">
-                            <span class="detail-label">Start Time:</span>
-                            <span class="detail-value">${session.startTime ? new Date(session.startTime).toLocaleString() : 'Unknown'}</span>
-                        </div>
-                        <div class="detail-item">
-                            <span class="detail-label">End Time:</span>
-                            <span class="detail-value">${session.endTime ? new Date(session.endTime).toLocaleString() : 'N/A'}</span>
-                        </div>
-                        <div class="detail-item">
-                            <span class="detail-label">Duration:</span>
-                            <span class="detail-value">${session.duration ? formatDuration(session.duration) : 'N/A'}</span>
-                        </div>
-                    </div>
-                    <div class="detail-group">
-                        <div class="detail-title">Event Summary</div>
-                        <div class="detail-item">
-                            <span class="detail-label">Total Events:</span>
-                            <span class="detail-value">${session.events.length}</span>
-                        </div>
-                        <div class="detail-item">
-                            <span class="detail-label">Progress Events:</span>
-                            <span class="detail-value">${session.phases.length}</span>
-                        </div>
-                        <div class="detail-item">
-                            <span class="detail-label">Errors:</span>
-                            <span class="detail-value">${session.errors.length}</span>
-                        </div>
-                    </div>
-                </div>
-            `;
+            const content = [
+                make('div', 'session-details',
+                    make('div', 'detail-group',
+                        make('div', 'detail-title', 'Session Information'),
+                        makeRow('detail', 'Session ID:', session.sessionId),
+                        makeRow('detail', 'Process ID:', session.pid),
+                        makeRow('detail', 'Status:', session.status),
+                        makeRow('detail', 'Start Time:', session.startTime ? new Date(session.startTime).toLocaleString() : 'Unknown'),
+                        makeRow('detail', 'End Time:', session.endTime ? new Date(session.endTime).toLocaleString() : 'N/A'),
+                        makeRow('detail', 'Duration:', session.duration ? formatDuration(session.duration) : 'N/A')
+                    ),
+                    make('div', 'detail-group',
+                        make('div', 'detail-title', 'Event Summary'),
+                        makeRow('detail', 'Total Events:', session.events.length),
+                        makeRow('detail', 'Progress Events:', session.phases.length),
+                        makeRow('detail', 'Errors:', session.errors.length)
+                    )
+                )
+            ];
 
             // Add phases if available
             if (session.phases.length > 0) {
-                html += `
-                    <div class="phases-list">
-                        <div class="detail-title" style="margin-bottom: 1rem;">Execution Phases</div>
-                        ${session.phases.map(phase => `
-                            <div class="phase-item">
-                                <div class="phase-header">
-                                    <span class="phase-name">${phase.phase} - ${phase.step}</span>
-                                    <span class="phase-time">${new Date(phase.timestamp).toLocaleTimeString()}</span>
-                                </div>
-                                <div class="phase-description">${phase.description}</div>
-                            </div>
-                        `).join('')}
-                    </div>
-                `;
+                const title = make('div', 'detail-title', 'Execution Phases');
+                title.style.marginBottom = '1rem';
+                content.push(make('div', 'phases-list', title, ...session.phases.map(phase => make('div', 'phase-item',
+                    make('div', 'phase-header',
+                        make('span', 'phase-name', `${phase.phase} - ${phase.step}`),
+                        make('span', 'phase-time', new Date(phase.timestamp).toLocaleTimeString())
+                    ),
+                    make('div', 'phase-description', phase.description)
+                ))));
             }
 
             // Add chronological events timeline
-            html += createEventsTimeline(session);
+            content.push(createEventsTimeline(session));
 
-            return html;
+            return content;
         }
 
         // Toggle session expanded view
@@ -1008,26 +993,13 @@
                 return timeA - timeB; // Chronological order
             });
 
-            let html = `
-                <div class="events-timeline">
-                    <div class="timeline-header">
-                        <div class="timeline-title">Event Timeline</div>
-                        <div class="timeline-count">${sortedEvents.length} event${sortedEvents.length !== 1 ? 's' : ''} (chronological order)</div>
-                    </div>
-                    <div class="events-list">
-            `;
-
-            sortedEvents.forEach((event, index) => {
-                const eventId = `${session.sessionId}-event-${index}`;
-                html += createEventCard(event, eventId, index);
-            });
-
-            html += `
-                    </div>
-                </div>
-            `;
-
-            return html;
+            return make('div', 'events-timeline',
+                make('div', 'timeline-header',
+                    make('div', 'timeline-title', 'Event Timeline'),
+                    make('div', 'timeline-count', `${sortedEvents.length} event${sortedEvents.length !== 1 ? 's' : ''} (chronological order)`)
+                ),
+                make('div', 'events-list', ...sortedEvents.map((event, index) => createEventCard(event, `${session.sessionId}-event-${index}`, index)))
+            );
         }
 
         // Create individual event card
@@ -1035,25 +1007,25 @@
             const eventTime = new Date(event.timestamp);
             const timeString = eventTime.toLocaleTimeString();
             const eventDescription = getEventDescription(event);
-            
-            return `
-                <div class="event-card">
-                    <div class="event-compact" onclick="toggleEventExpanded('${eventId}')">
-                        <div class="event-type-indicator ${event.eventType}"></div>
-                        <div class="event-summary">
-                            <div class="event-type">${event.eventType}</div>
-                            <div class="event-description">${eventDescription}</div>
-                            <div class="event-time">${timeString}</div>
-                            <button class="event-expand-btn" onclick="event.stopPropagation(); toggleEventExpanded('${eventId}')">
-                                ⓘ
-                            </button>
-                        </div>
-                    </div>
-                    <div class="event-expanded" id="event-expanded-${eventId}">
-                        ${createEventExpandedContent(event, eventId)}
-                    </div>
-                </div>
-            `;
+
+            const compact = make('div', 'event-compact',
+                make('div', `event-type-indicator ${event.eventType}`),
+                make('div', 'event-summary',
+                    make('div', 'event-type', event.eventType),
+                    make('div', 'event-description', eventDescription),
+                    make('div', 'event-time', timeString),
+                    makeButton('event-expand-btn', 'ⓘ', (click) => {
+                        click.stopPropagation();
+                        toggleEventExpanded(eventId);
+                    })
+                )
+            );
+            compact.addEventListener('click', () => toggleEventExpanded(eventId));
+
+            const expanded = make('div', 'event-expanded', ...createEventExpandedContent(event, eventId));
+            expanded.id = `event-expanded-${eventId}`;
+
+            return make('div', 'event-card', compact, expanded);
         }
 
         // Get event description
@@ -1123,41 +1095,23 @@
         // Create expanded event content
         function createEventExpandedContent(event, eventId) {
             const eventTime = new Date(event.timestamp);
-            
-            let html = `
-                <div class="event-details">
-                    <div class="event-detail-group">
-                        <div class="event-detail-title">Event Information</div>
-                        <div class="event-detail-item">
-                            <span class="event-detail-label">Type:</span>
-                            <span class="event-detail-value">${event.eventType}</span>
-                        </div>
-                        <div class="event-detail-item">
-                            <span class="event-detail-label">Timestamp:</span>
-                            <span class="event-detail-value">${eventTime.toLocaleString()}</span>
-                        </div>
-                        <div class="event-detail-item">
-                            <span class="event-detail-label">Task Name:</span>
-                            <span class="event-detail-value">${event.taskName}</span>
-                        </div>
-                        <div class="event-detail-item">
-                            <span class="event-detail-label">PID:</span>
-                            <span class="event-detail-value">${event.pid}</span>
-                        </div>
-                    </div>
-                    <div class="event-detail-group">
-                        <div class="event-detail-title">Technical Details</div>
-                        <div class="event-detail-item">
-                            <span class="event-detail-label">Session ID:</span>
-                            <span class="event-detail-value">${event.sessionId || 'N/A'}</span>
-                        </div>
-                        <div class="event-detail-item">
-                            <span class="event-detail-label">Source:</span>
-                            <span class="event-detail-value">${event.source || 'structured_logging'}</span>
-                        </div>
-                    </div>
-                </div>
-            `;
+
+            const content = [
+                make('div', 'event-details',
+                    make('div', 'event-detail-group',
+                        make('div', 'event-detail-title', 'Event Information'),
+                        makeRow('event-detail', 'Type:', event.eventType),
+                        makeRow('event-detail', 'Timestamp:', eventTime.toLocaleString()),
+                        makeRow('event-detail', 'Task Name:', event.taskName),
+                        makeRow('event-detail', 'PID:', event.pid)
+                    ),
+                    make('div', 'event-detail-group',
+                        make('div', 'event-detail-title', 'Technical Details'),
+                        makeRow('event-detail', 'Session ID:', event.sessionId || 'N/A'),
+                        makeRow('event-detail', 'Source:', event.source || 'structured_logging')
+                    )
+                )
+            ];
 
             // Add metadata if available
             if (event.metadata) {
@@ -1168,35 +1122,29 @@
                 } catch (e) {
                     metadataDisplay = event.metadata.toString();
                 }
-                
-                html += `
-                    <div class="event-metadata">
-                        <div class="event-detail-title">Event Metadata</div>
-                        <div class="metadata-content">${metadataDisplay}</div>
-                    </div>
-                `;
+
+                content.push(make('div', 'event-metadata',
+                    make('div', 'event-detail-title', 'Event Metadata'),
+                    make('div', 'metadata-content', metadataDisplay)
+                ));
             }
 
-            // Add raw data toggle
-            html += `
-                <button class="raw-data-toggle" onclick="toggleEventRawData('${eventId}')">
-                    Show Raw Event Data
-                </button>
-                <div class="raw-data" id="raw-data-${eventId}">
-                    <div class="raw-data-header">
-                        Raw JSON Event Data
-                    </div>
-                    ${JSON.stringify(event, null, 2)}
-                </div>
-            `;
+            // Add raw data toggle. The spaces around the event are part of how it is shown.
+            const rawData = make('div', 'raw-data',
+                '\n                    ',
+                make('div', 'raw-data-header', '\n                        Raw JSON Event Data\n                    '),
+                `\n                    ${JSON.stringify(event, null, 2)}\n                `
+            );
+            rawData.id = `raw-data-${eventId}`;
+            content.push(makeButton('raw-data-toggle', 'Show Raw Event Data', () => toggleEventRawData(eventId)), rawData);
 
-            return html;
+            return content;
         }
 
         // Toggle event expanded view
         function toggleEventExpanded(eventId) {
             const expandedElement = document.getElementById(`event-expanded-${eventId}`);
-            const expandBtn = document.querySelector(`[onclick*="toggleEventExpanded('${eventId}')"] .event-expand-btn`);
+            const expandBtn = expandedElement.previousElementSibling.querySelector('.event-expand-btn');
             
             if (expandedElement.classList.contains('visible')) {
                 expandedElement.classList.remove('visible');
@@ -1280,7 +1228,7 @@
         // Display error message
         function displayError(message) {
             const errorContainer = document.getElementById('error-container');
-            errorContainer.innerHTML = `<div class="error">${message}</div>`;
+            errorContainer.replaceChildren(make('div', 'error', message));
             errorContainer.style.display = 'block';
             
             document.getElementById('loading').style.display = 'none';
@@ -1298,7 +1246,7 @@
 
             // Check if task requires customer selection
             if (taskScope === 'customer') {
-                await showCustomerModal(taskName);
+                await showCustomerModal();
             } else {
                 // System/owner task - run directly
                 await executeTask(taskName);
@@ -1306,33 +1254,38 @@
         }
 
         // Show customer selection modal for customer-scoped tasks
-        async function showCustomerModal(taskName) {
-            const modalHTML = `
-                <div class="modal-overlay" id="customer-modal">
-                    <div class="modal customer-modal">
-                        <div class="modal-header">
-                            <div class="modal-title">Select Customer</div>
-                            <div class="modal-subtitle">Choose a customer to run task: <strong>${taskName}</strong></div>
-                        </div>
-                        
-                        <div class="customer-search">
-                            <input type="text" id="customer-search-input" placeholder="Search customers..." class="customer-search-input">
-                        </div>
-                        
-                        <div class="customer-list" id="customer-list">
-                            Loading customers...
-                        </div>
-                        
-                        <div class="modal-actions">
-                            <button class="modal-btn modal-btn-secondary" onclick="closeCustomerModal()">Cancel</button>
-                            <button class="modal-btn modal-btn-primary" id="run-with-customer-btn" onclick="runTaskWithCustomer('${taskName}')" disabled>Run Task</button>
-                        </div>
-                    </div>
-                </div>
-            `;
-            
-            document.body.insertAdjacentHTML('beforeend', modalHTML);
-            
+        async function showCustomerModal() {
+            const search = make('input', 'customer-search-input');
+            search.type = 'text';
+            search.id = 'customer-search-input';
+            search.placeholder = 'Search customers...';
+
+            const list = make('div', 'customer-list', 'Loading customers...');
+            list.id = 'customer-list';
+
+            // The task is the page's own, whichever customer is chosen
+            const runButton = makeButton('modal-btn modal-btn-primary', 'Run Task', () => runTaskWithCustomer(taskName));
+            runButton.id = 'run-with-customer-btn';
+            runButton.disabled = true;
+
+            const overlay = make('div', 'modal-overlay',
+                make('div', 'modal customer-modal',
+                    make('div', 'modal-header',
+                        make('div', 'modal-title', 'Select Customer'),
+                        make('div', 'modal-subtitle', 'Choose a customer to run task: ', make('strong', '', taskName))
+                    ),
+                    make('div', 'customer-search', search),
+                    list,
+                    make('div', 'modal-actions',
+                        makeButton('modal-btn modal-btn-secondary', 'Cancel', closeCustomerModal),
+                        ' ',
+                        runButton
+                    )
+                )
+            );
+            overlay.id = 'customer-modal';
+            document.body.append(overlay);
+
             // Load customers
             await loadCustomers();
             
@@ -1359,12 +1312,16 @@
                 }
                 
                 // Render customer list
-                customerList.innerHTML = customers.map(customer => `
-                    <div class="customer-item" data-pubkey="${customer.pubkey}" data-name="${customer.customerName || 'Unknown'}" onclick="selectCustomer(this)">
-                        <div class="customer-name">${customer.name || 'Unknown Customer'}</div>
-                        <div class="customer-pubkey">${customer.pubkey}</div>
-                    </div>
-                `).join('');
+                customerList.replaceChildren(...customers.map(customer => {
+                    const item = make('div', 'customer-item',
+                        make('div', 'customer-name', customer.name || 'Unknown Customer'),
+                        make('div', 'customer-pubkey', customer.pubkey)
+                    );
+                    item.dataset.pubkey = customer.pubkey;
+                    item.dataset.name = customer.customerName || 'Unknown';
+                    item.addEventListener('click', () => selectCustomer(item));
+                    return item;
+                }));
                 
             } catch (error) {
                 console.error('Error loading customers:', error);
@@ -1499,35 +1456,27 @@
 
         // Show execution modal
         function showExecutionModal(taskName, customerData) {
-            const customerInfo = customerData ? 
-                `<div><strong>Customer:</strong> ${customerData.customerName} (${customerData.pubkey.substring(0, 16)}...)</div>` : 
-                '';
-            
-            const modalHTML = `
-                <div class="modal-overlay" id="execution-modal">
-                    <div class="modal execution-modal">
-                        <div class="modal-header">
-                            <div class="modal-title">Task Execution: ${taskName}</div>
-                            ${customerInfo}
-                        </div>
-                        
-                        <div class="execution-status running" id="execution-status">
-                            <span>🔄</span>
-                            <span>Task is running...</span>
-                        </div>
-                        
-                        <div class="execution-output" id="execution-output">
-                            Initializing task execution...
-                        </div>
-                        
-                        <div class="modal-actions">
-                            <button class="modal-btn modal-btn-secondary" onclick="closeExecutionModal()">Close</button>
-                        </div>
-                    </div>
-                </div>
-            `;
-            
-            document.body.insertAdjacentHTML('beforeend', modalHTML);
+            const header = make('div', 'modal-header', make('div', 'modal-title', `Task Execution: ${taskName}`));
+            if (customerData) {
+                header.append(make('div', '', make('strong', '', 'Customer:'), ` ${customerData.customerName} (${customerData.pubkey.substring(0, 16)}...)`));
+            }
+
+            const status = make('div', 'execution-status running', make('span', '', '🔄'), ' ', make('span', '', 'Task is running...'));
+            status.id = 'execution-status';
+
+            const output = make('div', 'execution-output', 'Initializing task execution...');
+            output.id = 'execution-output';
+
+            const overlay = make('div', 'modal-overlay',
+                make('div', 'modal execution-modal',
+                    header,
+                    status,
+                    output,
+                    make('div', 'modal-actions', makeButton('modal-btn modal-btn-secondary', 'Close', closeExecutionModal))
+                )
+            );
+            overlay.id = 'execution-modal';
+            document.body.append(overlay);
         }
 
         // Update execution modal with results
@@ -1539,10 +1488,11 @@
             
             // Update status
             statusElement.className = `execution-status ${result.success ? 'success' : 'error'}`;
-            statusElement.innerHTML = `
-                <span>${result.success ? '✅' : '❌'}</span>
-                <span>${result.message || (result.success ? 'Task completed successfully' : 'Task failed')}</span>
-            `;
+            statusElement.replaceChildren(
+                make('span', '', result.success ? '✅' : '❌'),
+                ' ',
+                make('span', '', result.message || (result.success ? 'Task completed successfully' : 'Task failed'))
+            );
             
             // Update output
             let output = '';

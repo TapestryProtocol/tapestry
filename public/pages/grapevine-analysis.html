@@ -212,7 +212,7 @@
             updateProfilePictureWithData(imgElement, profileCache[pubkey]);
             return;
         }
-        fetch(`/api/get-kind0?pubkey=${pubkey}`)
+        fetch(`/api/get-kind0?pubkey=${encodeURIComponent(pubkey)}`)
             .then(response => response.json())
             .then(data => {
                 let profileData = null;
@@ -418,7 +418,7 @@
                     td.appendChild(link);
                 } else if (col.id === 'pubkey') {
                     const link = document.createElement('a');
-                    link.href = `https://njump.me/p/${row.pubkey}`;
+                    link.href = `https://njump.me/p/${encodeURIComponent(row.pubkey)}`;
                     link.target = '_blank';
                     link.rel = 'noopener noreferrer';
                     link.className = 'pubkey-link';
@@ -451,17 +451,32 @@
         return (p && (p.display_name || p.name)) ? (p.display_name || p.name) : pubkey;
     }
     // --- API Fetch and Initialization ---
+    function profileLink(pubkey, name) {
+        const link = document.createElement('a');
+        link.href = `profile.html?pubkey=${encodeURIComponent(pubkey)}`;
+        link.style = 'color:#3366cc;text-decoration:underline;';
+        link.textContent = name;
+        return link;
+    }
     function setHeaderFromMeta(meta) {
         const header = document.getElementById('interactionTypeHeader');
         // Prepare display names and hyperlinks
         let observerDisplayName = observer ? getDisplayName(observer) : observer;
         let observeeDisplayName = observee ? getDisplayName(observee) : observee;
-        let observerLink = observer ? `<a href=\"profile.html?pubkey=${observer}\" style=\"color:#3366cc;text-decoration:underline;\">${observerDisplayName}</a>` : '';
-        let observeeLink = observee ? `<a href=\"profile.html?pubkey=${observee}\" style=\"color:#3366cc;text-decoration:underline;\">${observeeDisplayName}</a>` : '';
+        const values = { '{{observer}}': [observer, observerDisplayName], '{{observee}}': [observee, observeeDisplayName] };
         if (meta && meta.title && meta.description) {
-            let desc = meta.description;
-            desc = desc.replace(/\{\{observer\}\}/g, observerLink).replace(/\{\{observee\}\}/g, observeeLink);
-            header.innerHTML = `<div class=\"analysis-title\">${meta.title}</div><div class=\"analysis-description\">${desc}</div>`;
+            const title = document.createElement('div');
+            title.className = 'analysis-title';
+            title.textContent = meta.title;
+            const description = document.createElement('div');
+            description.className = 'analysis-description';
+            // The sentence, with a link to the profile where it names the observer or the observee
+            description.append(...meta.description.split(/(\{\{observe[re]\}\})/).map(part => {
+                if (!values[part]) return part;
+                const [pubkey, name] = values[part];
+                return pubkey ? profileLink(pubkey, name) : '';
+            }));
+            header.replaceChildren(title, description);
         } else {
             header.textContent = interactionType ? interactionType : '';
         }
