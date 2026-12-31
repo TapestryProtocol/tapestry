@@ -682,6 +682,58 @@
 .explorer .explorer-columns-one .explorer-tab-head {
   align-items: start;
 }
+/* An Overview: its facts in a column of 280 px beside the rest, or under it where the content has no room for both. */
+.explorer .explorer-split-room {
+  container-type: inline-size;
+}
+.explorer .explorer-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 30px 44px;
+  align-items: start;
+}
+.explorer .explorer-split-rest,
+.explorer .explorer-split-facts {
+  display: grid;
+  gap: 30px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-split-facts {
+  gap: 20px;
+  max-width: 62ch;
+}
+.explorer .explorer-split-facts .explorer-fields-head,
+.explorer .explorer-split-facts .explorer-fields > h2 {
+  padding: 0 0 var(--space-2);
+}
+.explorer .explorer-split-facts .explorer-field-list th,
+.explorer .explorer-split-facts .explorer-field-list td {
+  padding-inline: 0;
+}
+@container (min-width: 760px) {
+  .explorer .explorer-split {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+  /* In 280 px a field's name stands over its value, as it does in a narrow window. */
+  .explorer .explorer-split-facts .explorer-field-list,
+  .explorer .explorer-split-facts .explorer-field-list tbody,
+  .explorer .explorer-split-facts .explorer-field-list tr,
+  .explorer .explorer-split-facts .explorer-field-list th,
+  .explorer .explorer-split-facts .explorer-field-list td {
+    display: block;
+  }
+  .explorer .explorer-split-facts .explorer-field-list th {
+    width: auto;
+    padding-bottom: 0;
+  }
+  .explorer .explorer-split-facts .explorer-field-list td {
+    padding-top: var(--space-1);
+  }
+  .explorer .explorer-split:has(.explorer-split-facts form) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+}
 .explorer .explorer-trail {
   flex: 1 1 auto;
   min-width: 0;
