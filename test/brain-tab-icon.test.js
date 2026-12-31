@@ -171,7 +171,7 @@ test('TI5: the older pages with the line are those the app links to, and src/app
   const linked = [...new Set([...code.matchAll(/\b(?:to: |href=\{?)['"`]\/legacy\/([\w-]+\.html)?/g)].map((m) => m[1] || 'index.html'))].sort();
   assert(show(linked) === show([...LINKED_OLDER_PAGES].sort()), `links lead to ${show(linked)}; the list holds ${show(LINKED_OLDER_PAGES)}`);
   const serve = read('src/app.js').split('function serveHtmlFile(')[1].split('\n}\n')[0];
-  assert((serve.match(/sendOlderPage\(\w+Path, req, res\)/g) || []).length === 4 && !/res\.sendFile/.test(serve), 'each of its four folders');
+  assert((serve.match(/sendOlderPage\(file, req, res, done\)/g) || []).length === 1 && !/res\.sendFile/.test(serve), 'whichever folder a page is in');
 });
 
 // ── The browser's half ────────────────────────────────────────────────────────────────────────────────────────────────

@@ -40,55 +40,49 @@ const {
     INFORMATION_FOR_AGENTS_PATH, readInformationForAgents,
 } = require('./utils/siteTrust');
 
-// Helper function to serve HTML files
-function serveHtmlFile(filename, req, res) {
-    console.log(`[SERVER] Attempting to serve file: ${filename}`);
-    
+// What is directly in a folder, as entries that say what each is. A folder that isn't there holds nothing.
+function entriesOf(folder) {
     try {
-        // Build all possible file paths to check
-        const customersPath = path.join(__dirname, '../public/pages/customers', filename);
-        const managePath = path.join(__dirname, '../public/pages/manage', filename);
-        const pagesPath = path.join(__dirname, '../public/pages', filename);
-        const originalPath = path.join(__dirname, '../public', filename);
-        
-        console.log(`[SERVER] Checking paths:
-            Pages path: ${pagesPath}
-            Original path: ${originalPath}`);
-        
-        // Check if files exist
-        const customersExists = fs.existsSync(customersPath);
-        const manageExists = fs.existsSync(managePath);
-        const pagesExists = fs.existsSync(pagesPath);
-        const originalExists = fs.existsSync(originalPath);
-        
-        console.log(`[SERVER] File existence:
-            In customers directory: ${customersExists}
-            In manage directory: ${manageExists}
-            In pages directory: ${pagesExists}
-            In original directory: ${originalExists}`);
-        
-        // Determine which file to serve
-        if (customersExists) {
-            console.log(`[SERVER] Serving from customers directory: ${customersPath}`);
-            sendOlderPage(customersPath, req, res);
-        } else if (manageExists) {
-            console.log(`[SERVER] Serving from manage directory: ${managePath}`);
-            sendOlderPage(managePath, req, res);
-        } else if (pagesExists) {
-            console.log(`[SERVER] Serving from pages directory: ${pagesPath}`);
-            sendOlderPage(pagesPath, req, res);
-        } else if (originalExists) {
-            console.log(`[SERVER] Serving from original directory: ${originalPath}`);
-            sendOlderPage(originalPath, req, res);
-        } else {
-            console.log(`[SERVER] File not found in either location: ${filename}`);
-            res.status(404).send(`File not found: ${filename}<br>
-                Checked pages path: ${pagesPath}<br>
-                Checked original path: ${originalPath}`);
-        }
+        return fs.readdirSync(folder, { withFileTypes: true });
     } catch (error) {
-        console.error(`[SERVER] Error serving HTML file: ${error.message}`);
-        res.status(500).send(`Internal server error: ${error.message}`);
+        if (error.code === 'ENOENT') return [];
+        throw error;
+    }
+}
+
+// The older pages by their files' names, listed once at the start: the .html files directly in these folders of public/,
+// except those whose name starts with a dot. A name in more than one folder is the first one's (story
+// security-auth-exposure #38).
+const olderPages = new Map();
+for (const folder of ['pages/customers', 'pages/manage', 'pages', '.']) {
+    const at = path.join(__dirname, '../public', folder);
+    for (const entry of entriesOf(at)) {
+        const { name } = entry;
+        if (entry.isFile() && name.endsWith('.html') && !name.startsWith('.') && !olderPages.has(name)) olderPages.set(name, path.join(at, name));
+    }
+}
+
+function sendNotFound(res) {
+    res.status(404).type('text/plain').send('Not found\n');
+}
+
+// Serves an older page by its file's name. A name that isn't on the list is not found.
+function serveHtmlFile(filename, req, res, next) {
+    const file = olderPages.get(filename);
+    if (!file) return sendNotFound(res);
+    const done = (error) => {
+        // Nothing went wrong, the answer has begun, or whoever asked has gone.
+        if (!error || res.headersSent || error.code === 'ECONNABORTED') return;
+        // The file is fine, and the request asked for a part or a version of it that it doesn't have.
+        if (error.status === 412 || error.status === 416) return next(error);
+        console.error(`[SERVER] An older page could not be served (${error.code || error.name}).`);
+        for (const header of ['Accept-Ranges', 'Cache-Control', 'ETag', 'Last-Modified']) res.removeHeader(header);
+        res.status(500).type('text/plain').send('This page could not be served.\n');
+    };
+    try {
+        sendOlderPage(file, req, res, done);
+    } catch (error) {
+        done(error);
     }
 }
 
@@ -267,13 +261,11 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
     app.use(loadSession(sessionOptions));
 
     // Legacy Brainstorm pages — served under /legacy/
-    app.get('/legacy', (req, res) => {
-        serveHtmlFile('index.html', req, res);
+    app.get('/legacy', (req, res, next) => {
+        serveHtmlFile('index.html', req, res, next);
     });
-    app.get('/legacy/:filename.html', (req, res) => {
-        const filename = req.params.filename + '.html';
-        console.log(`[SERVER] Legacy route hit: /legacy/${filename}`);
-        serveHtmlFile(filename, req, res);
+    app.get('/legacy/:filename.html', (req, res, next) => {
+        serveHtmlFile(`${req.params.filename}.html`, req, res, next);
     });
 
     // Redirect bare /*.html requests to /legacy/*.html so internal links in
@@ -281,8 +273,10 @@ async function buildApp({ sessionStore, useHTTPS = false, beforeRegister, afterR
     // Use 302 (not 301) — browsers cache 301 redirects permanently, which
     // causes query-string parameters to be lost on subsequent requests.
     app.get('/:filename.html', (req, res) => {
+        const filename = `${req.params.filename}.html`;
+        if (!olderPages.has(filename)) return sendNotFound(res);
         const qs = req._parsedUrl.search || '';
-        res.redirect(302, `/legacy/${req.params.filename}.html${qs}`);
+        res.redirect(302, `/legacy/${encodeURIComponent(filename)}${qs}`);
     });
 
     // Swagger UI — serve OpenAPI docs at /docs (before auth so docs are public). The document is the YAML plus each graph
