@@ -1,6 +1,6 @@
 # Story 139: Tapestry reads both shapes of the primary property's link
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-30
 **Type:** Feature
 **Asked for by:** the owner, in the session, 2026-12-29, in the request for story 138; and 2026-12-30: "Write the story".
@@ -92,4 +92,4 @@ None that stop this story. Two for the next one, written down so they aren't los
 ## Linked artifacts
 - ADR: engineering-team/decisions/graph-operations-first-slice/0139-both-shapes-of-the-primary-propertys-link-are-read.md
 - Test plan: engineering-team/stories/graph-operations-first-slice/139-both-shapes-of-the-primary-propertys-link-are-read.test-plan.md
-- Review: engineering-team/reviews/graph-operations-first-slice/139-both-shapes-of-the-primary-propertys-link-are-read.md (round 1: 2026-12-31)
+- Review: engineering-team/reviews/graph-operations-first-slice/139-both-shapes-of-the-primary-propertys-link-are-read.md (passed in round 2, 2026-12-31)

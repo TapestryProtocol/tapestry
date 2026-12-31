@@ -66,3 +66,43 @@ HL5, CS7 and CS11, PR3 and WT1, each approved by the owner. None asserts less th
 ## Verdict (round 1)
 
 **CHANGES_REQUESTED**
+
+# Round 2
+
+**Diff:** `git diff origin/staging...HEAD` (code at 6f6093596; 9084bb348 after it changes a comment and adds the ledger row). The same two agents checked the fixes, each in its own part, and both recommend passing.
+
+## Quality gates
+
+- [x] `npm test`: `20261231T022746Z-31037-eda3 [s139r2]` on 6f609359: 16,204 passed, 1 failed, 683 skipped, 895 of 895 suites. The failure is `brains-launcher-service`, "with a registry it can't write": it needs a user that file modes bind, and this container runs as root.
+- After the comment changed, `operations/graph/protected-concepts`: 35 passed.
+- [ ] `npm run test:playwright`: not run. No page was opened in a browser; a production build of the UI succeeds.
+- Round 1's run (`s139r`) was stopped unfinished once the code had changed.
+
+## Findings
+
+- **Round 1, 1 to 9:** fixed. The two older routes write the link the graph has, and for today's shape give the same bytes as staging over nine calls. Three thousand made-up set trees and as many property trees in today's shape are drawn as staging draws them. Each new test was seen to fail on the old code or on a copy broken on purpose. Finding 3's page has no test of its own.
+- **Round 1, 10 to 12:** recorded there for the next story.
+- **All thirteen acceptance criteria** have passing tests.
+
+### Blocking
+
+None.
+
+### Non-blocking, recorded for later in ledger row `2026-12-31-cut-off-primary-property-small-gaps`
+
+13. **`src/operations/protected.js`, `nodesOf`.** Four more reads for each protected or control concept with no primary property, for a held caller. A file's concept normally has none.
+14. **The same file's comment** said five reads. Corrected in 9084bb348.
+15. **The same loop** passes over a protected concept that has lost every core node, so its cut-off primary property isn't held.
+16. **`src/lib/explorerPicture.js`.** A trunk that joins two kinds of link has the first as its `type`; its label names both. No test covers that trunk.
+
+## What was not checked
+
+As in round 1: a real Neo4j, any page in a browser, `apply-enumerations` in the new shape, and publishing a concept in the new shape to nostr. The reads are to be checked on staging before the next story.
+
+## Verdict (round 2)
+
+**PASS**
+
+## On PASS (same commit)
+- [x] Story `**Status:**` flipped to `Done` in place.
+- [x] Completion detection performed.
