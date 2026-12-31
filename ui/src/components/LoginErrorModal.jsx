@@ -7,6 +7,8 @@
  * Receives the coded error AuthContext recorded ({ code, message }) and maps
  * the code to controlled, vendor-neutral copy. We deliberately do not name
  * specific signer software, and never show a raw extension string.
+ *
+ * It also shows a sign-out that failed (story security-auth-exposure #37).
  */
 function describe(code, message) {
   switch (code) {
@@ -25,6 +27,11 @@ function describe(code, message) {
       return {
         title: 'Couldn’t sign in',
         body: message || 'You’re not authorized to sign in here.',
+      };
+    case 'SIGN_OUT_FAILED':
+      return {
+        title: 'Couldn’t sign out',
+        body: 'You may still be signed in on this device. Check your connection, then try again.',
       };
     default:
       return {
@@ -48,7 +55,7 @@ export default function LoginErrorModal({ error, onClose }) {
         className="bs-login-error-modal"
         role="alertdialog"
         aria-modal="true"
-        aria-label="Sign-in failed"
+        aria-label={code === 'SIGN_OUT_FAILED' ? title : 'Sign-in failed'}
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
       >

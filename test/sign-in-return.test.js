@@ -34,9 +34,9 @@ const STRANGER = 'b'.repeat(64);
 
 /** The page at /sign-in<search>, for as long as `fn` runs. `signer`: whose key signs. `session`: who is signed in already.
  * `refuses`: a request the server answers 400, with this body. */
-async function page({ search = '', signer = OWNER, session = null, check = null, refuses = {} }, fn) {
+async function page({ search = '', hash = '', signer = OWNER, session = null, check = null, refuses = {} }, fn) {
   const saved = { fetch: globalThis.fetch, window: globalThis.window, document: globalThis.document, error: console.error };
-  const state = { signer, session, requests: [], went: [], logged: [] };
+  const state = { signer, session, requests: [], went: [], logged: [], reloads: 0, reloaded: null };
   const answer = (status, body) => ({ status, ok: status < 400, json: async () => { if (body === undefined) throw new SyntaxError('no body'); return body; } });
   const closed = () => answer(401, { success: false, code: 'sign-in-required', error: 'Sign in as the owner or an admin to open this.' });
   globalThis.fetch = async (url, options = {}) => {
@@ -56,18 +56,23 @@ async function page({ search = '', signer = OWNER, session = null, check = null,
     }
   };
   globalThis.window = {
-    location: { origin: ORIGIN, pathname: '/sign-in', search, replace: (to) => state.went.push(to) },
+    location: { origin: ORIGIN, pathname: '/sign-in', search, hash, replace: (to) => state.went.push(to), reload: () => { state.reloads += 1; state.reloaded(); } },
     nostr: { getPublicKey: async () => state.signer, signEvent: async (event) => ({ ...event, id: 'i', sig: 's' }) },
   };
   // The page wears a skin on <html> (ADR tapestry-explorer-finish/0004; test/tapestry-explorer-linen.test.js).
   globalThis.document = { documentElement: { setAttribute() {}, removeAttribute() {} } };
   console.error = (...a) => state.logged.push(a.join(' '));
   try {
-    const env = jsxEnv();
-    const { ConfigProvider } = env.load('ui/src/context/ConfigContext.jsx');
-    const { AuthProvider } = env.load('ui/src/context/AuthContext.jsx');
-    const SignIn = env.load('ui/src/pages/SignIn.jsx').default;
-    await env.mount(env.h(ConfigProvider, {}, env.h(AuthProvider, {}, env.h(SignIn, {}))));
+    let env;
+    const load = async () => {
+      env = jsxEnv();
+      const { ConfigProvider } = env.load('ui/src/context/ConfigContext.jsx');
+      const { AuthProvider } = env.load('ui/src/context/AuthContext.jsx');
+      const SignIn = env.load('ui/src/pages/SignIn.jsx').default;
+      await env.mount(env.h(ConfigProvider, {}, env.h(AuthProvider, {}, env.h(SignIn, {}))));
+    };
+    const noError = () => assert(env.errors.length === 0, `no error in the page; got ${show(env.errors.map(String))}`);
+    await load();
     const button = (words) => {
       const found = buttons(env.tree).filter((b) => text(b) === words);
       assert(found.length === 1, `one button "${words}"; the page reads ${show(text(env.tree))}`);
@@ -80,8 +85,16 @@ async function page({ search = '', signer = OWNER, session = null, check = null,
       else assert(byText(env.tree, words).some((n) => n.type === 'p'), `the page says "${words}"; it reads ${show(text(env.tree))}`);
       assert(buttons(env.tree).length === 1 && !button(buttonWords).props.disabled, `its one button is "${buttonWords}", ready to press`);
     };
-    await fn({ env, state, reads, pressOn: (words) => press(env, button(words)) });
-    assert(env.errors.length === 0, `no error in the page; got ${show(env.errors.map(String))}`);
+    /** Presses, and loads the page again when that is what the press led to. Its handler then never ends. */
+    const pressOn = async (words) => {
+      const { reloads } = state;
+      await Promise.race([press(env, button(words)), new Promise((resolve) => { state.reloaded = resolve; })]);
+      if (state.reloads === reloads) return;
+      noError();
+      await load();
+    };
+    await fn({ get env() { return env; }, state, reads, pressOn });
+    noError();
     assert(state.logged.length === 0, `no error is logged; got ${show(state.logged)}`);
   } finally {
     Object.assign(globalThis, { fetch: saved.fetch, window: saved.window });
@@ -151,6 +164,15 @@ test('someone already signed in who may read is sent on at once', () => page({ s
   assert(show(state.went) === show(['/tapestry']), `sent on without a press; got ${show(state.went)}`);
 }));
 
+test('a place after the # goes along to the page asked for: a browser keeps it through the redirect to this page', async () => {
+  for (const [search, hash, to] of [['?next=%2Freading', '#/outline//b', '/reading#/outline//b'], ['?next=%2Freading%3Fq%3Da', '#b', '/reading?q=a#b'],
+    ['?next=%2Freading%23a', '#b', '/reading#a'], ['', '#b', '/'], ['?next=%2Freading', '#setup=abc', '/reading'], ['?next=//elsewhere.example', '#b', '/']]) {
+    await page({ search, hash, session: OWNER }, async ({ state }) => {
+      assert(show(state.went) === show([to]), `${search}${hash} leads to ${to}; got ${show(state.went)}`);
+    });
+  }
+});
+
 test('a visitor who may read without a sign-in is sent on, and never reads that the brain is private', async () => {
   for (const session of [null, STRANGER]) {
     for (const [search, to] of [['?next=%2Ftapestry%3Fq%3Da', '/tapestry?q=a'], ['', '/'], ['?next=//elsewhere.example', '/']]) {
@@ -175,7 +197,7 @@ test("a signed-in stranger reads that this account can't open the brain, and can
   const asked = state.requests.filter((r) => r.endsWith('/check')).length;
   assert(asked === 1 && state.went.length === 0, `asked once, and stays; asked ${asked}, went ${show(state.went)}`);
   await pressOn(WORDS.another);
-  assert(state.session === null, 'the session is ended');
+  assert(state.session === null && state.reloads === 1, `the session is ended, and the page loads again; it did ${state.reloads} times`);
   reads(WORDS.ask, WORDS.signIn);
   // The signer still holds the same account, and then the owner's.
   await pressOn(WORDS.signIn);

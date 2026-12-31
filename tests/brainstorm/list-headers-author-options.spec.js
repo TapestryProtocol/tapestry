@@ -89,10 +89,14 @@ const TODAYS_TAIL = [
 const json = (r, body, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 async function mockStack(page, { session = null, signInAs = null } = {}) {
+  // A sign-out loads the page again, so each page load has a wait of its own.
+  let config;
   let configAnswered;
-  const config = new Promise((resolve) => { configAnswered = resolve; });
-  let owner = false;
-  let ta = false;
+  let owner;
+  let ta;
+  const newLoad = () => { owner = false; ta = false; config = new Promise((resolve) => { configAnswered = resolve; }); };
+  newLoad();
+  page.on('request', (r) => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) newLoad(); });
   const settle = () => { if (owner && ta) configAnswered(); };
 
   // Catch-all FIRST: Playwright tries the most recently registered matching route first, so every route below wins
