@@ -101,7 +101,7 @@ function giveBack(control) {
     control.focus({ preventScroll: true });
     if (document.activeElement === control) return;
   }
-  const heading = document.querySelector('.explorer-main h1');
+  const heading = document.querySelector ? document.querySelector('.explorer-main h1') : null;
   if (!heading) return;
   if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
   heading.focus({ preventScroll: true });
