@@ -31,6 +31,8 @@ The LT tests are in `test/tapestry-explorer-list-threads.test.js`. Each was writ
 ## Changed tests
 
 - `brain-threads` TH15 named the two concepts lists as the only ones with threads. It now names every list that has them, by which of the two rules it uses.
+- `tapestry-explorer-kilim` KM1 and `tapestry-explorer-linen` LN1 allowed no `@container` in a skin's stylesheet, and their reader passed over one. The reader now reads the rules inside it, so a rule there that does not need the skin fails the test like any other. `parseCss` in `appearance-setting` has an option for this, which only these two suites use.
+- `tapestry-explorer-kilim` KM2 lists the rules that differ between the skins. It has the narrow-box rules, which start at a different width in each skin, and Kilim's gap between the bars of Sets.
 
 ## How to run
 

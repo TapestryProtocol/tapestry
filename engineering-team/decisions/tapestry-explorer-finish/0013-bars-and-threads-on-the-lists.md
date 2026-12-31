@@ -27,7 +27,7 @@ A thread passes over a row only where a word in the row says the fact. These are
 | A concept's Relationships | "the class thread" under "Listed by" | none |
 | The elements in a set, on the set's page | reads "Passes" | reads "Fails" |
 | Every node of the graph | reads "Passes" | reads "Fails" |
-| The nodes of a tapestry | reads "the tapestry's list" under "In by" | reads "a concept's graph" there |
+| The nodes of a tapestry | reads "the tapestry's list" under "In by", also for an entry that is not in the graph | reads "a concept's graph" there |
 | Health Audit, JSON Schemas and Property Trees | reads "Match" | reads "Differs" |
 | Health Audit, Node Status | reads "Passes" under "Validation" | reads "Reduced" |
 | Health Audit, Node Reduction | reads "Reduced" under "State", not "Reduced, out of date" | reads "Ready" |
@@ -42,6 +42,15 @@ Nodes and Health Audit do not fold. They have the least width of 760 px, and the
 
 ### Decision 5: A row under a row is no row of the drawing
 Where a list can open a form under a row, its own rows carry `data-row`, and the layer looks for those only. The form can change size without the list being drawn again or its box changing size, so the layer watches the size of the table too.
+
+### Decision 6: Columns give way to the threads by the width of their box
+The threads take room at the left of every row. Where the columns no longer fit beside them, they change by the width of the list's own box, since an open preview narrows the box and not the window.
+
+- A property's controls stand under its name in a box of 1060 px or less in Kilim and 920 px or less in Linen. Before, they did so in a window under 1024 px.
+- The columns of both Nodes lists and of a concept's Relationships stand closer in a box of 800 px or less in Kilim and 720 px or less in Linen.
+- The heading "Elements directly in it" can take two lines.
+
+The widths differ because Kilim's threads take more room.
 
 ## Options not taken
 - The rule of the concepts lists, no threads until every row is known. A page of marks can take many reads, and a value node never has a mark, so some lists would never have threads.

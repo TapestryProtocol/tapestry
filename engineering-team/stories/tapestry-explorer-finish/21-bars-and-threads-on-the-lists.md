@@ -1,6 +1,6 @@
 # Story 21: Bars and threads on the Explorer's lists
 
-**Status:** In progress. What each thread means on each list is proposed and awaits the owners
+**Status:** Built, waiting for the owners' approval. What each thread means on each list is proposed
 **Created:** 2026-12-31
 **Type:** Improvement
 
@@ -11,14 +11,14 @@ The two concepts lists draw each row as a bar with two threads at its left, and 
 As a reader, I want every list in the Explorer to look and fold as the concepts list does, so that I can read a whole row on a phone and find the rows that share a fact by looking down the left side.
 
 ## Acceptance criteria
-- [ ] AC1: Given a list built on the shared table, when it shows rows, then each row is a bar in Kilim and a line in Linen as in the concepts list, and two threads run down its left side.
-- [ ] AC2: Given a row over which a thread passes, then the row's own words say the fact that thread has on that list. No list has more than one fact a thread, and a list can have none.
-- [ ] AC3: Given a fact that none of the rows has, then its thread runs under all of them.
-- [ ] AC4: Given a fact that comes in after the rows, or could not be read, then its thread is under a row until the row says the fact.
-- [ ] AC5: Given a concept's or a word's page in one column, then each row of these lists is one bar that shows every column of the row, and the list does not scroll sideways. A cell that needs its heading to be understood says the heading's words.
-- [ ] AC6: Given an open preview, then its row looks as it does in the concepts list. In one column the preview closes when the rows under it change.
-- [ ] AC7: Given a row that opened a form or a card under itself, then the threads still belong to the right rows, also as the form grows.
-- [ ] AC8: Given any of these lists, then its columns, controls, order, filter, pages and empty states are those it had.
+- [x] AC1: Given a list built on the shared table, when it shows rows, then each row is a bar in Kilim and a line in Linen as in the concepts list, and two threads run down its left side.
+- [x] AC2: Given a row over which a thread passes, then the row's own words say the fact that thread has on that list. No list has more than one fact a thread, and a list can have none.
+- [x] AC3: Given a fact that none of the rows has, then its thread runs under all of them.
+- [x] AC4: Given a fact that comes in after the rows, or could not be read, then its thread is under a row until the row says the fact.
+- [x] AC5: Given a concept's or a word's page in one column, then each row of these lists is one bar that shows every column of the row, and the list does not scroll sideways. A cell that needs its heading to be understood says the heading's words.
+- [x] AC6: Given an open preview, then its row looks as it does in the concepts list. In one column the preview closes when the rows under it change.
+- [x] AC7: Given a row that opened a form or a card under itself, then the threads still belong to the right rows, also as the form grows.
+- [x] AC8: Given any of these lists, then its columns, controls, order, filter, pages and empty states are those it had.
 
 ## Concepts touched
 None.
