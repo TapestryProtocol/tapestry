@@ -72,6 +72,7 @@ const WORDS = Object.freeze({
     whereItGoes: 'What your assistant reads from your brain goes to the company that runs the assistant. For Claude Code that is Anthropic.',
     keyLabel: "Your assistant's key",
     addKey: 'Add the key',
+    addedNext: 'Added. Set-up is not finished yet. Go back to Terminal. If the line is waiting there, press Enter. If it has stopped, paste the line again. Set-up is finished when Terminal shows "What to do now" and three steps.',
     ownerOnly: "Only the brain's owner can add a key. Give them the key the line shows.",
     goBack: '3. Go back to Terminal and press Enter.',
     stoppedBefore: 'If the line stopped, add the key here and paste the line again. With ',

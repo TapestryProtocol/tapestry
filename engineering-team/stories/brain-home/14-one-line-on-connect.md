@@ -23,6 +23,16 @@ As the owner of a brain, I want Connect to give me one line to paste into Termin
 - AC7 (Nothing is fetched): The page asks nothing of the script's address. No route and no open address is added.
 - AC8 (Fit): At 320, 390, 700, 820 and 1440 px, in both looks, light and dark, the page never scrolls sideways, and Copy can be reached with a host of 60 characters. Tab goes from Copy to the field.
 
+## Amendment 1 (2026-12-31): what is left after the key is added
+
+The key box said "Added." and nothing more. The set-up is not finished at that point: the line in Terminal waits for Enter, or it has stopped by then. A person who stopped at "Added." had an assistant that was not set up. Step 3 says to go back, but it stands under the box, and the person is looking at the box.
+
+- AC9 (After the key is added): Where "Added." stood, Connect now says: `Added. Set-up is not finished yet. Go back to Terminal. If the line is waiting there, press Enter. If it has stopped, paste the line again. Set-up is finished when Terminal shows "What to do now" and three steps.` It is announced once. It stays while the list is read again, and goes when the owner types in the field, adds another key or removes an admin, as "Added." did.
+- AC10 (Easy to see): The words stand between two rules, as the notice on Set up does. They fit at 320 px in both looks, light and dark.
+- AC11 (Elsewhere): Settings still says "Added." So does Connect at an address that gets no line (AC4), because there no line is waiting.
+
+The label, the button and step 3 keep their words.
+
 ## Concepts touched
 
 None. The story reads and writes nothing in the graph.

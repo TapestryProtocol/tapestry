@@ -254,6 +254,8 @@ function Admins({ ownerPubkey, onConnect, children }) {
     return null;
   }
 
+  // Connect with a line has steps left after the add. Settings has none, nor does Connect where no line is given.
+  const stepsLeft = onConnect && Boolean(children);
   const wrong = refusal && !['signedOut', 'notOwner', 'notSaved', 'notReached'].includes(refusal);
   const form = (
     <form className="brain-search-form brain-key-form" onSubmit={onAdd} noValidate>
@@ -280,7 +282,9 @@ function Admins({ ownerPubkey, onConnect, children }) {
       </div>
       <div className="brain-key-said">
         {refusal && <p className="brain-inline-error" id={`${id}why`} role="alert">{A.refusals[refusal]}</p>}
-        <p className="brain-status" role="status">{added ? A.added : ''}</p>
+        <p className={added && stepsLeft ? 'brain-status brain-key-next' : 'brain-status'} role="status">
+          {added ? (stepsLeft ? WORDS.connect.addedNext : A.added) : ''}
+        </p>
       </div>
     </form>
   );

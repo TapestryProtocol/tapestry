@@ -190,6 +190,7 @@ const WORDS = [
   ...['label.bss-metric-chip', 'label.bss-metric-chip.active'].flatMap((c) => ['span.bss-metric-name', 'span.bss-metric-field'].map((s) => [...SET, c, s])), ...['div.bss-filter-row', 'div.bss-filter-row.active'].flatMap((c) => ['span.bss-filter-name', 'span.bss-filter-op', 'span.bss-filter-hint'].map((s) => [...SET, c, s])),
   ...['button.bss-pov-btn', 'button.bss-pov-btn.active', 'button.bss-pov-btn.active:hover', 'button.bss-pov-btn.disabled:disabled', 'button.bss-pov-btn.active.disabled:disabled'].flatMap((c) => [['div.bss-pov-btn-title'], ['div.bss-pov-btn-desc'], ['div.bss-pov-btn-desc', 'a.bss-pov-profile-link']].map((s) => [...SET, c, ...s])),
 ];
+WORDS.push([...ADMINS.find((a) => a.where === 'Connect').form, 'div.brain-key-said', 'p.brain-status.brain-key-next']);
 for (const { where, on, row, form, asked } of ADMINS) {
   WORDS.push([...form, 'label.brain-search-label'], ...['p.brain-inline-error', 'p.brain-status'].map((s) => [...form, 'div.brain-key-said', s]), [...on, 'div.brain-admins-unread', 'p.brain-inline-error'], [...on, 'p.brain-status']);
   WORDS.push([...on, where === 'Connect' ? 'p.brain-lead.brain-admins-sentence' : 'p.bss-card-body.brain-admins-sentence'], [...row, 'div.brain-admin-who', 'div.brain-lately-name'], [...row, 'div.brain-admin-who', 'div.brain-lately-name', 'span.brain-admin-key'], [...row, 'div.brain-admin-who', 'div.brain-lately-who.brain-admin-key']);

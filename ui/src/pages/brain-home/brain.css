@@ -422,6 +422,14 @@
   min-height: 1.5rem;
 }
 
+/* What is left to do after a key is added on Connect: between two rules, as the figure on Home is and Set up's notice. */
+.brain-key-next {
+  margin-top: 0.5rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--bsp-line-1, var(--border));
+  border-bottom: 1px solid var(--bsp-line-1, var(--border));
+}
+
 .brain-key-said .brain-status,
 .brain-admins > .brain-status,
 .brain-admins-unread .brain-inline-error {

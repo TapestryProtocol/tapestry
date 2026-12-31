@@ -54,3 +54,15 @@ We chose Option C.
 - A brain that is open at an `http` address, as one on a developer's own machine is, gets a line that says `https` and doesn't reach it.
 - The passkeys' card in Settings used Connect's sentence for a failed copy. It now has the earlier sentence as its own.
 - Firmware reinstall required? No.
+
+## Amendment 1 (2026-12-31): the key box says what is left
+
+After a key is added, the set-up is not finished. The line in Terminal is waiting for Enter, or it has already stopped. The page now says so in the status line under the key box, because that is where the person is looking. It says what to do in each case. It also names the heading that Terminal shows at the end, "What to do now", so that the person can tell when the set-up is finished. Step 3 keeps its place and its words.
+
+- The words are `connect.addedNext`, beside the page's other words. `BrainAdmins` shows them when it has the last steps to draw, which is on Connect with a line. Settings, and Connect at a refused address, keep `admins.added`.
+- The element with `role="status"` is the one that was there. Only its words and its look change, so a screen reader hears them once.
+- The look is the one Set up has for a notice: a rule above and a rule below. On Home the figure stands between the same rules. No colour, shape or icon is new.
+
+The other way was to move step 3 above the box, or to repeat it there. The page would then tell a person to press Enter before the key is added.
+
+What it costs: the last steps and the list move down when the words appear. The field above them, which has the focus, does not move. The words also name what the script prints at its end, so they have to be checked when the constant changes.
