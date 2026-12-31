@@ -83,9 +83,10 @@ OP6 gained a second call of the route, after the JSON Schema is back.
 
 Run over a copy of c446ba9e7 with PR3's and CS7's and CS11's changes: 881 of 892 suites passed. Of the eleven others:
 
-- **Seven** (`mcp-server`, the four shares of `mcp-server-http`, `mcp-server-http-commit-confirmation`, `stack-free-npm-test`) failed because the copy lacked the MCP client's packages. With them installed, all pass.
+- **Six** (`mcp-server`, the four shares of `mcp-server-http`, `mcp-server-http-commit-confirmation`) failed because the copy lacked the MCP client's packages. With them installed, all pass.
 - **One** (`brains-launcher-service`) fails here because the container runs as root.
-- **Three** were this story's: HL5, WT1 and `concepts-list-shows-concepts-with-no-event`. The first and the last pass after the fixes above; WT1 passes in the copy with its change.
+- **One** (`stack-free-npm-test`) found that `test/both-shapes-on-the-older-pages.test.js` was not in `test/registry.js`, so the gate never ran it. It is registered now.
+- **Three** more were this story's: HL5, WT1 and `concepts-list-shows-concepts-with-no-event`. The first and the last pass after the fixes above; WT1 passes in the copy with its change.
 
 The whole gate runs again in review, after staging is merged in.
 
