@@ -926,6 +926,9 @@ const suites = [
   // tapestry-explorer-finish #14 (ADR tapestry-explorer-finish/0009): the concepts page on a phone, folded rows, the
   // preview as a sheet, and the heading that sorts. Stack-free, as the suite above.
   { file: 'tapestry-explorer-concepts-phone.test.js' },
+  // tapestry-explorer-finish #18 (ADR tapestry-explorer-finish/0010): a concept and a word in two columns, the tabs in the
+  // left column, the facts beside the rest, and the list in the column's place or as a sheet. Stack-free, as above.
+  { file: 'tapestry-explorer-concept-columns.test.js' },
   // firmware-safety-switch #3 (ADR firmware-safety-switch/0003): the switch and firmware's controls in the Explorer. The
   // pure safety module (src/lib/explorerSafety.js), the change helpers' locked input and the words CH320 to CH341 are in
   // tapestry-explorer-firmware-safety-lib.test.js (FL, FB, FW); the shared menu's extraSection and openSignal, the
