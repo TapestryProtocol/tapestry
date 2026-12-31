@@ -361,12 +361,12 @@ test('B6 "Where to start" is a table with a row per project type', () => {
 test('S1 control-panel registers the briefing route before the session middleware and the SPA catch-all', () => {
   const src = readSafe(CONTROL_PANEL) || '';
   const routeIdx = src.search(/app\.get\(\s*(?:INFORMATION_FOR_AGENTS_PATH|['"`]\/information-for-agents\.md['"`])/);
-  const sessionIdx = src.search(/app\.use\(\s*session\(/);
+  const sessionIdx = src.search(/app\.use\(\s*loadSession\(/);
   const catchAllIdx = src.indexOf("dist/index.html'");
   assert(routeIdx !== -1, 'src/app.js must register GET /information-for-agents.md.');
   assert(sessionIdx !== -1 && catchAllIdx !== -1, 'the session middleware and SPA catch-all must still exist.');
   assert(routeIdx < sessionIdx,
-    'the route must precede app.use(session(...)) so agent fetches mint no Redis session.');
+    'the route must precede app.use(loadSession(...)) so agent fetches mint no Redis session.');
   assert(routeIdx < catchAllIdx,
     'the route must precede the SPA catch-all, or the request returns the HTML shell with a 200 — ' +
     '.md is not a blocked extension, so nothing would 404 to warn you.');

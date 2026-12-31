@@ -153,7 +153,7 @@ test('FV5: the other files are served as before, and a missing page is missing f
 test('FV6: src/app.js serves the app through that one module, below the session', () => {
   const src = read('src/app.js');
   const files = src.indexOf('app.use(appFiles(');
-  const session = src.indexOf('app.use(session(sessionOptions))');
+  const session = src.indexOf('app.use(loadSession(sessionOptions))');
   const page = src.search(/sendAppPage\(path\.join\(__dirname, '\.\.\/dist\/index\.html'\), req, res\)/);
   assert(files !== -1 && session > files && page > session, `the files, the session, then the page; got ${files}, ${session}, ${page}`);
   assert(!/express\.static\(path\.join\(__dirname, '\.\.\/dist'\)/.test(src), 'nothing else in src/app.js serves dist/');

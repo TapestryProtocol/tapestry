@@ -96,6 +96,7 @@ A private instance still answers everyone on this short list:
 
 - the sign-in page, with its code, styles, fonts and icon
 - the sign-in and sign-out routes, and `GET /api/auth/status`
+- while passkeys are on, the four routes that sign in with a passkey or use a setup link
 - `GET /api/ready`, which health checks ask
 - `/robots.txt`, which tells every crawler to stay out
 
@@ -115,6 +116,30 @@ docker exec tapestry curl -s localhost:7778/api/read-access
 `source` says what decided it: `owner`, `environment`, `conf`, `first-start`, `default`, or `unreadable` (a `settings.json` that can't be read). `first-start` also stands for a damaged `read-access.json`. The owner's saved `public` still opens an instance with one.
 
 **Upgrading an instance that already holds data** leaves it public if nothing above is set, until its owner chooses. `leftPublicByUpgrade` is then `true`, and `leftPublicSince` gives the date. A new instance starts private.
+
+### Passkeys
+
+The owner can sign in with a passkey, which a device keeps and approves with a fingerprint, a face or its code. It gives the same session as the owner's Nostr key, and the Nostr key goes on working. Passkeys are off unless you turn them on.
+
+| `TAPESTRY_PASSKEYS` | What it does |
+|---------------------|--------------|
+| unset, empty or `off` | Passkeys are off. The routes aren't there, and no file is made. |
+| `on` | They work at `https://` followed by `DOMAIN_NAME`, and at no other address. `DOMAIN_NAME` must be a full host name, without a port. With an IP address, `localhost` or nothing there, passkeys stay off, and a line at start says why. |
+| `http://localhost:<port>` | They work at that address, for trying them out. Every instance on `localhost` shares them. |
+
+Any other value stops the server at start. To turn them on, put `TAPESTRY_PASSKEYS=on` in `.env` and run `docker compose up -d`. If `DOMAIN_NAME` changes later, the passkeys made before stop working. Turning passkeys off ends every sign-in made with one. Turned on again, the passkeys work as before, and the owner signs in again.
+
+**The first passkey** needs a link, which you make on the host:
+
+```bash
+docker exec tapestry node /usr/local/lib/node_modules/brainstorm/bin/passkey-link.js
+```
+
+Open the link on the device that will keep the passkey. It works once, for 15 minutes (`--minutes 60` makes it an hour), and a newer link cancels it. Whoever opens it first can sign in as the owner, so give it to nobody else. An owner who has lost every passkey gets back in the same way. After the first, the owner can add another by approving with one they have.
+
+**To see or remove passkeys** on the host, add `--list`, or `--remove` and a number from the list, to the same command. Both also work while passkeys are off. Removing a passkey ends the sessions it opened at their next request. A relay or database connection that is already open may last until it closes. The device goes on showing the passkey until the person deletes it there.
+
+**The files** are in `passkeys/` in the data folder. They hold the public half of each passkey, and nothing that signs in. `audit.log` there has a line for each link, new passkey, sign-in and removal, and names the passkey that approved it, where one did. `refused.log` has the refused tries. The instance's own backup leaves the folder out. If you put back a copy of the whole data folder that you made by hand, delete `passkeys/` first, or a passkey removed since the copy works again.
 
 ### Where the server keeps its files
 

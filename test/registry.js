@@ -326,6 +326,13 @@ const suites = [
   // security-auth-exposure #34 (ADR 0015): the owner opens and closes a brain on Settings → Accounts, an admin sees it, and
   // who may ask the route. Stack-free: the real component, notice and providers, rendered in Node, over the real app.
   { file: 'read-access-switch.test.js' },
+  // security-auth-exposure #35 (ADR 0016): passkey sign-in. The setting and its address, the file passkeys are kept in, the
+  // one-time link and the audit file. Stack-free: no request, no library, a temp folder for each test.
+  { file: 'passkey-files.test.js' },
+  // The same story over the real app in child processes, with a stand-in device: the routes, the sessions, and the setting off.
+  { file: 'passkey-sign-in.test.js' },
+  // The host's command, run as a program beside a running app.
+  { file: 'passkey-command.test.js' },
   // security-auth-exposure #8 — the admin-action sweep: one total route table, default-deny (ADR 0005). The structural
   // half (route-walk coverage, AC-6, resolver agreement) and the behavioural half (AC-1/2/3/4/5/7 + the two owner-only
   // parameter rules) through the real middleware and the conf seam. The named half pins class-A members and the two

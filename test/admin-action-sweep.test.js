@@ -192,6 +192,13 @@ test('T4: resolveRouteAccess agrees with Express dispatch — method, HEAD-as-GE
   const rank = (a) => ACCESS_ORDER.indexOf(a);
   const strictest = (keys) => keys.map((k) => ROUTE_ACCESS[k].access).reduce((a, b) => (rank(b) > rank(a) ? b : a), ACCESS_ORDER[0]);
   const wrong = [];
+  // Passkeys are on for this test, so that every entry of the table counts. While they are off, theirs do not.
+  const before = process.env.TAPESTRY_PASSKEYS;
+  const passkeys = (value) => { if (value === undefined) delete process.env.TAPESTRY_PASSKEYS; else process.env.TAPESTRY_PASSKEYS = value; };
+  const conditional = Object.keys(ROUTE_ACCESS).filter((k) => ROUTE_ACCESS[k].when).map((k) => k.split(' '));
+  passkeys('off');
+  for (const [m, p] of conditional) if (resolveRouteAccess(m, p) !== 'owner') wrong.push(`${m} ${p} with passkeys off → ${resolveRouteAccess(m, p)}, want owner`);
+  passkeys('http://localhost:4001');
   for (const r of data.routes) {
     const fp = fill(r.path);
     const keys = matchingKeys(ROUTE_ACCESS, r.method, fp);
@@ -206,6 +213,8 @@ test('T4: resolveRouteAccess agrees with Express dispatch — method, HEAD-as-GE
       if (head !== want) wrong.push(`HEAD ${fp} → ${head}, want ${want}`);
     }
   }
+  passkeys(before);
+  assert(conditional.length === 10, `control: the ten passkey routes have a condition; got ${conditional.length}`);
   assert(wrong.length === 0, `resolver disagreed with the table/dispatch:${NL}        ${wrong.slice(0, 40).join(NL + '        ')}`);
 });
 
