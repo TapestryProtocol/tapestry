@@ -13,6 +13,7 @@ const BRAIN_MARK = 'tapestry-brain';
 const BRAIN_ICON = '/brand/tapestry-mark-small.svg';
 const ICON_LINK = /<link\b[^>]*\brel=["'][^"'>]*\bicon\b[^>]*>/gi;
 const TITLE = /(<title\b[^>]*>)([^<]*)(?=<\/title>)/i;
+const JOINED_NAME = /^\s*brainstorm - | - brainstorm\s*$/gi;
 const ADVANCED_STORAGE_PREFIX = 'tapestry_show_advanced_';
 
 function readBrainCache(storage, host) {
@@ -38,9 +39,19 @@ function writeBrainCache(storage, host, isOn) {
 }
 
 /**
+ * A page's title on a brain, which never says Brainstorm (ADR brain-home/0007). "Task Explorer - Brainstorm" and
+ * "Brainstorm - Profile Search" keep the rest, so that tabs can be told apart; any other that says it is Home's heading.
+ */
+function brainTitle(title) {
+  if (!/brainstorm/i.test(title)) return title;
+  const rest = title.replace(JOINED_NAME, '');
+  return rest.trim() && !/brainstorm/i.test(rest) ? rest : WORDS.homeHeading;
+}
+
+/**
  * What everyone on a brain gets (ADR brain-home/0007): the page with the brain's icon in place of the one it names, so that
- * the browser asks for no other first, and with Home's words in place of a title that says Brainstorm. Only the head is
- * changed. null when the page has no <head>, as a piece of a page has none.
+ * the browser asks for no other first, and with a title that doesn't say Brainstorm. Only the head is changed. null when
+ * the page has no <head>, as a piece of a page has none.
  */
 function withBrainTab(html) {
   if (!html.includes('<head>')) return null;
@@ -54,7 +65,7 @@ function withBrainTab(html) {
       named = true;
       return icon;
     })
-    .replace(TITLE, (all, tag, title) => (/brainstorm/i.test(title) ? `${tag}${WORDS.homeHeading}` : all));
+    .replace(TITLE, (all, tag, title) => tag + brainTitle(title));
   return (named ? dressed : dressed.replace('<head>', `<head>\n    ${icon}`)) + rest;
 }
 

@@ -30,7 +30,7 @@ We chose Option B.
 
 ### Decision 1: Everyone's part and the owner's part
 
-`withBrainTab` in `src/lib/brainHome.js` gives a page the brain's icon, and Home's heading in place of a title that says Brainstorm. Everyone on a brain gets that. `withBrainMark` does the same and adds the line, for the owner and the admins. The icon's address is written once, in that file, and the title's words once, in `src/lib/brainHomeWords.js`.
+`withBrainTab` in `src/lib/brainHome.js` gives a page the brain's icon and a title that doesn't say Brainstorm. Everyone on a brain gets that. A title that joins the word to something else with " - ", at its start or its end, keeps the rest: "Brainstorm - Profile Search" is "Profile Search". So someone with several older pages open can tell the tabs apart. Any other title that says Brainstorm becomes Home's heading. `withBrainMark` does the same and adds the line, for the owner and the admins. The icon's address is written once, in that file, and Home's heading once, in `src/lib/brainHomeWords.js`.
 
 ### Decision 2: Every page file
 
@@ -70,7 +70,7 @@ Every page a brain changes has `Cache-Control: private, no-cache` and an `ETag` 
 
 - A brain reads and changes a page file for every page it sends, where it streamed the file before.
 - A page file added to `public/` while the app runs has the old tab until the app starts again.
-- An older page whose title said more, such as "Task Details - Brainstorm", loses that part. All of them now say "Your brain".
+- The older pages named only "Brainstorm" all say "Your brain" now, so those tabs still can't be told apart. "Brainstorm Customer Sign Up" says it too.
 - A visitor of someone else's public brain reads "Your brain" in the tab.
 - A visitor who opens a private brain's `/api/ready` or `/robots.txt` in a tab sees no icon, because `/favicon.ico` is closed.
 - A tab that was open through the update keeps what it had until it is loaded again.

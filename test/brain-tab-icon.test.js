@@ -117,7 +117,7 @@ test("TI2: every caller's page of a brain has the brain's icon and title; the li
   }
 });
 
-test("TI3: however a page names its icon, a brain's page names one, the brain's; a title that says Brainstorm goes, and any other stays", () => {
+test("TI3: however a page names its icon, a brain's page names one, the brain's; a title loses the word Brainstorm, and any other stays", () => {
   for (const dress of [L.withBrainTab, L.withBrainMark]) {
     for (const given of [
       '<link rel="icon" type="image/svg+xml" href="/brainstorm.svg" />', '<link rel="shortcut icon" href="/control/img/brainstorm010.svg">', '<link href="/a.svg" rel="icon">',
@@ -128,8 +128,12 @@ test("TI3: however a page names its icon, a brain's page names one, the brain's;
       assert(!/\/a\.|brainstorm/.test(got) && got.includes('<link rel="stylesheet" href="/icon.css">') && got.includes('<body>rel="icon"</body>'), `${given}: nothing else is touched; got ${got}`);
     }
     for (const [given, want] of [
-      ['Brainstorm Search', TITLE], ['Brainstorm', TITLE], ['Task Details - Brainstorm', TITLE], ['brainSToRm', TITLE], ['\n  Brainstorm\n', TITLE],
+      ['Brainstorm Search', TITLE], ['Brainstorm', TITLE], ['Brainstorm Customer Sign Up', TITLE], ['brainSToRm', TITLE], ['\n  Brainstorm\n', TITLE],
       ['Manage Administrators', 'Manage Administrators'], ['', ''],
+      // Joined to something else at its start or its end, the word goes and the rest stays.
+      ['Task Explorer - Brainstorm', 'Task Explorer'], ['Brainstorm - Profile Search', 'Profile Search'], ['Neo4j - Logs - brainstorm', 'Neo4j - Logs'], ['NIP-56 - Brainstorm', 'NIP-56'],
+      // Whatever is left may not say it either, and an empty title is none.
+      ['Brainstorm - Brainstorm', TITLE], ['Brainstorm - About Brainstorm', TITLE], ['Search - Brainstorm - Help', TITLE], ['Brainstorm - ', TITLE], ['Task-Brainstorm', TITLE],
     ]) {
       const got = dress(`<html><head><title>${given}</title></head><body><h1>Brainstorm</h1><svg><title>Brainstorm</title></svg></body></html>`);
       assert(title(got) === want, `${show(given)}: ${show(want)}; got ${show(title(got))}`);
@@ -144,7 +148,7 @@ test("TI3: however a page names its icon, a brain's page names one, the brain's;
 
 test("TI4: every older page has the brain's icon for everyone, and the line only where it was: the linked ones, for the owner and the admins", async () => {
   const files = { 'index.html': OLDER('index.html'), 'manage-administrators.html': OLDER('manage/manage-administrators.html'), 'task.html': OLDER('manage/task.html'), 'about.html': OLDER('about.html') };
-  const titles = { 'index.html': TITLE, 'manage-administrators.html': 'Manage Administrators', 'task.html': TITLE, 'about.html': TITLE };
+  const titles = { 'index.html': TITLE, 'manage-administrators.html': 'Manage Administrators', 'task.html': 'Task Details', 'about.html': TITLE };
   const mount = (app) => app.get('/legacy/:name', (req, res) => sendOlderPage(files[req.params.name], req, res));
   await withServer('v2', mount, async (ask) => {
     for (const f of Object.keys(files)) for (const key of [OWNER, ADMIN, STRANGER, undefined]) {
