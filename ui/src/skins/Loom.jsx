@@ -8,6 +8,8 @@ import { onSkinChange, wornSkin } from './worn';
  * row says in words. The skins' sheets place it and give it its colours, so Light and Dark need no new drawing.
  *
  * `rows` is the selector of the rows, looked for in the box, and `over`, `threads` and `tone` are as threads.js has them.
+ * `always` keeps both threads beside a list where one passes over no row. `moves` is the selector of what else in the box
+ * can move the rows by its size, such as a form open between two of them.
  * `asKey` draws each row by itself, for buttons that stand side by side. The sheets say where the threads are drawn
  * narrow, with --tp-narrow, in the places where they narrow --tp-lane: a narrow window, and beside a docked panel.
  *
@@ -16,7 +18,7 @@ import { onSkinChange, wornSkin } from './worn';
  */
 const LAYER = { position: 'absolute', top: 0, left: 0, width: 1, height: 1, overflow: 'visible', pointerEvents: 'none' };
 
-export default function Loom({ rows, over, threads, tone, asKey = false }) {
+export default function Loom({ rows, over, threads, tone, asKey = false, always = false, moves = null }) {
   const layer = useRef(null);
   const watch = useRef(null);
   const draw = useRef(() => {});
@@ -51,12 +53,13 @@ export default function Loom({ rows, over, threads, tone, asKey = false }) {
         lane: px('--tp-lane'),
         small: px('--tp-narrow') === 1,
         key: asKey,
+        always,
       });
     };
     const box = layer.current && layer.current.parentElement;
     if (box && watch.current) {
       const { sizes, seen } = watch.current;
-      const now = new Set([box, ...box.querySelectorAll(rows)]);
+      const now = new Set([box, ...box.querySelectorAll(rows), ...(moves ? box.querySelectorAll(moves) : [])]);
       for (const el of seen) if (!now.has(el)) sizes.unobserve(el);
       for (const el of now) if (!seen.has(el)) sizes.observe(el);
       watch.current.seen = now;

@@ -933,6 +933,9 @@ const suites = [
   // tapestry-explorer-finish #19 and #20 (ADRs tapestry-explorer-finish/0011 and 0012): the preview stays in view and opening
   // it moves nothing, and what it holds is one block. Stack-free, as above.
   { file: 'tapestry-explorer-preview.test.js' },
+  // tapestry-explorer-finish #21 (ADR tapestry-explorer-finish/0013): bars and threads on every list built on the shared
+  // table, what each thread says against the words of its row, and the fold in a tab. Stack-free, as the suite above.
+  { file: 'tapestry-explorer-list-threads.test.js' },
   // firmware-safety-switch #3 (ADR firmware-safety-switch/0003): the switch and firmware's controls in the Explorer. The
   // pure safety module (src/lib/explorerSafety.js), the change helpers' locked input and the words CH320 to CH341 are in
   // tapestry-explorer-firmware-safety-lib.test.js (FL, FB, FW); the shared menu's extraSection and openSignal, the

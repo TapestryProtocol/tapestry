@@ -5,7 +5,8 @@
  *
  * A thread passes over a row that belongs to what the thread stands for, and behind a row that does not. Whatever a
  * thread shows is also in the row's own words. While the page does not know where one of the rows belongs, no thread is
- * drawn, since a thread behind a row says that the row does not belong.
+ * drawn, since a thread behind a row says that the row does not belong. The lists with `always` differ: there a thread
+ * behind a row says nothing, and only one over it does.
  *
  * The two looks draw the same facts. Skin 1: each row is a leaning bar, and a thread goes over or behind it. Skin 2:
  * the rows stay as they are, and a thread is violet beside a row that belongs and pale where it runs past. The shapes
@@ -33,6 +34,14 @@ const conceptThreads = (choices) => weave(choices.map((c) => (c === null ? null 
 // ── Home's "Added lately" ─────────────────────────────────────────────────────────────────────────────────────────
 /** The first thread passes over what you added, the second over what another key added. `yours` is on the row. */
 const threadsByYouOrAnother = (rows) => weave(rows.map((r) => (r.yours ? [0] : [1])));
+
+// ── The other lists of the Explorer (story tapestry-explorer-finish #21) ──────────────────────────────────────────
+// Both threads run down every one of these lists. A thread passes over a row only where a word in the row says the fact,
+// so a row whose fact is not known, or not in yet, has it underneath, as a row that says no has.
+const facts = (first, second) => (rows) => ({ over: rows.map((r) => [first, second].flatMap((says, k) => (says && says(r) === true ? [k] : []))), threads: BOTH, always: true });
+
+/** `marks`: for each row its mark, 'passes', 'fails' or another, or none while it is not in. */
+const markThreads = facts((m) => m === 'passes', (m) => m === 'fails');
 
 // ── The drawing ───────────────────────────────────────────────────────────────────────────────────────────────────
 // Where the threads run in a lane of `lane` px, from the start of a row: [first, second], how far they sway, and how
@@ -78,12 +87,13 @@ function bars({ rows, over, threads, tone, slant, small, lane, lead, tail }) {
   return [...behind, ...slabs, ...front].join('');
 }
 
-function fine({ rows, over, threads, small, lane, key }) {
+function fine({ rows, over, threads, small, lane, key, always }) {
   const run = runOf(FINE, small, lane);
   const inset = key ? -3 : 0; // inside the edge of a button
   const { start, piece } = path(run, edges(rows, inset, inset));
-  // A thread with no row on the page is left out of a list. The key keeps it, pale, since there it says "not this one".
-  const seen = [0, 1].filter((k) => threads[k] && (key || over.some((o) => o.includes(k))));
+  // A thread with no row on the page is left out of a list, unless the list asks for both. The key keeps it, pale, since
+  // there it says "not this one".
+  const seen = [0, 1].filter((k) => threads[k] && (key || always || over.some((o) => o.includes(k))));
   // One line for each run of rows that touch, so the round ends of a line stand only where it starts and stops.
   const line = (k, has) => rows.map((_, i) => (has(i) ? (i > 0 && has(i - 1) ? '' : start(k, i)) + piece(k, i) : '')).join('');
   const past = seen.map((k) => `<path class="t0" stroke-width="2" d="${line(k, () => true)}"/>`);
@@ -101,12 +111,13 @@ function fine({ rows, over, threads, small, lane, key }) {
  *   small    a narrow window
  *   lane     the room the sheet gives the threads, in px
  *   key      the rows are buttons side by side, each drawn as a list of one
+ *   always   a thread runs down the list though it passes over none of its rows
  */
-function drawing(skin, { rows, over, threads, tone = rows.map(() => 'white'), slant = 0, small = false, lane = 0, key = false, lead = 5, tail = 9 }) {
+function drawing(skin, { rows, over, threads, tone = rows.map(() => 'white'), slant = 0, small = false, lane = 0, key = false, always = false, lead = 5, tail = 9 }) {
   const draw = { [BARS]: bars, [FINE]: fine }[skin];
   if (!draw || rows.length === 0 || over.length !== rows.length || tone.length !== rows.length) return '';
-  if (!key) return draw({ rows, over, threads, tone, slant, small, lane, lead, tail });
+  if (!key) return draw({ rows, over, threads, tone, slant, small, lane, always, lead, tail });
   return rows.map((r, i) => `<g transform="translate(${n(r.left)} 0)">${draw({ rows: [r], over: [over[i]], threads, tone: [tone[i]], slant, small: true, key, lead: 3.5, tail: 3.5 })}</g>`).join('');
 }
 
-module.exports = { conceptThreads, threadsByYouOrAnother, drawing };
+module.exports = { conceptThreads, threadsByYouOrAnother, markThreads, drawing };

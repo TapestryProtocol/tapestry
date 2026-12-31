@@ -1,0 +1,48 @@
+# ADR 0013: Bars and threads on the lists of the shared table
+
+**Status:** Proposed. The meanings in Decision 2 are proposed and await the owners.
+**Date:** 2026-12-31
+**Story:** `engineering-team/stories/tapestry-explorer-finish/21-bars-and-threads-on-the-lists.md`
+
+## Context
+ADR brain-home/0005 gave the concepts lists two threads, and ADR 0009 folded their rows on a phone. `ExplorerTable` draws ten more lists. Three things differ there: some facts come in row by row, some lists have no fact that suits a thread, and some rows open a form under themselves.
+
+This record amends ADR 0009 Decision 3 (which lists fold) and ADR 0010 Decision 7 (rows on a concept's and a word's page do not fold).
+
+## Decisions
+
+### Decision 1: Both threads always run, and only a thread over a row says something
+In the concepts lists a thread behind a row says that the row does not belong, so those lists draw no thread until every row is known. Here a thread behind a row says nothing. A row with the fact has the thread over it. A row without it, or with a fact that is still being read, has it underneath. The rows read "Checking…" or "No mark" in that case.
+
+In Linen a thread that passes over no row is left out of a list. These lists keep it, as a pale line, so that all of them have the same left side. `threads.js` calls this `always`.
+
+### Decision 2: What each thread means
+A thread passes over a row only where a word in the row says the fact. These are proposals.
+
+| List | First thread | Second thread |
+|---|---|---|
+| A concept's Elements | reads "Passes" | reads "Fails" |
+
+### Decision 3: The rows decide, not the choices
+`ExplorerTable` takes `rowThreads`. It is given the rows on screen and answers which threads pass over each. The rules are functions in `src/lib/threads.js`, one for each kind of list. The choices over such a list ("Passes 44") get no threads. In the concepts lists the choices are the key to the threads, and that key has not been designed for the other lists.
+
+### Decision 4: Rows fold on a concept's and a word's page in one column
+`PanelsContext` says `folded` for those pages at the width where it says it for the concepts page. In a bar the headings are not over their cells, so a cell that would not be understood alone starts with its heading's words, such as "Directly in these sets". No new words are used. A folded table does not keep the 640 px that a table of columns has in a narrow box.
+
+Nodes and Health Audit do not fold. They have the least width of 760 px, and their own design for a phone has to come first.
+
+### Decision 5: A row under a row is no row of the drawing
+Where a list can open a form under a row, its own rows carry `data-row`, and the layer looks for those only. The form can change size without the list being drawn again or its box changing size, so the layer watches the size of the table too.
+
+## Options not taken
+- The rule of the concepts lists, no threads until every row is known. A page of marks can take many reads, and a value node never has a mark, so some lists would never have threads.
+- Threads on the choices of these lists. See Decision 3.
+
+## Consequences
+- The same thread means a different thing on each list. The words in the row are the only place that says what it means.
+- A list whose threads pass over nothing looks like a list whose facts are not in yet. The words of the rows tell them apart.
+- **Firmware reinstall required?** No.
+
+## Implementation notes
+- `src/lib/threads.js`, `ui/src/skins/Loom.jsx`, and under `ui/src/pages/explorer/`: `ExplorerTable.jsx`, `PanelsContext.jsx`, `FoldedCell.jsx` and the lists.
+- `src/lib/explorerWords.js` is not changed.

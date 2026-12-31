@@ -45,7 +45,7 @@ import Loom from '../../skins/Loom';
  *   rows         every row, in name order
  *   view, onView the view and how to change it
  *   spec         explorerTable.js's arrange spec: { name(row), choice(row), columns, typeOf?, opening?, matches? }
- *   columns      the columns in order: { key, term, label, numeric, oneLine, control(row), width, cell(row), fold(row), sortable,
+ *   columns      the columns in order: { key, term, label, numeric, oneLine, control(row), width, cell(row), fold(row), foldLine, sortable,
  *                sortWords, sortOff, describedBy }. control(row) is true where the row's cell holds a button, so the
  *                cell takes the Table card's control padding and a row of one line keeps its 48 px (Table card, rule
  *                4). The first is the name column; its cell is the row's header, and holds the disclosure triangle and
@@ -82,7 +82,7 @@ import Loom from '../../skins/Loom';
  *   folded       true while each row is one bar, for a page in one column (story tapestry-explorer-finish #14; ADR
  *                tapestry-explorer-finish/0009 Decision 3). A cell then shows its column's fold(row) where it has one,
  *                and the table, its rows and its cells name their roles, which a browser drops when it lays them out
- *                another way. The box does not scroll: the page does, and goes back to the head of the list where the
+ *                another way. A column with foldLine has a line of the bar to itself. The box does not scroll: the page does, and goes back to the head of the list where the
  *                box goes back to its top
  *   onMoved      (heading) => called before the browser paints when a folded list shows another page, order, filter or
  *                choice, with the control of the sorted column. The preview's sheet closes then: its row moved or went
@@ -98,6 +98,10 @@ import Loom from '../../skins/Loom';
  *
  * A table that passes `threads` has the drawing of the skins beside its rows and its choices (Loom.jsx; story
  * brain-home #8). It is given the choice that holds each row, or each choice itself, and says which threads pass over.
+ *
+ * A table that passes `rowThreads` has them too (story tapestry-explorer-finish #21; ADR tapestry-explorer-finish/0013).
+ * It is given the rows on screen and says which threads pass over each, and its choices have none. A row that rowAfter
+ * opens under another is no row of the drawing.
  */
 
 const overflows = (node) => !!node && node.scrollHeight > node.clientHeight;
@@ -311,7 +315,7 @@ function PanelBar({ panel, id, open, onOpen, on, onClear, openerRef }) {
 export default function ExplorerTable({
   rows, view, onView, spec, columns, choices = null, filterLabel, noun, rowKey, rowName, describe, strip = null, wide = false,
   measure = overflows, address, paged = null, totalTail = '', totalOverride = null, choicesNote = null, holdChoice = false, onShown = null,
-  onPreview = null, canPreview = null, selectedKey = null, previewKey = rowKey, rowEnd = null, rowAfter = null, tableClass = null, panel = null, threads = null, filter = null, folded = false, onMoved = null, label = null,
+  onPreview = null, canPreview = null, selectedKey = null, previewKey = rowKey, rowEnd = null, rowAfter = null, tableClass = null, panel = null, threads = null, rowThreads = null, filter = null, folded = false, onMoved = null, label = null,
 }) {
   const [panelOpen, setPanelOpen] = useState(false);
   const panelId = useId();
@@ -393,7 +397,8 @@ export default function ExplorerTable({
   const nextOff = waits || holdChoice || reading || arranged.page >= arranged.pages;
 
   const isSelected = (row) => !!selectedKey && previewKey(row) === selectedKey;
-  const woven = (name) => (threads ? `${name} explorer-woven` : name);
+  const drawn = rowThreads ? rowThreads(arranged.rows) : threads ? threads(arranged.rows.map(spec.choice)) : null;
+  const woven = (name) => (drawn ? `${name} explorer-woven` : name);
   const role = (name) => (folded ? name : undefined);
 
   const choiceButtons = choices && choices.length > 1 && <ChoiceList choices={choices} view={view} box={box} threads={threads} />;
@@ -475,7 +480,7 @@ export default function ExplorerTable({
       ) : (
         <>
           <ScrollBox label={label} boxRef={scrollBox} className={woven(folded ? 'explorer-scroll explorer-scroll-folded' : 'explorer-scroll')}>
-            {threads && <Loom rows=":scope > table > tbody > tr" {...threads(arranged.rows.map(spec.choice))} tone={arranged.rows.map((row) => (isSelected(row) ? 'black' : 'white'))} />}
+            {drawn && <Loom rows={rowAfter ? ':scope > table > tbody > tr[data-row]' : ':scope > table > tbody > tr'} moves={rowAfter ? ':scope > table' : null} {...drawn} tone={arranged.rows.map((row) => (isSelected(row) ? 'black' : 'white'))} />}
             <table role={role('table')} className={['explorer-table', folded && 'explorer-table-folded', anyDescribed && 'explorer-table-described', wide && 'explorer-table-wide', tableClass].filter(Boolean).join(' ')}>
               <thead role={role('rowgroup')}>
                 <tr role={role('row')}>
@@ -483,17 +488,17 @@ export default function ExplorerTable({
                     <Heading key={c.key} column={c} view={view} inset={i === 0 && anyDescribed && !folded} folded={folded} onSort={() => sortBy(c.key)} />
                   ))}
                   {onPreview && <th scope="col" role={role('columnheader')} className="caption explorer-col-preview" />}
-                  {rowEnd && <th scope="col" className="caption explorer-col-controls" />}
+                  {rowEnd && <th scope="col" role={role('columnheader')} className="caption explorer-col-controls" />}
                 </tr>
               </thead>
               <tbody role={role('rowgroup')}>
                 {arranged.rows.map((row) => {
                   const selected = isSelected(row);
                   const tr = (
-                    <tr key={rowKey(row)} role={role('row')} className={selected ? 'explorer-row-selected' : undefined}>
+                    <tr key={rowKey(row)} role={role('row')} data-row={rowAfter && drawn ? '' : undefined} className={selected ? 'explorer-row-selected' : undefined}>
                       <NameCell row={row} column={columns[0]} name={rowName(row)} description={describe(row)} anyDescribed={anyDescribed} measure={measure} role={role('rowheader')} />
                       {columns.slice(1).map((c) => (
-                        <td key={c.key} role={role('cell')} className={['body-small', c.numeric && 'explorer-count', c.oneLine && 'explorer-one-line', c.control && c.control(row) && 'explorer-cell-control', c.className].filter(Boolean).join(' ')}>{folded && c.fold ? c.fold(row) : c.cell(row)}</td>
+                        <td key={c.key} role={role('cell')} className={['body-small', c.numeric && 'explorer-count', (c.oneLine || (folded && c.foldLine)) && 'explorer-one-line', c.control && c.control(row) && 'explorer-cell-control', c.className].filter(Boolean).join(' ')}>{folded && c.fold ? c.fold(row) : c.cell(row)}</td>
                       ))}
                       {onPreview && (
                         <td role={role('cell')} className="body-small explorer-cell-control explorer-cell-preview">

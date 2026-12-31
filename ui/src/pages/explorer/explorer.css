@@ -665,7 +665,7 @@
 }
 /* A table with less room than its cells can be read in keeps 640 px and scrolls sideways in its own box. */
 @container (max-width: 639px) {
-  .explorer .explorer-columns-tabs .explorer-scroll > .explorer-table,
+  .explorer .explorer-columns-tabs .explorer-scroll > .explorer-table:not(.explorer-table-folded),
   .explorer .explorer-columns-tabs .explorer-compared-scroll > .explorer-compared-table {
     min-width: 640px;
   }

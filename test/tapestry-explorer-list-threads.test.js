@@ -1,0 +1,182 @@
+'use strict';
+/**
+ * tapestry-explorer-finish #21 (ADR tapestry-explorer-finish/0013): bars and threads on every list built on the shared
+ * table, and the fold of those in a concept's and a word's tabs.
+ *
+ * Stack-free. Each list is rendered by the whole Explorer as the tapestry suite renders it, with a stand-in for the layer
+ * that keeps what the list gives it. What a thread says is compared with the words the row shows, not with the data. What
+ * only a browser can say (that a bar fits, where the drawing stands) is in the test plan.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const { all, text, press } = require('./helpers/jsxRender');
+const { mountExplorer, jsonResp } = require('./tapestry-explorer-tapestry.test.js').helpers;
+const { WORDS } = require('../src/lib/explorerWords.js');
+
+const ROOT = path.resolve(__dirname, '..');
+const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const lib = () => require('../src/lib/threads.js');
+
+const tests = [];
+const test = (name, fn) => tests.push({ name, fn });
+const show = (v) => JSON.stringify(v);
+function assert(cond, msg) { if (!cond) throw new Error(msg); }
+const same = (got, want, what) => assert(show(got) === show(want), `${what}: want ${show(want)}, got ${show(got)}`);
+const flat = (n) => text(n).replace(/\s+/g, ' ').trim();
+const has = (n, c) => String((n.props && n.props.className) || '').split(/\s+/).includes(c);
+const byClass = (tree, c) => all(tree, (n) => has(n, c));
+const settle = async (app) => { await new Promise((r) => setTimeout(r, 30)); await app.env.settle(); };
+
+const k = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const DOG = k(10); const WORD = k(2); const ROVER = k(20); const SHOW = k(41);
+const POV = { name: 'everyone' };
+const ok = (data) => jsonResp(200, { success: true, data });
+const ref = (key, name) => ({ tapestryKey: key, name });
+const wordRow = (key, name) => ({ tapestryKey: key, name, address: null, author: null, own: true });
+const CONCEPT = { tapestryKey: DOG, name: 'dog', names: { singular: 'dog', plural: 'dogs' }, description: null, hasSuperset: true, own: true, firmware: false, nameKeyed: false, authorAs: 'assistant', counts: { elements: 4, sets: 3, properties: 3, leftOut: 0 }, placement: { reading: 'reaches-word', chain: [ref(WORD, 'word')], steps: [] } };
+
+// ── the rows of each list ──
+const ELEMENTS = ['alba', 'bruno', 'cleo', 'dora'].map((name, i) => ({ ...wordRow(k(20 + i), name), sets: [ref(SHOW, 'show dogs')] }));
+const OUTCOMES = ['passes', 'fails', 'unchecked'];
+/** The checks of ELEMENTS: one of each mark, and the last element with no check of this concept. */
+const checksOf = (q) => ok({
+  concept: DOG, pov: POV, schemas: [ref(k(60), 'JSON schema for the concept of dogs')],
+  elements: q.getAll('nodes').map((node) => {
+    const outcome = OUTCOMES[ELEMENTS.findIndex((e) => e.tapestryKey === node)];
+    return { node, element: true, built: true, builtAt: null, json: 'held', checks: outcome ? [{ schema: ref(k(60), 's'), concept: { ...ref(DOG, 'dog'), key: 'dog' }, outcome, cause: outcome === 'unchecked' ? 'not-built' : null, problem: null, findings: [] }] : [] };
+  }),
+});
+
+const graph = (over = () => null) => (s) => {
+  if (!s.includes('/graph/')) return null;
+  const u = new URL(s, 'https://x.example'); const q = u.searchParams; const op = u.pathname.split('/').pop();
+  const given = over(op, q);
+  if (given) return given;
+  switch (op) {
+    case 'list-concepts': return ok({ pov: POV, concepts: [CONCEPT], total: 1, cursor: null, word: WORD });
+    case 'list-elements': return ok({ pov: POV, total: ELEMENTS.length, elements: ELEMENTS, cursor: null });
+    case 'check-elements': return checksOf(q);
+    default: return null;
+  }
+};
+
+/** Renders `start` and gives the tree and `given()`, what the list's rows gave the layer last. */
+async function on(start, opts, fn) {
+  let last = null;
+  const app = await mountExplorer({
+    start, width: 1440, ...opts, answer: graph(opts.over || undefined),
+    stubs: () => ({ 'skins/Loom': { __esModule: true, default: (props) => { if (/tr/.test(props.rows)) last = props; return null; } } }),
+  });
+  try { await settle(app); return await fn(app, () => app.env.tree, () => last); } finally { app.cleanup(); }
+}
+/** Presses "Preview" on row `i`, as a browser does: the event names the control. */
+async function preview(app, tree, i) {
+  all(tree(), (n) => n.type === 'button' && flat(n) === WORDS.X69)[i].props.onClick({ currentTarget: { isConnected: true, focus() {}, closest: () => null }, preventDefault() {} });
+  await settle(app);
+}
+const table = (tree) => byClass(tree, 'explorer-table')[0];
+const bodyRows = (tree) => all(all(table(tree), (n) => n.type === 'tbody')[0], (n) => n.type === 'tr');
+/** The rows of the list, without a row that one of them opened under itself. */
+const mainRows = (tree) => bodyRows(tree).filter((r) => r.children.some((c) => c && c.type === 'th'));
+const cells = (tr) => tr.children.filter((c) => c && typeof c === 'object');
+const reads = (tr) => cells(tr).map(flat);
+
+/** Whether each thread passes over exactly the rows whose words say so. `first` and `second` read a row's cells. */
+function agrees(tree, given, first, second, what) {
+  assert(given, `${what}: the list gives the layer its rows`);
+  const rows = mainRows(tree);
+  same(given.over.length, rows.length, `${what}: a fact for each row`);
+  same([given.threads, given.always], [[true, true], true], `${what}: both threads run down the list`);
+  rows.forEach((r, i) => {
+    const said = reads(r);
+    const want = [first, second].flatMap((says, n) => (says(said) ? [n] : []));
+    same(given.over[i], want, `${what}: the threads over the row that reads ${show(said)}`);
+  });
+  return given.over;
+}
+
+const SHEET = read('ui/src/pages/explorer/explorer.css');
+const FOLDS = [[320, 1], [860, 1], [861, 0], [1440, 0]];
+/** The list folds with the page's one column, and a folded row reads `want`. */
+async function folds(at, over, i, want) {
+  for (const [width, n] of FOLDS) await on(at, { width, over }, (app, tree) => same(byClass(tree(), 'explorer-table-folded').length, n, `${at} at ${width}`));
+  await on(at, { width: 390, over }, (app, tree, given) => {
+    same(reads(mainRows(tree())[i]), want, 'a folded row');
+    assert(cells(mainRows(tree())[i]).every((c) => c.props.role), 'each cell names its role');
+    same(given().over.length, mainRows(tree()).length, 'and the layer still has a fact for each row');
+  });
+}
+
+// ── The rules, and the drawing ────────────────────────────────────────────────────────────────────────────────────
+
+test('LT1 [AC1, AC3]: a list that asks for it has both threads in both looks, and a thread over no row runs under them all', () => {
+  const rows = [0, 1].map((i) => ({ top: i * 49, bottom: i * 49 + 44, left: 0, width: 500 }));
+  const cls = (svg) => [...svg.matchAll(/<path class="([^"]*)"/g)].map((m) => m[1]);
+  const none = { rows, over: [[], []], threads: [true, true] };
+  same(cls(lib().drawing('2', { ...none, always: true })), ['t0', 't0'], 'Linen: two pale lines');
+  same(cls(lib().drawing('2', { ...none, over: [[1], []], always: true })), ['t0', 't0', 't2'], 'Linen: one violet');
+  same(lib().drawing('2', none), '', 'a list that does not ask is as it was');
+  same(cls(lib().drawing('1', { ...none, always: true })), ['t1', 't2', 'slab white', 'slab white'], 'Kilim: both behind the bars');
+});
+
+test('LT2 [AC3, AC4]: what is not known passes over nothing, and never stops the other rows', () => {
+  const { markThreads } = lib();
+  same(markThreads(['passes', undefined, 'fails', null, 'unchecked']), { over: [[0], [], [1], [], []], threads: [true, true], always: true }, 'marks');
+  same(markThreads([]), { over: [], threads: [true, true], always: true }, 'no rows');
+});
+
+// ── The lists ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const ELEMENTS_AT = `/explorer/concept/${DOG}/elements`;
+const passes = (said) => said.some((t) => t.startsWith(WORDS.W3[0]));
+const fails = (said) => said.some((t) => t.startsWith(WORDS.W3[1]));
+
+test('LT3 [AC2, AC4]: a concept\'s Elements: the first thread is over "Passes" and the second over "Fails"; until the marks are in, or where they fail, both are under every row', async () => {
+  await on(ELEMENTS_AT, {}, (app, tree, given) => same(agrees(tree(), given(), passes, fails, 'Elements'), [[0], [1], [], []], 'the four rows'));
+  await on(ELEMENTS_AT, { over: (op) => (op === 'check-elements' ? new Promise(() => {}) : null) }, (app, tree, given) => {
+    assert(reads(mainRows(tree())[0]).includes(WORDS.X104[0]), 'the rows read "Checking…"');
+    same(agrees(tree(), given(), passes, fails, 'waiting'), [[], [], [], []], 'nothing known');
+  });
+  await on(ELEMENTS_AT, { over: (op) => (op === 'check-elements' ? jsonResp(500, { success: false }) : null) }, (app, tree, given) => same(agrees(tree(), given(), passes, fails, 'failed'), [[], [], [], []], 'nothing known'));
+  await on(ELEMENTS_AT, { over: (op) => (op === 'check-elements' ? ok({ concept: DOG, pov: POV, schemas: [], elements: [] }) : null) }, (app, tree, given) => same(agrees(tree(), given(), passes, fails, 'no JSON Schema'), [[], [], [], []], 'no column of marks'));
+});
+
+test('LT4 [AC5]: a concept\'s Elements fold with the page\'s one column, and a bar says which sets it names', async () => {
+  await folds(ELEMENTS_AT, null, 0, ['alba', `${WORDS.X102[1]} show dogs`, WORDS.W3[0], WORDS.X69]);
+});
+
+test('LT5 [AC6]: an open preview\'s row is the dark bar, and another order closes the sheet of a folded list', async () => {
+  for (const width of [1440, 390]) {
+    await on(ELEMENTS_AT, { width }, async (app, tree, given) => {
+      await preview(app, tree, 1);
+      same(given().tone, ['white', 'black', 'white', 'white'], `at ${width}`);
+      same(byClass(tree(), 'explorer-preview-sheet').length, width === 390 ? 1 : 0, 'a sheet only in one column');
+      if (width !== 390) return;
+      await press(app.env, all(table(tree()), (n) => has(n, 'explorer-sort'))[0]);
+      await settle(app);
+      same(byClass(tree(), 'explorer-preview-sheet').length, 0, 'its row moved');
+    });
+  }
+});
+
+test('LT6 [AC5]: only a table whose rows are not folded keeps 640 px in a tab\'s narrow box', () => {
+  const rule = /@container \(max-width: 639px\) \{([^{]*)\{\s*min-width: 640px;/.exec(SHEET);
+  same(rule && rule[1].split(',').map((s) => s.trim()), ['.explorer .explorer-columns-tabs .explorer-scroll > .explorer-table:not(.explorer-table-folded)', '.explorer .explorer-columns-tabs .explorer-compared-scroll > .explorer-compared-table'], 'which tables keep it');
+});
+
+async function run() {
+  console.log('\ntapestry-explorer-finish #21: bars and threads on the lists of the shared table');
+  let pass = 0;
+  let fail = 0;
+  const failures = [];
+  for (const { name, fn } of tests) {
+    try { await fn(); console.log(`  PASS  ${name}`); pass += 1; } catch (e) { console.log(`  FAIL  ${name}\n        ${e.message}`); failures.push({ name, message: e.message }); fail += 1; }
+  }
+  console.log(`\ntapestry-explorer-list-threads: ${pass} passed, ${fail} failed\n`);
+  return { pass, fail, skipped: 0, failures };
+}
+
+if (require.main === module) run().then((r) => process.exit(r.fail ? 1 : 0));
+
+module.exports = { run };

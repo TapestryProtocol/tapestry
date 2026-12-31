@@ -1,0 +1,29 @@
+# Test Plan: Story 21, Bars and threads on the Explorer's lists
+
+**Story:** `engineering-team/stories/tapestry-explorer-finish/21-bars-and-threads-on-the-lists.md`
+**ADR:** `engineering-team/decisions/tapestry-explorer-finish/0013-bars-and-threads-on-the-lists.md`
+**Date:** 2026-12-31
+**Status:** Waiting for the owners' approval
+
+## Coverage map
+
+The LT tests are in `test/tapestry-explorer-list-threads.test.js`. Each was written before the code it tests and failed then. The tests of a list read the words of its rows as they are drawn and work out from them which threads should pass over each row.
+
+| Criterion | Test | Before the change |
+|---|---|---|
+| AC1, AC3 | LT1: both threads in both looks when they pass over nothing | Linen drew nothing |
+| AC3, AC4 | LT2: an unknown fact passes over nothing | no such rule |
+| AC2, AC4 | LT3: a concept's Elements, with its marks in, waiting, failed, and with no JSON Schema | the list had no layer |
+| AC5 | LT4: Elements at 320, 390, 860, 861 and 1440 px | no fold |
+| AC6 | LT5: the row of an open preview, docked and as a sheet | the list had no layer |
+| AC5 | LT6: which tables keep 640 px in a narrow box | every table did |
+
+## Changed tests
+
+- `brain-threads` TH15 named the two concepts lists as the only ones with threads. It now names every list that has them, by which of the two rules it uses.
+
+## How to run
+
+```
+node test/tapestry-explorer-list-threads.test.js
+```
