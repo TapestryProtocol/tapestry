@@ -20,6 +20,7 @@
  *   PV12 [20 AC5]  the tabs, the wide form, reading and failure
  *   PV13 [20 AC1]  the same inside docked, floating and as a sheet
  *   PV14 [20 AC6]  what both looks say of the block, and the ring of its tabs
+ *   PV15 [20 AC7]  a count or a place that isn't in is no 0: it waits as its cell in the list does, and comes in by itself
  */
 
 const fs = require('fs');
@@ -349,6 +350,39 @@ test('PV14 [20 AC6]: both looks paint the bars, the figures and one ring round a
     const css = read(file).replace(/\/\*[\s\S]*?\*\//g, '');
     for (const part of ['.explorer-preview-name', '.explorer-preview-bars > li', '.explorer-preview-figure', '.explorer-preview-count', '.explorer-tab:focus-visible']) assert(css.includes(`[data-skin="${skin}"] .explorer .explorer-preview-panel ${part}`), `${file} says nothing of ${part}`);
   }
+});
+
+/** What stands in the place of each figure: the figure, the words, or 'bar' while it is read. */
+const counted = (tree) => byClass(inside(tree), 'explorer-preview-count').map((d) => {
+  const dd = all(d, (n) => n.type === 'dd')[0];
+  return byClass(dd, 'explorer-bar').length ? 'bar' : `${flat(dd)}${has(dd, 'explorer-preview-figure') ? '' : ' (words)'}`;
+});
+
+test('PV15 [20 AC7]: a count or a place that is not in is not drawn as 0 or "Not set": it waits as its cell does, comes in while the preview is open, and says it when it could not be read', async () => {
+  const bare = ({ counts, placement, ...r }) => r; // eslint-disable-line no-unused-vars
+  for (const [end, want, place] of [['in', ['2', '1', '1,234,567'], null], ['failed', Array(3).fill(`${WORDS.X40[0]} (words)`), [[WORDS.X86[4], WORDS.X40[1]]]]]) {
+    const wait = {};
+    const later = (what, data) => new Promise((r) => { wait[what] = () => r(end === 'in' ? ok(data) : jsonResp(500, { success: false })); });
+    const over = (op, q) => {
+      if (op !== 'list-concepts' || q.get('concept')) return null;
+      const say = (rows) => ({ pov: POV, concepts: rows, total: rows.length, cursor: null, word: WORD });
+      if (q.get('counts')) return later('counts', say(ROWS));
+      if (q.get('placement')) return later('placement', say(ROWS));
+      return ok(say(ROWS.map(bare)));
+    };
+    await on('/explorer/concepts', { over }, async (app, tree) => {
+      await preview(app, tree, 'dog');
+      const sits = () => byClass(inside(tree()), 'explorer-preview-field').filter((d) => flat(all(d, (n) => n.type === 'dt')[0]) === WORDS.X86[4]);
+      same([counted(tree()), sits().length, sits().map((d) => byClass(d, 'explorer-bar').length), bars(tree())], [['bar', 'bar', 'bar'], 1, [1], null], `${end}: while it is read`);
+      wait.counts(); await settle(app); await settle(app);
+      same(counted(tree()), want, `${end}: the counts`);
+      wait.placement(); await settle(app); await settle(app);
+      same(place || bars(tree()), place ? fields(tree()).filter(([l]) => l === WORDS.X86[4]) : ['word', 'mammal', 'dog'], `${end}: the place`);
+    });
+  }
+  await showing({ kind: 'set', key: k(30), name: 'puppies', row: { inside: [], elements: null, setsInside: 0 } }, {}, async (app, tree) => {
+    same(counted(tree()), [`${WORDS.X40[0]} (words)`, '0'], 'a set: a real 0 stays a figure');
+  });
 });
 
 async function run() {

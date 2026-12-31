@@ -25,10 +25,13 @@ The three counts of a concept and the two of a set are figures of 20 px, 18 px u
 A concept's counts have a line under each label, X304. A set's labels already say what they count.
 
 ### Decision 4: "Sits under" is a sentence under the bars
-The label is not drawn, since the bars and the sentence say it. It is the accessible name of the list. While a concept's placement isn't in, the label and "Not set" stand as a plain line. The names in the sentence are bold and are not links. "Open" stays the one way on from a concept.
+The label is not drawn, since the bars and the sentence say it. It is the accessible name of the list. While a concept's placement isn't in, the label stands as a plain line with what its cell in the list shows (Decision 6). The names in the sentence are bold and are not links. "Open" stays the one way on from a concept.
 
 ### Decision 5: The focus ring of the tabs stands inside them
 The ring of the open tab stood outside its edge and read as a second frame. It now stands inside, as in a left column.
+
+### Decision 6: A number is drawn only when the page holds it
+The list of concepts shows its rows before their counts and places are read, so a preview can open on a row that has neither. A missing count was drawn as 0, and stayed 0. Its place now holds what the row's cell holds: the still bar while the read is out, then the figure, or "Not counted" (X40) when the read failed. Where the concept sits does the same, with "Not read". The list tells the open preview as its rows change (`tellPreview`). The preview's target stays the same object, so its reads, its scroll and its focus don't start again.
 
 ## Options not taken
 - A panel as high as the window at its right edge, from 861 to 1300 px. It needs the page to give up that width at each of those sizes, or a panel over the content, and it changes where a preview docks.

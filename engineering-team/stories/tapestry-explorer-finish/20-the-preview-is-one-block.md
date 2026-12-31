@@ -17,6 +17,7 @@ As a reader, I want a preview to show me at a glance where a concept sits and ho
 - [ ] AC4: Given any other kind of thing, then its preview says what it said before, in the same order. A thing that had "Open" still has it.
 - [ ] AC5: Given the Graphical View, then the panel keeps its width and its tabs, and the block stands under them. While a preview is read, and when it can't be read, the name and "Close" stay.
 - [ ] AC6: Given either look, in light or dark, then the preview is drawn from the look's own colours and sizes, and the focused tab has one ring inside its edge.
+- [ ] AC7: Given a concept whose counts or place are still being read, when its preview opens, then each shows the bar its cell in the list shows, and comes in while the preview stays open. When they could not be read, the preview says "Not counted" and "Not read", as the list does. A figure is only ever a number the page holds.
 
 ## Concepts touched
 None.

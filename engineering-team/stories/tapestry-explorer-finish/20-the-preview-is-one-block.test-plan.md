@@ -17,6 +17,7 @@ PV7 to PV14 are in `test/tapestry-explorer-preview.test.js` and were written bef
 | AC4 | PV11: a set, a relationship, a tag, a change entry, a placeholder, an Atom and a dashed line, with their lines and "Open" | a set's counts were plain lines, so the test failed on its first case |
 | AC5 | PV12: the wide form with three tabs, and a read that fails | no bars in the wide form |
 | AC6 | PV14: both sheets have rules for the name, the bars, the figures and the ring | no such rules |
+| AC7 | PV15: a preview opened before the counts and the place are in, for a read that answers and one that fails; a set with a count missing and a real 0 | written before the code: three zeros |
 | AC1 to AC6 | in a browser: 35 previews at 390 and 1440 px in both looks, light and dark | |
 
 ## Changed tests

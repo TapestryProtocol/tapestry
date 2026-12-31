@@ -46,6 +46,11 @@ export function buildTableListSnapshot({ table, conceptKey = null, nodeKey = nul
  * on a concept's or a word's page in one column, and `opener` is the control that opened it (ADR
  * tapestry-explorer-finish/0009).
  *
+ * `previewFacts` is what the open preview's row holds now, { key, row, counts, placement }, the last two the state of each read
+ * (explorerConcepts.COUNTS). A list of concepts shows its rows before their counts and places are in, and tells the preview as
+ * they come (`tellPreview`). `preview` itself stays the same object, so nothing starts again: not its reads, its scroll or its
+ * focus (ADR tapestry-explorer-finish/0012 Decision 6).
+ *
  * `tabSlot` is the element of the preview panel's tab "Atomization" while that tab is open, else null. The panel sets it, and
  * the page that opened the preview fills it (ADR concept-graphical-view/0002).
  */
@@ -72,6 +77,8 @@ const PanelsContext = createContext({
   opener: null,
   renames: new Map(),
   renamed: () => {},
+  previewFacts: null,
+  tellPreview: () => {},
   tabSlot: null,
   setTabSlot: () => {},
 });
@@ -91,6 +98,7 @@ export function PanelsProvider({ children }) {
   const backToToggle = useRef(false);
   const [preview, setPreview] = useState(null);
   const [opener, setOpener] = useState(null);
+  const [previewFacts, tellPreview] = useState(null);
   const [tabSlot, setTabSlot] = useState(null);
   const [snapshots, setSnapshots] = useState(() => new Map());
   const [renames, setRenames] = useState(() => new Map());
@@ -250,12 +258,14 @@ export function PanelsProvider({ children }) {
     arrangement,
     renames,
     renamed,
+    previewFacts,
+    tellPreview,
     tabSlot,
     setTabSlot,
   }), [
     listed, listPlace, holdColumns, canList, listSource, page, getSnapshot, saveSnapshot,
     toggleList, closeList, preview, selectedPreviewKey,
-    openPreview, closePreview, dropSheet, opener, sheet, folded, layoutMode, arrangement, renames, renamed, tabSlot,
+    openPreview, closePreview, dropSheet, opener, sheet, folded, layoutMode, arrangement, renames, renamed, previewFacts, tabSlot,
   ]);
 
   return <PanelsContext.Provider value={value}>{children}</PanelsContext.Provider>;

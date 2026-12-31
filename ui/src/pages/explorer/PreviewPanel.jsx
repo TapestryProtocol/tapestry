@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { WORDS, fill, parts } from '@tapestry/explorerWords';
 import { relationshipPath } from '@tapestry/explorerAddress';
-import { choiceOf, sitsUnderParts } from '@tapestry/explorerConcepts';
+import { COUNTS, choiceOf, countText, sitsUnderParts } from '@tapestry/explorerConcepts';
 import { typeCell, requiredWords, valuesFromParts } from '@tapestry/explorerConcept';
 import { cutPubkey, nonWordMeta, previewTagValue, whoLabel } from '@tapestry/explorerNonWord';
 import { GRAPHICAL_WORDS } from '@tapestry/explorerConceptGraph';
@@ -31,8 +31,6 @@ const DESCRIBE_NON_WORD_API = '/api/tapestry/graph/describe-non-word';
 const LIST_SETS_API = '/api/tapestry/graph/list-sets';
 const LIST_PROPS_API = '/api/tapestry/graph/list-properties';
 
-const countText = (n) => Number(n || 0).toLocaleString('en-US');
-
 function PreviewField({ label, value }) {
   return (
     <div className="explorer-preview-field">
@@ -42,12 +40,18 @@ function PreviewField({ label, value }) {
   );
 }
 
-/** A count as a large figure beside its label. `says` is one line that tells what it counts. */
-function PreviewCount({ label, n, says = null }) {
+/**
+ * A count as a large figure beside its label. `says` is one line that tells what it counts. Only a count the page holds is a
+ * figure: one that is still read is the bar its cell has in the list, and one that isn't there says so in the cell's words.
+ */
+function PreviewCount({ label, n, waiting = false, says = null }) {
+  const missing = waiting ? <span className="explorer-bar explorer-bar-count" aria-hidden="true" /> : WORDS.X40[0];
   return (
     <div className="explorer-preview-count">
       <dt className="body-small">{label}</dt>
-      <dd className="explorer-preview-figure">{countText(n)}</dd>
+      {typeof n === 'number'
+        ? <dd className="explorer-preview-figure">{countText(n)}</dd>
+        : <dd className="caption explorer-preview-uncounted">{missing}</dd>}
       {says && <dd className="caption explorer-preview-soft">{says}</dd>}
     </div>
   );
@@ -187,7 +191,7 @@ const HEADERS_KINDS = ['headers-concept', 'headers-line', 'headers-count', 'head
  * tapestry-explorer-finish/0009 Decision 4).
  */
 export default function PreviewPanel({ onReadStatus }) {
-  const { preview, closePreview, opener, sheet, layoutMode, setTabSlot } = usePanels();
+  const { preview, closePreview, opener, sheet, layoutMode, previewFacts, setTabSlot } = usePanels();
   const { link } = useTrailLinks();
 
   const [state, setState] = useState({ status: IN, data: null, check: null });
@@ -351,7 +355,10 @@ export default function PreviewPanel({ onReadStatus }) {
   const status = showJson || showAtoms ? null : state.status;
   const tabPanel = preview.json ? { role: 'tabpanel', id: TAB_PANEL_ID, 'aria-labelledby': tabId(tab) } : {};
 
-  const placement = (state.data && state.data.placement) || null;
+  // What the page has told of the row since the preview opened on it.
+  const facts = previewFacts && preview.row && previewFacts.key === preview.key ? previewFacts : null;
+  const held = facts ? facts.row : state.data;
+  const placement = (held && held.placement) || null;
   const bars = previewBars(preview, summaryKind, { name, placement, choice: choiceOf({ placement }), noName: WORDS.X84 });
 
   let openTarget = null;
@@ -420,22 +427,24 @@ export default function PreviewPanel({ onReadStatus }) {
           {bars && <PreviewBars {...bars} label={summaryKind === 'word' ? WORDS.X168[3] : WORDS.X86[4]} />}
 
           {(summaryKind === 'concept' || summaryKind === 'headers-concept') && (() => {
-            const c = state.data;
+            const c = held;
             const singular = (c.names && c.names.singular) || c.name || WORDS.X84;
             const plural = (c.names && c.names.plural) || c.name || WORDS.X84;
             const counts = c.counts || {};
+            const waiting = Boolean(facts) && facts.counts === COUNTS.pending;
+            const unread = facts && facts.placement === COUNTS.pending ? <span className="explorer-bar explorer-bar-sits" aria-hidden="true" /> : WORDS.X40[1];
             return (
               <>
                 {c.placement && <p className="body-small explorer-preview-under"><Parts of={withoutLinks(sitsUnderParts(c.placement, WORDS))} /></p>}
                 <dl className="explorer-preview-dl">
-                  {!c.placement && <PreviewField label={WORDS.X86[4]} value={WORDS.X83} />}
+                  {!c.placement && <PreviewField label={WORDS.X86[4]} value={unread} />}
                   <PreviewField label={WORDS.X93[0]} value={fill(WORDS.X93[1], { singular, plural })} />
                   {c.description && <PreviewField label={WORDS.X93[2]} value={<span className="explorer-preview-desc">{c.description}</span>} />}
                 </dl>
                 <dl className="explorer-preview-counts">
-                  <PreviewCount label={WORDS.X86[1]} n={counts.sets} says={WORDS.X304[0]} />
-                  <PreviewCount label={WORDS.X86[2]} n={counts.properties} says={WORDS.X304[1]} />
-                  <PreviewCount label={WORDS.X86[3]} n={counts.elements} says={WORDS.X304[2]} />
+                  <PreviewCount label={WORDS.X86[1]} n={counts.sets} waiting={waiting} says={WORDS.X304[0]} />
+                  <PreviewCount label={WORDS.X86[2]} n={counts.properties} waiting={waiting} says={WORDS.X304[1]} />
+                  <PreviewCount label={WORDS.X86[3]} n={counts.elements} waiting={waiting} says={WORDS.X304[2]} />
                 </dl>
               </>
             );
@@ -526,7 +535,7 @@ export default function PreviewPanel({ onReadStatus }) {
               <dl className="explorer-preview-dl">
                 <PreviewField label={WORDS.X163[0]} value={ch.at || WORDS.X83} />
                 <PreviewField label={WORDS.X163[2]} value={ch.operation || whoLabel(ch.by, WORDS)} />
-                <PreviewField label={WORDS.X163[3]} value={countText(ch.touchedCount)} />
+                <PreviewField label={WORDS.X163[3]} value={countText(Number(ch.touchedCount || 0))} />
               </dl>
             );
           })()}

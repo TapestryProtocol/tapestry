@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
 import {
@@ -25,6 +25,8 @@ import NewConceptForm from './NewConceptForm';
 import NothingToShow from './NothingToShow';
 import { readAll } from './readAll';
 import { buildTableListSnapshot, usePanels } from './PanelsContext';
+
+const previewKeyOf = (row) => `concept:${row.tapestryKey}`;
 
 /**
  * The Concepts table: every concept header of the whole graph, seen from everyone's point of view
@@ -81,7 +83,7 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
     setFormOpen(false);
     setFocusBack(true);
   }, []);
-  const { saveSnapshot, openPreview, dropSheet, selectedPreviewKey, folded } = usePanels();
+  const { saveSnapshot, openPreview, dropSheet, selectedPreviewKey, tellPreview, folded } = usePanels();
   const [names, setNames] = useState(NAMES.reading);
   const [namesFailure, setNamesFailure] = useState(null);
   const [rows, setRows] = useState([]);
@@ -178,6 +180,14 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
     setCounts(COUNTS.pending);
     setCountsRun((n) => n + 1);
   }, []);
+
+  // The open preview of a row gets the row's counts and place as they come in.
+  const previewed = selectedPreviewKey ? rows.find((row) => previewKeyOf(row) === selectedPreviewKey) || null : null;
+  useLayoutEffect(() => {
+    if (!previewed) return undefined;
+    tellPreview({ key: previewed.tapestryKey, row: previewed, counts: cellState(previewed, counts), placement: sitsState(previewed, placement) });
+    return () => tellPreview(null);
+  }, [previewed, counts, placement, tellPreview]);
 
   // The view the address names. A choice whose count is 0 opens "All".
   const asked = readView(params, VIEW);
@@ -313,7 +323,7 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
         onMoved={dropSheet}
         address={location.key}
         selectedKey={selectedPreviewKey}
-        previewKey={(row) => `concept:${row.tapestryKey}`}
+        previewKey={previewKeyOf}
         tableClass="explorer-concepts-table"
         onPreview={(row, opener) => openPreview({ kind: 'concept', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, hasSuperset: row.hasSuperset, row }, opener)}
       />
