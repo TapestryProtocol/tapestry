@@ -21,6 +21,7 @@ As a reader, I want a concept and a word to stand as the list they came from doe
 - [ ] AC8: Given a node that is no word, a relationship, or any other page, then nothing on it changes.
 - [ ] AC9: Given a concept's or a word's page in a window where a preview docks beside it, when a preview opens, then the name and the tabs stay where they are and only the content gets narrower.
 - [ ] AC10: Given a table that scrolls sideways in its box, when a row opens a form or a card under itself, then that form or card is as wide as the box, reads whole from 320 px without a sideways scroll of its own, and stays where it is while the columns scroll.
+- [ ] AC11: Given a window in which the tabs stand beside the name, when a page has more than four tabs, then they stand two in a row, each count at the right end of its tab. Four tabs or fewer stand one under the other.
 
 ## Concepts touched
 None.

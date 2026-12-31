@@ -19,6 +19,7 @@
  *   CC11 [AC1]  every state of a page has the trail once
  *   CC12 [AC7]  a row's preview in one column is a sheet
  *   CC13 [AC9]  a docked preview leaves the name and the tabs where they stand
+ *   CC15 [AC11] more than four tabs beside the name stand two in a row
  *   CC14 [AC10] what a row opens under itself is as wide as the box, and stays while the table scrolls
  */
 
@@ -325,6 +326,13 @@ test('CC14 [AC10]: every form or card a row opens in a row under it is marked, a
   const rule = (sel) => { const at = css.indexOf(`${sel} {`); assert(at >= 0, `a rule for ${sel}`); return css.slice(at, css.indexOf('}', at)); };
   const held = rule('.explorer .explorer-columns-tabs .explorer-table .explorer-row-under > *');
   for (const d of ['position: sticky', 'left: 0', 'box-sizing: border-box', 'width: 100cqi']) assert(held.includes(`${d};`), `what stands in it has ${d}; got ${held}`);
+});
+
+test('CC15 [AC11]: where the tabs stand beside the name, a concept\'s nine stand two in a row by the rule of one column, and the few of a word one under the other', async () => {
+  const nav = [[CONCEPT, 9], [`/explorer/concept/${BARE}`, 2], [WORD, 4], [`/explorer/node/${ROVER}?advanced=properties`, 3]];
+  for (const [at, n] of nav) await on(at, { width: 1280 }, (app, tree) => { same(tabNames(tree()).length, n, at); assert(has(one(tree(), 'explorer-columns'), 'explorer-columns-over'), `${at}: the tabs stand beside the name`); });
+  const css = read('ui/src/pages/explorer/explorer.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert(/\.explorer \.explorer-columns-over \.explorer-side \.explorer-tabs:has\(> :nth-child\(5\)\),\s*\.explorer \.explorer-columns-one \.explorer-side \.explorer-tabs \{\s*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);\s*\}/.test(css), 'one rule: five tabs or more beside the name, and any number in one column');
 });
 
 async function run() {
