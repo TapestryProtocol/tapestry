@@ -66,6 +66,9 @@ export default function ConceptCoreNodes() {
     conceptG: { uuid: d.conceptGUuid, name: d.conceptGName, id: d.conceptGId },
   };
 
+  // A light concept has its first three alone, until its first property or schema write makes the rest together.
+  const light = Boolean(nodes.superset.uuid && nodes.schema.uuid) && !['pp', 'props', 'pt', 'core', 'conceptG'].some((k) => nodes[k].uuid);
+
   return (
     <div className="concept-overview">
       <h2>Core Nodes</h2>
@@ -85,7 +88,7 @@ export default function ConceptCoreNodes() {
           return (
             <div key={key} className="constituent-card missing">
               <h3>{emoji} {label}</h3>
-              <p className="constituent-name">Not yet created</p>
+              <p className="constituent-name">{light ? 'Made with its first property' : 'Not yet created'}</p>
             </div>
           );
         })}

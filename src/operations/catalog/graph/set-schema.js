@@ -19,6 +19,7 @@ const N = require('./_nodes');
 const S = require('./_sets');
 const P = require('./_properties');
 const { HAS_ATOMS } = require('./_atoms');
+const FO = require('./_fillOut');
 const X = require('./_schemas');
 
 /** The refusal each of schemaProblem's codes is, for the schema given (Amendment 1, item 3). */
@@ -49,7 +50,7 @@ module.exports = {
     description: 'Whether the schema was set or already held; the properties added, changed and taken out against the schema before; what catching up changed first; what the write filled in; the report on the concept\'s elements; whether its letter and its cache no longer match; and the change entry this call recorded (null when it changed nothing)',
     schema: {
       type: 'object',
-      required: ['outcome', 'added', 'changed', 'removed', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'cacheNotRebuilt', 'propertiesSet', 'change'],
+      required: ['outcome', 'added', 'changed', 'removed', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'cacheNotRebuilt', 'propertiesSet', 'filledOut', 'change'],
       properties: {
         outcome: { type: 'string', enum: ['set', 'unchanged'], description: 'set, or unchanged when the concept already had this schema' },
         added: P.PROPERTIES('The properties given nodes, as they now are'),
@@ -62,6 +63,7 @@ module.exports = {
         cacheOutOfDate: P.CACHE,
         cacheNotRebuilt: P.CACHE_NOT_REBUILT,
         propertiesSet: P.PROPERTIES_SET,
+        filledOut: FO.FILLED_OUT,
         change: CHANGE_ENTRY,
       },
     },
@@ -73,7 +75,7 @@ module.exports = {
   // After the commit: the Tapestry LMDB brought in line for each node the write changed (ADR word-property-nodes/0001
   // Decision 5; _refresh.js).
   async afterCommit(data) {
-    return require('./_refresh').refreshedList(data);
+    return FO.refreshFilled(data);
   },
 
   async apply(inputs, ctx) {
@@ -92,6 +94,8 @@ module.exports = {
     // 2. Installed; 3. the lock on the concept's header (Decision 11).
     const inst = await P.requireInstalled(read);
     await S.lockNode(tx, inputs.concept);
+    // A light concept's other nodes first, in this write (ADR graph-operations-first-slice/0141 Decision 3).
+    const filled = await FO.fillOut(tx, read, inputs.concept, inst);
 
     // 4 to 6. Never refused for the current schema: one that can't be caught up to is replaced all the same.
     const st = await P.load(read, inputs.concept, { inst, setSchema: true });
@@ -111,6 +115,7 @@ module.exports = {
 
     // 7 to 12. The tree made to match the schema given, by path (Decision 7.4).
     const done = await P.commit(tx, read, st, { target: doc.properties[key], frame: doc });
+    const all = FO.answered(filled, done);
     const unchanged = !done.docChanged && !done.own.added.length && !done.own.changed.length && !done.own.removed.length;
     return {
       data: {
@@ -122,11 +127,12 @@ module.exports = {
         filledIn: done.filledIn,
         elements: done.elements,
         letterOutOfDate: done.letterOutOfDate,
-        cacheOutOfDate: done.cacheOutOfDate,
-        cacheNotRebuilt: done.cacheNotRebuilt,
+        cacheOutOfDate: all.cacheOutOfDate,
+        cacheNotRebuilt: all.cacheNotRebuilt,
         propertiesSet: done.propertiesSet,
+        filledOut: all.filledOut,
       },
-      changes: done.changes,
+      changes: all.changes,
     };
   },
 };

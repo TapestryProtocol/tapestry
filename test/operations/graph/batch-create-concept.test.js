@@ -172,8 +172,8 @@ test("BC6 [AC4]: a create-concept step's answer is short, each field where the s
     const got = d.steps.find((s) => s.as === n).data;
     const whole = made[n];
     assert(show(Object.keys(got).sort()) === show(['cacheNotRebuilt', 'cacheOutOfDate', 'concept', 'differs', 'moreSimilar', 'outcome', 'similar']), `BC6 ${n}: its fields; got ${show(Object.keys(got))}`);
-    assert(show(Object.keys(got.concept).sort()) === show(['conceptHeader', 'firmware', 'key', 'names', 'nodes', 'slug']) && show(Object.keys(got.concept.nodes)) === show(['superset']), `BC6 ${n}: its concept's fields; got ${show(got.concept)}`);
-    for (const f of ['names', 'slug', 'key', 'firmware']) assert(W.same(got.concept[f], whole.concept[f]), `BC6 ${n}: ${f} is the single call's; got ${show(got.concept[f])}, want ${show(whole.concept[f])}`);
+    assert(show(Object.keys(got.concept).sort()) === show(['conceptHeader', 'firmware', 'key', 'light', 'names', 'nodes', 'slug']) && show(Object.keys(got.concept.nodes)) === show(['superset']), `BC6 ${n}: its concept's fields; got ${show(got.concept)}`);
+    for (const f of ['names', 'slug', 'key', 'firmware', 'light']) assert(W.same(got.concept[f], whole.concept[f]), `BC6 ${n}: ${f} is the single call's; got ${show(got.concept[f])}, want ${show(whole.concept[f])}`);
     for (const f of ['outcome', 'differs', 'moreSimilar']) assert(W.same(got[f], whole[f]), `BC6 ${n}: ${f} is the single call's; got ${show(got[f])}`);
     assert(show(got.similar.map((s) => [s.names, s.match, s.firmware, s.own])) === show(whole.similar.map((s) => [s.names, s.match, s.firmware, s.own])), `BC6 ${n}: the same close concepts; got ${show(got.similar)}`);
     assert(show(got).length * 3 < show(whole).length, `BC6 ${n}: under a third of the whole answer; got ${show(got).length} of ${show(whole).length} characters`);

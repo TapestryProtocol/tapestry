@@ -288,6 +288,7 @@ function seedHealth() {
   element('puff', cloud);
   const cow = shell('cow');
   cow.js = schemaNode(cow, 'cow-schema', holding(obj(), 'cow'));
+  graphs(cow, ['concept-graph']); // one of the five a light concept lacks (light-concept.test.js), so it is a broken one
   element('daisy', cow);
   const bird = shell('bird');
   bird.js = schemaNode(bird, 'bird-schema', holding(obj(), 'bird'));

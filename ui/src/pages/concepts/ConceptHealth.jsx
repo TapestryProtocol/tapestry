@@ -69,7 +69,8 @@ export default function ConceptHealth() {
   if (!audit?.found) return <div className="error">Concept not found in audit system.</div>;
 
   const { status, checks, skeleton, elements, sets, wiring } = audit;
-  const hasMissingNodes = skeleton?.nodes?.some(n => !n.exists);
+  // A light concept lacks five nodes on purpose: its first property or schema write makes them together.
+  const hasMissingNodes = !skeleton?.light && skeleton?.nodes?.some(n => !n.exists);
   const hasMissingJson = skeleton?.nodes?.some(n => n.exists && !n.json);
   const hasInvalidJson = skeleton?.nodes?.some(n => n.exists && n.json && n.valid === false);
 
@@ -152,12 +153,12 @@ export default function ConceptHealth() {
             <tbody>
               {skeleton.nodes.map((n, i) => {
                 const nodeKey = ROLE_TO_NODE[n.role];
-                const isMissing = !n.exists && nodeKey;
+                const isMissing = !n.exists && nodeKey && !skeleton.light;
                 return (
                   <tr key={i}>
                     <td>{n.role}</td>
                     <td>{n.name || '—'}</td>
-                    <td>{n.exists ? '✅' : '❌'}</td>
+                    <td>{n.exists ? '✅' : skeleton.light ? 'Not needed yet' : '❌'}</td>
                     <td>{n.exists ? (n.json ? '✅' : '❌') : '—'}</td>
                     <td title={n.validationErrors?.map(e => `${e.path}: ${e.message}`).join('\n') || n.validationNote || ''}>
                       {!n.exists ? '—' : !n.json ? '—' : n.valid === true ? '✅' : n.valid === false ? '❌' : n.valid === null ? '⚠️' : '—'}

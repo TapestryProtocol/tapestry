@@ -335,6 +335,7 @@ const KINDS = {
   'element-created': ['node', { node: K, concept: 'kz', from: 'kz2', name: 'n', slug: 's' }],
   'set-created': ['node', { node: K, from: 'kz2', name: 'n', slug: 's' }],
   'concept-created': ['node', { concept: 'kz', nodes: [K], count: 1, name: 'n', slug: 's' }],
+  'concept-filled-out': ['node', { concept: 'kz', nodes: [K], count: 1, name: 'n', slug: 's' }],
   'concept-updated': ['concept', { concept: K, field: 'description', was: 'a', now: 'b' }],
   'relationship-added': ['relationship', { type: 'R', from: 'kx', to: K }],
   'relationship-removed': ['relationship', { type: 'R', from: 'kx', to: K, count: 1 }],
