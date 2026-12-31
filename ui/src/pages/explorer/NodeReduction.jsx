@@ -25,6 +25,9 @@ import { useTrailLinks } from './useTrail';
  * A count in "What is in the way", and "Show them", show those words alone: every other filter goes. The table's view stands
  * in the address. A row's name opens the word's Advanced tab "Node reduction"; a ready or reduced word's row links to its
  * Graphical View too. A word whose tapestryKey is missing, or is no UUID, has no page and no link.
+ *
+ * The first thread is over a word that is reduced and not out of date, the second over one that is ready (story
+ * tapestry-explorer-finish #21; ADR tapestry-explorer-finish/0013).
  */
 
 const [OPEN, HIDE, FILTERS_ON, FILTER_ON, , ALL_CONCEPTS] = WORDS.HA34;

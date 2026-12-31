@@ -143,6 +143,7 @@ function ConceptRelationshipsTable({ concept, onReadStatus }) {
         columns={columns}
         rowThreads={relationshipThreads}
         folded={folded}
+        tableClass="explorer-table-close"
         onMoved={dropSheet}
         filterLabel={WORDS.X79[5]}
         noun={NOUN}

@@ -24,6 +24,9 @@ import { useTrailLinks } from './useTrail';
 /**
  * The block above the tier line on a concept part's or tapestry's word page (P8 / B17; ADR
  * tapestry-explorer-connections/0007 Decision 3).
+ *
+ * The first thread is over an element that reads "Passes", the second over one that reads "Fails" (story
+ * tapestry-explorer-finish #21; ADR tapestry-explorer-finish/0013).
  */
 
 const PART = '/api/tapestry/graph/describe-part';

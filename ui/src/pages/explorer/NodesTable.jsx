@@ -36,6 +36,9 @@ import { usePanels } from './PanelsContext';
  * under the strip X35, whose "Try again" repeats that read. A first read shows the skeleton under X85, or X43 when it
  * fails. A graph with no node shows L17. A 401 or a 403 from either read goes to the gate.
  *
+ * The first thread is over a word that reads "Passes", the second over one that reads "Fails" (story
+ * tapestry-explorer-finish #21; ADR tapestry-explorer-finish/0013).
+ *
  * The view lives in the address (useTableView), with the pressed labels. Once the counts are in, a pressed label whose
  * count is 0 leaves the address. An answer for a page past the end names the last page, which the address then takes.
  *
@@ -531,7 +534,7 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
           describe={descriptionOf}
           strip={strip}
           wide
-          tableClass="explorer-nodes-table"
+          tableClass="explorer-table-close"
           address={address}
           paged={screen.paged}
           totalTail={labelsTail(screen.labels, WORDS)}

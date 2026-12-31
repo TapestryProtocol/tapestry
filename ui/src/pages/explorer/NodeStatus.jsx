@@ -25,6 +25,9 @@ import { useTrailLinks } from './useTrail';
  *
  * The table's view stands in the address, as the JSON Schemas table's does. A row's one link is its name, to the node's own
  * page; a node whose tapestryKey is missing, or is no UUID, has no such page and no link.
+ *
+ * The first thread is over a word that passes its checks, the second over one that is reduced (story
+ * tapestry-explorer-finish #21; ADR tapestry-explorer-finish/0013).
  */
 
 const [OPEN, HIDE, FILTERS_ON, FILTER_ON, , ALL_CONCEPTS] = WORDS.HA34;
