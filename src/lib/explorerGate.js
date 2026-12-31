@@ -35,13 +35,16 @@ function initialGate() {
   };
 }
 
-// Reads one answer of the role check for onCheckDone. A network failure passes a null status.
+// Reads one answer of the role check for onCheckDone. A network failure passes a null status. A private instance answers
+// a visitor's check with 401, as it answers their every read, where a public one says `unauthenticated`.
 function classify(status, body, parseFailed) {
   const failed = { state: 'failed', pubkey: null, classification: null };
+  const signedOut = { state: 'signed-out', pubkey: null, classification: null };
+  if (status === 401) return signedOut;
   if (status !== 200 || parseFailed || !body || typeof body !== 'object' || body.success !== true) return failed;
   const { classification, pubkey } = body;
   if (typeof classification !== 'string' || !classification) return failed;
-  if (classification === 'unauthenticated') return { state: 'signed-out', pubkey: null, classification: null };
+  if (classification === 'unauthenticated') return signedOut;
   if (typeof pubkey !== 'string' || !pubkey) return failed;
   return { state: ENTERS.includes(classification) ? classification : 'refused', pubkey, classification };
 }
@@ -62,8 +65,8 @@ function askCheck(gate) {
   return gate.checkRunning ? { ...gate, checkWaiting: true } : startCheck(gate);
 }
 
-// A check that fails while the gate holds a classification says nothing against it, so the page stays as it was. Only the
-// sign-out's check can run then: every other one starts with none held (ADR Amendment 3).
+// A check that fails while the gate holds a classification says nothing against it, so the page stays as it was. That is
+// a sign-out's check, or one that waited and started on the answer the check before it gave (ADR Amendment 3).
 function unlessItFailed(gate, answer) {
   if (answer.state !== 'failed' || !gate.classification) return answer;
   return { state: gate.state, pubkey: gate.pubkey, classification: gate.classification };

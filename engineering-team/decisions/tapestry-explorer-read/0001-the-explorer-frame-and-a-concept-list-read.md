@@ -341,8 +341,10 @@ page again when the server has ended the session, and doesn't settle then. The l
 owner, an admin and a refused reader all see X26, or on a private instance the server's sign-in page.
 
 `logout()` settles only after a sign-out that isn't known to have worked. The frame's check then asks whether the reader is
-still signed in: X29 or X26 when the session did end and only its answer was lost, and no change when it stands. When that
-check fails too, the page stays as it was, with its account menu, so the reader can press "Sign out" again. This replaces
-X212 there. The gate needs no new field for it: a check that fails while the gate holds a classification changes nothing,
-and only a sign-out's check can run then. The check after a read's 403 starts with the classification dropped, so its failure
-still shows X212.
+still signed in: X29 or X26 when the session did end and only its answer was lost, and no change when it stands. A private
+instance answers a visitor's check with 401 and not with `unauthenticated`, so the gate now reads a 401 as signed out too.
+
+When that check fails, the page stays as it was, with its account menu, so the reader can press "Sign out" again. This
+replaces X212 there. The gate needs no new field for it: a check that fails while the gate holds a classification changes
+nothing. A read's 403 drops the classification, so the failure of the check it starts still shows X212. The exception is a
+check that waited for another one: it starts on what that one has just answered, and its failure keeps that.

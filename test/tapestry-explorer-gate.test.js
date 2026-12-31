@@ -162,6 +162,8 @@ const ANSWERS = {
   customer: { status: 200, body: { success: true, classification: 'customer', pubkey: STRANGER, customerId: 'c1', assistantPubkey: HELPER, ownAssistantPubkey: HELPER } },
   otherRole: { status: 200, body: { success: true, classification: 'reader', pubkey: STRANGER } },
   out: { status: 200, body: { success: true, classification: 'unauthenticated', pubkey: null, assistantPubkey: null, ownAssistantPubkey: null } },
+  // A private instance answers a visitor's check like any other read (src/lib/readAccess.js).
+  gated: { status: 401, body: { success: false, code: 'sign-in-required', error: 'Sign in as the owner or an admin to open this.' } },
   // Each of these is `failed` (X212), Decision 3, "The check".
   network: { status: null, body: null },
   s500: { status: 500, body: { success: false, error: 'Failed to determine user classification' } },
@@ -259,6 +261,7 @@ test('G2: each role-check answer gives the state Decision 3 names, and a failure
     ['customer', { state: 'refused', pubkey: STRANGER, classification: 'customer', stood: false }],
     ['otherRole', { state: 'refused', pubkey: STRANGER, classification: 'reader', stood: false }],
     ['out', { state: 'signed-out', pubkey: null, classification: null, stood: false }],
+    ['gated', { state: 'signed-out', pubkey: null, classification: null, stood: false }],
     ...FAILURES.map((k) => [k, { state: 'failed', pubkey: null, classification: null }]),
   ];
   for (const [key, want] of cases) {
@@ -388,6 +391,7 @@ test('G7: "Sign out" whose check fails leaves the page as it was, on an owner\'s
         `the sign-out check on ${where}: ${FAILURE_WORDS[key]}`, cite);
       expect(answer(G, signOutCheck(G, after), 'out'), { state: out, pubkey: null, classification: null }, `the next sign-out's check on ${where}, answering unauthenticated`, `${ADR} Decision 3`);
     }
+    expect(answer(G, signOutCheck(G, page), 'gated'), { state: out, pubkey: null, classification: null }, `the sign-out check on ${where}, answering 401 as a private instance does`, cite);
   }
 });
 
