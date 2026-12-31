@@ -821,8 +821,9 @@ test('J2-g: all six dry-run files show caller title, CH509 and Try again on dry-
     ];
     const ch = makeChangeStub(() => queue.shift());
     const reloads = { count: 0 };
-    const env = makeDryEnv(null, () => ({
+    const env = makeDryEnv(null, (h) => ({
       'pages/explorer/useChange': { __esModule: true, default: ch.stub },
+      'pages/explorer/PageLine': { __esModule: true, default: () => h('div', { 'data-page-line': true }) },
     }));
     const { ReloadContext } = env.load(CHANGE_FAILURE);
     const ConceptHead = env.load(CONCEPT_HEAD).default;

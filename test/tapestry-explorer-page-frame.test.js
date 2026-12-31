@@ -174,11 +174,11 @@ test('PF7 [AC8, AC9]: "New concept" is a filled button in the left column, its f
   await on(`/explorer/concepts${IN}`, {}, (app, tree) => same(buttons(tree(), WORDS.CH2).length, 0, 'a tapestry has no such button, as before'));
 });
 
-test('PF8 [AC10]: a concept\'s page and a node\'s have the trail and "Copy link" in one line, before everything else on the page', async () => {
+test('PF8 [AC10]: a concept\'s page and a node\'s have the trail and "Copy link" in one line, before everything else on the page, where there is no left column', async () => {
   for (const at of [`/explorer/concept/${keys.manuscript}`, `/explorer/node/${keys.manuscript}`]) {
     await on(at, {}, (app, tree) => {
       const main = one(tree(), 'explorer-main'); const line = one(main, 'explorer-page-line');
-      assert(main.children.filter((n) => n && typeof n === 'object')[0] === line, `${at}: the line is first`);
+      assert(!text(main).slice(0, text(main).indexOf(text(line))).trim(), `${at}: the line is first`);
       same(order(line, { trail: ROW.trail, copy: (n) => n.type === 'button' && flat(n) === WORDS.X13 }), ['trail', 'copy'], at);
       same([byClass(tree(), 'explorer-trail').length, byClass(tree(), 'explorer-side').length], [1, 0], at);
     });

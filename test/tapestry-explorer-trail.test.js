@@ -763,10 +763,12 @@ function tabLink(p, name, where) {
   return a;
 }
 /** A link of the page's content: the trail's links are read with stepLink. */
+/** A tab's name without the count at its end (ADR tapestry-explorer-finish/0010 Decision 3). */
+const tabName = (a) => all(a, (x) => isNode(x) && classes(x).includes('explorer-tab-words')).map((x) => flat(vtext(x)))[0];
 function mainLink(p, name, where) {
   const m = mainOf(p.env.tree);
   const trail = m && navsNamed(m, X.where())[0];
-  const a = m && all(m, (x) => isNode(x) && x.type === 'a').find((x) => nameOf(x) === name && !(trail && contains(trail, x)));
+  const a = m && all(m, (x) => isNode(x) && x.type === 'a').find((x) => (nameOf(x) === name || tabName(x) === name) && !(trail && contains(trail, x)));
   assert(a, `${where}: the page draws a link named ${show(name)}; its links: ${show(m ? all(m, (x) => isNode(x) && x.type === 'a').map(nameOf).slice(0, 30) : [])}`);
   return a;
 }

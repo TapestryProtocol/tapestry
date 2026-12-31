@@ -1118,7 +1118,7 @@ const order = (tree, x) => all(tree, () => true).indexOf(x);
 /** The rows of a list: each li's words. */
 const rowsOf = (scope) => visibleAll(scope, (x) => x.type === 'li').map((x) => flat(vtext(x)));
 const tableCard = (tree) => cardsIn(tree).find((c) => hasClass(c, 'explorer-table-card')) || null;
-const headOf = (tree) => { const c = tableCard(tree); return c ? visibleAll(c, (x) => hasClass(x, 'explorer-change-head'))[0] || null : null; };
+const headOf = (tree) => { const c = tableCard(tree); return c ? visibleAll(c, (x) => hasClass(x, 'explorer-tab-head'))[0] || null : null; };
 const addControl = (tree) => { const c = tableCard(tree); return c ? buttonsIn(c).find((b) => nameOf(b) === W().CH7) || null : null; };
 const propRows = (tree) => bodyRows(tree).filter((r) => !hasClass(r.node, 'explorer-row-card'));
 const rowNamed = (tree, name) => propRows(tree).find((r) => r.name === name) || null;
@@ -1279,8 +1279,8 @@ test('PP1: the owner and an admin see "Add a property" in the head, a row\'s con
       const head = headOf(tree);
       if (!add) wrong.push(`"${W().CH7}" (CH7) in the card`);
       else {
-        if (!head || !contains(head, add)) wrong.push('CH7 stands in the card\'s head row, .explorer-change-head');
-        if (add.props['data-ds'] === 'Button' || isOff(add)) wrong.push('CH7 is a usable text control, not the filled Button');
+        if (!head || !contains(head, add)) wrong.push('CH7 stands in the card\'s head row, .explorer-tab-head');
+        if (add.props['data-ds'] !== 'Button' || isOff(add)) wrong.push('CH7 is the usable filled Button (ADR tapestry-explorer-finish/0010 Decision 4)');
         const cap = head && visibleAll(head, (x) => flat(vtext(x)) === said(W().CP5, { concept: 'dog' }))[0];
         if (!cap || order(tree, cap) > order(tree, add)) wrong.push('the head holds CP5 at its left, then CH7 at its right end');
       }
@@ -1796,7 +1796,7 @@ test('PP17: deleting disables the card and reads CH184; removed closes it, reads
     if (confirmCardOf(p.env.tree, 'owner')) wrong.push('the card closes');
     if (['owner', 'phone', 'email'].some((n) => rowNamed(p.env.tree, n))) wrong.push('owner, phone and email are gone from the table');
     if (reads(p, 'properties').length !== props0 + 1 || reads(p, 'facts').length !== facts0 + 1) wrong.push('both reads run again, once each');
-    if (!focusedOn(p, (f) => hasClass(f, 'explorer-change-head') && f.props.tabIndex === -1)) wrong.push(`focus on the card's head, .explorer-change-head with tabIndex -1; got ${show(lastFocus(p) && lastFocus(p).props.className)}`);
+    if (!focusedOn(p, (f) => hasClass(f, 'explorer-tab-head') && f.props.tabIndex === -1)) wrong.push(`focus on the card's head, .explorer-tab-head with tabIndex -1; got ${show(lastFocus(p) && lastFocus(p).props.className)}`);
     toastCheck(p, { sentence: said(W().CH185, { property: 'owner', concept: 'dog' }), change: 'tk-change-1', close: 'owner', tick: true, wrong, what: 'removed' });
     assert(wrong.length === 0, `PP17 (removed; story AC6; ${ADR} Decision 9): ${wrong.join('; ')}`);
   });
@@ -1807,7 +1807,7 @@ test('PP17: deleting disables the card and reads CH184; removed closes it, reads
       await press(p, shownCopy(p, deleteControls(p.env.tree, 'owner')), `"${deleteName('owner')}"`);
       if (from === 'remove') await confirmDelete(p, 'owner', 'PP17 (gone)');
       if (confirmCardOf(p.env.tree, 'owner')) wrong.push('the card closes');
-      if (!focusedOn(p, (f) => hasClass(f, 'explorer-change-head'))) wrong.push('focus on the card\'s head');
+      if (!focusedOn(p, (f) => hasClass(f, 'explorer-tab-head'))) wrong.push('focus on the card\'s head');
       toastCheck(p, { sentence: said(W().CH186, { property: 'owner', concept: 'dog' }), change: null, close: 'owner', tick: false, wrong, what: `already-gone from the ${from === 'dry' ? 'dry run' : 'delete'}` });
       assert(wrong.length === 0, `PP17 (already-gone, ${from}; ${ADR} Decision 9): ${wrong.join('; ')}`);
     });
@@ -2266,7 +2266,7 @@ test('PS-P1: with safety off, firmware\'s concept shows "Add a property" and its
       assert(tableCard(tree) && rowNamed(tree, 'alias'), `PS-P1 (${role}): relationship type's Properties tab shows its table with alias's row (the path under test ran)`);
       const add = addControl(tree);
       if (!add || isOff(add)) wrong.push(`${role}: "${W().CH7}" (CH7), usable, in the card's head`);
-      else if (!headOf(tree) || !contains(headOf(tree), add)) wrong.push(`${role}: CH7 stands in the card's head row, .explorer-change-head`);
+      else if (!headOf(tree) || !contains(headOf(tree), add)) wrong.push(`${role}: CH7 stands in the card's head row, .explorer-tab-head`);
       const c = changeControls(tree, 'alias', rel);
       const d = deleteControls(tree, 'alias', rel);
       if (!c.length) wrong.push(`${role}: alias's row holds "${fill(W().CH195[0], { property: 'alias' })}" named "${changeName('alias', rel)}" (CH195)`);
@@ -2417,7 +2417,7 @@ test('PS-P5: alias\'s confirm card, open with safety off, closes with its contro
 test('PS-P6: a kept add form or change card closed while safety is on puts focus on the card\'s head, and nothing pulls focus when safety goes off again', async () => {
   const wrong = [];
   const rel = 'relationship type';
-  const onHead = (f) => !!f && hasClass(f, 'explorer-change-head') && f.props.tabIndex === -1;
+  const onHead = (f) => !!f && hasClass(f, 'explorer-tab-head') && f.props.tabIndex === -1;
   const seen = (f) => show(f && (nameOf(f) || f.props.className || f.type));
   const close = async (p, what, cancelIn) => {
     await resafe(p, { role: 'owner', version: 2 });
@@ -2427,7 +2427,7 @@ test('PS-P6: a kept add form or change card closed while safety is on puts focus
     await press(p, buttonNamed(scope, W().CH27), `"${W().CH27}"`);
     if (cancelIn()) wrong.push(`${what}: "${W().CH27}" closes it`);
     const moved = p.focused.slice(before);
-    if (!moved.length || !onHead(moved[moved.length - 1])) wrong.push(`${what}: its control is locked away, so focus goes to the card's head, .explorer-change-head with tabIndex -1, as ConceptHead's title takes it; got ${moved.length ? seen(moved[moved.length - 1]) : 'no focus'}`);
+    if (!moved.length || !onHead(moved[moved.length - 1])) wrong.push(`${what}: its control is locked away, so focus goes to the card's head, .explorer-tab-head with tabIndex -1, as ConceptHead's title takes it; got ${moved.length ? seen(moved[moved.length - 1]) : 'no focus'}`);
     const after = p.focused.length;
     await resafe(p, unlocked('owner', { version: 3 }));
     if (!addControl(p.env.tree)) wrong.push(`${what}: guard: "${W().CH7}" is back once safety is off again`);
@@ -2476,7 +2476,7 @@ test('PS-P7: a kept add form keeps its "where it goes" choice (CH171) when safet
 
 /** The row card under a property's row, tr.explorer-row-card, where a confirm card and its panel stand. */
 const rowCardIn = (tree) => visibleAll(tableCard(tree) || tree, (x) => x.type === 'tr' && hasClass(x, 'explorer-row-card'))[0] || null;
-const onCardHead = (f) => !!f && hasClass(f, 'explorer-change-head') && f.props.tabIndex === -1;
+const onCardHead = (f) => !!f && hasClass(f, 'explorer-tab-head') && f.props.tabIndex === -1;
 const focusSeen = (f) => show(f && (nameOf(f) || f.props.className || f.type));
 
 test('PS-P8: alias\'s delete dry run, refused firmware-concept while the page read safety off, keeps its lock panel when recheck turns safety on; Esc closes it and focus goes to the card\'s head', async () => {
@@ -2510,7 +2510,7 @@ test('PS-P8: alias\'s delete dry run, refused firmware-concept while the page re
         await key(p, pan.alert, 'Escape', `PS-P8 (${role}): the panel`);
         if (rowCardIn(p.env.tree)) wrong.push(`${role}: Esc closes the card`);
         const moved = p.focused.slice(before);
-        if (!moved.length || !onCardHead(moved[moved.length - 1])) wrong.push(`${role}: "${deleteName('alias', rel)}" is not drawn, so focus goes to the card's head, .explorer-change-head with tabIndex -1 (${SAFETY_ADR} Amendment 2, item 4); got ${moved.length ? focusSeen(moved[moved.length - 1]) : 'no focus'}`);
+        if (!moved.length || !onCardHead(moved[moved.length - 1])) wrong.push(`${role}: "${deleteName('alias', rel)}" is not drawn, so focus goes to the card's head, .explorer-tab-head with tabIndex -1 (${SAFETY_ADR} Amendment 2, item 4); got ${moved.length ? focusSeen(moved[moved.length - 1]) : 'no focus'}`);
       }
       if (calls(p, 'dry').length !== 1 || calls(p, 'remove').length) wrong.push(`${role}: nothing more is sent; got ${calls(p, 'dry').length} dry run(s) and ${calls(p, 'remove').length} delete(s)`);
     });
@@ -2569,7 +2569,7 @@ test('PS-P9: alias\'s delete, out when safety comes back on, keeps its card unti
       await calm(p);
       if (rowCardIn(p.env.tree)) wrong.push('removed: the card closes');
       if (rowNamed(p.env.tree, 'alias')) wrong.push('removed: guard: alias is gone from the table');
-      if (!onCardHead(lastFocus(p))) wrong.push(`removed: focus on the card's head, .explorer-change-head with tabIndex -1 (${SAFETY_ADR} Amendment 2, item 4; ${ADR} Decision 9); got ${focusSeen(lastFocus(p))}`);
+      if (!onCardHead(lastFocus(p))) wrong.push(`removed: focus on the card's head, .explorer-tab-head with tabIndex -1 (${SAFETY_ADR} Amendment 2, item 4; ${ADR} Decision 9); got ${focusSeen(lastFocus(p))}`);
       toastCheck(p, { sentence: said(W().CH185, { property: 'alias', concept: rel }), change: 'tk-change-1', close: 'alias', tick: true, wrong, what: 'removed' });
     });
   }

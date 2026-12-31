@@ -1039,7 +1039,9 @@ function hasText(scope, s) { return visibleAll(scope, (x) => flat(vtext(x)) === 
 const h1s = (tree) => visibleAll(tree, (x) => x.type === 'h1').map((x) => flat(vtext(x)));
 const contains = (a, b) => all(a, (x) => x === b).length > 0;
 const buttonNamed = (scope, s) => buttonsIn(scope).find((b) => nameOf(b) === s);
-const linkNamed = (scope, s) => linksIn(scope).find((a) => flat(vtext(a)) === s);
+/** A tab's name without the count at its end (ADR tapestry-explorer-finish/0010 Decision 3), and any other link's words. */
+const tabWords = (a) => flat(vtext(all(a, (x) => !!x && typeof x === 'object' && hasClass(x, 'explorer-tab-words'))[0] || a));
+const linkNamed = (scope, s) => linksIn(scope).find((a) => tabWords(a) === s);
 function pathTo(node, target, acc = []) {
   if (node === target) return [...acc, node];
   for (const c of node.children || []) {
@@ -1323,7 +1325,7 @@ test('CG1: /explorer and an unknown path under it open the Concepts table with r
     const navEl = tabsNav(tree);
     assert(navEl, 'CG1: the tabs stand in a nav element (or role="navigation") (ADR Implementation notes: "the tabs as a nav named by L4")');
     assert(navEl.props['aria-label'] === fill(w.L4, { name: 'dog' }), `CG1: the nav is named "${fill(w.L4, { name: 'dog' })}" (L4); got ${show(navEl.props['aria-label'])}`);
-    const tabs = linksIn(navEl).map((x) => [flat(vtext(x)), x.props.href, x.props['aria-current'] || null]);
+    const tabs = linksIn(navEl).map((x) => [tabWords(x), x.props.href, x.props['aria-current'] || null]);
     const want = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships', 'pictures', 'graphical', 'health-audit'].map((tab, i) => [[...w.X177, 'Graphical View', 'Health Audit'][i], conceptPath(key('dog'), tab), i === 0 ? 'page' : null]);
     assert(show(tabs) === show(want), `CG1: the tabs read X177's seven, "Graphical View" and "Health Audit" (story concept-health-audit #1), each a link to its address, the one in view aria-current="page" (story 4, "Six tabs"; ${ADR4} Decision 4: Tabs.jsx draws one for each entry of TABS); want ${show(want)}, got ${show(tabs)}`);
   });
@@ -1340,7 +1342,7 @@ test('CG2: a tab press adds a history entry and Back returns to the tab before; 
   const w = W();
   const nip = key('custom-nip');
   await withPage({ at: conceptPath(nip) }, async (p) => {
-    const current = () => { const x = tabsNav(p.env.tree); return x ? linksIn(x).filter((a) => a.props['aria-current'] === 'page').map((a) => flat(vtext(a))) : null; };
+    const current = () => { const x = tabsNav(p.env.tree); return x ? linksIn(x).filter((a) => a.props['aria-current'] === 'page').map(tabWords) : null; };
     await press(p, linkNamed(tabsNav(p.env.tree), w.X177[1]), `the tab "${w.X177[1]}"`);
     assert(p.router.here() === conceptPath(nip, 'elements') && !p.router.navs[p.router.navs.length - 1].replace, `CG2: "${w.X177[1]}" pushes ${conceptPath(nip, 'elements')}; got ${show(p.router.navs)}`);
     assert(show(current()) === show([w.X177[1]]) && heading(p.env.tree, w.X102[1]), `CG2: Elements is the current tab and its table shows; current ${show(current())}`);
@@ -1359,13 +1361,13 @@ test('CG2: a tab press adds a history entry and Back returns to the tab before; 
     assert(reads(p, 'page').length === 1, `CG2: the concept page stays mounted across its tabs, so its own read runs once (${ADR} Decision 5); it ran ${reads(p, 'page').length} times`);
   });
   const firstHeading = { elements: w.X102[1], sets: w.X121[1], properties: w.X116[0], core: w.X122[0], relationships: w.X112[0] };
-  const tabWords = { elements: w.X177[1], sets: w.X177[2], properties: w.X177[3], core: w.X177[4], relationships: w.X177[5] };
+  const tabNames = { elements: w.X177[1], sets: w.X177[2], properties: w.X177[3], core: w.X177[4], relationships: w.X177[5] };
   for (const tab of ['elements', 'sets', 'properties', 'core', 'relationships']) {
     await withPage({ at: tab === 'sets' ? setsTable(nip) : conceptPath(nip, tab) }, async (p) => {
       if (NEW_TABS[tab]) stays(p, conceptPath(nip, tab), 'CG2');
       const x = tabsNav(p.env.tree);
-      const cur = x ? linksIn(x).filter((a) => a.props['aria-current'] === 'page').map((a) => flat(vtext(a))) : null;
-      const want = tabWords[tab];
+      const cur = x ? linksIn(x).filter((a) => a.props['aria-current'] === 'page').map(tabWords) : null;
+      const want = tabNames[tab];
       const terms = headTerms(p.env.tree).map((h) => h.term);
       assert(show(cur) === show([want]) && terms.includes(firstHeading[tab]), `CG2: ${conceptPath(nip, tab)} opens custom nip on "${want}", its table headed "${firstHeading[tab]}" (B24${NEW_TABS[tab] ? `; ${ADR4} Decision 4` : ''}); current ${show(cur)}, headings ${show(terms)}`);
     });
@@ -2484,9 +2486,12 @@ test('CG28: "Overview" ends with X99, "Open the concept header as a word", a qui
       assert(a && a.props.href === nodePath(key(slug)), `CG28 (${slug}): "${x99}" (X99) is a link to ${nodePath(key(slug))} (${ADR5} Decision 6: "Overview: X99 stands last, as a quiet link to nodePath(header)"); got ${a ? show(a.props.href) : 'no such link'}`);
       const at = orderOf(tree);
       const cards = cardsIn(tree);
-      assert(cards.length >= 3 && cards.every((c) => !contains(c, a) && at.get(c) < at.get(a)), `CG28 (${slug}): X99 stands after the three cards of "Overview", outside them (design guide, B6: the quiet link comes fifth, after "Tapestries that list this concept")`);
+      const facts = all(tree, (x) => !!x && typeof x === 'object' && hasClass(x, 'explorer-split-facts'))[0];
+      const rest = cards.filter((c) => !contains(facts, c));
+      assert(cards.length >= 3 && rest.length === 1 && !cards.some((c) => contains(c, a)) && at.get(rest[0]) < at.get(a) && at.get(a) < at.get(facts), `CG28 (${slug}): X99 stands after "Tapestries that list this concept", outside it and before the facts (ADR tapestry-explorer-finish/0010 Decision 5)`);
       const links = linksIn(tree);
-      assert(links[links.length - 1] === a, `CG28 (${slug}): X99 is the last link of the page; the last reads ${show(flat(vtext(links[links.length - 1])))}`);
+      const main = links.filter((l) => !contains(facts, l));
+      assert(main[main.length - 1] === a, `CG28 (${slug}): X99 is the last link before the facts; the last reads ${show(flat(vtext(main[main.length - 1])))}`);
     });
   }
 });

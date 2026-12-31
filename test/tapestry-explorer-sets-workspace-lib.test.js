@@ -47,7 +47,7 @@
  *        that hold "**" keep it in the parts builders (countHintParts, listLineParts, emptyLineParts)
  *   WW1  WORDS holds CH400 to CH419 as the words file has them
  *   WM1  the module is pure CJS, exports Decision 5's functions, and names ADR concept-sets-workspace/0003
- *   WM2  explorerRoutes gives sets the element SetsTab, which renders SetsTable with no prop
+ *   WM2  explorerRoutes gives sets the element SetsTab, which renders SetsTable with the tab's head
  *   WM3  ui/vite.config.js aliases @tapestry/explorerSetsWorkspace and lists it in commonjsOptions.include
  *
  * EXPECTED at Test Design: WA1 to WA3 fail at the missing setsViewOf, setsSelectionOf, setsPath and SETS_VIEWS; WL1 to
@@ -590,7 +590,7 @@ test('WM1: explorerSetsWorkspace.js is pure CJS with no DOM, exports Decision 5\
   assert(!wrong.length, `WM1: ${wrong.join('; ')}`);
 });
 
-test('WM2: the route sets renders SetsTab, which imports SetsTable and renders it for Table with no prop', () => {
+test('WM2: the route sets renders SetsTab, which imports SetsTable and renders it for Table with the tab\'s head', () => {
   const routes = fs.readFileSync(ROUTES, 'utf8');
   const wrong = [];
   if (!/import\s+SetsTab\s+from\s+'\.\/SetsTab(\.jsx)?'/.test(routes)) wrong.push('explorerRoutes.jsx imports no SetsTab from ./SetsTab');
@@ -600,7 +600,7 @@ test('WM2: the route sets renders SetsTab, which imports SetsTable and renders i
     const tab = fs.readFileSync(SETS_TAB, 'utf8');
     if (!/import\s+SetsTable\s+from\s+'\.\/SetsTable(\.jsx)?'/.test(tab)) wrong.push('SetsTab.jsx imports no SetsTable from ./SetsTable');
     const uses = tab.match(/<SetsTable\b[^>]*>/g) || [];
-    if (show(uses.map((u) => u.replace(/\s+/g, ''))) !== show(['<SetsTable/>'])) wrong.push(`SetsTab.jsx renders SetsTable once, with no prop; got ${show(uses)}`);
+    if (show(uses.map((u) => u.replace(/\s+/g, ''))) !== show(['<SetsTablehead={head}slot={slot}/>'])) wrong.push(`SetsTab.jsx renders SetsTable once, with the tab's head and its button's place alone (ADR tapestry-explorer-finish/0010 Decision 4); got ${show(uses)}`);
   }
   assert(!wrong.length, `WM2 (${ADR} Decision 1): ${wrong.join('; ')}`);
 });
