@@ -26,6 +26,11 @@ A row that is out of view can't be held for a reader who sees something else, so
 ### Decision 3: "Sits under" gives way in a narrow list of concepts
 With the column kept beside the content, a list of concepts has 483 to 670 px beside a preview in a window of 1301 to 1440 px. "Sits under" then took five to seven lines a row and pushed "Preview" out of the box. In a box of 700 px or less beside a docked preview that column is not shown, by a container query. The preview says where its concept sits.
 
+### Decision 4: Closing gives focus back, and Escape closes from inside
+"Close" took focus with it, so the next Tab began at the top of the page. A preview beside or over the page now gives focus back to the control that opened it, as the sheet does (ADR 0009 Decision 4). A picture doesn't name the node that was pressed, so the last control pressed on the page is remembered. When the control is gone, focus goes to the page's heading. The window doesn't scroll for it, since closing moves nothing (Decision 2). Focus that is elsewhere on the page stays there.
+
+Escape closes such a preview while focus is inside it. It closed a floating one from anywhere, with a form or a chooser on the page included, and a docked one never. The sheet is as it was. A list that floats beside an open preview closes when focus isn't in the preview.
+
 ## Options not taken
 - `position: fixed`, for the reason in Decision 1.
 - The browser's own scroll anchoring. It holds whatever is first in the window and not the pressed row, it doesn't work in every browser, and it can't scroll a page that is too short.

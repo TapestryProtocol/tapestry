@@ -87,6 +87,26 @@ export function usePanels() {
   return useContext(PanelsContext);
 }
 
+const FOCUSABLE = 'button, a[href], [tabindex]';
+
+/** Whether focus is in the preview, or `lost`, on nothing at all: a browser that gives a pressed button no focus leaves it there. */
+const focusNow = () => {
+  const at = document.activeElement;
+  return { inside: Boolean(at && at.closest && at.closest('.explorer-preview-panel')), lost: !at || at === document.body };
+};
+
+/** Gives focus to `control`, or to the page's heading when that is gone, and leaves the window where it is. */
+function giveBack(control) {
+  if (control && control.isConnected) {
+    control.focus({ preventScroll: true });
+    if (document.activeElement === control) return;
+  }
+  const heading = document.querySelector('.explorer-main h1');
+  if (!heading) return;
+  if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+  heading.focus({ preventScroll: true });
+}
+
 const snapshotKeyOf = (src) => (src ? `${src.table}:${src.conceptKey || src.nodeKey || ''}` : null);
 
 export function PanelsProvider({ children }) {
@@ -156,10 +176,26 @@ export function PanelsProvider({ children }) {
   const mark = useStill(preview);
   const pressedLast = useRef(null);
 
+  // What a docked or floating preview gives focus back to. A picture says nothing of the node that was pressed, so the last
+  // control pressed on the page is kept too.
+  const backTo = useRef(null);
+  const clicked = useRef(null);
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onClick = (e) => { clicked.current = e.target && e.target.closest ? e.target.closest(FOCUSABLE) : null; };
+    window.addEventListener('click', onClick, true);
+    return () => window.removeEventListener('click', onClick, true);
+  }, []);
+
   const closePreview = useCallback(() => {
     if (!narrow) mark(pressedLast.current);
     setPreview(null);
-    if (sheet && opener && opener.isConnected) opener.focus();
+    if (sheet) {
+      if (opener && opener.isConnected) opener.focus();
+      return;
+    }
+    const { inside, lost } = focusNow();
+    if (inside || lost) giveBack(backTo.current);
   }, [sheet, opener, narrow, mark]);
 
   // The rows under the sheet have changed, so it has no row to stand under. Focus stays where it is, and goes to `to`
@@ -180,17 +216,19 @@ export function PanelsProvider({ children }) {
     if (listToggle.current) listToggle.current.focus();
   }, [listOpen]);
 
+  // Escape closes a preview beside or over the page only from inside it, so a form, a chooser or the search box on the page
+  // keeps the key to itself (ADR tapestry-explorer-finish/0011 Decision 4). A sheet closes from anywhere, as the list does.
+  const listEscapes = layoutMode.floating || listSheet;
   useEffect(() => {
-    if (typeof window === 'undefined' || !(layoutMode.floating || listSheet)) return undefined;
+    if (typeof window === 'undefined' || !(preview || listEscapes)) return undefined;
     const onKeyDown = (e) => {
-      if (e && e.key === 'Escape') {
-        if (preview) closePreview();
-        else if (listOpen) closeList();
-      }
+      if (!e || e.key !== 'Escape') return;
+      if (preview && (sheet || focusNow().inside)) closePreview();
+      else if (listOpen && listEscapes) closeList();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [layoutMode.floating, listSheet, preview, listOpen, closePreview, closeList]);
+  }, [listEscapes, sheet, preview, listOpen, closePreview, closeList]);
 
   const saveSnapshot = useCallback((snapshot) => {
     const k = snapshotKeyOf(snapshot);
@@ -213,6 +251,7 @@ export function PanelsProvider({ children }) {
   const openPreview = useCallback((target, from = null, pressed = from) => {
     if (listSheet) setListOpen(false);
     pressedLast.current = pressed;
+    backTo.current = pressed || clicked.current;
     if (!narrow) mark(pressed);
     setPreview(target || null);
     setOpener(from);

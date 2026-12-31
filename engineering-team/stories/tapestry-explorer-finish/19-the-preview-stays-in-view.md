@@ -16,6 +16,7 @@ As a reader, I want the preview to be in front of me wherever I am in a list, an
 - [ ] AC3: Given a pressed row, when the preview opens or closes, then the row is on the line of the screen it was on, in the window and in a box that scrolls. When the pressed row is out of view, the row in the middle of the window is held in its place.
 - [ ] AC4: Given a list of concepts with 700 px or less beside a preview, then "Sits under" is not shown until the preview closes, and the other columns keep their order.
 - [ ] AC5: Given a window under 1024 px, when a preview floats over the page, then it is inside the window as in AC1 and the page under it keeps its width. A sheet under a row opens where it opened before.
+- [ ] AC6: Given a preview beside or over the page, when it closes by "Close" or by Escape, then focus is on the control that opened it, or on the page's heading when that control is gone. Escape closes it only while focus is inside it. With focus elsewhere, Escape does what it does without a preview.
 
 ## Concepts touched
 None.

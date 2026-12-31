@@ -12,6 +12,7 @@
  *   PV4  [19 AC2]  every page with a left column stands as it stood when a preview opens and closes
  *   PV5  [19 AC3]  the pressed row, and what a reader sees, are put back where they were
  *   PV6  [19 AC4]  a list of concepts with too little room beside a preview leaves out "Sits under", and no other column
+ *   PV16 [19 AC6]  closing gives focus back, and Escape closes only from inside
  *   PV7  [20 AC1]  a concept's preview from top to bottom
  *   PV8  [20 AC2]  the bars of every reading of where a concept sits, and which thread passes over them
  *   PV9  [20 AC2]  a word's bars, only where the page holds its one concept, with no thread and no read added
@@ -224,6 +225,37 @@ test('PV6 [19 AC4]: in a box of 700 px or less beside a docked preview, a list o
   });
 });
 
+/** An element for the page to focus: `inside` says whether it is in the preview. */
+const thing = (doc, inside = false) => { const e = { isConnected: true, attrs: {}, closest: (s) => (inside && s === '.explorer-preview-panel' ? {} : /button/.test(s) && !inside ? e : null), hasAttribute: (n) => n in e.attrs, setAttribute(n, v) { e.attrs[n] = v; }, focus(o) { e.asked = o; doc.activeElement = e; } }; return e; };
+
+test('PV16 [19 AC6]: closing a preview beside or over the page gives focus back to what opened it, or to the page\'s heading; Escape closes it from inside and not from elsewhere', async () => {
+  for (const width of [1440, 900]) {
+    await on('/explorer/concepts', { width }, async (app, tree) => {
+      const { doc, win } = app; const h1 = thing(doc); const field = thing(doc); const within = thing(doc, true);
+      const was = doc.querySelector; doc.querySelector = (s) => (s === '.explorer-main h1' ? h1 : was(s));
+      const show1 = async () => { const row = thing(doc); all(tree(), (n) => n.type === 'button' && n.props['aria-label'] === fill(WORDS.AN1, { name: 'dog' }))[0].props.onClick({ currentTarget: row, preventDefault() {}, stopPropagation() {} }); await settle(app); return row; };
+      const esc = async () => { win.dispatch('keydown', { key: 'Escape' }); await settle(app); return Boolean(panel(tree())); };
+      let row = await show1(); doc.activeElement = within; await press(app.env, closeOf(tree())); await settle(app);
+      same([doc.activeElement === row, row.asked, Boolean(panel(tree()))], [true, { preventScroll: true }, false], `${width}: "Close"`);
+      row = await show1(); doc.activeElement = field;
+      same([await esc(), doc.activeElement === field], [true, true], `${width}: Escape with focus elsewhere`);
+      doc.activeElement = within;
+      same([await esc(), doc.activeElement === row], [false, true], `${width}: Escape inside`);
+      row = await show1(); row.isConnected = false; doc.activeElement = within; await esc();
+      same([doc.activeElement === h1, h1.attrs.tabindex], [true, '-1'], `${width}: the row is gone`);
+    });
+  }
+  await showing({ kind: 'concept', key: DOG, name: 'dog', row: conceptRow() }, {}, async (app) => {
+    const { doc, win } = app; const node = thing(doc); const within = thing(doc, true);
+    win.dispatch('click', { target: node }); grabbed.openPreview({ kind: 'concept', key: DOG, name: 'dog', row: conceptRow() }); await settle(app);
+    doc.activeElement = node; grabbed.closePreview(); await settle(app);
+    same(node.asked, undefined, 'focus that is on the page stays there');
+    win.dispatch('click', { target: node }); grabbed.openPreview({ kind: 'concept', key: DOG, name: 'dog', row: conceptRow() }); await settle(app);
+    doc.activeElement = within; grabbed.closePreview(); await settle(app);
+    same(doc.activeElement === node, true, 'a page that names no control: the one that was pressed last');
+  });
+});
+
 // ── What it holds ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 const inside = (tree) => byClass(tree, 'explorer-preview-panel')[0];
@@ -242,7 +274,7 @@ const ask = (path) => (s) => s.includes(path);
 async function showing(target, opts, fn) {
   let panelsNow = null; const asked = []; grab = () => null;
   const { over, ...rest } = opts;
-  await on('/explorer/concepts', { ...rest, over, stubs: (h) => ({ ...loomStub(asked)(h), 'pages/explorer/PageLine': { __esModule: true, default: () => { panelsNow = grab(); return null; } } }) }, async (app, tree) => {
+  await on('/explorer/concepts', { ...rest, over, stubs: (h) => ({ ...loomStub(asked)(h), 'pages/explorer/PageLine': { __esModule: true, default: () => { panelsNow = grab(); grabbed = panelsNow; return null; } } }) }, async (app, tree) => {
     const { usePanels } = app.env.load(EX('PanelsContext.jsx'));
     grab = usePanels; app.env.rerender?.(); await settle(app);
     if (!panelsNow) { await press(app.env, all(tree(), (n) => n.type === 'button' && n.props['aria-sort-key'])[0] || all(tree(), (n) => n.type === 'button' && flat(n) === WORDS.X86[1])[0]); await settle(app); }
@@ -251,6 +283,7 @@ async function showing(target, opts, fn) {
   });
 }
 let grab = () => null;
+let grabbed = null;
 
 test('PV7 [20 AC1]: a concept\'s preview has its kind, its name, "Close", its bars, where it sits, its names and description, its counts, then "Open"', async () => {
   await on('/explorer/concepts', {}, async (app, tree) => {
