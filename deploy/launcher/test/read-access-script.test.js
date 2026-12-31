@@ -326,6 +326,11 @@ function createStandInBrain(opts = {}) {
       res.end('User-agent: *\nDisallow: /\n');
       return;
     }
+    if (u.pathname === '/brand/tapestry-mark-small.svg') {
+      res.writeHead(200, { 'content-type': 'image/svg+xml' });
+      res.end('<svg xmlns="http://www.w3.org/2000/svg"/>');
+      return;
+    }
     if (u.pathname === '/sign-in' || u.pathname === '/sign-in.html') {
       res.writeHead(200, { 'content-type': 'text/html' });
       res.end('<html><body>Sign in</body></html>');
@@ -678,7 +683,7 @@ test('with one address, every named door is asked once and has a line', async ()
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /read access: PASS\s*$/);
     const paths = new Set(brain.requests.map((x) => x.path));
-    for (const p of ['/', '/explorer', '/control-panel.html', '/brainstorm-wordmark.svg', '/no-such-page', '/api/status', '/api/concept-graph/summaries', '/api/profiles', '/api/strfry/scan', '/api/no-such-path', '/api/neo4j/query', '/relay', '/relay/status', '/neo4j/', '/browser/', '/bolt', '/api/ready', '/api/auth/status', '/robots.txt']) {
+    for (const p of ['/', '/explorer', '/control-panel.html', '/brainstorm-wordmark.svg', '/no-such-page', '/api/status', '/api/concept-graph/summaries', '/api/profiles', '/api/strfry/scan', '/api/no-such-path', '/api/neo4j/query', '/relay', '/relay/status', '/neo4j/', '/browser/', '/bolt', '/api/ready', '/api/auth/status', '/robots.txt', '/brand/tapestry-mark-small.svg']) {
       assert.ok(paths.has(p), `missing request to ${p}: ${[...paths].join(', ')}`);
     }
     const wordmark = brain.requests.find((x) => x.path === '/brainstorm-wordmark.svg');
@@ -1190,8 +1195,8 @@ test('bad arguments exit 2 without echoing any argument value, and missing packa
   }
 });
 
-test('a brain whose health check or sign-in page is shut fails the check', async () => {
-  for (const p of ['/api/auth/status', '/robots.txt', '/sign-in']) {
+test('a brain whose health check, sign-in page or its icon is shut fails the check', async () => {
+  for (const p of ['/api/auth/status', '/robots.txt', '/brand/tapestry-mark-small.svg', '/sign-in']) {
     const brain = createStandInBrain({ mode: 'private', alwaysOpenFault: { path: p, status: 401 } });
     const base = await brain.start();
     try {
