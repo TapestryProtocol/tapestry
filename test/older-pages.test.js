@@ -3,7 +3,7 @@
  * The older pages behind /legacy/<name> and /<name> (story security-auth-exposure #38): a page's name is one of the files
  * that exist, and any other name gets a plain answer.
  *
- * Plan:  engineering-team/stories/security-auth-exposure/38-an-older-page-is-one-of-the-files-that-exist.test-plan.md (OP1-OP9)
+ * Plan:  engineering-team/stories/security-auth-exposure/38-an-older-page-is-one-of-the-files-that-exist.test-plan.md (OP1-OP10)
  *
  * Stack-free. The real app over HTTP on 127.0.0.1 (test/helpers/builtApp.js), with real sign-ins, on a brain and on an
  * install that isn't one.
@@ -159,11 +159,11 @@ test("OP5: a page that can't be read gets a plain answer with none of the error 
 `;
   await withStub(code, async (env) => {
     for (const [install, firmware] of INSTALLS) await withApp({ firmware, env }, async (app, callers) => {
-      for (const name of ['gone.html', 'task.html', 'unread.html']) for (const [who, more] of callers) {
+      for (const [name, headers] of [['gone.html'], ['task.html'], ['unread.html'], ['unread.html', { Range: 'bytes=0-9' }]]) for (const [who, more] of callers) {
         app.clearLog();
-        const r = await app.ask({ path: `/legacy/${name}`, ...more });
+        const r = await app.ask({ path: `/legacy/${name}`, headers, ...more });
         assert(isPlain(r, 500, NOT_SERVED), `${install}, ${who}, ${name}: the fixed sentence; got ${said(r)}`);
-        assert(!r.headers['cache-control'] && !r.headers['last-modified'] && !r.headers['accept-ranges'], `${install}, ${who}, ${name}: nothing of a file's headers; got ${show(r.headers)}`);
+        assert(!r.headers['cache-control'] && !r.headers['last-modified'] && !r.headers['accept-ranges'] && !r.headers['content-range'], `${install}, ${who}, ${name}: nothing of a file's headers; got ${show(r.headers)}`);
         const log = await app.logged(/could not be served/);
         assert(/could not be served \(ENOENT\)/.test(log) && !log.includes(name), `${install}, ${who}, ${name}: one line, without the name; got ${show(log)}`);
       }
@@ -205,10 +205,30 @@ fs.readdirSync = (folder, ...more) => list(folder === gone ? folder + '-none' : 
   }));
 });
 
-test('OP9: a request for a part of a page that it does not have is answered as before', async () => {
+test('OP9: a request for a part of a page that it does not have is answered with 416', async () => {
   await withApp({ firmware: 'v1' }, async (app) => {
     const r = await app.ask({ path: '/legacy/about.html', headers: { Range: 'bytes=99999999-' } });
     assert(r.status === 416, `got ${said(r)}`);
+  });
+});
+
+test('OP10: when a page stops partway, the connection ends', async () => {
+  // half.html is listed, and reading it gives a few bytes and then an error.
+  const code = `${listing('pages/customers', [{ name: 'half.html' }])}{
+  const fs = require('fs'); const { Readable } = require('stream'); const { stat, createReadStream } = fs;
+  const half = ${show(path.join(PUBLIC, 'pages/customers/half.html'))};
+  fs.stat = (file, ...more) => stat(file === half ? ${show(path.join(PUBLIC, 'pages/about.html'))} : file, ...more);
+  fs.createReadStream = (file, options) => (file === half ? Readable.from((async function* () { yield 'half'; await new Promise((go) => setTimeout(go, 50)); throw new Error('stopped'); })()) : createReadStream(file, options));
+}
+`;
+  await withStub(code, async (env) => {
+    for (const [install, firmware] of INSTALLS) await withApp({ firmware, env }, async (app) => {
+      let timer;
+      const waited = new Promise((resolve) => { timer = setTimeout(() => resolve('still open'), 5000); });
+      const got = await Promise.race([app.ask({ path: '/legacy/half.html' }).then(said, (e) => e.code), waited]);
+      clearTimeout(timer);
+      assert(got === 'ECONNRESET', `${install}: the connection ends; got ${got}`);
+    });
   });
 });
 

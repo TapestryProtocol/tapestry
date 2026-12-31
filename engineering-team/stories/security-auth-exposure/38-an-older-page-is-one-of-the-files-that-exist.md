@@ -28,7 +28,7 @@ As someone who opens an older page, I want each page at its own name, and a plai
       name that it cannot decode is refused before the route.
 - [ ] **AC-4 A page that can't be served gets a plain answer.** When a page's file can't be read, the answer is `500` with a
       fixed sentence, as plain text.
-- [ ] **AC-5 The log holds no name from a request.** The route writes a line only when a page can't be served, and the
+- [ ] **AC-5 The route writes no name from a request to the log.** It writes a line only when a page can't be served, and the
       line doesn't name the page.
 
 ## Concepts touched

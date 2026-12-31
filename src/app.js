@@ -71,12 +71,14 @@ function serveHtmlFile(filename, req, res, next) {
     const file = olderPages.get(filename);
     if (!file) return sendNotFound(res);
     const done = (error) => {
-        // Nothing went wrong, the answer has begun, or whoever asked has gone.
-        if (!error || res.headersSent || error.code === 'ECONNABORTED') return;
+        // Nothing went wrong, or whoever asked has gone.
+        if (!error || error.code === 'ECONNABORTED') return;
+        // The answer has begun: Express ends the connection.
+        if (res.headersSent) return next(error);
         // The file is fine, and the request asked for a part or a version of it that it doesn't have.
         if (error.status === 412 || error.status === 416) return next(error);
         console.error(`[SERVER] An older page could not be served (${error.code || error.name}).`);
-        for (const header of ['Accept-Ranges', 'Cache-Control', 'ETag', 'Last-Modified']) res.removeHeader(header);
+        for (const header of ['Accept-Ranges', 'Cache-Control', 'Content-Range', 'ETag', 'Last-Modified']) res.removeHeader(header);
         res.status(500).type('text/plain').send('This page could not be served.\n');
     };
     try {
