@@ -21,6 +21,7 @@ import { FoldedNamed } from './FoldedCell';
 import ScrollBox from './ScrollBox';
 import Skeleton from './Skeleton';
 import TabHead from './TabHead';
+import TypeName from './TypeName';
 import { Button } from './ds/Button';
 import { Card } from './ds/Card';
 import { readPage, IN } from './readAll';
@@ -150,7 +151,7 @@ function DirectionCard({ direction, title, bucket, view, reading, asked, onPage,
                 const opens = !opensNothing(row.node);
                 const nth = (seen.get(id) || 0) + 1;
                 seen.set(id, nth);
-                const typeNode = opens ? <Link {...link({ relationship: { type: row.type, from: row.from, to: row.to } }, { table: 'relationships' })} className="explorer-link mono">{row.type}</Link> : <span className="mono">{row.type}</span>;
+                const typeNode = opens ? <Link {...link({ relationship: { type: row.type, from: row.from, to: row.to } }, { table: 'relationships' })} className="explorer-link mono"><TypeName type={row.type} /></Link> : <span className="mono"><TypeName type={row.type} /></span>;
                 const otherNode = <OtherNodeCell node={row.node} link={link} />;
                 const kindText = kindLabel(row.node && row.node.kind, WORDS);
                 return (
@@ -514,7 +515,7 @@ export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: prop
             aria-pressed={chosenSet.has(t.type)}
             onClick={() => updateView(toggleRelType(view, t.type, allTypeNames))}
           >
-            <code className="mono">{t.type}</code>
+            <code className="mono"><TypeName type={t.type} /></code>
             {' '}
             <span className="explorer-choice-count">{countText(t.count)}</span>
           </button>

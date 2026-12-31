@@ -648,9 +648,10 @@
 }
 @media (forced-colors: active) {
   [data-skin="2"] .explorer .explorer-several .explorer-choice[aria-pressed="true"]:is(*, :hover) {
-    border: 2px solid ButtonText;
-    background: SelectedItem;
-    color: SelectedItemText;
+    padding: 1px 13px;                       /* with the wider edge, the size of an unpressed one */
+    border: 4px double Highlight;
+    background: Canvas;                      /* the browser paints this behind words, whatever their button's ground is */
+    color: CanvasText;
   }
   [data-skin="2"] .explorer .explorer-several .explorer-choice:is(:disabled, [aria-disabled="true"]) {
     border: 1px solid GrayText;
@@ -731,7 +732,11 @@
 }
 @media (max-width: 1023px) {
   [data-skin="2"] .explorer .explorer-woven .explorer-rel-change-table:not(.explorer-table-folded) tr {
-    grid-template-columns: minmax(max-content, calc(var(--tp-lane) + 27%)) minmax(0, 4.5fr) minmax(0, 2.5fr) auto;
+    grid-template-columns: minmax(0, calc(var(--tp-lane) + 27%)) minmax(0, 4.5fr) minmax(0, 2.5fr) auto;
+  }
+  /* By its rows, to outweigh what the narrow box above gives a row's last cell. */
+  [data-skin="2"] .explorer .explorer-woven .explorer-rel-change-table:not(.explorer-table-folded) > tbody > tr > td.explorer-rel-controls {
+    padding-left: var(--tp-lane);
   }
 }
 /* Lists of checks and validation nodes drawn as lines with threads down the left side. */

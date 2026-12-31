@@ -17,6 +17,7 @@ const { parseCss } = require('./appearance-setting.test.js').helpers;
 const { INTEGRATION_WORDS } = require('../src/lib/explorerIntegrationGraph.js');
 const { TRUST_WORDS } = require('../src/lib/explorerTrust.js');
 const { NOT_SET } = require('../src/lib/explorerConcept.js');
+const { typeSegments } = require('../src/lib/explorerRelationship.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -732,12 +733,20 @@ test('LC15: Control 7 (TrustLens) carries explorer-several, keeps words and pres
     const second = all(byClass(tree(), 'explorer-trust-controls')[0], (n) => n.type === 'button')[1];
     same(second.props['aria-disabled'], true, 'unavailable second button keeps aria-disabled');
     assert(second.props['aria-describedby'], 'unavailable second button keeps aria-describedby');
-    // Pressing the unavailable button must do nothing while aria-disabled is set.
-    await press(app.env, second);
+    // A press on it does nothing. With a line of the picture chosen, a press that got through would let the line go and
+    // close its preview (handleToggleOnly in GraphPicture.jsx), though the control itself would look the same.
+    await press(app.env, byClass(tree(), 'explorer-picture-line-target')[0]);
+    await settle(app);
+    const chosenLines = () => all(tree(), (n) => has(n, 'explorer-picture-line-target') && n.props['aria-pressed'] === true).length;
+    same(chosenLines(), 1, 'a line of the picture is chosen');
+    same(byClass(tree(), 'explorer-preview-panel').length, 1, 'its preview is open');
+    await press(app.env, all(byClass(tree(), 'explorer-trust-controls')[0], (n) => n.type === 'button')[1]);
     await settle(app);
     const afterPress = all(byClass(tree(), 'explorer-trust-controls')[0], (n) => n.type === 'button');
     same(afterPress[0].props['aria-pressed'], true, 'first button stays on after pressing unavailable second');
     same(afterPress[1].props['aria-pressed'], false, 'unavailable second button stays unpressed after press');
+    same(chosenLines(), 1, 'the chosen line stays chosen after pressing unavailable second');
+    same(byClass(tree(), 'explorer-preview-panel').length, 1, 'its preview stays open after pressing unavailable second');
     assert(!flat(byClass(tree(), 'explorer-trust-lens')[0]).includes('Showing '), 'no filtered Showing note appears');
   });
 });
@@ -747,6 +756,8 @@ test('LC16: CSS rules for explorer-several match the design in both skins, and c
   const lCss = read('ui/src/skins/linen.css');
   assert(/\.explorer \.explorer-several \.explorer-choice\s*\{[^}]*min-height:\s*46px/.test(kCss), 'Kilim several min-height 46px');
   assert(/\.explorer \.explorer-several \.explorer-choice\s*\{[^}]*margin-right:\s*-8px/.test(kCss), 'Kilim several overlap -8px');
+  const phone = parseCss(kCss).filter((r) => r.context === '@media (max-width: 860px)' && r.selector === '[data-skin="1"] .explorer .explorer-several .explorer-choice');
+  same(phone.map((r) => r.decls), [[['padding-inline', '20px']]], 'Kilim several side padding of 20px at 860px and under');
   assert(/\.explorer \.explorer-several \.explorer-choice\s*\{[^}]*clip-path:\s*polygon\(/.test(kCss), 'Kilim several slanted clip-path');
   assert(/\.explorer \.explorer-several \.explorer-choice:focus-visible\s*\{[^}]*outline-offset:\s*-6px/.test(kCss), 'Kilim several inset focus ring');
   assert(/@media \(forced-colors: active\)[\s\S]*?\.explorer-several \.explorer-choice[\s\S]*?clip-path:\s*none/.test(kCss), 'Kilim forced-colors unclipped border');
@@ -911,7 +922,7 @@ function matchChain(chain, sel) {
   return true;
 }
 
-/** Expand border/border-color/border-width/border-style declarations in cascade order. */
+/** The declared values that win the cascade, with border and padding split into their parts. */
 function resolveProps(rules, chain, allowedContexts) {
   const hits = [];
   rules.forEach((r, order) => {
@@ -935,6 +946,10 @@ function resolveProps(rules, chain, allowedContexts) {
           hits.push({ prop: 'border-style', val: st, spec, order, important });
           hits.push({ prop: 'border-color', val: c, spec, order, important });
         }
+      } else if (prop === 'padding' || prop === 'padding-inline') {
+        const [t, r = t, bt = t, l = r] = clean.split(/\s+(?![^(]*\))/);
+        const sides = prop === 'padding' ? { top: t, right: r, bottom: bt, left: l } : { left: t, right: r };
+        for (const [side, v] of Object.entries(sides)) hits.push({ prop: `padding-${side}`, val: v, spec, order, important });
       } else {
         hits.push({ prop, val: clean, spec, order, important });
       }
@@ -951,7 +966,7 @@ function resolveProps(rules, chain, allowedContexts) {
   return out;
 }
 
-test('LC17: forced-colors rules win the cascade for every several-choice state in Kilim and Linen', () => {
+test('LC17: in forced colours every several-choice button keeps an edge, a pressed one a double edge in the highlight colour on the page\'s own ground, and no state changes a button\'s size', () => {
   const states = [
     ['unpressed', { attrs: { 'aria-pressed': 'false' }, pseudos: [] }],
     ['unpressed:hover', { attrs: { 'aria-pressed': 'false' }, pseudos: ['hover'] }],
@@ -960,50 +975,130 @@ test('LC17: forced-colors rules win the cascade for every several-choice state i
     ['disabled', { attrs: { 'aria-pressed': 'false', disabled: '' }, pseudos: ['disabled'] }],
     ['aria-disabled', { attrs: { 'aria-pressed': 'false', 'aria-disabled': 'true' }, pseudos: [] }],
   ];
+  const FORCED = '@media (forced-colors: active)';
+  const NARROW = '@media (max-width: 860px)';
+  const px = (v) => Number(String(v).replace(/px$/, ''));
   for (const [skin, file] of [['1', 'ui/src/skins/kilim.css'], ['2', 'ui/src/skins/linen.css']]) {
     const rules = parseCss(read(file), { containers: true });
-    const ctx = new Set(['@media (forced-colors: active)']);
-    for (const [name, over] of states) {
-      const chain = [
-        { tag: 'html', classes: [], attrs: { 'data-skin': skin }, pseudos: ['root'] },
-        { tag: 'div', classes: ['explorer'], attrs: {}, pseudos: [] },
-        { tag: 'span', classes: ['explorer-choices', 'explorer-several'], attrs: {}, pseudos: [] },
-        { tag: 'button', classes: ['explorer-choice', 'body-small'], attrs: over.attrs, pseudos: over.pseudos },
-      ];
-      const style = resolveProps(rules, chain, ctx);
-      const label = `${file} (${name})`;
-      assert(style['border-width'] && style['border-width'] !== '0' && style['border-width'] !== '0px', `${label}: border-width must be visible, got ${show(style['border-width'])}`);
-      assert(style['border-style'] === 'solid', `${label}: border-style must be solid, got ${show(style['border-style'])}`);
-      assert(style['border-color'] && style['border-color'] !== 'transparent', `${label}: border-color must be visible, got ${show(style['border-color'])}`);
-      if (skin === '1') {
-        same(style['clip-path'], 'none', `${label}: clip-path removed in forced colours`);
+    for (const [width, ctx] of [['wide', new Set([FORCED])], ['narrow', new Set([FORCED, NARROW, `${NARROW} ${FORCED}`, `${FORCED} and (max-width: 860px)`])]]) {
+      const outer = {};
+      for (const [name, over] of states) {
+        const chain = [
+          { tag: 'html', classes: [], attrs: { 'data-skin': skin }, pseudos: ['root'] },
+          { tag: 'div', classes: ['explorer'], attrs: {}, pseudos: [] },
+          { tag: 'span', classes: ['explorer-choices', 'explorer-several'], attrs: {}, pseudos: [] },
+          { tag: 'button', classes: ['explorer-choice', 'body-small'], attrs: over.attrs, pseudos: over.pseudos },
+        ];
+        const style = resolveProps(rules, chain, ctx);
+        const label = `${file} ${width} (${name})`;
+        const pressed = name.startsWith('pressed');
+        const border = px(style['border-width']);
+        assert(border > 0, `${label}: border-width must be visible, got ${show(style['border-width'])}`);
+        same(style['border-style'], pressed ? 'double' : 'solid', `${label}: border-style`);
+        assert(style['border-color'] && style['border-color'] !== 'transparent', `${label}: border-color must be visible, got ${show(style['border-color'])}`);
+        if (skin === '1') same(style['clip-path'], 'none', `${label}: clip-path removed in forced colours`);
+        if (pressed) {
+          // The browser paints the page's own ground behind words, so a highlight ground would hide the highlight's ink.
+          same([style.background, style.color], ['Canvas', 'CanvasText'], `${label}: the page's own ground and ink`);
+          same([style['border-width'], style['border-color']], ['4px', 'Highlight'], `${label}: the pressed edge`);
+        }
+        if (name === 'disabled' || name === 'aria-disabled') {
+          same([style.color, style['border-color']], ['GrayText', 'GrayText'], `${label}: disabled ink and edge`);
+        }
+        outer[name] = [px(style['padding-top']) + border, px(style['padding-left']) + border];
       }
-      if (name === 'pressed' || name === 'pressed:hover') {
-        same(style.background, 'SelectedItem', `${label}: pressed uses SelectedItem ground`);
-        same(style.color, 'SelectedItemText', `${label}: pressed uses SelectedItemText ink`);
-      }
-      if (name === 'disabled' || name === 'aria-disabled') {
-        same(style.color, 'GrayText', `${label}: disabled uses GrayText ink`);
-        same(style['border-color'], 'GrayText', `${label}: disabled uses GrayText border`);
-      }
+      for (const name of Object.keys(outer)) same(outer[name], outer.unpressed, `${file} ${width} (${name}): edge and padding add up as in an unpressed button`);
     }
+    const forced = rules.filter((r) => r.context.includes('forced-colors') && r.selector.includes('explorer-several'));
+    assert(!/SelectedItem/.test(show(forced)), `${file}: no SelectedItem ground or ink on a several-choice button`);
   }
 });
 
-test('LC18: Word Relationships keeps type names whole with threads beside them, and several-choice buttons stay within 320 px', async () => {
+const HEAD_ROW = ':not(.explorer-table-folded)';
+/** The one rule of a sheet with this context and selector, as an object of its declarations. */
+const ruleOf = (file, context, selector) => {
+  const found = parseCss(read(file), { containers: true }).filter((r) => r.context === context && r.selector === selector);
+  same(found.length, 1, `${file}: one rule ${context} ${selector}`);
+  return Object.fromEntries(found[0].decls);
+};
+
+test('LC18: a relationship type breaks after its underscores alone, and its words, its name and what is copied stay whole', async () => {
+  same(typeSegments('IS_THE_JSON_SCHEMA_FOR'), ['IS_', 'THE_', 'JSON_', 'SCHEMA_', 'FOR'], 'a break after each underscore');
+  same(typeSegments('KNOWS'), ['KNOWS'], 'a name with no underscore is one segment');
+  same(typeSegments('_A__B_'), ['_', 'A_', '_', 'B_'], 'underscores at either end and side by side, with no empty segment');
+  same([typeSegments(''), typeSegments(null), typeSegments(undefined)], [[], [], []], 'no name, no segments');
+  const breaks = (n) => all(n, (x) => x.type === 'wbr').length;
+  const inWhole = (n, type, what) => {
+    assert(text(n).includes(type), `${what}: its text holds ${type}, got ${show(text(n))}`);
+    same(breaks(n), typeSegments(type).length - 1, `${what}: a break after each underscore of ${type}`);
+    // Chromium reads a <wbr> it may see as a space: "IS_ THE_ CONCEPT_ FOR".
+    same(all(n, (x) => x.type === 'wbr' && x.props['aria-hidden'] !== 'true').length, 0, `${what}: no break puts a space in the name read out`);
+  };
   await onLatest(`/explorer/node/${ROVER}/relationships`, { width: 1440 }, (app, tree) => {
     const tables = byClass(tree(), 'explorer-word-rel-table');
     same(tables.length, 2, 'both Word Relationships tables carry explorer-word-rel-table');
+    const types = [...WORD_REL_OUT, ...WORD_REL_IN].map((r) => r.type);
+    const heads = tables.flatMap((t) => all(t, (n) => n.type === 'th' && n.props.scope === 'row'));
+    same(heads.map((h) => text(h)), types, 'each row\'s type');
+    heads.forEach((h, i) => inWhole(h, types[i], 'a Word Relationships row'));
+    const choices = all(byClass(tree(), 'explorer-several')[0], (n) => n.type === 'button');
+    assert(choices.length > 0, 'the type buttons are drawn');
+    choices.forEach((b) => inWhole(b, text(b).split(' ')[0], 'a Word Relationships type button'));
   });
-  const eCss = read('ui/src/pages/explorer/explorer.css');
-  assert(/\.explorer \.explorer-word-rel-table:not\(\.explorer-table-folded\) thead th:first-child\s*\{[^}]*white-space:\s*nowrap/.test(eCss), 'Word Relationships first heading stays on one line above fold');
-  assert(/\.explorer \.explorer-word-rel-table:not\(\.explorer-table-folded\) tbody th\s*\{[^}]*overflow-wrap:\s*normal[^}]*white-space:\s*nowrap/.test(eCss), 'Word Relationships type names stay whole above fold');
-  assert(/\.explorer \.explorer-several\s*\{[^}]*max-width:\s*100%/.test(eCss), 'explorer-several bounded to container width');
-  assert(/\.explorer \.explorer-several \.explorer-choice\s*\{[^}]*max-width:\s*100%[^}]*overflow-wrap:\s*anywhere/.test(eCss), 'several-choice button wraps within 320 px');
+  // A value node has no page, so its row's type is plain words and not a link.
+  const value = { type: 'HAS_A_VALUE', direction: 'out', from: ROVER, to: '4 years', node: { tapestryKey: '4 years', name: null, address: null, kind: 'tapestry-value', isWord: false } };
+  const withValue = (op, q) => (op !== 'list-node-relationships' ? null : ok({
+    node: wordRow(q.get('node'), 'rover'), pov: POV, types: [{ type: value.type, count: 1 }], tagCount: 0, hasAuthor: true,
+    out: { total: 1, matched: 1, offset: 0, relationships: [value] }, in: { total: 0, matched: 0, offset: 0, relationships: [] },
+  }));
+  await onLatest(`/explorer/node/${ROVER}/relationships`, { width: 1440, over: withValue }, (app, tree) => {
+    const head = all(byClass(tree(), 'explorer-word-rel-table')[0], (n) => n.type === 'th' && n.props.scope === 'row')[0];
+    same(byClass(head, 'explorer-link').length, 0, 'the type of a value node\'s row is no link');
+    inWhole(head, value.type, 'the type of a value node\'s row');
+  });
+  await onLatest(`/explorer/concept/${DOG}/relationships`, { width: 1440 }, (app, tree) => {
+    const choices = all(byClass(tree(), 'explorer-several')[0], (n) => n.type === 'button');
+    same(choices.length > 0, true, 'the concept\'s type buttons are drawn');
+    choices.forEach((b) => inWhole(b, text(b).split(' ')[0], 'a concept Relationships type button'));
+  });
+  await onLatest('/explorer/picture', { width: 1440 }, (app, tree) => {
+    const choices = all(byClass(tree(), 'explorer-picture-types')[0], (n) => n.type === 'button');
+    assert(choices.length > 0, 'the picture\'s type buttons are drawn');
+    choices.forEach((b) => {
+      inWhole(b, text(b), 'a picture\'s type button');
+      // The button is a flex box: with no element around the name, each segment would be a box of its own.
+      same(b.children.length, 1, 'the name is one box in the button');
+    });
+  });
+});
+
+test('LC19: the type column of Word Relationships has the lane beside it and room to break, and several-choice buttons stay within 320 px', () => {
+  const E = 'ui/src/pages/explorer/explorer.css';
+  same(ruleOf(E, '', `.explorer .explorer-word-rel-table${HEAD_ROW} thead th:first-child`), { 'white-space': 'nowrap' }, 'the first heading stays on one line above the fold');
+  const held = parseCss(read(E), { containers: true }).filter((r) => r.selector.includes('.explorer-word-rel-table') && r.selector.includes('tbody'));
+  same(held, [], 'no rule keeps a type name on one line');
+  same(ruleOf(E, '', '.explorer .explorer-several'), { 'max-width': '100%' }, 'the group is no wider than its container');
+  same(ruleOf(E, '', '.explorer .explorer-several .explorer-choice'), { 'max-width': '100%', 'flex-wrap': 'wrap', 'overflow-wrap': 'anywhere', 'text-align': 'left' }, 'a button is no wider either: its count goes under its name, and the name breaks');
   for (const [skin, file] of [['1', 'ui/src/skins/kilim.css'], ['2', 'ui/src/skins/linen.css']]) {
-    const css = read(file);
-    assert(new RegExp(`\\[data-skin="${skin}"\\] \\.explorer \\.explorer-woven \\.explorer-word-rel-table:not\\(\\.explorer-table-folded\\) > :is\\(thead, tbody\\) > tr > th:first-child\\s*\\{[^}]*box-sizing:\\s*content-box`).test(css), `${file}: thread lane added outside column width via content-box`);
-    assert(new RegExp(`\\[data-skin="${skin}"\\] \\.explorer \\.explorer-woven \\.explorer-rel-change-table:not\\(\\.explorer-table-folded\\) tr\\s*\\{[^}]*grid-template-columns:\\s*minmax\\(max-content,`).test(css), `${file}: <=1023px grid keeps room for thread lane and whole type name`);
+    const at = `[data-skin="${skin}"] .explorer .explorer-woven`;
+    same(ruleOf(file, '', `${at} .explorer-word-rel-table${HEAD_ROW} > :is(thead, tbody) > tr > th:first-child`), { 'box-sizing': 'content-box', ...(skin === '1' ? { 'min-width': '0' } : {}), 'padding-right': 'var(--space-2)' }, `${file}: the lane stands beside the column, not in it`);
+    same(ruleOf(file, '@media (max-width: 1023px)', `${at} .explorer-rel-change-table${HEAD_ROW} tr`)['grid-template-columns'].startsWith('minmax(0, calc(var(--tp-lane) + '), true, `${file}: under 1024 px the first track is as wide in every row, the lane included`);
+  }
+});
+
+test('LC20: under 1024 px "Move" and "Remove" start beside the threads, whatever the width of the list\'s box', () => {
+  for (const [skin, file] of [['1', 'ui/src/skins/kilim.css'], ['2', 'ui/src/skins/linen.css']]) {
+    const rules = parseCss(read(file), { containers: true });
+    const sel = `[data-skin="${skin}"] .explorer .explorer-woven .explorer-rel-change-table${HEAD_ROW} > tbody > tr > td.explorer-rel-controls`;
+    same(ruleOf(file, '@media (max-width: 1023px)', sel)['padding-left'], 'var(--tp-lane)', `${file}: the lane before the controls`);
+    // The rules for a narrow box set the last cell's left padding too, so this one has to win over each of them.
+    const mine = rules.findIndex((r) => r.selector === sel);
+    const others = rules.map((r, i) => ({ ...r, i })).filter((r) => r.context.startsWith('@container') && /explorer-table-close/.test(r.selector) && /td:last-child$/.test(r.selector) && r.decls.some(([p]) => p === 'padding-left'));
+    assert(others.length > 0, `${file}: the narrow box's rule for the last cell is there`);
+    for (const o of others) {
+      const c = cmpSpec(specOf(sel), specOf(o.selector));
+      assert(c > 0 || (c === 0 && mine > o.i), `${file}: outweighed by ${o.context} ${o.selector}`);
+    }
   }
 });
 

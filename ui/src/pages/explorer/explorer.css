@@ -2334,12 +2334,9 @@
 .explorer .explorer-word-rel-heading {
   margin: 0;
 }
-/* A word relationship's type name stays whole above the fold width, and its heading stays on one line. */
+/* The type column is at least as wide as its heading on one line, so a type name breaks after an underscore
+   (TypeName.jsx) before it breaks inside a word. */
 .explorer .explorer-word-rel-table:not(.explorer-table-folded) thead th:first-child {
-  white-space: nowrap;
-}
-.explorer .explorer-word-rel-table:not(.explorer-table-folded) tbody th {
-  overflow-wrap: normal;
   white-space: nowrap;
 }
 .explorer .explorer-word-rel-other {

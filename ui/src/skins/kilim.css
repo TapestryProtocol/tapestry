@@ -942,6 +942,7 @@
 }
 [data-skin="1"] .explorer .explorer-woven .explorer-word-rel-table:not(.explorer-table-folded) > :is(thead, tbody) > tr > th:first-child {
   box-sizing: content-box;
+  min-width: 0;                              /* its name can break, so in a narrow box it leaves the room to the others */
   padding-right: var(--space-2);
 }
 [data-skin="1"] .explorer .explorer-woven .explorer-table tbody td:last-child {
@@ -998,7 +999,7 @@
 }
 @media (max-width: 860px) {
   [data-skin="1"] .explorer .explorer-several .explorer-choice {
-    padding-inline: 16px;
+    padding-inline: 20px;
   }
 }
 @media (forced-colors: active) {
@@ -1012,13 +1013,19 @@
     clip-path: none;
   }
   [data-skin="1"] .explorer .explorer-several .explorer-choice[aria-pressed="true"]:is(*, :hover) {
-    border: 2px solid ButtonText;
-    background: SelectedItem;
-    color: SelectedItemText;
+    padding: 2px 22px;                       /* with the wider edge, the size of an unpressed one */
+    border: 4px double Highlight;
+    background: Canvas;                      /* the browser paints this behind words, whatever their button's ground is */
+    color: CanvasText;
   }
   [data-skin="1"] .explorer .explorer-several .explorer-choice:is(:disabled, [aria-disabled="true"]) {
     border: 2px solid GrayText;
     color: GrayText;
+  }
+}
+@media (forced-colors: active) and (max-width: 860px) {
+  [data-skin="1"] .explorer .explorer-several .explorer-choice[aria-pressed="true"]:is(*, :hover) {
+    padding-inline: 18px;
   }
 }
 /* The choices one under the other are bars of one list, as the rows are. */
@@ -1127,9 +1134,10 @@
     gap: 5px;
   }
   [data-skin="1"] .explorer .explorer-woven .explorer-rel-change-table:not(.explorer-table-folded) tr {
-    grid-template-columns: minmax(max-content, calc(var(--tp-lane) + 27%)) minmax(0, 4.5fr) minmax(0, 2.5fr) auto;
+    grid-template-columns: minmax(0, calc(var(--tp-lane) + 27%)) minmax(0, 4.5fr) minmax(0, 2.5fr) auto;
   }
-  [data-skin="1"] .explorer .explorer-woven .explorer-rel-change-table:not(.explorer-table-folded) td.explorer-rel-controls {
+  /* By its rows, to outweigh what the narrow box above gives a row's last cell. */
+  [data-skin="1"] .explorer .explorer-woven .explorer-rel-change-table:not(.explorer-table-folded) > tbody > tr > td.explorer-rel-controls {
     padding-left: var(--tp-lane);
   }
 }

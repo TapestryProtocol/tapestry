@@ -7,6 +7,7 @@ import {
 import { Button } from './ds/Button';
 import Parts from './Parts';
 import ScrollBox from './ScrollBox';
+import TypeName from './TypeName';
 import useFilterBox from './useFilterBox';
 import { GAP, barEnd } from './useSheet';
 import Loom from '../../skins/Loom';
@@ -411,7 +412,7 @@ export default function ExplorerTable({
           <span className="explorer-choices explorer-several">
             {types.map(({ type: t, count }) => (
               <button key={t} type="button" className="explorer-choice body-small" aria-pressed={chosen.includes(t)} onClick={() => pressType(t)}>
-                <code className="mono">{t}</code>
+                <code className="mono"><TypeName type={t} /></code>
                 {' '}
                 <span className="explorer-choice-count">{countText(count)}</span>
               </button>

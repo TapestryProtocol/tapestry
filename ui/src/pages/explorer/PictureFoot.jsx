@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { WORDS, fill } from '@tapestry/explorerWords';
 import { legendLines } from '@tapestry/explorerPicture';
+import TypeName from './TypeName';
 
 /**
  * Reusable foot of a picture card (story tapestry-explorer-search-tapestries/3; ADR
@@ -148,7 +149,7 @@ export default function PictureFoot({
                 aria-pressed={pressedTypes.includes(type)}
                 onClick={() => onToggleType(type)}
               >
-                {type}
+                <span><TypeName type={type} /></span>
               </button>
             ))}
           </span>

@@ -21,6 +21,9 @@ The LC tests are in `test/tapestry-explorer-lists-and-choices.test.js`. Each tes
 | AC1, AC2 | LC8 | Health Audit Overview checks: `markThreads` over `ol > li`, each row answers independently as reads arrive or fail; verdict line stays outside the woven wrapper |
 | AC1, AC2 | LC9 | Node Status checks: `markThreads` over `ol > li`, Validation under rows while pending and over once settled; separate layer from the shared table below |
 | AC1, AC2, AC6 | LC10 | Word "Validation nodes": `markThreads` over `ul > li`, under rows while "Checking…" and for "No mark", left over "Passes", right over "Fails"; reasons stay inside the row bar |
+| AC8 | LC20 | Under 1024 px the controls' cell has the lane before it in both stylesheets, and that rule outweighs each narrow-box rule for a row's last cell |
+| AC9 | LC18 | `typeSegments` on names with, without, doubled, leading and trailing underscores and on no name; a hidden break after each underscore in both tables and on the type buttons of a concept, a word and a picture, with the text whole |
+| AC9 | LC19 | Stylesheets: the heading on one line, no rule that keeps a name on one line, the lane beside the first column and not in it, and a first grid track under 1024 px that is the same in every row |
 
 ## Guard suites
 - `test/brain-threads.test.js` (`TH15`): strict allowlist of components that may render `<Loom>`.
@@ -33,3 +36,5 @@ The LC tests are in `test/tapestry-explorer-lists-and-choices.test.js`. Each tes
 - Whether the threads stand beside the right rows visually, including when a move card or "Show details" expands or when rows change height as checks arrive.
 - Whether row heights in Kilim at 1440 px grow beyond bar padding compared with before.
 - Whether any list scrolls sideways unexpectedly at 320 or 390 px.
+- Whether "Move" stands clear of the drawn threads at every width from 861 to 1023 px, with the preview open and closed.
+- Where `IS_THE_JSON_SCHEMA_FOR` and `IS_THE_PROPERTY_TREE_GRAPH_FOR` break with the preview open at 1024, 1280, 1366 and 1440 px, what room "The other node" keeps, and the name the browser gives assistive technology.

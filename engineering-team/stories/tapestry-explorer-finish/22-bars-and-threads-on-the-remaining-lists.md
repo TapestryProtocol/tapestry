@@ -18,6 +18,8 @@ As a reader, I want the remaining Explorer lists to share the bars, threads, and
 - [ ] AC5: Given Core nodes with an open preview, then the selected row takes the dark bar tone in Kilim.
 - [ ] AC6: Given a concept's Health Audit tab or a word's Validation nodes at 320 px, then each row wraps inside its bar without horizontal overflow. Health Audit pages keep their 760 px floor and do not fold.
 - [ ] AC7: Given any of the nine lists, then no word on any page is added or changed (only existing column headings repeated in folded rows). Columns, order, paging, filters, empty states, and links stay as they were.
+- [ ] AC8: Given a word's Relationships from 861 to 1023 px, when a row has "Move" and "Remove", then they start beside the threads, where the row's name starts, in both looks.
+- [ ] AC9: Given a word's Relationships at any width, with the preview open or closed, when a relationship type is too long for its column, then its name breaks after an underscore, the other columns keep their room, and what is read out or copied is the whole name.
 
 ## Concepts touched
 None.

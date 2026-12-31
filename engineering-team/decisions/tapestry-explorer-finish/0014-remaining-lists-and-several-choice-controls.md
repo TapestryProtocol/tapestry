@@ -53,3 +53,18 @@ Containers holding several-choice toggle buttons carry `explorer-several`, leavi
 - `src/lib/threads.js`, `ui/src/pages/explorer/{CoreNodesTable,WordRelationships,NonWordPage,WordPartBlock,NodeReduction,ConceptHealthAudit,HealthAuditOverview,NodeStatus,ValidationNodes,ExplorerTable,NodesTable,TapestryNodesTable,GraphGraphical,PictureFoot,TrustLens}.jsx`.
 - `ui/src/pages/explorer/{explorer.css,explorer-graphical.css}`, `ui/src/skins/{kilim.css,linen.css}`.
 - `test/tapestry-explorer-lists-and-choices.test.js`, `test/brain-threads.test.js`, `test/tapestry-explorer-kilim.test.js`, `test/registry.js`.
+
+## Amendment 1 (2026-12-31, after a look at the built pages): the pressed mark in forced colours, names that break at underscores, and the lane beside "Move"
+
+**A pressed several-choice button in forced colours has a double edge.** Under `forced-colors: active` it keeps the page's own ground and ink (`Canvas`, `CanvasText`) and takes a `4px double Highlight` edge, in both looks. The `SelectedItem` ground it had could not be read in a dark theme, because Chromium paints the page's ground behind words whatever ground their button has, and `SelectedItemText` is dark there. An unpressed button keeps a solid edge (2 px in Kilim, 1 px in Linen) and an unavailable one a `GrayText` edge and ink. The wider edge is taken out of the pressed button's padding, so pressing a button never changes its size or moves the ones beside it.
+
+**The name of a relationship type breaks after an underscore.** `typeSegments` in `src/lib/explorerRelationship.js` cuts a name after each underscore, and `ui/src/pages/explorer/TypeName.jsx` puts a `<wbr>` between the parts. The text of the page, a copied name and the name given to assistive technology stay whole. The `<wbr>` is `aria-hidden`, since Chromium otherwise reads each one as a space. It is used in a word's Relationships tables and on the three controls whose buttons carry type names (a concept's Relationships, a word's Relationships and the foot of a graph's picture). Other pages that print a type name are as they were.
+
+In a word's Relationships the type names no longer stay on one line. The column is at least as wide as its heading, which does stay on one line, so a name breaks inside a word only where one part of it is wider than the column. That is the shared `overflow-wrap: anywhere` of every Explorer table. `break-word` was tried and left out: a table column cannot be narrower than its longest part under it, so a name of 60 letters with no underscore pushed "Preview", "Move" and "Remove" out of the list. Under 1024 px the first track of the grid no longer grows with a row's own name, so the cells of every row stand in line.
+
+**"Move" and "Remove" start beside the threads.** From 861 to 1023 px those controls stand under a row's text. Linen now gives them the lane Kilim gave them, and in both looks the rule outweighs the one for a narrow box.
+
+**Kilim's several-choice buttons keep 20 px at their sides at 860 px and under**, as drawn. The width of the group and the break in a long name are enough to keep a concept's Relationships within 320 px.
+
+- `test/tapestry-explorer-lists-and-choices.test.js` (LC15 to LC20), `test/tapestry-explorer-kilim.test.js`.
+- **Firmware reinstall required?** No.

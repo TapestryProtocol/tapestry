@@ -18,6 +18,8 @@ As a reader, I want controls that accept several choices at once to share one di
 - [ ] AC5: Given Control 6 (PictureFoot relationship types), the heading "Relationship types" stands above a wrapper `span.explorer-choices.explorer-several` holding the buttons.
 - [ ] AC6: Given Control 7 (TrustLens controls), both controls remain pressed buttons using their existing words ("Shade by trust", "Only concepts by trusted authors") without adding "On" or "Off", keeping `aria-disabled` and `aria-describedby` when unavailable.
 - [ ] AC7: Given any of the seven controls, each button keeps its exact existing classes, `aria-pressed`, words, count, order, disabled rule, and action; pressing one leaves all siblings unchanged. Choices of one never carry `explorer-several`.
+- [ ] AC8: Given forced colours in a light or a dark theme, when a button of the seven controls is pressed, then its words are readable on the page's own ground and a double edge in the highlight colour marks it, an unavailable one is grey, and pressing a button changes neither its size nor the place of the others.
+- [ ] AC9: Given a screen of 320 px, when a button's name is longer than the screen is wide, then the button stays within the screen and the name breaks after an underscore.
 
 ## Concepts touched
 None.
