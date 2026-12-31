@@ -90,7 +90,7 @@ function brainPages(dist, session) {
     return Promise.all(readings.map((p) => pageFileAt(older, p))).then((files) => {
       const file = files.find(Boolean);
       if (!file) return next();
-      // A session that can't be loaded is nobody's.
+      // Here, a session that can't be loaded is nobody's.
       return session(req, res, () => sendKeptPage(file, req, res, next));
     }).catch(next);
   };
@@ -127,7 +127,12 @@ function getsOlderPages(req) {
   return isToldOfTheBrain(req);
 }
 
+/**
+ * A page that isn't there. On a brain the owner can get a page where someone else gets this, so every one of these answers is
+ * kept from shared caches and asked for again, whatever was asked for.
+ */
 function sendNotFound(res) {
+  if (isV2()) res.set('Cache-Control', 'private, no-cache');
   res.status(404).type('text/plain').send('Not found\n');
 }
 

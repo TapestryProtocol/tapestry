@@ -40,11 +40,13 @@ The account menus follow. In `ui/src/config/avatarMenuLinks.js` the entry Legacy
 
 ### Decision 3: The file decides
 
-`brainPages` asks the disk for the real path of what a request leads to, below `public/`, and reads the path both as it is and without `/control` or `/legacy` at its start. When that is an `.html` file, the step answers and the static folders don't see the request. The step loads the session itself, for those requests alone, because it stands above the place where the app loads it. The static folders on a brain no longer look for an `index.html` or add a slash to a folder's address.
+`brainPages` asks the disk for the real path of what a request leads to, below `public/`, and reads the path both as it is and without `/control` or `/legacy` at its start. When that is an `.html` file, the step answers and the static folders don't see the request. The step loads the session itself, for those requests alone, because it stands above the place where the app loads it. When the session can't be loaded there, the caller counts as nobody. A kept page's own address passes on to the app's own session step, which answers a failure of the store with `500` at every address. The static folders on a brain no longer look for an `index.html` or add a slash to a folder's address.
 
 ### Decision 4: One address each
 
 A kept page is served at its own address under `/legacy/`, and the dashboard at `/legacy/` and `/legacy/index.html`. Its other addresses answer the owner and the admins with a `302` to it. The address comes from the list and the query from the request.
+
+The redirect has `Cache-Control: private, no-cache`, and so has the plain `Not found` on a brain, for a name that is no file too. At one address the owner gets a page or a redirect and someone else gets `Not found`, so a cache that people share keeps none of them. Off a brain the plain answer has no such header.
 
 ### Decision 5: The pieces, and links to pages that aren't there
 

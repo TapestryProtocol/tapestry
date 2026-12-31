@@ -13,12 +13,12 @@ BO tests are in `test/brain-older-pages.test.js`, OP tests in `test/older-pages.
 |---|---|---|
 | AC1 | BO1: the list; BO3: the four pages for the owner and an admin; BO7: the pieces; TI4, TI10: the tab and the line | the step above the static folders left out: BO3, BO4, BO5, BO6, BO7, TI10 |
 | AC2 | BO5: every other page file, at each of its addresses and spellings, for five kinds of caller; TI10 | the other files served to the owner: BO5, BO6, TI10. The path read one way only: BO3, BO4, BO5, BO7, TI10 |
-| AC3 | BO2: who gets the pages; BO4: one answer for a visitor, a guest and a local caller; BO6: a session that can't be read, and a private brain; OP6 | everyone gets them: BO2, BO4, BO6, OP6, TI10. The redirect given to everyone: BO3, BO4, BO6, TI10 |
+| AC3 | BO2: who gets the pages; BO4: one answer for a visitor, a guest and a local caller, a name that is no file included, and its cache header; BO6: a session that can't be read, above the static folders and at a page's own address, and a private brain; OP6 | everyone gets them: BO2, BO4, BO6, OP6, TI10. The redirect given to everyone: BO3, BO4, BO6, TI10. The cache header left off `Not found`: BO4, BO5, BO6, OP3 |
 | AC4 | BO3 | the query left off: BO3. A shared cache allowed to keep the redirect: BO3. The address without a folder left as it was: BO3, BO4, BO5 |
 | AC5 | BO7: every menu, and the footer; BO8: every link in the four pages | the owner's whole menu: BO7. The usual footer: BO7. The style rule empty: BO8. The mark left off a link: BO8 |
 | AC6 | BO9: the three menus, by install and by caller | the entry for everyone: BO9. A menu that doesn't pass on the firmware: BO9 |
-| AC7 | BO10: the task page; BO11: the two admin pages; BO12: the dashboard and the analysis page. A name with angle brackets, an ampersand and quotes goes through the pages' own scripts | one value on each page left out: BO10, BO11, BO12. Another name for Run Task: BO10. Another name for Remove: BO11 |
-| AC8 | OP1, OP2, OP5: every page for every caller off a brain; TI11: the static folders; BO8, BO9 | |
+| AC7 | BO10: the task page; BO11: the two admin pages; BO12: the dashboard and the analysis page. A name with angle brackets, an ampersand and quotes goes through the pages' own scripts | one value on each page left out: BO10, BO11, BO12. Another name for Run Task: BO10. Another name for Remove: BO11. A picture's address or an administrator's key left as it is: BO11 |
+| AC8 | OP1, OP2, OP3, OP5: every page for every caller off a brain, and the plain answer without the cache header; TI11: the static folders; BO8, BO9 | the cache header sent off a brain too: OP3 |
 
 ## Verification
 

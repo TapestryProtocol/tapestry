@@ -125,6 +125,8 @@ test('OP3: a name that is not a page gets the plain answer at both addresses, fo
     for (const name of NAMES) for (const at of ['/legacy/', '/']) for (const [who, more] of callers) {
       const r = await app.ask({ path: `${at}${name}.html`, ...more });
       assert(isPlain(r, 404, NOT_FOUND), `${install}, ${who}, ${at}${name.slice(0, 60)}.html: the plain answer; got ${said(r)}`);
+      const kept = r.headers['cache-control'];
+      assert(kept === (firmware === 'v2' ? 'private, no-cache' : undefined), `${install}, ${who}, ${at}${name.slice(0, 60)}.html: got Cache-Control ${kept}`);
     }
     const head = await app.ask({ method: 'HEAD', path: '/legacy/no-such-page.html' });
     assert(head.status === 404 && head.text === '', `${install}, HEAD: got ${said(head)}`);

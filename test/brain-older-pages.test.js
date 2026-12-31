@@ -45,7 +45,7 @@ const url = (p) => p.split('/').map(encodeURIComponent).join('/');
 const said = (r) => `${r.status} ${show(r.headers.location)} ${show(r.text.slice(0, 80))}`;
 /** An answer as a caller sees it, without the time it was given. */
 const whole = (r) => { const { date, ...headers } = r.headers; return show([r.status, headers, r.text]); };
-const plain = (r) => r.status === 404 && r.text === NOT_FOUND && r.headers['content-type'] === 'text/plain; charset=utf-8' && !r.headers.location;
+const plain = (r) => r.status === 404 && r.text === NOT_FOUND && r.headers['content-type'] === 'text/plain; charset=utf-8' && r.headers['cache-control'] === PRIVATE_CACHE && !r.headers.location;
 
 /** Every page file and piece of a page under public/. */
 const FILES = fs.readdirSync(PUBLIC, { withFileTypes: true, recursive: true })
@@ -149,10 +149,14 @@ test('BO3: a kept page answers the owner and an admin at its own address, and ev
   }
 }));
 
-test('BO4: to anyone else a kept page, a piece and a dropped page are one plain answer, at every address', () => withApp({}, async (app, callers) => {
+test('BO4: to anyone else a kept page, a piece, a dropped page and a name that is no file are one plain answer, at every address', () => withApp({}, async (app, callers) => {
   for (const who of ['visitor', 'local', 'guest']) {
     const want = await app.ask({ path: '/legacy/about.html', ...callers[who] });
-    assert(plain(want), `${who}: the plain answer; got ${said(want)}`);
+    assert(plain(want), `${who}: the plain answer, for no shared cache; got ${whole(want)}`);
+    for (const p of ['/legacy/no-such-page.html', '/no-such-page.html']) {
+      const r = await app.ask({ path: p, ...callers[who] });
+      assert(whole(r) === whole(want), `${who}, ${p}: got ${whole(r)}`);
+    }
     for (const f of [...Object.keys(KEPT), ...PIECES]) for (const p of [...addressesOf(f), ...spellingsOf(f)]) {
       const r = await app.ask({ path: `${p}?a=1`, ...callers[who] });
       assert(whole(r) === whole(want), `${who}, ${p}: got ${whole(r)}`);
@@ -173,11 +177,17 @@ test('BO5: every other page file is not found, at each of its addresses and spel
   for (const p of ['/css/common.css', '/control/css/common.css', '/legacy/components/header/header.js', '/img/brainstorm010.svg']) assert((await app.ask({ path: p })).status === 200, `${p}: the other files are served`);
 }));
 
-test("BO6: a session that can't be read is nobody's, and a private brain sends a visitor to its sign-in page", async () => {
+test("BO6: a session that can't be read gets no older page, and a private brain sends a visitor to its sign-in page", async () => {
   await withApp({}, async (app, callers) => {
     await app.failNextRead('stopped');
     const r = await app.ask({ path: '/pages/manage/task.html', ...callers.owner });
     assert(plain(r), `got ${said(r)}`);
+    // Below the static folders the app loads the session for every address alike, and says that it couldn't.
+    for (const p of ['/legacy/task.html', '/legacy/', '/legacy/about.html']) {
+      await app.failNextRead('stopped');
+      const own = await app.ask({ path: p, ...callers.owner });
+      assert(own.status === 500 && !own.text.includes(MARK) && !own.text.includes('footer.js'), `${p}: the app's own answer and no page; got ${said(own)}`);
+    }
   });
   await withApp({ readAccess: 'private' }, async (app, callers) => {
     for (const p of ['/legacy/', '/pages/manage/task.html', '/legacy/about.html']) {
@@ -329,21 +339,33 @@ test("BO10: the task page writes the values it shows as text, and its Run Task b
   list.element('run-with-customer-btn').listeners.click({});
   assert(show(ran) === show([VALUE]), `the button runs the page's own task; got ${show(ran)}`);
 
+  const calls = [];
+  const runner = runPage('pages/manage/task.html', { fetch: async (at) => { calls.push(at); return { json: async () => ({ success: true }) }; } });
+  await runner.run('executeTask(name, { pubkey: name, customerName: name })', { name: VALUE });
+  const [run] = calls.filter((at) => at.startsWith('/api/run-task'));
+  assert(run === `/api/run-task?taskName=${encodeURIComponent(VALUE)}&pubkey=${encodeURIComponent(VALUE)}&customerName=${encodeURIComponent(VALUE)}`, `what is asked for; got ${run}`);
+
   p.run('showExecutionModal(name, { customerName: name, pubkey: "a".repeat(64) }); updateExecutionModal({ success: true, message: name }); displayError(name)', { name: VALUE });
   writtenAsText('a run and its result', p.body.html, 4);
   writtenAsText('an error', p.element('error-container').html);
 });
 
 test("BO11: the admin pages write a profile's values as text, and the Remove button takes the admin's name from the page", () => {
+  const PICTURE = 'https://ann.example/ann.png?size="big"&of=<ann>';
   const list = runPage('pages/manage/manage-administrators.html');
-  list.run('renderAdmins([{ pubkey: name, npub: "", name, nip05: name }])', { name: VALUE });
+  list.run('renderAdmins([{ pubkey: name, npub: "", name, nip05: name, picture }])', { name: VALUE, picture: PICTURE });
   const { inner } = list.element('adminList');
   writtenAsText('the list', inner, 3);
   assert(inner.includes(`<button class="admin-remove-btn" data-pubkey="${TEXT}" data-name="${TEXT}" onclick="removeAdmin(this.dataset.pubkey, this.dataset.name)">Remove</button>`), `the button; got ${inner}`);
+  assert(inner.includes(`<a href="/legacy/manage-administrator.html?pubkey=${escaped(encodeURIComponent(VALUE))}" `), `the link to the admin's page; got ${inner}`);
+  assert(inner.includes(`<img src="${escaped(PICTURE)}" class="admin-avatar"`), `the picture; got ${inner}`);
   const one = runPage('pages/manage/manage-administrator.html');
-  one.run('renderProfile("a".repeat(64), { name, npub: name, lud16: name, website: "https://ann.example/?q=" + name })', { name: VALUE });
+  one.run('renderProfile("a".repeat(64), { name, npub: name, lud16: name, website: "https://ann.example/?q=" + name, picture })', { name: VALUE, picture: PICTURE });
   writtenAsText('the fields', one.element('profileFields').inner, 4);
+  const avatar = one.element('avatarContainer').inner;
+  assert(avatar.startsWith(`<img src="${escaped(PICTURE)}" class="admin-profile-avatar"`), `the picture; got ${avatar}`);
   const shown = one.element('profileLinks').inner;
+  assert(shown.includes(`<a href="${escaped(`https://njump.me/${encodeURIComponent(VALUE)}`)}" `), `the link to njump.me; got ${shown}`);
   assert(/<a href="\/profile\.html\?pubkey=a+" class="admin-link-item"[^>]* data-not-on-a-brain>👤 Legacy Profile Page<\/a>/.test(shown) && shown.split(HIDDEN).length === 2, `the one link to a page a brain doesn't keep is marked; got ${shown}`);
   for (const [website, link] of [['https://ann.example', true], ['ann.example', true], ['mailto:ann@ann.example', false]]) {
     one.run('renderProfile("a".repeat(64), { name: "Ann", website })', { website });
@@ -352,7 +374,7 @@ test("BO11: the admin pages write a profile's values as text, and the Remove but
   }
 });
 
-test('BO12: the dashboard and the analysis page write names as text, and a value in a link is encoded', () => {
+test('BO12: the dashboard and the analysis page write names as text, and a value in a link is encoded', async () => {
   const own = runPage('pages/index.html');
   const SHORT = `<i>"C"'D'`;
   const customer = { customerName: VALUE, customerId: VALUE, status: VALUE, relayPubkey: SHORT, pubkey: SHORT };
@@ -364,6 +386,9 @@ test('BO12: the dashboard and the analysis page write names as text, and a value
   writtenAsText('a mismatch', own.element('nip85MismatchDetails').inner);
   writtenAsText('a relay key', own.element('nip85NewDetails').inner, 0);
   assert(own.element('nip85NewDetails').inner.includes(`${escaped(SHORT)}...`), 'which is shown');
+  const signer = runPage('pages/index.html', { fetch: async () => ({ ok: true, json: async () => ({ success: true, data: { unsignedEvent: {} } }) }) });
+  await signer.run('window.nostr = { signEvent: async () => ({ id: name }) }; handleCreateAndPublishKind10040("a")', { name: VALUE });
+  writtenAsText('the event published', signer.element('kind10040Published').inner);
 
   const [ann, bob] = [`${VALUE}${'a'.repeat(32)}`, 'b'.repeat(64)];
   const asked = [];
