@@ -70,6 +70,11 @@ const NODES = [...ELEMENTS.slice(0, 3).map((e) => node(e, 'word')), node(ref(k(9
 /** graph check-nodes: the checks of ELEMENTS, each beside its row. */
 const nodeChecks = (q) => ok({ pov: POV, entries: checksIn(q).map((e) => ({ ...e, element: undefined, word: true, row: NODES.find((n) => n.tapestryKey === e.node) })) });
 
+// The lists of the whole graph's Health Audit.
+const FITS = { outcome: 'passes', cause: null };
+const schemaOf = (n, name, match) => ({ tapestryKey: k(n), name, key: name, firmware: false, hasSuperset: true, schemas: [{ tapestryKey: k(n + 10), name: `JSON schema for ${name}`, tapestryJson: FITS, usable: { ...FITS, problem: null }, propertyTree: { ...FITS, primaryProperties: [k(1)] }, propertyTreeMatch: { ...FITS, blockedBy: null, unreadable: 0, differences: { schema: 0, tree: 0, type: 0 }, ...match }, fields: { named: 3, held: 3 } }] });
+const SCHEMAS = [schemaOf(100, 'cat', null), schemaOf(101, 'dog', { outcome: 'fails', cause: 'differs', differences: { schema: 2, tree: 0, type: 0 } }), schemaOf(102, 'pet', { outcome: 'fails', cause: 'no-section' })];
+
 const graph = (over = () => null) => (s) => {
   if (!s.includes('/graph/')) return null;
   const u = new URL(s, 'https://x.example'); const q = u.searchParams; const op = u.pathname.split('/').pop();
@@ -86,6 +91,7 @@ const graph = (over = () => null) => (s) => {
     case 'list-nodes': return ok({ pov: POV, wordKey: WORD, total: NODES.length, matched: NODES.length, offset: 0, nodes: NODES, bound: 50000, held: NODES.length, listed: true });
     case 'list-labels': return ok({ pov: POV, labels: [{ label: 'TapestryNode', count: 4 }], bound: 50000, stored: false });
     case 'check-nodes': return nodeChecks(q);
+    case 'check-json-schemas': return ok({ pov: POV, total: SCHEMAS.length, concepts: SCHEMAS, cursor: null });
     case 'list-concept-relationships': return ok({ pov: POV, total: RELATIONSHIPS.length, relationships: RELATIONSHIPS, cursor: null });
     case 'list-set-links': return setLinks();
     default: return null;
@@ -260,6 +266,13 @@ test('LT13 [AC2]: the nodes of a tapestry, over the two words under \"In by\" th
     same(over[at], [0], 'an entry that is not in the graph');
     same(rows.map((r) => r.includes(thread)), over.map((o) => o.length === 0), 'only a node along a class thread has neither');
   });
+});
+
+const AUDIT = '/explorer/health-audit';
+
+test('LT14 [AC2]: the JSON Schemas of the graph, over \"Match\" and \"Differs\" in the last column, and over no other', async () => {
+  const last = (words) => (said) => said[said.length - 1].startsWith(words);
+  await on(`${AUDIT}/json-schemas`, {}, (app, tree, given) => same(agrees(tree(), given(), last(WORDS.HA30[5]), last(WORDS.HA30[6]), 'JSON Schemas'), [[1], [], [0]], 'the problems first'));
 });
 
 async function run() {

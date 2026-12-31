@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { WORDS, fill } from '@tapestry/explorerWords';
 import { auditOf, TABLE } from '@tapestry/explorerJsonSchemas';
 import { readView, withView } from '@tapestry/explorerTable';
+import { schemaThreads } from '@tapestry/threads';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
 import Mark from './Mark';
@@ -110,6 +111,7 @@ function Audit({ concepts }) {
         onView={onView}
         spec={TABLE}
         columns={columns}
+        rowThreads={schemaThreads}
         choices={choices}
         choicesNote={without && <p className="body-small explorer-audit-without">{without}</p>}
         filterLabel={WORDS.X79[0]}

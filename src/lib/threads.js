@@ -55,6 +55,9 @@ const relationshipThreads = facts((r) => !(Array.isArray(r.listedBy) && r.listed
 /** `rows`: a tapestry's nodes as describe-tapestry answers them. An entry the graph lacks is in the tapestry's list. */
 const tapestryNodeThreads = facts((r) => r._missing === true || r.inBy === 'tapestry-list', (r) => !r._missing && r.inBy === 'concept-graph');
 
+/** `rows`: the JSON Schemas of the graph as auditOf has them. One that matches its property tree, and one that differs. */
+const schemaThreads = facts((r) => r.kind === 'match', (r) => r.kind === 'differs');
+
 // ── The drawing ───────────────────────────────────────────────────────────────────────────────────────────────────
 // Where the threads run in a lane of `lane` px, from the start of a row: [first, second], how far they sway, and how
 // thick they are. `small` is a narrow window, and the key's buttons at any width. Skin 1's are the launch page's list of
@@ -132,4 +135,4 @@ function drawing(skin, { rows, over, threads, tone = rows.map(() => 'white'), sl
   return rows.map((r, i) => `<g transform="translate(${n(r.left)} 0)">${draw({ rows: [r], over: [over[i]], threads, tone: [tone[i]], slant, small: true, key, lead: 3.5, tail: 3.5 })}</g>`).join('');
 }
 
-module.exports = { conceptThreads, threadsByYouOrAnother, markThreads, setThreads, propertyThreads, relationshipThreads, tapestryNodeThreads, drawing };
+module.exports = { conceptThreads, threadsByYouOrAnother, markThreads, setThreads, propertyThreads, relationshipThreads, tapestryNodeThreads, schemaThreads, drawing };
