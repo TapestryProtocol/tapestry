@@ -128,7 +128,7 @@ export default function GraphGraphical({ scope, graphKey, graphName, tablePath, 
             previewOf={previewOf}
             previewOfLine={previewOfLine}
             status={(
-              <div role="group" aria-label={OWN.key} className="explorer-whole-kinds">
+              <div role="group" aria-label={OWN.key} className="explorer-whole-kinds explorer-several">
                 {KINDS.map((type) => (
                   <button key={type} type="button" className="explorer-choice body-small" data-type={type} aria-pressed={!hidden.includes(type)} onClick={() => toggle(type)}>
                     <KindSample />

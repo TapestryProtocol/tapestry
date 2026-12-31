@@ -64,6 +64,24 @@ const statusThreads = facts((r) => r.validation.mark === 'passes', (r) => r.redu
 /** `rows`: the words of Node Reduction as reductionOf has them. Reduced, with Atoms that still match, and ready to be. */
 const reductionThreads = facts((r) => r.state.key === 'reduced' && !r.old, (r) => r.state.key === 'ready');
 
+/** `rows`: a concept's core nodes as coreRows has them. A role that holds a node, not "Not set". */
+const coreNodeThreads = facts((r) => Boolean(r && r.node), null);
+
+/** `rows`: a word's relationships as list-node-relationships answers them. A word, and a set or superset. */
+const wordRelationshipThreads = facts(
+  (r) => Boolean(r && r.node && r.node.kind === 'word'),
+  (r) => Boolean(r && r.node && (r.node.kind === 'set' || r.node.kind === 'superset')),
+);
+
+/** `rows`: a non-word node's relationships, where no column yet carries a fact for a thread to show. */
+const nonWordRelationshipThreads = facts(null, null);
+
+/** `rows`: the fields a JSON Schema names as describe-part answers them. Required, and with a property node. */
+const schemaFieldThreads = facts((f) => Boolean(f && f.required === true), (f) => Boolean(f && f.property && f.property.tapestryKey));
+
+/** `rows`: reasons in the way of reduction as reductionOf has them. Reasons holding words with no other reason. */
+const reductionReasonThreads = facts((r) => Boolean(r && typeof r.only === 'number' && r.only > 0), null);
+
 // ── The drawing ───────────────────────────────────────────────────────────────────────────────────────────────────
 // Where the threads run in a lane of `lane` px, from the start of a row: [first, second], how far they sway, and how
 // thick they are. `small` is a narrow window, and the key's buttons at any width. Skin 1's are the launch page's list of
@@ -141,4 +159,4 @@ function drawing(skin, { rows, over, threads, tone = rows.map(() => 'white'), sl
   return rows.map((r, i) => `<g transform="translate(${n(r.left)} 0)">${draw({ rows: [r], over: [over[i]], threads, tone: [tone[i]], slant, small: true, key, lead: 3.5, tail: 3.5 })}</g>`).join('');
 }
 
-module.exports = { conceptThreads, threadsByYouOrAnother, markThreads, setThreads, propertyThreads, relationshipThreads, tapestryNodeThreads, schemaThreads, statusThreads, reductionThreads, drawing };
+module.exports = { conceptThreads, threadsByYouOrAnother, markThreads, setThreads, propertyThreads, relationshipThreads, tapestryNodeThreads, schemaThreads, statusThreads, reductionThreads, coreNodeThreads, wordRelationshipThreads, nonWordRelationshipThreads, schemaFieldThreads, reductionReasonThreads, drawing };

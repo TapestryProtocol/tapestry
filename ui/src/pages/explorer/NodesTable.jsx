@@ -444,7 +444,7 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
   const buttons = (
     <>
       <div className="explorer-filter-row">
-        <span className="explorer-choices">
+        <span className="explorer-choices explorer-several">
           {LABELS.map(({ label, meaning }) => (
             <LabelButton
               key={label}
