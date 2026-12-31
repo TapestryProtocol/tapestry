@@ -40,13 +40,11 @@ const CONCEPT = { tapestryKey: DOG, name: 'dog', names: { singular: 'dog', plura
 const ELEMENTS = ['alba', 'bruno', 'cleo', 'dora'].map((name, i) => ({ ...wordRow(k(20 + i), name), sets: [ref(SHOW, 'show dogs')] }));
 const OUTCOMES = ['passes', 'fails', 'unchecked'];
 /** The checks of ELEMENTS: one of each mark, and the last element with no check of this concept. */
-const checksOf = (q) => ok({
-  concept: DOG, pov: POV, schemas: [ref(k(60), 'JSON schema for the concept of dogs')],
-  elements: q.getAll('nodes').map((node) => {
+const checksIn = (q) => q.getAll('nodes').map((node) => {
     const outcome = OUTCOMES[ELEMENTS.findIndex((e) => e.tapestryKey === node)];
     return { node, element: true, built: true, builtAt: null, json: 'held', checks: outcome ? [{ schema: ref(k(60), 's'), concept: { ...ref(DOG, 'dog'), key: 'dog' }, outcome, cause: outcome === 'unchecked' ? 'not-built' : null, problem: null, findings: [] }] : [] };
-  }),
 });
+const checksOf = (q) => ok({ concept: DOG, pov: POV, schemas: [ref(k(60), 'JSON schema for the concept of dogs')], elements: checksIn(q) });
 
 const SETS = [
   { ...wordRow(k(40), 'superset for dogs'), superset: true, inside: [], elements: 4 },
@@ -66,6 +64,12 @@ const RELATIONSHIPS = [
   relationship(end(21, 'bruno'), 'IS_A_FRIEND_OF', end(22, 'cleo'), [{ ...ref(k(80), 'concept graph for dogs'), role: 'conceptGraph' }]),
 ];
 
+// Every node of the graph: three words with a mark each, and a node that is no word, which has none.
+const node = (e, kind) => ({ ...wordRow(e.tapestryKey, e.name), labels: ['TapestryNode'], kind, workedOutName: null, concepts: kind === 'word' ? [ref(DOG, 'dog')] : [], description: null });
+const NODES = [...ELEMENTS.slice(0, 3).map((e) => node(e, 'word')), node(ref(k(90), 'kennel club'), 'outside')];
+/** graph check-nodes: the checks of ELEMENTS, each beside its row. */
+const nodeChecks = (q) => ok({ pov: POV, entries: checksIn(q).map((e) => ({ ...e, element: undefined, word: true, row: NODES.find((n) => n.tapestryKey === e.node) })) });
+
 const graph = (over = () => null) => (s) => {
   if (!s.includes('/graph/')) return null;
   const u = new URL(s, 'https://x.example'); const q = u.searchParams; const op = u.pathname.split('/').pop();
@@ -79,6 +83,9 @@ const graph = (over = () => null) => (s) => {
     case 'list-properties': return ok({ pov: POV, total: PROPERTIES.length, properties: PROPERTIES, schemaFields: null, cursor: null });
     case 'list-validation-nodes': return ok({ node: wordRow(SHOW, 'show dogs'), pov: POV, concepts: [ref(k(3), 'set')], validationNodes: [], place: { as: 'set', concept: ref(DOG, 'dog') }, relationshipRecord: false, tapestry: false });
     case 'describe-part': return ok({ node: wordRow(SHOW, 'show dogs'), pov: POV, role: 'set', concept: ref(DOG, 'dog'), set: { parents: [ref(k(40), 'superset for dogs')], children: [], indirectCount: 0 } });
+    case 'list-nodes': return ok({ pov: POV, wordKey: WORD, total: NODES.length, matched: NODES.length, offset: 0, nodes: NODES, bound: 50000, held: NODES.length, listed: true });
+    case 'list-labels': return ok({ pov: POV, labels: [{ label: 'TapestryNode', count: 4 }], bound: 50000, stored: false });
+    case 'check-nodes': return nodeChecks(q);
     case 'list-concept-relationships': return ok({ pov: POV, total: RELATIONSHIPS.length, relationships: RELATIONSHIPS, cursor: null });
     case 'list-set-links': return setLinks();
     default: return null;
@@ -236,6 +243,12 @@ test('LT11 [AC2, AC4, AC5]: the elements in a set, on the set\'s page, are as a 
   await on(SET_AT, {}, (app, tree, given) => same(agrees(tree(), given(), passes, fails, 'a set'), [[0], [1], [], []], 'the rows'));
   await on(SET_AT, { over: (op) => (op === 'check-elements' ? new Promise(() => {}) : null) }, (app, tree, given) => same(agrees(tree(), given(), passes, fails, 'waiting'), [[], [], [], []], 'nothing known'));
   await folds(SET_AT, null, 0, ['alba', `${WORDS.X102[1]} show dogs`, WORDS.W3[0]]);
+});
+
+test('LT12 [AC2, AC4]: every node of the graph, over \"Passes\" and \"Fails\"; a node that is no word has neither, and no row has one until its mark is in', async () => {
+  await on('/explorer/nodes', {}, (app, tree, given) => same(agrees(tree(), given(), passes, fails, 'Nodes'), [[0], [1], [], []], 'the rows'));
+  await on('/explorer/nodes', { over: (op) => (op === 'check-nodes' ? new Promise(() => {}) : null) }, (app, tree, given) => same(agrees(tree(), given(), passes, fails, 'waiting'), [[], [], [], []], 'nothing known'));
+  await on('/explorer/nodes', { width: 390 }, (app, tree) => same(byClass(tree(), 'explorer-table-folded').length, 0, 'the list keeps its columns on a phone'));
 });
 
 async function run() {

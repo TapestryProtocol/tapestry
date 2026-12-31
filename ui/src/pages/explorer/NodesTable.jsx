@@ -6,8 +6,9 @@ import {
   PAGE, FILTER_PAUSE, LABELS, SPEC, requestOf, pagedOf, labelsTail, kindWords, shownName, nameCaption, labelTags,
   conceptsCell, settleLabels, overOf, labelOff,
 } from '@tapestry/explorerNodes';
-import { markCountsOf, markPage, nodeCell, stitchPage } from '@tapestry/explorerNodeMarks';
+import { markCountsOf, markOfEntry, markPage, nodeCell, stitchPage } from '@tapestry/explorerNodeMarks';
 import { isGraphFailure } from '@tapestry/explorerFailure';
+import { markThreads } from '@tapestry/threads';
 import { Button } from './ds/Button';
 import { Card } from './ds/Card';
 import ExplorerTable, { ChoiceButton } from './ExplorerTable';
@@ -522,6 +523,7 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
           onView={onView}
           spec={SPEC}
           columns={columns}
+          rowThreads={(shownRows) => markThreads(shownRows.map((row) => (row.kind === 'word' ? markOfEntry(entries.get(row.tapestryKey)) : null)))}
           filterLabel={WORDS.X79[1]}
           noun={NOUN}
           rowKey={(row) => row.tapestryKey}
@@ -529,6 +531,7 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
           describe={descriptionOf}
           strip={strip}
           wide
+          tableClass="explorer-nodes-table"
           address={address}
           paged={screen.paged}
           totalTail={labelsTail(screen.labels, WORDS)}

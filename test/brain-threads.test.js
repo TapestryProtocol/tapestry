@@ -282,7 +282,7 @@ test('TH15: only the lists named here ask for threads, each by one of its two ru
   assert(files.length > 5, `the tables were found; got ${files.length}`);
   const asks = (prop) => files.filter((f) => new RegExp(`\\s${prop}=`).test(read(`ui/src/pages/explorer/${f}`)));
   same(asks('threads'), ['ConceptsTable.jsx', 'TapestryConceptsTable.jsx'], 'whose choices are the key');
-  same(asks('rowThreads'), ['ElementsTable.jsx', 'PropertiesTable.jsx', 'RelationshipsTable.jsx', 'SetsTable.jsx', 'WordPartBlock.jsx'], 'whose rows say it in words');
+  same(asks('rowThreads'), ['ElementsTable.jsx', 'NodesTable.jsx', 'PropertiesTable.jsx', 'RelationshipsTable.jsx', 'SetsTable.jsx', 'WordPartBlock.jsx'], 'whose rows say it in words');
   const whole = fs.readdirSync(UI('pages/explorer')).filter((f) => /\.jsx$/.test(f) && /<Loom\b/.test(read(`ui/src/pages/explorer/${f}`)));
   same(whole, ['ExplorerTable.jsx', 'PreviewBars.jsx'], 'who draws the layer');
 });
