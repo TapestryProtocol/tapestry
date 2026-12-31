@@ -27,6 +27,9 @@ function serverSays(data) {
   return data.code === 'https-required' ? data.error : data.message;
 }
 
+// How long a sign-out waits for the server before the person is told that it didn't work.
+const SIGN_OUT_WAIT_MS = 15000;
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null); // { pubkey, classification, assistantPubkey, ownAssistantPubkey, customerStatus, signUpOpen, ownKeyUnreadable, profile }
   // AuthProvider sits inside ConfigProvider (main.jsx): refreshUser() also refreshes which key is the owner's own.
@@ -35,7 +38,8 @@ export function AuthProvider({ children }) {
   // Whether this install takes passkeys (ADR security-auth-exposure/0016). The status says so only while it does.
   const [passkeys, setPasskeys] = useState(false);
   // { code, message } | null — surfaced in the shared LoginErrorModal below so
-  // every login entry point reports the reason instead of failing silently.
+  // every login entry point reports the reason instead of failing silently. A
+  // sign-out that failed is shown there too, as SIGN_OUT_FAILED.
   const [loginError, setLoginError] = useState(null);
 
   // Check session status on mount
@@ -203,13 +207,24 @@ export function AuthProvider({ children }) {
     try { await refreshOwnerAssistant?.(); } catch { /* the next load catches up */ }
   }, [refreshOwnerAssistant]);
 
+  // After a good sign-out the page loads again, so the server decides what a visitor sees at this address, and nothing
+  // this page held stays. Until the new page arrives this one still runs, so a save that waits for a signature is told
+  // that nobody is signed in. The promise doesn't settle: whoever waits for it would draw once more before the page goes.
+  // After a sign-out that failed the session may still stand, so the person stays signed in here and is told.
   const logout = useCallback(async () => {
+    setLoginError(null);
+    let ended = false;
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
+      ended = (await fetch('/api/auth/logout', { method: 'POST', signal: AbortSignal.timeout?.(SIGN_OUT_WAIT_MS) })).ok;
     } catch (e) {
       console.error('Logout error:', e);
     }
-    setUser(null);
+    if (ended) {
+      setSessionPubkey(null);
+      window.location.reload();
+      return new Promise(() => {});
+    }
+    setLoginError({ code: 'SIGN_OUT_FAILED' });
   }, []);
 
   return (

@@ -593,12 +593,29 @@ test.describe('/treasure-map — Edit mode: Save', () => {
     await pick(page, pickerButton(page, 'Scores'), 'Bea');
     await saveButton(page).click();
     await expect(saveButton(page)).toHaveText('Saving…');
+    // The sign-out loads the page again. The signer answers while the old page still stands, so the new one waits.
+    let arrive;
+    const arrived = new Promise((resolve) => { arrive = resolve; });
+    await page.route('**/treasure-map', async (r) => { await arrived; await r.continue(); });
+    const reloading = page.waitForRequest((r) => r.isNavigationRequest());
+    // The old page can't be asked anything once it is leaving, so it is told beforehand to answer, and to say if it signs.
+    const said = [];
+    page.on('console', (m) => said.push(m.text()));
+    await page.evaluate(() => {
+      const sign = window.nostr.signEvent;
+      window.nostr.signEvent = (e) => { console.log('asked to sign'); return sign(e); };
+      document.addEventListener('click', (e) => {
+        if (e.target.closest('.bs-usermenu-signout')) setTimeout(() => { console.log('the signer answers'); window.__releaseKey(); }, 1000);
+      });
+    });
     await page.locator('.bs-usermenu-avatar-btn').click();
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await reloading;
+    await page.waitForTimeout(2500);
+    expect(said, 'the signer answered in the old page').toContain('the signer answers');
+    expect(said, 'nothing signed').not.toContain('asked to sign');
+    arrive();
     await expect(main(page).getByText(/sign in/i).first()).toBeVisible();
-    await page.evaluate(() => window.__releaseKey());
-    await page.waitForTimeout(1500);
-    expect(await page.evaluate(() => window.__signCalls), 'nothing signed').toBe(0);
     expect(state.published, 'nothing published').toEqual([]);
     expect(state.relayEvents, 'nothing sent').toEqual([]);
   });

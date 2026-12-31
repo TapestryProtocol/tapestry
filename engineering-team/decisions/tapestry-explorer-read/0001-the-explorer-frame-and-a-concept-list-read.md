@@ -333,3 +333,18 @@ Review round 2 found two of round 1's tests weaker than they claimed, and one ca
 - `graph orient`, and page statements for a Sets or Properties table.
 - The page that cannot read the graph (P15) and the not-found page (P14): later stories.
 - Privacy of the graph (open question 45) and shared deployments (open question 48).
+
+## Amendment 3 (2026-12-31, story security-auth-exposure #37): a good sign-out loads the page again
+
+Decision 3 has the frame check the role once `logout()` settles. Since story security-auth-exposure #37, `logout()` loads the
+page again when the server has ended the session, and doesn't settle then. The loaded page opens with its first check, so an
+owner, an admin and a refused reader all see X26, or on a private instance the server's sign-in page.
+
+`logout()` settles only after a sign-out that isn't known to have worked. The frame's check then asks whether the reader is
+still signed in: X29 or X26 when the session did end and only its answer was lost, and no change when it stands. A private
+instance answers a visitor's check with 401 and not with `unauthenticated`, so the gate now reads a 401 as signed out too.
+
+When that check fails, the page stays as it was, with its account menu, so the reader can press "Sign out" again. This
+replaces X212 there. The gate needs no new field for it: a check that fails while the gate holds a classification changes
+nothing. A read's 403 drops the classification, so the failure of the check it starts still shows X212. The exception is a
+check that waited for another one: it starts on what that one has just answered, and its failure keeps that.

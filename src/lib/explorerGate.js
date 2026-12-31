@@ -35,13 +35,16 @@ function initialGate() {
   };
 }
 
-// Reads one answer of the role check for onCheckDone. A network failure passes a null status.
+// Reads one answer of the role check for onCheckDone. A network failure passes a null status. A private instance answers
+// a visitor's check with 401, as it answers their every read, where a public one says `unauthenticated`.
 function classify(status, body, parseFailed) {
   const failed = { state: 'failed', pubkey: null, classification: null };
+  const signedOut = { state: 'signed-out', pubkey: null, classification: null };
+  if (status === 401) return signedOut;
   if (status !== 200 || parseFailed || !body || typeof body !== 'object' || body.success !== true) return failed;
   const { classification, pubkey } = body;
   if (typeof classification !== 'string' || !classification) return failed;
-  if (classification === 'unauthenticated') return { state: 'signed-out', pubkey: null, classification: null };
+  if (classification === 'unauthenticated') return signedOut;
   if (typeof pubkey !== 'string' || !pubkey) return failed;
   return { state: ENTERS.includes(classification) ? classification : 'refused', pubkey, classification };
 }
@@ -62,10 +65,18 @@ function askCheck(gate) {
   return gate.checkRunning ? { ...gate, checkWaiting: true } : startCheck(gate);
 }
 
+// A check that fails while the gate holds a classification says nothing against it, so the page stays as it was. That is
+// a sign-out's check, or one that waited and started on the answer the check before it gave (ADR Amendment 3).
+function unlessItFailed(gate, answer) {
+  if (answer.state !== 'failed' || !gate.classification) return answer;
+  return { state: gate.state, pubkey: gate.pubkey, classification: gate.classification };
+}
+
 // Applies the answer of check `number`, ends the sign-in whose check this was, and starts the waiting check. An answer
 // whose number is not the running check's changes nothing.
-function onCheckDone(gate, number, answer) {
+function onCheckDone(gate, number, answered) {
   if (!gate.checkRunning || number !== gate.checkNumber) return gate;
+  const answer = unlessItFailed(gate, answered);
   const stood = answer.state === 'refused' ? false : ENTERS.includes(answer.state) || gate.stood;
   const state = answer.state === 'signed-out' && gate.stood ? 'signed-out-during-visit' : answer.state;
   const signIn = gate.signIn === 'running' ? 'none' : gate.signIn;
@@ -74,7 +85,7 @@ function onCheckDone(gate, number, answer) {
   return { ...startCheck(next), signIn: signIn === 'waiting' ? 'running' : signIn };
 }
 
-// X212's "Try again" and the frame's "Sign out" once logout() settles. Either reason asks for one check.
+// X212's "Try again" and the frame's "Sign out" once logout() settles, which it does only when it failed. Either reason asks for one check.
 function onTrigger(gate, reason) {
   return askCheck(gate);
 }

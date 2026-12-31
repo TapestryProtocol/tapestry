@@ -47,6 +47,7 @@
  *   P36       a concept with no name: X84 alone in its name cell, and its counts by tapestryKey (review round 1)
  *   P37       counts that fail on a later page: the pages before keep their counts, the strip, and "Try again"
  *             filling the rest (review round 1)
+ *   P38       a "Sign out" that failed, and whose check fails too: the page and its menu stay (ADR Amendment 3)
  * The plan names no P27, so this suite has none. The glyph rule (holdsGlyph) and the current entry's contract
  * (currentEntryProblems) are defined once here, as the menu suite defines them.
  *
@@ -2172,6 +2173,30 @@ test('P37: a counts read that fails on a later page keeps the counts of the page
     frameChecks(tree, 'counts filled after "Try again"', w.X172[0]);
     healthy(p);
   } finally { p.restore(); }
+});
+
+test('P38: with the server out of reach, "Sign out" leaves the owner\'s table, a refusal and the account menu as they were, reads nothing again, and can be pressed again (ADR Amendment 3)', async () => {
+  const w = W();
+  for (const [what, role, auth, h1] of [["the owner's table", ROLE.owner, 'OWNER_ANN', w.X172[0]], ['the refusal', ROLE.guest, 'STRANGER_ANN', fill(w.X22, { host: HOST })]]) {
+    // logout() settles without having signed anyone out, and the check after it doesn't reach the server either.
+    const p = await openPage({ check: [role, NET, ROLE.out], auth });
+    try {
+      const before = show(lines(mainOf(p.env.tree)));
+      const reads = listCalls(p).length;
+      await signOutFromMenu(p, `P38 (${what})`);
+      const tree = p.env.tree;
+      const problems = [];
+      if (h1Texts(tree)[0] !== h1) problems.push(`the main heading stays ${show(h1)}; got ${show(h1Texts(tree))}`);
+      if (show(lines(mainOf(tree))) !== before) problems.push(`the main area stays as it was; got ${show(lines(mainOf(tree)))}`);
+      if (!accountButton(outsideMain(tree))) problems.push('the account button stays in the bar');
+      if (listCalls(p).length !== reads) problems.push('no graph read goes out again');
+      if (checks(p) !== 2) problems.push(`one role check after the sign-out; got ${checks(p)} in all`);
+      assert(problems.length === 0, `P38 (${what}): ${problems.join('; ')}`);
+      await signOutFromMenu(p, `P38 (${what}, again)`);
+      assert(p.kit.logoutCalls === 2 && accountControls(p.env.tree).length === 0, `P38 (${what}): the second press signs out; got ${p.kit.logoutCalls} calls and ${show(accountControls(p.env.tree))}`);
+      healthy(p, what);
+    } finally { p.restore(); }
+  }
 });
 
 // ── runner ──────────────────────────────────────────────────────────────────────────────────────────────────────────

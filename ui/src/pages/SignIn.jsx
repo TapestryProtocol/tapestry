@@ -27,6 +27,13 @@ async function askMayRead() {
   return null;
 }
 
+/** The page the visitor asked for, or null. The server never sees what follows a #, and the browser keeps it on this
+ * page's own address, so it is put back here, unless it is a one-time link's. */
+function pageAskedFor({ search, hash }) {
+  const next = new URLSearchParams(search).get('next');
+  return next && hash && !next.includes('#') && !secretIn(hash) ? next + hash : next;
+}
+
 const W = WORDS.passkeys.signIn;
 const PASSKEY_SAYS = { cancelled: W.cancelled, removed: W.removed, notReached: WORDS.admins.refusals.notReached };
 
@@ -79,8 +86,7 @@ export default function SignIn() {
       setAnswer({ user, may });
       if (may) {
         // A full page load, so that every provider asks again as this visitor.
-        const next = new URLSearchParams(window.location.search).get('next');
-        window.location.replace(safeNext(next, window.location.origin));
+        window.location.replace(safeNext(pageAskedFor(window.location), window.location.origin));
       }
     });
     return () => { current = false; };

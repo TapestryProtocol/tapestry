@@ -59,7 +59,8 @@ export default function ExplorerFrame({ gate, onSignedOut, contextRow = null, wi
   const onMenuOpen = useCallback(() => announceFloatingOpen('account-menu'), []);
   useEffect(() => onOtherFloatingOpen('account-menu', () => setMenuCloseSignal((n) => n + 1)), []);
 
-  // The menu's "Sign out": the role check starts once logout() settles. logout() never throws.
+  // The menu's "Sign out". logout() loads the page again when it worked, and settles only when it isn't known to have:
+  // the role check then asks whether the reader is still signed in. logout() never throws.
   const signOut = useCallback(async () => {
     await logout();
     onSignedOut();

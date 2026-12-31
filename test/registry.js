@@ -335,6 +335,9 @@ const suites = [
   { file: 'passkey-command.test.js' },
   // security-auth-exposure #36 (ADR 0016): the pages for a passkey, rendered in Node over the real app and a stand-in device.
   { file: 'passkey-pages.test.js' },
+  // security-auth-exposure #37: signing out loads the page again, and a sign-out that failed says so. The real providers and
+  // sign-in page, rendered in Node over the real app.
+  { file: 'sign-out.test.js' },
   // security-auth-exposure #8 — the admin-action sweep: one total route table, default-deny (ADR 0005). The structural
   // half (route-walk coverage, AC-6, resolver agreement) and the behavioural half (AC-1/2/3/4/5/7 + the two owner-only
   // parameter rules) through the real middleware and the conf seam. The named half pins class-A members and the two

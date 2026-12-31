@@ -31,7 +31,7 @@
  *   a failed first check, then "Try again": X21, then the answer; unauthenticated gives X26 ...................... G3
  *   "Sign out" on an owner's page: X29 after one check, and no account menu after it ............................. G5
  *   "Sign out" on a refusal: X26 ................................................................................. G6
- *   "Sign out" whose check fails, then "Try again" answering unauthenticated: X29 ............................... G7
+ *   "Sign out" whose check fails: the page stays as it was, and a later one still answers (Amendment 3) ......... G7
  *   a sign-in from X26 with a new pubkey, and from X29 with the same pubkey: one check each, opensTable once ...... G8
  *   a sign-in whose end comes while a check runs: it ends when the waiting check answers ........................ G9
  *   login() throws: no check, the page unchanged, "Sign in" enabled again ...................................... G10
@@ -162,6 +162,8 @@ const ANSWERS = {
   customer: { status: 200, body: { success: true, classification: 'customer', pubkey: STRANGER, customerId: 'c1', assistantPubkey: HELPER, ownAssistantPubkey: HELPER } },
   otherRole: { status: 200, body: { success: true, classification: 'reader', pubkey: STRANGER } },
   out: { status: 200, body: { success: true, classification: 'unauthenticated', pubkey: null, assistantPubkey: null, ownAssistantPubkey: null } },
+  // A private instance answers a visitor's check like any other read (src/lib/readAccess.js).
+  gated: { status: 401, body: { success: false, code: 'sign-in-required', error: 'Sign in as the owner or an admin to open this.' } },
   // Each of these is `failed` (X212), Decision 3, "The check".
   network: { status: null, body: null },
   s500: { status: 500, body: { success: false, error: 'Failed to determine user classification' } },
@@ -259,6 +261,7 @@ test('G2: each role-check answer gives the state Decision 3 names, and a failure
     ['customer', { state: 'refused', pubkey: STRANGER, classification: 'customer', stood: false }],
     ['otherRole', { state: 'refused', pubkey: STRANGER, classification: 'reader', stood: false }],
     ['out', { state: 'signed-out', pubkey: null, classification: null, stood: false }],
+    ['gated', { state: 'signed-out', pubkey: null, classification: null, stood: false }],
     ...FAILURES.map((k) => [k, { state: 'failed', pubkey: null, classification: null }]),
   ];
   for (const [key, want] of cases) {
@@ -267,11 +270,11 @@ test('G2: each role-check answer gives the state Decision 3 names, and a failure
     const off = Object.keys(all).filter((k) => !same(got[k], all[k]));
     if (off.length) wrong.push(`${FAILURE_WORDS[key] || key}: expected ${show(all)}, got ${show(Object.fromEntries(Object.keys(all).map((k) => [k, got[k]])))}`);
   }
-  // A failure drops what the gate held before it, too.
+  // A failure drops what a read's 403 left of the reader, too.
   for (const key of FAILURES) {
-    const got = answer(G, signOutCheck(G), key);
+    const got = answer(G, step(G, 'onReadStatus', ownerPage(G), 403), key);
     if (got.state !== 'failed' || got.pubkey !== null || got.classification !== null) {
-      wrong.push(`${FAILURE_WORDS[key]} on the owner's sign-out check: expected { state: failed, pubkey: null, classification: null }, got ${show({ state: got.state, pubkey: got.pubkey, classification: got.classification })}`);
+      wrong.push(`${FAILURE_WORDS[key]} on the check after a 403: expected { state: failed, pubkey: null, classification: null }, got ${show({ state: got.state, pubkey: got.pubkey, classification: got.classification })}`);
     }
   }
   // A refusing answer clears stood even where the reader stood in the page (from the start stood is false anyway).
@@ -376,15 +379,20 @@ test('G6: "Sign out" on a refusal gives X26', () => {
     '"Sign out" on a refusal that followed the owner\'s page', `${ADR} Decision 3: stood is cleared whenever the state moves to refused, by a check's answer, so a refused reader who signs out gets X26`);
 });
 
-test('G7: "Sign out" whose check fails gives X212, and "Try again" answering unauthenticated gives X29, since stood survives a failure', () => {
+test('G7: "Sign out" whose check fails leaves the page as it was, on an owner\'s page, an admin\'s and a refusal, and a later "Sign out" still answers', () => {
   const G = gateLib('G7', ['initialGate', 'classify', 'onCheckDone', 'onTrigger']);
-  const failed = answer(G, signOutCheck(G), 'network');
-  expect(failed, { state: 'failed', pubkey: null, classification: null, stood: true, checkNumber: 2, checkRunning: false },
-    "the sign-out check's network failure", `${ADR} Decision 3: a failure holds no pubkey and no classification, and stood is cleared only when the state moves to refused`);
-  const again = step(G, 'onTrigger', failed, 'try-again');
-  expect(again, { state: 'checking', checkNumber: 3, checkRunning: true }, '"Try again" on X212', `${ADR} Decision 3`);
-  expect(answer(G, again, 'out'), { state: 'signed-out-during-visit', pubkey: null, classification: null },
-    'the second check answering unauthenticated', `${ADR} Testing seams: "Sign out" whose check fails, then "Try again" answering unauthenticated gives X29`);
+  const cite = `${ADR} Amendment 3: a sign-out's check runs only after a sign-out that isn't known to have worked, and one that fails says nothing about the reader`;
+  const pages = [['the owner\'s page', ownerPage(G), 'signed-out-during-visit'], ['an admin\'s page', adminPage(G), 'signed-out-during-visit'],
+    ['a refusal', answer(G, start(G), 'guest'), 'signed-out']];
+  for (const [where, page, out] of pages) {
+    for (const key of FAILURES) {
+      const after = answer(G, signOutCheck(G, page), key);
+      expect(after, { state: page.state, pubkey: page.pubkey, classification: page.classification, stood: page.stood, checkNumber: 2, checkRunning: false },
+        `the sign-out check on ${where}: ${FAILURE_WORDS[key]}`, cite);
+      expect(answer(G, signOutCheck(G, after), 'out'), { state: out, pubkey: null, classification: null }, `the next sign-out's check on ${where}, answering unauthenticated`, `${ADR} Decision 3`);
+    }
+    expect(answer(G, signOutCheck(G, page), 'gated'), { state: out, pubkey: null, classification: null }, `the sign-out check on ${where}, answering 401 as a private instance does`, cite);
+  }
 });
 
 // ── G8..G10: the page's own "Sign in" ──────────────────────────────────────────────────────────────────────────────
