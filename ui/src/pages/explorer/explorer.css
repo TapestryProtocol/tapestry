@@ -1038,7 +1038,7 @@
   right: var(--fold-end, var(--space-3));
 }
 /* A form or a card under a folded row is a block of its own, not a bar. */
-.explorer .explorer-scroll.explorer-scroll-folded .explorer-table.explorer-table-folded tbody tr:has(> td.explorer-row-under) {
+.explorer .explorer-scroll.explorer-scroll-folded .explorer-table.explorer-table-folded tbody tr:has(td.explorer-row-under) {
   display: block;
   padding: 0;
 }
@@ -1059,7 +1059,7 @@
   width: auto;
   margin-left: calc(-1 * var(--space-2));
 }
-.explorer .explorer-table.explorer-table-folded :is(th, td)[class*="explorer-prop-col-"] {
+.explorer .explorer-table.explorer-table-folded :is(th,td)[class*="explorer-prop-col-"] {
   width: auto;
 }
 .explorer .explorer-table-folded .explorer-property-controls {
@@ -1074,7 +1074,7 @@
 .explorer .explorer-property-fold > .explorer-text-control {
   margin-left: calc(-1 * var(--space-2));
 }
-.explorer .explorer-table-folded .explorer-property-stack > :is(.explorer-property-text, .explorer-property-cap) {
+.explorer .explorer-table-folded .explorer-property-stack > :is(.explorer-property-text,.explorer-property-cap) {
   padding: 0;
 }
 /* A phone zoomed to 200%: a bar has no room for both, so "Preview" is its last line. */
