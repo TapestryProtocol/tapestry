@@ -16,9 +16,9 @@ As the owner of a brain, I want to add my assistant's key where Connect asks for
 
 ## Acceptance criteria
 
-- AC1 (On Connect): Under step 2 the owner has a field, the button "Add the key", and below them the heading "Admins of this brain", one sentence on what an admin can do, and the list.
+- AC1 (On Connect): Under step 2 the owner has a field, the button "Add the key", and below them the heading "Admins of this brain", one sentence on what an admin can do, and the list. (Since story 14 the last steps stand between the button and that heading.)
 - AC2 (On Settings): On a brain, the owner's Settings has the same parts in a card above Advanced tools, with Advanced off and on. The field's label makes sense without step 2.
-- AC3 (Owner only): An admin who is not the owner sees neither field nor list on either page, and the page does not ask the server for the list. On Connect they still read "Only the brain's owner can add a key." Off a brain neither page changes.
+- AC3 (Owner only): An admin who is not the owner sees neither field nor list on either page, and the page does not ask the server for the list. On Connect they still read "Only the brain's owner can add a key." (Story 14 adds what to do with the key.) Off a brain neither page changes.
 - AC4 (On arrival): The list is read when the page opens, so an admin added earlier is there, whichever page added it. While it is read, and when it can't be, the page says so. "Look again" reads it again.
 - AC5 (The rows): Each admin has a name, when the brain knows one, and a short form of the key. The owner's own key is left out. No picture is loaded.
 - AC6 (Adding): The button or Enter sends the key once, without the spaces round it, in the body of the request. Then the field is empty and has the focus, and "Added." is announced. The key is in no address.
@@ -35,7 +35,7 @@ None. The story reads and writes the instance's settings through the calls the o
 
 - The server. Its three admin calls are used as they are.
 - The older page. It is still under Advanced, as "Manage Admins".
-- Connecting an assistant without a kit.
+- Connecting an assistant without a kit. Story 14 does this.
 - Naming a key by hand. A name comes from the profile the brain already holds.
 
 ## Linked artifacts

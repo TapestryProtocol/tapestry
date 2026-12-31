@@ -14,7 +14,7 @@ An admin can read the graph and add, change or delete what is in it. An admin ca
 
 ### Decision 1: One component on two pages
 
-`BrainAdmins` draws the field, the list and every message, and asks for itself whether the reader is the owner. Connect passes `onConnect`, which puts the field first, under step 2, and uses that step's label. Settings gets a card with the heading first. The rules that need no page are in `src/lib/brainAdmins.js`, and the words in `src/lib/brainHomeWords.js`.
+`BrainAdmins` draws the field, the list and every message, and asks for itself whether the reader is the owner. Connect passes `onConnect`, which puts the field first, under step 2, and uses that step's label. Since ADR brain-home/0009 it also passes the steps that come after the field, and they stand before the list. Settings gets a card with the heading first. The rules that need no page are in `src/lib/brainAdmins.js`, and the words in `src/lib/brainHomeWords.js`.
 
 ### Decision 2: The page has its own words for each refusal
 

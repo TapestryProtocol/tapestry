@@ -21,3 +21,4 @@ Give a firmware v2 brain viewed by its owner or an admin a focused front page ca
 11. The tab on a brain, for everyone (`engineering-team/stories/brain-home/11-the-tab-on-a-brain-for-everyone.md`), built, awaiting owner approval.
 12. The older pages a brain keeps (`engineering-team/stories/brain-home/12-the-older-pages-a-brain-keeps.md`), built, awaiting owner approval.
 13. The older profile pages write a profile as text (`engineering-team/stories/brain-home/13-the-older-profile-pages-write-a-profile-as-text.md`), built, awaiting owner approval.
+14. One line on Connect (`engineering-team/stories/brain-home/14-one-line-on-connect.md`), built, awaiting owner approval.
