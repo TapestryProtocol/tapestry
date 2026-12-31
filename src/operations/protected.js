@@ -7,7 +7,8 @@
  *                  `protected` (found through that concept's class thread). A marked concept is protected, and so is
  *                  every concept whose superset the marked concept's superset reaches along the class thread.
  *   Its nodes      a protected concept's header, its core nodes, its superset and sets (the class thread, so a
- *                  subconcept's superset and sets too), its property tree and its elements.
+ *                  subconcept's superset and sets too), its property tree and its elements. A primary property that was
+ *                  cut off when the concept lost its JSON Schema node is among them, with what hangs under it.
  *   The controls   the own concepts whose slugs are `protected` and `ruling`. The header, core nodes, superset, sets and
  *                  property tree of each, and the elements of `ruling`, change only for the owner or a local caller.
  *                  No ruling opens them.
@@ -155,7 +156,8 @@ async function nodesOf(read, keys) {
  *   { empty, control: Map(key → Set(control concept)), byNode: Map(key → Set(protected concept)),
  *     up: Map(protected concept → Set(itself and each protected concept it is below)), rulings: Set(ruling keys),
  *     rulingKeys: [the `ruling` concepts' section keys] }
- * One read when the instance has neither control concept; five when it has one. With no assistant key the instance has
+ * One read when the instance has neither control concept; five when it has one, and
+ * four more for each of its concepts with no primary property, to look for one that was cut off. With no assistant key the instance has
  * no own concepts, so the state is EMPTY: the guard holds nothing then, and every write through the path refuses on its
  * own, since a write needs that key (not-installed, or a refusal of its own).
  */
