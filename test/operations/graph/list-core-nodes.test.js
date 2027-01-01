@@ -50,7 +50,7 @@ const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
 const ADR = 'ADR tapestry-explorer-read/0004';
 const NODE_KEYS = ['address', 'author', 'name', 'own', 'tapestryKey'];
 const ROW_KEYS = [...NODE_KEYS, 'labels', 'role'].sort();
-const ANSWER_KEYS = ['concept', 'coreNodes', 'cursor', 'missing', 'pov', 'total'];
+const ANSWER_KEYS = ['concept', 'coreNodes', 'cursor', 'light', 'missing', 'pov', 'total'];
 const INPUTS = ['concept', 'cursor', 'limit', 'pov'];
 const CONCEPT_IDS = ['dog', 'doubled', 'no-schema', 'bare', 'odd-core', 'two-roles'];
 /** JSON with every object's keys sorted, so a comparison holds whatever order an answer writes its keys in. */

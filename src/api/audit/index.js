@@ -24,6 +24,8 @@ const ajv = new Ajv({ allErrors: true, strict: false, validateSchema: false });
 const firmware = require('../../lib/routeFirmware');
 const installedFirmware = require('../../lib/installedFirmware');
 const { answerFailure } = require('../../lib/answer-failure');
+// A light concept's three nodes are all it should have (ADR graph-operations-first-slice/0141 Decision 2).
+const { lightRow } = require('../../operations/catalog/graph/_light');
 
 // ─── Config: firmware concept UUIDs ───────────────────────────────
 // Concept UUIDs come from the installed firmware in the graph (src/lib/routeFirmware.js; ADR
@@ -150,7 +152,7 @@ async function handleSkeletons(req, res) {
       ORDER BY concept
     `, params);
 
-    res.json({ success: true, data: rows });
+    res.json({ success: true, data: rows.map((r) => ({ ...r, light: lightRow(r) })) });
   } catch (err) {
     res.json({ success: false, error: err.message });
   }
@@ -446,7 +448,7 @@ async function handleHealth(req, res) {
 
     // Skeletons
     const totalConcepts = skeletonRows.length;
-    const completeConcepts = skeletonRows.filter(r => r.superset && r.schema && r.primaryProp && r.properties && r.coreGraph && r.conceptGraph && r.ptGraph).length;
+    const completeConcepts = skeletonRows.filter(r => lightRow(r) || (r.superset && r.schema && r.primaryProp && r.properties && r.coreGraph && r.conceptGraph && r.ptGraph)).length;
     const incompleteConcepts = totalConcepts - completeConcepts;
 
     // Orphans
@@ -561,7 +563,8 @@ async function handleConceptsSummary(req, res) {
     const data = rows.map(r => {
       const skeletonParts = [true, r.hasSup, r.hasSchema, r.hasPP, r.hasProps, r.hasCG, r.hasConceptG, r.hasPTG];
       const skeletonCount = skeletonParts.filter(Boolean).length;
-      const skeletonComplete = skeletonCount === 8;
+      const skeletonComplete = skeletonCount === 8
+        || lightRow({ superset: r.hasSup, schema: r.hasSchema, primaryProp: r.hasPP, properties: r.hasProps, coreGraph: r.hasCG, conceptGraph: r.hasConceptG, ptGraph: r.hasPTG });
 
       const jsonParts = [r.headerJson, r.supJson, r.schemaJson];
       const jsonCount = jsonParts.filter(Boolean).length;
@@ -660,8 +663,9 @@ async function handleConcept(req, res) {
       { role: 'Concept Graph', uuid: sk.conceptGraphUuid, name: sk.conceptGraphName, exists: !!sk.conceptGraphUuid, json: sk.conceptGraphJson || false },
     ];
 
-    const skeletonComplete = nodes.every(n => n.exists);
-    const jsonComplete = nodes.every(n => n.json);
+    const light = lightRow({ superset: sk.supersetUuid, schema: sk.schemaUuid, primaryProp: sk.primaryPropUuid, properties: sk.propsUuid, coreGraph: sk.coreGraphUuid, conceptGraph: sk.conceptGraphUuid, ptGraph: sk.ptGraphUuid });
+    const skeletonComplete = light || nodes.every(n => n.exists);
+    const jsonComplete = nodes.every(n => n.json || (light && !n.exists));
 
     // 2b. JSON Schema Validation — for each core node with JSON, validate against its concept's schema
     const nodesWithJson = nodes.filter(n => n.exists && n.json && n.uuid);
@@ -861,7 +865,7 @@ async function handleConcept(req, res) {
         name: 'Skeleton',
         status: skeletonComplete ? 'pass' : 'fail',
         summary: skeletonComplete
-          ? `All 8 nodes present${header.isCTH ? ', ConceptHeader label ✅' : ''}`
+          ? `${light ? 'Light: its 3 nodes present' : 'All 8 nodes present'}${header.isCTH ? ', ConceptHeader label ✅' : ''}`
           : `${nodes.filter(n => n.exists).length}/8 nodes present`,
       },
       {
@@ -942,7 +946,7 @@ async function handleConcept(req, res) {
       status: overallStatus,
       concept: { name: header.name, uuid, pubkey: header.pubkey },
       checks,
-      skeleton: { nodes, complete: skeletonComplete, jsonComplete },
+      skeleton: { nodes, complete: skeletonComplete, jsonComplete, light },
       elements,
       sets,
       wiring: { violations: wiringViolations, count: wiringViolations.length },

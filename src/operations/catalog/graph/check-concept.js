@@ -39,11 +39,11 @@ const SCHEMA = {
       },
     },
     propertyTree: {
-      type: 'object', required: ['outcome', 'cause', 'primaryProperties'], description: "One primary property of the concept is joined to it through IS_A_PROPERTY_OF or IS_THE_PRIMARY_PROPERTY_FOR, or the concept is a firmware v2 file's, which has none",
+      type: 'object', required: ['outcome', 'cause', 'primaryProperties'], description: "One primary property of the concept is joined to it through IS_A_PROPERTY_OF or IS_THE_PRIMARY_PROPERTY_FOR, or the concept is a firmware v2 file's or a light one, which has none",
       properties: {
         outcome: OUTCOME,
         cause: causeOf(['none', 'several'], 'none: no primary property is joined to it; several: more than one is; null when it passes'),
-        primaryProperties: { type: 'array', items: { type: 'string' }, description: "The tapestryKeys of those joined to it, in order; empty where it passes for a file's concept" },
+        primaryProperties: { type: 'array', items: { type: 'string' }, description: "The tapestryKeys of those joined to it, in order; empty where it passes for a file's concept or a light one" },
       },
     },
     propertyTreeMatch: {
@@ -80,7 +80,7 @@ module.exports = {
   summary: 'Whether a concept is put together properly: its core nodes, its orphans, and its JSON Schemas against their property trees',
   description: [
     "Check one concept (`concept`, its header's tapestryKey) in three ways. `answer`, { outcome, notPassing, total }, adds them up: it fails when any check fails, else could not be checked when any could not be, and else passes. `concept` answers { tapestryKey, name, key, byAssistant }: `key` is its concept key, and `byAssistant` says whether this instance's assistant is its author.",
-    "`coreNodes` passes when each of the eight roles `graph list-core-nodes` lists has a node. It fails with cause `missing`, and `missing` lists the roles that no node with a tapestryKey holds. A role held twice is no fault. A concept that a firmware v2 file brought has three of them, its header, its superset and its JSON Schema node: only those are asked of it, and `expected` says how many.",
+    "`coreNodes` passes when each of the eight roles `graph list-core-nodes` lists has a node. It fails with cause `missing`, and `missing` lists the roles that no node with a tapestryKey holds. A role held twice is no fault. A concept that a firmware v2 file brought has three of them, its header, its superset and its JSON Schema node: only those are asked of it, and `expected` says how many. So has a light concept (graph create-concept's `light`), until its first property or schema write makes the other five.",
     "`orphans` judges each core node, set and property node of the concept, once: `judged` says how many. It passes when each is an element of some concept, through a class thread of any depth, and fails with cause `no-concept`. `count` is how many are in none, and `nodes` lists the first 200 by name, each with what it is, `as`: its role, `set` or `property`. `wordAlone` counts the nodes that are elements of the concept word and no other, which pass here though the graph rules report them; it is null when the instance has no concept word.",
     "`propertyTree` has an entry in `schemas` for each JSON Schema node of the concept, with four rows, `tapestryJson`, `usable`, `propertyTree` and `propertyTreeMatch`, each as `graph check-reduction-readiness` gives it for a word of the concept, whether or not the concept has elements. Every value comes from the Tapestry LMDB. A concept should have one JSON Schema node, so the check fails with cause `several-schemas` when it has more. Else it fails with cause `schemas` when a `propertyTree` or a `propertyTreeMatch` fails. Else it could not be checked with cause `schemas` when one of those could not be, or with cause `no-schema-node` when the concept has no JSON Schema node. `jsonTag` says whether the graph's json tag node holds the same JSON Schema, and decides nothing. A concept from a firmware v2 file has no primary property: its JSON Schema node is the top of its property tree, and name, slug and description, which a file gives no node, are not compared.",
     "Read from a point of view, the owner's by default or `pov=everyone`. The point of view decides nothing here, and the answer says which it read from. No paging. It changes nothing, and keeps no result.",
@@ -110,12 +110,12 @@ module.exports = {
           properties: { outcome: OUTCOME, notPassing: COUNT('How many fail or could not be checked'), total: COUNT('How many checks there are') },
         },
         coreNodes: {
-          type: 'object', required: ['outcome', 'cause', 'missing'], description: "Each of its eight roles has a node, or each of the three that a firmware v2 file gives a concept",
+          type: 'object', required: ['outcome', 'cause', 'missing'], description: "Each of its eight roles has a node, or each of the three that a firmware v2 file gives a concept, and a light one has",
           properties: {
             outcome: OUTCOME,
             cause: causeOf(['missing'], 'missing: a role has none; null when it passes'),
             missing: { type: 'array', items: { type: 'string', enum: [...ROLES] }, description: 'The roles no keyed node holds, in role order' },
-            expected: COUNT("How many roles a concept from a firmware v2 file has: its header, superset and JSON Schema node; left out for every other concept"),
+            expected: COUNT("How many roles a concept from a firmware v2 file has: its header, superset and JSON Schema node; or a light one, the same three; left out for every other concept"),
           },
         },
         orphans: {

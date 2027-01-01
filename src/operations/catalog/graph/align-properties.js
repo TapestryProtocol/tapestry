@@ -14,6 +14,7 @@ const N = require('./_nodes');
 const S = require('./_sets');
 const P = require('./_properties');
 const { HAS_ATOMS } = require('./_atoms');
+const FO = require('./_fillOut');
 const { REFUSALS: FORMATS } = require('../../formats');
 
 module.exports = {
@@ -34,7 +35,7 @@ module.exports = {
     description: "Whether anything was brought in line; the nodes whose copies were; what catching up changed first; what the write filled in; the report on the concept's elements; whether its letter and its cache no longer match; and the change entry this call recorded (null when it changed nothing)",
     schema: {
       type: 'object',
-      required: ['outcome', 'aligned', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'cacheNotRebuilt', 'propertiesSet', 'change'],
+      required: ['outcome', 'aligned', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'cacheNotRebuilt', 'propertiesSet', 'filledOut', 'change'],
       properties: {
         outcome: { type: 'string', enum: ['aligned', 'unchanged'], description: 'aligned, or unchanged when everything was in line' },
         aligned: P.ALIGNED,
@@ -45,6 +46,7 @@ module.exports = {
         cacheOutOfDate: P.CACHE,
         cacheNotRebuilt: P.CACHE_NOT_REBUILT,
         propertiesSet: P.PROPERTIES_SET,
+        filledOut: FO.FILLED_OUT,
         change: CHANGE_ENTRY,
       },
     },
@@ -56,7 +58,7 @@ module.exports = {
   // After the commit: the Tapestry LMDB brought in line for each node the write changed (ADR word-property-nodes/0001
   // Decision 5; _refresh.js).
   async afterCommit(data) {
-    return require('./_refresh').refreshedList(data);
+    return FO.refreshFilled(data);
   },
 
   async apply(inputs, ctx) {
@@ -67,21 +69,25 @@ module.exports = {
     // section the tree already has in the frame it stands in.
     const inst = await P.requireInstalled(read);
     await S.lockNode(tx, inputs.concept);
+    // A light concept's other nodes first, in this write (ADR graph-operations-first-slice/0141 Decision 3).
+    const filled = await FO.fillOut(tx, read, inputs.concept, inst);
     const st = await P.load(read, inputs.concept, { inst });
     const done = await P.commit(tx, read, st, { target: st.section1, frame: st.doc0 });
+    const all = FO.answered(filled, done);
     return {
       data: {
-        outcome: done.changes.length ? 'aligned' : 'unchanged',
+        outcome: all.changes.length ? 'aligned' : 'unchanged',
         aligned: done.aligned,
         caughtUp: done.caughtUp,
         filledIn: done.filledIn,
         elements: done.elements,
         letterOutOfDate: done.letterOutOfDate,
-        cacheOutOfDate: done.cacheOutOfDate,
-        cacheNotRebuilt: done.cacheNotRebuilt,
+        cacheOutOfDate: all.cacheOutOfDate,
+        cacheNotRebuilt: all.cacheNotRebuilt,
         propertiesSet: done.propertiesSet,
+        filledOut: all.filledOut,
       },
-      changes: done.changes,
+      changes: all.changes,
     };
   },
 };

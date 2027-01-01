@@ -131,7 +131,7 @@ async function already(read, key, inputs) {
   if (given.description && given.description !== concept.description) differs.push({ input: 'description', given: given.description, holds: concept.description });
   return {
     data: {
-      outcome: 'already-concept', concept: { ...concept, firmware: K.isFirmware(concept.address) }, properties: [], concepts: [],
+      outcome: 'already-concept', concept: { ...concept, firmware: K.isFirmware(concept.address), light: await require('./_light').lightOf(read, concept.nodes, concept.conceptHeader) }, properties: [], concepts: [],
       addressWas: null, readdressed: [], differs, cacheOutOfDate: false, cacheNotRebuilt: [],
     },
     changes: [],

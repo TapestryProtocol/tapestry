@@ -19,6 +19,7 @@ const N = require('./_nodes');
 const S = require('./_sets');
 const P = require('./_properties');
 const { HAS_ATOMS } = require('./_atoms');
+const FO = require('./_fillOut');
 
 /** The definition a call asks for: the piece, with the type and description given (Decision 7.1). */
 function definitionFor(piece, type, description) {
@@ -52,7 +53,7 @@ module.exports = {
     description: 'The property as it now is; whether it was added or already there; what catching up changed first; what the write filled in; the report on the concept\'s elements; whether its letter and its cache no longer match; and the change entry this call recorded (null when it changed nothing)',
     schema: {
       type: 'object',
-      required: ['outcome', 'property', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'cacheNotRebuilt', 'propertiesSet', 'change'],
+      required: ['outcome', 'property', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'cacheNotRebuilt', 'propertiesSet', 'filledOut', 'change'],
       properties: {
         outcome: { type: 'string', enum: ['added', 'already-exists'], description: 'added, or already-exists when a property of that name at that place already held what was asked' },
         property: P.PROPERTY,
@@ -63,6 +64,7 @@ module.exports = {
         cacheOutOfDate: P.CACHE,
         cacheNotRebuilt: P.CACHE_NOT_REBUILT,
         propertiesSet: P.PROPERTIES_SET,
+        filledOut: FO.FILLED_OUT,
         change: CHANGE_ENTRY,
       },
     },
@@ -75,7 +77,7 @@ module.exports = {
   // After the commit: the Tapestry LMDB brought in line for each node the write changed (ADR word-property-nodes/0001
   // Decision 5; _refresh.js).
   async afterCommit(data) {
-    return require('./_refresh').refreshedList(data);
+    return FO.refreshFilled(data);
   },
 
   async apply(inputs, ctx) {
@@ -93,6 +95,8 @@ module.exports = {
     // 2. Installed; 3. the lock on the concept's header, this write's first write (Decision 11; Amendment 1, item 6).
     const inst = await P.requireInstalled(read);
     await S.lockNode(tx, inputs.concept);
+    // A light concept's other nodes first, in this write (ADR graph-operations-first-slice/0141 Decision 3).
+    const filled = await FO.fillOut(tx, read, inputs.concept, inst);
 
     // 4 to 6. The concept, its tree, and its tree caught up to its schema.
     const st = await P.load(read, inputs.concept, { inst });
@@ -129,6 +133,7 @@ module.exports = {
 
     // 8 to 12. The checks, the writes, the check of what was written, and the report.
     const done = await P.commit(tx, read, st, { target, frame: st.doc0 });
+    const all = FO.answered(filled, done);
     const rec = P.childrenOf(done.t2, parent.ref).find((c) => c.field === field);
     return {
       data: {
@@ -138,11 +143,12 @@ module.exports = {
         filledIn: done.filledIn,
         elements: done.elements,
         letterOutOfDate: done.letterOutOfDate,
-        cacheOutOfDate: done.cacheOutOfDate,
-        cacheNotRebuilt: done.cacheNotRebuilt,
+        cacheOutOfDate: all.cacheOutOfDate,
+        cacheNotRebuilt: all.cacheNotRebuilt,
         propertiesSet: done.propertiesSet,
+        filledOut: all.filledOut,
       },
-      changes: done.changes,
+      changes: all.changes,
     };
   },
 };

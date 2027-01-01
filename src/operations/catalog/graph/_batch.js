@@ -43,7 +43,7 @@ function shortConcept(data) {
   const c = data.concept;
   return {
     outcome: data.outcome,
-    concept: { conceptHeader: c.conceptHeader, nodes: { superset: c.nodes ? c.nodes.superset : null }, names: c.names, slug: c.slug, key: c.key, firmware: c.firmware },
+    concept: { conceptHeader: c.conceptHeader, nodes: { superset: c.nodes ? c.nodes.superset : null }, names: c.names, slug: c.slug, key: c.key, firmware: c.firmware, light: c.light },
     differs: data.differs,
     similar: data.similar.map((s) => ({ concept: s.concept, names: s.names, own: s.own, firmware: s.firmware, match: s.match })),
     moreSimilar: data.moreSimilar,

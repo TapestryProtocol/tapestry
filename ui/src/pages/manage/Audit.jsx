@@ -118,14 +118,16 @@ const AUDIT_COMMANDS = {
     ],
     run: (opts) => auditApi.auditSkeletons(opts.concept),
     renderResult: (data) => {
+      // A light concept lacks these on purpose, until its first property.
+      const lacks = (r) => (r.light ? '—' : '❌');
       const rows = data.data.map(r => ({
         concept: r.concept,
         superset: r.superset ? '✅' : '❌',
         schema: r.schema ? '✅' : '❌',
-        primaryProp: r.primaryProp ? '✅' : '❌',
-        coreGraph: r.coreGraph ? '✅' : '❌',
-        ctGraph: r.ctGraph ? '✅' : '❌',
-        ptGraph: r.ptGraph ? '✅' : '❌',
+        primaryProp: r.primaryProp ? '✅' : lacks(r),
+        coreGraph: r.coreGraph ? '✅' : lacks(r),
+        ctGraph: r.ctGraph ? '✅' : lacks(r),
+        ptGraph: r.ptGraph ? '✅' : lacks(r),
       }));
       return [{ label: 'Skeleton completeness', rows }];
     },

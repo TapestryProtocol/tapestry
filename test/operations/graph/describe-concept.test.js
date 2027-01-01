@@ -51,7 +51,7 @@ const ROUTE = '/api/tapestry/graph/describe-concept';
 const LIST_ELEMENTS = '/api/tapestry/graph/list-elements';
 const DECL = path.join(ROOT, 'src/operations/catalog/graph/describe-concept.js');
 const OTHER = 'ee'.repeat(32);
-const ANSWER_KEYS = ['author', 'concept', 'elements', 'fieldsUsed', 'firmware', 'own', 'pov', 'problems', 'properties', 'schema', 'sets', 'superset', 'treeInLine', 'under'];
+const ANSWER_KEYS = ['author', 'concept', 'elements', 'fieldsUsed', 'firmware', 'light', 'own', 'pov', 'problems', 'properties', 'schema', 'sets', 'superset', 'treeInLine', 'under'];
 const NODE_KEYS = ['address', 'author', 'name', 'own', 'tapestryKey'];
 // Story tapestry-explorer-change #16 adds holdsReference (ADR tapestry-explorer-change/0016 Decision 3).
 const PROPERTY_KEYS = ['description', 'enumerates', 'holdsReference', 'marked', 'name', 'path', 'property', 'required', 'retired', 'type'];
