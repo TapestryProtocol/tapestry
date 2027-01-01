@@ -9,10 +9,15 @@ export const barEnd = (frame) => {
   return bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
 };
 
-/** What a sheet stands under: the row its opener is in, the line of the trail for "Show list", or the opener itself. */
-const anchorOf = (opener) => {
+/**
+ * What a sheet stands under: the row its opener is in, the line of the trail for "Show list", the whole card when the opener
+ * is the name of a node in a picture, or the opener itself.
+ */
+export const anchorOf = (opener) => {
   const from = opener && 'current' in opener ? opener.current : opener;
-  return from && from.closest ? from.closest('tr') || from.closest('.explorer-page-line') || from : null;
+  if (!from || !from.closest) return null;
+  const name = from.closest('.explorer-picture-node-btn');
+  return from.closest('tr') || from.closest('.explorer-page-line') || (name && name.closest('.explorer-picture-node')) || from;
 };
 
 /** Its lower edge, and for a node or a line of a picture never one outside the box the picture scrolls in. */

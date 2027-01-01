@@ -18,6 +18,7 @@ The PG tests are in `test/tapestry-explorer-picture-page.test.js`. Each is writt
 | AC5 | PG5 | Reading, could not read, empty and not found, with the title and the choice |
 | AC6 | PG6 | The mark that lets the page go below 760 px in each of its states, and the place of the filter in one column |
 | AC7 | PG7 | The preview as a sheet at 390 px for each picture, what it stands under, focus, Escape, and the docked preview at 1440 px |
+| AC7 | PG11 | The sheet stands under the whole card of the node that was pressed, in each picture; under a line, a count, a list's row or the line of the trail as before |
 | AC8 | PG8 | The legend and then the zoom under the picture of a concept's "Pictures" and "Graphical View" and a word's "Graphical View" |
 | AC9 | PG9 | Every new rule in the sheets names a class of the Picture tab, and the two classes the Health Audit shares have the rules they had |
 | AC1, AC2, AC6 | PG10 | The sheets: the frame round the picture, the title's row, the ground the picture stands on, the legend's line |

@@ -16,6 +16,7 @@
  *   PG8  [AC8]            the pictures of a concept and a word
  *   PG9  [AC9]            no rule reaches another page
  *   PG10 [AC1, AC2, AC6]  the sheets
+ *   PG11 [AC7]            what a sheet stands under
  */
 
 const fs = require('fs');
@@ -265,6 +266,39 @@ test('PG7 [AC7]: in one column a press opens the preview as a sheet, which takes
       });
     }
   }
+});
+
+/** `node` of the rendered tree as an element that knows what it is in: closest() walks up the tree for tags and classes. */
+function inPage(tree, node) {
+  const chain = (n) => { if (n === node) return [n]; for (const c of [].concat((n && n.children) || [])) { const found = c && typeof c === 'object' && chain(c); if (found) return [...found, n]; } return null; };
+  const els = chain(tree).map((n) => ({ node: n }));
+  els.forEach((el, i) => { el.closest = (list) => els.slice(i).find(({ node: n }) => list.split(',').map((s) => s.trim()).some((s) => (s[0] === '.' ? has(n, s.slice(1)) : n.type === s))) || null; });
+  return els[0];
+}
+
+test('PG11 [AC7]: a sheet stands under the whole card of the node that was pressed, and under a line, a count, a row or the line of the trail as before', async () => {
+  const find = (tree, c) => all(main(tree), (n) => n.type === 'button' && has(n, c))[0];
+  const under = (app, button) => app.env.load(path.join(ROOT, 'ui/src/pages/explorer/useSheet.js')).anchorOf(inPage(app.env.tree, button)).node;
+  for (const graph of [null, keys.physics]) {
+    for (const [kind, button, card] of [['supersets', 'explorer-picture-node-btn', 'explorer-picture-node'], ['headers', 'explorer-picture-node-btn', 'explorer-headers-card'], ['graphical', 'explorer-whole-node', 'explorer-whole-node']]) {
+      await on(at(kind, graph), { width: 390 }, (app, tree) => {
+        const got = under(app, find(tree(), button));
+        assert(has(got, card), `${kind}: under the card, got ${got.type}.${got.props.className}`);
+        if (kind !== 'graphical') assert(byClass(got, 'explorer-picture-node-role').length === 1, `${kind}: the card's second line is over the sheet`);
+      });
+    }
+  }
+  for (const [kind, button, graph] of [['supersets', 'explorer-picture-line-target', keys.physics], ['headers', 'explorer-headers-target'], ['headers', 'explorer-headers-count']]) {
+    await on(at(kind, graph), { width: 390 }, (app, tree) => { const b = find(tree(), button); assert(b, `${kind}: no ${button}`); assert(under(app, b) === b, `${kind}: under ${button} itself`); });
+  }
+  await on(at('supersets'), { width: 390 }, (app) => {
+    const { anchorOf } = app.env.load(path.join(ROOT, 'ui/src/pages/explorer/useSheet.js'));
+    const b = { type: 'button', props: {}, children: [] };
+    for (const [type, className] of [['tr', ''], ['p', 'explorer-page-line']]) {
+      const holder = { type, props: { className }, children: [{ type: 'td', props: {}, children: [b] }] };
+      assert(anchorOf(inPage(holder, b)).node === holder, `a control of a page that is no picture: under its ${className || 'row'}`);
+    }
+  });
 });
 
 test('PG8 [AC8]: the pictures of one concept and of one word have the legend and then the zoom under the picture, and the zoom keeps its look there', () => {

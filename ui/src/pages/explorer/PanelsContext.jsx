@@ -249,8 +249,8 @@ export function PanelsProvider({ children }) {
   }, [sheet]);
 
   // `from` is the control that was pressed, where a sheet opens under its row and sends focus back to it. `pressed` is the
-  // same control for a page whose preview is never a sheet. A graph's pictures say neither, and their sheet stands under the
-  // last control pressed (ADR tapestry-explorer-finish/0017 Decision 4).
+  // same control for a page whose preview is never a sheet. A graph's pictures say neither, and their sheet opens from
+  // the last control pressed (ADR tapestry-explorer-finish/0017 Decision 4).
   const openPreview = useCallback((target, from = null, pressed = from) => {
     if (listSheet) setListOpen(false);
     pressedLast.current = pressed;
