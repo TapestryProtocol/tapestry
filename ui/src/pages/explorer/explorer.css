@@ -1753,7 +1753,8 @@
   padding: 0;
   max-width: 100%;
 }
-.explorer .explorer-health-audit-panel .explorer-health-audit-plan > :is(p, ul) {
+.explorer .explorer-health-audit-panel .explorer-health-audit-plan > p,
+.explorer .explorer-health-audit-panel .explorer-health-audit-plan > ul {
   max-width: var(--container-prose);
 }
 .explorer .explorer-health-audit-panel .explorer-audit > .explorer-card-lines,
@@ -6289,7 +6290,8 @@
   align-items: start;
   gap: var(--space-2) var(--space-4);
 }
-.explorer .explorer-findings .explorer-demo-list > li > :nth-child(n + 3) {
+.explorer .explorer-findings .explorer-demo-list > li > .explorer-failure,
+.explorer .explorer-findings .explorer-demo-list > li > [role="alert"] {
   grid-column: 1 / -1;
   min-width: 0;
 }
@@ -6331,7 +6333,8 @@
 .explorer .explorer-search-card .explorer-search-row + .explorer-search-row {
   border-top: 0;
 }
-.explorer .explorer-search-card .explorer-search-row > :nth-child(n + 3) {
+.explorer .explorer-search-card .explorer-search-row > .explorer-search-row-meta:nth-child(3),
+.explorer .explorer-search-card .explorer-search-row > .explorer-search-row-passage {
   grid-column: 1 / -1;
   min-width: 0;
 }

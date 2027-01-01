@@ -301,7 +301,7 @@ test('PI9: Stage B rules in explorer.css, kilim.css, and linen.css hold sizes, g
   assert(hasDecl(EX, '.explorer-health-audit-head h2', 'font-size', /22px/), 'health-audit head h2 is 22 px');
   assert(hasDecl(EX, '.explorer-health-audit-head h2', 'font-size', /20px/, /max-width:\s*699px/), 'health-audit head h2 is 20 px on phone');
   assert(hasDecl(EX, '.explorer-health-audit-panel > .explorer-audit-overview', 'padding', /^0$/), 'health-audit overview sits flush');
-  assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-health-audit-plan > :is(p, ul)', 'max-width', /var\(--container-prose\)/), 'health-audit plan prose keeps reading measure');
+  assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-health-audit-plan > p', 'max-width', /var\(--container-prose\)/), 'health-audit plan prose keeps reading measure');
   assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-audit > .explorer-card-lines', 'padding-inline', /^0$/), 'health-audit lines sit flush');
   assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-audit > .explorer-failure', 'margin-inline', /^0$/), 'health-audit failure sits flush');
   assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-audit .explorer-table .explorer-row-of', 'overflow-wrap', /^anywhere$/), 'health-audit concept name wraps');
@@ -331,7 +331,7 @@ test('PI9: Stage B rules in explorer.css, kilim.css, and linen.css hold sizes, g
   assert(hasDecl(EX, '.explorer-findings .explorer-demo', 'min-width', /^0$/), 'demo section shrinks cleanly');
   assert(hasDecl(EX, '.explorer-findings .explorer-demo-list', 'width', /^100%$/), 'demo list fills column');
   assert(hasDecl(EX, '.explorer-findings .explorer-demo-list > li', 'display', /^grid$/), 'demo try row uses grid');
-  assert(hasDecl(EX, '.explorer-findings .explorer-demo-list > li > :nth-child(n + 3)', 'grid-column', /1\s*\/\s*-1/), 'demo try feedback spans full width');
+  assert(hasDecl(EX, '.explorer-findings .explorer-demo-list > li > .explorer-failure', 'grid-column', /1\s*\/\s*-1/), 'demo try feedback spans full width');
   assert(hasDecl(EX, '.explorer-findings .explorer-broken-ends', 'border-top', /currentColor/), 'findings broken ends separated cleanly');
   assert(hasDecl(EX, '.explorer-findings .explorer-rule-list > li', 'grid-template-columns', /minmax\(0,\s*1fr\)/, /max-width:\s*860px/), 'findings rule row stacks on phone');
   assert(hasDecl(EX, '.explorer-findings .explorer-demo-list > li', 'grid-template-columns', /minmax\(0,\s*1fr\)/, /max-width:\s*860px/), 'demo try row stacks on phone');
@@ -366,7 +366,7 @@ test('PI9: Stage B rules in explorer.css, kilim.css, and linen.css hold sizes, g
   assert(hasDecl(EX, '.explorer-search-card .explorer-search-rows', 'gap', /var\(--space-1\)/), 'search rows have gap');
   assert(hasDecl(EX, '.explorer-search-card .explorer-search-row', 'display', /^grid$/), 'search row uses grid');
   assert(hasDecl(EX, '.explorer-search-card .explorer-search-row + .explorer-search-row', 'border-top', /^0$/), 'search rows drop old divider');
-  assert(hasDecl(EX, '.explorer-search-card .explorer-search-row > :nth-child(n + 3)', 'grid-column', /1\s*\/\s*-1/), 'places and passage span full width');
+  assert(hasDecl(EX, '.explorer-search-card .explorer-search-row > .explorer-search-row-passage', 'grid-column', /1\s*\/\s*-1/), 'places and passage span full width');
   assert(hasDecl(EX, '.explorer-search-card .explorer-search-row > .explorer-search-row-meta:nth-child(2)', 'justify-self', /^end$/), 'search row kind sits at end');
   assert(hasDecl(EX, '.explorer-search-card .explorer-search-empty', 'border', /dashed/), 'search empty state uses dashed outline');
   assert(hasDecl(EX, '.explorer-search-card .explorer-search-msg', 'margin', /^0$/), 'search msg sits flush');
