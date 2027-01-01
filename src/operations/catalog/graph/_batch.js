@@ -243,15 +243,18 @@ function checkSteps(steps, { findOperation, checkInputs, access }) {
   });
 }
 
+/** Added to a step's refusal, which speaks of its own step alone (ADR graph-operations-first-slice/0140 Amendment 1). */
+const NOTHING_KEPT = 'The whole batch was refused, and no step of it was kept.';
+
 /**
- * A step's refusal, as the batch's: the same, with `step`. Its failure: the same error object the step threw, with the
+ * A step's refusal, as the batch's: the same, with `step`, and a sentence saying no step was kept. Its failure: the same error object the step threw, with the
  * step at the front of its message, so its class, `code`, the driver's `retriable` and the rest stay. graph.js's
  * writeTransaction runs the work again only for a Neo4jError it takes as retriable, such as a deadlock, and applyWrite
  * only for EntityNotFound by its code (Decisions 6 and 10; review round 1, finding 1). A throw that is no Error, or an
  * Error whose message can't be set, becomes a new Error naming the step, with the old one as its cause and its code.
  */
 function onStep(err, step) {
-  if (isRefusal(err)) return refusal(err.code, err.message, { ...(err.extra || {}), step });
+  if (isRefusal(err)) return refusal(err.code, `${err.message} ${NOTHING_KEPT}`, { ...(err.extra || {}), step });
   const at = `step ${step.index} (${step.op}): `;
   if (err instanceof Error) {
     try {
@@ -287,8 +290,25 @@ function refreshOnce(steps) {
   };
 }
 
+/**
+ * A dry run's steps and labels (ADR graph-operations-first-slice/0140 Amendment 1). Everything rolls back, so no step has
+ * a change entry, nothing is behind in the Tapestry LMDB, and a label is answered only when the node it names was there.
+ */
+function asDry(steps, labels) {
+  const answered = steps.map((s) => {
+    const { short } = KINDS[s.op];
+    const data = { ...(short ? short(s.data) : s.data) };
+    if ('change' in data) data.change = null;
+    if ('cacheOutOfDate' in data) data.cacheOutOfDate = false;
+    if ('cacheNotRebuilt' in data) data.cacheNotRebuilt = [];
+    return { ...s, data };
+  });
+  const there = steps.filter((s) => s.as !== null && s.data.outcome === 'already-exists').map((s) => [s.as, labels.get(s.as)]);
+  return { steps: answered, labels: Object.fromEntries(there) };
+}
+
 module.exports = {
-  KINDS, LABELLED, inWords, refreshOnce, MAX_STEPS, MAX_CHARS, LABEL, STAND_IN, CUT, clip,
+  KINDS, LABELLED, inWords, refreshOnce, asDry, NOTHING_KEPT, MAX_STEPS, MAX_CHARS, LABEL, STAND_IN, CUT, clip,
   STEP_NOT_ALLOWED, BAD_STEPS, BAD_LABEL, UNKNOWN_LABEL, TOO_MANY_STEPS, STEPS_TOO_LARGE, OWN_REFUSALS,
   stepRefusals, stepGuards, parseSteps, keyInputsOf, isRef, resolve, checkSteps, onStep, count,
 };

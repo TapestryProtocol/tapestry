@@ -16,5 +16,10 @@ One new suite, **BC**: `test/operations/graph/batch-create-concept.test.js`, ove
 | AC5 | **BC8** every entry in line, *property*'s superset stored once. **BC9** that store fails. **BC12** `refreshOnce` alone |
 | AC6 | **BC11** the table, the words, the catalog's row, the skill |
 | AC7 | The suites of `batch`, `link-set`, `unlink-set`, `create-set` and `create-concept`, as they were but for the header cases: LS6, LS7, UL10, and CS34, which now names the header as the one node `create-set` and `link-set` read apart |
+| AC8 | **BC13** a taken name refused, alone and in a batch, with its holder; left out, as before; a free name made |
+| AC9 | **BC15** outcomes, close names and counts, nothing written, and the real call after it does the same. **BC16** the same refusal |
+| AC10 | **BC10**, **BC13** the sentence at the end of the words |
+
+**BC14** puts a declared relationship between two concepts made in the same batch, by their labels.
 
 Live, on a scratch stack of each firmware: the batch, its repeat, a refused one, `rules check`, and the time and size of 10, 25 and 100 concepts.
