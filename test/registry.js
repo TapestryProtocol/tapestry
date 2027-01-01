@@ -950,6 +950,7 @@ const suites = [
   { file: 'tapestry-explorer-wefts.test.js' },
   { file: 'tapestry-explorer-health-audit-page.test.js' },
   { file: 'tapestry-explorer-start.test.js' },
+  { file: 'tapestry-explorer-detail-page-insides.test.js' },
   // tapestry-explorer-finish #27 (ADR tapestry-explorer-finish/0017): the Picture page, where the choice, the filter, the
   // legend and the zoom stand, its phone form, and the same order under a concept's and a word's pictures. Stack-free.
   { file: 'tapestry-explorer-picture-page.test.js' },

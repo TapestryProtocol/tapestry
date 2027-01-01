@@ -2261,7 +2261,7 @@ Screens: R3-Superset, R3-Set, R3-PropertyReportsTo, R3-PropertyDog, R3-SchemaEnu
 **B18 · A relationship's page.**
 
 - Kind line K20: "Relationship · a typed link from one node to another". Title: the relationship type as stored, in mono capitals. Under it stands a plain sentence where a rule gives one. The rules are the strings RT1 to RT12, as in "{node} is directly in {set}." for HAS_ELEMENT (RT4). A type with no rule shows no sentence.
-- The card "Relationship" has three rows: "Relationship type", "From", "To" (X159). Each end is a link to that node's page.
+- The card "Relationship" has three rows: "Relationship type", "From", "To" (X159). Each end is a link to that node's page. *(Proposed on 2027-01-01, not decided: under ADR tapestry-explorer-finish/0016 the page uses two columns with `TypeName` wrapping in both the heading and the Type cell, and draws its rows and optional properties card as facts.)*
 - The card "Values of its own" (X160) shows the relationship's own values as a field list, when it has any.
 - The row "The word that records it" (X161) holds a link to the record when a word records the relationship. With no record the row is absent. The Explorer finds the record by matching three values the record holds: the type, the node it runs from and the node it runs to.
 - A relationship's page has no tier line, no switch and no Advanced link.
@@ -2292,13 +2292,13 @@ Five kinds of node are not words: a tag node, a change entry, a person node, a p
 - A node outside every concept is a header, a set or an item that no concept reaches (PRD D53). Its title is its own name. Its Relationships tab lists the relationships that start or end at it, and leaves its tag nodes to Advanced, as a word's tab does (B26). Its JSON sits in its json tag node, which Advanced's "Neo4j properties" lists. On 2026-12-08 the owner's instance held twelve: six concept headers by other authors, four supersets and two other items. The six headers each also open their own concept page (B30). No screen draws this page. R3-WordNoConcept draws one of these nodes under the reading that D53 replaced.
 - A reader reaches a placeholder in three ways. The first is the REFERENCES row on the Relationships tab of the instance's own concept header that points at it. The second is its row in the Nodes table. The third is its tapestryKey. No label finds placeholders alone.
 - No block sentence says that the node holds no JSON document. The json tag node of Rover holds Rover's JSON as text. The owner's term "json tag node" always carries the word "node".
-- Advanced for a node that is not a word holds Neo4j properties only, and has no tab row (B21).
+- Advanced for a node that is not a word holds Neo4j properties only, and has no tab row (B21). *(Proposed on 2027-01-01, not decided: under ADR tapestry-explorer-finish/0016 non-word nodes and their Advanced use two columns from 320 px up, keeping a change entry's solo "Advanced" link outside any tab row and wrapping the change table in a named scroll region.)*
 
 Screens: R3-TagNode, R3-ChangeEntry, R3-PersonNode, R3-Placeholder.
 
 ### P11 · Advanced
 
-Top to bottom: the node's own kind line (K26), the node's name, the line X196, the link "Back to {name}" (X197), the tabs "Neo4j properties" and "Stored JSON" (X198), and the body of the tab. B21 gives both tabs in full.
+Top to bottom: the node's own kind line (K26), the node's name, the line X196, the link "Back to {name}" (X197), the tabs "Neo4j properties" and "Stored JSON" (X198), and the body of the tab. B21 gives both tabs in full. *(Proposed on 2027-01-01, not decided: under ADR tapestry-explorer-finish/0016 `Stored JSON` passes `heading={false}` to `NoNode` and makes `JsonViewer` keyboard-focusable with `tabIndex={0}`, and `Node reduction` scopes its styling to `.explorer-node-reduction-tab`.)*
 
 Screens: R3-AdvancedNeo4j, R3-AdvancedTagNode, R3-StoredToday, R3-StoredBuiltGone, R3-StoredBuilt, R3-StoredThree, R3-StoredInvalid, R3-StoredTwoTags, R3-StoredView, R3-DarkStoredToday.
 
