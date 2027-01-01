@@ -4,7 +4,8 @@ import { isNodeKey } from '@tapestry/explorerAddress';
 import { reasonWords, reductionOf, tableOf } from '@tapestry/explorerNodeReduction';
 import { readView, withView } from '@tapestry/explorerTable';
 import { WORDS, fill } from '@tapestry/explorerWords';
-import { reductionThreads } from '@tapestry/threads';
+import { reductionReasonThreads, reductionThreads } from '@tapestry/threads';
+import Loom from '../../skins/Loom';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
 import { Bars, Status } from './Reading';
@@ -145,18 +146,21 @@ function InTheWay({ way, checking, onShow }) {
     <div className="explorer-reduction-way">
       <h3 id={heading} className="body">{WAY}</h3>
       <p className="body-small explorer-reduction-note">{way.lines.join(' ')}</p>
-      <table className="explorer-table" aria-labelledby={heading}>
-        <thead><tr>{WAY_HEADS.map((h) => <th key={h} scope="col" className="caption">{h}</th>)}</tr></thead>
-        <tbody>
-          {way.reasons.map((r) => (
-            <tr key={r.key}>
-              <th scope="row" className="body-small"><span className="explorer-reduction-name"><span>{r.words}</span><span className="caption explorer-reduction-note">{r.note}</span></span></th>
-              <CountCell n={r.count} words={r.show} onPress={checking ? null : () => onShow({ also: r.key })} />
-              <CountCell n={r.only} words={r.showOnly} onPress={checking ? null : () => onShow({ also: `only-${r.key}` })} />
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="explorer-scroll explorer-woven">
+        <Loom rows=":scope > table > tbody > tr" {...reductionReasonThreads(way.reasons)} tone={way.reasons.map(() => 'white')} />
+        <table className="explorer-table" aria-labelledby={heading}>
+          <thead><tr>{WAY_HEADS.map((h) => <th key={h} scope="col" className="caption">{h}</th>)}</tr></thead>
+          <tbody>
+            {way.reasons.map((r) => (
+              <tr key={r.key}>
+                <th scope="row" className="body-small"><span className="explorer-reduction-name"><span>{r.words}</span><span className="caption explorer-reduction-note">{r.note}</span></span></th>
+                <CountCell n={r.count} words={r.show} onPress={checking ? null : () => onShow({ also: r.key })} />
+                <CountCell n={r.only} words={r.showOnly} onPress={checking ? null : () => onShow({ also: `only-${r.key}` })} />
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

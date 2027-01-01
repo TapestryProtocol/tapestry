@@ -1,6 +1,7 @@
 /**
  * Pure helpers for a relationship's page (tapestry-explorer-connections #7; ADR tapestry-explorer-connections/0003
- * Decision 3): read outcomes, rule sentences (RT1-RT12), end display labels, and own property rows.
+ * Decision 3): read outcomes, rule sentences (RT1-RT12), end display labels, and own property rows. Also
+ * where the name of a relationship type may break (ADR tapestry-explorer-finish/0014 Amendment 1).
  *
  * Pure CommonJS, zero requires and zero imports. Exposed to `ui/` via `@tapestry/explorerRelationship`.
  */
@@ -110,7 +111,13 @@ function ownPropertyRows(properties) {
   return Object.keys(properties).sort(byCode).map((key) => ({ key, value: fieldValue(properties[key]) }));
 }
 
+/** A relationship type's name cut after each underscore, where it may go on to a next line; joined, it is the name. */
+function typeSegments(type) {
+  return String(type === null || type === undefined ? '' : type).match(/[^_]*_|[^_]+$/g) || [];
+}
+
 module.exports = {
+  typeSegments,
   relationshipOutcome,
   recordOutcome,
   endLabel,

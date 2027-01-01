@@ -1043,9 +1043,22 @@
   padding: 0;
 }
 /* The controls at a row's end are a bar's last lines. */
-.explorer .explorer-table.explorer-table-folded tbody td.explorer-set-controls {
+.explorer .explorer-table.explorer-table-folded tbody td.explorer-set-controls,
+.explorer .explorer-table.explorer-table-folded tbody td.explorer-rel-controls {
   flex: 1 1 100%;
   margin-left: calc(-1 * var(--space-2));    /* a control's words start where the other lines do */
+  white-space: normal;
+}
+/* An unsorted folded table keeps its column headings for screen readers alone. */
+.explorer .explorer-table-folded.explorer-table-unsorted > thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.explorer .explorer-table.explorer-table-folded tbody .explorer-one-line {
   white-space: normal;
 }
 /* A property's controls are its bar's last lines, so the copy under its name goes. */
@@ -1238,6 +1251,15 @@
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+.explorer .explorer-several {
+  max-width: 100%;
+}
+.explorer .explorer-several .explorer-choice {
+  max-width: 100%;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 /* X246 under the label buttons on a graph too large to list at once: a caption, in line with the filter row's edge
    (ADR tapestry-explorer-nodes/0001 Amendment 3). */
@@ -1547,11 +1569,24 @@
   white-space: nowrap;
 }
 /* "Node Status" for the whole graph (ADR graph-health-overview/0002 Decision 5): the checks, inset as the title is. */
-.explorer .explorer-audit > .explorer-status-checks {
-  padding: 0 var(--space-4) var(--space-4);
+.explorer .explorer-audit > .explorer-status-checks-box {
+  margin: 0 var(--space-4) var(--space-4);
 }
 .explorer .explorer-status-checks > li:first-child {
   border-top: none;
+}
+/* Narrow single-column concept and word tabs: check rows stack to one column and marks wrap inside their bars. */
+.explorer .explorer-columns-tabs.explorer-columns-one .explorer-woven-list .explorer-reduction-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+.explorer .explorer-columns-tabs.explorer-columns-one .explorer-woven-list .explorer-reduction-under {
+  grid-column: 1;
+}
+.explorer .explorer-columns-tabs.explorer-columns-one .explorer-woven-list .explorer-mark {
+  white-space: normal;
+}
+.explorer .explorer-woven-list .explorer-mark-row {
+  overflow-wrap: anywhere;
 }
 /* "Node Reduction" for the whole graph (ADR graph-node-reduction/0001 Decision 4): the counts, a bar split among the four
    states with its key, what is in the way, then the words. */
@@ -2266,8 +2301,8 @@
 }
 .explorer .explorer-picture-types {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-2);
 }
 .explorer .explorer-picture-types-head {
@@ -2298,6 +2333,11 @@
 }
 .explorer .explorer-word-rel-heading {
   margin: 0;
+}
+/* The type column is at least as wide as its heading on one line, so a type name breaks after an underscore
+   (TypeName.jsx) before it breaks inside a word. */
+.explorer .explorer-word-rel-table:not(.explorer-table-folded) thead th:first-child {
+  white-space: nowrap;
 }
 .explorer .explorer-word-rel-other {
   display: flex;

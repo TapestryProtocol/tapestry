@@ -587,6 +587,7 @@
 [data-skin="1"] .explorer .explorer-set-drag-on,
 [data-skin="1"] .explorer .explorer-whole-node[data-kind="card"]:is([aria-pressed="true"], [data-counted="true"]),
 [data-skin="1"] .explorer :is(.explorer-choice[aria-pressed="true"], .explorer-choice[aria-current="page"], .explorer-set-also[aria-pressed="true"], .bs-usermenu-pov-btn.is-active, .bs-appearance-option.is-active):is(*, :hover),
+[data-skin="1"] .explorer .explorer-several .explorer-choice[aria-pressed="true"]:is(*, :hover),
 [data-skin="1"] .explorer .explorer-tab.explorer-tab-current:is(*, :hover),
 [data-skin="1"] .explorer .explorer-safety-switch > span.is-active,
 [data-skin="1"] .explorer .explorer-set-tag button:hover,
@@ -897,6 +898,14 @@
 [data-skin="1"] .explorer .explorer-table-card-woven .explorer-foot {
   border-top-color: transparent;
 }
+/* Non-word Relationships sits outside PageColumns, so its card drops its ground for the leaning bars. */
+[data-skin="1"] .explorer .explorer-table-card:has(> .explorer-woven) {
+  border-color: transparent !important;
+  background: none !important;
+}
+[data-skin="1"] .explorer .explorer-table-card:has(> .explorer-woven) .explorer-foot {
+  border-top-color: transparent;
+}
 [data-skin="1"] .explorer .explorer-woven {
   position: relative;
   isolation: isolate;
@@ -917,6 +926,9 @@
 [data-skin="1"] .explorer .explorer-woven .explorer-table thead th:first-child {
   padding-left: var(--tp-lane);
 }
+[data-skin="1"] .explorer .explorer-woven .explorer-table thead th:first-child:not(:has(.explorer-heading)) {
+  padding-left: calc(var(--tp-lane) + var(--space-2));
+}
 [data-skin="1"] .explorer .explorer-woven .explorer-table thead th.explorer-inset:first-child {
   padding-left: calc(var(--tp-lane) + var(--control-h) - var(--space-2));
 }
@@ -928,6 +940,11 @@
   padding-block: var(--space-0-5);
   padding-left: var(--tp-lane);
 }
+[data-skin="1"] .explorer .explorer-woven .explorer-word-rel-table:not(.explorer-table-folded) > :is(thead, tbody) > tr > th:first-child {
+  box-sizing: content-box;
+  min-width: 0;                              /* its name can break, so in a narrow box it leaves the room to the others */
+  padding-right: var(--space-2);
+}
 [data-skin="1"] .explorer .explorer-woven .explorer-table tbody td:last-child {
   padding-right: calc(var(--tp-slant) + var(--space-2));
 }
@@ -935,6 +952,81 @@
   padding: 0 calc(var(--tp-slant) + var(--space-3)) 0 50px;
   border: 0;
   background: none;
+}
+/* Several-choice buttons take the shape of Picks: leaning, overlapping by 8 px, 46 px high, no border. */
+[data-skin="1"] .explorer .explorer-several {
+  gap: 5px 0;
+  padding-right: 8px;
+}
+[data-skin="1"] .explorer .explorer-several .explorer-choice {
+  min-height: 46px;
+  height: auto;
+  margin-right: -8px;
+  padding: 4px 24px;
+  border: 0;
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+  font-weight: 600;
+  line-height: 1.2;
+  clip-path: polygon(var(--tp-slant) 0, 100% 0, calc(100% - var(--tp-slant)) 100%, 0 100%);
+}
+[data-skin="1"] .explorer .explorer-several .explorer-choice:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--tp-bar);
+  text-decoration: underline 2px;
+  text-underline-offset: 4px;
+}
+/* On a pale card, unpressed several-choice buttons take --tp-wash so they stand apart from the card's own ground. */
+[data-skin="1"] .explorer .explorer-whole-kinds.explorer-several .explorer-choice:is(*, :hover) {
+  background: var(--tp-wash);
+}
+[data-skin="1"] .explorer .explorer-several .explorer-choice[aria-pressed="true"]:is(*, :hover) {
+  border: 0;
+  background: var(--tp-block);
+  color: var(--tp-on-block);
+  font-weight: 700;
+}
+[data-skin="1"] .explorer .explorer-several .explorer-choice:is(:disabled, [aria-disabled="true"]) {
+  border: 0;
+  background: var(--tp-off);
+  color: var(--tp-on-off);
+  font-weight: 500;
+}
+[data-skin="1"] .explorer .explorer-several .explorer-choice:focus-visible {
+  outline-offset: -6px;
+}
+[data-skin="1"] .explorer .explorer-several .explorer-choice[aria-pressed="true"]:focus-visible {
+  outline-color: var(--tp-thread-2-on-block);
+}
+@media (max-width: 860px) {
+  [data-skin="1"] .explorer .explorer-several .explorer-choice {
+    padding-inline: 20px;
+  }
+}
+@media (forced-colors: active) {
+  [data-skin="1"] .explorer .explorer-several {
+    gap: 6px;
+    padding-right: 0;
+  }
+  [data-skin="1"] .explorer .explorer-several .explorer-choice:is(*, :hover) {
+    margin-right: 0;
+    border: 2px solid ButtonText;
+    clip-path: none;
+  }
+  [data-skin="1"] .explorer .explorer-several .explorer-choice[aria-pressed="true"]:is(*, :hover) {
+    padding: 2px 22px;                       /* with the wider edge, the size of an unpressed one */
+    border: 4px double Highlight;
+    background: Canvas;                      /* the browser paints this behind words, whatever their button's ground is */
+    color: CanvasText;
+  }
+  [data-skin="1"] .explorer .explorer-several .explorer-choice:is(:disabled, [aria-disabled="true"]) {
+    border: 2px solid GrayText;
+    color: GrayText;
+  }
+}
+@media (forced-colors: active) and (max-width: 860px) {
+  [data-skin="1"] .explorer .explorer-several .explorer-choice[aria-pressed="true"]:is(*, :hover) {
+    padding-inline: 18px;
+  }
 }
 /* The choices one under the other are bars of one list, as the rows are. */
 [data-skin="1"] .explorer .explorer-choices-stacked {
@@ -1036,6 +1128,34 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 5px;
   }
+  [data-skin="1"] .explorer .explorer-woven .explorer-rel-change-table > tbody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+  [data-skin="1"] .explorer .explorer-woven .explorer-rel-change-table:not(.explorer-table-folded) tr {
+    grid-template-columns: minmax(0, calc(var(--tp-lane) + 27%)) minmax(0, 4.5fr) minmax(0, 2.5fr) auto;
+  }
+  /* By its rows, to outweigh what the narrow box above gives a row's last cell. */
+  [data-skin="1"] .explorer .explorer-woven .explorer-rel-change-table:not(.explorer-table-folded) > tbody > tr > td.explorer-rel-controls {
+    padding-left: var(--tp-lane);
+  }
+}
+/* Lists of checks and validation nodes drawn as leaning bars with threads down the left side. */
+[data-skin="1"] .explorer .explorer-woven-list {
+  padding-top: 5px;
+  padding-bottom: 8px;
+}
+[data-skin="1"] .explorer .explorer-woven-list > :is(ol, ul) {
+  gap: 5px;
+}
+[data-skin="1"] .explorer .explorer-woven-list > :is(ol, ul) > li {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  --text-link: var(--tp-on-bar);
+  padding: var(--space-3) calc(var(--tp-slant) + var(--space-3)) var(--space-3) calc(var(--tp-lane) + var(--space-2));
+  border-top: 0;
+  color: var(--tp-on-bar);
 }
 /* A folded row is one bar (explorer.css), so the bar has the padding its cells had. */
 [data-skin="1"] .explorer .explorer-woven .explorer-table-folded thead tr {

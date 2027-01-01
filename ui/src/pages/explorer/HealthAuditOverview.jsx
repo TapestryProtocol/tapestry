@@ -5,6 +5,8 @@ import { overviewOf } from '@tapestry/explorerGraphHealth';
 import { auditOf } from '@tapestry/explorerJsonSchemas';
 import { statusOf } from '@tapestry/explorerNodeStatus';
 import { WORDS, fill } from '@tapestry/explorerWords';
+import { markThreads } from '@tapestry/threads';
+import Loom from '../../skins/Loom';
 import FailurePanel from './FailurePanel';
 import Mark from './Mark';
 import { Bars, Status } from './Reading';
@@ -78,17 +80,20 @@ export default function HealthAuditOverview({ onReadStatus }) {
     <div className="explorer-audit-overview">
       <h2 className="h4">{WORDS.HA2[0]}</h2>
       <Status look="body explorer-audit-line" caption={line} />
-      <ol className="explorer-reduction-rows explorer-health-rows">
-        {rows.map((row) => (
-          <li key={row.id} className={row.mark ? 'explorer-reduction-row' : 'explorer-reduction-row explorer-audit-row-stacked'}>
-            {row.mark && <Mark mark={row.mark} />}
-            <h3 className="body-small explorer-reduction-label">{row.label}</h3>
-            <div className={row.mark ? 'explorer-reduction-under explorer-health-entry' : 'explorer-health-entry'}>
-              {row.id === 'jsonSchemas' ? <JsonSchemas read={schemas} row={row} /> : <NodeCheck row={row} onReadAgain={nodes.retry} onCheckAgain={retryWords} />}
-            </div>
-          </li>
-        ))}
-      </ol>
+      <div className="explorer-woven explorer-woven-list">
+        <Loom rows=":scope > ol > li" {...markThreads(rows.map((row) => row.mark))} tone={rows.map(() => 'white')} />
+        <ol className="explorer-reduction-rows explorer-health-rows">
+          {rows.map((row) => (
+            <li key={row.id} className={row.mark ? 'explorer-reduction-row' : 'explorer-reduction-row explorer-audit-row-stacked'}>
+              {row.mark && <Mark mark={row.mark} />}
+              <h3 className="body-small explorer-reduction-label">{row.label}</h3>
+              <div className={row.mark ? 'explorer-reduction-under explorer-health-entry' : 'explorer-health-entry'}>
+                {row.id === 'jsonSchemas' ? <JsonSchemas read={schemas} row={row} /> : <NodeCheck row={row} onReadAgain={nodes.retry} onCheckAgain={retryWords} />}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
       <h3 className="body-small">{WORDS.HA39}</h3>
       <div className="explorer-health-audit-plan body-small">
         <p>{WORDS.HA15}</p>

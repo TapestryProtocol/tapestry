@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { WORDS, SHOW_DETAILS } from '@tapestry/explorerWords';
 import { linesOf, markOf, orderChecks, reasonsOf, sentenceOf } from '@tapestry/explorerWord';
+import { markThreads } from '@tapestry/threads';
+import Loom from '../../skins/Loom';
 import { useTrailLinks } from './useTrail';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
@@ -61,11 +63,8 @@ export function Reasons({ check, answer }) {
   ));
 }
 
-function Row({ node, conceptName, seen, check }) {
+function Row({ node, conceptName, seen, answer, own, mark }) {
   const { link } = useTrailLinks();
-  const answer = check && check.state === IN ? check.value : null;
-  const own = answer ? orderChecks([node], answer.checks)[0] : null;
-  const mark = own ? markOf(own) : null;
   let place;
   if (!answer) place = <span className="body-small">{WORDS.X104[0]}</span>;
   else if (!mark) place = <span className="body-small">{WORDS.X39}</span>;
@@ -90,13 +89,22 @@ export default function ValidationNodes({ nodes, concepts, seen, check }) {
   } else if (check.state === FAILED) {
     body = <FailurePanel title={WORDS.X36} onTryAgain={check.retry} />;
   } else {
+    const answer = check && check.state === IN ? check.value : null;
+    const rows = nodes.map((node) => {
+      const own = answer ? orderChecks([node], answer.checks)[0] : null;
+      return { node, own, mark: own ? markOf(own) : null };
+    });
+    const drawn = markThreads(rows.map((r) => r.mark));
     body = (
-      <ul className="explorer-card-list explorer-mark-rows">
-        {nodes.map((node) => {
-          const concept = concepts.find((c) => c.tapestryKey === node.concept);
-          return <Row key={`${node.concept} ${node.tapestryKey}`} node={node} conceptName={named(concept && concept.name)} seen={seen} check={check} />;
-        })}
-      </ul>
+      <div className="explorer-woven explorer-woven-list">
+        <Loom rows=":scope > ul > li" {...drawn} tone={rows.map(() => 'white')} />
+        <ul className="explorer-card-list explorer-mark-rows">
+          {rows.map(({ node, own, mark }) => {
+            const concept = concepts.find((c) => c.tapestryKey === node.concept);
+            return <Row key={`${node.concept} ${node.tapestryKey}`} node={node} conceptName={named(concept && concept.name)} seen={seen} answer={answer} own={own} mark={mark} />;
+          })}
+        </ul>
+      </div>
     );
   }
   return (

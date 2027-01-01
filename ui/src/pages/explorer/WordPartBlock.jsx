@@ -5,7 +5,8 @@ import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
 import { byName, cellCheck, markRank, typeCell, requiredWords } from '@tapestry/explorerConcept';
 import { opensNothing, valueText } from '@tapestry/explorerNonWord';
 import { fieldsTotalText, needsPartRead, schemaSummaryText, sliceTwelve } from '@tapestry/explorerPart';
-import { markThreads } from '@tapestry/threads';
+import { markThreads, schemaFieldThreads } from '@tapestry/threads';
+import Loom from '../../skins/Loom';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
@@ -304,6 +305,7 @@ function PropertyBlock({ concept, data }) {
 
 function SchemaBlock({ concept, data }) {
   const { link } = useTrailLinks();
+  const { folded } = usePanels();
   const conceptName = named(concept && concept.name);
   const conceptKey = concept && concept.tapestryKey;
   const schema = data.schema || {};
@@ -364,33 +366,43 @@ function SchemaBlock({ concept, data }) {
       </Card>
       <Card className="explorer-table-card">
         <p className="explorer-table-head h4">{WORDS.X153[2]}</p>
-        <ScrollBox label={WORDS.X153[2]}>
-          <table className="explorer-table">
-            <thead>
-              <tr>
-                {WORDS.X154.map((term) => <th key={term} scope="col" className="caption">{term}</th>)}
+        {(() => {
+          const drawn = schemaFieldThreads(fields);
+          const role = (name) => (folded ? name : undefined);
+          return (
+        <ScrollBox label={WORDS.X153[2]} className={folded ? 'explorer-scroll explorer-scroll-folded explorer-woven' : 'explorer-scroll explorer-woven'}>
+          <Loom rows=":scope > table > tbody > tr" {...drawn} tone={fields.map(() => 'white')} />
+          <table role={role('table')} className={['explorer-table', folded && 'explorer-table-folded explorer-table-unsorted'].filter(Boolean).join(' ')}>
+            <thead role={role('rowgroup')}>
+              <tr role={role('row')}>
+                {WORDS.X154.map((term) => <th key={term} scope="col" role={role('columnheader')} className="caption">{term}</th>)}
               </tr>
             </thead>
-            <tbody>
+            <tbody role={role('rowgroup')}>
               {fields.map((f) => {
                 const tc = typeCell(f.type, WORDS);
+                const typeNode = tc.stored ? (
+                  <>
+                    {tc.text.slice(0, tc.text.lastIndexOf(tc.stored))}
+                    <code className="mono">{tc.stored}</code>
+                    {tc.text.slice(tc.text.lastIndexOf(tc.stored) + tc.stored.length)}
+                  </>
+                ) : WORDS.X83;
+                const reqNode = requiredWords(f.required, WORDS) || WORDS.X83;
+                const propNode = f.property && f.property.tapestryKey
+                  ? <Link {...link({ node: f.property.tapestryKey, ...(conceptKey ? { from: conceptKey } : {}) }, { name: f.property.name })} className="explorer-link">{WORDS.X118[0]}</Link>
+                  : WORDS.X118[1];
                 return (
-                  <tr key={f.name}>
-                    <th scope="row" className="mono">{f.name}</th>
-                    <td className="body-small">
-                      {tc.stored ? (
-                        <>
-                          {tc.text.slice(0, tc.text.lastIndexOf(tc.stored))}
-                          <code className="mono">{tc.stored}</code>
-                          {tc.text.slice(tc.text.lastIndexOf(tc.stored) + tc.stored.length)}
-                        </>
-                      ) : WORDS.X83}
+                  <tr key={f.name} role={role('row')}>
+                    <th scope="row" role={role('rowheader')} className={folded ? 'mono explorer-name' : 'mono'}>{f.name}</th>
+                    <td role={role('cell')} className={folded ? 'body-small explorer-one-line' : 'body-small'}>
+                      {folded ? <FoldedNamed term={WORDS.X154[1]}>{typeNode}</FoldedNamed> : typeNode}
                     </td>
-                    <td className="body-small">{requiredWords(f.required, WORDS) || WORDS.X83}</td>
-                    <td className="body-small">
-                      {f.property && f.property.tapestryKey
-                        ? <Link {...link({ node: f.property.tapestryKey, ...(conceptKey ? { from: conceptKey } : {}) }, { name: f.property.name })} className="explorer-link">{WORDS.X118[0]}</Link>
-                        : WORDS.X118[1]}
+                    <td role={role('cell')} className={folded ? 'body-small explorer-one-line' : 'body-small'}>
+                      {folded ? <FoldedNamed term={WORDS.X154[2]}>{reqNode}</FoldedNamed> : reqNode}
+                    </td>
+                    <td role={role('cell')} className={folded ? 'body-small explorer-one-line' : 'body-small'}>
+                      {folded ? <FoldedNamed term={WORDS.X154[3]}>{propNode}</FoldedNamed> : propNode}
                     </td>
                   </tr>
                 );
@@ -398,6 +410,8 @@ function SchemaBlock({ concept, data }) {
             </tbody>
           </table>
         </ScrollBox>
+          );
+        })()}
         <div className="explorer-foot">
           <p className="body-small explorer-total">{fieldsTotalText(fields.length, WORDS)}</p>
         </div>

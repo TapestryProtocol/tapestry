@@ -14,10 +14,14 @@ import {
   toggleRelType,
   withRelView,
 } from '@tapestry/explorerWordRelationships';
+import { wordRelationshipThreads } from '@tapestry/threads';
+import Loom from '../../skins/Loom';
 import FailurePanel from './FailurePanel';
+import { FoldedNamed } from './FoldedCell';
 import ScrollBox from './ScrollBox';
 import Skeleton from './Skeleton';
 import TabHead from './TabHead';
+import TypeName from './TypeName';
 import { Button } from './ds/Button';
 import { Card } from './ds/Card';
 import { readPage, IN } from './readAll';
@@ -103,7 +107,7 @@ function OtherNodeCell({ node, link }) {
 }
 
 function DirectionCard({ direction, title, bucket, view, reading, asked, onPage, link, change = null }) {
-  const { openPreview, selectedPreviewKey } = usePanels();
+  const { openPreview, selectedPreviewKey, folded } = usePanels();
   const state = tableState(direction, bucket, view, reading, asked, WORDS);
   let body;
   if (state.mode !== 'rows') {
@@ -117,20 +121,28 @@ function DirectionCard({ direction, title, bucket, view, reading, asked, onPage,
     const prevOff = reading || state.page <= 1;
     const nextOff = reading || state.page >= state.pages;
     const seen = new Map();
+    const drawn = wordRelationshipThreads(rows);
+    const role = (name) => (folded ? name : undefined);
     body = (
       <>
-        <ScrollBox label={title}>
-          <table className={change ? 'explorer-table explorer-rel-change-table' : 'explorer-table'}>
-            <thead>
-              <tr>
-                <th className="body-small" style={{ width: '30%' }}>{WORDS.X138[2]}</th>
-                <th className="body-small" style={{ width: '45%' }}>{WORDS.X138[3]}</th>
-                <th className="body-small" style={{ width: '25%' }}>{WORDS.X138[4]}</th>
-                <th scope="col" className="caption explorer-col-preview" />
-                {change ? <th scope="col" className="caption explorer-col-controls" /> : null}
+        <ScrollBox label={title} className={folded ? 'explorer-scroll explorer-scroll-folded explorer-woven' : 'explorer-scroll explorer-woven'}>
+          <Loom
+            rows={change ? ':scope > table > tbody > tr[data-row]' : ':scope > table > tbody > tr'}
+            moves={change ? ':scope > table' : null}
+            {...drawn}
+            tone={rows.map((row) => (selectedPreviewKey === `rel:${row.type}:${row.from}:${row.to}` ? 'black' : 'white'))}
+          />
+          <table role={role('table')} className={['explorer-table', 'explorer-table-close', 'explorer-word-rel-table', change && 'explorer-rel-change-table', folded && 'explorer-table-folded explorer-table-unsorted'].filter(Boolean).join(' ')}>
+            <thead role={role('rowgroup')}>
+              <tr role={role('row')}>
+                <th scope="col" role={role('columnheader')} className="body-small" style={folded ? undefined : { width: '30%' }}>{WORDS.X138[2]}</th>
+                <th scope="col" role={role('columnheader')} className="body-small" style={folded ? undefined : { width: '45%' }}>{WORDS.X138[3]}</th>
+                <th scope="col" role={role('columnheader')} className="body-small" style={folded ? undefined : { width: '25%' }}>{WORDS.X138[4]}</th>
+                <th scope="col" role={role('columnheader')} className="caption explorer-col-preview" />
+                {change ? <th scope="col" role={role('columnheader')} className="caption explorer-col-controls" /> : null}
               </tr>
             </thead>
-            <tbody>
+            <tbody role={role('rowgroup')}>
               {rows.map((row) => {
                 const selected = selectedPreviewKey === `rel:${row.type}:${row.from}:${row.to}`;
                 // A row's key is its relationship and, for a second one of the same type and ends, its count among
@@ -139,27 +151,36 @@ function DirectionCard({ direction, title, bucket, view, reading, asked, onPage,
                 const opens = !opensNothing(row.node);
                 const nth = (seen.get(id) || 0) + 1;
                 seen.set(id, nth);
+                const typeNode = opens ? <Link {...link({ relationship: { type: row.type, from: row.from, to: row.to } }, { table: 'relationships' })} className="explorer-link mono"><TypeName type={row.type} /></Link> : <span className="mono"><TypeName type={row.type} /></span>;
+                const otherNode = <OtherNodeCell node={row.node} link={link} />;
+                const kindText = kindLabel(row.node && row.node.kind, WORDS);
                 return (
                   <Fragment key={`${id}-${nth}`}>
-                    <tr className={selected ? 'explorer-row-selected' : undefined}>
-                    <th scope="row" className="body-small">{opens ? <Link {...link({ relationship: { type: row.type, from: row.from, to: row.to } }, { table: 'relationships' })} className="explorer-link mono">{row.type}</Link> : <span className="mono">{row.type}</span>}</th>
-                    <td className="body-small"><OtherNodeCell node={row.node} link={link} /></td>
-                    <td className="body-small">{kindLabel(row.node && row.node.kind, WORDS)}</td>
-                    <td className="body-small explorer-cell-control explorer-cell-preview">
-                      {opens ? (
-                        <button
-                          type="button"
-                          className="explorer-text-control body-small"
-                          aria-label={fill(WORDS.AN1, { name: row.type })}
-                          onClick={(ev) => openPreview({ kind: 'relationship', relationship: { type: row.type, from: row.from, to: row.to }, name: row.type }, ev ? ev.currentTarget : null)}
-                        >
-                          {WORDS.X69}
-                        </button>
-                      ) : null}
-                    </td>
-                    {change ? <td className="body-small explorer-cell-control explorer-rel-controls">{change.controls(row)}</td> : null}
-                  </tr>
-                  {change ? change.move(row, 5) : null}
+                    <tr role={role('row')} data-row={change ? '' : undefined} className={selected ? 'explorer-row-selected' : undefined}>
+                      <th scope="row" role={role('rowheader')} className={folded ? 'body-small explorer-name' : 'body-small'}>
+                        {folded ? <span className="explorer-name-line">{typeNode}</span> : typeNode}
+                      </th>
+                      <td role={role('cell')} className={folded ? 'body-small explorer-one-line' : 'body-small'}>
+                        {folded ? <FoldedNamed term={WORDS.X138[3]}>{otherNode}</FoldedNamed> : otherNode}
+                      </td>
+                      <td role={role('cell')} className={folded ? 'body-small explorer-one-line' : 'body-small'}>
+                        {folded ? <FoldedNamed term={WORDS.X138[4]}>{kindText}</FoldedNamed> : kindText}
+                      </td>
+                      <td role={role('cell')} className="body-small explorer-cell-control explorer-cell-preview">
+                        {opens ? (
+                          <button
+                            type="button"
+                            className="explorer-text-control body-small"
+                            aria-label={fill(WORDS.AN1, { name: row.type })}
+                            onClick={(ev) => openPreview({ kind: 'relationship', relationship: { type: row.type, from: row.from, to: row.to }, name: row.type }, ev ? ev.currentTarget : null)}
+                          >
+                            {WORDS.X69}
+                          </button>
+                        ) : null}
+                      </td>
+                      {change ? <td role={role('cell')} className="body-small explorer-cell-control explorer-rel-controls">{change.controls(row)}</td> : null}
+                    </tr>
+                    {change ? change.move(row, 5) : null}
                   </Fragment>
                 );
               })}
@@ -485,7 +506,7 @@ export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: prop
 
   const typeRow = empty ? null : (
     <div className="explorer-filter-row">
-      <span className="explorer-choices">
+      <span className="explorer-choices explorer-several">
         {answer.types.map((t) => (
           <button
             key={t.type}
@@ -494,7 +515,7 @@ export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: prop
             aria-pressed={chosenSet.has(t.type)}
             onClick={() => updateView(toggleRelType(view, t.type, allTypeNames))}
           >
-            <code className="mono">{t.type}</code>
+            <code className="mono"><TypeName type={t.type} /></code>
             {' '}
             <span className="explorer-choice-count">{countText(t.count)}</span>
           </button>

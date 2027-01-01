@@ -4,7 +4,8 @@ import { isNodeKey } from '@tapestry/explorerAddress';
 import { WORDS, fill } from '@tapestry/explorerWords';
 import { statusOf, tableOf } from '@tapestry/explorerNodeStatus';
 import { readView, withView } from '@tapestry/explorerTable';
-import { statusThreads } from '@tapestry/threads';
+import { markThreads, statusThreads } from '@tapestry/threads';
+import Loom from '../../skins/Loom';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
 import Mark from './Mark';
@@ -77,18 +78,21 @@ function NameCell({ row, link }) {
 
 function Checks({ checks, state, onTryAgain }) {
   return (
-    <ol className="explorer-reduction-rows explorer-health-rows explorer-status-checks">
-      {checks.map((c) => (
-        <li key={c.id} className={c.mark ? 'explorer-reduction-row' : 'explorer-reduction-row explorer-audit-row-stacked'}>
-          {c.mark && <Mark mark={c.mark} />}
-          <h3 className="body-small explorer-reduction-label">{c.label}</h3>
-          <div className={c.mark ? 'explorer-reduction-under explorer-health-entry' : 'explorer-health-entry'}>
-            <p className="body-small">{c.line}</p>
-            {c.id === 'validation' && state === 'failed' && <FailurePanel strip title={WORDS.HA54} onTryAgain={onTryAgain} />}
-          </div>
-        </li>
-      ))}
-    </ol>
+    <div className="explorer-woven explorer-woven-list explorer-status-checks-box">
+      <Loom rows=":scope > ol > li" {...markThreads(checks.map((c) => c.mark))} tone={checks.map(() => 'white')} />
+      <ol className="explorer-reduction-rows explorer-health-rows explorer-status-checks">
+        {checks.map((c) => (
+          <li key={c.id} className={c.mark ? 'explorer-reduction-row' : 'explorer-reduction-row explorer-audit-row-stacked'}>
+            {c.mark && <Mark mark={c.mark} />}
+            <h3 className="body-small explorer-reduction-label">{c.label}</h3>
+            <div className={c.mark ? 'explorer-reduction-under explorer-health-entry' : 'explorer-health-entry'}>
+              <p className="body-small">{c.line}</p>
+              {c.id === 'validation' && state === 'failed' && <FailurePanel strip title={WORDS.HA54} onTryAgain={onTryAgain} />}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 

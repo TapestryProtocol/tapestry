@@ -1,7 +1,7 @@
 # Epic: Tapestry Explorer, Panels, terms and the finish
 
 **Created:** 2026-12-09
-**Status:** Done, with stories 6 and 7 added on 2026-12-29, stories 8 to 20 on 2026-12-30, and story 21 on 2026-12-31, waiting for approval (stories 1, 3, 4 Done 2026-12-13; queue story 26 deferred per PRD D58; book closed `engineering-team/audits/tapestry-explorer-first-version/book.md`)
+**Status:** Done, with stories 6 and 7 added on 2026-12-29, stories 8 to 20 on 2026-12-30, and stories 21 to 23 on 2026-12-31, waiting for approval (stories 1, 3, 4 Done 2026-12-13; queue story 26 deferred per PRD D58; book closed `engineering-team/audits/tapestry-explorer-first-version/book.md`)
 **Book:** `engineering-team/audits/tapestry-explorer-first-version/book.md` (PRD-backed)
 **Source PRD:** `product-team/prd/tapestry-explorer.md`
 **Guides:** `product-team/guides/tapestry-explorer-design-guide.md` with its words file `tapestry-explorer-design-words.md`, and `tapestry-explorer-style-guide.md`. Binding at review.
@@ -36,6 +36,8 @@ The fifth block finishes the frame and checks the whole Explorer: the list panel
 19. **The preview stays in view, and opening it moves nothing.** Built 2026-12-30, waiting for the owners' approval ([`19-the-preview-stays-in-view.md`](../stories/tapestry-explorer-finish/19-the-preview-stays-in-view.md), [ADR 0011](../decisions/tapestry-explorer-finish/0011-the-preview-stays-in-view.md), proposed, [test plan](../stories/tapestry-explorer-finish/19-the-preview-stays-in-view.test-plan.md)).
 20. **The preview is one block.** Built 2026-12-30, waiting for the owners' approval ([`20-the-preview-is-one-block.md`](../stories/tapestry-explorer-finish/20-the-preview-is-one-block.md), [ADR 0012](../decisions/tapestry-explorer-finish/0012-the-preview-is-one-block.md), proposed, [test plan](../stories/tapestry-explorer-finish/20-the-preview-is-one-block.test-plan.md)).
 21. **Bars and threads on the Explorer's lists.** Built 2026-12-31, waiting for the owners' approval ([`21-bars-and-threads-on-the-lists.md`](../stories/tapestry-explorer-finish/21-bars-and-threads-on-the-lists.md), [ADR 0013](../decisions/tapestry-explorer-finish/0013-bars-and-threads-on-the-lists.md), proposed, [test plan](../stories/tapestry-explorer-finish/21-bars-and-threads-on-the-lists.test-plan.md)).
+22. **Bars and threads on the remaining lists.** Proposed 2026-12-31, waiting for the owners' approval ([`22-bars-and-threads-on-the-remaining-lists.md`](../stories/tapestry-explorer-finish/22-bars-and-threads-on-the-remaining-lists.md), [ADR 0014](../decisions/tapestry-explorer-finish/0014-remaining-lists-and-several-choice-controls.md), proposed, [test plan](../stories/tapestry-explorer-finish/22-bars-and-threads-on-the-remaining-lists.test-plan.md)).
+23. **Form for several-choice controls.** Proposed 2026-12-31, waiting for the owners' approval ([`23-several-choice-controls.md`](../stories/tapestry-explorer-finish/23-several-choice-controls.md), [ADR 0014](../decisions/tapestry-explorer-finish/0014-remaining-lists-and-several-choice-controls.md), proposed, [test plan](../stories/tapestry-explorer-finish/23-several-choice-controls.test-plan.md)).
 
 ## ADRs
 

@@ -616,6 +616,9 @@
 [data-skin="2"] .explorer .explorer-woven .explorer-table thead th:first-child {
   padding-left: var(--tp-lane);
 }
+[data-skin="2"] .explorer .explorer-woven .explorer-table thead th:first-child:not(:has(.explorer-heading)) {
+  padding-left: calc(var(--tp-lane) + var(--space-2));
+}
 [data-skin="2"] .explorer .explorer-woven .explorer-table thead th.explorer-inset:first-child {
   padding-left: calc(var(--tp-lane) + var(--control-h) - var(--space-2));
 }
@@ -625,8 +628,35 @@
 [data-skin="2"] .explorer .explorer-woven .explorer-table.explorer-table-described tbody th {
   padding-left: var(--tp-lane);
 }
+[data-skin="2"] .explorer .explorer-woven .explorer-word-rel-table:not(.explorer-table-folded) > :is(thead, tbody) > tr > th:first-child {
+  box-sizing: content-box;
+  padding-right: var(--space-2);
+}
 [data-skin="2"] .explorer .explorer-woven .explorer-choice:is(*, :hover, [aria-pressed="true"]) {
   padding-left: 38px;
+}
+/* Several-choice buttons take the shape of Picks: 8 px apart, 44 px high, one thin edge. */
+[data-skin="2"] .explorer .explorer-several {
+  gap: 8px;
+}
+[data-skin="2"] .explorer .explorer-several .explorer-choice {
+  min-height: 44px;
+  height: auto;
+  padding: 4px 16px;
+  font-size: 14.5px;
+  line-height: 1.3;
+}
+@media (forced-colors: active) {
+  [data-skin="2"] .explorer .explorer-several .explorer-choice[aria-pressed="true"]:is(*, :hover) {
+    padding: 1px 13px;                       /* with the wider edge, the size of an unpressed one */
+    border: 4px double Highlight;
+    background: Canvas;                      /* the browser paints this behind words, whatever their button's ground is */
+    color: CanvasText;
+  }
+  [data-skin="2"] .explorer .explorer-several .explorer-choice:is(:disabled, [aria-disabled="true"]) {
+    border: 1px solid GrayText;
+    color: GrayText;
+  }
 }
 /* The choices one under the other are lines of one list, and the one that is on is a small sheet. */
 [data-skin="2"] .explorer .explorer-choices-stacked {
@@ -699,6 +729,29 @@
   [data-skin="2"] .explorer .explorer-scroll.explorer-woven .explorer-table td.explorer-row-under {
     padding-left: calc(var(--tp-lane) + var(--space-2));
   }
+}
+@media (max-width: 1023px) {
+  [data-skin="2"] .explorer .explorer-woven .explorer-rel-change-table:not(.explorer-table-folded) tr {
+    grid-template-columns: minmax(0, calc(var(--tp-lane) + 27%)) minmax(0, 4.5fr) minmax(0, 2.5fr) auto;
+  }
+  /* By its rows, to outweigh what the narrow box above gives a row's last cell. */
+  [data-skin="2"] .explorer .explorer-woven .explorer-rel-change-table:not(.explorer-table-folded) > tbody > tr > td.explorer-rel-controls {
+    padding-left: var(--tp-lane);
+  }
+}
+/* Lists of checks and validation nodes drawn as lines with threads down the left side. */
+[data-skin="2"] .explorer .explorer-woven-list {
+  padding-bottom: 4px;
+}
+[data-skin="2"] .explorer .explorer-woven-list > :is(ol, ul) {
+  gap: 0;
+}
+[data-skin="2"] .explorer .explorer-woven-list > :is(ol, ul) > li {
+  padding: var(--space-3) var(--space-2) var(--space-3) calc(var(--tp-lane) + var(--space-2));
+  border-top: 1px solid var(--tp-line);
+}
+[data-skin="2"] .explorer .explorer-woven-list > :is(.explorer-status-checks, .explorer-mark-rows) > li:first-child {
+  border-top: 0;
 }
 /* A folded row is one line of the list (explorer.css), so it has the padding and the ground its cells had. */
 [data-skin="2"] .explorer .explorer-woven .explorer-table-folded thead tr {
