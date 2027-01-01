@@ -19,12 +19,14 @@ import PictureFoot from './PictureFoot';
 import { FAILED, IN, READING, useReadOne } from './readAll';
 import { usePanels } from './PanelsContext';
 import TrustLensBar from './TrustLens';
+import useTellReady from './useTellReady';
 import useTrustLens from './useTrustLens';
 
 /**
  * The picture of a graph (story tapestry-explorer-search-tapestries/3; ADR tapestry-explorer-search-tapestries/0001
- * Decision 4). Reads GET /api/tapestry/graph/picture?pov=everyone, manages name filter, concept/line/X184 selection,
- * X186 relationship-type toggles, zoom steps, and Reading size vs Fit all mode.
+ * Decision 4). Reads GET /api/tapestry/graph/picture?pov=everyone, manages concept/line/X184 selection, X186
+ * relationship-type toggles, zoom steps, and Reading size vs Fit all mode. The page holds the filter's text, and hears
+ * through `onReady` whether there is a picture to filter.
  */
 const PICTURE_API = '/api/tapestry/graph/picture';
 const EMPTY_DATA = { pairs: [], relationships: [], joins: [] };
@@ -44,7 +46,8 @@ export default function GraphPicture({
   externalRead = null,
   onReadStatus,
   onGraphFailure,
-  choices = null,
+  onReady = null,
+  filterText = '',
 }) {
   if (externalRead) {
     return (
@@ -54,7 +57,8 @@ export default function GraphPicture({
         cols={cols}
         tablePath={tablePath}
         read={externalRead}
-        choices={choices}
+        onReady={onReady}
+        filterText={filterText}
       />
     );
   }
@@ -66,12 +70,13 @@ export default function GraphPicture({
       tablePath={tablePath}
       onReadStatus={onReadStatus}
       onGraphFailure={onGraphFailure}
-      choices={choices}
+      onReady={onReady}
+      filterText={filterText}
     />
   );
 }
 
-function WholeGraphPictureReader({ scope, graphName, cols, tablePath, onReadStatus, onGraphFailure, choices }) {
+function WholeGraphPictureReader({ scope, graphName, cols, tablePath, onReadStatus, onGraphFailure, onReady, filterText }) {
   const read = useReadOne(PICTURE_API, { pov: 'everyone' }, pickPicture, onReadStatus);
   const wholeFail = read.state === FAILED && isGraphFailure(read.failure) ? read.failure : null;
   useEffect(() => {
@@ -80,12 +85,11 @@ function WholeGraphPictureReader({ scope, graphName, cols, tablePath, onReadStat
   if (!onGraphFailure && wholeFail) {
     return <GraphFailurePanel failure={wholeFail} onTryAgain={read.retry} />;
   }
-  return <GraphPictureInner scope={scope} graphName={graphName} cols={cols} tablePath={tablePath} read={read} choices={choices} />;
+  return <GraphPictureInner scope={scope} graphName={graphName} cols={cols} tablePath={tablePath} read={read} onReady={onReady} filterText={filterText} />;
 }
 
-function GraphPictureInner({ scope, graphName, cols, tablePath, read, choices = null }) {
+function GraphPictureInner({ scope, graphName, cols, tablePath, read, onReady, filterText }) {
   const { openPreview, closePreview } = usePanels();
-  const [filterText, setFilterText] = useState('');
   const [mode, setMode] = useState('reading');
   const [zoomIndex, setZoomIndex] = useState(DEFAULT_ZOOM_INDEX);
   const [pressedTypes, setPressedTypes] = useState(OPENING_TYPES);
@@ -219,6 +223,7 @@ function GraphPictureInner({ scope, graphName, cols, tablePath, read, choices = 
   if (read.state === READING) cardState = 'reading';
   else if (read.state === FAILED) cardState = 'failed';
   else if (picture.pairs.length === 0) cardState = 'empty';
+  useTellReady(cardState === 'ready', onReady);
 
   const tableName = WORDS.X172[0];
   const regionLabel = fill(WORDS.L8, { name: graphName });
@@ -226,9 +231,7 @@ function GraphPictureInner({ scope, graphName, cols, tablePath, read, choices = 
 
   return (
     <PictureCard
-      title={WORDS.X172[2]}
-      choices={choices}
-      subtitle={scope === 'whole' ? WORDS.X185 : null}
+      className="explorer-graph-picture"
       state={cardState}
       readingCaption={fill(WORDS.X189, { name: graphName })}
       failedText={fill(WORDS.X45[0], { table: tableName })}
@@ -237,9 +240,6 @@ function GraphPictureInner({ scope, graphName, cols, tablePath, read, choices = 
       onTryAgain={read.retry}
       emptyTitle={scope === 'tapestry' ? WORDS.X190 : WORDS.L16.title}
       emptyBody={scope === 'tapestry' ? null : fill(WORDS.L16.body, { graph: FILLS.graph })}
-      filterLabel={WORDS.X79[0]}
-      filterValue={filterText}
-      onFilterChange={setFilterText}
       foot={(
         <PictureFoot
           mode={mode}
@@ -248,16 +248,17 @@ function GraphPictureInner({ scope, graphName, cols, tablePath, read, choices = 
           onZoomIn={() => handleZoomStep(1)}
           onZoomOut={() => handleZoomStep(-1)}
           onModeChange={handleModeChange}
-          showModeControls={scope === 'whole' || scope === 'tapestry'}
           showTypes
           pressedTypes={pressedTypes}
           onToggleType={handleToggleType}
           tableName={tableName}
           tablePath={tablePath}
-        />
+          outlined
+        >
+          <TrustLensBar lens={{ ...lens, toggleOnly: handleToggleOnly }} />
+        </PictureFoot>
       )}
     >
-      {cardState === 'ready' && <TrustLensBar lens={{ ...lens, toggleOnly: handleToggleOnly }} />}
       {mode === 'reading' ? (
         <PictureCanvas
           regionLabel={regionLabel}

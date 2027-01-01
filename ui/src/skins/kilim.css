@@ -975,10 +975,6 @@
   text-decoration: underline 2px;
   text-underline-offset: 4px;
 }
-/* On a pale card, unpressed several-choice buttons take --tp-wash so they stand apart from the card's own ground. */
-[data-skin="1"] .explorer .explorer-whole-kinds.explorer-several .explorer-choice:is(*, :hover) {
-  background: var(--tp-wash);
-}
 [data-skin="1"] .explorer .explorer-several .explorer-choice[aria-pressed="true"]:is(*, :hover) {
   border: 0;
   background: var(--tp-block);
@@ -1556,6 +1552,14 @@
 }
 [data-skin="1"] .explorer .explorer-whole-key li.mono {
   font-size: 14px;
+}
+
+/* The Picture tab (ADR tapestry-explorer-finish/0017): a heavy frame round the picture alone. */
+[data-skin="1"] .explorer .explorer-graph-picture :is(.explorer-picture-scroll, .explorer-whole-box) {
+  border: 3px solid var(--tp-text);
+}
+[data-skin="1"] .explorer .explorer-graph-picture .explorer-picture-legend-item {
+  font-size: 15px;
 }
 
 /* ── 11. Set up ───────────────────────────────────────────────────────────────────────────────────────────────────── */

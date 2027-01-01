@@ -1009,6 +1009,16 @@
   font-size: 13px;
 }
 
+/* The Picture tab (ADR tapestry-explorer-finish/0017): a thin frame round the picture alone. */
+[data-skin="2"] .explorer .explorer-graph-picture :is(.explorer-picture-scroll, .explorer-whole-box) {
+  border: 1px solid var(--tp-line);
+  border-radius: var(--tp-round);
+}
+[data-skin="2"] .explorer .explorer-graph-picture .explorer-picture-legend-item {
+  color: var(--tp-text-soft);
+  font-size: 13.5px;
+}
+
 /* ── 11. Set up ───────────────────────────────────────────────────────────────────────────────────────────────────── */
 [data-skin="2"] .explorer .explorer-setup {
   grid-template-columns: 300px minmax(0, 1fr);

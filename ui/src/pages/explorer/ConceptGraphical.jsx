@@ -162,17 +162,6 @@ function WholeConcept() {
         openTableLabel={fill(WORDS.X45[1], { table: tableName })}
         tablePath={tablePath}
         onTryAgain={again}
-        foot={graph && !failed ? (
-          <div className="explorer-picture-foot">
-            <p className="body-small">{OWN.help}</p>
-            <WholeKey graph={graph} roleOf={(kind) => roleOf(kind, proposed.has(kind))} />
-            <p className="body-small">
-              {OWN.lines}
-              {' '}
-              <Link to={tablePath} className="explorer-picture-table-link">{fill(WORDS.X45[1], { table: tableName })}</Link>
-            </p>
-          </div>
-        ) : null}
       >
         {graph && !failed && (
           <WholePicture
@@ -183,6 +172,7 @@ function WholeConcept() {
             previewOf={previewOfNode}
             previewOfLine={previewOfLine}
             reveal={shown ? { key: shown.key, rects: answer ? layout.reveal : null } : null}
+            legend={<WholeKey graph={graph} roleOf={(kind) => roleOf(kind, proposed.has(kind))} />}
             status={(
               <p role="status" className="body-small explorer-whole-count">
                 {elements.state === READING ? OWN.readingElements : null}
@@ -195,7 +185,14 @@ function WholeConcept() {
                 <Button variant="secondary" onClick={elements.state === FAILED ? elements.retry : supplies.retry}>{WORDS.X33}</Button>
               </div>
             )}
-          />
+          >
+            <p className="body-small">{OWN.help}</p>
+            <p className="body-small">
+              {OWN.lines}
+              {' '}
+              <Link to={tablePath} className="explorer-picture-table-link">{fill(WORDS.X45[1], { table: tableName })}</Link>
+            </p>
+          </WholePicture>
         )}
       </PictureCard>
       {element && tabSlot && createPortal(

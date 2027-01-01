@@ -21,11 +21,13 @@ import PictureFoot from './PictureFoot';
 import { FAILED, IN, READING } from './readAll';
 import { usePanels } from './PanelsContext';
 import useIntegrationRead from './useIntegrationRead';
+import useTellReady from './useTellReady';
 
 /**
  * The picture "Concept headers only" (story tapestry-explorer-concept-headers-only #1; ADR
  * tapestry-explorer-concept-headers-only/0001 Decision 5). Reads GET /api/tapestry/graph/concept-integration?pov=everyone,
- * with &tapestry={key} inside a tapestry, and holds the filter, the selection, the kinds pressed, the mode and the zoom.
+ * with &tapestry={key} inside a tapestry, and holds the selection, the kinds pressed, the mode and the zoom. The page
+ * holds the filter's text.
  * The cards keep their places whatever those are; they change only looks.
  */
 const KINDS = WORDS.X251;
@@ -33,7 +35,7 @@ const EMPTY = { concepts: [], lines: [] };
 
 const sameSelection = (a, b) => Boolean(a && b) && a.kind === b.kind && ['key', 'index', 'concept', 'type', 'dir'].every((k) => a[k] === b[k]);
 
-export default function HeadersPicture({ scope, graphKey, graphName, tablePath, choices, onReadStatus, onGraphFailure }) {
+export default function HeadersPicture({ scope, graphKey, graphName, tablePath, onReadStatus, onGraphFailure, onReady = null, filterText = '' }) {
   const { read, graphFail } = useIntegrationRead({ graphKey, onReadStatus, onGraphFailure });
   if (graphFail && !onGraphFailure) return <GraphFailurePanel failure={graphFail} onTryAgain={read.retry} />;
   return (
@@ -41,15 +43,15 @@ export default function HeadersPicture({ scope, graphKey, graphName, tablePath, 
       scope={scope}
       graphName={graphName}
       tablePath={tablePath}
-      choices={choices}
       read={read}
+      onReady={onReady}
+      filterText={filterText}
     />
   );
 }
 
-function HeadersPictureInner({ scope, graphName, tablePath, choices, read }) {
+function HeadersPictureInner({ scope, graphName, tablePath, read, onReady, filterText }) {
   const { openPreview, closePreview } = usePanels();
-  const [filterText, setFilterText] = useState('');
   const [mode, setMode] = useState('reading');
   const [zoomIndex, setZoomIndex] = useState(DEFAULT_ZOOM_INDEX);
   const [pressed, setPressed] = useState(KINDS);
@@ -156,6 +158,7 @@ function HeadersPictureInner({ scope, graphName, tablePath, choices, read }) {
   if (read.state === READING) cardState = 'reading';
   else if (read.state === FAILED) cardState = 'failed';
   else if (data.concepts.length === 0) cardState = 'empty';
+  useTellReady(cardState === 'ready', onReady);
 
   const tableName = WORDS.X172[0];
   const regionLabel = fill(WORDS.L8, { name: graphName });
@@ -174,9 +177,7 @@ function HeadersPictureInner({ scope, graphName, tablePath, choices, read }) {
 
   return (
     <PictureCard
-      title={WORDS.X172[2]}
-      choices={choices}
-      subtitle={WORDS.X249}
+      className="explorer-graph-picture"
       state={cardState}
       readingCaption={fill(WORDS.X189, { name: graphName })}
       failedText={WORDS.X262}
@@ -185,10 +186,6 @@ function HeadersPictureInner({ scope, graphName, tablePath, choices, read }) {
       onTryAgain={read.retry}
       emptyTitle={scope === 'tapestry' ? WORDS.X190 : WORDS.L16.title}
       emptyBody={scope === 'tapestry' ? null : fill(WORDS.L16.body, { graph: FILLS.graph })}
-      filterLabel={WORDS.X79[0]}
-      filterValue={filterText}
-      onFilterChange={setFilterText}
-      filterId="explorer-headers-filter"
       foot={(
         <PictureFoot
           mode={mode}
@@ -197,7 +194,6 @@ function HeadersPictureInner({ scope, graphName, tablePath, choices, read }) {
           onZoomIn={() => stepTheZoom(1)}
           onZoomOut={() => stepTheZoom(-1)}
           onModeChange={changeMode}
-          showModeControls
           showTypes
           pressedTypes={pressed}
           onToggleType={toggleKind}
@@ -206,6 +202,7 @@ function HeadersPictureInner({ scope, graphName, tablePath, choices, read }) {
           legend={legend}
           types={KINDS}
           tableWords={WORDS.X263}
+          outlined
         />
       )}
     >

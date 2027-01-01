@@ -39,7 +39,7 @@ function KindSample() {
   return <svg aria-hidden="true" width="34" height="10" viewBox="0 0 34 10"><path className="explorer-whole-stroke" d="M 2 5 L 25 5" /><path className="explorer-whole-head" d="M 33 5 L 25 1 L 25 9 Z" /></svg>;
 }
 
-export default function GraphGraphical({ scope, graphKey, graphName, tablePath, choices, onReadStatus, onGraphFailure }) {
+export default function GraphGraphical({ scope, graphKey, graphName, tablePath, onReadStatus, onGraphFailure }) {
   const { read, graphFail } = useIntegrationRead({ graphKey, onReadStatus, onGraphFailure });
   const [hidden, setHidden] = useState([]);
   const [everyLine, setEveryLine] = useState(false);
@@ -95,54 +95,49 @@ export default function GraphGraphical({ scope, graphKey, graphName, tablePath, 
   const toggle = (type) => setHidden((now) => (now.includes(type) ? now.filter((t) => t !== type) : [...now, type]));
 
   return (
-    <div className="explorer-whole">
-      <PictureCard
-        title={WORDS.X172[2]}
-        choices={choices}
-        state={state}
-        readingCaption={fill(WORDS.X189, { name: graphName })}
-        failedText={WORDS.X262}
-        openTableLabel={openTable}
-        tablePath={tablePath}
-        onTryAgain={read.retry}
-        emptyTitle={scope === 'tapestry' ? WORDS.X190 : WORDS.L16.title}
-        emptyBody={scope === 'tapestry' ? null : fill(WORDS.L16.body, { graph: FILLS.graph })}
-        foot={(
-          <div className="explorer-picture-foot">
-            <p className="body-small">{OWN.help}</p>
-            <p className="body-small">
-              {fill(WORDS.X263, { table: tableName })}
-              {' '}
-              <Link to={tablePath} className="explorer-picture-table-link">{openTable}</Link>
-            </p>
-          </div>
-        )}
-      >
-        {state === 'ready' && (
-          <WholePicture
-            title={fill(WORDS.L8, { name: graphName })}
-            graph={graph}
-            layout={made.layout}
-            linePoints={integrationLinePoints}
-            words={words}
-            previewOf={previewOf}
-            previewOfLine={previewOfLine}
-            status={(
-              <div role="group" aria-label={OWN.key} className="explorer-whole-kinds explorer-several">
-                {KINDS.map((type) => (
-                  <button key={type} type="button" className="explorer-choice body-small" data-type={type} aria-pressed={!hidden.includes(type)} onClick={() => toggle(type)}>
-                    <KindSample />
-                    {OWN.kinds[type]}
-                  </button>
-                ))}
-                {made.folds.counts.length > 0 && (
-                  <button type="button" className="explorer-choice body-small" aria-pressed={everyLine} onClick={() => setEveryLine((now) => !now)}>{OWN.drawFolded}</button>
-                )}
-              </div>
-            )}
-          />
-        )}
-      </PictureCard>
-    </div>
+    <PictureCard
+      className="explorer-graph-picture explorer-whole"
+      state={state}
+      readingCaption={fill(WORDS.X189, { name: graphName })}
+      failedText={WORDS.X262}
+      openTableLabel={openTable}
+      tablePath={tablePath}
+      onTryAgain={read.retry}
+      emptyTitle={scope === 'tapestry' ? WORDS.X190 : WORDS.L16.title}
+      emptyBody={scope === 'tapestry' ? null : fill(WORDS.L16.body, { graph: FILLS.graph })}
+    >
+      {state === 'ready' && (
+        <WholePicture
+          title={fill(WORDS.L8, { name: graphName })}
+          graph={graph}
+          layout={made.layout}
+          linePoints={integrationLinePoints}
+          words={words}
+          previewOf={previewOf}
+          previewOfLine={previewOfLine}
+          outlined
+          legend={(
+            <div role="group" aria-label={OWN.key} className="explorer-whole-kinds explorer-several">
+              {KINDS.map((type) => (
+                <button key={type} type="button" className="explorer-choice body-small" data-type={type} aria-pressed={!hidden.includes(type)} onClick={() => toggle(type)}>
+                  <KindSample />
+                  {OWN.kinds[type]}
+                </button>
+              ))}
+              {made.folds.counts.length > 0 && (
+                <button type="button" className="explorer-choice body-small" aria-pressed={everyLine} onClick={() => setEveryLine((now) => !now)}>{OWN.drawFolded}</button>
+              )}
+            </div>
+          )}
+        >
+          <p className="body-small">{OWN.help}</p>
+          <p className="body-small">
+            {fill(WORDS.X263, { table: tableName })}
+            {' '}
+            <Link to={tablePath} className="explorer-picture-table-link">{openTable}</Link>
+          </p>
+        </WholePicture>
+      )}
+    </PictureCard>
   );
 }

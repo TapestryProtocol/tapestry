@@ -26,8 +26,8 @@ import { fitView, groundOf, labelOf, linePoints as conceptLinePoints, openingVie
  * Two fingers zoom about the point between them, in all three.
  *
  *   view   { zoom, x, y }: x and y are the point of the layout at the box's top left corner
- *   onControls  takes { zoom(by), fit(), view(), go(view), show(rects) }, what the page calls, and null when the drawing goes:
- *               `view` is where the view stands, and `show` takes it to the first of the rectangles that fits (revealView)
+ *   onControls  takes { zoom(by), fit(), full(), view(), go(view), show(rects) }, what the page calls, and null when the
+ *               drawing goes: `full` draws it at full size about the middle of the box, `view` is where the view stands, and `show` takes it to the first of the rectangles that fits (revealView)
  */
 
 const MIN_ZOOM = 0.2;
@@ -184,6 +184,7 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
     onControls({
       zoom: (by) => box && at.current && zoomTo(at.current.zoom * by, box.w / 2, box.h / 2),
       fit: () => box && setMine(fitView(layout, box)),
+      full: () => box && at.current && zoomTo(1, box.w / 2, box.h / 2),
       view: () => at.current,
       go: (v) => setMine(v),
       show: (rects) => box && setMine(revealView(rects, box)),

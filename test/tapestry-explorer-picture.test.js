@@ -33,7 +33,7 @@
  *        that concept's solid and dashed lines (suppressing dashed where solid draws); toggling X186 updates lines;
  *        pressing X184 selects the pair and marks X184 pressed; pressing a line target selects that line (3 px class)
  *   PP4  name filter (X79[0]): typing mutes non-matching pairs in place without changing card coordinates
- *   PP5  foot order: two-line X182 legend, X181 instructions, X180 controls, L9 + X186 choices, and X188 with "Open
+ *   PP5  foot order: two-line X182 legend, X180 controls, L9 + X186 choices, X181 instructions, and X188 with "Open
  *        Concepts" navigating to /explorer/concepts
  *   PP6  "Fit all": switches to L11 SVG plot, paired vs lone marks, default/matched/selected looks, 24 px selected
  *        concept name band, and "Reading size" returns
@@ -914,7 +914,7 @@ test('PP4: typing into "Filter these concepts by name" (X79[0]) mutes non-matchi
   });
 });
 
-test('PP5: picture foot shows two-line X182 legend, X181 instructions, X180 controls, L9 + X186 choices, and X188 with "Open Concepts" navigating to /explorer/concepts', async () => {
+test('PP5: picture foot shows two-line X182 legend, X180 controls, L9 + X186 choices, X181 instructions, and X188 with "Open Concepts" navigating to /explorer/concepts', async () => {
   const w = W();
   await withPicture({}, 'PP5', async (p) => {
     const tree = p.env.tree;
@@ -926,8 +926,8 @@ test('PP5: picture foot shows two-line X182 legend, X181 instructions, X180 cont
     assert(hasText(tree, w.X181), 'instruction sentence X181 shows');
     assert(buttonNamed(tree, w.X180[0]) && buttonNamed(tree, w.X180[1]) && buttonNamed(tree, w.X180[2]),
       '"Zoom in", "Zoom out" and "Fit all" stand as buttons at reading size');
-    assert(!buttonNamed(tree, w.X180[3]) && hasText(tree, w.X180[3]),
-      '"Reading size" stands as current plain text (no button) at reading size');
+    assert(buttonNamed(tree, w.X180[3]) && buttonNamed(tree, w.X180[3]).props['aria-current'] === 'true',
+      '"Reading size" is marked as the one in effect at reading size');
     assert(hasText(tree, w.L9), 'heading "Relationship types" (L9) shows');
     assert(flat(vtext(tree)).includes(x188), `foot shows "${x188}" (X188)`);
 
@@ -946,8 +946,8 @@ test('PP6: "Fit all" renders the L11 SVG plot with paired and lone marks, matche
     await press(p, buttonNamed(p.env.tree, 'dog'), 'dog header');
     const tree = await press(p, buttonNamed(p.env.tree, w.X180[2]), '"Fit all" button');
 
-    assert(!buttonNamed(tree, w.X180[2]) && hasText(tree, w.X180[2]) && buttonNamed(tree, w.X180[3]),
-      'at Fit all, "Fit all" is current plain text and "Reading size" is a button');
+    const now = (t) => w.X180.slice(2).map((n) => buttonNamed(t, n).props['aria-current'] || null);
+    assert(JSON.stringify(now(tree)) === '["true",null]', 'at Fit all, "Fit all" is marked as the one in effect');
     const plotName = fill(w.L11, { n: '7', name: w.theWholeGraph });
     const plotSvg = all(tree, (x) => x.type === 'svg' && x.props['aria-label'] === plotName)[0];
     assert(plotSvg && plotSvg.props.role === 'img', `Fit all draws <svg role="img" aria-label="${plotName}">`);
@@ -960,7 +960,7 @@ test('PP6: "Fit all" renders the L11 SVG plot with paired and lone marks, matche
     assert(hasText(tree, 'dog'), 'selected concept name "dog" shows in the 24 px band');
 
     const back = await press(p, buttonNamed(tree, w.X180[3]), '"Reading size" button');
-    assert(buttonNamed(back, w.X180[2]) && !buttonNamed(back, w.X180[3]), '"Reading size" returns to reading-size mode');
+    assert(JSON.stringify(now(back)) === '[null,"true"]', '"Reading size" returns to reading-size mode');
   });
 });
 

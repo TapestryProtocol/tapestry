@@ -1,14 +1,16 @@
 import { Link } from 'react-router-dom';
 import { WORDS, fill } from '@tapestry/explorerWords';
 import { legendLines } from '@tapestry/explorerPicture';
+import PictureZoom from './PictureZoom';
 import TypeName from './TypeName';
 
 /**
  * Reusable foot of a picture card (story tapestry-explorer-search-tapestries/3; ADR
  * tapestry-explorer-search-tapestries/0001 Decision 4; design guide Picture card).
  *
- * Order: two-line X182 legend, X181 instruction sentence, X180 zoom and view controls, optional L9 + X186
- * relationship-type choice buttons, and X188 with the "Open {table}" link.
+ * Order (ADR tapestry-explorer-finish/0017 Decision 2): two-line X182 legend, X180 zoom and view controls, optional L9 +
+ * X186 relationship-type choice buttons, `children`, which are the trust controls of a graph's picture, the X181
+ * instruction sentence, and X188 with the "Open {table}" link. `outlined` is the zoom's look on the Picture tab.
  *
  * The picture "Concept headers only" (ADR tapestry-explorer-concept-headers-only/0001 Decision 5) passes `legend`, the
  * items of X250 each with the dash of its sample line or none, `types`, X251, and `tableWords`, X263, in place of X182,
@@ -32,7 +34,6 @@ export default function PictureFoot({
   onZoomIn,
   onZoomOut,
   onModeChange = null,
-  showModeControls = true,
   showTypes = true,
   pressedTypes = [],
   onToggleType = null,
@@ -41,6 +42,8 @@ export default function PictureFoot({
   legend = null,
   types = WORDS.X186,
   tableWords = WORDS.X188,
+  outlined = false,
+  children = null,
 }) {
   const [solidLegend, dashedLegend] = legendLines(WORDS.X182);
 
@@ -87,55 +90,17 @@ export default function PictureFoot({
       </ul>
       )}
 
-      <p className="body-small">{WORDS.X181}</p>
-
-      <div className="explorer-picture-controls">
-        <button
-          type="button"
-          className="explorer-text-control body-small"
-          disabled={!canZoomIn}
-          onClick={onZoomIn}
-        >
-          {WORDS.X180[0]}
-        </button>
-        <button
-          type="button"
-          className="explorer-text-control body-small"
-          disabled={!canZoomOut}
-          onClick={onZoomOut}
-        >
-          {WORDS.X180[1]}
-        </button>
-        {showModeControls && onModeChange && (
-          mode === 'reading' ? (
-            <>
-              <button
-                type="button"
-                className="explorer-text-control body-small"
-                onClick={() => onModeChange('fit')}
-              >
-                {WORDS.X180[2]}
-              </button>
-              <span className="explorer-picture-mode-current body-small" aria-current="true">
-                {WORDS.X180[3]}
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="explorer-picture-mode-current body-small" aria-current="true">
-                {WORDS.X180[2]}
-              </span>
-              <button
-                type="button"
-                className="explorer-text-control body-small"
-                onClick={() => onModeChange('reading')}
-              >
-                {WORDS.X180[3]}
-              </button>
-            </>
-          )
-        )}
-      </div>
+      <PictureZoom
+        outlined={outlined}
+        items={[
+          { label: WORDS.X180[0], onPress: onZoomIn, disabled: !canZoomIn },
+          { label: WORDS.X180[1], onPress: onZoomOut, disabled: !canZoomOut },
+          ...(onModeChange ? [
+            { label: WORDS.X180[2], onPress: () => onModeChange('fit'), current: mode === 'fit' },
+            { label: WORDS.X180[3], onPress: () => onModeChange('reading'), current: mode === 'reading' },
+          ] : []),
+        ]}
+      />
 
       {showTypes && onToggleType && (
         <div className="explorer-picture-types">
@@ -155,6 +120,10 @@ export default function PictureFoot({
           </span>
         </div>
       )}
+
+      {children}
+
+      <p className="body-small">{WORDS.X181}</p>
 
       {tableName && tablePath && (
         <p className="body-small">
