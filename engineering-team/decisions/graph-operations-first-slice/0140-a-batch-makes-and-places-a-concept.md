@@ -57,3 +57,14 @@ On 2026-12-31, on two throwaway instances of this branch, 4 GB each, on a busy m
 | 100 concepts placed, and an element (200 steps) | 13.6 s, 155,783 | 13.3 s, 191,619 |
 
 A repeat changed nothing. A batch whose last step was refused left nothing. Two batches at once, each placing concepts under the other's, beside a single link between those two, all landed. No broken end on v2, and no rule names a concept made here on either. On a hosted instance a call's fixed cost is larger, so the saving should be too; that wasn't measured.
+
+## Amendment 1 (2027-01-01, proposed)
+
+Asked for in a review by the people who would use the batch. Their assistants are told to stop and read whenever a write answers `already-exists`, and a batch went on.
+
+1. **`create-concept` takes `ifExists`**: `answer`, the default, is the repeat-safe form as it was; `refuse` refuses `concept-exists` (409), with `holder`, as `key-in-use` has it. It is the operation's input, not the batch's, so a step is still its own call, and a batch can mix the two. An input for the whole batch was left out: it would have to say which step kinds it reaches.
+2. **`batch` takes `dryRun`.** The steps run in the transaction, which is then rolled back by the write path's own dry run. So a close name, a taken name or a refusal is seen before anything is written, by the code that would write it. Each step's `change` is null, nothing is said to be behind in the Tapestry LMDB, and `labels` names only nodes that were there already, since a key made in a dry run names nothing afterwards. A look-up of many names was the other choice. It would answer for names alone, while a dry run also answers for links, elements and refusals.
+3. **A dry run judges formats, and not the check wire.** The write path judged the formats over the changes of the write itself, and a batch has none of its own, so it now judges its steps'. The check wire's last look comes after the work, as for every other dry run, so a real call can still be refused `broken-end`.
+4. **A step's refusal ends with "The whole batch was refused, and no step of it was kept."** This departs from ADR 0079 Decision 6 in the words only: a step's own words, such as "Nothing changed", speak of that step.
+
+A dry run takes the same locks and about the same database work as the real call.

@@ -199,7 +199,7 @@ test('BR6: unknown-node, undeclared-type and reserved-type are the single call\'
   for (const [id, code, status] of [['unknown', 'unknown-node', 404], ['undeclared', 'undeclared-type', 409], ['reserved', 'reserved-type', 409]]) {
     const b = refusedWith(a.req(id), status, code, { index: 0, op: 'remove-relationship', as: null });
     const s = a.req(`s-${id}`);
-    assert(s.status === status && s.body.code === code && b.error === s.body.error && b.rule === s.body.rule && b.input === s.body.input, `${id}: the single call's refusal, word for word; batch ${show(b).slice(0, 300)}, single ${show(s.body).slice(0, 300)}`);
+    assert(s.status === status && s.body.code === code && b.error === `${s.body.error} The whole batch was refused, and no step of it was kept.` && b.rule === s.body.rule && b.input === s.body.input, `${id}: the single call's refusal, word for word, then that no step was kept; batch ${show(b).slice(0, 300)}, single ${show(s.body).slice(0, 300)}`);
   }
 });
 

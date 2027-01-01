@@ -25,6 +25,11 @@
  *   BC11 [AC6] the table's rows, the words, the catalog's row and the CLI skill
  *   BC12 refreshOnce: a node on several steps' lists is left to the last; one step's list, and a list of another kind,
  *        are untouched
+ *   BC13 (ADR 0140 Amendment 1) ifExists refuse: a taken name refuses the whole batch, naming the concept; alone it does
+ *        too; a free name is made; left out, the batch goes on as before
+ *   BC14 (Amendment 1) add-relationship takes the labels of two concepts made in the same batch
+ *   BC15 (Amendment 1) dryRun answers what the batch would do, close names included, and writes nothing
+ *   BC16 (Amendment 1) a dry run is refused as the real call is
  */
 
 const fs = require('fs');
@@ -243,6 +248,8 @@ test("BC10 [AC2]: a key another concept holds is refused as the single call refu
   const x = r.req('b');
   if (alone.status === 200) throw new Error(`BC10: the pair of names must clash; got ${show(alone.body).slice(0, 200)}`);
   const { step, ...rest } = x.body;
+  assert(rest.error === `${alone.body.error} ${B.NOTHING_KEPT}`, `BC10: its words, then that no step was kept; got ${show(rest.error)}`);
+  rest.error = alone.body.error;
   assert(x.status === alone.status && W.same(rest, alone.body) && show(step) === show({ index: 1, op: 'create-concept', as: 'web3' }), `BC10: got ${x.status} ${show(x.body)}, alone ${alone.status} ${show(alone.body)}`);
   assert(rest.code === 'key-in-use' && rest.holder, `BC10: key-in-use with its holder; got ${show(rest)}`);
 });
@@ -275,6 +282,68 @@ test('BC12: refreshOnce leaves a shared node to the last step that owes it, and 
   assert(behind[0].cacheOutOfDate === true && show(behind[0].cacheNotRebuilt.map((x) => x.key)) === show(['shared']) && behind[3].cacheNotRebuilt.length === 1, `BC12: still behind, on each step that owed it; got ${show(behind)}`);
   const alone = B.refreshOnce([c('a', 'shared')]);
   assert(alone.data[0].cacheNotRebuilt.length === 2, 'BC12: one step alone keeps its list');
+});
+
+test('BC13: with ifExists refuse, a taken name refuses the whole batch and names the concept there', async () => {
+  const { where, d } = await main();
+  const w = W.start({ from: where, label: 'batch-concepts-refuse-' });
+  const was = text(W.stateOf(w));
+  const steps = (more) => [cc('lorry', 'lorry', more), cc('car', 'car', more), ls(ref('car'), ref('lorry'))];
+  const r = W.run(w, [post('alone', 'create-concept', { name: 'car', ifExists: 'refuse' }), post('b', 'batch', { steps: steps({ ifExists: 'refuse' }) })]);
+  for (const id of ['alone', 'b']) {
+    const x = r.req(id);
+    assert(x.status === 409 && x.body.code === 'concept-exists' && x.body.input === 'name' && x.body.holder && x.body.holder.tapestryKey === d.labels.car, `BC13 ${id}: refused, naming car; got ${x.status} ${show(x.body)}`);
+  }
+  const x = r.req('b').body;
+  assert(show(x.step) === show({ index: 1, op: 'create-concept', as: 'car' }) && x.error.endsWith(B.NOTHING_KEPT), `BC13: with its step, and that no step was kept; got ${show(x)}`);
+  assert(text(r.state()) === was, 'BC13: lorry, made before it, was not kept');
+  const go = W.run(w, [post('b', 'batch', { steps: steps({}) })]);
+  const y = go.data('b');
+  assert(show(y.steps.map((s) => s.data.outcome)) === show(['created', 'already-exists', 'linked']), `BC13: left out, the batch goes on; got ${show(y.steps.map((s) => s.data.outcome))}`);
+  const made = W.run(w, [post('c', 'create-concept', { name: 'tram', ifExists: 'refuse' })]).data('c');
+  assert(made.outcome === 'created', `BC13: a free name is made; got ${show(made.outcome)}`);
+});
+
+test('BC14: add-relationship takes the labels of two concepts made in the same batch', async () => {
+  const where = W.start({ label: 'batch-concepts-rel-' });
+  const types = W.stateOf(where).nodes.find((n) => n.props.uuid === `39998:${S.TA}:relationship-type`);
+  const type = { op: 'create-element', inputs: { concept: types.props.tapestryKey, name: 'subsumes', fields: { alias: 'SUBSUMES', description: 'a wide concept to a narrower one' } } };
+  const steps = [type, cc('vehicle', 'wide'), cc('car', 'narrow'), ls(ref('narrow'), ref('wide')), { op: 'add-relationship', inputs: { from: ref('wide'), to: ref('narrow'), type: 'SUBSUMES' } }];
+  const r = W.run(where, [post('b', 'batch', { steps })]);
+  const d = r.data('b');
+  const state = r.state();
+  const x = d.steps[4].data;
+  assert(linked(state, 'SUBSUMES', d.labels.wide, d.labels.narrow) === 1, `BC14: SUBSUMES runs from the wide header to the narrow one; got ${show(x)}`);
+  assert(linked(state, 'SUBSUMES', d.labels.narrow, d.labels.wide) === 0, 'BC14: and not the other way');
+  assert(linked(state, 'IS_A_SUPERSET_OF', supersetAt(state, d.labels.wide)[0], supersetAt(state, d.labels.narrow)[0]) === 1, 'BC14: beside the link between their supersets');
+});
+
+test('BC15: a dry run answers what the batch would do, close names included, and writes nothing', async () => {
+  const { where, d } = await main();
+  const w = W.start({ from: where, label: 'batch-concepts-dry-' });
+  const was = text(W.stateOf(w));
+  const storeWas = show(W.dumpStore(w.dir));
+  const steps = [cc('racing car', 'racing'), ls(ref('racing'), d.labels.car), cc('van', 'van'), { op: 'create-element', as: 'e', inputs: { concept: ref('racing'), name: 'Lotus' } }];
+  const r = W.run(w, [post('b', 'batch', { steps, dryRun: true })]);
+  const x = r.data('b');
+  assert(x.dryRun === true && x.change === null && show(x.counts) === show({ steps: 4, changed: 3, unchanged: 1 }), `BC15: a dry run, three of four would change the graph; got ${show([x.dryRun, x.change, x.counts])}`);
+  assert(show(x.steps.map((s) => s.data.outcome)) === show(['created', 'linked', 'already-exists', 'created']), `BC15: each step's outcome; got ${show(x.steps.map((s) => s.data.outcome))}`);
+  const first = x.steps[0].data;
+  assert(first.similar.some((s) => s.concept === d.labels.car && s.match === 'shares-word'), `BC15: car is a close name; got ${show(first.similar)}`);
+  assert(first.cacheOutOfDate === false && !first.cacheNotRebuilt.length && x.steps.every((s) => !s.data.change), 'BC15: nothing behind, and no change entry named');
+  assert(show(x.labels) === show({ van: d.labels.van }), `BC15: only the label of a node that is there; got ${show(x.labels)}`);
+  assert(text(r.state()) === was && !r.puts.length && show(r.store()) === storeWas, 'BC15: the graph and the Tapestry LMDB are as they were');
+  const real = W.run(w, [post('b', 'batch', { steps })]).data('b');
+  assert(real.dryRun === false && show(real.steps.map((s) => s.data.outcome)) === show(x.steps.map((s) => s.data.outcome)) && show(real.counts) === show(x.counts), `BC15: the real call does what it said; got ${show(real.counts)}`);
+});
+
+test('BC16: a dry run is refused as the real call is', async () => {
+  const { where } = await main();
+  const w = W.start({ from: where, label: 'batch-concepts-dry-refused-' });
+  const steps = [cc('lorry', 'lorry'), cc('car', 'car', { ifExists: 'refuse' })];
+  const r = W.run(w, [post('dry', 'batch', { steps, dryRun: true }), post('real', 'batch', { steps })]);
+  const [a, b] = [r.req('dry'), r.req('real')];
+  assert(a.status === 409 && a.body.code === 'concept-exists' && a.status === b.status && W.same(a.body, b.body), `BC16: the same refusal; got ${show(a.body)}, ${show(b.body)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
