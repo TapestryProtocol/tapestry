@@ -12,6 +12,7 @@ const REFUSALS = Object.freeze({
   'removed-passkey': 'removed',
   'link-not-good': 'deadLink',
   'no-passkey': 'gone',
+  'not-first': 'notFirst',
   'already-saved': 'already',
   'too-many': 'tooMany',
 });

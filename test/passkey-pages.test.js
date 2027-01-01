@@ -174,6 +174,8 @@ async function browser(t, { page = 'sign-in', search = '', hash = '', cookie = n
       says: (role) => all(env.tree, (x) => x.props && x.props.role === role).map(text).filter(Boolean),
       focus: () => doc.activeElement && doc.activeElement.id,
       passkeyRequests: () => s.requests.filter((r) => r.line.includes(AT)).map((r) => r.line.replace(AT, '')),
+      /** A page looks for a signer for a second, since an extension can come late. */
+      noSigner: async () => { await new Promise((r) => { setTimeout(r, 1100); }); await settle(); },
       hashChange: async (to) => { location.hash = to; for (const f of heard.hashchange || []) f(); await settle(); },
     };
     await fn(b);
@@ -364,14 +366,16 @@ test('AC-4 to AC-8 the card: none, one, another here, a link, and removing', () 
   await browser(t, { page: 'card', cookie: await t.cookieOf(admin) }, async (b) => same([b.text(), b.passkeyRequests()], ['', []], 'an admin has no card'));
   const byNostr = await t.cookieOf(owner);
   await browser(t, { page: 'card', cookie: byNostr }, async (b) => {
-    same([b.text(), b.labels()], [`${P.card.heading}${P.card.sentence}${P.card.none}`, []], 'none yet');
+    same([b.text(), b.labels()], [`${P.card.heading}${P.card.sentence}${P.card.none}`, []], 'none yet, while it looks for a signer');
+    await b.noSigner();
+    same([b.text(), b.labels()], [`${P.card.heading}${P.card.sentence}${P.card.noSigner}`, []], 'and with no signer in this browser');
   });
 
   const device = createDevice();
   const cookie = await t.setUp(device, { synced: true });
   await browser(t, { page: 'card', cookie, device }, async (b) => {
     same(b.rows(), [1], 'one row');
-    same(lines(b.row(1)), [`${P.card.name}1`, `${P.card.added}${today}`, P.card.syncs, P.card.thisOne, P.card.remove], 'with no last use, for it has had none');
+    same(lines(b.row(1)), [`${P.card.name}1`, `${P.card.added}${today}`, P.card.how['by-link'], P.card.syncs, P.card.thisOne, P.card.remove], 'with no last use, for it has had none');
 
     // Adding here: the browser refuses the second ask, and one more press makes the passkey with no new approval.
     device.passkeys.reverse();
@@ -387,6 +391,7 @@ test('AC-4 to AC-8 the card: none, one, another here, a link, and removing', () 
     await b.press(P.card.add);
     same([b.says('status'), b.s.asked.slice(2), b.rows()], [[WORDS.admins.added], ['create'], [1, 2]], 'one more press makes it');
     same(lines(b.row(1)).slice(1, 3), [`${P.card.added}${today}`, `${P.card.lastUsed}${today}`], 'the approval is a use');
+    assert(lines(b.row(2)).includes(P.card.how['by-passkey']), `and how it came; got ${show(lines(b.row(2)))}`);
     assert(lines(b.row(2)).includes(P.card.stays) && !lines(b.row(2)).includes(P.card.thisOne), 'the new one stays on its device and didn\'t open this session');
 
     // A kept question is dropped by any other step.
@@ -440,7 +445,7 @@ test('AC-4 to AC-8 the card: none, one, another here, a link, and removing', () 
 
     // The only one, which opened this session.
     await b.ask(1);
-    assert(text(b.row(1)).includes(P.card.only), 'the only one says what is left');
+    assert(text(b.row(1)).includes(P.card.onlyAskLink), 'the only one says what is left');
     await b.press(P.card.remove, b.row(1));
     same((await t.app.ask({ path: '/api/auth/status', cookie: b.s.cookie })).json.authenticated, false, 'this session is over');
     same([b.says('status'), b.rows(), b.s.went], [[P.card.removed], [], ['/sign-in']], 'removed, and the page goes to where a person signs in');
@@ -496,6 +501,96 @@ test('AC-6 removing with the Nostr key: the signed text names the brain and the 
     same(b.s.signed.map((e) => [e.kind, e.content, e.tags.map((x) => x[0])]), [[22242, `Remove passkey 1 from ${ORIGIN}`, ['challenge']]], 'what is signed');
     same([b.says('status'), b.text().includes(P.card.none)], [[P.card.removed], true], 'removed');
   });
+}));
+
+test('#39 the card with none: the Nostr key approves, the device makes the first one, and the row says how it came', () => inApp({}, async (t) => {
+  const device = createDevice();
+  const cookie = await t.cookieOf(owner);
+  await browser(t, { page: 'card', cookie, signer: owner, device }, async (b) => {
+    same([b.text(), b.labels()], [`${P.card.heading}${P.card.sentence}${P.card.none}${P.card.add}`, [P.card.add]], 'none yet, and the one button');
+    b.start(P.card.add);
+    await b.env.settle();
+    same([b.says('status'), idle(b)], [[P.card.signThenMake], false], 'while the two are asked');
+    await b.settle();
+    same(b.s.signed.map((e) => [e.kind, e.content, e.tags.map((x) => x[0])]), [[22242, `Add a passkey to ${ORIGIN}`, ['challenge']]], 'what is signed');
+    same([b.s.asked, b.says('status'), b.rows(), b.focus()], [['create'], [WORDS.admins.added], [1], null], 'the device is asked once, and the focus stays where it was');
+    same(lines(b.row(1)), [`${P.card.name}1`, `${P.card.added}${today}`, P.card.how['by-nostr-key'], P.card.stays, P.card.remove], 'its row');
+    same(b.labels(), [P.card.remove, P.card.add, P.card.makeLink], 'and a link for another device can be made from here on');
+    b.s.outcomes.push(null);
+    await b.press(P.card.add);
+    same([b.s.signed.length, b.says('status')], [1, [P.link.already]], 'the next one is approved with the passkey, and signs nothing');
+    await b.ask(1);
+    assert(text(b.row(1)).includes(P.card.only), 'and removing the only one says what is left');
+  });
+}));
+
+test('#39 the first one, when a step goes wrong: nothing is added, and the next press starts where it can', () => inApp({}, async (t) => {
+  const cookie = await t.cookieOf(owner);
+  await browser(t, { page: 'card', cookie, signer: admin }, async (b) => {
+    await b.press(P.card.add);
+    same([b.says('status'), b.s.signed, b.s.asked], [[P.card.cancelled], [], []], 'the signer is on another account: nothing is signed, and the device isn\'t asked');
+  });
+  await browser(t, { page: 'card', cookie, signer: owner }, async (b) => {
+    const { signEvent } = globalThis.window.nostr;
+    globalThis.window.nostr.signEvent = async () => { throw new Error('User rejected'); };
+    await b.press(P.card.add);
+    same([b.says('status'), b.s.asked], [[P.card.cancelled], []], 'the signature refused');
+    globalThis.window.nostr.signEvent = signEvent;
+    b.s.outcomes.push('NotAllowedError');
+    await b.press(P.card.add);
+    same([b.says('status'), b.s.asked, b.s.signed.length], [[P.card.cancelled], ['create'], 1], 'signed, and the device\'s ask refused');
+    b.start(P.card.add);
+    await b.env.settle();
+    same(b.says('status'), [P.signIn.waiting], 'the next press asks the device alone');
+    await b.settle();
+    same([b.says('status'), b.rows(), b.s.signed.length], [[WORDS.admins.added], [1], 1], 'and makes it with no second signature');
+  });
+  t.removeAll();
+  const fail = new Set([`${AT}/add/options`]);
+  await browser(t, { page: 'card', cookie, signer: owner, fail }, async (b) => {
+    await b.press(P.card.add);
+    same([b.says('alert'), b.says('status'), b.s.asked], [[ADMIN_WORDS.notReached], [], []], 'not reached');
+  });
+  // One added in another tab while this page shows none.
+  await browser(t, { page: 'card', cookie, signer: owner }, async (b) => {
+    await t.setUp(createDevice());
+    await b.press(P.card.add);
+    same([b.says('status'), b.rows().length, b.s.signed], [[P.card.notFirst], 1, []], 'the page looks again and shows it');
+    assert(P.card.notFirst, 'in words of its own');
+  });
+  await browser(t, { page: 'card', cookie, signer: owner, lose: new Set([`${AT}/add`]) }, async (b) => {
+    t.removeAll();
+    await b.ask(b.rows()[0]);
+    await b.press(P.card.useNostr);
+    await b.press(P.card.add);
+    same([b.says('alert'), b.rows()], [[ADMIN_WORDS.notReached], []], 'saved, and the answer lost');
+    await b.press(P.card.add);
+    same([b.says('alert'), b.says('status'), b.rows().length], [[], [P.card.notFirst], 1], 'the next press finds it');
+  });
+}));
+
+test('#39 a browser that can\'t do it here has no button and says where to go', () => inApp({}, async (t) => {
+  const cookie = await t.cookieOf(owner);
+  for (const [what, can, words] of [
+    ['no signer', { signer: null }, 'noSigner'],
+    ['no passkeys', { signer: owner, canUse: false }, 'browserCant'],
+    ['neither', { signer: null, canUse: false }, 'browserCant'],
+  ]) {
+    await browser(t, { page: 'card', cookie, ...can }, async (b) => {
+      await b.noSigner();
+      assert(P.card[words], `there are words for ${what}`);
+      same([b.text(), b.labels()], [`${P.card.heading}${P.card.sentence}${P.card[words]}`, []], what);
+    });
+  }
+  // Removing the only one names the ways back that this browser has.
+  await t.setUp(createDevice());
+  for (const [signer, canUse, words] of [[owner, true, 'only'], [null, true, 'onlyAskLink'], [owner, false, 'onlyAskLink']]) {
+    await browser(t, { page: 'card', cookie, signer, canUse }, async (b) => {
+      if (!signer) await b.noSigner();
+      await b.ask(b.rows()[0]);
+      assert(P.card[words] && text(b.row(b.rows()[0])).includes(P.card[words]), `${words}; got ${show(text(b.row(b.rows()[0])))}`);
+    });
+  }
 }));
 
 test('AC-4, AC-5 the card with ten, with no answer, with a damaged file, and after the session ended', () => inApp({}, async (t) => {

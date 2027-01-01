@@ -117,8 +117,12 @@ test('--list and --remove work with the setting off, and say which passkeys coun
   const says = (await command(['--list'])).out.trim().split(NL).filter((l) => /with passkey/.test(l));
   assert(says.length === 1 && /^5 .*with passkey 1\b/.test(says[0]), `it says which passkey added another; got ${show(says)}`);
 
+  save('sixth', { link: null });
+  const byNostr = (await command(['--list'])).out.trim().split(NL).filter((l) => /with the Nostr key/.test(l));
+  assert(byNostr.length === 1 && /^6 /.test(byNostr[0]), `it says which one the Nostr key added; got ${show(byNostr)}`);
+
   same((await command(['--remove', '1'], off)).code, 0, 'a removal with the setting off');
-  same(store.live(owner.pubkey, HERE).map((p) => p.n), [5], 'it is removed');
+  same(store.live(owner.pubkey, HERE).map((p) => p.n), [5, 6], 'it is removed');
   for (const n of ['1', '9']) { const r = await command(['--remove', n], off); assert(r.code === 1 && r.err !== '', `${n}: got ${show(r)}`); }
   for (const args of [['--remove'], ['--remove', 'x'], ['--what'], ['--list', '--remove', '2']]) same((await command(args, off)).code, 2, `the arguments ${show(args)}`);
 }));

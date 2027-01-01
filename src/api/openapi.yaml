@@ -496,6 +496,7 @@ paths:
       summary: Ask what a device needs, to approve one thing
       description: >-
         For the owner alone, before adding a passkey here, making a link or removing a passkey. The approval is good for that one thing.
+        A first passkey (`first`) is approved with a Nostr signature, a removal with one or with a passkey, and the rest with a passkey.
         It is kept in the session with what it is for, for five minutes and one answer.
         The route is there only while `TAPESTRY_PASSKEYS` is on.
       requestBody:
@@ -508,13 +509,13 @@ paths:
               properties:
                 to:
                   type: string
-                  description: '`add`, `link` or `remove`'
+                  description: '`first`, `add`, `link` or `remove`'
                 passkey:
                   type: integer
                   description: The number of the passkey to remove, with `remove`
       responses:
         '200':
-          description: The question for the device. With `remove`, `text` is what a Nostr signature must hold instead
+          description: The question for the device. With `first` and `remove`, `text` is what a Nostr signature must hold instead
           content:
             application/json:
               schema:
@@ -524,13 +525,13 @@ paths:
         '403':
           description: The caller is not the owner
         '400':
-          description: '`to` is none of the three (code not-accepted)'
+          description: '`to` is none of the four (code not-accepted)'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PasskeyRefusal'
         '409':
-          description: There is no passkey to approve with, or none with this number (code no-passkey)
+          description: There is no passkey to approve with, or none with this number (code no-passkey), or the owner has one already (code not-first)
           content:
             application/json:
               schema:
@@ -545,9 +546,10 @@ paths:
   /api/auth/passkey/add/options:
     post:
       tags: [Auth]
-      summary: Ask what a device needs, to make another passkey here
+      summary: Ask what a device needs, to make a passkey here
       description: >-
-        Takes the approval that `POST /api/auth/passkey/approve/options` asked for with `add`. A Nostr signature is not one.
+        Takes the approval that `POST /api/auth/passkey/approve/options` asked for with `add`, or the Nostr signature it asked for with
+        `first`. The signature is taken only while the owner has no passkey.
         It is kept in the session with what it is for, for five minutes and one answer.
         The route is there only while `TAPESTRY_PASSKEYS` is on.
       requestBody:
@@ -556,11 +558,13 @@ paths:
           application/json:
             schema:
               type: object
-              required: [approval]
               properties:
                 approval:
                   type: object
-                  description: The device's answer to the approval
+                  description: The device's answer to the approval, for another passkey
+                event:
+                  type: object
+                  description: The owner's signed Nostr event, in place of an approval, for a first passkey
       responses:
         '200':
           description: The question for the device
@@ -573,13 +577,13 @@ paths:
         '403':
           description: The caller is not the owner
         '400':
-          description: The approval was not accepted (code not-accepted)
+          description: The approval or the signature was not accepted (code not-accepted)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PasskeyRefusal'
         '409':
-          description: The owner has ten passkeys (code too-many)
+          description: The owner has ten passkeys (code too-many), or sent a signature and has one already (code not-first)
           content:
             application/json:
               schema:
@@ -594,7 +598,7 @@ paths:
   /api/auth/passkey/add:
     post:
       tags: [Auth]
-      summary: Save another passkey made here
+      summary: Save a passkey made here
       description: >-
         The last step of adding one on this device.
         The route is there only while `TAPESTRY_PASSKEYS` is on.
@@ -634,7 +638,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PasskeyRefusal'
         '409':
-          description: The owner has ten passkeys (code too-many), or this one is saved already (code already-saved)
+          description: The owner has ten passkeys (code too-many), this one is saved already (code already-saved), or a first one came in between (code not-first)
           content:
             application/json:
               schema:
@@ -7887,10 +7891,10 @@ components:
           description: What the browser's passkey call takes, with its bytes as base64url
         text:
           type: string
-          description: The text a Nostr signature must hold to remove the passkey. Only there for a removal
+          description: The text a Nostr signature must hold, for a first passkey or a removal. Not there for the others
     Passkey:
       type: object
-      required: [n, by, added, lastUsed, synced, keptIn, thisSession]
+      required: [n, by, how, added, lastUsed, synced, keptIn, thisSession]
       properties:
         n:
           type: integer
@@ -7898,7 +7902,11 @@ components:
         by:
           type: integer
           nullable: true
-          description: The number of the passkey that approved it, or null for one made with a link from the host
+          description: The number of the passkey that approved it, or null when none did
+        how:
+          type: string
+          enum: [by-link, by-passkey, by-nostr-key]
+          description: How it was added. A link that another passkey approved counts as a link
         added:
           type: string
         lastUsed:

@@ -1,6 +1,6 @@
 # ADR 0016: The owner signs in with a passkey
 
-**Status:** Proposed. Merging this record does not accept it.
+**Status:** Proposed. Merging this record does not accept it. ADR 0017 replaces a part of Decision 3.
 **Date:** 2026-12-30
 **Story:** `engineering-team/stories/security-auth-exposure/35-the-owner-signs-in-with-a-passkey.md` (the server's part; the pages
 are a story of their own)
@@ -77,6 +77,9 @@ No concepts, event kinds or firmware are touched.
    to ask whoever looks after the instance for a link. Two ways were refused: adding it in Settings after a Nostr sign-in,
    and doing so only until an owner can be without a Nostr key. An owner's passkey then always starts from access to the
    host or from another passkey.
+
+   *Replaced on 2027-01-01 by ADR 0017: in Settings, an owner who has no passkey can add the first with a fresh signature of the
+   Nostr key. The link works as before.*
 
 4. **The link.** `node bin/passkey-link.js` prints one. It opens `/sign-in`, with the secret after the `#`, so the browser
    doesn't send the secret when it opens the page. The page takes it out of the address bar and sends it in a request body.
@@ -180,7 +183,7 @@ CI run. The root `package.json` says Node 18 or later and would say 22. The vers
 - **Trying it on a real phone** takes one hosted test instance with the setting on, because a phone can't open another machine's
   `localhost`. That is a change to that instance's settings and is made apart from this work.
 - Not tested: Android, approving on one device for another, and password managers other than the browser's and the system's.
-- **Later:** a way to make a first link that doesn't need the host, passkeys for the MCP server's pages, telling a device to
+- **Later:** passkeys for the MCP server's pages, telling a device to
   drop a removed passkey, and accepting another signer as
   proof of the site. Such a signer would have to prove the site, the one request, that it is fresh, and the owner.
 - **Firmware reinstall required?** No.

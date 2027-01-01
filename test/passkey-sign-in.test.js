@@ -315,11 +315,14 @@ test('AC-4 an answer works once, for five minutes, and for what it was asked for
   same(said(await t.post('/sign-in', { answer: held }, late.cookie)), REFUSED, 'after five minutes');
 }));
 
-test('AC-4 the question leaves the session before the answer is looked at, so a restart brings none back', async () => {
+/** Runs `fn` with the last handler of each passkey route, in this process, and a folder and settings of its own. */
+async function withHandlers(fn) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'passkey-question-'));
-  const env = { TAPESTRY_PASSKEYS: 'http://localhost:4001', BRAINSTORM_BASE_DIR: root, BRAINSTORM_OWNER_PUBKEY: owner.pubkey };
+  const conf = path.join(root, 'brainstorm.conf');
+  fs.writeFileSync(conf, `export BRAINSTORM_OWNER_PUBKEY="${owner.pubkey}"${NL}`);
+  const env = { TAPESTRY_PASSKEYS: 'http://localhost:4001', BRAINSTORM_BASE_DIR: root, BRAINSTORM_CONF_PATH: conf };
   const before = Object.fromEntries(Object.keys(env).map((n) => [n, process.env[n]]));
-  // The module that keeps the files keeps the folder it first saw, so this test has a copy of its own.
+  // The module that keeps the files keeps the folder it first saw, so this has a copy of its own.
   const fresh = () => { for (const f of ['lib/passkeys/index.js', 'api/auth/passkeys.js']) delete require.cache[path.join(ROOT, 'src', f)]; };
   const { log, warn, error } = console;
   Object.assign(process.env, env);
@@ -328,20 +331,28 @@ test('AC-4 the question leaves the session before the answer is looked at, so a 
     const handlers = {};
     const keep = (p, ...rest) => { handlers[p] = rest[rest.length - 1]; };
     require('../src/api/auth/passkeys').register({ get: keep, post: keep });
-    const res = { set: () => res, status: () => res, json: () => res };
     Object.assign(console, { log() {}, warn() {}, error() {} });
-    for (const [purpose, p] of [['sign-in', '/sign-in'], ['setup', '/setup'], ['add', '/add/options'], ['new', '/add'], ['link', '/link'], ['remove', '/remove']]) {
-      const held = { passkeyQuestion: { purpose, challenge: p, until: Date.now() + MINUTE } };
-      await handlers[AT + p]({ session: held, body: {}, headers: {}, get: () => undefined }, res, () => {});
-      same(held, {}, p);
-    }
+    await fn(async (p, held, body = {}) => {
+      const answer = { status: 200 };
+      const res = { set: () => res, status: (n) => { answer.status = n; return res; }, json: (j) => { answer.json = j; return res; } };
+      await handlers[AT + p]({ session: held, body, headers: {}, get: () => undefined }, res, () => {});
+      return answer;
+    });
   } finally {
     Object.assign(console, { log, warn, error });
     for (const [n, v] of Object.entries(before)) { if (v === undefined) delete process.env[n]; else process.env[n] = v; }
     fresh();
     fs.rmSync(root, { recursive: true, force: true });
   }
-}, { alone: true });
+}
+
+test('AC-4 the question leaves the session before the answer is looked at, so a restart brings none back', () => withHandlers(async (ask) => {
+  for (const [purpose, p] of [['sign-in', '/sign-in'], ['setup', '/setup'], ['add', '/add/options'], ['first', '/add/options'], ['new', '/add'], ['link', '/link'], ['remove', '/remove']]) {
+    const held = { passkeyQuestion: { purpose, challenge: p, until: Date.now() + MINUTE } };
+    await ask(p, held);
+    same(held, {}, `${purpose}, ${p}`);
+  }
+}), { alone: true });
 
 test('AC-4 a counter that does not rise is refused, also when two answers arrive together', () => inApp({}, async (t) => {
   const device = createDevice({ counts: true });
@@ -396,7 +407,7 @@ test('AC-6 adding takes a passkey approval: here, or through a link for another 
   same([made.status, made.json.url.split('#')[0]], [200, `${HERE}/sign-in`], 'a link');
   same((await t.setUp(createDevice(), { secret })).json, { success: true, passkey: 3 }, 'another device sets up through it');
   assert(!t.app.log().includes(secret), 'the secret is not in the log');
-  same((await t.list(cookie)).json.passkeys.map((p) => [p.n, p.by]), [[1, null], [2, 1], [3, 1]], 'the list says which passkey added each');
+  same((await t.list(cookie)).json.passkeys.map((p) => [p.n, p.by, p.how]), [[1, null, 'by-link'], [2, 1, 'by-passkey'], [3, 1, 'by-link']], 'the list says how each came, and which passkey approved it');
   same(t.audit().filter((l) => l.event !== 'signed-in').map((l) => [l.event, l.passkey, l.by, l.reason]), [
     ['added', 1, undefined, 'by-link'], ['added', 2, 1, 'by-passkey'], ['link-made', undefined, 1, 'by-passkey'], ['added', 3, 1, 'by-link'],
   ], 'and so do the audit lines');
@@ -462,7 +473,8 @@ test('AC-6 a passkey removed between approving and saving adds nothing; the elev
   same(code(await t.setUp(createDevice())), 'too-many', 'the eleventh through the host\'s link');
 }));
 
-const removal = (person, { text, challenge }, more = {}, spoil = () => {}) => {
+/** What a Nostr signer sends back for a text that the server asked it to sign. */
+const signed = (person, { text, challenge }, more = {}, spoil = () => {}) => {
   const { finalizeEvent } = require('nostr-tools');
   const event = JSON.parse(show(finalizeEvent({ kind: 22242, created_at: Math.floor(Date.now() / 1000), tags: [['challenge', challenge]], content: text, ...more }, person.sk)));
   spoil(event);
@@ -485,23 +497,180 @@ test('AC-7 a passkey approval, or the owner\'s Nostr signature, removes the one 
   const other = `Remove passkey 3 from https://other.example.com`;
   const cases = {
     'a plain sign-in signature': (a) => signChallenge(owner, a.challenge),
-    'the text for another passkey': (a) => removal(owner, { ...a, text: a.text.replace('3', '1') }),
-    'the text for another address': (a) => removal(owner, { ...a, text: other }),
-    'another challenge': (a) => removal(owner, { ...a, challenge: 'x' }),
-    'another person': (a) => removal(admin, a),
-    'tags that are not lists': (a) => removal(owner, a, { tags: [['challenge', a.challenge]] }, (e) => { e.tags = [null, 7]; }),
-    'an old signature': (a) => removal(owner, a, { created_at: Math.floor(Date.now() / 1000) - 3600 }),
+    'the text for another passkey': (a) => signed(owner, { ...a, text: a.text.replace('3', '1') }),
+    'the text for another address': (a) => signed(owner, { ...a, text: other }),
+    'another challenge': (a) => signed(owner, { ...a, challenge: 'x' }),
+    'another person': (a) => signed(admin, a),
+    'tags that are not lists': (a) => signed(owner, a, { tags: [['challenge', a.challenge]] }, (e) => { e.tags = [null, 7]; }),
+    'an old signature': (a) => signed(owner, a, { created_at: Math.floor(Date.now() / 1000) - 3600 }),
   };
   for (const [what, make] of Object.entries(cases)) same(said(await t.post('/remove', { passkey: 3, event: make(await asked()) }, cookie)), REFUSED, what);
   const a = await asked();
   assert(a.text.includes('3') && a.text.includes(HERE), `the text names the passkey and the address; got ${a.text}`);
-  const event = removal(owner, a);
+  const event = signed(owner, a);
   same((await t.post('/remove', { passkey: 3, event }, cookie)).json, { success: true, passkey: 3, left: 1 }, 'by the Nostr key');
   same(said(await t.post('/remove', { passkey: 1, event }, cookie)), REFUSED, 'the signature a second time');
   same(code(await t.post('/approve/options', { to: 'remove', passkey: 3 }, cookie)), 'no-passkey', 'one that is gone');
   for (const to of [undefined, 'sign-in', 'toString', 7]) same(said(await t.post('/approve/options', { to }, cookie)), REFUSED, `an approval for ${show(to)}`);
   same(t.audit().filter((l) => l.event === 'removed').map((l) => [l.passkey, l.reason]), [[2, 'by-passkey'], [3, 'by-nostr-key']], 'the audit lines');
   same(t.audit().filter((l) => l.event === 'removed').map((l) => l.by), [1, undefined], 'with the passkey that approved');
+}));
+
+// ── The first one, with the Nostr key (story #39, ADR 0017) ───────────────────────────────────────────────────────────
+
+/** The server's question for a first passkey: { text, challenge }, or its refusal. */
+const askFirst = async (t, cookie, headers) => {
+  const r = await t.post('/approve/options', { to: 'first' }, cookie, headers);
+  return r.status === 200 ? { text: r.json.text, challenge: r.json.options.challenge } : r;
+};
+/** The first passkey, from the question to the saved passkey; → the last answer. */
+const addFirst = async (t, device, cookie, wrong = {}) => {
+  const options = await t.post('/add/options', { event: signed(owner, await askFirst(t, cookie)) }, cookie);
+  return options.status === 200 ? t.post('/add', { answer: device.create(options.json.options, { origin: HERE, ...wrong }) }, cookie) : options;
+};
+
+test('#39 AC-1, AC-4 an owner with no passkey adds the first with a fresh Nostr signature, and it signs in', () => inApp({}, async (t) => {
+  const device = createDevice();
+  const { cookie } = await t.app.signIn(owner);
+  const asked = await askFirst(t, cookie);
+  same(asked.text, `Add a passkey to ${HERE}`, 'the text names the act and the whole address');
+  const made = await addFirst(t, device, cookie);
+  same([made.status, made.json], [200, { success: true, passkey: 1 }], 'it is saved');
+  same((await t.signIn(device)).status, 200, 'and signs in');
+  same((await t.list(cookie)).json.passkeys.map((p) => [p.n, p.by, p.how]), [[1, null, 'by-nostr-key']], 'the list says how it came');
+  same(t.audit().map((l) => [l.event, l.passkey, l.by, l.reason]), [['added', 1, undefined, 'by-nostr-key'], ['signed-in', 1, undefined, undefined]], 'and so does the audit line');
+
+  same((await t.addHere(device, cookie)).json, { success: true, passkey: 2 }, 'the next one is approved with it');
+  t.store.remove(1);
+  same([(await askFirst(t, cookie)).status, code(await askFirst(t, cookie))], [409, 'not-first'], 'one that is lost counts until it is removed');
+  t.store.remove(2);
+  same((await addFirst(t, createDevice(), cookie)).json, { success: true, passkey: 3 }, 'after removing every one, a first one again');
+}));
+
+test('#39 AC-2 a session alone adds none, and neither does a signature with any one thing wrong', () => inApp({}, async (t) => {
+  const { cookie } = await t.app.signIn(owner);
+  const device = createDevice();
+  const wrong = {
+    'nothing': () => ({}),
+    'an event of null': () => ({ event: null }),
+    'a plain sign-in signature': (a) => ({ event: signChallenge(owner, a.challenge) }),
+    'the text for another address': (a) => ({ event: signed(owner, { ...a, text: 'Add a passkey to https://other.example.com' }) }),
+    'the text with more after it': (a) => ({ event: signed(owner, { ...a, text: `${a.text}/` }) }),
+    'the text for a removal': (a) => ({ event: signed(owner, { ...a, text: `Remove passkey 1 from ${HERE}` }) }),
+    'another challenge': (a) => ({ event: signed(owner, { ...a, challenge: 'x' }) }),
+    'another person': (a) => ({ event: signed(admin, a) }),
+    'another person under the owner\'s name': (a) => ({ event: signed(admin, a, {}, (e) => { e.pubkey = owner.pubkey; }) }),
+    'the text changed after signing': (a) => ({ event: signed(owner, { ...a, text: 'x' }, {}, (e) => { e.content = a.text; }) }),
+    'another kind of event': (a) => ({ event: signed(owner, a, { kind: 1 }) }),
+    'an old signature': (a) => ({ event: signed(owner, a, { created_at: Math.floor(Date.now() / 1000) - 3600 }) }),
+    'a device\'s approval in its place': (a) => ({ approval: createDeviceWithOne().get({ challenge: a.challenge, rpId: NAME, allowCredentials: [] }, { origin: HERE }) }),
+  };
+  const createDeviceWithOne = () => {
+    const d = createDevice();
+    d.create({ rp: { id: NAME }, user: { id: Buffer.alloc(32, 3).toString('base64url') }, challenge: 'eA' }, { origin: HERE });
+    return d;
+  };
+  for (const [what, make] of Object.entries(wrong)) {
+    same(said(await t.post('/add/options', make(await askFirst(t, cookie)), cookie)), REFUSED, what);
+    same(said(await t.post('/add', { answer: device.create({ rp: { id: NAME }, user: { id: 'aGFuZGxl' }, challenge: 'eA' }, { origin: HERE }) }, cookie)), REFUSED, `${what}: and no new passkey is waited for`);
+  }
+  same(said(await addFirst(t, createDevice(), cookie, { checked: false })), REFUSED, 'a good signature, and a device that didn\'t check the person');
+  same(t.store.all().length, 0, 'nothing is saved');
+  same((await addFirst(t, createDevice(), cookie)).status, 200, 'control: with nothing wrong it is saved');
+}));
+
+test('#39 AC-2 a signature works once, for five minutes, in the session that asked and from the brain\'s own pages', () => inApp({}, async (t) => {
+  const { cookie } = await t.app.signIn(owner);
+  const other = (await t.app.signIn(owner)).cookie;
+  const event = signed(owner, await askFirst(t, cookie));
+  same(said(await t.post('/add/options', { event }, other)), REFUSED, 'in another session of the owner\'s');
+  same((await t.post('/add/options', { event }, cookie)).status, 200, 'control: the first use');
+  same(said(await t.post('/add/options', { event }, cookie)), REFUSED, 'the second use');
+
+  const twice = signed(owner, await askFirst(t, cookie));
+  same((await Promise.all([0, 1].map(() => t.post('/add/options', { event: twice }, cookie)))).map((r) => r.status).sort(), [200, 400], 'two uses at the same moment');
+
+  const foreign = await askFirst(t, cookie, { 'Sec-Fetch-Site': 'cross-site', Origin: 'https://other.example.com' });
+  same([foreign.status, foreign.text.includes('Add a passkey')], [401, false], 'asked from another origin it gets no question, cookie or not');
+
+  const late = signed(owner, await askFirst(t, cookie), { created_at: Math.floor(Date.now() / 1000) + 5 * 60 });
+  t.moveClock(5 * MINUTE + 1000);
+  same(said(await t.post('/add/options', { event: late }, cookie)), REFUSED, 'after five minutes, however fresh the signature');
+  same(t.store.all().length, 0, 'nothing is saved');
+}));
+
+test('#39 AC-2 no signature stands in for another: signing in, adding a first one, removing', () => inApp({ readAccess: 'public' }, async (t) => {
+  // One session that waits for a sign-in and for a first passkey at once.
+  const { cookie } = await t.app.signIn(owner);
+  for (const [check, login] of [['/api/auth/verify-user', '/api/auth/login-user'], ['/api/auth/verify', '/api/auth/login']]) {
+    const waits = await t.app.ask({ method: 'POST', path: check, body: { pubkey: owner.pubkey }, cookie });
+    assert(waits.json.challenge, `control: ${check} asks; got ${waits.text}`);
+    const first = await askFirst(t, cookie);
+    same(said(await t.post('/add/options', { event: signChallenge(owner, waits.json.challenge) }, cookie)), REFUSED, `the signature for ${login}, to add`);
+    const wrong = await t.app.ask({ method: 'POST', path: login, body: { event: signed(owner, first) }, cookie });
+    assert(wrong.json.success === false, `the signature to add, for ${login}; got ${wrong.status} ${wrong.text}`);
+  }
+  assert((await addFirst(t, createDevice(), cookie)).status === 200, 'control: a first one');
+
+  const forRemoval = async () => { const r = await t.post('/approve/options', { to: 'remove', passkey: 1 }, cookie); return { text: r.json.text, challenge: r.json.options.challenge }; };
+  same(said(await t.post('/remove', { passkey: 1, event: signed(owner, { ...await forRemoval(), text: `Add a passkey to ${HERE}` }) }, cookie)), REFUSED, 'the text to add, to remove');
+  same(said(await t.post('/add/options', { event: signed(owner, await forRemoval()) }, cookie)), REFUSED, 'the signature to remove, to add');
+  t.store.remove(1);
+  const first = await askFirst(t, cookie);
+  same(said(await t.post('/remove', { passkey: 1, event: signed(owner, first) }, cookie)), REFUSED, 'the signature to add, to remove');
+  const again = await askFirst(t, cookie);
+  same(said(await t.post('/link', { event: signed(owner, again) }, cookie)), REFUSED, 'and a link takes no signature');
+}));
+
+test('#39 AC-2 a signature is used once, also by two requests that both read the session before either used it', () => withHandlers(async (ask) => {
+  const held = {};
+  const asked = (await ask('/approve/options', held, { to: 'first' })).json;
+  const event = signed(owner, { text: asked.text, challenge: asked.options.challenge });
+  const answers = await Promise.all([0, 1].map(() => ask('/add/options', structuredClone(held), { event })));
+  same(answers.map((a) => a.status), [200, 400], 'the second is refused');
+}), { alone: true });
+
+test('#39 AC-2 a signature for one address saves nothing at another, also when the address changes after it', () => withHandlers(async (ask) => {
+  for (const [moved, statuses] of [[true, [200, 400]], [false, [200, 200]]]) {
+    process.env.TAPESTRY_PASSKEYS = 'http://localhost:4001';
+    const held = {};
+    const asked = (await ask('/approve/options', held, { to: 'first' })).json;
+    const event = signed(owner, { text: asked.text, challenge: asked.options.challenge });
+    const options = await ask('/add/options', held, { event });
+    const origin = `http://localhost:${moved ? 4002 : 4001}`;
+    process.env.TAPESTRY_PASSKEYS = origin;
+    const saved = await ask('/add', held, { answer: createDevice().create(options.json.options, { origin }) });
+    same([options.status, saved.status], statuses, moved ? 'moved after the signature' : 'control: the same address');
+  }
+}), { alone: true });
+
+test('#39 AC-3 it is there only while the owner has none, also when two are added at the same moment', () => inApp({}, async (t) => {
+  const cookies = [(await t.app.signIn(owner)).cookie, (await t.app.signIn(owner)).cookie];
+  const ready = [];
+  for (const cookie of cookies) {
+    const options = await t.post('/add/options', { event: signed(owner, await askFirst(t, cookie)) }, cookie);
+    ready.push({ cookie, answer: createDevice().create(options.json.options, { origin: HERE }) });
+  }
+  const signedBefore = await t.app.signIn(owner);
+  const event = signed(owner, await askFirst(t, signedBefore.cookie));
+  const both = await Promise.all(ready.map(({ cookie, answer }) => t.post('/add', { answer }, cookie)));
+  same(both.map((r) => [r.status, code(r)]).sort(), [[200, undefined], [409, 'not-first']], 'one of two is saved');
+  same(t.store.all().length, 1, 'one passkey is kept');
+  same(code(await t.post('/add/options', { event }, signedBefore.cookie)), 'not-first', 'a signature made before, used after');
+  same(code(await askFirst(t, cookies[0])), 'not-first', 'and nothing more is asked');
+  same(t.audit().map((l) => [l.event, l.reason]), [['added', 'by-nostr-key']], 'one audit line');
+}));
+
+test('#39 AC-4 a first one whose audit line can\'t be written is not saved', () => inApp({}, async (t) => {
+  const { cookie } = await t.app.signIn(owner);
+  fs.mkdirSync(path.join(t.dir, 'audit.log'), { recursive: true });
+  same([(await addFirst(t, createDevice(), cookie)).status, t.store.all().length], [500, 0], 'refused, and nothing is kept');
+}));
+
+test('#39 AC-3 an admin, a stranger and a local caller can\'t ask for a first one', () => inApp({}, async (t) => {
+  same((await askFirst(t, (await t.app.signIn(admin)).cookie)).status, 403, 'an admin');
+  same((await askFirst(t)).status, 401, 'a stranger');
+  same((await t.app.ask({ method: 'POST', path: `${AT}/approve/options`, body: { to: 'first' }, direct: true })).status, 401, 'a local caller with no session');
 }));
 
 test('AC-7 a session whose passkey was removed gets a stranger\'s answer on every route', () => inApp({}, async (t) => {
