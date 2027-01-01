@@ -808,7 +808,7 @@ Proposed on 2026-12-30 with [ADR tapestry-explorer-finish/0007](../../engineerin
 - **Visual:** A navigation landmark that holds one row of links. Each tab is 44 px high with `--space-4` at each side and the radius `--radius-lg`, in `body-small`. The current tab is `--text-body` and semibold, on `--surface-card` with a 1 px `--border-hairline` edge. Every other tab is `--text-link` with no ground. "Advanced" is the last link of the same row, and an empty spacer pushes it to the end of the row. At 1440 px the row is one line. At 760 px the seven tabs of a concept wrap to two lines, 8 px apart.
 
   Proposed on 2026-12-30 with [ADR tapestry-explorer-finish/0010](../../engineering-team/decisions/tapestry-explorer-finish/0010-a-concept-and-a-word-in-two-columns.md): in a left column the tabs are a stack of bars. In Kilim a bar is 46 px high with slanted ends, and the current one is filled. In Linen it is 44 px high, and the current one is a small white sheet. The gap is 5 px in Kilim and none in Linen. "Elements", "Sets" and "Properties" have their count at the right end once the page has read it, on the Overview or in the tab's own table. No other tab has a count, and the page sends no read for one.
-- **Behavior:** A tab is a link, because it opens a page with an address of its own (B24). A tab changes no step of the trail (B13). The current tab tells assistive technology that it is the current page. The landmark's accessible name is "Tabs of {name}" (L4), as in "Tabs of dog". "Advanced" opens Advanced (B21). The tabs of each page are the strings X126, X172, X177, X178 and X198. The Health Audit tab holds a second row inside its card: its sub-tabs, HA2. For the whole graph all four are built. For a tapestry they are placeholders.
+- **Behavior:** A tab is a link, because it opens a page with an address of its own (B24). A tab changes no step of the trail (B13). The current tab tells assistive technology that it is the current page. The landmark's accessible name is "Tabs of {name}" (L4), as in "Tabs of dog". "Advanced" opens Advanced (B21). The tabs of each page are the strings X126, X172, X177, X178 and X198. The Health Audit tab holds a second row inside its card: its sub-tabs, HA2. *(Proposed on 2027-01-01, not decided: under ADR tapestry-explorer-finish/0015 the four sub-tabs stand in the left column beside the content.)* For the whole graph all four are built. For a tapestry they are placeholders.
 - **Empty / loading / error:** None.
 
 #### Notice line
@@ -2304,7 +2304,7 @@ Screens: R3-AdvancedNeo4j, R3-AdvancedTagNode, R3-StoredToday, R3-StoredBuiltGon
 
 ### P12 · The results page
 
-Top to bottom: the kind line K25, "Search · {graph}", where {graph} reads "the whole graph" or "the tapestry {tapestry}"; the title "Results for “{words}”" (X52); the total "{n} results in {graph}" (X53); the rows; the pager. Each row holds the name as a link, its kind line, "Found in: {places}" (X54) and the passage. The page has no list toggle, no tabs and no "Preview" on its rows. B15 gives the rules of search.
+Top to bottom: the kind line K25, "Search · {graph}", where {graph} reads "the whole graph" or "the tapestry {tapestry}"; the title "Results for “{words}”" (X52); the total "{n} results in {graph}" (X53); the rows; the pager. Each row holds the name as a link, its kind line, "Found in: {places}" (X54) and the passage. The page has no list toggle, no tabs and no "Preview" on its rows. B15 gives the rules of search. *(Proposed on 2027-01-01, not decided: under ADR tapestry-explorer-finish/0015 the rows sit directly on the ground as bars without threads, with the name and kind on the first line and places and passage below.)*
 
 Screen: R3-SearchResults.
 
@@ -2739,7 +2739,7 @@ The three usual widths, desktop, tablet and mobile, map onto two layouts.
 
 - **Desktop**, a window 1024 px wide or wider, takes the wide layout. The screens draw it at 1440.
 - **Tablet**, a window from 760 to 1023 px wide, takes the narrow layout. The screens draw it at 760.
-- **Mobile**, a window under 760 px wide, has no layout of its own. The page keeps the narrow layout at 760 px wide, and the browser scrolls sideways. Proposed on 2026-12-30: Set up, the concepts page, a concept and a word are drawn at the width of the window, down to 320 px.
+- **Mobile**, a window under 760 px wide, has no layout of its own. The page keeps the narrow layout at 760 px wide, and the browser scrolls sideways. Proposed on 2026-12-30: Set up, the concepts page, a concept and a word are drawn at the width of the window, down to 320 px. *(Proposed on 2027-01-01, not decided: Nodes, Health Audit, Findings, and search results are also drawn down to 320 px under ADR tapestry-explorer-finish/0015.)*
 
 The change comes at 1024 px. The owner confirmed this width on 2026-12-11 (call 87), and named a layout for phones for a later phase (PRD D57). A window of that width leaves content 976 px wide, which holds a panel of 320 px beside a work column of 640 px. Under 1024 px the top bar, the context row, the tabs, the switch, the field lists and Advanced take the narrow forms of B23. The two panels follow B14 at every width.
 
