@@ -1302,3 +1302,19 @@
   outline: 2px solid var(--tp-thread-1);
   outline-offset: 3px;
 }
+
+/* Detail page insides: one relationship, non-word nodes, Advanced, floor states, and Wefts */
+[data-skin="2"] .explorer .explorer-columns-main > :is(.explorer-rel-card, .explorer-rel-props) {
+  border-color: transparent;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+[data-skin="2"] .explorer .explorer-rel-row {
+  padding: 12px 0;
+  border-top: 1px solid var(--tp-line);
+}
+[data-skin="2"] .explorer .explorer-rel-props .explorer-field-list tr {
+  padding: 12px 0;
+  border-top: 1px solid var(--tp-line);
+}

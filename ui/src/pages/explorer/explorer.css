@@ -6168,3 +6168,65 @@
 .explorer .explorer-columns-main > .explorer-confirm-place {
   margin-bottom: var(--space-6);
 }
+
+/* Detail page insides: one relationship, non-word nodes, Advanced, floor states, and Wefts */
+.explorer .explorer-columns-main > .explorer-rel-card,
+.explorer .explorer-columns-main > .explorer-rel-props {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  min-width: 0;
+}
+.explorer .explorer-columns-main > .explorer-rel-props {
+  margin-top: var(--space-6);
+}
+.explorer .explorer-rel-dl {
+  margin: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+.explorer .explorer-rel-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-top: 0;
+  min-width: 0;
+}
+.explorer .explorer-rel-dt {
+  margin: 0;
+  color: var(--text-muted);
+}
+.explorer .explorer-rel-dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-rel-props .explorer-field-list {
+  width: 100%;
+  border-collapse: collapse;
+}
+.explorer .explorer-rel-props .explorer-field-list tr {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  min-width: 0;
+}
+.explorer .explorer-rel-props .explorer-field-list th,
+.explorer .explorer-rel-props .explorer-field-list td {
+  padding: 0;
+  border: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+@media (max-width: 860px) {
+  .explorer .explorer-rel-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .explorer .explorer-rel-props .explorer-field-list tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

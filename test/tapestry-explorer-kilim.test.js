@@ -239,6 +239,8 @@ const KILIM_OWN = new Map([
   ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-setup-step', 'adds a visible border around step bars when SVG slabs are hidden in forced colours'],
   ['@media (max-width: 699px) :: [data-skin="1"] h1.bs-login-error-title', '28px page heading on narrow screens per size scale'],
   ['@media (min-width: 601px) :: [data-skin="1"]:has(.bs-login-error-backdrop) .bsp-page > .bs-login-error-modal', 'hide sign-in card behind centred LoginErrorModal above the 600px bottom-sheet width'],
+  ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-rel-row', 'unclips leaning relationship fact bars in forced colours'],
+  ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-rel-props .explorer-field-list tr', 'unclips leaning relationship property fact bars in forced colours'],
 ]);
 
 const needKilim = () => {

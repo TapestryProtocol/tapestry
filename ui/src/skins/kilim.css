@@ -1890,3 +1890,32 @@
     visibility: hidden;
   }
 }
+
+/* Detail page insides: one relationship, non-word nodes, Advanced, floor states, and Wefts */
+[data-skin="1"] .explorer .explorer-columns-main > :is(.explorer-rel-card, .explorer-rel-props) {
+  border-color: transparent;
+  background: none;
+}
+[data-skin="1"] .explorer .explorer-rel-row,
+[data-skin="1"] .explorer .explorer-rel-props .explorer-field-list tr {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  --text-link: var(--tp-on-bar);
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+  clip-path: polygon(var(--tp-slant) 0, 100% 0, calc(100% - var(--tp-slant)) 100%, 0 100%);
+}
+[data-skin="1"] .explorer .explorer-rel-row {
+  padding: 12px 22px;
+}
+[data-skin="1"] .explorer .explorer-rel-props .explorer-field-list tr {
+  margin-top: 5px;
+  padding: 12px 22px;
+}
+@media (forced-colors: active) {
+  [data-skin="1"] .explorer .explorer-rel-row,
+  [data-skin="1"] .explorer .explorer-rel-props .explorer-field-list tr {
+    clip-path: none;
+    border: 1px solid CanvasText;
+  }
+}

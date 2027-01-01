@@ -84,7 +84,7 @@ const OPEN = ['owner', 'admin'];
 const accountName = (reader) => (reader.profile && reader.profile.name) || `${reader.pubkey.slice(0, 8)}…`;
 
 // The pages that place the trail themselves, in a left column where they have one (PageColumns.jsx).
-const COLUMNS = /^\/explorer\/(concepts|concept|node|nodes|picture|health-audit|findings|wefts|search)(\/|$)/;
+const COLUMNS = /^\/explorer\/(concepts|concept|node|nodes|picture|health-audit|findings|wefts|search|relationship)(\/|$)/;
 
 function ExplorerShell({ gate, signedOut, open, status, body, readStatus }) {
   const { listOpen, preview } = usePanels();
