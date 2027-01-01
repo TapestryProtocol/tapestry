@@ -57,13 +57,12 @@ export function nonWordHeadOf(data) {
   };
 }
 
-export function NonWordHead({ data, column = false }) {
+export function NonWordHead({ data }) {
   const { meta, kind, title, caption } = nonWordHeadOf(data);
   return (
     <div className="explorer-head">
-      {column ? null : <KindLine kind={kind} />}
       <h1 className="h2">{title}</h1>
-      {column ? <KindLine kind={kind} /> : null}
+      <KindLine kind={kind} />
       {caption && <p className="caption">{WORDS.X84}</p>}
       {meta.sentenceIds.map((id) => (
         <p key={id} className="body-small explorer-sentence">

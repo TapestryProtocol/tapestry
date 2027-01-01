@@ -6173,9 +6173,6 @@
 .explorer .explorer-columns-main > .explorer-rel-card,
 .explorer .explorer-columns-main > .explorer-rel-props {
   padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
   min-width: 0;
 }
 .explorer .explorer-columns-main > .explorer-rel-props {
@@ -6216,6 +6213,7 @@
 }
 .explorer .explorer-rel-props .explorer-field-list th,
 .explorer .explorer-rel-props .explorer-field-list td {
+  width: auto;
   padding: 0;
   border: 0;
   text-align: left;
@@ -6260,6 +6258,7 @@
 }
 .explorer .explorer-nonword-fields > tbody > tr > th,
 .explorer .explorer-nonword-fields > tbody > tr > td {
+  width: auto;
   padding: 0;
   border: 0;
   text-align: left;
@@ -6274,14 +6273,48 @@
   max-width: 100%;
   overflow-x: auto;
 }
-.explorer .explorer-change-table {
+.explorer .explorer-nonword-fields .explorer-change-table {
+  display: table;
   width: 100%;
+  min-width: 30rem;
   border-collapse: collapse;
+  table-layout: fixed;
 }
-.explorer .explorer-change-table th,
-.explorer .explorer-change-table td {
+.explorer .explorer-nonword-fields .explorer-change-table > thead {
+  display: table-header-group;
+}
+.explorer .explorer-nonword-fields .explorer-change-table > tbody {
+  display: table-row-group;
+}
+.explorer .explorer-nonword-fields .explorer-change-table > thead > tr,
+.explorer .explorer-nonword-fields .explorer-change-table > tbody > tr {
+  display: table-row;
+  padding: 0;
+  border-top: 0;
+}
+.explorer .explorer-nonword-fields .explorer-change-table > thead > tr > th,
+.explorer .explorer-nonword-fields .explorer-change-table > tbody > tr > td {
+  display: table-cell;
+  width: auto;
   padding: var(--space-1) var(--space-3) var(--space-1) 0;
   text-align: left;
+  vertical-align: top;
+}
+.explorer .explorer-nonword-fields .explorer-change-table > thead > tr > th {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.explorer .explorer-nonword-fields .explorer-change-table > thead > tr > th:nth-child(1) {
+  width: 14%;
+}
+.explorer .explorer-nonword-fields .explorer-change-table > thead > tr > th:nth-child(2) {
+  width: 18%;
+}
+.explorer .explorer-nonword-fields .explorer-change-table > thead > tr > th:nth-child(3),
+.explorer .explorer-nonword-fields .explorer-change-table > thead > tr > th:nth-child(4) {
+  width: 34%;
+}
+.explorer .explorer-nonword-fields .explorer-change-table > tbody > tr > td {
   overflow-wrap: anywhere;
 }
 @media (max-width: 860px) {
@@ -6310,6 +6343,7 @@
 }
 .explorer .explorer-advanced-fields .explorer-field-list > tbody > tr > th,
 .explorer .explorer-advanced-fields .explorer-field-list > tbody > tr > td {
+  width: auto;
   padding: 0;
   border: 0;
   text-align: left;
@@ -6361,6 +6395,10 @@
   .explorer .explorer-advanced-fields .explorer-field-list > tbody > tr {
     grid-template-columns: minmax(0, 1fr);
   }
+  .explorer .explorer-raw-table,
+  .explorer .explorer-raw-table > tbody {
+    display: block;
+  }
   .explorer .explorer-raw-table > thead {
     display: none;
   }
@@ -6369,11 +6407,13 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-1);
     padding: var(--space-3) var(--space-4);
+    border-top: 0;
   }
   .explorer .explorer-raw-table > tbody > tr > th,
   .explorer .explorer-raw-table > tbody > tr > td {
     padding: 0;
     border: 0;
+    width: auto;
   }
   .explorer .explorer-node-reduction-tab .explorer-reduction-row {
     grid-template-columns: minmax(0, 1fr);
@@ -6384,7 +6424,6 @@
 }
 .explorer .explorer-refusal {
   overflow-wrap: anywhere;
-  max-width: 100%;
 }
 .explorer .explorer-weft-files {
   min-width: 0;
@@ -6396,11 +6435,17 @@
   overflow-x: auto;
 }
 .explorer .explorer-weft-files .data-table {
-  min-width: 0;
+  width: 100%;
+  min-width: 36rem;
 }
 .explorer .explorer-weft-files .data-table th,
 .explorer .explorer-weft-files .data-table td {
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.explorer .explorer-weft-files .data-table tbody td:first-child {
+  max-width: 18rem;
+  overflow-wrap: break-word;
 }
 .explorer .tsm-backdrop {
   padding: var(--space-3);

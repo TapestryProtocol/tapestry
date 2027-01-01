@@ -230,7 +230,7 @@ function NonWordShell({ nodeKey, data, onReadStatus }) {
     ? <Link to={advanced(nodeKey, null)} className="explorer-tab explorer-advanced-solo body-small"><span className="explorer-tab-words">{WORDS.X126[2]}</span></Link>
     : <WordTabs nodeKey={nodeKey} title={title} from={null} word={false} />;
   return (
-    <PageColumns head={<NonWordHead data={data} column />} controls={controls} title={title} phone>
+    <PageColumns head={<NonWordHead data={data} />} controls={controls} title={title} phone>
       <Outlet context={{ nodeKey, nonWord: data, onReadStatus }} />
     </PageColumns>
   );

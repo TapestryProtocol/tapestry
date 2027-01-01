@@ -1892,9 +1892,13 @@
 }
 
 /* Detail page insides: one relationship, non-word nodes, Advanced, floor states, and Wefts */
-[data-skin="1"] .explorer .explorer-columns-main > :is(.explorer-rel-card, .explorer-rel-props) {
-  border-color: transparent;
-  background: none;
+[data-skin="1"] .explorer h1.explorer-rel-title {
+  font-size: 32px;
+}
+@media (max-width: 699px) {
+  [data-skin="1"] .explorer h1.explorer-rel-title {
+    font-size: 28px;
+  }
 }
 [data-skin="1"] .explorer .explorer-rel-row,
 [data-skin="1"] .explorer .explorer-rel-props .explorer-field-list tr {
@@ -1996,6 +2000,16 @@
   background: var(--tp-bar);
   color: var(--tp-on-bar);
   clip-path: polygon(var(--tp-slant) 0, 100% 0, calc(100% - var(--tp-slant)) 100%, 0 100%);
+}
+@media (max-width: 860px) {
+  [data-skin="1"] .explorer .explorer-raw-table > tbody > tr {
+    margin-bottom: 5px;
+    padding: 12px 22px;
+  }
+  [data-skin="1"] .explorer .explorer-raw-table > tbody > tr > :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
 }
 @media (forced-colors: active) {
   [data-skin="1"] .explorer .explorer-advanced-fields .explorer-field-list > tbody > tr,

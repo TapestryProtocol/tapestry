@@ -40,7 +40,7 @@ const GONE = 'gone';
 export function AdvancedShell({ nodeKey, kind, title, caption, word, tab, from, onReadStatus, role = null }) {
   // Only a word has the tab row, so any other node opens "Neo4j properties" whatever the address names.
   const activeTab = word && (tab === 'stored' || tab === 'reduction') ? tab : 'properties';
-  const head = <AdvancedHead nodeKey={nodeKey} kind={kind} title={title} caption={caption} from={from} tab={activeTab} column />;
+  const head = <AdvancedHead nodeKey={nodeKey} kind={kind} title={title} caption={caption} from={from} tab={activeTab} />;
   if (!word) {
     return (
       <PageColumns head={head} title={title} phone>
@@ -57,14 +57,13 @@ export function AdvancedShell({ nodeKey, kind, title, caption, word, tab, from, 
   );
 }
 
-export function AdvancedHead({ nodeKey, kind, title, caption, from, tab = 'properties', column = false }) {
+export function AdvancedHead({ nodeKey, kind, title, caption, from, tab = 'properties' }) {
   const { nodeTab } = useTrailLinks();
   return (
     <div className="explorer-head">
-      {column ? null : <KindLine kind={kind} />}
       <div className="explorer-title-row">
         <h1 className="h2">{title}</h1>
-        {column ? <KindLine kind={kind} /> : null}
+        <KindLine kind={kind} />
         <Link to={nodeTab('overview', nodeKey, from)} className="explorer-text-control body-small">{fill(WORDS.X197, { name: title })}</Link>
       </div>
       {caption && <p className="caption">{WORDS.X84}</p>}

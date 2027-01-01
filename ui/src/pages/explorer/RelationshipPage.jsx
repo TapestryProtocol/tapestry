@@ -166,7 +166,7 @@ function OneRelationship({ type, from, to }) {
 
   const head = (
     <div className="explorer-head">
-      <h1 className="h2 mono"><TypeName type={data.type} /></h1>
+      <h1 className="h2 mono explorer-rel-title"><TypeName type={data.type} /></h1>
       <KindLine kind={WORDS.K20.kind} />
       {sentence && (
         <p className="body-small explorer-sentence">
@@ -178,7 +178,7 @@ function OneRelationship({ type, from, to }) {
 
   return (
     <PageColumns head={head} title={data.type} phone>
-      <Card className="explorer-card explorer-rel-card">
+      <Card className="explorer-card explorer-mounted-card explorer-rel-card" style={{ border: '0' }}>
         <h2 className="h3 explorer-card-title">{WORDS.X159[0]}</h2>
         <dl className="explorer-rel-dl">
           <div className="explorer-rel-row">
@@ -206,7 +206,7 @@ function OneRelationship({ type, from, to }) {
       </Card>
 
       {propRows.length > 0 && (
-        <Card className="explorer-card explorer-rel-props">
+        <Card className="explorer-card explorer-mounted-card explorer-rel-props" style={{ border: '0' }}>
           <h2 className="h3 explorer-card-title">{WORDS.X160}</h2>
           <table className="explorer-field-list">
             <tbody>

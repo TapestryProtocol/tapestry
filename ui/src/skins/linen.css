@@ -1304,11 +1304,13 @@
 }
 
 /* Detail page insides: one relationship, non-word nodes, Advanced, floor states, and Wefts */
-[data-skin="2"] .explorer .explorer-columns-main > :is(.explorer-rel-card, .explorer-rel-props) {
-  border-color: transparent;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
+[data-skin="2"] .explorer h1.explorer-rel-title {
+  font-size: 32px;
+}
+@media (max-width: 699px) {
+  [data-skin="2"] .explorer h1.explorer-rel-title {
+    font-size: 28px;
+  }
 }
 [data-skin="2"] .explorer .explorer-rel-row {
   padding: 12px 0;
@@ -1349,6 +1351,17 @@
 [data-skin="2"] .explorer .explorer-node-reduction-tab .explorer-reduction-row {
   padding: 12px 0;
   border-bottom: 1px solid var(--tp-line);
+}
+@media (max-width: 860px) {
+  [data-skin="2"] .explorer .explorer-raw-table > tbody > tr {
+    margin-bottom: 0;
+    padding: 12px 0;
+    border-top: 1px solid var(--tp-line);
+  }
+  [data-skin="2"] .explorer .explorer-raw-table > tbody > tr > :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
 }
 [data-skin="2"] .explorer .explorer-weft-files .data-table tbody tr > :is(th, td) {
   padding: 10px 14px 10px 0;
