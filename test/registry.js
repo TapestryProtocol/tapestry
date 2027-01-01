@@ -944,6 +944,12 @@ const suites = [
   // tapestry-explorer-finish #22 and #23 (ADR tapestry-explorer-finish/0014): bars and threads on the nine remaining
   // hand-made lists, folding on Lists 1 to 4, and the seven several-choice controls. Stack-free, as above.
   { file: 'tapestry-explorer-lists-and-choices.test.js' },
+  // tapestry-explorer-finish #24: behaviour tests for Findings, Wefts, Health Audit frame, and the Explorer start route.
+  // Stack-free, as above.
+  { file: 'tapestry-explorer-findings.test.js' },
+  { file: 'tapestry-explorer-wefts.test.js' },
+  { file: 'tapestry-explorer-health-audit-page.test.js' },
+  { file: 'tapestry-explorer-start.test.js' },
   // firmware-safety-switch #3 (ADR firmware-safety-switch/0003): the switch and firmware's controls in the Explorer. The
   // pure safety module (src/lib/explorerSafety.js), the change helpers' locked input and the words CH320 to CH341 are in
   // tapestry-explorer-firmware-safety-lib.test.js (FL, FB, FW); the shared menu's extraSection and openSignal, the
