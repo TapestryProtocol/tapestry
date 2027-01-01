@@ -192,9 +192,9 @@ test('PI2: Nodes folds on a phone with FoldedNamed headings, strips card ground,
   assert(nodesSrc.includes('onMoved={dropSheet}') && tapSrc.includes('onMoved={dropSheet}'), 'both Nodes tables drop sheet when rows move');
 });
 
-test('PI3: Health Audit drops Picture classes, moves tabs into left column with explorer-tab-words, and carries one phone mark in every state', async () => {
+test('PI3: Health Audit keeps shared explorer-picture-card, avoids explorer-graph-picture, moves tabs into left column with explorer-tab-words, and carries one phone mark in every state', async () => {
   const haSrc = read('ui/src/pages/explorer/HealthAuditPage.jsx');
-  assert(!haSrc.includes('explorer-picture-card') && !haSrc.includes('explorer-picture-head'), 'HealthAuditPage borrows no Picture classes');
+  assert(haSrc.includes('explorer-picture-card') && !haSrc.includes('explorer-graph-picture'), 'HealthAuditPage keeps shared explorer-picture-card and not Picture tab class');
   assert(haSrc.includes('explorer-health-audit-panel') && haSrc.includes('explorer-health-audit-head'), 'HealthAuditPage uses its own classes');
 
   for (const at of [
@@ -308,6 +308,7 @@ test('PI9: Nodes, Health Audit, Findings, and search results rules in explorer.c
 
   // Health Audit
   assert(hasDecl(EX, '.explorer-health-audit-panel', 'display', /^flex$/), 'explorer.css lays out health-audit panel');
+  assert(hasDecl(EX, '.explorer-columns-main > .explorer-health-audit-panel', 'overflow', /^visible$/), 'health-audit panel keeps focus rings and threads unclipped');
   assert(hasDecl(EX, '.explorer-health-audit-head h2', 'font-size', /22px/), 'health-audit head h2 is 22 px');
   assert(hasDecl(EX, '.explorer-health-audit-head h2', 'font-size', /20px/, /max-width:\s*699px/), 'health-audit head h2 is 20 px on phone');
   assert(hasDecl(EX, '.explorer-health-audit-panel > .explorer-audit-overview', 'padding', /^0$/), 'health-audit overview sits flush');

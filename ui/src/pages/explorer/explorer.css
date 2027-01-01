@@ -1764,6 +1764,9 @@
   gap: var(--space-4);
   min-width: 0;
 }
+.explorer .explorer-columns-main > .explorer-health-audit-panel {
+  overflow: visible;
+}
 .explorer .explorer-health-audit-head h2 {
   margin: 0;
   font-size: 22px;

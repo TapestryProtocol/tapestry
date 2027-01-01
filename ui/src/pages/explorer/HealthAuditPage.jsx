@@ -50,7 +50,7 @@ export default function HealthAuditPage() {
 
   return (
     <PageColumns head={<GraphHead title={WORDS.X172[3]} />} controls={tabs} title={WORDS.X172[3]} phone>
-      <div className="explorer-health-audit-panel">
+      <div className="explorer-health-audit-panel explorer-picture-card">
         <Outlet context={context} />
       </div>
     </PageColumns>
