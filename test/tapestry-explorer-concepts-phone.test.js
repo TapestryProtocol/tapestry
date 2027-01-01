@@ -95,11 +95,8 @@ test('CP1 [AC1]: the concepts page has the mark in each of its states, for the w
     'a tapestry whose graph was not reached': [`/explorer/concepts?graph=${keys.down}`, {}],
   };
   for (const [name, [at, opts]] of Object.entries(states)) await on(at, opts, (app, tree) => same(phone(tree()), 1, name));
-  for (const at of ['/explorer/nodes', '/explorer/health-audit']) {
+  for (const at of ['/explorer/nodes', '/explorer/health-audit', '/explorer/search?q=photon']) {
     await on(at, {}, (app, tree) => same(phone(tree()), 1, at));
-  }
-  for (const at of ['/explorer/search?q=photon']) {
-    await on(at, {}, (app, tree) => same(phone(tree()), 0, at));
   }
   await on(`/explorer/concept/${keys.manuscript}`, {}, (app, tree) => same(phone(tree()), 1, 'a concept'));
   await on('/explorer/picture', {}, (app, tree) => same(phone(tree()), 1, 'the picture'));

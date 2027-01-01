@@ -6308,6 +6308,65 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.explorer .explorer-title-block .explorer-title {
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-search-card {
+  padding: 0;
+  overflow: visible;
+}
+.explorer .explorer-search-card .explorer-search-rows {
+  gap: var(--space-1);
+}
+.explorer .explorer-search-card .explorer-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: 0;
+  min-width: 0;
+}
+.explorer .explorer-search-card .explorer-search-row + .explorer-search-row {
+  border-top: 0;
+}
+.explorer .explorer-search-card .explorer-search-row > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.explorer .explorer-search-card .explorer-search-row > .explorer-search-row-meta:nth-child(2) {
+  justify-self: end;
+}
+.explorer .explorer-search-card .explorer-search-empty {
+  padding: var(--space-4);
+  border: var(--line-1) dashed var(--border-default);
+  border-radius: var(--radius-lg);
+}
+.explorer .explorer-search-card .explorer-search-msg {
+  margin: 0;
+}
+.explorer .explorer-search-card .explorer-search-loading {
+  padding: 0;
+}
+.explorer .explorer-search-card .explorer-search-bar-title {
+  max-width: 100%;
+}
+.explorer .explorer-search-card .explorer-search-pager {
+  flex-wrap: wrap;
+  padding-inline: 0;
+}
+.explorer .explorer-search-card .explorer-search-pager button {
+  min-height: var(--control-h);
+}
+@media (max-width: 860px) {
+  .explorer .explorer-search-card .explorer-search-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .explorer .explorer-search-card .explorer-search-row > .explorer-search-row-meta:nth-child(2) {
+    justify-self: start;
+  }
+}
 
 /* firmware-safety-switch #4: the restore and the move back (ADR firmware-safety-switch/0004) */
 /* "Restore firmware's version…" stands at the right end of a word's title row, before "Delete {name}…": the two stand

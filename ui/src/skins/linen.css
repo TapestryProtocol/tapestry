@@ -1273,6 +1273,33 @@
     color: GrayText;
   }
 }
+[data-skin="2"] .explorer .explorer-search-card .explorer-search-rows {
+  gap: 0;
+}
+[data-skin="2"] .explorer .explorer-search-card .explorer-search-row {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--tp-line);
+}
+[data-skin="2"] .explorer .explorer-search-card .explorer-search-hit {
+  padding: 0 2px;
+  background: var(--tp-hit);
+  color: var(--tp-text);
+  text-decoration: none;
+}
+[data-skin="2"] .explorer .explorer-search-card .explorer-search-empty {
+  border: 1px dashed var(--tp-edge);
+  border-radius: var(--tp-round);
+  background: transparent;
+}
+[data-skin="2"] .explorer .explorer-search-card .explorer-search-pager {
+  border-top: 1px solid var(--tp-line);
+}
+@media (forced-colors: active) {
+  [data-skin="2"] .explorer .explorer-search-card .explorer-search-hit {
+    background: Highlight;
+    color: HighlightText;
+  }
+}
 
 /* ── 12. The page a visitor signs in on, and the message a failed sign-in shows ───────────────────────────────────── */
 [data-skin="2"] body:has(.bsp-page) {

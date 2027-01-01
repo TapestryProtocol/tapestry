@@ -242,6 +242,7 @@ const KILIM_OWN = new Map([
   ['[data-skin="1"] .explorer .explorer-findings .explorer-weft-table tbody tr', 'each weft row is a bar on the Kilim ground'],
   ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-findings .explorer-rule-list > li', 'unclips leaning rule bars so forced colours keep a full border'],
   ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-findings .explorer-weft-table tbody tr > :is(th, td)', 'draws top and bottom cell borders on weft rows in forced colours'],
+  ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-search-card .explorer-search-row', 'unclips leaning search result rows so forced colours keep a full border'],
 ]);
 
 const needKilim = () => {

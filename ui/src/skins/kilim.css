@@ -1881,6 +1881,42 @@
     color: GrayText;
   }
 }
+[data-skin="1"] .explorer .explorer-search-card .explorer-search-rows {
+  gap: 5px;
+}
+[data-skin="1"] .explorer .explorer-search-card .explorer-search-row {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  --text-link: var(--tp-on-bar);
+  padding: 14px 22px;
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+  clip-path: polygon(var(--tp-slant) 0, 100% 0, calc(100% - var(--tp-slant)) 100%, 0 100%);
+}
+[data-skin="1"] .explorer .explorer-search-card .explorer-search-hit {
+  padding: 0 2px;
+  background: var(--tp-hit);
+  color: var(--tp-on-hit);
+  text-decoration: none;
+}
+[data-skin="1"] .explorer .explorer-search-card .explorer-search-empty {
+  border: 2px dashed var(--tp-edge);
+  border-radius: var(--tp-round);
+  background: transparent;
+}
+[data-skin="1"] .explorer .explorer-search-card .explorer-search-pager {
+  border-top: 2px solid var(--tp-edge);
+}
+@media (forced-colors: active) {
+  [data-skin="1"] .explorer .explorer-search-card .explorer-search-row {
+    clip-path: none;
+    border: 1px solid CanvasText;
+  }
+  [data-skin="1"] .explorer .explorer-search-card .explorer-search-hit {
+    background: Highlight;
+    color: HighlightText;
+  }
+}
 
 /* ── 12. The page a visitor signs in on, and the message a failed sign-in shows ───────────────────────────────────── */
 [data-skin="1"] body:has(.bsp-page) {
