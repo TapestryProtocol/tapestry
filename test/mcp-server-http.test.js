@@ -14410,6 +14410,7 @@ test('OP6: every pairing and owner-page next step leads to a working page, every
     'invalid-body': 'request details are not valid',
     'invalid-fields': 'note details did not match the category rules',
     'invalid-input': 'one of the inputs is not valid',
+    'concept-exists': 'that name is already used',
     'key-in-use': 'that name is already used',
     'load-bearing': 'the brain relies on this item',
     'made-elsewhere': 'a different action looks after that kind of item',

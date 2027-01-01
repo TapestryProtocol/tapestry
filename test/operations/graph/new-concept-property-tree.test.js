@@ -278,9 +278,9 @@ test('NP12 [AC6]: a repeat answers already-exists, changes nothing and refreshes
   }
 });
 
-test('NP13 [AC6]: the refusals are the same list, with the four of story #136, and there is still no guard', async () => {
+test('NP13 [AC6]: the refusals are the same list, with the four of story #136 and the one of #140, and there is still no guard', async () => {
   const d = require(DECL);
-  assert(show(d.refusals.map((r) => r.code)) === show(['bad-name', 'bad-description', 'not-installed', 'no-free-address', 'key-in-use', 'format-in-use', 'value-missing', 'value-taken', 'value-in-use']), `NP13: got ${show(d.refusals.map((r) => r.code))}`);
+  assert(show(d.refusals.map((r) => r.code)) === show(['bad-name', 'bad-description', 'not-installed', 'no-free-address', 'key-in-use', 'concept-exists', 'format-in-use', 'value-missing', 'value-taken', 'value-in-use']), `NP13: got ${show(d.refusals.map((r) => r.code))}`);
   assert(show(d.guards) === show([]), `NP13: got ${show(d.guards)}`);
 });
 

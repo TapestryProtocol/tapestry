@@ -739,7 +739,7 @@ test('CS33: a mark on the set concept\'s slug reaches the set in the same write;
 });
 
 // ── SAME: create-set reads a parent as link-set does (AC5) ──
-test('CS34: create-set reads a parent as link-set does: the same nodes accepted, the same refused, in the same words', async () => {
+test('CS34: create-set reads a parent as link-set does, but for a concept header: the same nodes accepted, the same refused, in the same words', async () => {
   needDecl();
   const { file, k } = await fresh();
   const candidates = [
@@ -753,7 +753,11 @@ test('CS34: create-set reads a parent as link-set does: the same nodes accepted,
     requests.push({ id: `ls-${name}`, method: 'POST', url: '/api/tapestry/graph/link-set', caller: 'owner', body: { set: k.probe, parent: key } });
   }
   const { a } = runOn(file, requests);
-  for (const [name] of candidates) {
+  // Story graph-operations-first-slice #140 (ADR graph-operations-first-slice/0140 Decision 2): link-set takes a concept
+  // header for its superset, and create-set still names the superset to pass. The one node they read apart.
+  assert(a.req('cs-beagle').body.code === 'not-a-parent' && a.req('cs-beagle').body.error.includes(k.beagleSuperset) && a.req('ls-beagle').status === 200 && a.req('ls-beagle').body.data.link.parent === k.beagleSuperset,
+    `beagle's header: create-set ${show(a.req('cs-beagle').body)}, link-set ${show(a.req('ls-beagle').body).slice(0, 300)}`);
+  for (const [name] of candidates.filter(([n]) => n !== 'beagle')) {
     const cs = a.req(`cs-${name}`);
     const ls = a.req(`ls-${name}`);
     const accepted = (x) => x.status === 200;

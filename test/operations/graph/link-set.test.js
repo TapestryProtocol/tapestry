@@ -19,10 +19,10 @@
  *        repeat of a link a reinstall would prune (a repeat never refuses)
  *   LS5  a set or parent that names no node, or names a change entry, is refused unknown-node, naming which; one that
  *        isn't a tapestryKey is refused invalid-input; nothing changes
- *   LS6  a set that is neither a set nor a superset is refused not-a-set: an element, a NostrUser, and a concept header,
- *        whose refusal names its superset's tapestryKey; nothing changes
- *   LS7  a parent that is neither a superset nor a set is refused not-a-parent: an element, and a concept header, whose
- *        refusal names its superset's tapestryKey; nothing changes
+ *   LS6  a set that is neither a set nor a superset is refused not-a-set: an element and a NostrUser; nothing changes.
+ *        A concept header stands for its superset (story #140, ADR graph-operations-first-slice/0140 Decision 2)
+ *   LS7  a parent that is neither a superset nor a set is refused not-a-parent: an element; nothing changes. A concept
+ *        header stands for its superset, and the change entry names the superset (story #140)
  *   LS8  a set under itself is linked, its loop naming the set alone (story graph-operations-first-slice #102, ADR
  *        graph-operations-first-slice/0102 Decision 3); each of LS8 to LS10 runs on a copy of the seed of its own, since
  *        the link now stays
@@ -70,6 +70,8 @@
  *        transaction runs a fixed number of statements, and the lock on parent is its first (no guard reads before it,
  *        story #102); story #127's two added statements are the properties-set reads, one from each end (its review
  *        round 1, finding 7)
+ *   LS34 (story graph-operations-first-slice #140, ADR 0140 Decision 2) a parent named by its header is locked at the
+ *        header, then at its superset, before the class threads are walked
  *   LS33 (story graph-operations-first-slice #127, ADR 0127 Decision 4) a Properties Set, a set under property's superset
  *        as the migration leaves one, as `set` or as `parent`: refused properties-set, 409, naming graph add-property and
  *        graph remove-property; nothing is written; the declaration lists the refusal
@@ -323,28 +325,34 @@ test('LS5: a set or parent that names no node, or names a change entry, is refus
   assert(!S.entriesOf(g).some((e) => (e.keys || []).includes(nobody) || (e.keys || []).includes(k.G)), 'no entry names the missing key or the change entry');
 });
 
-test('LS6: a set that is neither a set nor a superset is refused not-a-set: an element, a NostrUser, and a concept header, naming its superset\'s key', () => {
+test('LS6: a set that is neither a set nor a superset is refused not-a-set: an element and a NostrUser; a concept header stands for its superset (story #140)', () => {
   const { k } = main();
-  for (const [id, key] of [['ls6-element', k.Goldie], ['ls6-user', k.U], ['ls6-header', k.feline]]) {
+  for (const [id, key] of [['ls6-element', k.Goldie], ['ls6-user', k.U]]) {
     const b = refused(id, 409, 'not-a-set');
     assert(b.input === 'set', `${id}: the refusal names the input, set; got ${show(b)}`);
     assert(b.error.includes(key), `${id}: its words name the key passed; got ${show(b.error)}`);
   }
-  assert(answer('ls6-header').body.error.includes(k.Felines), `a concept header's refusal names its superset's tapestryKey, the key to pass; got ${show(answer('ls6-header').body.error)}`);
+  // ADR graph-operations-first-slice/0140 Decision 2: ls2-under-a-superset linked Felines, feline's superset, already.
+  const h = answer('ls6-header');
+  assert(h.status === 200 && h.body.data.outcome === 'already-linked' && h.body.data.link.set === k.Felines && h.body.data.link.parent === k.Mammals, `feline's header is Felines, its superset, which is under Mammals already; got ${h.status} ${show(h.body)}`);
   const g = graph();
   assert(CT.relsBetween(g, k.Pets, k.Goldie) === 0 && CT.relsBetween(g, k.Pets, k.U) === 0 && CT.relsBetween(g, k.Mammals, k.feline) === 0, 'none of them was linked');
   assert(!S.entriesOf(g).some((e) => [k.Goldie, k.U, k.feline].some((x) => (e.keys || []).includes(x))), 'no entry names any of them');
 });
 
-test('LS7: a parent that is neither a superset nor a set is refused not-a-parent: an element, and a concept header, naming its superset\'s key', () => {
+test('LS7: a parent that is neither a superset nor a set is refused not-a-parent: an element; a concept header stands for its superset (story #140)', () => {
   const { k } = main();
-  for (const [id, key] of [['ls7-element', k.Goldie], ['ls7-header', k.canine]]) {
+  for (const [id, key] of [['ls7-element', k.Goldie]]) {
     const b = refused(id, 409, 'not-a-parent');
     assert(b.input === 'parent', `${id}: the refusal names the input, parent; got ${show(b)}`);
     assert(b.error.includes(key), `${id}: its words name the key passed; got ${show(b.error)}`);
   }
-  assert(answer('ls7-header').body.error.includes(k.Canines), `a concept header as the parent: the refusal names its superset's tapestryKey; got ${show(answer('ls7-header').body.error)}`);
-  assert(links(k.Goldie, k.Tabbies) === 0 && links(k.canine, k.Tabbies) === 0, 'Tabbies was linked under neither');
+  assert(links(k.Goldie, k.Tabbies) === 0, 'Tabbies was not linked under Goldie');
+  const h = answer('ls7-header');
+  assert(h.status === 200 && h.body.data.outcome === 'linked' && h.body.data.link.set === k.Tabbies && h.body.data.link.parent === k.Canines, `canine's header is Canines, its superset; got ${h.status} ${show(h.body)}`);
+  assert(links(k.Canines, k.Tabbies) === 1 && links(k.canine, k.Tabbies) === 0, 'one link, from Canines, and none from the header');
+  const e = h.body.data.change;
+  assert(e && e.changes[0].from === k.Canines && e.changes[0].to === k.Tabbies, `its change entry names the link's own ends; got ${show(e)}`);
 });
 
 test('LS8: a set under itself is linked, its loop naming the set alone', () => {
@@ -718,6 +726,21 @@ test('LS31: the write walks up from parent and from set to read their concepts, 
   const psReads = reads.filter((l) => /IS_THE_PROPERTIES_SET_FOR/.test(l.query || ''));
   assert(psReads.length === 2 && psReads.some((l) => startsAt(l, set)) && psReads.some((l) => startsAt(l, parent)),
     `the two statements story #127 added are the properties-set refusal's reads, one from set and one from parent (ADR 0127 Decision 4); got ${show(psReads.map((l) => ({ query: l.query, params: l.params })))}`);
+});
+
+test('LS34 [140 AC1; ADR 0140 Decision 2]: a parent named by its header is locked at the header, then at the superset, before anything is judged', () => {
+  const g = CT.linkSetGraph();
+  const dir = tmp('link-set-header-lock-');
+  const file = g.file(dir);
+  const k = g.keys;
+  const a = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: file }, requests: [{ id: 'h', method: 'POST', url: ROUTE, caller: 'owner', body: { set: k.Tabbies, parent: k.canine } }] }] }, { dir }));
+  assert(a.req('h').status === 200 && a.req('h').body.data.outcome === 'linked', `(the link is made; got ${a.req('h').status} ${said(a.req('h'))})`);
+  const log = S.readState(file).log || [];
+  const inTx = log.filter((l) => l.call === 'tx.read' || l.call === 'tx.run');
+  const locks = inTx.map((l, i) => ({ ...l, i })).filter((l) => l.kind === 'copies');
+  assert(show(locks.map((l) => l.keys)) === show([[k.canine], [k.canine], [k.Canines], [k.Canines]]) && locks[0].i === 0, `the header's lock first, then the superset's; got ${show(locks.map((l) => [l.i, l.keys]))}`);
+  const judged = inTx.findIndex((l) => / AS concept\b/.test(l.query));
+  assert(judged > locks[3].i, `the class threads are walked after both; walked at ${judged}, locked at ${locks[3].i}`);
 });
 
 test('LS32: a concept\'s name is its header\'s tapestryValue, else its name, else null; two of one name are both answered, by key; names sort as conceptsOf sorts them', () => {

@@ -503,7 +503,7 @@ test('EF14 [Decisions 2, 3, 6 and 8; Amendment 1]: the declarations, and the doc
   const missing = Object.entries(wants).flatMap(([code, ops]) => ops.filter((op) => !load(op).refusals.some((x) => x.code === code && x.status === 409)).map((op) => `${op} ${code}`));
   assert(!missing.length, `EF14: each operation declares the refusals it can meet; missing ${missing.join(', ')}`);
   const kinds = Object.keys(load('_batch').KINDS).sort();
-  assert(show(kinds) === show(['add-relationship', 'create-element', 'remove-relationship', 'update-concept', 'update-node']), `EF14: batch's kinds; got ${show(kinds)}`);
+  assert(show(kinds) === show(['add-relationship', 'create-concept', 'create-element', 'link-set', 'remove-relationship', 'update-concept', 'update-node']), `EF14: batch's kinds; got ${show(kinds)}`);
   assert(load('list-elements').inputs.valuesFor && load('list-elements').refusals.some((x) => x.code === 'not-its-source'), 'EF14: list-elements takes valuesFor');
   const doc = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const rule = doc('docs/GRAPH_RULES.md').split('\n## 10. ')[1].split('\n## ')[0];

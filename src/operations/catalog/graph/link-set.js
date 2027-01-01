@@ -23,6 +23,10 @@
  * the firmware's R6 a link starts at a set, which a superset reaches (story graph-operations-first-slice #101, ADR
  * graph-operations-first-slice/0101 Decisions 9 and 11). The lock keeps an unlink-set of `parent` from leaving it
  * unreached while this call runs. Nothing reads before the lock.
+ *
+ * Either end may be a concept's header, which stands for its superset (story graph-operations-first-slice #140, ADR
+ * graph-operations-first-slice/0140 Decision 2): a batch's label names a new concept by its header, so one label serves
+ * to put the concept under another and to make its elements.
  */
 
 const { CHANGE_ENTRY } = require('../../changes');
@@ -158,13 +162,13 @@ module.exports = {
   access: 'owner-and-admins',
   summary: "Put an existing set, or a concept's superset, under another parent",
   description: [
-    "Links the set or superset `set` directly under the superset or set `parent`, each named by its tapestryKey: one class-thread link from `parent` to `set`. Every concept whose class thread reaches `parent` then reaches `set`, the sets below it and their elements, which become elements of those concepts too; `set` keeps its other parents. A concept's superset linked under another concept's superset or set claims that every instance of the one concept is an instance of the other, and each instance must then fit both concepts' schemas. Called again with the same two, it changes nothing, records nothing and answers `already-linked`.",
+    "Links the set or superset `set` directly under the superset or set `parent`, each named by its tapestryKey: one class-thread link from `parent` to `set`. A concept may be named by its header's tapestryKey at either end, and stands for its superset; `link` answers the superset's key. Every concept whose class thread reaches `parent` then reaches `set`, the sets below it and their elements, which become elements of those concepts too; `set` keeps its other parents. A concept's superset linked under another concept's superset or set claims that every instance of the one concept is an instance of the other, and each instance must then fit both concepts' schemas. Called again with the same two, it changes nothing, records nothing and answers `already-linked`.",
     "`concepts` names each concept the link brought the elements below `set` into: those whose class threads reach `parent` and didn't reach `set` before, each `{ concept, name }`, by name and then tapestryKey. Every element of `set`, and of the sets below it, is now an instance of each and must fit its schema, and `note` says so: `graph list-misfits` on each concept that has a schema finds the elements that don't fit, and `graph add-to-concept` gives an element the section it lacks. The CLI skill's section \"A node in more than one concept\" gives the steps in order. A link inside one concept, such as one between two of its sets, brings none, and a repeat brings none: `concepts` is empty and `note` is null. link-set refuses nothing for schemas; it reads no schema and nothing below `set`.",
-    "It refuses a `parent` no superset reaches (`unreached-parent`): one no IS_THE_CONCEPT_FOR link ends at, or at any node above it. By the firmware's rules a link starts at a set, and a set is a superset or a node a superset reaches. Put `parent` under a superset or a set a superset reaches first, or delete it (`graph delete-set`). A set may go under itself, or under one of its own subsets however far down: the link closes a loop, and `loop` names it, `{ length, sets }`, the shortest chain of sets from `set` down to `parent` (the first twelve), or null when the link closed none. Every set on a loop is then below every other and holds the others' elements, and `note` says so and how to take the link out again: `graph unlink-set` with the same `set` and `parent`, or, when no superset reached `set` before the link, `graph link-set` of `set` under another parent first, since until then that unlink-set is refused. It refuses a link that a firmware reinstall would undo: one straight from a firmware concept's superset to a set already below it through another set, one that would leave such an earlier link, or one that closes a loop through such a superset. A concept header is not a set: pass its superset's tapestryKey. A concept's Properties Set, as `set` or as `parent`, is refused (`properties-set`): it sits under property's superset and holds the concept's properties, which graph add-property and graph remove-property change. Nothing is signed; `export nostr` is what sends a link out. A link from word's superset to the superset of one of this instance's own concepts whose intension is a JSON schema is the one the firmware's rule R10 asks for, so it is never a reason to refuse: such a superset goes under another concept's, and word's link to it stays. Every other node directly under word's superset, a plain set or a firmware concept's superset, is judged as under any firmware concept's. A link that puts word's superset under a concept's superset, or under a set below one, would close a loop through word's, and is refused `firmware-prunes`.",
+    "It refuses a `parent` no superset reaches (`unreached-parent`): one no IS_THE_CONCEPT_FOR link ends at, or at any node above it. By the firmware's rules a link starts at a set, and a set is a superset or a node a superset reaches. Put `parent` under a superset or a set a superset reaches first, or delete it (`graph delete-set`). A set may go under itself, or under one of its own subsets however far down: the link closes a loop, and `loop` names it, `{ length, sets }`, the shortest chain of sets from `set` down to `parent` (the first twelve), or null when the link closed none. Every set on a loop is then below every other and holds the others' elements, and `note` says so and how to take the link out again: `graph unlink-set` with the same `set` and `parent`, or, when no superset reached `set` before the link, `graph link-set` of `set` under another parent first, since until then that unlink-set is refused. It refuses a link that a firmware reinstall would undo: one straight from a firmware concept's superset to a set already below it through another set, one that would leave such an earlier link, or one that closes a loop through such a superset. A concept's Properties Set, as `set` or as `parent`, is refused (`properties-set`): it sits under property's superset and holds the concept's properties, which graph add-property and graph remove-property change. Nothing is signed; `export nostr` is what sends a link out. A link from word's superset to the superset of one of this instance's own concepts whose intension is a JSON schema is the one the firmware's rule R10 asks for, so it is never a reason to refuse: such a superset goes under another concept's, and word's link to it stays. Every other node directly under word's superset, a plain set or a firmware concept's superset, is judged as under any firmware concept's. A link that puts word's superset under a concept's superset, or under a set below one, would close a loop through word's, and is refused `firmware-prunes`.",
   ].join('\n\n'),
   inputs: {
-    set: N.keyInput("The tapestryKey of the set to link: a set, or a concept's superset"),
-    parent: N.keyInput('The tapestryKey of the parent to put it directly under: a superset or a set'),
+    set: N.keyInput("The tapestryKey of the set to link: a set, a concept's superset, or a concept's header, which stands for its superset"),
+    parent: N.keyInput("The tapestryKey of the parent to put it directly under: a superset, a set, or a concept's header, which stands for its superset"),
   },
   result: {
     description: 'The link, whether this call made it or it was there already; the concepts the link brought the elements below `set` into (`concepts`, empty when it brought none); the loop it closed (`loop`, null when it closed none); a `note` saying what each element must now fit and what the loop means (null when there are no concepts and no loop); and the change entry this call recorded (null when it changed nothing)',
@@ -181,17 +185,18 @@ module.exports = {
       },
     },
   },
-  refusals: [S.UNKNOWN_SET_OR_PARENT, S.NOT_A_SET, S.NOT_A_PARENT, S.PROPERTIES_SET, S.UNREACHED_PARENT, EL.NO_SETS, FIRMWARE_PRUNES, ...FORMATS],
+  refusals: [S.UNKNOWN_SET_OR_PARENT, S.NOT_A_SET_END, S.NOT_A_PARENT_END, S.PROPERTIES_SET, S.UNREACHED_PARENT, EL.NO_SETS, FIRMWARE_PRUNES, ...FORMATS],
   guards: [],
   repeatKey: ['set', 'parent'],
 
   async apply(inputs, ctx) {
-    const { set, parent } = inputs;
     // The parent's lock comes first (ADR 0101 Decision 11): an unlink-set of it, which locks it too, runs before this
     // call or after it, so the judging below sees the graph that call leaves. No guard reads before it (ADR 0102).
-    await S.lockNode(ctx.tx, parent);
     const read = (cypher, params) => ctx.tx.read(cypher, params);
-    const { setNode, parentNode } = await S.requireEnds(ctx.tx, { set, parent });
+    const { setNode, parentNode } = await S.lockedEnds(ctx.tx, { set: inputs.set, parent: inputs.parent }, 'parent');
+    // The link's own ends from here on: a concept given by its header is its superset (ADR 0140 Decision 2).
+    const set = setNode.key;
+    const parent = parentNode.key;
     const link = { set, parent };
     // Before any refusal only a new link could earn, so a repeat never refuses (Decision 1, step 3).
     const repeat = { link, outcome: 'already-linked', concepts: [], loop: null, note: null };

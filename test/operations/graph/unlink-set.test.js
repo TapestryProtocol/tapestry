@@ -25,7 +25,8 @@
  *   UL8  the last parent of a set that holds nothing is taken out (O1): unlinked, reached false (story #101)
  *   UL9  a concept's superset may be unlinked from its last parent: its concept is no longer a kind of the other, and it
  *        stays its concept's superset
- *   UL10 unknown-node, not-a-set and not-a-parent, as link-set refuses them; nothing changes
+ *   UL10 unknown-node, not-a-set and not-a-parent, as link-set refuses them; nothing changes. A concept header stands
+ *        for its superset (story #140, ADR graph-operations-first-slice/0140 Decision 2)
  *   UL11 a firmware link is refused firmware-link, naming the installed-firmware list and seed-firmware, for each part
  *        of firmware's definition: a set file (a), existing-sets (b), a concept manifest (c), a community reference
  *        (d); it stays (story 110: the list names each link)
@@ -319,16 +320,18 @@ test('UL10: unknown-node, not-a-set and not-a-parent, as link-set refuses them; 
     const b = refused(id, 404, 'unknown-node');
     assert(b.input === input && b.error.includes(key), `${id}: unknown-node, naming ${input} and the key; got ${show(b)}`);
   }
-  for (const [id, key] of [['ul10-element-set', k.Rex], ['ul10-header-set', k.feline]]) {
+  for (const [id, key] of [['ul10-element-set', k.Rex]]) {
     const b = refused(id, 409, 'not-a-set');
     assert(b.input === 'set' && b.error.includes(key), `${id}: not-a-set, naming set and the key passed; got ${show(b)}`);
   }
-  assert(answer('ul10-header-set').body.error.includes(k.Felines), `a concept header: the refusal names its superset's tapestryKey; got ${show(answer('ul10-header-set').body.error)}`);
-  for (const [id, key] of [['ul10-element-parent', k.Rex], ['ul10-header-parent', k.feline]]) {
+  for (const [id, key] of [['ul10-element-parent', k.Rex]]) {
     const b = refused(id, 409, 'not-a-parent');
     assert(b.input === 'parent' && b.error.includes(key), `${id}: not-a-parent, naming parent and the key passed; got ${show(b)}`);
   }
-  assert(answer('ul10-header-parent').body.error.includes(k.Felines), `a concept header as the parent: the refusal names its superset's tapestryKey; got ${show(answer('ul10-header-parent').body.error)}`);
+  for (const [id, set, parent] of [['ul10-header-set', k.Felines, k.Pets], ['ul10-header-parent', k['Outdoor pets'], k.Felines]]) {
+    const h = answer(id);
+    assert(h.status === 200 && h.body.data.link.set === set && h.body.data.link.parent === parent && h.body.data.outcome === 'already-unlinked', `${id}: feline's header is Felines, its superset, and no such link was there; got ${h.status} ${show(h.body)}`);
+  }
   assert(links(k.Pets, k['Outdoor pets']) === 1 && CT.relsBetween(graph(), k.Hounds, k.Rex, 'HAS_ELEMENT') === 1, 'Outdoor pets is still under Pets, and Rex still an element of Hounds');
   assert(!S.entriesOf(graph()).some((e) => [nobody, k.G, k.Rex, k.feline].some((x) => (e.keys || []).includes(x))), 'no entry names any of them');
 });

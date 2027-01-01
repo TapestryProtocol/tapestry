@@ -4,7 +4,12 @@
  * graph-operations-first-slice/0079 Decisions 1 to 6 and 11):
  *
  *   KINDS                  the step kinds, one row each: its declaration, and `made`, how to read the key of the node
- *                          the step made from its answer, or null for a kind that makes no node (Decision 11)
+ *                          the step made from its answer, or null for a kind that makes no node (Decision 11); a kind
+ *                          whose own answer is long has `short`, what the batch answers of it, and one whose steps
+ *                          owe the same node's stored JSON has `sharesRefresh` (ADR graph-operations-first-slice/0140
+ *                          Decisions 3 and 4)
+ *   refreshOnce(steps)     each step's data, with a node that several sharesRefresh steps list left to the last of them,
+ *                          and settle(done), which puts it back on each step's list when that last refresh left it behind
  *   MAX_STEPS, MAX_CHARS   the caps (Decision 2), read at each call, so a test may shrink them in its own process
  *   LABEL                  a label's form (Decision 3)
  *   CUT, clip(text)        the caller's text a refusal repeats (an op, a label, a stray key, a reference), cut to its
@@ -29,6 +34,26 @@
 const { refusal, isRefusal } = require('../../refusal');
 const { KEY_PATTERN } = require('./_nodes');
 
+/**
+ * What a batch answers of a create-concept step: the single call's answer, fewer of its fields, each at the path it has
+ * there (ADR graph-operations-first-slice/0140 Decision 3). A whole answer is about 5,000 characters, most of it the keys
+ * of nodes a builder never names; graph describe-concept gives them, and graph history the step's change entry.
+ */
+function shortConcept(data) {
+  const c = data.concept;
+  return {
+    outcome: data.outcome,
+    concept: { conceptHeader: c.conceptHeader, nodes: { superset: c.nodes ? c.nodes.superset : null }, names: c.names, slug: c.slug, key: c.key, firmware: c.firmware },
+    differs: data.differs,
+    similar: data.similar.map((s) => ({ concept: s.concept, names: s.names, own: s.own, firmware: s.firmware, match: s.match })),
+    moreSimilar: data.moreSimilar,
+    // On created the note is the same words for every concept, and the batch's description says them.
+    ...(data.outcome === 'already-exists' && data.note ? { note: data.note } : {}),
+    cacheOutOfDate: data.cacheOutOfDate,
+    cacheNotRebuilt: data.cacheNotRebuilt,
+  };
+}
+
 const KINDS = Object.freeze({
   'create-element': Object.freeze({
     declaration: require('./create-element'),
@@ -40,6 +65,15 @@ const KINDS = Object.freeze({
   // ADR graph-operations-first-slice/0136 Amendment 1: a readable value is changed with every element that holds it.
   'update-node': Object.freeze({ declaration: require('./update-node'), made: null }),
   'update-concept': Object.freeze({ declaration: require('./update-concept'), made: null }),
+  // Story graph-operations-first-slice #140, ADR graph-operations-first-slice/0140 Decision 1: a concept is made and put
+  // under another in one call. Its label names its header, which link-set takes for its superset (Decision 2).
+  'create-concept': Object.freeze({
+    declaration: require('./create-concept'),
+    made: (data) => (data && data.concept && typeof data.concept.conceptHeader === 'string' ? data.concept.conceptHeader : null),
+    short: shortConcept,
+    sharesRefresh: true,
+  }),
+  'link-set': Object.freeze({ declaration: require('./link-set'), made: null }),
 });
 
 // The caps (Decision 2). Exported as properties, which parseSteps reads at each call.
@@ -54,7 +88,11 @@ const STAND_IN = '00000000-0000-4000-8000-000000000000';
 
 const count = (n) => Number(n).toLocaleString('en-US');
 // The kinds as English joins them: "a and b", "a, b and c".
-const kindsInWords = () => { const k = Object.keys(KINDS); return k.length < 2 ? k.join('') : `${k.slice(0, -1).join(', ')} and ${k[k.length - 1]}`; };
+const inWords = (k, and = 'and') => (k.length < 2 ? k.join('') : `${k.slice(0, -1).join(', ')} ${and} ${k[k.length - 1]}`);
+const kindsInWords = () => inWords(Object.keys(KINDS));
+/** The kinds whose step makes a node, so takes a label, and those that make none. */
+const LABELLED = Object.freeze(Object.keys(KINDS).filter((k) => KINDS[k].made));
+const UNLABELLED = Object.freeze(Object.keys(KINDS).filter((k) => !KINDS[k].made));
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const clip = (text) => (text.length > CUT ? `${text.slice(0, CUT)}…` : text);
 // The caller's value in words: text cut, then quoted; anything else as its JSON text, cut.
@@ -64,7 +102,7 @@ const shapeOf = (x) => (x === null ? 'null' : Array.isArray(x) ? 'a list' : type
 // ── the batch's own refusals (Decisions 2 and 4) ──
 const STEP_NOT_ALLOWED = Object.freeze({ code: 'step-not-allowed', status: 400, when: `A step whose op is missing or names no step kind: ${kindsInWords()}` });
 const BAD_STEPS = Object.freeze({ code: 'bad-steps', status: 400, when: "Steps that can't be read: a text that isn't JSON, an entry that is no object once its text is read, no steps at all, a step key other than op, as and inputs, or inputs that aren't an object" });
-const BAD_LABEL = Object.freeze({ code: 'bad-label', status: 400, when: 'A label (as) an earlier step has, on a step that makes no node (add-relationship, remove-relationship, update-node or update-concept), or not a letter then letters, digits, _ or -, at most 64 characters' });
+const BAD_LABEL = Object.freeze({ code: 'bad-label', status: 400, when: `A label (as) an earlier step has, on a step that makes no node (${inWords(UNLABELLED, 'or')}), or not a letter then letters, digits, _ or -, at most 64 characters` });
 const UNKNOWN_LABEL = Object.freeze({ code: 'unknown-label', status: 400, when: 'A reference (an object whose one key is ref) to a label no earlier step has: none, a later step\'s, or the step\'s own' });
 const TOO_MANY_STEPS = Object.freeze({ code: 'too-many-steps', status: 413, when: `More than ${count(MAX_STEPS)} steps; send the rest in another call` });
 const STEPS_TOO_LARGE = Object.freeze({ code: 'steps-too-large', status: 413, when: `Steps longer than ${count(MAX_CHARS)} characters as JSON text; send them in more than one call` });
@@ -205,15 +243,18 @@ function checkSteps(steps, { findOperation, checkInputs, access }) {
   });
 }
 
+/** Added to a step's refusal, which speaks of its own step alone (ADR graph-operations-first-slice/0140 Amendment 1). */
+const NOTHING_KEPT = 'The whole batch was refused, and no step of it was kept.';
+
 /**
- * A step's refusal, as the batch's: the same, with `step`. Its failure: the same error object the step threw, with the
+ * A step's refusal, as the batch's: the same, with `step`, and a sentence saying no step was kept. Its failure: the same error object the step threw, with the
  * step at the front of its message, so its class, `code`, the driver's `retriable` and the rest stay. graph.js's
  * writeTransaction runs the work again only for a Neo4jError it takes as retriable, such as a deadlock, and applyWrite
  * only for EntityNotFound by its code (Decisions 6 and 10; review round 1, finding 1). A throw that is no Error, or an
  * Error whose message can't be set, becomes a new Error naming the step, with the old one as its cause and its code.
  */
 function onStep(err, step) {
-  if (isRefusal(err)) return refusal(err.code, err.message, { ...(err.extra || {}), step });
+  if (isRefusal(err)) return refusal(err.code, `${err.message} ${NOTHING_KEPT}`, { ...(err.extra || {}), step });
   const at = `step ${step.index} (${step.op}): `;
   if (err instanceof Error) {
     try {
@@ -226,8 +267,48 @@ function onStep(err, step) {
   return e;
 }
 
+/**
+ * What the batch's steps owe the Tapestry LMDB after the commit, each node once (ADR graph-operations-first-slice/0140
+ * Decision 4). Every create-concept step lists property's superset, whose entry names every property on the instance, so
+ * building it once a step takes longer the more there are. All of the steps are committed by then, so the last step's
+ * refresh of it is right for them all.
+ * @param steps the batch's steps, each { op, data }
+ * @returns {{ data: object[], settle: (done: object[]) => object[] }} `data`, each step's, to hand its afterCommit; and
+ *   settle, given what those answered, puts a node still behind back on the list of each step that owed it
+ */
+function refreshOnce(steps) {
+  const owes = (s) => Boolean(KINDS[s.op].sharesRefresh && s.data && Array.isArray(s.data.cacheNotRebuilt));
+  const last = new Map();
+  steps.forEach((s, i) => { if (owes(s)) for (const n of s.data.cacheNotRebuilt) last.set(n.key, i); });
+  const leaves = (s, i) => (owes(s) ? s.data.cacheNotRebuilt.filter((n) => last.get(n.key) !== i) : []);
+  return {
+    data: steps.map((s, i) => (leaves(s, i).length ? { ...s.data, cacheNotRebuilt: s.data.cacheNotRebuilt.filter((n) => last.get(n.key) === i) } : s.data)),
+    settle: (done) => done.map((d, i) => {
+      const behind = leaves(steps[i], i).map((n) => (done[last.get(n.key)].cacheNotRebuilt || []).find((x) => x.key === n.key)).filter(Boolean);
+      return behind.length ? { ...d, cacheOutOfDate: true, cacheNotRebuilt: [...d.cacheNotRebuilt, ...behind] } : d;
+    }),
+  };
+}
+
+/**
+ * A dry run's steps and labels (ADR graph-operations-first-slice/0140 Amendment 1). Everything rolls back, so no step has
+ * a change entry, nothing is behind in the Tapestry LMDB, and a label is answered only when the node it names was there.
+ */
+function asDry(steps, labels) {
+  const answered = steps.map((s) => {
+    const { short } = KINDS[s.op];
+    const data = { ...(short ? short(s.data) : s.data) };
+    if ('change' in data) data.change = null;
+    if ('cacheOutOfDate' in data) data.cacheOutOfDate = false;
+    if ('cacheNotRebuilt' in data) data.cacheNotRebuilt = [];
+    return { ...s, data };
+  });
+  const there = steps.filter((s) => s.as !== null && s.data.outcome === 'already-exists').map((s) => [s.as, labels.get(s.as)]);
+  return { steps: answered, labels: Object.fromEntries(there) };
+}
+
 module.exports = {
-  KINDS, MAX_STEPS, MAX_CHARS, LABEL, STAND_IN, CUT, clip,
+  KINDS, LABELLED, inWords, refreshOnce, asDry, NOTHING_KEPT, MAX_STEPS, MAX_CHARS, LABEL, STAND_IN, CUT, clip,
   STEP_NOT_ALLOWED, BAD_STEPS, BAD_LABEL, UNKNOWN_LABEL, TOO_MANY_STEPS, STEPS_TOO_LARGE, OWN_REFUSALS,
   stepRefusals, stepGuards, parseSteps, keyInputsOf, isRef, resolve, checkSteps, onStep, count,
 };
