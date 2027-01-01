@@ -1331,3 +1331,22 @@
 [data-skin="2"] .explorer .explorer-change-table :is(th, td) {
   border-bottom: 1px solid var(--tp-line);
 }
+[data-skin="2"] .explorer .explorer-advanced-fields .explorer-field-list > tbody > tr {
+  padding: 12px 0;
+  border-top: 1px solid var(--tp-line);
+}
+[data-skin="2"] .explorer .explorer-raw-table > tbody > tr > :is(th, td) {
+  padding: 10px 14px 10px 0;
+  border-bottom: 1px solid var(--tp-line);
+}
+[data-skin="2"] .explorer .explorer-compared-table > tbody > tr > :is(th, td) {
+  padding: 10px 14px 10px 0;
+  border-bottom: 1px solid var(--tp-line);
+}
+[data-skin="2"] .explorer .explorer-node-reduction-tab .explorer-reduction-rows {
+  gap: 0;
+}
+[data-skin="2"] .explorer .explorer-node-reduction-tab .explorer-reduction-row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--tp-line);
+}

@@ -6289,3 +6289,96 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.explorer .explorer-advanced-fields {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  min-width: 0;
+}
+.explorer .explorer-advanced-fields .explorer-field-list {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 var(--space-1);
+}
+.explorer .explorer-advanced-fields .explorer-field-list > tbody > tr {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  min-width: 0;
+}
+.explorer .explorer-advanced-fields .explorer-field-list > tbody > tr > th,
+.explorer .explorer-advanced-fields .explorer-field-list > tbody > tr > td {
+  padding: 0;
+  border: 0;
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-advanced-raw {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  min-width: 0;
+}
+.explorer .explorer-raw-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 var(--space-1);
+}
+.explorer .explorer-raw-table th,
+.explorer .explorer-raw-table td {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.explorer .explorer-json-viewer {
+  max-height: 60vh;
+  max-width: 100%;
+  overflow: auto;
+}
+.explorer .explorer-compared-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.explorer .explorer-compared-table th,
+.explorer .explorer-compared-table td {
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-node-reduction-tab .explorer-reduction-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.explorer .explorer-node-reduction-tab .explorer-reduction-row {
+  padding: var(--space-3) var(--space-4);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 860px) {
+  .explorer .explorer-advanced-fields .explorer-field-list > tbody > tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .explorer .explorer-raw-table > thead {
+    display: none;
+  }
+  .explorer .explorer-raw-table > tbody > tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+  }
+  .explorer .explorer-raw-table > tbody > tr > th,
+  .explorer .explorer-raw-table > tbody > tr > td {
+    padding: 0;
+    border: 0;
+  }
+  .explorer .explorer-node-reduction-tab .explorer-reduction-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .explorer .explorer-node-reduction-tab .explorer-reduction-under {
+    grid-column: 1;
+  }
+}

@@ -177,7 +177,7 @@ export default function NodeReductionTab({ nodeKey, title, role = null, onReadSt
   if (read.state === GONE) return <NoNode tapestryKey={nodeKey} heading={false} />;
   if (read.state === FAILED) return <FailurePanel title={fill(WORDS.X43, { name: FILLS.thisNode })} onTryAgain={read.again} />;
   return (
-    <div className="explorer-reduction-tab">
+    <div className="explorer-reduction-tab explorer-node-reduction-tab">
       {read.state === IN
         ? <Checklist answer={read.value} name={title} may={canChange('owner-and-admins', role)} making={making} />
         : (

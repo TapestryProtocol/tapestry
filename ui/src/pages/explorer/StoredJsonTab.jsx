@@ -106,6 +106,7 @@ function JsonViewer({ placeTitle, nodeTitle, text }) {
   return (
     <section
       role="region"
+      tabIndex={0}
       aria-label={fill(WORDS.L7, { place: placeTitle, name: nodeTitle })}
       className="explorer-json-viewer"
     >
@@ -288,7 +289,7 @@ export default function StoredJsonTab({ nodeKey, title, onReadStatus }) {
   }, []);
 
   if (tagsRead.state === GONE || valueRead.state === GONE || lmdbRead.state === GONE) {
-    return <NoNode tapestryKey={nodeKey} />;
+    return <NoNode tapestryKey={nodeKey} heading={false} />;
   }
 
   const tagItems = tagsRead.state === IN && Array.isArray(tagsRead.value.jsonTags) ? tagsRead.value.jsonTags : null;

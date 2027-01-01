@@ -1948,3 +1948,64 @@
     border: 1px solid CanvasText;
   }
 }
+[data-skin="1"] .explorer .explorer-advanced-fields .explorer-field-list > tbody > tr {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  --text-link: var(--tp-on-bar);
+  margin-bottom: 5px;
+  padding: 12px 22px;
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+  clip-path: polygon(var(--tp-slant) 0, 100% 0, calc(100% - var(--tp-slant)) 100%, 0 100%);
+}
+[data-skin="1"] .explorer .explorer-raw-table {
+  border-spacing: 0 5px;
+}
+[data-skin="1"] .explorer .explorer-raw-table > tbody > tr {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  --text-link: var(--tp-on-bar);
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+}
+[data-skin="1"] .explorer .explorer-raw-table > tbody > tr > :is(th, td) {
+  padding: 10px 14px;
+  border-bottom: 0;
+}
+[data-skin="1"] .explorer .explorer-compared-table {
+  border-spacing: 0 5px;
+}
+[data-skin="1"] .explorer .explorer-compared-table > tbody > tr {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+}
+[data-skin="1"] .explorer .explorer-compared-table > tbody > tr > :is(th, td) {
+  padding: 10px 14px;
+  border-bottom: 0;
+}
+[data-skin="1"] .explorer .explorer-node-reduction-tab .explorer-reduction-rows {
+  gap: 5px;
+}
+[data-skin="1"] .explorer .explorer-node-reduction-tab .explorer-reduction-row {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  --text-link: var(--tp-on-bar);
+  padding: 12px 22px;
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+  clip-path: polygon(var(--tp-slant) 0, 100% 0, calc(100% - var(--tp-slant)) 100%, 0 100%);
+}
+@media (forced-colors: active) {
+  [data-skin="1"] .explorer .explorer-advanced-fields .explorer-field-list > tbody > tr,
+  [data-skin="1"] .explorer .explorer-node-reduction-tab .explorer-reduction-row {
+    clip-path: none;
+    border: 1px solid CanvasText;
+  }
+  [data-skin="1"] .explorer .explorer-raw-table > tbody > tr > :is(th, td),
+  [data-skin="1"] .explorer .explorer-compared-table > tbody > tr > :is(th, td) {
+    border-top: 1px solid CanvasText;
+    border-bottom: 1px solid CanvasText;
+  }
+}

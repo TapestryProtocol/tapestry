@@ -243,6 +243,14 @@ const KILIM_OWN = new Map([
   ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-rel-props .explorer-field-list tr', 'unclips leaning relationship property fact bars in forced colours'],
   ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-side .explorer-advanced-solo', 'unclips leaning change-entry Advanced link in forced colours'],
   ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-nonword-fields > tbody > tr', 'unclips leaning non-word fact bars in forced colours'],
+  ['[data-skin="1"] .explorer .explorer-raw-table', 'vertical gap between raw property row bars in Kilim'],
+  ['[data-skin="1"] .explorer .explorer-raw-table > tbody > tr', 'raw property row bar ground in Kilim'],
+  ['[data-skin="1"] .explorer .explorer-compared-table', 'vertical gap between compared row bars in Kilim'],
+  ['[data-skin="1"] .explorer .explorer-compared-table > tbody > tr', 'compared row bar ground in Kilim'],
+  ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-advanced-fields .explorer-field-list > tbody > tr', 'unclips leaning Advanced field bars in forced colours'],
+  ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-node-reduction-tab .explorer-reduction-row', 'unclips leaning node-reduction rows in forced colours'],
+  ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-raw-table > tbody > tr > :is(th, td)', 'draws forced-colours borders on raw property rows'],
+  ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-compared-table > tbody > tr > :is(th, td)', 'draws forced-colours borders on compared rows'],
 ]);
 
 const needKilim = () => {
