@@ -870,7 +870,7 @@ Pass `--profile <name>` before the command or set `TAPESTRY_PROFILE=<name>` to p
 
 Without a profile, the CLI takes the first source set among `--key-file <path>`, `TAPESTRY_KEY_FILE`, `TAPESTRY_SECRET_KEY` (`nsec` or 64-character hex), `TAPESTRY_SIGNER` (with `TAPESTRY_PUBKEY`), `config.json`'s `keyFile`/`signer`, and `$TAPESTRY_HOME/key` (`tapestry key new`). Key files must be readable only by their owner (`chmod 600`).
 
-On first call (or when a session expires), the CLI runs the signed-challenge flow (`POST /api/auth/verify-user` → sign kind `22242` challenge → `POST /api/auth/login-user`) and stores the session cookie in `$TAPESTRY_HOME/sessions.json` (`$TAPESTRY_HOME` defaults to `~/.config/tapestry`). The key signs only the sign-in challenge. Use `tapestry whoami`, `tapestry login`, and `tapestry logout` to check or manage sessions.
+On first call (or when a session expires), the CLI runs the signed-challenge flow (`POST /api/auth/verify-user` → sign a kind `22242` event with the challenge in a tag and the text `Tapestry authentication` as its content → `POST /api/auth/login-user`) and stores the session cookie in `$TAPESTRY_HOME/sessions.json` (`$TAPESTRY_HOME` defaults to `~/.config/tapestry`). The key signs only the sign-in challenge. Use `tapestry whoami`, `tapestry login`, and `tapestry logout` to check or manage sessions.
 
 ### Commands and full guides
 

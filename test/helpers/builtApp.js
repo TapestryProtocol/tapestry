@@ -22,6 +22,8 @@
  *   await app.sessionReads()        how many times the session store has been read
  *   await app.stop()
  *   makePerson()                    { sk, pubkey }, keys made for the test
+ *   signChallenge(person, challenge, { content, tags })      → a signed sign-in event. content: its text, the app's own
+ *                                   when not given. tags: more tags, after the challenge
  *
  * Two routes are the helper's own, added by afterRegister for every method: ECHO_API, which no route table entry names,
  * and ECHO_PAGE, outside /api/, with every path below it. Each answers { method, signedInAs, local }: whose session the
@@ -58,9 +60,9 @@ function makePerson() {
   return { sk, pubkey: nostr().getPublicKey(sk) };
 }
 
-/** A signed sign-in event: the challenge tag, a kind both sign-ins accept, and now. */
-function signChallenge(person, challenge) {
-  const template = { kind: 22242, created_at: Math.floor(Date.now() / 1000), tags: [['challenge', String(challenge)]], content: '' };
+/** A signed sign-in event: the challenge tag, a kind both sign-ins accept, a sign-in text, and now. */
+function signChallenge(person, challenge, { content = require('../../src/middleware/auth').SIGN_IN_TEXTS[0], tags = [] } = {}) {
+  const template = { kind: 22242, created_at: Math.floor(Date.now() / 1000), tags: [['challenge', String(challenge)], ...tags], content };
   return JSON.parse(JSON.stringify(nostr().finalizeEvent(template, person.sk)));
 }
 

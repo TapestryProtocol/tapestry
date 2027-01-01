@@ -1,7 +1,8 @@
 'use strict';
 /**
  * The sign-in handshake answers every key alike until a signature is checked (story security-auth-exposure #30, ADR
- * security-auth-exposure/0011 Decision 1).
+ * security-auth-exposure/0011 Decision 1), and a sign-in signs one of the instance's sign-in texts (story
+ * security-auth-exposure #40, ADR security-auth-exposure/0018).
  *
  * Stack-free. Three instances of the real app (test/helpers/builtApp.js), each in a child process: one with an owner and
  * an admin, one with no owner set, and one that keeps its session cookie to HTTPS. Every key is made for the test, and
@@ -12,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { startBuiltApp, makePerson, signChallenge } = require('./helpers/builtApp');
+const { SIGN_IN_TEXTS } = require('../src/middleware/auth');
 
 const ROOT = path.resolve(__dirname, '..');
 const NL = String.fromCharCode(10);
@@ -160,6 +162,52 @@ test('any key signs in at the general sign-in, which answers its role once the s
     assert(r.login.status === 200 && show(r.login.json) === show(want), `${who}: ${show(want)}; got ${r.login.status} ${r.login.text}`);
     const s = await statusOf(owned, r.cookie);
     assert(s.authenticated === true && s.pubkey === person.pubkey, `${who} is signed in; got ${show(s)}`);
+  }
+});
+
+// Each sign-in route, with the check before it and its answer to a signed event that does not hold.
+const SIGN_INS = [
+  { ...OWNERS_ROUTES, refusal: [200, { success: false, message: 'Challenge verification failed' }] },
+  { check: '/api/auth/verify-user', login: '/api/auth/login-user', refusal: [400, { success: false, message: 'Invalid signed event' }] },
+];
+
+/** Ask for a challenge and answer it with this text. → { first, r, cookie }: both answers, and the last cookie. */
+async function signInWith({ check, login }, signed) {
+  const first = await post(owned, check, { pubkey: OWNER.pubkey });
+  const r = await post(owned, login, { event: signChallenge(OWNER, first.json.challenge, signed) }, first.cookie);
+  return { first, r, cookie: r.cookie || first.cookie };
+}
+
+test('each of the sign-in texts signs in, at both sign-ins', async () => {
+  assert(SIGN_IN_TEXTS.length > 0, 'control: there are sign-in texts');
+  for (const route of SIGN_INS) {
+    for (const content of SIGN_IN_TEXTS) {
+      const { r, cookie } = await signInWith(route, { content });
+      assert(r.status === 200 && r.json.success === true, `${route.login}, ${show(content)}: signs in; got ${r.status} ${r.text}`);
+      const s = await statusOf(owned, cookie);
+      assert(s.authenticated === true && s.pubkey === OWNER.pubkey, `${route.login}, ${show(content)}: and is signed in; got ${show(s)}`);
+    }
+  }
+});
+
+test('any other text is refused at both sign-ins, leaves the session signed out and spends the challenge', async () => {
+  const others = [
+    ['no text', { content: '' }],
+    ['no text, with one more tag', { content: '', tags: [['note', 'one more tag']] }],
+    ['another text', { content: 'Good morning' }],
+    ...SIGN_IN_TEXTS.flatMap((text) => [text.toLowerCase(), text.toUpperCase(), `${text} `, ` ${text}`, `${text}${NL}`, `${text} for today`, text.split(' ')[0]].map((content) => [show(content), { content }])),
+  ];
+  for (const route of SIGN_INS) {
+    const [status, body] = route.refusal;
+    for (const [what, signed] of others) {
+      const { first, r, cookie } = await signInWith(route, signed);
+      assert(r.status === status && show(r.json) === show(body), `${route.login}, ${what}: ${status} ${show(body)}; got ${r.status} ${r.text}`);
+      const s = await statusOf(owned, cookie);
+      assert(signedOut(s), `${route.login}, ${what}: the session is signed out; got ${show(s)}`);
+      const again = await post(owned, route.login, { event: signChallenge(OWNER, first.json.challenge) }, cookie);
+      assert(again.status === 400 && again.json.message === 'No active authentication session', `${route.login}, ${what}: the challenge is spent, also for a sign-in text; got ${again.status} ${again.text}`);
+      assert(signedOut(await statusOf(owned, cookie)), `${route.login}, ${what}: and the session is still signed out`);
+    }
   }
 });
 

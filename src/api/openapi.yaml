@@ -7951,8 +7951,9 @@ components:
         event:
           type: object
           description: >-
-            The signed nostr event, of kind 22242 or 27235, with a tag `["challenge", <the challenge>]` and a
-            `created_at` within ten minutes of now
+            The signed nostr event, of kind 22242 or 27235, with a tag `["challenge", <the challenge>]`, a
+            `created_at` within ten minutes of now, and one of the instance's sign-in texts as its `content`, exactly:
+            `Tapestry authentication` or `Brainstorm Control Panel Authentication`
     SuccessResponse:
       type: object
       properties:
