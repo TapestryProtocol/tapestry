@@ -122,7 +122,7 @@ function PasskeyRow({ row, only, byPasskey, byNostr, busy, onRemove, placeFocus 
         <p className="brain-lately-name" id={`${id}question`}>{C.questionBefore}<span id={`${id}name`}>{name}</span>{C.questionAfter}</p>
         <div id={`${id}effect`}>
           <p className="brain-lately-who">{C.effect}</p>
-          {only && <p className="brain-lately-who">{byNostr ? C.only : C.onlyNoSigner}</p>}
+          {only && <p className="brain-lately-who">{byNostr && byPasskey ? C.only : C.onlyAskLink}</p>}
         </div>
         <div className="brain-admin-choices">
           {byPasskey && (

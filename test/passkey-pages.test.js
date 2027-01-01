@@ -445,7 +445,7 @@ test('AC-4 to AC-8 the card: none, one, another here, a link, and removing', () 
 
     // The only one, which opened this session.
     await b.ask(1);
-    assert(text(b.row(1)).includes(P.card.onlyNoSigner), 'the only one says what is left');
+    assert(text(b.row(1)).includes(P.card.onlyAskLink), 'the only one says what is left');
     await b.press(P.card.remove, b.row(1));
     same((await t.app.ask({ path: '/api/auth/status', cookie: b.s.cookie })).json.authenticated, false, 'this session is over');
     same([b.says('status'), b.rows(), b.s.went], [[P.card.removed], [], ['/sign-in']], 'removed, and the page goes to where a person signs in');
@@ -584,8 +584,8 @@ test('#39 a browser that can\'t do it here has no button and says where to go', 
   }
   // Removing the only one names the ways back that this browser has.
   await t.setUp(createDevice());
-  for (const [signer, words] of [[owner, 'only'], [null, 'onlyNoSigner']]) {
-    await browser(t, { page: 'card', cookie, signer }, async (b) => {
+  for (const [signer, canUse, words] of [[owner, true, 'only'], [null, true, 'onlyAskLink'], [owner, false, 'onlyAskLink']]) {
+    await browser(t, { page: 'card', cookie, signer, canUse }, async (b) => {
       if (!signer) await b.noSigner();
       await b.ask(b.rows()[0]);
       assert(P.card[words] && text(b.row(b.rows()[0])).includes(P.card[words]), `${words}; got ${show(text(b.row(b.rows()[0])))}`);

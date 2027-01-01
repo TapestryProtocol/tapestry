@@ -19,7 +19,7 @@ somebody for a link.
 ## Acceptance criteria
 
 - [x] **AC-1 The first one.** Given an owner with no passkey and a browser with a Nostr signer, when they press "Add a passkey",
-      then the signer shows a text that names the act and the brain's address. After the signature the device makes the passkey, it
+      then the signer is asked to sign a text that names the act and the brain's address. After the signature the device makes the passkey, it
       is saved, and it signs in.
 - [x] **AC-2 A signature for this alone.** Being signed in adds nothing. A signature adds one only when the owner's key made it,
       for this text and this question, within five minutes, in the session that asked, while the address is the one signed. It works once. A signature for signing in

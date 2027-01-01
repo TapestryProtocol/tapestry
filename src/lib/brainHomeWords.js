@@ -162,7 +162,7 @@ const WORDS = Object.freeze({
       questionAfter: '?',
       effect: 'It stops working at once, and wherever it was used to sign in is signed out.',
       only: 'This is your only passkey. After this, sign in with your Nostr key. You can add a new one here.',
-      onlyNoSigner: 'This is your only passkey. After this, sign in with your Nostr key or ask for a new link.',
+      onlyAskLink: 'This is your only passkey. After this, sign in with your Nostr key or ask for a new link.',
       keep: 'Keep',
       useNostr: 'Use my Nostr key instead',
       removed: 'Removed. Delete it on your device too.',
