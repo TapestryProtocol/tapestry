@@ -29,7 +29,7 @@ const REFUSAL_SCHEMA = Object.freeze({
     },
     holder: {
       type: 'object',
-      description: "For create-concept's key-in-use: the concept that holds the key, by its header's tapestryKey, its singular name and its key; for add-to-concept's name-in-use: the other element with the name, by its tapestryKey and name, key null",
+      description: "For create-concept's key-in-use and concept-exists: the concept that holds the key, or is already there, by its header's tapestryKey, its singular name and its key; for add-to-concept's name-in-use: the other element with the name, by its tapestryKey and name, key null",
       properties: { tapestryKey: { type: 'string' }, name: { type: 'string' }, key: { type: 'string' } },
     },
     node: {
