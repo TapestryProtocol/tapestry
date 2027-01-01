@@ -1226,6 +1226,12 @@
   --tp-narrow: 1;
 }
 
+/* Nodes, Health Audit, Findings and search results */
+[data-skin="1"] .explorer .explorer-nodes-card {
+  border-color: transparent;
+  background: none;
+}
+
 /* ── 8. States ────────────────────────────────────────────────────────────────────────────────────────────────────── */
 /* A mark is its shape and its word, with no pill round it. Only a failure takes a colour. */
 [data-skin="1"] .explorer .explorer-mark {

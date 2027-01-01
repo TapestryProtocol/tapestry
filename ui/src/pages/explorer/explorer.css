@@ -1714,6 +1714,33 @@
   width: 100%;
 }
 
+/* Nodes, Health Audit, Findings and search results */
+.explorer .explorer-nodes-card {
+  padding: 0;
+  overflow: visible;
+}
+.explorer .explorer-nodes-card > .explorer-filter-row,
+.explorer .explorer-nodes-card > .explorer-choices-caption,
+.explorer .explorer-nodes-card > .explorer-status:not(:empty) {
+  padding-inline: 0;
+}
+.explorer .explorer-nodes-card > .explorer-filter-row {
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+.explorer .explorer-nodes-card .explorer-choices.explorer-several {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.explorer .explorer-table-folded .explorer-inby-btn {
+  min-height: var(--control-h);
+  padding: 0;
+}
+.explorer .explorer-nodes-card .explorer-table .explorer-mark-cell {
+  min-height: 1.5lh;
+}
+
 /* "Overview": its cards one under another. A mounted card has --space-6 of padding and holds its title in h4, then
    its lines (Mounted card); the first card holds the rows "Names" and "Description", then the three counts. The
    description shows six lines, then "Show all". The page's reading state draws the same card. */

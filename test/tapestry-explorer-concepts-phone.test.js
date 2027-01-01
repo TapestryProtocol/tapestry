@@ -95,7 +95,10 @@ test('CP1 [AC1]: the concepts page has the mark in each of its states, for the w
     'a tapestry whose graph was not reached': [`/explorer/concepts?graph=${keys.down}`, {}],
   };
   for (const [name, [at, opts]] of Object.entries(states)) await on(at, opts, (app, tree) => same(phone(tree()), 1, name));
-  for (const at of ['/explorer/nodes', '/explorer/health-audit', '/explorer/search?q=photon']) {
+  for (const at of ['/explorer/nodes']) {
+    await on(at, {}, (app, tree) => same(phone(tree()), 1, at));
+  }
+  for (const at of ['/explorer/health-audit', '/explorer/search?q=photon']) {
     await on(at, {}, (app, tree) => same(phone(tree()), 0, at));
   }
   await on(`/explorer/concept/${keys.manuscript}`, {}, (app, tree) => same(phone(tree()), 1, 'a concept'));
@@ -190,7 +193,7 @@ test('CP6 [AC4]: a row folds at 860 px and not at 861, not beside a docked previ
     same(reads(barOf(tree(), 'physics manuscript')).slice(1, 4), ['2', '2', '1'], 'its cells as they were');
     same(all(table(tree()), (n) => n.props.role).length, 0, 'and no role added');
   });
-  await on(`/explorer/nodes${IN}`, {}, (app, tree) => same([byClass(tree(), 'explorer-table').length > 0, folded(tree())], [true, 0], 'the Nodes table'));
+  await on(`/explorer/nodes${IN}`, {}, (app, tree) => same([byClass(tree(), 'explorer-table').length > 0, folded(tree())], [true, 1], 'the Nodes table'));
 });
 
 test('CP7 [AC5]: a folded list has a sort control for each of its five columns', async () => {

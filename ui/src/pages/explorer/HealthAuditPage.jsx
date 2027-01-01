@@ -36,7 +36,7 @@ export default function HealthAuditPage() {
 
   return (
     <PageColumns head={<GraphHead title={WORDS.X172[3]} />}>
-      <Card className="explorer-picture-card">
+      <div className="explorer-health-audit-panel">
         <nav className="explorer-tabs explorer-health-audit-tabs" aria-label={fill(WORDS.L4, { name: WORDS.X172[3] })}>
           {HEALTH_AUDIT_PARTS.map((part, i) => (
             <NavLink
@@ -50,7 +50,7 @@ export default function HealthAuditPage() {
           ))}
         </nav>
         <Outlet context={context} />
-      </Card>
+      </div>
     </PageColumns>
   );
 }
@@ -67,7 +67,7 @@ export function HealthAuditPart({ part }) {
   const i = HEALTH_AUDIT_PARTS.indexOf(part);
   return (
     <>
-      <div className="explorer-picture-head">
+      <div className="explorer-health-audit-head">
         <h2 className="h4">{WORDS.HA2[i < 0 ? 0 : i]}</h2>
         <p className="body-small">{WORDS.HA1}</p>
       </div>
