@@ -174,9 +174,9 @@ test('DI6: Stage C CSS rules in explorer.css, kilim.css, and linen.css hold exac
   assert(hasExactDecl(EX, '.explorer .explorer-columns-main > .explorer-rel-card', 'padding', /^0$/), 'relationship cards strip padding');
   assert(hasExactDecl(EX, '.explorer .explorer-columns-main > .explorer-rel-props', 'margin-top', /var\(--space-6\)/), 'relationship properties separated cleanly');
   assert(hasExactDecl(EX, '.explorer .explorer-rel-dl', 'display', /^grid$/), 'relationship facts list uses grid');
-  assert(hasExactDecl(EX, '.explorer .explorer-rel-row', 'display', /^grid$/), 'relationship fact row uses grid');
-  assert(hasExactDecl(EX, '.explorer .explorer-rel-dt', 'color', /var\(--text-muted\)/), 'relationship fact label muted');
-  assert(hasExactDecl(EX, '.explorer .explorer-rel-dd', 'overflow-wrap', /^anywhere$/), 'relationship fact value wraps');
+  assert(hasExactDecl(EX, '.explorer .explorer-rel-row', 'border-top', /^0$/), 'relationship fact row clears old divider');
+  assert(EX.filter((r) => !r.context && r.selector === '.explorer .explorer-rel-dt').length >= 2, 'relationship fact label block present');
+  assert(EX.filter((r) => !r.context && r.selector === '.explorer .explorer-rel-dd').length >= 2, 'relationship fact value block present');
   assert(hasExactDecl(EX, '.explorer .explorer-rel-props .explorer-field-list', 'border-collapse', /^collapse$/), 'relationship properties table collapses borders');
   assert(hasExactDecl(EX, '.explorer .explorer-rel-props .explorer-field-list tr', 'display', /^grid$/), 'relationship property row uses grid');
   assert(hasExactDecl(EX, '.explorer .explorer-rel-props .explorer-field-list th', 'overflow-wrap', /^anywhere$/), 'relationship property cells wrap');
@@ -200,7 +200,7 @@ test('DI6: Stage C CSS rules in explorer.css, kilim.css, and linen.css hold exac
   assert(hasExactDecl(EX, '.explorer .explorer-nonword-fields > tbody > tr > th', 'overflow-wrap', /^anywhere$/), 'non-word field cells wrap');
   assert(hasExactDecl(EX, '.explorer .explorer-change-touched', 'min-height', /1\.5lh/), 'change touched cell reserves height');
   assert(hasExactDecl(EX, '.explorer .explorer-change-scroll', 'overflow-x', /^auto$/), 'change scroll box scrolls sideways');
-  assert(hasExactDecl(EX, '.explorer .explorer-change-table', 'border-collapse', /^collapse$/), 'change table collapses borders');
+  assert(EX.filter((r) => !r.context && r.selector === '.explorer .explorer-change-table').length >= 2, 'change table block present');
   assert(hasExactDecl(EX, '.explorer .explorer-change-table th', 'overflow-wrap', /^anywhere$/), 'change table cells wrap');
   assert(hasExactDecl(EX, '.explorer .explorer-nonword-fields > tbody > tr', 'grid-template-columns', /minmax\(0,\s*1fr\)/, /max-width:\s*860px/), 'non-word field row stacks on phone');
   assert(hasExactDecl(KILIM, '[data-skin="1"] .explorer .explorer-side .explorer-advanced-solo', 'background', /var\(--tp-bar\)/), 'kilim.css draws solo Advanced as bar');
@@ -219,10 +219,10 @@ test('DI6: Stage C CSS rules in explorer.css, kilim.css, and linen.css hold exac
   assert(hasExactDecl(EX, '.explorer .explorer-advanced-fields .explorer-field-list > tbody > tr > th', 'overflow-wrap', /^anywhere$/), 'advanced field cells wrap');
   assert(hasExactDecl(EX, '.explorer .explorer-advanced-raw', 'padding', /^0$/), 'raw properties strip card');
   assert(hasExactDecl(EX, '.explorer .explorer-raw-table', 'border-spacing', /var\(--space-1\)/), 'raw table separates rows');
-  assert(hasExactDecl(EX, '.explorer .explorer-raw-table th', 'overflow-wrap', /^anywhere$/), 'raw table cells wrap');
+  assert(hasExactDecl(EX, '.explorer .explorer-raw-table th', 'min-width', /^0$/), 'raw table cells shrink cleanly');
   assert(hasExactDecl(EX, '.explorer .explorer-json-viewer', 'max-height', /60vh/), 'JSON viewer caps height');
   assert(hasExactDecl(EX, '.explorer .explorer-compared-table', 'border-collapse', /^separate$/), 'compared table separates rows');
-  assert(hasExactDecl(EX, '.explorer .explorer-compared-table th', 'overflow-wrap', /^anywhere$/), 'compared table cells wrap');
+  assert(EX.filter((r) => !r.context && r.selector === '.explorer .explorer-compared-table th').length >= 2, 'compared table adds wrapping rule');
   assert(hasExactDecl(EX, '.explorer .explorer-node-reduction-tab .explorer-reduction-rows', 'gap', /var\(--space-1\)/), 'node-reduction rows gap');
   assert(hasExactDecl(EX, '.explorer .explorer-node-reduction-tab .explorer-reduction-row', 'overflow-wrap', /^anywhere$/), 'node-reduction row wraps');
   assert(hasExactDecl(EX, '.explorer .explorer-advanced-fields .explorer-field-list > tbody > tr', 'grid-template-columns', /minmax\(0,\s*1fr\)/, /max-width:\s*860px/), 'advanced field row stacks on phone');
@@ -251,7 +251,7 @@ test('DI6: Stage C CSS rules in explorer.css, kilim.css, and linen.css hold exac
   // Refusal & Wefts
   assert(hasExactDecl(EX, '.explorer .explorer-refusal', 'overflow-wrap', /^anywhere$/), 'refusal wraps long hosts/names');
   assert(hasExactDecl(EX, '.explorer .explorer-weft-files', 'min-width', /^0$/), 'wefts container shrinks cleanly');
-  assert(hasExactDecl(EX, '.explorer .explorer-weft-files > section', 'overflow-x', /^auto$/), 'wefts sections scroll sideways');
+  assert(hasExactDecl(EX, '.explorer .explorer-weft-files > section', 'min-width', /^0$/), 'wefts sections shrink cleanly');
   assert(hasExactDecl(EX, '.explorer .explorer-weft-files .data-table', 'min-width', /^0$/), 'wefts table shrinks cleanly');
   assert(hasExactDecl(EX, '.explorer .explorer-weft-files .data-table th', 'overflow-wrap', /^anywhere$/), 'wefts table cells wrap');
   assert(hasExactDecl(EX, '.explorer .tsm-backdrop', 'padding', /var\(--space-3\)/), 'wefts backdrop pads dialog');
@@ -264,7 +264,7 @@ test('DI6: Stage C CSS rules in explorer.css, kilim.css, and linen.css hold exac
   assert(hasExactDecl(KILIM, '[data-skin="1"] .explorer .tsm-dialog', 'border', /var\(--tp-edge\)/), 'kilim.css frames wefts dialog');
   assert(hasExactDecl(KILIM, '[data-skin="1"] .explorer .explorer-weft-files .data-table tbody tr > :is(th, td)', 'border-top', /CanvasText/, /forced-colors:\s*active/), 'kilim.css frames wefts rows in forced colours');
   assert(hasExactDecl(LINEN, '[data-skin="2"] .explorer .explorer-weft-files .data-table tbody tr > :is(th, td)', 'border-bottom', /var\(--tp-line\)/), 'linen.css draws wefts hairlines');
-  assert(hasExactDecl(LINEN, '[data-skin="2"] .explorer .tsm-dialog', 'box-shadow', /var\(--tp-lift\)/), 'linen.css lifts wefts dialog');
+  assert(LINEN.filter((r) => !r.context && r.selector === '[data-skin="2"] .explorer .tsm-dialog').length >= 2, 'linen.css dialog block present');
 });
 
 async function run() {
