@@ -1127,6 +1127,15 @@ Four pieces build any picture: the node card, the line, the line label and the l
      - on a graph's picture, the heading "Relationship types" (L9) and the relationship types as choice buttons in `mono` (X186, or X251 in "Concept headers only"); *(Proposed on 2026-12-31, not decided: under [ADR tapestry-explorer-finish/0014](../../engineering-team/decisions/tapestry-explorer-finish/0014-remaining-lists-and-several-choice-controls.md), the heading stands above the group of buttons.)*
      - the line that names the table with the same content (X188, or X263 in "Concept headers only").
 - **Behavior:** Selecting a node or a line opens the preview panel on it (B14). Tab moves through the nodes in name order and then through the lines. Scroll zooms only after the picture has focus. Before that the page scrolls. Of "Fit all" and "Reading size", the one in use is plain text in `--text-body` and tells assistive technology that it is current. The other is a text button. On the canvas it is a link to the screen that draws the other state.
+
+  *Proposed on 2027-01-01, not decided:* under [ADR tapestry-explorer-finish/0017](../../engineering-team/decisions/tapestry-explorer-finish/0017-the-picture-page.md), the Picture tab of a graph is one page with a left column, and its picture stands in no card:
+  - the left column holds the trail, the title, the line that names the graph, the lead and the filter by name (X79);
+  - the three pictures are three buttons (X248), one pressed at a time, on the line of the title of the content, at its right;
+  - under the picture stand the legend, then "Zoom in", "Zoom out", "Fit all" and "Reading size" as secondary buttons, then the relationship types or the kinds of line, and then the sentences;
+  - "Fit all" and "Reading size" are both buttons in every state, and the one in use tells assistive technology that it is current;
+  - in a window of 860 px or less the page is one column, in the order lead, pictures, filter, picture, legend, zoom, choices. The preview is a sheet under what was pressed, and no lower than the edge of the picture's box. The page goes down to 320 px in every state it has.
+
+  A picture on a concept's or a word's page keeps its card and its links. Its legend and its zoom take the order above.
 - **Empty / loading / error:** While the Explorer reads, the head stays. The caption (X189) stands over three bars, each 312 by 16 px, in the place of the filter row, the scroll box and the foot. After a failure the failure panel stands in the card under the head (X45, or X262 in "Concept headers only"). With nothing to draw, the nothing-to-show block stands under the head with its link. A tapestry that lists no concept reads X190. A Property tree with only a primary property reads X120, with "Open Properties".
 
 #### Node card

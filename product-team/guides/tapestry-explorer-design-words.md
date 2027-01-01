@@ -1506,12 +1506,12 @@ See [R3-DogPictureMain](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboa
 | X177 | tabs of a concept | "Overview" · "Elements" · "Sets" · "Properties" · "Core nodes" · "Relationships" · "Pictures" | none |
 | X178 | tabs of a concept header with no superset | "Overview" · "Relationships" | none |
 | X179 | the three pictures of a concept | "Main" · "Property tree" · "Set tree" | none |
-| X180 | text buttons in a picture's foot | "Zoom in" · "Zoom out" · "Fit all" · "Reading size" | none |
+| X180 | text buttons in a picture's foot. Proposed 2027-01-01 (ADR `tapestry-explorer-finish/0017`): secondary buttons under the legend on a graph's three pictures | "Zoom in" · "Zoom out" · "Fit all" · "Reading size" | none |
 | X181 | sentence in a picture's foot | "Drag to move. Scroll or use the buttons to zoom. Select a node or a line to read about it. Tab moves between nodes." | none |
 | X182 | legend in a picture's foot | "Solid line: a relationship the graph holds. Dashed line: two concepts joined through a property or a set." | none |
 | X183 | caption under a node's name | "concept header" · "superset" · "JSON Schema" · "property" · "set" · "JSON Schema · validation node" | the last one in the Main picture |
 | X184 | text button under a header whose concept takes values from itself. Its accessible name is L24 | "Takes values from itself · {n} properties" · "Takes values from itself · 1 property" | real: grok bot, 1, the property reportsTo. In the picture of the tapestry bot team three concepts carry the button: grok bot, memory fact and ruling (inferred for the concept ruling) |
-| X185 | line over the picture of the whole graph | "Select a concept to see its lines to other concepts." | none |
+| X185 | line over the picture of the whole graph. Proposed 2027-01-01 (ADR `tapestry-explorer-finish/0017`): line under the title, beside the buttons | "Select a concept to see its lines to other concepts." | none |
 | X186 | relationship types as choice buttons in the foot of a graph's picture | "IS_THE_CONCEPT_FOR" · "IS_A_SUPERSET_OF" · "HAS_ELEMENT" | none |
 | L9 | heading over the relationship types X186 in the foot of a graph's picture, and over X251 in the foot of "Concept headers only" | "Relationship types" | none |
 | X187 | preview of a join inside a tapestry, one line for each property | "The tapestry's own list names this relationship." · "The tapestry's own list does not name this relationship." | none |
@@ -1602,8 +1602,8 @@ The second picture of a graph's tab "Picture" (design guide B22). See the clicka
 
 | Id | Where it stands | Exact text | Fill slots |
 |---|---|---|---|
-| X248 | choice links under the title of the picture card of a graph: the whole graph or a tapestry | "Concepts with their supersets" · "Concept headers only" | none. The first is the picture round 3 drew, and the card opens on it |
-| X249 | line under the choice links, in "Concept headers only" | "Every line shows. Select a concept to pick out its lines." | none. "Concepts with their supersets" keeps X185 |
+| X248 | choice links under the title of the picture card of a graph: the whole graph or a tapestry. Proposed 2027-01-01 (ADR `tapestry-explorer-finish/0017`): buttons at the right of the title, with "Graphical View" third | "Concepts with their supersets" · "Concept headers only" | none. The first is the picture round 3 drew, and the card opens on it |
+| X249 | line under the choice links, in "Concept headers only". Proposed 2027-01-01 (ADR `tapestry-explorer-finish/0017`): line under the title, beside the buttons | "Every line shows. Select a concept to pick out its lines." | none. "Concepts with their supersets" keeps X185 |
 | X250 | legend in the foot of "Concept headers only": one item beside each sample line, then a last item | "Solid line: subsumes." · "Dotted line: has as an instance." · "Dashed line: provides values for." · "Each line runs from the concept that does it to the other, and its head points at the other." | none. It stands in the place of X182 |
 | X251 | relationship types as choice buttons in the foot of "Concept headers only", under L9 | "SUBSUMES" · "HAS_INSTANCE" · "PROVIDES_VALUES_FOR" | none. All three open pressed |
 | X252 | the count on a card whose lines of one kind leave it and fold. Its accessible name is L27 | "subsumes {n} concepts" · "has {n} concepts as instances" · "provides values for {n} concepts" | {n}: the lines that fold. Real: word, "subsumes 61 concepts"; concept header, "has 91 concepts as instances" |
