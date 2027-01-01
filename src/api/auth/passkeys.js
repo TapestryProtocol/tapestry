@@ -1,16 +1,17 @@
 'use strict';
 /**
- * The passkey routes, under /api/auth/passkey (ADR security-auth-exposure/0016).
+ * The passkey routes, under /api/auth/passkey (ADRs security-auth-exposure/0016 and 0017).
  *
  *   POST /sign-in/options, /sign-in     the owner signs in with a passkey
  *   POST /setup/options, /setup         a one-time link adds a passkey, and signs the owner in
  *   GET  /list                          the owner's passkeys
- *   POST /approve/options               what a device is asked for before one thing: `add`, `link` or `remove`
- *   POST /add/options, /add             after an approval to add, a new passkey is made here
+ *   POST /approve/options               what is asked before one thing: `first`, `add`, `link` or `remove`
+ *   POST /add/options, /add             after an approval to add, or the owner's Nostr signature for a first one, a new
+ *                                       passkey is made here
  *   POST /link                          an approval, for a one-time link for another device
  *   POST /remove                        an approval, or the owner's Nostr signature, removes one passkey
  *
- * Each question to a device is kept in the session with what it is for, and an answer is good for that alone. It is taken
+ * Each question is kept in the session with what it is for, and an answer is good for that alone. It is taken
  * out before the answer is looked at. With passkeys off, every route here is passed over, as if it were not there.
  */
 
@@ -38,6 +39,7 @@ const SAID = Object.freeze({
   'removed-passkey': [400, 'This passkey was removed.'],
   'link-not-good': [400, 'This link does not work.'],
   'no-passkey': [409, 'There is no such passkey.'],
+  'not-first': [409, 'The owner has a passkey already.'],
   'already-saved': [409, 'This passkey is already saved.'],
   'too-many': [409, `An owner can have ${MOST} passkeys.`],
   unavailable: [503, 'Passkeys can\'t be used right now.'],
@@ -125,6 +127,11 @@ function roomForOneMore() {
   if (live().length >= MOST) throw new Refusal('too-many');
 }
 
+/** A first passkey, by the Nostr key, is for an owner who has none. Later ones take an approval with one of them. */
+function noneYet() {
+  if (live().length > 0) throw new Refusal('not-first');
+}
+
 /** Ask for a new passkey; `more` goes with the question. → the options for the device. */
 async function askForNew(req, more) {
   roomForOneMore();
@@ -133,6 +140,12 @@ async function askForNew(req, more) {
   const options = await verify().newPasskeyOptions({ siteId, handle, known: live() });
   wait(req, { ...more, challenge: options.challenge, handle });
   return options;
+}
+
+/** How a passkey came, in the words of the audit file. One with no link and no passkey behind it came by the Nostr key. */
+function howAdded({ link, by }) {
+  if (link !== null) return 'by-link';
+  return by === null ? 'by-nostr-key' : 'by-passkey';
 }
 
 /**
@@ -146,7 +159,7 @@ async function saveNew(answer, question, { link, by, stillGood }) {
   if (!made) throw new Refusal('not-accepted');
   stillGood();
   const { store, audit } = files();
-  const line = { ...(by === null ? {} : { by }), reason: link === null ? 'by-passkey' : 'by-link' };
+  const line = { ...(by === null ? {} : { by }), reason: howAdded({ link, by }) };
   return store.add({ ...made, address: origin, owner, handle: question.handle, link, by }, (n) => audit.write('added', { passkey: n, ...line }));
 }
 
@@ -196,38 +209,61 @@ const list = route((req, res) => {
   res.json({
     success: true,
     most: MOST,
-    passkeys: live().map(({ n, by, added, lastUsed, synced, keptIn }) => ({
-      n, by, added, lastUsed, synced, keptIn, thisSession: Boolean(req.session.passkey) && req.session.passkey.n === n,
+    passkeys: live().map(({ n, by, link: cameBy, added, lastUsed, synced, keptIn }) => ({
+      n, by, how: howAdded({ link: cameBy, by }), added, lastUsed, synced, keptIn,
+      thisSession: Boolean(req.session.passkey) && req.session.passkey.n === n,
     })),
   });
 });
 
-/** What the owner's Nostr key signs to remove a passkey. The server compares it whole. */
-const removalText = (n) => `Remove passkey ${n} from ${address().origin}`;
+/** What the owner's Nostr key signs, for the two things it can approve. The server compares the text whole. */
+const TEXTS = {
+  first: () => `Add a passkey to ${address().origin}`,
+  remove: ({ passkey }) => `Remove passkey ${passkey} from ${address().origin}`,
+};
 
-const APPROVALS = new Set(['add', 'link', 'remove']);
+/** Whether this is the owner's Nostr signature for what this question asked, under the text that says so. */
+function signedFor(question, event) {
+  return verifyLoginEvent(event, { challenge: question.challenge, expectedPubkey: ownerKey() }).ok && event.content === TEXTS[question.purpose](question);
+}
+
+const APPROVALS = new Set(['first', 'add', 'link', 'remove']);
 
 const approveOptions = route(async (req, res) => {
   const { to, passkey } = req.body;
   if (!APPROVALS.has(to)) throw new Refusal('not-accepted');
   const known = live();
-  const removing = to === 'remove';
-  if (removing ? !known.some((p) => p.n === passkey) : known.length === 0) throw new Refusal('no-passkey');
+  if (to === 'first') noneYet();
+  else if (to === 'remove' ? !known.some((p) => p.n === passkey) : known.length === 0) throw new Refusal('no-passkey');
   const options = await verify().approvalOptions({ siteId: address().siteId, known });
-  wait(req, { purpose: to, challenge: options.challenge, ...(removing ? { passkey } : {}) });
-  res.json({ success: true, options, ...(removing ? { text: removalText(passkey) } : {}) });
+  const question = { purpose: to, challenge: options.challenge, ...(to === 'remove' ? { passkey } : {}) };
+  wait(req, question);
+  res.json({ success: true, options, ...(Object.hasOwn(TEXTS, to) ? { text: TEXTS[to](question) } : {}) });
 });
 
+/** An approval adds another passkey, and the owner's Nostr signature a first one. `by` is null for the signature. */
 const addOptions = route(async (req, res) => {
-  const { n, mark } = await approvedBy(req.body.approval, take(req, 'add'));
-  res.json({ success: true, options: await askForNew(req, { purpose: 'new', by: { n, mark } }) });
+  const { approval, event } = req.body;
+  let by = null;
+  if (event === undefined) {
+    const { n, mark } = await approvedBy(approval, take(req, 'add'));
+    by = { n, mark };
+  } else {
+    if (!signedFor(take(req, 'first'), event)) throw new Refusal('not-accepted');
+    noneYet();
+  }
+  res.json({ success: true, options: await askForNew(req, { purpose: 'new', by }) });
 });
 
 const add = route(async (req, res) => {
   const question = take(req, 'new');
+  const { by } = question;
   const { n } = await saveNew(req.body.answer, question, {
-    link: null, by: question.by.n,
-    stillGood: () => { if (!files().store.stands(question.by, ownerKey(), address().origin)) throw new Refusal('not-accepted'); },
+    link: null, by: by === null ? null : by.n,
+    stillGood: () => {
+      if (by === null) noneYet();
+      else if (!files().store.stands(by, ownerKey(), address().origin)) throw new Refusal('not-accepted');
+    },
   });
   res.json({ success: true, passkey: n });
 });
@@ -242,18 +278,13 @@ const link = route(async (req, res) => {
   res.json({ success: true, url, expires });
 });
 
-/** Whether this is the owner's Nostr signature under the text that names this address and this passkey. */
-function signedRemoval(event, { challenge, passkey }) {
-  return verifyLoginEvent(event, { challenge, expectedPubkey: ownerKey() }).ok && event.content === removalText(passkey);
-}
-
 const remove = route(async (req, res) => {
   const { passkey, approval, event } = req.body;
   const question = take(req, 'remove');
   if (question.passkey !== passkey) throw new Refusal('not-accepted');
   let how = { reason: 'by-nostr-key' };
   if (event === undefined) how = { by: (await approvedBy(approval, question)).n, reason: 'by-passkey' };
-  else if (!signedRemoval(event, question)) throw new Refusal('not-accepted');
+  else if (!signedFor(question, event)) throw new Refusal('not-accepted');
   const { store, audit } = files();
   if (store.remove(passkey)) audit.note('removed', { passkey, ...how });
   res.json({ success: true, passkey, left: live().length });

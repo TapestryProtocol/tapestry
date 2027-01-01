@@ -18,6 +18,7 @@ const canWait = (question) => Boolean(question) && Date.now() - question.askedAt
 const SAYS = {
   cancelled: C.cancelled,
   gone: C.cancelled,
+  notFirst: C.cancelled,
   removed: C.cancelled,
   already: WORDS.passkeys.link.already,
   tooMany: C.tenAlready,
@@ -38,9 +39,9 @@ async function approve(asked) {
   return approval ? { approval } : { why: 'cancelled' };
 }
 
-/** The owner's Nostr signature under the server's text for this removal, as { event }, or { why } there is none. */
-async function signRemoval(passkey, ownerPubkey) {
-  const first = await askBrain('/approve/options', { to: 'remove', passkey });
+/** The owner's Nostr signature under the server's text for one thing, as { event }, or { why } there is none. */
+async function sign(asked, ownerPubkey) {
+  const first = await askBrain('/approve/options', asked);
   const why = refusalOf(first);
   if (why) return { why };
   try {
@@ -87,6 +88,7 @@ function PasskeyRow({ row, only, byPasskey, byNostr, busy, onRemove, placeFocus 
               {row.lastUsed && <>{' '}<span>{C.lastUsed}{dayOf(row.lastUsed)}</span></>}
             </div>
           </div>
+          <div className="brain-lately-who">{C.how[row.how]}</div>
           <div className="brain-lately-who">{row.synced ? C.syncs : C.stays}</div>
           {row.thisSession && <div className="brain-lately-who">{C.thisOne}</div>}
         </div>
@@ -150,7 +152,7 @@ function PasskeyRow({ row, only, byPasskey, byNostr, busy, onRemove, placeFocus 
               type="button"
               className="brain-connect-link brain-text-button"
               aria-disabled={busy || undefined}
-              onClick={() => onRemove(row.n, (owner) => signRemoval(row.n, owner))}
+              onClick={() => onRemove(row.n, (owner) => sign({ to: 'remove', passkey: row.n }, owner))}
             >
               {C.useNostr}
             </button>
@@ -207,7 +209,7 @@ function Passkeys({ ownerPubkey }) {
   const [says, setSays] = useState(null);
   const [wrong, setWrong] = useState(null);
   const [link, setLink] = useState(null); // { url, expires }
-  const [signer, setSigner] = useState(false);
+  const [signer, setSigner] = useState(null); // whether this browser has a Nostr signer, null until it is known
   const latest = useRef(0);
   const running = useRef(false);
   const kept = useRef(null); // a question for a new passkey that waits for one more press: { options, askedAt }
@@ -215,6 +217,7 @@ function Passkeys({ ownerPubkey }) {
   const places = useRef(new Map());
   const wanted = useRef(null); // where the focus goes once the next rows are drawn
   const byPasskey = canUsePasskeys();
+  const isFirst = list?.rows.length === 0;
 
   const placeFocus = useCallback((n, el) => {
     if (el) places.current.set(n, el);
@@ -272,23 +275,27 @@ function Passkeys({ ownerPubkey }) {
     if (!why) return;
     setSays(WRONG[why] ? null : SAYS[why]);
     setWrong(WRONG[why] || null);
-    if (why === 'gone' || why === 'tooMany') read();
+    if (why === 'gone' || why === 'notFirst' || why === 'tooMany') read();
   }
 
-  /** The question for a new passkey as { options, askedAt }: the one that waits, or a new one after an approval. */
+  /**
+   * The question for a new passkey as { options, askedAt }: the one that waits, or a new one after an approval. With no
+   * passkey to approve it, the owner's Nostr key does.
+   */
   async function askForNew() {
     const waits = kept.current;
     kept.current = null;
     if (canWait(waits)) return waits;
-    const { approval, why } = await approve({ to: 'add' });
+    const { why, ...proof } = await (isFirst ? sign({ to: 'first' }, ownerPubkey) : approve({ to: 'add' }));
     if (why) return { why };
     const askedAt = Date.now();
-    const next = await askBrain('/add/options', { approval });
+    const next = await askBrain('/add/options', proof);
     const refused = refusalOf(next);
     return refused ? { why: refused } : { options: next.body.options, askedAt };
   }
 
-  const onAdd = () => run(canWait(kept.current) ? WORDS.passkeys.signIn.waiting : C.approveThenMake, async () => {
+  const askedToAdd = isFirst ? C.signThenMake : C.approveThenMake;
+  const onAdd = () => run(canWait(kept.current) ? WORDS.passkeys.signIn.waiting : askedToAdd, async () => {
     const { options, askedAt, why } = await askForNew();
     if (why) return why;
     // The device waits no longer than the server does.
@@ -370,15 +377,15 @@ function Passkeys({ ownerPubkey }) {
           ))}
         </ul>
       )}
-      {rows?.length === 0 && <p className="brain-status">{C.none}</p>}
+      {isFirst && <p className="brain-status">{byPasskey && signer !== false ? C.none : C.noSigner}</p>}
       {full && <p className="brain-status">{C.tenAlready}</p>}
       <p className="brain-status" role="status">{says}</p>
       {wrong && <p className="brain-inline-error" role="alert">{wrong}</p>}
       {link && <LinkMade key={link.url} url={link.url} />}
-      {byPasskey && rows?.length > 0 && !full && (
+      {byPasskey && rows && !full && (signer || !isFirst) && (
         <div className="brain-admin-choices">
           <button type="button" className="brain-action" aria-disabled={busy || undefined} onClick={onAdd}>{C.add}</button>
-          <button type="button" className="brain-connect-copy" aria-disabled={busy || undefined} onClick={onMakeLink}>{C.makeLink}</button>
+          {!isFirst && <button type="button" className="brain-connect-copy" aria-disabled={busy || undefined} onClick={onMakeLink}>{C.makeLink}</button>}
         </div>
       )}
     </section>

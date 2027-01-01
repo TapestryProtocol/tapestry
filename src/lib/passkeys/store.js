@@ -92,8 +92,9 @@ function createStore({ dir, now = Date.now }) {
 
     /**
      * Save a new passkey; → its { n, mark }. `link` is the name of the link it was made with, or null, and `by` the number of
-     * the passkey that approved it, or null. Throws `too-many`, `already-saved` or `link-used`. `before(n)` runs when all
-     * is judged and nothing is written yet, and a throw from it saves nothing.
+     * the passkey that approved it, or null. With neither, the owner's Nostr key approved it. Throws `too-many`,
+     * `already-saved` or `link-used`. `before(n)` runs when all is judged and nothing is written yet, and a throw from it
+     * saves nothing.
      */
     add(passkey, before = () => {}) {
       const { next, passkeys } = read();
