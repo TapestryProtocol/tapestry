@@ -40,8 +40,14 @@ const GONE = 'gone';
 export function AdvancedShell({ nodeKey, kind, title, caption, word, tab, from, onReadStatus, role = null }) {
   // Only a word has the tab row, so any other node opens "Neo4j properties" whatever the address names.
   const activeTab = word && (tab === 'stored' || tab === 'reduction') ? tab : 'properties';
-  const head = <AdvancedHead nodeKey={nodeKey} kind={kind} title={title} caption={caption} from={from} tab={activeTab} column={word} />;
-  if (!word) return <>{head}<NodeProperties nodeKey={nodeKey} onReadStatus={onReadStatus} /></>;
+  const head = <AdvancedHead nodeKey={nodeKey} kind={kind} title={title} caption={caption} from={from} tab={activeTab} column />;
+  if (!word) {
+    return (
+      <PageColumns head={head} title={title} phone>
+        <NodeProperties nodeKey={nodeKey} onReadStatus={onReadStatus} />
+      </PageColumns>
+    );
+  }
   return (
     <PageColumns head={head} controls={<AdvancedTabs nodeKey={nodeKey} title={title} active={activeTab} from={from} />} title={title} phone>
       {activeTab === 'stored' && <StoredJsonTab nodeKey={nodeKey} title={title} onReadStatus={onReadStatus} />}

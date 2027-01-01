@@ -1919,3 +1919,32 @@
     border: 1px solid CanvasText;
   }
 }
+[data-skin="1"] .explorer .explorer-side .explorer-advanced-solo {
+  --text-link: var(--tp-on-bar);
+  min-height: 46px;
+  padding: 6px 20px;
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+  font-weight: 700;
+  clip-path: polygon(var(--tp-slant) 0, 100% 0, calc(100% - var(--tp-slant)) 100%, 0 100%);
+}
+[data-skin="1"] .explorer .explorer-nonword-fields > tbody > tr {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  --text-link: var(--tp-on-bar);
+  margin-bottom: 5px;
+  padding: 12px 22px;
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+  clip-path: polygon(var(--tp-slant) 0, 100% 0, calc(100% - var(--tp-slant)) 100%, 0 100%);
+}
+[data-skin="1"] .explorer .explorer-change-table :is(th, td) {
+  border-bottom: 1px solid var(--tp-line);
+}
+@media (forced-colors: active) {
+  [data-skin="1"] .explorer .explorer-side .explorer-advanced-solo,
+  [data-skin="1"] .explorer .explorer-nonword-fields > tbody > tr {
+    clip-path: none;
+    border: 1px solid CanvasText;
+  }
+}

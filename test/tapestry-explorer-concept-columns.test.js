@@ -253,17 +253,16 @@ test('CC8 [AC6]: in one column the list is a sheet, with the column still there;
 
 test('CC9 [AC7]: a concept and a word have the mark that lets them go below 760 px, in every tab; each box that scrolls sideways is a region named by its heading', async () => {
   const phone = (tree) => all(tree, (n) => n.props && n.props['data-explorer-phone'] !== undefined).length;
-  for (const at of [CONCEPT, `${CONCEPT}/elements`, `${CONCEPT}/core`, `/explorer/concept/${BARE}`, WORD, `/explorer/node/${ROVER}/relationships`, `/explorer/node/${ROVER}?advanced=stored`]) await on(at, { width: 390 }, (app, tree) => same(phone(tree()), 1, at));
-  await on(`/explorer/node/${TAG}`, { width: 390 }, (app, tree) => same(phone(tree()), 0, 'a node that is no word'));
+  for (const at of [CONCEPT, `${CONCEPT}/elements`, `${CONCEPT}/core`, `/explorer/concept/${BARE}`, WORD, `/explorer/node/${ROVER}/relationships`, `/explorer/node/${ROVER}?advanced=stored`, `/explorer/node/${TAG}`]) await on(at, { width: 390 }, (app, tree) => same(phone(tree()), 1, at));
   const src = (f) => read(`ui/src/pages/explorer/${f}`);
   for (const f of ['ExplorerTable.jsx', 'CoreNodesTable.jsx', 'WordRelationships.jsx', 'WordPartBlock.jsx', 'StoredJsonTab.jsx']) assert(/<ScrollBox\b/.test(src(f)), `${f} uses the box a keyboard reaches`);
   assert(/scrollWidth/.test(src('ScrollBox.jsx')) && /tabIndex/.test(src('ScrollBox.jsx')) && /aria-label/.test(src('ScrollBox.jsx')), 'the box takes focus only when it scrolls, and has a name');
 });
 
-test('CC10 [AC8]: a node that is no word keeps its head and its row of tabs over the content', async () => {
+test('CC10 [AC8]: a node that is no word puts its head and its tabs in the left column over the content', async () => {
   for (const at of [`/explorer/node/${TAG}`, `/explorer/node/${TAG}?advanced=properties`]) {
     await on(at, {}, (app, tree) => {
-      same([byClass(tree(), 'explorer-side').length, byClass(tree(), 'explorer-trail').length], [0, 1], at);
+      same([byClass(tree(), 'explorer-side').length, byClass(tree(), 'explorer-trail').length], [1, 1], at);
       assert(byClass(tree(), 'explorer-head').length === 1, `${at}: its head`);
     });
   }

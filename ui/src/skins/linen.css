@@ -1318,3 +1318,16 @@
   padding: 12px 0;
   border-top: 1px solid var(--tp-line);
 }
+[data-skin="2"] .explorer .explorer-side .explorer-advanced-solo {
+  min-height: 44px;
+  padding: 4px 14px;
+  border-radius: 8px;
+  font-size: 14.5px;
+}
+[data-skin="2"] .explorer .explorer-nonword-fields > tbody > tr {
+  padding: 12px 0;
+  border-top: 1px solid var(--tp-line);
+}
+[data-skin="2"] .explorer .explorer-change-table :is(th, td) {
+  border-bottom: 1px solid var(--tp-line);
+}

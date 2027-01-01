@@ -6230,3 +6230,62 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.explorer .explorer-side .explorer-tabs .explorer-spacer {
+  display: none;
+}
+.explorer .explorer-side .explorer-advanced-solo {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin: 0;
+}
+.explorer .explorer-columns-main > .explorer-fields {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  min-width: 0;
+}
+.explorer .explorer-nonword-fields {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 var(--space-1);
+}
+.explorer .explorer-nonword-fields > tbody > tr {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  min-width: 0;
+}
+.explorer .explorer-nonword-fields > tbody > tr > th,
+.explorer .explorer-nonword-fields > tbody > tr > td {
+  padding: 0;
+  border: 0;
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-change-touched {
+  min-height: 1.5lh;
+}
+.explorer .explorer-change-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.explorer .explorer-change-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.explorer .explorer-change-table th,
+.explorer .explorer-change-table td {
+  padding: var(--space-1) var(--space-3) var(--space-1) 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 860px) {
+  .explorer .explorer-nonword-fields > tbody > tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
