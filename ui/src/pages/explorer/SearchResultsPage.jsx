@@ -87,7 +87,7 @@ export default function SearchResultsPage() {
   };
 
   return (
-    <div className="explorer-phone-page" data-explorer-phone="">
+    <div className="explorer-phone-page explorer-search-page" data-explorer-phone="">
       <PageColumns
         head={(
           <div className="explorer-title-block">

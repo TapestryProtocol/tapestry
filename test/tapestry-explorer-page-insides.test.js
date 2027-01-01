@@ -285,7 +285,7 @@ test('PI8: Search results carries one phone mark, scopes row styles strictly to 
   assert(hasExactDecl(EX, '.explorer .explorer-search-card', 'padding', /^0$/), 'search card strips padding');
 });
 
-test('PI9: Stage B rules in explorer.css, kilim.css, and linen.css hold sizes, ground stripping, phone stacking, and forced-colours edges', () => {
+test('PI9: Nodes, Health Audit, Findings, and search results rules in explorer.css, kilim.css, and linen.css hold sizes, ground stripping, phone stacking, and forced-colours edges', () => {
   const hasRule = (rules, exactSel, contextRe = null) => rules.some((r) => r.selector === exactSel
     && (!contextRe || contextRe.test(String(r.context || ''))));
 
@@ -294,6 +294,12 @@ test('PI9: Stage B rules in explorer.css, kilim.css, and linen.css hold sizes, g
   assert(hasDecl(EX, '.explorer-nodes-card', 'overflow', /^visible$/), 'explorer.css lets nodes card overflow visibly');
   assert(hasDecl(EX, '.explorer-nodes-card > .explorer-filter-row', 'padding-inline', /^0$/), 'nodes filter row sits flush');
   assert(hasDecl(EX, '.explorer-nodes-card > .explorer-filter-row', 'flex-wrap', /^wrap$/), 'nodes filter row wraps');
+  assert(hasDecl(EX, '.explorer-nodes-card .explorer-filter-row .explorer-filter', 'display', /^grid$/), 'nodes filter stacks label above field');
+  assert(hasDecl(EX, '.explorer-nodes-card .explorer-filter-row .explorer-filter .explorer-input', 'width', /^100%$/), 'nodes filter input fills card');
+  assert(hasDecl(EX, '.explorer-nodes-card .explorer-foot', 'padding-inline', /^0$/), 'nodes foot sits flush');
+  assert(hasDecl(EX, '.explorer-nodes-card .explorer-pager', 'flex-wrap', /^wrap$/), 'nodes pager wraps');
+  assert(hasDecl(EX, '.explorer-nodes-card .explorer-go-to', 'flex-wrap', /^wrap$/), 'nodes go-to wraps');
+  assert(hasDecl(EX, '.explorer-nodes-card .explorer-go-to .explorer-input', 'width', /^6rem$/), 'nodes go-to input fits narrow screens');
   assert(hasDecl(EX, '.explorer-nodes-card .explorer-choices.explorer-several', 'flex-wrap', /^wrap$/), 'nodes label choices wrap');
   assert(hasDecl(EX, '.explorer-table-folded .explorer-inby-btn', 'min-height', /var\(--control-h\)/), 'folded In by button is 44 px tall');
   assert(hasDecl(EX, '.explorer-nodes-card .explorer-table .explorer-mark-cell', 'min-height', /1\.5lh/), 'nodes mark cell reserves height');
@@ -308,6 +314,9 @@ test('PI9: Stage B rules in explorer.css, kilim.css, and linen.css hold sizes, g
   assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-health-audit-plan > p', 'max-width', /var\(--container-prose\)/), 'health-audit plan prose keeps reading measure');
   assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-audit > .explorer-card-lines', 'padding-inline', /^0$/), 'health-audit lines sit flush');
   assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-audit > .explorer-failure', 'margin-inline', /^0$/), 'health-audit failure sits flush');
+  assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-audit-summary', 'margin-bottom', /var\(--space-4\)/), 'health-audit summary keeps gap below');
+  assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-scroll.explorer-scroll-folded .explorer-table.explorer-table-folded tbody tr td', 'display', /^grid$/), 'health-audit folded row keeps one fact per line');
+  assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-table-folded tbody td > .explorer-fold-term', 'color', /var\(--text-muted\)/), 'health-audit folded term is quiet');
   assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-audit .explorer-table .explorer-row-of', 'overflow-wrap', /^anywhere$/), 'health-audit concept name wraps');
   assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-reduction-way .explorer-scroll', 'overflow-x', /^auto$/), 'InTheWay ScrollBox scrolls sideways');
   assert(hasDecl(EX, '.explorer-health-audit-panel progress', 'max-width', /^100%$/), 'progress bar stays within container');
@@ -315,6 +324,7 @@ test('PI9: Stage B rules in explorer.css, kilim.css, and linen.css hold sizes, g
   assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-table-panel select.explorer-input', 'min-height', /var\(--control-h\)/), 'select panel inputs are 44 px tall');
   assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-reduction-key', 'grid-template-columns', /minmax\(0,\s*1fr\)/, /max-width:\s*860px/), 'split bar key stacks on phone');
   assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-table-panel', 'flex-direction', /^column$/, /max-width:\s*860px/), 'select panel stacks on phone');
+  assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-table-panel .explorer-filter', 'flex', /^0 0 auto$/, /max-width:\s*860px/), 'select panel fields drop horizontal flex basis on phone');
   assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-reduction-picture', 'white-space', /^normal$/, /max-width:\s*860px/), 'reduction picture link wraps on phone');
   assert(hasDecl(KILIM, '.explorer-health-audit-panel .explorer-reduction-key > li', 'background', /var\(--tp-bar\)/), 'kilim.css draws split bar key as bars');
   assert(hasDecl(LINEN, '.explorer-health-audit-panel .explorer-reduction-key > li', 'border-top', /var\(--tp-line\)/), 'linen.css draws split bar key as lines');
@@ -331,7 +341,10 @@ test('PI9: Stage B rules in explorer.css, kilim.css, and linen.css hold sizes, g
   assert(hasDecl(EX, '.explorer-findings .explorer-wefts', 'min-width', /^0$/), 'findings wefts shrinks cleanly');
   assert(hasDecl(EX, '.explorer-findings .explorer-weft-scroll', 'overflow-x', /^auto$/), 'wefts ScrollBox scrolls sideways');
   assert(hasDecl(EX, '.explorer-findings .explorer-weft-table', 'border-collapse', /^separate$/), 'wefts table separates rows');
-  assert(hasDecl(EX, '.explorer-findings .explorer-weft-table th', 'overflow-wrap', /^anywhere$/), 'wefts table cells wrap');
+  assert(hasDecl(EX, '.explorer-findings .explorer-weft-table', 'min-width', /^34rem$/), 'wefts table keeps readable width so ScrollBox scrolls');
+  assert(hasDecl(EX, '.explorer-findings .explorer-weft-table thead th', 'overflow-wrap', /^normal$/), 'wefts table headings keep whole words');
+  assert(hasDecl(EX, '.explorer-findings .explorer-weft-table tbody th', 'overflow-wrap', /^break-word$/), 'wefts table names wrap long strings');
+  assert(!hasDecl(EX, '.explorer-findings .explorer-weft-table th', 'overflow-wrap', /^anywhere$/), 'wefts table does not break headings mid-word');
   assert(hasExactDecl(EX, '.explorer .explorer-findings .explorer-demo', 'min-width', /^0$/), 'demo section shrinks cleanly');
   assert(hasDecl(EX, '.explorer-findings .explorer-demo-list', 'width', /^100%$/), 'demo list fills column');
   assert(hasDecl(EX, '.explorer-findings .explorer-demo-list > li', 'display', /^grid$/), 'demo try row uses grid');
@@ -365,7 +378,9 @@ test('PI9: Stage B rules in explorer.css, kilim.css, and linen.css hold sizes, g
   assert(hasDecl(LINEN, '.explorer-findings .explorer-demo button[aria-disabled="true"]', 'color', /GrayText/, /forced-colors:\s*active/), 'linen.css marks disabled demo button in forced colours');
 
   // Search results
-  assert(hasDecl(EX, '.explorer-title-block .explorer-title', 'overflow-wrap', /^anywhere$/), 'long search queries wrap');
+  assert(hasDecl(EX, '.explorer-search-page .explorer-title-block .explorer-title', 'overflow-wrap', /^anywhere$/), 'long search queries wrap within search page');
+  assert(hasDecl(KILIM, '.explorer-search-page h1.explorer-title', 'font-size', /^28px$/, /max-width:\s*699px/), 'kilim.css sets search h1 to 28 px on phones');
+  assert(hasDecl(LINEN, '.explorer-search-page h1.explorer-title', 'font-size', /^28px$/, /max-width:\s*699px/), 'linen.css sets search h1 to 28 px on phones');
   assert(hasExactDecl(EX, '.explorer .explorer-search-card', 'padding', /^0$/), 'search card strips padding');
   assert(hasDecl(EX, '.explorer-search-card .explorer-search-rows', 'gap', /var\(--space-1\)/), 'search rows have gap');
   assert(hasDecl(EX, '.explorer-search-card .explorer-search-row', 'display', /^grid$/), 'search row uses grid');

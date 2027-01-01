@@ -1294,6 +1294,11 @@
 [data-skin="2"] .explorer .explorer-search-card .explorer-search-pager {
   border-top: 1px solid var(--tp-line);
 }
+@media (max-width: 699px) {
+  [data-skin="2"] .explorer .explorer-search-page h1.explorer-title {
+    font-size: 28px;
+  }
+}
 @media (forced-colors: active) {
   [data-skin="2"] .explorer .explorer-search-card .explorer-search-hit {
     background: Highlight;
