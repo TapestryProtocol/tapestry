@@ -825,7 +825,7 @@ test('AA8: 760 px floor is a per-page opt-out rule and only Set up, the concepts
     .filter((f) => /\.jsx$/.test(f))
     .filter((f) => fs.readFileSync(path.join(EXPLORER, f), 'utf8').includes('data-explorer-phone'))
     .sort();
-  assert(show(optOuts) === show(['ConceptPage.jsx', 'ConceptsPage.jsx', 'PageColumns.jsx', 'PicturePage.jsx', 'RelationshipPage.jsx', 'SetupPage.jsx', 'WordPage.jsx']), `Only those pages, by their own files and PageColumns.jsx, opt out today; got ${show(optOuts)}`);
+  assert(show(optOuts) === show(['ConceptPage.jsx', 'ConceptsPage.jsx', 'ExplorerPage.jsx', 'ExplorerStart.jsx', 'PageColumns.jsx', 'PicturePage.jsx', 'RelationshipPage.jsx', 'SetupPage.jsx', 'WordPage.jsx']), `Only those pages, by their own files and PageColumns.jsx, opt out today; got ${show(optOuts)}`);
 });
 
 async function run() {

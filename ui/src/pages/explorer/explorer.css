@@ -6231,7 +6231,7 @@
   }
 }
 .explorer .explorer-side .explorer-tabs .explorer-spacer {
-  display: none;
+  display: contents;
 }
 .explorer .explorer-side .explorer-advanced-solo {
   display: flex;
@@ -6381,4 +6381,8 @@
   .explorer .explorer-node-reduction-tab .explorer-reduction-under {
     grid-column: 1;
   }
+}
+.explorer .explorer-refusal {
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }

@@ -247,7 +247,7 @@ export default function WordPage() {
   const at = nodeAddressOf(pathname);
   if (at && at.form === 'found') return <Navigate to={nodePath(at.key)} replace />;
   if (at && at.form === 'more') return <Navigate to={`${nodePath(at.key, null, at.tab)}${search}`} replace />;
-  if (at && at.form === 'none') return <><PageLine /><NoNode tapestryKey={at.held} /></>;
+  if (at && at.form === 'none') return <div className="explorer-phone-page" data-explorer-phone=""><PageLine /><NoNode tapestryKey={at.held} /></div>;
   const key = at && at.form === 'open' ? at.key : null;
   return <OneWord key={key} nodeKey={key} />;
 }

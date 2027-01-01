@@ -107,8 +107,17 @@ function ExplorerShell({ gate, signedOut, open, status, body, readStatus }) {
       leftPanel={open && listOpen ? <ListPanel onReadStatus={readStatus} /> : null}
       rightPanel={open && preview ? <PreviewPanel onReadStatus={readStatus} /> : null}
     >
-      {status}
-      {body}
+      {open ? (
+        <>
+          {status}
+          {body}
+        </>
+      ) : (
+        <div className="explorer-phone-page" data-explorer-phone="">
+          {status}
+          {body}
+        </div>
+      )}
     </ExplorerFrame>
   );
 }
