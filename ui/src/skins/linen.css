@@ -1018,6 +1018,28 @@
   color: var(--tp-text-soft);
   font-size: 13.5px;
 }
+/* The thread to the chosen node and its outline (ADR tapestry-explorer-finish/0018). */
+[data-skin="2"] .explorer .explorer-picture-thread-cover {
+  fill: var(--tp-bar);
+}
+[data-skin="2"] .explorer .explorer-picture-thread-line {
+  stroke: var(--tp-thread-1);
+  stroke-width: 2.25px;
+}
+[data-skin="2"] .explorer .explorer-graph-picture :is(.explorer-picture-node-selected, .explorer-headers-card.is-selected, .explorer-whole-node[data-kind="card"][aria-pressed="true"]) {
+  outline: 2px solid var(--tp-thread-1);
+}
+@media (forced-colors: active) {
+  [data-skin="2"] .explorer .explorer-picture-thread-under {
+    stroke: Canvas;
+  }
+  [data-skin="2"] .explorer .explorer-picture-thread-cover {
+    fill: Canvas;
+  }
+  [data-skin="2"] .explorer .explorer-picture-thread-line {
+    stroke: Highlight;
+  }
+}
 
 /* ── 11. Set up ───────────────────────────────────────────────────────────────────────────────────────────────────── */
 [data-skin="2"] .explorer .explorer-setup {

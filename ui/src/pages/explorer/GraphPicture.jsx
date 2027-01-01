@@ -11,6 +11,7 @@ import {
   layoutGraphPicture,
   stepZoom,
 } from '@tapestry/explorerPicture';
+import { wayTo } from '@tapestry/threads';
 import FitAllPlot from './FitAllPlot';
 import GraphFailurePanel from './GraphFailurePanel';
 import PictureCanvas from './PictureCanvas';
@@ -30,6 +31,7 @@ import useTrustLens from './useTrustLens';
  */
 const PICTURE_API = '/api/tapestry/graph/picture';
 const EMPTY_DATA = { pairs: [], relationships: [], joins: [] };
+const NO_LINES = [];
 
 function pickPicture(data) {
   if (!data || !Array.isArray(data.pairs) || !Array.isArray(data.relationships) || !Array.isArray(data.joins)) {
@@ -104,18 +106,29 @@ function GraphPictureInner({ scope, graphName, cols, tablePath, read, onReady, f
   const shown = lens.shown;
   const zoom = ZOOM_STEPS[zoomIndex];
 
+  // The way to the chosen concept down the supersets, and the thread along its lines (ADR tapestry-explorer-finish/0018).
+  // The whole graph draws the lines of the chosen concept alone, so there the way's own are drawn with them.
+  const way = useMemo(() => {
+    if (!selectedConcept || !pressedTypes.includes('IS_A_SUPERSET_OF')) return NO_LINES;
+    const there = new Set(shown.pairs.map((p) => p.concept.tapestryKey));
+    const lines = shown.relationships.filter((r) => r.type === 'IS_A_SUPERSET_OF' && there.has(r.fromConcept) && there.has(r.toConcept));
+    return wayTo(selectedConcept, lines.map((rel) => ({ from: rel.fromConcept, to: rel.toConcept, rel }))).map((l) => l.rel);
+  }, [shown, pressedTypes, selectedConcept]);
+
   const layout = useMemo(() => layoutGraphPicture({
     pairs: shown.pairs,
     relationships: shown.relationships,
     joins: shown.joins,
     pressedTypes,
     selectedConcept,
+    way,
     filterText,
     cols,
     scope,
     WORDS,
     fill,
-  }), [shown, pressedTypes, selectedConcept, filterText, cols, scope]);
+  }), [shown, pressedTypes, selectedConcept, way, filterText, cols, scope]);
+  const thread = selectedLineId ? NO_LINES : way.map((rel) => layout.lines.find((l) => l.type === rel.type && l.from === rel.from && l.to === rel.to)).filter(Boolean);
 
   const handleSelectConcept = useCallback((conceptKey) => {
     setSelectedConcept((prev) => {
@@ -272,6 +285,7 @@ function GraphPictureInner({ scope, graphName, cols, tablePath, read, onReady, f
           onSelectLine={handleSelectLine}
           onZoomStep={handleZoomStep}
           trust={lens.ready ? lens.verdicts.byKey : null}
+          thread={thread}
         />
       ) : (
         <FitAllPlot

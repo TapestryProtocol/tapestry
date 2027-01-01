@@ -953,6 +953,9 @@ const suites = [
   // tapestry-explorer-finish #27 (ADR tapestry-explorer-finish/0017): the Picture page, where the choice, the filter, the
   // legend and the zoom stand, its phone form, and the same order under a concept's and a word's pictures. Stack-free.
   { file: 'tapestry-explorer-picture-page.test.js' },
+  // tapestry-explorer-finish #28 (ADR tapestry-explorer-finish/0018): the thread along a picture's own lines to the node that
+  // is chosen. Stack-free.
+  { file: 'tapestry-explorer-picture-thread.test.js' },
   // firmware-safety-switch #3 (ADR firmware-safety-switch/0003): the switch and firmware's controls in the Explorer. The
   // pure safety module (src/lib/explorerSafety.js), the change helpers' locked input and the words CH320 to CH341 are in
   // tapestry-explorer-firmware-safety-lib.test.js (FL, FB, FW); the shared menu's extraSection and openSignal, the

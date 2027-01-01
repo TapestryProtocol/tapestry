@@ -13,6 +13,7 @@ import {
   ownWords,
   placeTargets,
 } from '@tapestry/explorerHeadersPicture';
+import { wayTo } from '@tapestry/threads';
 import GraphFailurePanel from './GraphFailurePanel';
 import HeadersCanvas from './HeadersCanvas';
 import HeadersFitAll from './HeadersFitAll';
@@ -32,6 +33,7 @@ import useTellReady from './useTellReady';
  */
 const KINDS = WORDS.X251;
 const EMPTY = { concepts: [], lines: [] };
+const NO_LINES = [];
 
 const sameSelection = (a, b) => Boolean(a && b) && a.kind === b.kind && ['key', 'index', 'concept', 'type', 'dir'].every((k) => a[k] === b[k]);
 
@@ -66,6 +68,12 @@ function HeadersPictureInner({ scope, graphName, tablePath, read, onReady, filte
   const layout = useMemo(() => layoutHeadersPicture({ concepts: data.concepts, lines: data.lines, folds }), [data, folds]);
   const targets = useMemo(() => placeTargets(layout.lines, layout), [layout]);
   const light = useMemo(() => lightOf({ selection, folds, layout }), [selection, folds, layout]);
+
+  // The way to the chosen concept along the "subsumes" lines drawn, and the thread on it (ADR tapestry-explorer-finish/0018).
+  const way = useMemo(() => {
+    if (!selection || selection.kind !== 'concept' || !pressed.includes('SUBSUMES')) return NO_LINES;
+    return wayTo(selection.key, data.lines.filter((l) => l.type === 'SUBSUMES'), (l) => folds.drawn.includes(l)).map((l) => folds.drawn.indexOf(l));
+  }, [selection, pressed, data.lines, folds]);
 
   const close = useCallback(() => { setSelection(null); closePreview(); }, [closePreview]);
 
@@ -112,7 +120,7 @@ function HeadersPictureInner({ scope, graphName, tablePath, read, onReady, filte
   const view = useMemo(() => {
     const at = new Map(layout.cards.map((c) => [c.key, c]));
     const q = filterText.trim().toLowerCase();
-    const unmuted = light ? new Set(light.unmuted) : null;
+    const unmuted = light ? new Set([...light.unmuted, ...way.flatMap((i) => [folds.drawn[i].from, folds.drawn[i].to])]) : null;
     const tinted = light ? new Set(light.tinted) : new Set();
     const cards = data.concepts.map((c) => {
       const box = at.get(c.tapestryKey);
@@ -145,14 +153,15 @@ function HeadersPictureInner({ scope, graphName, tablePath, read, onReady, filte
       ...l,
       index,
       shown: pressed.includes(l.type),
-      lit: Boolean(lit && lit.has(index)),
-      dim: Boolean(lit && !lit.has(index)),
+      // Beside a thread the chosen concept's lines keep the ordinary colour: violet is the thread's.
+      lit: Boolean(lit && lit.has(index) && (mode !== 'reading' || !way.length)),
+      dim: Boolean(lit && !lit.has(index) && !way.includes(index)),
       label: lineWords(folds.drawn[index], nameOf, WORDS, fill).label,
       pressed: sameSelection(selection, { kind: 'line', index }),
       target: targets[index],
     }));
     return { cards, lines };
-  }, [layout, filterText, light, data.concepts, nameOf, selection, folds, pressed, targets]);
+  }, [layout, filterText, light, data.concepts, nameOf, selection, folds, pressed, targets, way, mode]);
 
   let cardState = 'ready';
   if (read.state === READING) cardState = 'reading';
@@ -222,6 +231,7 @@ function HeadersPictureInner({ scope, graphName, tablePath, read, onReady, filte
           onSelectCount={selectCount}
           onSelectOwn={selectOwn}
           onZoomStep={stepTheZoom}
+          thread={way.map((i) => layout.lines[i])}
         />
       ) : (
         <HeadersFitAll

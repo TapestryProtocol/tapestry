@@ -123,6 +123,7 @@ const KILIM_OWN = new Map([
   ['[data-skin="1"] .explorer .explorer-table-card:has(> .explorer-woven)', 'drops the card edge and ground behind non-word Relationships so Kilim\'s leaning bars sit on the ground'],
   ['[data-skin="1"] .explorer .explorer-table-card:has(> .explorer-woven) .explorer-foot', 'clears the card footer line under non-word Relationships in Kilim'],
   ['[data-skin="1"] .explorer .explorer-several .explorer-choice:hover:not(:disabled, [aria-disabled="true"])', 'keeps leaning several-choice buttons borderless and underlined under the pointer in Kilim'],
+  ['[data-skin="1"] .explorer .explorer-picture-thread-under', 'the ground under a picture\'s thread, which is broad enough in Kilim to need the lines it crosses to stop short of it'],
   ['[data-skin="1"] .explorer .explorer-several .explorer-choice[aria-pressed="true"]:is(*, :hover)', 'pressed several-choice buttons fill as the dark block without border in Kilim'],
   ['[data-skin="1"] .explorer .explorer-several .explorer-choice:is(:disabled, [aria-disabled="true"])', 'disabled several-choice buttons take the quiet disabled ground without border in Kilim'],
   ['[data-skin="1"] .explorer .explorer-several .explorer-choice:focus-visible', 'keeps the focus ring inside clipped leaning several-choice buttons'],

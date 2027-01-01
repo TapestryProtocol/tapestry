@@ -1141,7 +1141,7 @@ test('HP11 (review round 1): X184\'s preview lists the properties only, one row 
 test('HP12 (review round 1): the three legend samples of this picture\'s foot carry explorer-headers-legend-sample, and explorer.css gives them butt line ends over the round ends of explorer-picture-legend-sample', async () => {
   await withApp(headersPath(null), {}, 'HP12', async (app) => {
     const foot = all(app.env.tree, (x) => hasClass(x, 'explorer-picture-foot'))[0];
-    const samples = all(foot, (x) => x.type === 'svg' && isHidden(x));
+    const samples = all(foot, (x) => x.type === 'svg' && isHidden(x) && !hasClass(x, 'explorer-picture-thread-sample'));
     assert(samples.length === 3, `three sample lines stand in the foot (X250); got ${samples.length}`);
     const bad = samples.filter((s) => !hasClass(s, 'explorer-headers-legend-sample') || !hasClass(s, 'explorer-picture-legend-sample'));
     assert(bad.length === 0,

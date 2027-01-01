@@ -10,6 +10,7 @@ import {
 } from '@tapestry/explorerIntegrationGraph';
 import GraphFailurePanel from './GraphFailurePanel';
 import PictureCard from './PictureCard';
+import { ThreadSample } from './PictureThread';
 import WholePicture from './WholePicture';
 import { FAILED, IN, READING } from './readAll';
 import useIntegrationRead from './useIntegrationRead';
@@ -116,18 +117,22 @@ export default function GraphGraphical({ scope, graphKey, graphName, tablePath, 
           previewOf={previewOf}
           previewOfLine={previewOfLine}
           outlined
+          threadType="SUBSUMES"
           legend={(
-            <div role="group" aria-label={OWN.key} className="explorer-whole-kinds explorer-several">
-              {KINDS.map((type) => (
-                <button key={type} type="button" className="explorer-choice body-small" data-type={type} aria-pressed={!hidden.includes(type)} onClick={() => toggle(type)}>
-                  <KindSample />
-                  {OWN.kinds[type]}
-                </button>
-              ))}
-              {made.folds.counts.length > 0 && (
-                <button type="button" className="explorer-choice body-small" aria-pressed={everyLine} onClick={() => setEveryLine((now) => !now)}>{OWN.drawFolded}</button>
-              )}
-            </div>
+            <>
+              <div role="group" aria-label={OWN.key} className="explorer-whole-kinds explorer-several">
+                {KINDS.map((type) => (
+                  <button key={type} type="button" className="explorer-choice body-small" data-type={type} aria-pressed={!hidden.includes(type)} onClick={() => toggle(type)}>
+                    <KindSample />
+                    {OWN.kinds[type]}
+                  </button>
+                ))}
+                {made.folds.counts.length > 0 && (
+                  <button type="button" className="explorer-choice body-small" aria-pressed={everyLine} onClick={() => setEveryLine((now) => !now)}>{OWN.drawFolded}</button>
+                )}
+              </div>
+              <p className="explorer-picture-legend-item body-small"><ThreadSample />{WORDS.X305}</p>
+            </>
           )}
         >
           <p className="body-small">{OWN.help}</p>

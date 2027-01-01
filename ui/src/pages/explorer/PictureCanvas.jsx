@@ -1,11 +1,12 @@
 import { useRef } from 'react';
 import { cardTrustName } from '@tapestry/explorerTrust';
+import PictureThread from './PictureThread';
 
 /**
  * Reading-size picture canvas inside a focusable scroll region (story tapestry-explorer-search-tapestries/3; ADR
  * tapestry-explorer-search-tapestries/0001 Decisions 2 to 4; design guide Pictures, B22 and B35).
  *
- * Host DOM order is fixed: lines (svg segments), node cards, line labels, own-concept buttons, line targets.
+ * Host DOM order is fixed: lines (svg segments), the thread along the lines `thread`, node cards, line labels, own-concept buttons, line targets.
  * Pointer drag pans scrollLeft/scrollTop; wheel events zoom only while focus sits on or inside the scroll region.
  */
 export default function PictureCanvas({
@@ -20,6 +21,7 @@ export default function PictureCanvas({
   onSelectLine,
   onZoomStep,
   trust = null,
+  thread = [],
 }) {
   const scrollBoxRef = useRef(null);
   const dragRef = useRef(null);
@@ -102,6 +104,7 @@ export default function PictureCanvas({
               'explorer-picture-line',
               line.kind === 'dashed' ? 'explorer-picture-line-dashed' : '',
               selectedLineId === line.id ? 'explorer-picture-line-selected' : '',
+              thread.includes(line) ? 'explorer-picture-line-threaded' : '',
             ].filter(Boolean).join(' ');
             const a11y = seg.ariaHidden
               ? { 'aria-hidden': 'true' }
@@ -127,6 +130,12 @@ export default function PictureCanvas({
               </svg>
             );
           }))}
+
+          {thread.length > 0 && (
+            <svg aria-hidden="true" className="explorer-picture-thread-over" width={layout.width} height={layout.height} viewBox={`0 0 ${layout.width} ${layout.height}`}>
+              <PictureThread routes={thread.map((l) => l.points)} />
+            </svg>
+          )}
 
           {layout.cards.map((card) => {
             // The trust lens's band for this card's concept, when the lens is on (ADR explorer-trust-lens/0001).

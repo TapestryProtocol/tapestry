@@ -2351,6 +2351,21 @@
 .explorer .explorer-graph-picture .explorer-picture-controls {
   gap: var(--space-2) 26px;
 }
+/* The thread to the chosen node (ADR tapestry-explorer-finish/0018). */
+.explorer .explorer-picture-thread-over {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+}
+.explorer .explorer-picture-thread-under,
+.explorer .explorer-picture-thread-line {
+  fill: none;                                /* each look gives the colour and the width */
+  pointer-events: none;
+}
+/* The thread takes the place of the line it runs along, whose square corners would stand out of its round ones. Its head stays. */
+.explorer .explorer-picture-line-threaded > path:first-child {
+  visibility: hidden;
+}
 
 /* Word Relationships tab (tapestry-explorer-connections #5; ADR 0002 Decision 4; B26). */
 .explorer .explorer-word-rel {

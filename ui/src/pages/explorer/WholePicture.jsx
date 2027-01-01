@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GRAPHICAL_WORDS as OWN, kindsDrawn } from '@tapestry/explorerConceptGraph';
 import { WORDS } from '@tapestry/explorerWords';
+import { wayTo } from '@tapestry/threads';
 import ConceptGraphCanvas from './ConceptGraphCanvas';
 import { usePanels } from './PanelsContext';
 import PictureZoom from './PictureZoom';
@@ -15,6 +16,7 @@ import PictureZoom from './PictureZoom';
  *   note                                   what stands over the drawing
  *   legend, status, children               what stands under it: the legend, then the zoom with `status` beside it, then
  *                                          the rest (ADR tapestry-explorer-finish/0017 Decision 2)
+ *   threadType                             the kind of line a thread runs along, in a graph's picture (ADR 0018)
  *   outlined                               the zoom's look on the Picture tab, where it has "Reading size" too
  *   linePoints                             how a line runs, where the layout is not a concept's
  *   reveal                                 { key, rects } while something more is shown for `key`. Once `rects` holds the
@@ -28,6 +30,7 @@ import PictureZoom from './PictureZoom';
 
 const ZOOM_STEP = 1.25;
 const NONE = new Set();
+const NO_LINES = [];
 const HOME = new Map();
 const isFolded = (e) => Boolean(e.folded && e.folded.length);
 
@@ -58,7 +61,7 @@ export function WholeKey({ graph, roleOf }) {
   );
 }
 
-export default function WholePicture({ title, graph, layout, words, previewOf, previewOfLine, linePoints = undefined, legend = null, status = null, note = null, outlined = false, reveal = null, children = null }) {
+export default function WholePicture({ title, graph, layout, words, previewOf, previewOfLine, linePoints = undefined, threadType = null, legend = null, status = null, note = null, outlined = false, reveal = null, children = null }) {
   const { preview, openPreview, closePreview } = usePanels();
 
   const [moved, setMoved] = useState(HOME);
@@ -93,6 +96,12 @@ export default function WholePicture({ title, graph, layout, words, previewOf, p
     return new Set(drawn.edges.filter((e) => (selected.line ? e.id === selected.line : e.from === selected.node || e.to === selected.node)).map((e) => e.id));
   }, [drawn, selected]);
 
+  // The thread to the chosen node, along the lines of `threadType` as they are drawn now.
+  const thread = useMemo(() => {
+    if (!threadType || !selected || !selected.node) return NO_LINES;
+    return wayTo(selected.node, graph.edges.filter((e) => e.type === threadType), (e) => drawn.edges.includes(e));
+  }, [threadType, graph, drawn, selected]);
+
   const controls = useRef(null);
   const onControls = useCallback((c) => { controls.current = c; }, []);
   const zoom = (by) => controls.current && controls.current.zoom(by);
@@ -126,6 +135,7 @@ export default function WholePicture({ title, graph, layout, words, previewOf, p
         words={words}
         selected={selected ? selected.node || null : null}
         lit={lit}
+        thread={thread}
         onControls={onControls}
         onSelectNode={onSelectNode}
         onSelectLine={onSelectLine}

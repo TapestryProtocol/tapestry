@@ -34,7 +34,7 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | NW | a sentence for a node that is not a word | NW1 to NW10 | 4.6 |
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
-| X | every other string | X1 to X268, X270 to X278, X280 to X303, X304 | 5 |
+| X | every other string | X1 to X268, X270 to X278, X280 to X303, X304, X305 | 5 |
 | AT | the words of a word's tab "Graphical View", which draws its Atoms | AT1 to AT15 | 5.24 |
 | HA | the words of the two Health Audit tabs: the whole graph's, with a placeholder for a tapestry's (HA1 to HA10), a concept's (HA11 to HA25), the whole graph's "JSON Schemas and Property Trees" (HA26 to HA36), its "Overview" (HA37 to HA39, HA56), its "Node Status" (HA40 to HA55), and its "Node Reduction" (HA57 to HA74) | HA1 to HA74 | 5.16, 5.23, 5.25, 5.26, 5.27, 5.28 |
 | CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH219 with CH310 (a property's values from a concept, story 16; CH219 and CH310 by the owner's decision 3 on ADR 0016), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task; CH320 to CH358 for firmware safety and firmware's own items (Loom A12.15.c and A12.15.d; CH354 to CH358 from story 4's addition of 2026-12-21), with CH359 set aside for them; CH360 to CH369 for making a word's Atoms (story 2 of the epic `node-reduction-verdict`); CH400 to CH453 for a concept's sets workspace (Loom A12.16.c, for the stories A12.16.d to A12.16.g), from the range CH400 to CH499 that the epic A12.16 keeps; CH455, beside CH49, for a name that other words' fields still use (graph-operations-first-slice story 136). CH311 to CH319 and CH370 to CH399 stay free | 4.9 |
@@ -1156,7 +1156,7 @@ The rows keep the order of the screens, in twenty-two groups. Nine X ids stand o
 | 5.14 Set, property, JSON Schema and graph nodes | X146 to X158 |
 | 5.15 A relationship's page, and nodes that are not words | X159 to X167 |
 | 5.16 Nodes table and a tapestry's page | X168 to X170, L22, X171, X172, HA1 to HA10, X244 to X246, X173 to X176 |
-| 5.17 A concept's tabs and the pictures | X177 to X186, L9, X187 to X190 |
+| 5.17 A concept's tabs and the pictures | X177 to X186, L9, X187 to X190, X305 |
 | 5.18 Panels | X191 to X195 |
 | 5.19 Advanced | X196 to X203, L23, X204 to X207, L18, X208 to X210, L15, X211 |
 | 5.20 The sheets and the trail screen | X214, X215, L2, L3, X216 to X240 |
@@ -1518,6 +1518,7 @@ See [R3-DogPictureMain](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboa
 | X188 | under a picture, with the link "Open {table}" | "{table} holds the same content as a table." | {table}: Concepts, Sets, Properties or Core nodes |
 | X189 | a picture's box while the Explorer reads the picture | "Drawing the picture of {name}…" | {name}: "the whole graph", a tapestry or a concept |
 | X190 | the picture of a tapestry that lists no concept | "Nothing to draw. This tapestry lists no concept." | none |
+| X305 | the last line of the legend under a graph's three pictures. Proposed 2027-01-01 (ADR `tapestry-explorer-finish/0018`) | "Thread: the way to the node you selected." | none |
 
 ### 5.18 Panels
 

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { WORDS, fill } from '@tapestry/explorerWords';
 import { legendLines } from '@tapestry/explorerPicture';
+import { ThreadSample } from './PictureThread';
 import PictureZoom from './PictureZoom';
 import TypeName from './TypeName';
 
@@ -10,7 +11,8 @@ import TypeName from './TypeName';
  *
  * Order (ADR tapestry-explorer-finish/0017 Decision 2): two-line X182 legend, X180 zoom and view controls, optional L9 +
  * X186 relationship-type choice buttons, `children`, which are the trust controls of a graph's picture, the X181
- * instruction sentence, and X188 with the "Open {table}" link. `outlined` is the zoom's look on the Picture tab.
+ * instruction sentence, and X188 with the "Open {table}" link. `outlined` is the Picture tab: the zoom's look there,
+ * and the legend's line for the thread, which only those pictures have (ADR 0018).
  *
  * The picture "Concept headers only" (ADR tapestry-explorer-concept-headers-only/0001 Decision 5) passes `legend`, the
  * items of X250 each with the dash of its sample line or none, `types`, X251, and `tableWords`, X263, in place of X182,
@@ -25,6 +27,10 @@ function KindSample({ type }) {
       <path className="explorer-picture-arrow" d="M 30 0 L 39 4 L 30 8 Z" />
     </svg>
   );
+}
+
+function ThreadLine() {
+  return <li className="explorer-picture-legend-item body-small"><ThreadSample /><span>{WORDS.X305}</span></li>;
 }
 
 export default function PictureFoot({
@@ -57,6 +63,7 @@ export default function PictureFoot({
               <span>{item.text}</span>
             </li>
           ))}
+          {outlined && <ThreadLine />}
         </ul>
       ) : (
       <ul className="explorer-picture-legend">
@@ -87,6 +94,7 @@ export default function PictureFoot({
             <span>{dashedLegend}</span>
           </li>
         )}
+        {outlined && <ThreadLine />}
       </ul>
       )}
 
