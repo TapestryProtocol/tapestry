@@ -16,6 +16,8 @@
  *   S-class (source sentinels) — guards the ADR decisions behavior can't cheaply catch:
  *     verifyEvent is used, session.nsec is never assigned, regenerate() is called, and the
  *     paste-your-nsec page is retired.
+ *   Story 40 (ADR security-auth-exposure/0018): the accepted sign-in texts are the ones the signers sign. What both
+ *     sign-in routes answer to a text is held in test/sign-in-handshake.test.js.
  *
  * The REJECT/reframe/regenerate/sentinel tests FAIL against current code (today login trusts
  * pubkey + challenge with no signature check, verify sets session.pubkey pre-auth, there is no
@@ -82,13 +84,13 @@ function mkSession(init = {}) {
 
 const bogus = (over = {}) => ({
   kind: 22242, pubkey: 'a'.repeat(64), created_at: nowS(),
-  tags: [['challenge', 'X']], content: '',
+  tags: [['challenge', 'X']], content: require(AUTH).SIGN_IN_TEXTS[0],
   id: '0'.repeat(64), sig: '0'.repeat(128), ...over,
 });
 
 function mintSigned(sk, { challenge, kind = 22242, created_at } = {}) {
   const { finalizeEvent } = nostr();
-  const tmpl = { kind, created_at: created_at ?? nowS(), tags: [['challenge', challenge]], content: '' };
+  const tmpl = { kind, created_at: created_at ?? nowS(), tags: [['challenge', challenge]], content: require(AUTH).SIGN_IN_TEXTS[0] };
   // round-trip, as the codebase does (event-page-read-path.test.js:51)
   return JSON.parse(JSON.stringify(finalizeEvent(tmpl, sk)));
 }
@@ -240,6 +242,24 @@ t('S: a successful login regenerates the session (fixation defense)', async () =
 
 t('S: the paste-your-nsec sign-in page is retired', async () => {
   assert(!fs.existsSync(NSEC_PAGE), 'public/pages/sign-in-with-nsec.html still exists — the nsec paste flow must be retired.');
+});
+
+// ── Story 40: the accepted texts are the ones the sign-in pages and the command line sign ──
+
+t('the sign-in texts are the ones that the sign-in pages and the command line sign', async () => {
+  const { SIGN_IN_TEXTS } = require(AUTH);
+  const signed = { 'clients/cli/src/signin.js': require(path.join(ROOT, 'clients/cli/src/signin.js')).SIGN_IN_CONTENT };
+  for (const file of ['ui/src/context/AuthContext.jsx', 'public/pages/sign-in.html', 'public/pages/sign-in-owner.html']) {
+    const texts = [...(readSafe(path.join(ROOT, file)) || '').matchAll(/\bcontent:\s*'([^']*)'/g)].map((m) => m[1]);
+    assert(texts.length === 1, `${file} signs one text; found ${JSON.stringify(texts)}.`);
+    signed[file] = texts[0];
+  }
+  for (const [file, text] of Object.entries(signed)) {
+    assert(SIGN_IN_TEXTS.includes(text), `${file} signs ${JSON.stringify(text)}, which is not in the server's list ${JSON.stringify(SIGN_IN_TEXTS)}.`);
+  }
+  const unused = SIGN_IN_TEXTS.filter((text) => !Object.values(signed).includes(text));
+  assert(unused.length === 0, `each text in the list is signed by one of them; not signed: ${JSON.stringify(unused)}.`);
+  assert(Object.isFrozen(SIGN_IN_TEXTS), 'the list is frozen.');
 });
 
 /* ─────────────── Run ─────────────── */

@@ -24,6 +24,9 @@ const AUTH_EVENT_KINDS = new Set([22242, 27235]);
 // Freshness bound on the signed event's created_at — secondary to the single-use, session-
 // bound challenge; it only rejects absurdly old / future timestamps.
 const AUTH_EVENT_MAX_AGE_S = 600; // ±10 min
+// The texts a sign-in signs, as the event's content: the React app's and the command line's, then the legacy static
+// sign-in pages' (ADR security-auth-exposure/0018).
+const SIGN_IN_TEXTS = Object.freeze(['Tapestry authentication', 'Brainstorm Control Panel Authentication']);
 
 /**
  * Verify a signed login challenge. Returns { ok, reason }.
@@ -44,6 +47,16 @@ function verifyLoginEvent(event, { challenge, expectedPubkey }) {
     let verified = false;
     try { verified = _verifyEvent(JSON.parse(JSON.stringify(event))) === true; } catch { verified = false; }
     return verified ? { ok: true } : { ok: false, reason: 'bad signature' };
+}
+
+/**
+ * Verify a sign-in: the signed challenge, with one of the sign-in texts as its content, exactly. Returns { ok, reason }.
+ * Both sign-in routes ask this. verifyLoginEvent leaves the text to its caller (ADR security-auth-exposure/0018).
+ */
+function verifySignInEvent(event, expected) {
+    const result = verifyLoginEvent(event, expected);
+    if (!result.ok || SIGN_IN_TEXTS.includes(event.content)) return result;
+    return { ok: false, reason: 'not a sign-in text' };
 }
 
 /**
@@ -148,7 +161,7 @@ async function handleAuthLogin(req, res) {
         delete req.session.pendingAuth;
         delete req.session.challenge; // legacy field, if any
 
-        const result = verifyLoginEvent(event, { challenge: pending.challenge, expectedPubkey: pending.pubkey });
+        const result = verifySignInEvent(event, { challenge: pending.challenge, expectedPubkey: pending.pubkey });
         if (!result.ok) {
             return res.json({
                 success: false,
@@ -409,7 +422,7 @@ async function handleAuthLoginUser(req, res) {
         delete req.session.pendingAuth;
         delete req.session.challenge; // legacy field, if any
 
-        const result = verifyLoginEvent(event, { challenge: pending.challenge, expectedPubkey: pending.pubkey });
+        const result = verifySignInEvent(event, { challenge: pending.challenge, expectedPubkey: pending.pubkey });
         if (!result.ok) {
             return res.status(400).json({ success: false, message: 'Invalid signed event' });
         }
@@ -446,6 +459,7 @@ module.exports = {
     handleAuthTest,
     handleAuthVerifyUser,
     handleAuthLoginUser,
+    SIGN_IN_TEXTS,
     verifyLoginEvent,
     finalizeAuthenticatedSession,
     refusedWithoutHttps,

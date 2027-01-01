@@ -129,8 +129,8 @@ Tapestry uses **NIP-07** for authentication:
 
 1. Browser calls `window.nostr.getPublicKey()` to get the user's pubkey
 2. Server issues a challenge
-3. Browser signs a kind 22242 event with the challenge via `window.nostr.signEvent()`
-4. Server verifies the signature and creates a session
+3. Browser signs a kind 22242 event via `window.nostr.signEvent()`, with the challenge in a tag and the sign-in text `Tapestry authentication` as its content
+4. Server verifies the signature and the text, and creates a session
 
 User roles:
 - **Owner:** pubkey matches `BRAINSTORM_OWNER_PUBKEY` in config — full access including settings

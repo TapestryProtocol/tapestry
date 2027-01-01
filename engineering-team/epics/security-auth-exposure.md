@@ -55,6 +55,7 @@ The write surface signs events **as the instance's Tapestry Assistant** and can 
 36. `stories/security-auth-exposure/36-the-pages-for-a-passkey.md`: the button on the sign-in page, the page a one-time link opens, and a card in Settings, shown only while passkeys are on (ADR 0016). **In Progress**.
 38. `stories/security-auth-exposure/38-an-older-page-is-one-of-the-files-that-exist.md`: an older page is served by the name of a file that exists, and any other name gets a plain answer. **In Progress**.
 39. `stories/security-auth-exposure/39-the-owner-adds-a-first-passkey-in-settings.md`: an owner with no passkey adds the first one in Settings and approves it with the Nostr key (ADR 0017). **In Progress**.
+40. `stories/security-auth-exposure/40-a-sign-in-signs-one-of-the-sign-in-texts.md`: a sign-in is accepted when its event's content is one of the instance's sign-in texts (ADR 0018). **In Progress**.
 
 *(Further stories drawn at Planning as the work proceeds.)*
 
