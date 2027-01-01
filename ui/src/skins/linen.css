@@ -440,7 +440,7 @@
   box-shadow: var(--tp-lift);
   color: var(--tp-text);
 }
-[data-skin="2"] .explorer :is(.explorer-preview-panel, .explorer-health-audit-tabs) .explorer-tab.explorer-tab-current:is(*, :hover) {
+[data-skin="2"] .explorer .explorer-preview-panel .explorer-tab.explorer-tab-current:is(*, :hover) {
   background: var(--tp-block);
   box-shadow: none;
 }
@@ -850,6 +850,15 @@
   border-radius: 0;
   background: none;
   box-shadow: none;
+}
+[data-skin="2"] .explorer .explorer-health-audit-panel .explorer-reduction-key > li {
+  padding: 10px 0;
+  border-top: 1px solid var(--tp-line);
+}
+[data-skin="2"] .explorer .explorer-health-audit-panel .explorer-table-panel {
+  border: 1px solid var(--tp-line);
+  border-radius: var(--tp-round);
+  background: var(--tp-block);
 }
 
 /* ── 8. States ────────────────────────────────────────────────────────────────────────────────────────────────────── */

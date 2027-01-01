@@ -1231,6 +1231,28 @@
   border-color: transparent;
   background: none;
 }
+[data-skin="1"] .explorer .explorer-health-audit-panel .explorer-reduction-key > li {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  padding: 12px 18px;
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+  clip-path: polygon(var(--tp-slant) 0, 100% 0, calc(100% - var(--tp-slant)) 100%, 0 100%);
+}
+[data-skin="1"] .explorer .explorer-health-audit-panel .explorer-table-panel {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  border: 3px solid var(--tp-edge);
+  border-radius: var(--tp-round);
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+}
+@media (forced-colors: active) {
+  [data-skin="1"] .explorer .explorer-health-audit-panel .explorer-reduction-key > li {
+    clip-path: none;
+    border: 1px solid CanvasText;
+  }
+}
 
 /* ── 8. States ────────────────────────────────────────────────────────────────────────────────────────────────────── */
 /* A mark is its shape and its word, with no pill round it. Only a failure takes a colour. */

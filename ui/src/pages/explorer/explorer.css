@@ -1482,11 +1482,6 @@
   cursor: default;
 }
 
-/* The Health Audit's sub-tabs (HA2): the same tabs, in a row at the top of its card, inset as the
-   card's head is, so they read as part of the Health Audit tab and not as a second row of the graph's tabs. */
-.explorer .explorer-health-audit-tabs {
-  padding: var(--space-2) var(--space-4) 0;
-}
 /* What a sub-tab will show (HA3 to HA10): on the Overview two bulleted lists, the second list's opening line set apart
    from the first list. Inset as the card's head is, and no wider than reading text (V2). */
 .explorer .explorer-health-audit-plan {
@@ -1564,9 +1559,6 @@
 .explorer .explorer-audit-without {
   margin: 0;
   padding: 0 var(--space-4);
-}
-.explorer .explorer-audit .explorer-table .explorer-row-of {
-  white-space: nowrap;
 }
 /* "Node Status" for the whole graph (ADR graph-health-overview/0002 Decision 5): the checks, inset as the title is. */
 .explorer .explorer-audit > .explorer-status-checks-box {
@@ -1739,6 +1731,76 @@
 }
 .explorer .explorer-nodes-card .explorer-table .explorer-mark-cell {
   min-height: 1.5lh;
+}
+.explorer .explorer-health-audit-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.explorer .explorer-health-audit-head h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.2;
+}
+@media (max-width: 699px) {
+  .explorer .explorer-health-audit-head h2 {
+    font-size: 20px;
+  }
+}
+.explorer .explorer-health-audit-panel > .explorer-audit-overview,
+.explorer .explorer-health-audit-panel .explorer-health-audit-plan {
+  padding: 0;
+  max-width: 100%;
+}
+.explorer .explorer-health-audit-panel .explorer-health-audit-plan > :is(p, ul) {
+  max-width: var(--container-prose);
+}
+.explorer .explorer-health-audit-panel .explorer-audit > .explorer-card-lines,
+.explorer .explorer-health-audit-panel .explorer-audit > .explorer-status:not(:empty),
+.explorer .explorer-health-audit-panel .explorer-audit-title,
+.explorer .explorer-health-audit-panel .explorer-audit-summary,
+.explorer .explorer-health-audit-panel .explorer-audit-without,
+.explorer .explorer-health-audit-panel .explorer-reduction-summary,
+.explorer .explorer-health-audit-panel .explorer-reduction-way,
+.explorer .explorer-health-audit-panel .explorer-reduction-words {
+  padding-inline: 0;
+}
+.explorer .explorer-health-audit-panel .explorer-audit > .explorer-failure,
+.explorer .explorer-health-audit-panel .explorer-audit > .explorer-status-checks-box,
+.explorer .explorer-health-audit-panel .explorer-table-panel {
+  margin-inline: 0;
+}
+.explorer .explorer-health-audit-panel .explorer-audit .explorer-table .explorer-row-of {
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-health-audit-panel .explorer-reduction-way .explorer-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.explorer .explorer-health-audit-panel progress {
+  max-width: 100%;
+  width: 100%;
+}
+.explorer .explorer-health-audit-panel .explorer-table-panel {
+  min-width: 0;
+}
+.explorer .explorer-health-audit-panel .explorer-table-panel select.explorer-input {
+  min-height: var(--control-h);
+}
+@media (max-width: 860px) {
+  .explorer .explorer-health-audit-panel .explorer-reduction-key {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .explorer .explorer-health-audit-panel .explorer-table-panel {
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--space-3);
+  }
+  .explorer .explorer-health-audit-panel .explorer-reduction-picture {
+    white-space: normal;
+  }
 }
 
 /* "Overview": its cards one under another. A mounted card has --space-6 of padding and holds its title in h4, then

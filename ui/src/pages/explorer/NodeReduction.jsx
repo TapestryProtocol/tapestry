@@ -8,7 +8,10 @@ import { reductionReasonThreads, reductionThreads } from '@tapestry/threads';
 import Loom from '../../skins/Loom';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
+import { FoldedNamed } from './FoldedCell';
+import { usePanels } from './PanelsContext';
 import { Bars, Status } from './Reading';
+import ScrollBox from './ScrollBox';
 import { FAILED, IN } from './readAll';
 import { useNodeReduction } from './useNodeReduction';
 import { useTrailLinks } from './useTrail';
@@ -146,7 +149,7 @@ function InTheWay({ way, checking, onShow }) {
     <div className="explorer-reduction-way">
       <h3 id={heading} className="body">{WAY}</h3>
       <p className="body-small explorer-reduction-note">{way.lines.join(' ')}</p>
-      <div className="explorer-scroll explorer-woven">
+      <ScrollBox label={WAY} className="explorer-scroll explorer-woven">
         <Loom rows=":scope > table > tbody > tr" {...reductionReasonThreads(way.reasons)} tone={way.reasons.map(() => 'white')} />
         <table className="explorer-table" aria-labelledby={heading}>
           <thead><tr>{WAY_HEADS.map((h) => <th key={h} scope="col" className="caption">{h}</th>)}</tr></thead>
@@ -160,7 +163,7 @@ function InTheWay({ way, checking, onShow }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollBox>
     </div>
   );
 }
@@ -170,6 +173,7 @@ function Shown({ answer, checked, state, retryWords }) {
   const words = useRef(null);
   const [params, setParams] = useSearchParams();
   const location = useLocation();
+  const { folded } = usePanels();
   const reduction = useMemo(() => reductionOf(answer, checked, state, WORDS), [answer, checked, state]);
   const spec = useMemo(() => tableOf(reduction), [reduction]);
   const view = useMemo(() => readView(params, spec), [params, spec]);
@@ -180,7 +184,10 @@ function Shown({ answer, checked, state, retryWords }) {
   }, [onView, view]);
   const columns = useMemo(() => {
     const cells = { name: (row) => <NameCell row={row} />, state: (row) => <span className="explorer-reduction-state">{row.state.words}</span>, reasons: (row) => <WayCell row={row} /> };
-    return COLUMNS.map((c) => ({ ...c, cell: cells[c.key] }));
+    return COLUMNS.map((c) => {
+      if (c.key === 'name') return { ...c, cell: cells[c.key] };
+      return { ...c, cell: cells[c.key], fold: (row) => <FoldedNamed term={c.term}>{cells[c.key](row)}</FoldedNamed>, foldLine: c.key === 'reasons' };
+    });
   }, []);
   const checking = state === 'checking';
   // Until every word is in, what reads a state or a reason waits, and a view that asks for one shows every row.
@@ -219,6 +226,7 @@ function Shown({ answer, checked, state, retryWords }) {
             rowKey={(row) => row.id}
             rowName={nameOf}
             describe={noDescription}
+            folded={folded}
             address={location.key}
             panel={{ ...PANEL_WORDS, controls }}
           />

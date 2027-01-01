@@ -2,7 +2,6 @@ import { Navigate, NavLink, Outlet, useLocation, useOutletContext } from 'react-
 import { HEALTH_AUDIT_PARTS, healthAuditPath } from '@tapestry/explorerAddress';
 import { isGraphFailure } from '@tapestry/explorerFailure';
 import { WORDS, fill } from '@tapestry/explorerWords';
-import { Card } from './ds/Card';
 import { useGraph } from './GraphContext';
 import GraphFailurePanel from './GraphFailurePanel';
 import GraphHead from './GraphHead';
@@ -28,27 +27,30 @@ export default function HealthAuditPage() {
   const context = useOutletContext();
 
   if (graphKey && tapestryData.status === 'not-found') {
-    return <><PageLine /><NoNode tapestryKey={graphKey} /></>;
+    return <div className="explorer-phone-page" data-explorer-phone=""><PageLine /><NoNode tapestryKey={graphKey} /></div>;
   }
   if (graphKey && tapestryData.status === 'error' && isGraphFailure(tapestryData.failure)) {
-    return <><PageLine /><GraphFailurePanel failure={tapestryData.failure} onTryAgain={retryTapestry} /></>;
+    return <div className="explorer-phone-page" data-explorer-phone=""><PageLine /><GraphFailurePanel failure={tapestryData.failure} onTryAgain={retryTapestry} /></div>;
   }
 
+  const tabs = (
+    <nav className="explorer-tabs explorer-health-audit-tabs" aria-label={fill(WORDS.L4, { name: WORDS.X172[3] })}>
+      {HEALTH_AUDIT_PARTS.map((part, i) => (
+        <NavLink
+          key={part}
+          to={healthAuditPath(graphKey, part)}
+          end
+          className={({ isActive }) => (isActive ? 'explorer-tab explorer-tab-current body-small' : 'explorer-tab body-small')}
+        >
+          <span className="explorer-tab-words">{WORDS.HA2[i]}</span>
+        </NavLink>
+      ))}
+    </nav>
+  );
+
   return (
-    <PageColumns head={<GraphHead title={WORDS.X172[3]} />}>
+    <PageColumns head={<GraphHead title={WORDS.X172[3]} />} controls={tabs} title={WORDS.X172[3]} phone>
       <div className="explorer-health-audit-panel">
-        <nav className="explorer-tabs explorer-health-audit-tabs" aria-label={fill(WORDS.L4, { name: WORDS.X172[3] })}>
-          {HEALTH_AUDIT_PARTS.map((part, i) => (
-            <NavLink
-              key={part}
-              to={healthAuditPath(graphKey, part)}
-              end
-              className={({ isActive }) => (isActive ? 'explorer-tab explorer-tab-current body-small' : 'explorer-tab body-small')}
-            >
-              {WORDS.HA2[i]}
-            </NavLink>
-          ))}
-        </nav>
         <Outlet context={context} />
       </div>
     </PageColumns>
