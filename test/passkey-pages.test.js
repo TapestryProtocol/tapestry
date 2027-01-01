@@ -445,7 +445,7 @@ test('AC-4 to AC-8 the card: none, one, another here, a link, and removing', () 
 
     // The only one, which opened this session.
     await b.ask(1);
-    assert(text(b.row(1)).includes(P.card.only), 'the only one says what is left');
+    assert(text(b.row(1)).includes(P.card.onlyNoSigner), 'the only one says what is left');
     await b.press(P.card.remove, b.row(1));
     same((await t.app.ask({ path: '/api/auth/status', cookie: b.s.cookie })).json.authenticated, false, 'this session is over');
     same([b.says('status'), b.rows(), b.s.went], [[P.card.removed], [], ['/sign-in']], 'removed, and the page goes to where a person signs in');
@@ -555,7 +555,8 @@ test('#39 the first one, when a step goes wrong: nothing is added, and the next 
   await browser(t, { page: 'card', cookie, signer: owner }, async (b) => {
     await t.setUp(createDevice());
     await b.press(P.card.add);
-    same([b.says('status'), b.rows().length, b.s.signed], [[P.card.cancelled], 1, []], 'the page looks again and shows it');
+    same([b.says('status'), b.rows().length, b.s.signed], [[P.card.notFirst], 1, []], 'the page looks again and shows it');
+    assert(P.card.notFirst, 'in words of its own');
   });
   await browser(t, { page: 'card', cookie, signer: owner, lose: new Set([`${AT}/add`]) }, async (b) => {
     t.removeAll();
@@ -564,16 +565,30 @@ test('#39 the first one, when a step goes wrong: nothing is added, and the next 
     await b.press(P.card.add);
     same([b.says('alert'), b.rows()], [[ADMIN_WORDS.notReached], []], 'saved, and the answer lost');
     await b.press(P.card.add);
-    same([b.says('alert'), b.rows().length], [[], 1], 'the next press finds it');
+    same([b.says('alert'), b.says('status'), b.rows().length], [[], [P.card.notFirst], 1], 'the next press finds it');
   });
 }));
 
 test('#39 a browser that can\'t do it here has no button and says where to go', () => inApp({}, async (t) => {
   const cookie = await t.cookieOf(owner);
-  for (const [what, can] of [['no signer', { signer: null }], ['no passkeys', { signer: owner, canUse: false }]]) {
+  for (const [what, can, words] of [
+    ['no signer', { signer: null }, 'noSigner'],
+    ['no passkeys', { signer: owner, canUse: false }, 'browserCant'],
+    ['neither', { signer: null, canUse: false }, 'browserCant'],
+  ]) {
     await browser(t, { page: 'card', cookie, ...can }, async (b) => {
       await b.noSigner();
-      same([b.text(), b.labels()], [`${P.card.heading}${P.card.sentence}${P.card.noSigner}`, []], what);
+      assert(P.card[words], `there are words for ${what}`);
+      same([b.text(), b.labels()], [`${P.card.heading}${P.card.sentence}${P.card[words]}`, []], what);
+    });
+  }
+  // Removing the only one names the ways back that this browser has.
+  await t.setUp(createDevice());
+  for (const [signer, words] of [[owner, 'only'], [null, 'onlyNoSigner']]) {
+    await browser(t, { page: 'card', cookie, signer }, async (b) => {
+      if (!signer) await b.noSigner();
+      await b.ask(b.rows()[0]);
+      assert(P.card[words] && text(b.row(b.rows()[0])).includes(P.card[words]), `${words}; got ${show(text(b.row(b.rows()[0])))}`);
     });
   }
 }));

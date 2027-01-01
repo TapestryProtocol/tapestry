@@ -14,6 +14,8 @@
 | AC-1, AC-4 | the card with none: the Nostr key approves, the device makes the first one, and the row says how it came | `passkey-pages` |
 | AC-2 | a session alone adds none, and neither does a signature with any one thing wrong | `passkey-sign-in` |
 | AC-2 | a signature works once, for five minutes, in the session that asked and from the brain's own pages | `passkey-sign-in` |
+| AC-2 | a signature is used once, also by two requests that both read the session before either used it | `passkey-sign-in` |
+| AC-2 | a signature for one address saves nothing at another, also when the address changes after it | `passkey-sign-in` |
 | AC-2 | no signature stands in for another: signing in, adding a first one, removing | `passkey-sign-in` |
 | AC-2 | the question leaves the session before the answer is looked at, so a restart brings none back (one more case) | `passkey-sign-in` |
 | AC-3 | it is there only while the owner has none, also when two are added at the same moment | `passkey-sign-in` |
@@ -30,7 +32,7 @@ Each new test failed before the change, except the one for an admin, a stranger 
 
 Each of these was put into the server's file alone, and at least one test failed: the text not compared, the text without the
 address, the signature not checked, no look for a passkey when asked, none when saving, the question not taken out of the
-session, and a first passkey that says it came by another passkey.
+session, a question used twice, the address not kept with the question for the device, and a first passkey that says it came by another passkey.
 
 ## By hand, in a browser
 

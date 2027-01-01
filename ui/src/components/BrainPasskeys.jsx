@@ -18,7 +18,7 @@ const canWait = (question) => Boolean(question) && Date.now() - question.askedAt
 const SAYS = {
   cancelled: C.cancelled,
   gone: C.cancelled,
-  notFirst: C.cancelled,
+  notFirst: C.notFirst,
   removed: C.cancelled,
   already: WORDS.passkeys.link.already,
   tooMany: C.tenAlready,
@@ -122,7 +122,7 @@ function PasskeyRow({ row, only, byPasskey, byNostr, busy, onRemove, placeFocus 
         <p className="brain-lately-name" id={`${id}question`}>{C.questionBefore}<span id={`${id}name`}>{name}</span>{C.questionAfter}</p>
         <div id={`${id}effect`}>
           <p className="brain-lately-who">{C.effect}</p>
-          {only && <p className="brain-lately-who">{C.only}</p>}
+          {only && <p className="brain-lately-who">{byNostr ? C.only : C.onlyNoSigner}</p>}
         </div>
         <div className="brain-admin-choices">
           {byPasskey && (
@@ -294,6 +294,9 @@ function Passkeys({ ownerPubkey }) {
     return refused ? { why: refused } : { options: next.body.options, askedAt };
   }
 
+  let none = C.none;
+  if (!byPasskey) none = C.browserCant;
+  else if (signer === false) none = C.noSigner;
   const askedToAdd = isFirst ? C.signThenMake : C.approveThenMake;
   const onAdd = () => run(canWait(kept.current) ? WORDS.passkeys.signIn.waiting : askedToAdd, async () => {
     const { options, askedAt, why } = await askForNew();
@@ -377,7 +380,7 @@ function Passkeys({ ownerPubkey }) {
           ))}
         </ul>
       )}
-      {isFirst && <p className="brain-status">{byPasskey && signer !== false ? C.none : C.noSigner}</p>}
+      {isFirst && <p className="brain-status">{none}</p>}
       {full && <p className="brain-status">{C.tenAlready}</p>}
       <p className="brain-status" role="status">{says}</p>
       {wrong && <p className="brain-inline-error" role="alert">{wrong}</p>}

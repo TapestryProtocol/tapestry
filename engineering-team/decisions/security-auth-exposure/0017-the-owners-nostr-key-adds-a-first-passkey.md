@@ -25,15 +25,15 @@ Settings, approved with the Nostr key.
 ## Decision
 
 1. **The approval.** The server asks a question for a first passkey and for nothing else, and gives the text to sign:
-   `Add a passkey to <address>`, with the whole address. The owner's Nostr key signs that text with the question in it. The
+   `Add a passkey to <address>`, with the whole address. The owner's Nostr key signs that text with the question in it, and the passkey is saved for that address alone. The
    server compares the text whole and checks the signature, its time and its key. Then the device is asked to make the passkey,
    with every check of ADR 0016 Decision 5.
 2. **The question.** It is kept as every other one is (ADR 0016 Decision 5): in the session that asked, for a request from the
    instance's own pages, for five minutes and one answer. A signature for signing in, for adding or for removing is good for that
    alone.
 3. **Only while the owner has none.** The server looks when it is asked, when the signature comes, and in the step that saves. Of two
-   first passkeys made at the same moment, one is saved. An owner who removed or lost every passkey has none, and can add a first
-   one again.
+   first passkeys made at the same moment, one is saved. An owner who removed every passkey has none, and can add a first one again.
+   A passkey on a lost device counts until it is removed, which the Nostr key can do.
 4. **How each passkey came.** The list says it for each: with a link, with another passkey, or with the Nostr key. So do the audit
    line and the host's `--list`. It is read from what is stored already: the link a passkey was made with and the passkey that
    approved it. One with neither came by the Nostr key, so the file keeps its form.

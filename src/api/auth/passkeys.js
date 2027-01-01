@@ -132,13 +132,13 @@ function noneYet() {
   if (live().length > 0) throw new Refusal('not-first');
 }
 
-/** Ask for a new passkey; `more` goes with the question. → the options for the device. */
+/** Ask for a new passkey; the address and `more` go with the question. → the options for the device. */
 async function askForNew(req, more) {
   roomForOneMore();
-  const { siteId, owner } = here();
+  const { origin, siteId, owner } = here();
   const handle = files().store.handleFor(owner) || crypto.randomBytes(32).toString('base64url');
   const options = await verify().newPasskeyOptions({ siteId, handle, known: live() });
-  wait(req, { ...more, challenge: options.challenge, handle });
+  wait(req, { ...more, challenge: options.challenge, handle, address: origin });
   return options;
 }
 
@@ -150,12 +150,13 @@ function howAdded({ link, by }) {
 
 /**
  * Save the new passkey in this answer; → its { n, mark }. `link` is the name of the link it came by, or null, and `by` the
- * number of the passkey that approved it, or null. `stillGood` is asked after the answer is checked, in the same step that
+ * number of the passkey that approved it, or null. What approved it was for one address, so the question is good for that
+ * one alone. `stillGood` is asked after the answer is checked, in the same step that
  * saves. The audit line is written first, and nothing is saved without it.
  */
 async function saveNew(answer, question, { link, by, stillGood }) {
   const { origin, siteId, owner } = here();
-  const made = await verify().newPasskey(answer, { origin, siteId, challenge: question.challenge });
+  const made = question.address === origin && await verify().newPasskey(answer, { origin, siteId, challenge: question.challenge });
   if (!made) throw new Refusal('not-accepted');
   stillGood();
   const { store, audit } = files();
