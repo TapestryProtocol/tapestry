@@ -6230,6 +6230,85 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* Findings and search results */
+.explorer .explorer-findings {
+  align-items: stretch;
+  padding: 0;
+  min-width: 0;
+}
+.explorer .explorer-findings > button {
+  align-self: flex-start;
+}
+.explorer .explorer-findings .explorer-tight {
+  width: 100%;
+  border-style: dashed;
+  border-width: var(--line-1);
+}
+.explorer .explorer-findings .explorer-rule-list {
+  width: 100%;
+  gap: var(--space-1);
+}
+.explorer .explorer-findings .explorer-rule-list > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-findings .explorer-wefts {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.explorer .explorer-findings .explorer-weft-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.explorer .explorer-findings .explorer-weft-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.explorer .explorer-findings .explorer-weft-table th,
+.explorer .explorer-findings .explorer-weft-table td {
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-findings .explorer-demo {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.explorer .explorer-findings .explorer-demo-list {
+  width: 100%;
+}
+.explorer .explorer-findings .explorer-demo-list > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2) var(--space-4);
+}
+.explorer .explorer-findings .explorer-demo-list > li > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.explorer .explorer-findings .explorer-broken-ends {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--line-1) solid currentColor;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 860px) {
+  .explorer .explorer-findings .explorer-rule-list > li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .explorer .explorer-findings .explorer-demo-list > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* firmware-safety-switch #4: the restore and the move back (ADR firmware-safety-switch/0004) */
 /* "Restore firmware's version…" stands at the right end of a word's title row, before "Delete {name}…": the two stand
    together in .explorer-title-controls, as a concept's two title controls do, so under 1024 px they share one row under

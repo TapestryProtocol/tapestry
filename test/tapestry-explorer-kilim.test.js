@@ -238,6 +238,10 @@ const KILIM_OWN = new Map([
   ['@media (max-width: 699px) :: [data-skin="1"] h1.bs-login-error-title', '28px page heading on narrow screens per size scale'],
   ['@media (min-width: 601px) :: [data-skin="1"]:has(.bs-login-error-backdrop) .bsp-page > .bs-login-error-modal', 'hide sign-in card behind centred LoginErrorModal above the 600px bottom-sheet width'],
   ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-health-audit-panel .explorer-reduction-key > li', 'unclips leaning split-bar key bars so forced colours keep a full border'],
+  ['[data-skin="1"] .explorer .explorer-findings .explorer-weft-table', 'vertical gap between weft row bars; Linen rows touch with hairlines'],
+  ['[data-skin="1"] .explorer .explorer-findings .explorer-weft-table tbody tr', 'each weft row is a bar on the Kilim ground'],
+  ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-findings .explorer-rule-list > li', 'unclips leaning rule bars so forced colours keep a full border'],
+  ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-findings .explorer-weft-table tbody tr > :is(th, td)', 'draws top and bottom cell borders on weft rows in forced colours'],
 ]);
 
 const needKilim = () => {

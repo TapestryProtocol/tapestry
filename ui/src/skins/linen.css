@@ -1231,6 +1231,49 @@
   }
 }
 
+/* Findings and search results */
+[data-skin="2"] .explorer .explorer-findings .explorer-tight {
+  border: 1px dashed var(--tp-edge);
+  border-radius: var(--tp-round);
+  background: transparent;
+  color: var(--tp-text);
+}
+[data-skin="2"] .explorer .explorer-findings .explorer-tight-title {
+  color: var(--tp-text);
+}
+[data-skin="2"] .explorer .explorer-findings .explorer-rule-list {
+  gap: 0;
+}
+[data-skin="2"] .explorer .explorer-findings .explorer-rule-list > li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--tp-line);
+}
+[data-skin="2"] .explorer .explorer-findings .explorer-rule-holds {
+  color: var(--tp-text);
+}
+[data-skin="2"] .explorer .explorer-findings .explorer-rule-broken {
+  color: var(--tp-fail);
+}
+[data-skin="2"] .explorer .explorer-findings .explorer-weft-table tbody tr > :is(th, td) {
+  padding: 10px 14px 10px 0;
+  border-bottom: 1px solid var(--tp-line);
+}
+[data-skin="2"] .explorer .explorer-findings .explorer-demo {
+  border: 1px dashed var(--tp-edge);
+  border-radius: var(--tp-round);
+  background: transparent;
+}
+[data-skin="2"] .explorer .explorer-findings .explorer-demo button[aria-disabled="true"] {
+  border-color: var(--tp-line);
+  color: var(--tp-text-soft);
+}
+@media (forced-colors: active) {
+  [data-skin="2"] .explorer .explorer-findings .explorer-demo button[aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}
+
 /* ── 12. The page a visitor signs in on, and the message a failed sign-in shows ───────────────────────────────────── */
 [data-skin="2"] body:has(.bsp-page) {
   background: var(--tp-ground);

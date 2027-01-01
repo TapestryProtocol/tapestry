@@ -1817,6 +1817,71 @@
   }
 }
 
+/* Findings and search results */
+[data-skin="1"] .explorer .explorer-findings .explorer-tight {
+  border: 2px dashed var(--tp-edge);
+  border-radius: var(--tp-round);
+  background: transparent;
+  color: var(--tp-text);
+}
+[data-skin="1"] .explorer .explorer-findings .explorer-tight-title {
+  color: var(--tp-text);
+}
+[data-skin="1"] .explorer .explorer-findings .explorer-rule-list {
+  gap: 5px;
+}
+[data-skin="1"] .explorer .explorer-findings .explorer-rule-list > li {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  padding: 12px 20px;
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+  clip-path: polygon(var(--tp-slant) 0, 100% 0, calc(100% - var(--tp-slant)) 100%, 0 100%);
+}
+[data-skin="1"] .explorer .explorer-findings .explorer-rule-holds {
+  color: var(--tp-on-bar);
+}
+[data-skin="1"] .explorer .explorer-findings .explorer-rule-broken {
+  color: var(--tp-fail);
+}
+[data-skin="1"] .explorer .explorer-findings .explorer-weft-table {
+  border-spacing: 0 5px;
+}
+[data-skin="1"] .explorer .explorer-findings .explorer-weft-table tbody tr {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+}
+[data-skin="1"] .explorer .explorer-findings .explorer-weft-table tbody tr > :is(th, td) {
+  padding: 10px 14px;
+  border-bottom: 0;
+}
+[data-skin="1"] .explorer .explorer-findings .explorer-demo {
+  border: 2px dashed var(--tp-edge);
+  border-radius: var(--tp-round);
+  background: transparent;
+}
+[data-skin="1"] .explorer .explorer-findings .explorer-demo button[aria-disabled="true"] {
+  border-color: var(--tp-on-off);
+  background: var(--tp-off);
+  color: var(--tp-on-off);
+}
+@media (forced-colors: active) {
+  [data-skin="1"] .explorer .explorer-findings .explorer-rule-list > li {
+    clip-path: none;
+    border: 1px solid CanvasText;
+  }
+  [data-skin="1"] .explorer .explorer-findings .explorer-weft-table tbody tr > :is(th, td) {
+    border-top: 1px solid CanvasText;
+    border-bottom: 1px solid CanvasText;
+  }
+  [data-skin="1"] .explorer .explorer-findings .explorer-demo button[aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}
+
 /* ── 12. The page a visitor signs in on, and the message a failed sign-in shows ───────────────────────────────────── */
 [data-skin="1"] body:has(.bsp-page) {
   background: var(--tp-ground);
