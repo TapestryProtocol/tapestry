@@ -12,6 +12,7 @@ const primaryLink = require('../../lib/primaryPropertyLink');
 const firmware = require('../../lib/routeFirmware');
 const firmwareLock = require('../../lib/routeFirmwareLock');
 const { regenerateJson } = require('../normalize/helpers');
+const eventless = require('../normalize/eventless');
 // A JSON schema's word types (ADR graph-operations-first-slice/0047 Decision 8).
 const { JSON_SCHEMA_WORD_TYPES } = require('../../lib/jsonSchemaWordTypes');
 
@@ -19,6 +20,12 @@ async function handleGenerateJsonSchema(req, res) {
   try {
     const { concept } = req.body;
     if (!concept) return res.status(400).json({ success: false, error: 'Missing concept name' });
+
+    // A concept with no event behind it goes through the operation that took this route's place (./eventless.js).
+    if (!firmwareLock.isInstallRequest(req)) {
+      const found = await eventless.findEventless({ concept, taPubkey: require('../../utils/assistantKeys').getOwnerAssistantPubkey() });
+      if (found) return found.error ? res.json({ success: false, error: found.error }) : await eventless.generateJsonSchema(req, res, found);
+    }
 
     // Find the concept header, JSON Schema, and Primary Property
     const rows = await runCypher(`

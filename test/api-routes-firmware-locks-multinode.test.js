@@ -1355,7 +1355,7 @@ function graphWithNewConcept() {
   return { graph: { nodes, rels, nextEid }, own, fields };
 }
 
-test('MN15: the older routes on a concept graph create-concept made: not found while its nodes have no event; with events, its property nodes are found and kept', () => {
+test('MN15: the older routes on a concept graph create-concept made: while its nodes have no event, create-property adds the property through graph add-property, unsigned, and the rest say not found; with events, its property nodes are found and kept', () => {
   const { graph, own, fields } = graphWithNewConcept();
   const calls = [
     ['generate-property-tree', { concept: 'gadget' }],
@@ -1367,6 +1367,14 @@ test('MN15: the older routes on a concept graph create-concept made: not found w
   const runOn = (g) => runChild({ batch: calls.map((c) => ({ ...c, graph: g })) }).outs;
   runOn(graph).forEach((out, i) => {
     const label = `${calls[i].route}, no event`;
+    // graph add-property takes create-property's place there (ADR graph-operations-first-slice/0142): the new one is
+    // added and the one that is there refused, and neither is signed.
+    if (calls[i].route.endsWith('/create-property')) {
+      const isNew = calls[i].body.name === 'weight';
+      assert(isNew ? out.res.body.success === true : out.res.body.success === false && /already (exists|has)/.test(out.res.body.error), `${label}: ${isNew ? 'added' : 'there already'}; got ${JSON.stringify(out.res)}`);
+      assert(out.publishedDelta === 0 && (isNew || out.nodesDelta === 0), `${label}: nothing published; got ${JSON.stringify(out).slice(0, 400)}`);
+      return;
+    }
     assert(out.res.body.success === false && /not found/.test(out.res.body.error), `${label}: not found; got ${JSON.stringify(out.res)}`);
     assert(out.publishedDelta === 0 && out.writesDelta === 0 && out.nodesDelta === 0, `${label}: nothing published or written; got ${JSON.stringify(out).slice(0, 400)}`);
   });
