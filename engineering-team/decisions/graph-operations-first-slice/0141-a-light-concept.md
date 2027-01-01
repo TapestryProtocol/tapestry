@@ -45,7 +45,8 @@ On two throwaway instances of firmware v2, 4 GB each, on one computer, 20 concep
 | | 300 light | 300 full |
 |---|---|---|
 | Time to make them | 26 s | 45 s |
-| Database entries each (nodes and relationships, the change entries' own included) | about 24 | about 89 |
+| Nodes in the database for each, with its tags and its change entry | 24 | 89 |
+| Relationships for each, counted the same way | 27 | 107 |
 | One `graph create-element` afterwards, from a shell | 684 ms | 811 ms |
 | Growth of the container's memory | about 50 MB | about 75 MB |
 | Growth of Neo4j's used heap, after a collection | about 6 MB | about 6 MB |
@@ -54,4 +55,14 @@ So a light concept is quicker to make and smaller in the graph. At this size it 
 
 On firmware v1 and v2, a light concept was made alone and in a batch, placed, given an element, renamed, filled out by each of the three writes, and deleted. `graph check-concept` and `rules check` passed each time, and `rules check-wire` found no broken end on v2. A firmware reinstall on v1 left the light concepts as they were.
 
-`lifecycle export-local` carries a light concept, and `lifecycle load-weft` loads it into another instance with no broken end. There it is a file's concept, not a light one: its JSON schema node is the top of its property tree, so `graph add-property` works and doesn't fill it out. `graph describe-concept` reports `missing-core-node` for it, as it does for every concept from a file, firmware's own included.
+`lifecycle export-local` carries a light concept, and `lifecycle load-weft` loads it into another instance with no broken end. There it is a file's concept, not a light one: its JSON schema node is the top of its property tree, so `graph add-property` works and doesn't fill it out. `graph describe-concept` reported `missing-core-node` for it, as for every concept from a file, until Amendment 1.
+
+## Amendment 1 (2027-01-01, proposed)
+
+After a review by the people who would use it.
+
+1. **A file's concept is described as whole.** `graph describe-concept` no longer reports `missing-core-node` for a concept a firmware v2 file brought with the same three nodes, whose JSON schema node is its property tree's top. `light` stays false for it: a write to its properties doesn't fill it out. One made here that lost any of its nodes is reported as before.
+2. **`no-free-address` says what to do.** It names the node that holds the address, in its words and as `node`. If nobody needs that node, delete it and try again. If it is needed, leave both and ask, or make a concept under another name and move the elements to it.
+3. **A backup carries light concepts.** On both firmware versions, a backup holding two light concepts was taken, the graph was changed, and the backup was restored. The counts and the set of keys matched what the backup recorded, and both concepts were light, whole and usable, and could still be filled out. On v2 such a backup was also uploaded to a second instance and restored there.
+4. **Going back to a build without this change.** Fill the light concepts out first. A graph that holds light ones is read by such a build with `missing-core-node` and `no-primary-property`, and `add-property` and `align-properties` refuse them there (`no-primary-property`). Nothing is lost: their elements can still be made and read, and the rules and the check wire pass. The way back is, **on this build**, `graph align-properties` for each concept whose `graph describe-concept` says `light` true, and then the older build. That was tried: the older build then found no problem, and added a property to one. An instance already on the older build has to come forward to this one for it. So a backup that holds light concepts should be restored on this build or a later one.
+5. **The row "Database entries each" counted nodes alone.** It is now two rows, counted again on 2027-01-01 on both firmware versions, with the same answer.

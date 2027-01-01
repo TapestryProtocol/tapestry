@@ -802,12 +802,15 @@ test('GB14: a ref of any other shape in a key input is the step\'s checker\'s in
   assert(refusedWith(a.req('ref-extra'), 400, 'invalid-input', { index: 1, op: 'add-relationship', as: null }).input === 'to', 'ref-extra names to');
 });
 
+/** A step's refusal, as a batch says it: its own words, then that no step was kept (ADR graph-operations-first-slice/0140 Amendment 1). */
+const kept = (words) => `${words} The whole batch was refused, and no step of it was kept.`;
+
 test('GB15: a refused step\'s answer, held whole: the step\'s own refusal plus step; nothing of any step kept', async () => {
   needBatch();
   const { a, file, before } = await refRun();
   const { a: sa } = await singles();
   const x = a.req('gb15');
-  const want = { success: false, error: sa.req('s-gb15').body.error, code: 'undeclared-type', rule: 'relationship-type-allowed', step: { index: 2, op: 'add-relationship', as: null } };
+  const want = { success: false, error: kept(sa.req('s-gb15').body.error), code: 'undeclared-type', rule: 'relationship-type-allowed', step: { index: 2, op: 'add-relationship', as: null } };
   assert(x.status === 409 && same(x.body, want), `exactly ${show(want)}; got ${x.status} ${show(x.body)}`);
   const after = S.readState(file);
   assert(!named(after, 'Refused Rover').length && !named(after, 'Refused Ann').length && entryNodes(after).length === entryNodes(before).length, 'no Rover, no Ann, no entry');
@@ -823,20 +826,20 @@ test('GB16: each refusal a step can meet in its guards or apply is the single ca
     const code = CODE_OF[id] || id;
     assert(s.body.code === code, `the single call is refused ${code}; got ${s.status} ${show(s.body).slice(0, 300)}`);
     refusedWith(x, s.status, code, { index: 1, op: name, as: null });
-    for (const f of ['error', 'rule', 'input']) assert(same(x.body[f], s.body[f]), `${id}: ${f} as the single call's; batch ${show(x.body[f])}, single ${show(s.body[f])}`);
+    for (const f of ['error', 'rule', 'input']) assert(same(x.body[f], f === 'error' ? kept(s.body[f]) : s.body[f]), `${id}: ${f} as the single call's; batch ${show(x.body[f])}, single ${show(s.body[f])}`);
   }
   const { a: ni } = await niRun();
   const n = ni.req('ni-batch');
   const ns = ni.req('ni-single');
   assert(ns.body.code === 'not-installed', `the single call with no assistant key is not-installed; got ${show(ns.body)}`);
   refusedWith(n, ns.status, 'not-installed', { index: 0, op: 'create-element', as: null });
-  assert(n.body.error === ns.body.error, `the words; batch ${show(n.body.error)}, single ${show(ns.body.error)}`);
+  assert(n.body.error === kept(ns.body.error), `the words; batch ${show(n.body.error)}, single ${show(ns.body.error)}`);
   const { a: en, before, file } = await enumRun();
   const e = en.req('en-batch');
   const es = en.req('en-single');
   assert(es.body.code === 'value-not-allowed', `the single call is value-not-allowed; got ${show(es.body).slice(0, 300)}`);
   refusedWith(e, es.status, 'value-not-allowed', { index: 1, op: 'create-element', as: null });
-  for (const f of ['error', 'rule', 'input']) assert(same(e.body[f], es.body[f]), `value-not-allowed's ${f} as the single call's`);
+  for (const f of ['error', 'rule', 'input']) assert(same(e.body[f], f === 'error' ? kept(es.body[f]) : es.body[f]), `value-not-allowed's ${f} as the single call's`);
   const after = S.readState(file);
   assert(same(graphPart(after), graphPart(before)), 'ENUM wrote nothing');
 });
@@ -1180,7 +1183,7 @@ test('GB42: pass 2 checks each step again once its references are keys: a made k
   const { a, file } = await round1Run();
   const { a: sa } = await singles();
   const b = refusedWith(a.req('bk'), 400, 'invalid-input', { index: 1, op: 'add-relationship', as: null });
-  assert(b.input === 'from' && b.error === sa.req('s-bk').body.error, `from, with the single call's words; batch ${show(b)}, single ${show(sa.req('s-bk').body)}`);
+  assert(b.input === 'from' && b.error === kept(sa.req('s-bk').body.error), `from, with the single call's words; batch ${show(b)}, single ${show(sa.req('s-bk').body)}`);
   assert(!named(S.readState(file), 'Bad Key').length, 'nothing written');
 });
 

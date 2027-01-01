@@ -25,6 +25,9 @@ As an agent building a graph, I want to make several concepts and put each in it
 - [ ] **AC5: The stored JSON is in line.** Given a batch made several concepts, then the Tapestry LMDB agrees with the graph for every node made, and a node that several steps owe is built once. When it can't be, each step that owed it says so.
 - [ ] **AC6: It says so.** The operation's words, the operations catalog and the CLI skill name the two steps, how a label is used, and about how many concepts to make in one call.
 - [ ] **AC7: Nothing else changes.** The other step kinds, and `create-concept` and `link-set` called alone, answer as they did, but for a concept header given to `link-set` or `unlink-set`, which now stands for its superset.
+- [ ] **AC8: Stop at a taken name, when asked** (added 2027-01-01, after a review by the people who would use it). Given a `create-concept` call or step with `ifExists` at `refuse`, when the name is one it would answer `already-exists` for, then it is refused `concept-exists`, naming the concept there, and a batch keeps nothing. Left out, it answers as before.
+- [ ] **AC9: See it first** (added 2027-01-01). Given a batch with `dryRun`, then each step answers what it would do, close names included, and nothing is written. A step that would be refused refuses the dry run.
+- [ ] **AC10: A refusal says what was kept** (added 2027-01-01). Given a step is refused, then the words say that no step of the batch was kept.
 
 ## Out of scope
 

@@ -176,7 +176,8 @@ async function writeStep(tx, op, inputs, context, at, batch = null) {
   const data = out && out.data && typeof out.data === 'object' ? { ...out.data } : {};
   if (out && out.dryRun === true) {
     if (batch) throw new Error(`${operation} answered a dry run inside a batch, which can't roll back one step alone`);
-    await keepFormats(tx, op, changes);
+    // A batch answers no changes of its own: `made` holds its steps' (ADR graph-operations-first-slice/0140 Amendment 1).
+    await keepFormats(tx, op, context && Array.isArray(context.made) ? context.made : changes);
     throw new RolledBack({ ...data, change: null });
   }
   data.change = changes.length ? await recordChange(tx, { at, caller: context.caller, operation, changes, batch, ruling: passedBy }) : null;
