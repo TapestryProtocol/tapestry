@@ -1350,3 +1350,14 @@
   padding: 12px 0;
   border-bottom: 1px solid var(--tp-line);
 }
+[data-skin="2"] .explorer .explorer-weft-files .data-table tbody tr > :is(th, td) {
+  padding: 10px 14px 10px 0;
+  border-bottom: 1px solid var(--tp-line);
+}
+[data-skin="2"] .explorer .tsm-dialog {
+  border: 1px solid var(--tp-line);
+  border-radius: var(--tp-round-sheet);
+  background: var(--tp-bar);
+  box-shadow: var(--tp-lift);
+  color: var(--tp-text);
+}

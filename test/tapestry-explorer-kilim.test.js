@@ -251,6 +251,9 @@ const KILIM_OWN = new Map([
   ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-node-reduction-tab .explorer-reduction-row', 'unclips leaning node-reduction rows in forced colours'],
   ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-raw-table > tbody > tr > :is(th, td)', 'draws forced-colours borders on raw property rows'],
   ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-compared-table > tbody > tr > :is(th, td)', 'draws forced-colours borders on compared rows'],
+  ['[data-skin="1"] .explorer .explorer-weft-files .data-table', 'vertical gap between Wefts row bars in Kilim'],
+  ['[data-skin="1"] .explorer .explorer-weft-files .data-table tbody tr', 'Wefts row bar ground in Kilim'],
+  ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-weft-files .data-table tbody tr > :is(th, td)', 'draws forced-colours borders on Wefts rows'],
 ]);
 
 const needKilim = () => {

@@ -2009,3 +2009,31 @@
     border-bottom: 1px solid CanvasText;
   }
 }
+[data-skin="1"] .explorer .explorer-weft-files .data-table {
+  border-collapse: separate;
+  border-spacing: 0 5px;
+}
+[data-skin="1"] .explorer .explorer-weft-files .data-table tbody tr {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+}
+[data-skin="1"] .explorer .explorer-weft-files .data-table tbody tr > :is(th, td) {
+  padding: 10px 14px;
+  border-bottom: 0;
+}
+[data-skin="1"] .explorer .tsm-dialog {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  border: 3px solid var(--tp-edge);
+  border-radius: var(--tp-round);
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+}
+@media (forced-colors: active) {
+  [data-skin="1"] .explorer .explorer-weft-files .data-table tbody tr > :is(th, td) {
+    border-top: 1px solid CanvasText;
+    border-bottom: 1px solid CanvasText;
+  }
+}
