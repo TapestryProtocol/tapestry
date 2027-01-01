@@ -777,6 +777,7 @@ test("FV49 a weft's fields and their schemas are its concept's, and what is made
   F.data(a, 'dogs');
   const d = F.data(a, 'dog');
   assert(shown(d) === 'breed:string:true: age:integer:false: tail:string:false:' && d.treeInLine === true, `${shown(d)} ${d.treeInLine}`);
+  assert(d.light === false && !d.problems.some((p) => p.code === 'missing-core-node'), `its three nodes are whole (ADR graph-operations-first-slice/0141 Amendment 1); got ${show(d.problems)}`);
   assert(d.properties[0].enumerates.concept === 'dogs#500003' && d.properties[0].description === 'What kind.' && d.properties[2].enumerates === null, show(d.properties));
   const section = d.schema.document.properties.dog;
   assert(Object.keys(section.properties).join() === 'name,slug,description,breed,age' && section.required.join() === 'breed' && section.properties.age.minimum === 0, show(section));

@@ -19,6 +19,10 @@
  *   LC9 [AC4] a renamed light concept fills out under its new name
  *   LC10 [AC6] a batch makes light ones, and its answer says so
  *   LC11 [AC2] the audit routes' row
+ *   LC12 [AC3] a relationship from a light header, and one to it
+ *   LC13 [AC3] an element with fields, one that fits and one that doesn't, as in a full concept
+ *   LC14 [AC3] add-to-concept, a set under it with an element, and unlink-set
+ *   LC15 (ADR 0141 Amendment 1) a file's concept, whose three nodes are whole too, is described with nothing missing
  */
 
 const path = require('path');
@@ -172,6 +176,7 @@ test('LC7 [AC4]: another node at an address the fill needs refuses it', async ()
   const r = W.run(w, [post('w', 'align-properties', { concept: m.key })]);
   const x = r.req('w');
   assert(x.status === 409 && x.body.code === 'no-free-address' && x.body.error.includes(address), `LC7: got ${x.status} ${show(x.body)}`);
+  assert(x.body.node && x.body.node.tapestryKey === '00000000-0000-4000-8000-0000000000cd' && x.body.error.includes('delete-node'), `LC7: naming the node there and what to do; got ${show(x.body)}`);
 });
 
 test('LC8 [AC5]: a concept with some of the five is broken, as before', async () => {
@@ -212,6 +217,75 @@ test("LC11 [AC2]: the audit routes' row is light with the first three alone", ()
   assert(LIGHT.lightRow(row({})) === true, 'LC11: three alone');
   for (const k of ['primaryProp', 'properties', 'coreGraph', 'conceptGraph', 'ptGraph']) assert(LIGHT.lightRow(row({ [k]: true })) === false, `LC11: not with ${k}`);
   for (const k of ['superset', 'schema']) assert(LIGHT.lightRow(row({ [k]: false })) === false, `LC11: nor without ${k}`);
+});
+
+const relType = (state) => state.nodes.find((n) => n.props.uuid === `39998:${S.TA}:relationship-type`).props.tapestryKey;
+const stillLight = (r, id) => assert(r.data('d').light === true && !r.data('d').problems.length, `${id}: still light, no problem; got ${show([r.data('d').light, r.data('d').problems])}`);
+
+test('LC12 [AC3]: a relationship runs from a light header, and to one', async () => {
+  const m = await made();
+  const w = copyOf(m, 'light-rel-');
+  const day = W.run(w, [post('p', 'create-concept', { name: 'day' })]).data('p').concept.conceptHeader;
+  const r = W.run(w, [
+    post('t', 'create-element', { concept: relType(W.stateOf(w)), name: 'subsumes', fields: { alias: 'SUBSUMES', description: 'a wide concept to a narrower one' } }),
+    post('to', 'add-relationship', { from: day, to: m.key, type: 'SUBSUMES' }),
+    post('from', 'add-relationship', { from: m.key, to: day, type: 'SUBSUMES' }),
+    get('d', 'describe-concept', { concept: m.key }),
+  ]);
+  for (const id of ['t', 'to', 'from']) r.data(id);
+  for (const [a, b] of [[day, m.key], [m.key, day]]) assert(W.relsOf(r.state(), { type: 'SUBSUMES', from: a, to: b }).length === 1, 'LC12: one each way, between the headers');
+  stillLight(r, 'LC12');
+});
+
+test('LC13 [AC3]: an element with fields is made or refused as in a full concept', async () => {
+  const [m, f] = [await made(), await full()];
+  const answers = [m, f].map((x) => {
+    const r = W.run(copyOf(x, 'light-fields-'), [
+      post('ok', 'create-element', { concept: x.key, name: 'Tuesday', fields: { description: 'Wet.', inches: 2 } }),
+      post('bad', 'create-element', { concept: x.key, name: 'Wednesday', fields: { description: 7 } }),
+      get('d', 'describe-concept', { concept: x.key }),
+    ]);
+    const json = W.jsonOf(r.state(), r.data('ok').element.tapestryKey).rainyDay;
+    assert(json.description === 'Wet.' && json.inches === 2, `LC13: the fields are kept; got ${show(json)}`);
+    return { r, json, bad: [r.req('bad').status, r.req('bad').body.code] };
+  });
+  assert(answers[0].bad[0] >= 400 && show(answers[0].bad) === show(answers[1].bad) && show(answers[0].json) === show(answers[1].json), `LC13: the same for both; got ${show(answers.map((a) => [a.bad, a.json]))}`);
+  stillLight(answers[0].r, 'LC13');
+});
+
+test('LC14 [AC3]: add-to-concept, a set under it, and unlink-set', async () => {
+  const m = await made();
+  const w = copyOf(m, 'light-sets-');
+  const first = W.run(w, [
+    post('p', 'create-concept', { name: 'day' }),
+    post('s', 'create-set', { parent: m.d.concept.nodes.superset, name: 'wet weeks' }),
+  ]);
+  const day = first.data('p').concept.conceptHeader;
+  const set = first.data('s');
+  const setKey = (set.set || set.element || set).tapestryKey;
+  const el = W.run(w, [post('e', 'create-element', { concept: day, name: 'Tuesday' })]).data('e').element.tapestryKey;
+  const r = W.run(w, [
+    post('a', 'add-to-concept', { node: el, concept: m.key }),
+    post('in', 'create-element', { concept: m.key, name: 'Monday', set: setKey }),
+    post('l', 'link-set', { set: m.key, parent: day }),
+    post('u', 'unlink-set', { set: m.key, parent: day }),
+    get('list', 'list-elements', { concept: m.key }),
+    get('d', 'describe-concept', { concept: m.key }),
+  ]);
+  for (const id of ['a', 'in']) r.data(id);
+  assert(r.data('l').outcome === 'linked' && r.data('u').outcome === 'unlinked', `LC14: linked, then unlinked; got ${show([r.data('l').outcome, r.data('u').outcome])}`);
+  const names = r.data('list').elements.map((n) => n.name).sort();
+  assert(show(names) === show(['Monday', 'Tuesday']), `LC14: its elements, one through the set; got ${show(names)}`);
+  stillLight(r, 'LC14');
+});
+
+test('LC15: wholeWithThree tells a light concept, a file\'s, and a broken one apart', async () => {
+  const nodes = Object.fromEntries([...THREE.map((r) => [r, `k-${r}`]), ...FIVE.map((r) => [r, null])]);
+  const given = (rows) => async () => rows;
+  assert(await LIGHT.wholeWithThree(given([]), nodes, 'h') === 'light', 'LC15: no top: light');
+  assert(await LIGHT.wholeWithThree(given([{ key: 'k-jsonSchema', schema: true }]), nodes, 'h') === 'file', 'LC15: its JSON schema node is the top: a file\'s');
+  assert(await LIGHT.wholeWithThree(given([{ key: 'other', schema: false }]), nodes, 'h') === null, 'LC15: a top that is no schema node: neither');
+  assert(await LIGHT.wholeWithThree(given([]), { ...nodes, superset: null }, 'h') === null, 'LC15: one of the three gone: neither');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

@@ -25,7 +25,8 @@ const { LIGHT_ROLES, OTHER_ROLES, lightOf } = require('./_light');
 const { refreshedList } = require('./_refresh');
 
 const FILLED_OUT = Object.freeze({ type: 'boolean', description: "Whether the concept was light (graph create-concept's `light`) and this call first made the five core nodes and the property nodes it was made without; it is an ordinary concept from then on" });
-const HELD = 'MATCH (n:NostrEvent|TapestryNode) WHERE n.uuid IN $uuids RETURN n.uuid AS uuid';
+const HELD = 'MATCH (n:NostrEvent|TapestryNode) WHERE n.uuid IN $uuids RETURN n.uuid AS uuid, n.tapestryKey AS key, n.name AS name, n.pubkey AS author ORDER BY uuid';
+const text = (x) => (typeof x === 'string' ? x : null);
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
 /** The concept's names as conceptNodes takes them: its header's own, else worked out from its singular and plural. */
@@ -49,7 +50,7 @@ async function fillOut(tx, read, key, inst) {
   const built = K.conceptNodes({ names, d: facts.header.uuid.split(':').slice(2).join(':'), ta: inst.ta, requires: K.NEW_CONCEPT_REQUIRES });
   const uuids = OTHER_ROLES.map((r) => built.nodes[r].uuid);
   const [taken] = await read(HELD, { uuids });
-  if (taken) throw refusal(P.NO_FREE_ADDRESS.code, `${P.conceptLabel(facts.header)} is a light concept, and ${taken.uuid}, the address one of the core nodes it lacks would take, is another node's. Nothing changed.`, { input: 'concept' });
+  if (taken) throw refusal(P.NO_FREE_ADDRESS.code, `${P.conceptLabel(facts.header)} is a light concept, and ${taken.uuid}, the address one of the core nodes it lacks would take, is held by ${taken.name || 'another node'}${taken.key ? ` (tapestryKey ${taken.key})` : ''}. Nothing changed. Read that node with graph describe-node. If nobody needs it, delete it with graph delete-node and try again. If it is needed, leave both: ask your person, or make a concept under another name and move the elements to it.`, { input: 'concept', ...(taken.key ? { node: { tapestryKey: taken.key, name: text(taken.name), author: text(taken.author) } } : {}) });
 
   // The property nodes come from the schema the concept holds, when it can be read; else from the one it was made with,
   // and load then refuses it, or set-schema replaces it.

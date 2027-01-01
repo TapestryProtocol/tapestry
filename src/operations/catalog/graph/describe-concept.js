@@ -56,7 +56,7 @@ const PROBLEMS = Object.freeze({
   'tangled-tree': `a property node under more than one parent, or more than 32 levels down: it and what hangs under it are left out of properties; the first ${MAX_TANGLED} are named, one report each, and one more report counts the rest`,
   'tree-behind-schema': "the property tree and the schema differ (treeInLine false): for the instance's own concept, not firmware's, the next property write brings the tree in line",
   'definitions-behind': "the primary property, or a property with properties under it, doesn't hold their full definitions as their own nodes do: each such node is named with the fields that differ. The schema and what fits it are unaffected; for the instance's own concept, not firmware's while firmware safety is on, the next property write or graph align-properties brings them in line (graph set-schema alone when the schema isn't one the property writes can read), but for another author's node, which stays as it is and is reported apart. A field with no node of its own isn't judged here: that is tree-behind-schema",
-  'missing-core-node': "a core node is missing (not if light): concept.nodes holds null for it; where the primary property is missing and still in the graph, joined to nothing, it is named",
+  'missing-core-node': "a core node is missing (not if light, nor if a firmware v2 file brought it with three): concept.nodes holds null for it; where the primary property is missing and still in the graph, joined to nothing, it is named",
   'unreadable-elements': "sampled elements whose JSON can't be read: fieldsUsed.unreadable counts them",
   'schema-too-large': `a schema document over ${count(MAX_SCHEMA)} characters: schema.document is null`,
   'properties-cut': `more than ${count(MAX_PROPERTIES)} properties: the first ${count(MAX_PROPERTIES)}, in path order, are listed`,
@@ -287,9 +287,11 @@ async function describe(read, key, pov, D) {
   const concept = K.answerOf(h, roles.nodes);
   const label = `${h.names.singular || 'The concept'} (${h.uuid || key})`;
   const author = typeof h.author === 'string' && h.author ? h.author : null;
-  // A light concept lacks five of the eight on purpose (ADR graph-operations-first-slice/0141 Decision 2).
-  const light = await require('./_light').lightOf(read, roles.nodes, key);
-  const missing = light ? [] : K.ROLES.filter((r) => roles.nodes[r] === null);
+  // A light concept lacks five of the eight on purpose, and so does a file's (ADR graph-operations-first-slice/0141
+  // Decision 2 and Amendment 1).
+  const whole = await require('./_light').wholeWithThree(read, roles.nodes, key);
+  const light = whole === 'light';
+  const missing = whole ? [] : K.ROLES.filter((r) => roles.nodes[r] === null);
   // In the new shape of the link, a concept that lost its JSON Schema node is cut off from its primary property too.
   const cut = missing.includes('primaryProperty') ? await K.cutOffPrimaries(read, h.uuid) : [];
   const cutOff = cut.length ? ` Its primary property is still in the graph, cut off from it: ${cut.map((p) => `"${p.name || p.uuid}" (${p.uuid || p.key}, tapestryKey ${p.key})`).join(', ')}.` : '';
