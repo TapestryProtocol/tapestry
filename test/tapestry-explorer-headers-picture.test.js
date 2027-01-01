@@ -16,7 +16,7 @@
  * The read GET /api/tapestry/graph/concept-integration is answered from the saved read of the owner's instance
  * (test/helpers/conceptHeadersFixture.js): the whole graph, and the tapestries bot team, physics and reading list.
  *
- *   HP1  two choice links (X248) under the card's title, 44 px, the one in view marked current; the tab opens on
+ *   HP1  the choice of picture (X248) beside the title, 44 px, the one in view pressed; the tab opens on
  *        "Concepts with their supersets", unchanged, reading graph picture and not concept-integration; choosing "Concept
  *        headers only" pushes picture=headers and reads concept-integration?pov=everyone (with &tapestry= in a
  *        tapestry); Back returns; an address with picture=headers opens it; X249, the filter (X79), the box (L8)
@@ -33,8 +33,8 @@
  *        it stands for and opens L27 with its names and links; X184 and X258 open the relationships behind them; every
  *        preview has "Close"; a selected concept's preview has "Open" (X194[0], named AN4) to its page, and the
  *        previews of a line, a count, X184 and X258 have none (review round 1, Blocking 2; ADR Amendment 2)
- *   HP5  the filter mutes cards in place; the foot in order: X250 with three sample lines, X181, X180, L9 over X251
- *        pressed, X263 with "Open Concepts"; unpressing HAS_INSTANCE hides its lines, its count with its line of names
+ *   HP5  the filter mutes cards in place; the foot in order: X250 with three sample lines, X180, L9 over X251 pressed,
+ *        X181, X263 with "Open Concepts"; unpressing HAS_INSTANCE hides its lines, its count with its line of names
  *        and X258, and every card keeps its size and place
  *   HP6  "Fit all": one image named L29 with a mark for each card and a line for each line, no head and no control, the
  *        selected concept's name under its mark; "Reading size" returns
@@ -646,18 +646,17 @@ const integrationCalls = (app) => app.calls.filter((c) => c.op === 'concept-inte
 
 // ── HP1 to HP8 ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('HP1: two choice links (X248) under the title; the tab opens on "Concepts with their supersets" and reads graph picture; choosing "Concept headers only" pushes picture=headers and reads concept-integration; Back returns; the address reopens it; X249, X79 and L8', async () => {
+test('HP1: the choice of picture (X248), one pressed, beside the title; the tab opens on "Concepts with their supersets" and reads graph picture; choosing "Concept headers only" pushes picture=headers and reads concept-integration; Back returns; the address reopens it; X249, X79 and L8', async () => {
   const w = W();
   await withApp(PICTURE, {}, 'HP1 whole graph', async (app) => {
     let tree = app.env.tree;
     assert(app.calls.some((c) => c.op === 'picture') && integrationCalls(app).length === 0,
       `with no picture in the address the tab opens "${w.X248[0]}" and reads graph picture only (D64, D76); got ${show(app.calls.map((c) => c.op).filter(Boolean))}`);
     assert(hasText(tree, w.X185[0]), `"${w.X248[0]}" keeps its line X185`);
-    const current = all(tree, (x) => x.props && x.props['aria-current'] === 'page' && flat(vtext(x)) === w.X248[0])[0];
-    const other = linkNamed(tree, w.X248[1]);
-    assert(current && current.type !== 'button', `"${w.X248[0]}" stands as the choice in view, marked aria-current="page" (X248)`);
-    assert(other && other.props.href === headersPath(null), `"${w.X248[1]}" links to ${headersPath(null)}; got ${show(other && other.props.href)}`);
-    assert(hasClass(current, 'explorer-picture-choice') && hasClass(other, 'explorer-picture-choice'), `both choices carry explorer-picture-choice, the 44 px row (${PLAN})`);
+    const current = buttonNamed(tree, w.X248[0]);
+    const other = buttonNamed(tree, w.X248[1]);
+    assert(pressed(current) && other && !pressed(other), `"${w.X248[0]}" stands as the choice in view, pressed (X248)`);
+    assert(hasClass(current, 'explorer-choice') && hasClass(other, 'explorer-choice'), `both choices carry explorer-choice, the 44 px row (${PLAN})`);
 
     const before = app.router.navs.length;
     tree = await press(app, other, `"${w.X248[1]}"`);
@@ -666,11 +665,9 @@ test('HP1: two choice links (X248) under the title; the tab opens on "Concepts w
     const reads = integrationCalls(app);
     assert(reads.length === 1 && reads[0].query.get('pov') === 'everyone' && !reads[0].query.has('tapestry'),
       `it reads GET ${API}concept-integration?pov=everyone once; got ${show(reads.map((c) => c.url))}`);
-    const cur2 = all(tree, (x) => x.props && x.props['aria-current'] === 'page' && flat(vtext(x)) === w.X248[1])[0];
-    const back2 = linkNamed(tree, w.X248[0]);
-    assert(cur2 && back2 && back2.props.href === PICTURE, `"${w.X248[1]}" is now current and "${w.X248[0]}" links to ${PICTURE}`);
+    assert(pressed(buttonNamed(tree, w.X248[1])) && !pressed(buttonNamed(tree, w.X248[0])), `"${w.X248[1]}" is now the one pressed`);
     assert(hasText(tree, w.X249[0]) && !hasText(tree, w.X185[0]), `X249 "${w.X249[0]}" stands in the place of X185`);
-    assert(inputLabelled(tree, w.X79[0]), `the filter "${w.X79[0]}" (X79) stands under it`);
+    assert(inputLabelled(tree, w.X79[0]), `the filter "${w.X79[0]}" (X79) stands on the page`);
     const box = boxOf(tree, fill(w.L8, { name: w.theWholeGraph }));
     assert(box && hostOf(box), `the focusable scroll box is named "${fill(w.L8, { name: w.theWholeGraph })}" (L8) and holds the host`);
 
@@ -687,9 +684,8 @@ test('HP1: two choice links (X248) under the title; the tab opens on "Concepts w
 
   const bot = TAPESTRIES['bot team'];
   await withApp(`${PICTURE}?graph=${bot}`, {}, 'HP1 tapestry', async (app) => {
-    const link = linkNamed(app.env.tree, w.X248[1]);
-    assert(link && link.props.href === headersPath(bot), `inside a tapestry "${w.X248[1]}" keeps graph: ${headersPath(bot)}; got ${show(link && link.props.href)}`);
-    await press(app, link, `"${w.X248[1]}" in a tapestry`);
+    await press(app, buttonNamed(app.env.tree, w.X248[1]), `"${w.X248[1]}" in a tapestry`);
+    assert(app.router.here() === headersPath(bot), `inside a tapestry "${w.X248[1]}" keeps graph: ${headersPath(bot)}; at ${app.router.here()}`);
     const reads = integrationCalls(app);
     assert(reads.length === 1 && reads[0].query.get('pov') === 'everyone' && reads[0].query.get('tapestry') === bot,
       `inside a tapestry it reads concept-integration?pov=everyone&tapestry={key}; got ${show(reads.map((c) => c.url))}`);
@@ -887,7 +883,7 @@ test('HP4: selecting a concept, a line, a count or an own-line button lights, di
   });
 });
 
-test('HP5: the filter mutes cards in place; the foot runs X250 with three sample lines, X181, X180, L9 over X251 pressed, X263 with "Open Concepts"; unpressing HAS_INSTANCE hides its lines, its count with its names and X258, and keeps every card\'s place and size', async () => {
+test('HP5: the filter mutes cards in place; the foot runs X250 with three sample lines, X180, L9 over X251 pressed, X181, X263 with "Open Concepts"; unpressing HAS_INSTANCE hides its lines, its count with its names and X258, and keeps every card\'s place and size', async () => {
   const w = W();
   await withApp(headersPath(null), {}, 'HP5', async (app) => {
     const places = () => cardsOf(hostOf(app.env.tree)).map(placeOf);
@@ -903,8 +899,8 @@ test('HP5: the filter mutes cards in place; the foot runs X250 with three sample
     assert(foot, 'the foot stands under the box (explorer-picture-foot)');
     const at = orderOf(foot);
     const textAt = (s) => { const x = visibleAll(foot, (y) => flat(vtext(y)) === s).pop(); return x ? at.get(x) : -1; };
-    const marks = [...w.X250, w.X181[0], w.L9[0]].map(textAt);
-    assert(marks.every((m) => m >= 0) && marks.every((m, i) => i === 0 || marks[i - 1] < m), `the foot runs X250's four items, X181, then L9, in order; got ${show(marks)}`);
+    const marks = [...w.X250, ...w.X180, w.L9[0], w.X181[0]].map(textAt);
+    assert(marks.every((m) => m >= 0) && marks.every((m, i) => i === 0 || marks[i - 1] < m), `the foot runs X250's four items, X180, L9, then X181, in order; got ${show(marks)}`);
     const samples = all(foot, (x) => x.type === 'svg' && isHidden(x));
     assert(samples.length >= 3, 'a sample of each line, with its head, stands beside the first three items of X250');
     for (const b of w.X180.slice(0, 3)) assert(buttonNamed(foot, b), `"${b}" stands in the foot (X180)`);
@@ -942,9 +938,10 @@ test('HP6: "Fit all" draws one image named L29 with a mark for each card and a l
     assert(lines.filter((l) => hasClass(l, 'is-lit')).length === drawnLines('whole').filter((l) => l.from === FX.headerKey('dog') || l.to === FX.headerKey('dog')).length,
       'the selected concept\'s lines are lit');
     assert(all(plot, (x) => x.type === 'text' && flat(vtext(x)) === 'dog').length === 1, 'the selected concept\'s name stands under its mark');
-    assert(!buttonNamed(tree, w.X180[2]) && buttonNamed(tree, w.X180[3]), `"${w.X180[2]}" is current text and "${w.X180[3]}" a button`);
+    const now = (t) => w.X180.slice(2).map((n) => buttonNamed(t, n).props['aria-current']);
+    assert(show(now(tree)) === show(['true', undefined]), `"${w.X180[2]}" is marked as the one in effect`);
     const back = await press(app, buttonNamed(tree, w.X180[3]), `"${w.X180[3]}"`);
-    assert(hostOf(back) && buttonNamed(back, w.X180[2]), `"${w.X180[3]}" returns to the cards`);
+    assert(hostOf(back) && show(now(back)) === show([undefined, 'true']), `"${w.X180[3]}" returns to the cards`);
   });
 });
 
@@ -1007,7 +1004,7 @@ test('HP8: X189 over three bars while it reads; X262 with "Open Concepts" and "T
     assert(visibleAll(tree, (x) => x.props.role === 'status').some((s) => flat(vtext(s)) === drawing), `role="status" holds "${drawing}" (X189)`);
     assert(all(tree, (x) => hasClass(x, 'explorer-picture-bar')).length === 3, 'over three still bars');
     assert(!inputLabelled(tree, w.X79[0]) && !hostOf(tree) && !hasText(tree, w.L9[0]), 'the filter row, the box and the foot wait');
-    assert(hasText(tree, w.X172[2]) && all(tree, (x) => x.props && x.props['aria-current'] === 'page' && flat(vtext(x)) === w.X248[1]).length === 1, 'the head stays, with the choice links');
+    assert(hasText(tree, w.X172[2]) && pressed(buttonNamed(tree, w.X248[1])), 'the title stays, with the choice');
     held.release(ok(FX.answer('whole')));
     await calm(app);
     assert(hostOf(app.env.tree), 'the picture draws once the read answers');
@@ -1144,7 +1141,7 @@ test('HP11 (review round 1): X184\'s preview lists the properties only, one row 
 test('HP12 (review round 1): the three legend samples of this picture\'s foot carry explorer-headers-legend-sample, and explorer.css gives them butt line ends over the round ends of explorer-picture-legend-sample', async () => {
   await withApp(headersPath(null), {}, 'HP12', async (app) => {
     const foot = all(app.env.tree, (x) => hasClass(x, 'explorer-picture-foot'))[0];
-    const samples = all(foot, (x) => x.type === 'svg' && isHidden(x));
+    const samples = all(foot, (x) => x.type === 'svg' && isHidden(x) && !hasClass(x, 'explorer-picture-thread-sample'));
     assert(samples.length === 3, `three sample lines stand in the foot (X250); got ${samples.length}`);
     const bad = samples.filter((s) => !hasClass(s, 'explorer-headers-legend-sample') || !hasClass(s, 'explorer-picture-legend-sample'));
     assert(bad.length === 0,

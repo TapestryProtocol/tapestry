@@ -2097,13 +2097,6 @@
   margin: 0;
   padding: 0 var(--space-4);
 }
-.explorer .explorer-picture-filter-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-4) var(--space-4);
-}
 .explorer .explorer-picture-scroll {
   overflow: auto;
   padding: var(--space-4);
@@ -2291,14 +2284,6 @@
   align-items: center;
   gap: var(--space-2);
 }
-.explorer .explorer-picture-mode-current {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--control-h);
-  padding: 0 var(--space-2);
-  color: var(--text-body);
-  font-weight: var(--font-weight-semibold);
-}
 .explorer .explorer-picture-types {
   display: flex;
   flex-direction: column;
@@ -2316,6 +2301,84 @@
 }
 .explorer .explorer-picture-table-link:hover {
   color: var(--text-link);
+}
+
+/* The Picture tab (ADR tapestry-explorer-finish/0017): the title and the choice of picture over the picture, which stands on
+   the page's ground with a frame of its own, and what stands under it. Other pages share the parts above, so each rule here
+   names a class that only this tab has. */
+.explorer .explorer-graph-picture-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 10px 24px;
+  margin-bottom: var(--space-4);
+}
+.explorer .explorer-graph-picture-top > * {
+  min-width: 0;
+}
+.explorer .explorer-graph-picture-top h2 {
+  margin: 0;
+}
+.explorer .explorer-graph-picture-top p {
+  margin: 6px 0 0;
+}
+@media (max-width: 860px) {
+  .explorer .explorer-graph-picture-top {
+    align-items: start;
+  }
+}
+/* In one column the filter stands over its picture, its label over the box as in a left column. */
+.explorer .explorer-graph-picture-filter .explorer-filter {
+  display: grid;
+  gap: var(--space-1-5);
+  margin-bottom: var(--space-4);
+}
+.explorer .explorer-graph-picture-filter .explorer-filter input {
+  width: 100%;
+}
+.explorer .explorer-graph-picture {
+  overflow: visible;                         /* a focus ring at the edge is drawn whole */
+}
+.explorer .explorer-graph-picture .explorer-picture-reading,
+.explorer .explorer-graph-picture .explorer-picture-state,
+.explorer .explorer-graph-picture .explorer-picture-empty-link,
+.explorer .explorer-graph-picture .explorer-trust-lens {
+  padding-inline: 0;
+}
+.explorer .explorer-graph-picture .explorer-trust-lens {
+  align-self: stretch;
+  padding-bottom: 0;
+}
+.explorer .explorer-graph-picture .explorer-picture-foot {
+  gap: 14px;
+  padding-block: var(--space-3) 0;
+  padding-inline: 0;
+}
+.explorer .explorer-graph-picture .explorer-picture-legend {
+  flex-flow: row wrap;
+  gap: 4px 26px;
+}
+.explorer .explorer-graph-picture .explorer-picture-legend-item {
+  gap: 10px;
+}
+.explorer .explorer-graph-picture .explorer-picture-controls {
+  gap: var(--space-2) 26px;
+}
+/* The thread to the chosen node (ADR tapestry-explorer-finish/0018). */
+.explorer .explorer-picture-thread-over {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+}
+.explorer .explorer-picture-thread-under,
+.explorer .explorer-picture-thread-line {
+  fill: none;                                /* each look gives the colour and the width */
+  pointer-events: none;
+}
+/* The thread takes the place of the line it runs along, whose square corners would stand out of its round ones. Its head stays. */
+.explorer .explorer-picture-line-threaded > path:first-child {
+  visibility: hidden;
 }
 
 /* Word Relationships tab (tapestry-explorer-connections #5; ADR 0002 Decision 4; B26). */
@@ -5914,24 +5977,8 @@
 }
 
 /* The picture "Concept headers only" (tapestry-explorer-concept-headers-only #1; ADR 0001 Decision 5; design guide
-   "Concept headers only" and "Count on a card"): the choice links of a graph's two pictures, the cards with their counts
-   and own-line buttons, the three kinds of line told apart by dash, the band, the line targets and Fit all. Tokens only,
+   "Concept headers only" and "Count on a card"): the cards with their counts and own-line buttons, the three kinds of line told apart by dash, the band, the line targets and Fit all. Tokens only,
    and nothing in it moves (B35). */
-.explorer .explorer-picture-choice-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-}
-.explorer .explorer-picture-choice {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--control-h);
-  color: var(--text-link);
-}
-.explorer .explorer-picture-choice[aria-current="page"] {
-  color: var(--text-body);
-  font-weight: var(--font-weight-semibold);
-}
 .explorer .explorer-headers-lines {
   position: absolute;
   left: 0;

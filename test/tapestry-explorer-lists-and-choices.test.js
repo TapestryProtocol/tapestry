@@ -662,7 +662,7 @@ test('LC12: Controls 3 and 4 (whole-graph and tapestry Nodes labels) carry explo
   });
 });
 
-test('LC13: Control 5 (Graphical View kinds) carries explorer-several, drops line-through, keeps faded sample and --tp-wash ground', async () => {
+test('LC13: Control 5 (Graphical View kinds) carries explorer-several, drops line-through, keeps faded sample', async () => {
   await onLatest('/explorer/picture?picture=graphical', { width: 1440 }, async (app, tree) => {
     const box = byClass(tree(), 'explorer-whole-kinds')[0];
     assert(box && has(box, 'explorer-several'), 'explorer-whole-kinds carries explorer-several');
@@ -678,8 +678,6 @@ test('LC13: Control 5 (Graphical View kinds) carries explorer-several, drops lin
   const gCss = read('ui/src/pages/explorer/explorer-graphical.css');
   assert(!/text-decoration\s*:\s*line-through/.test(gCss), 'line-through removed from explorer-graphical.css');
   assert(/\.explorer-whole-kinds \[data-type\]\[aria-pressed="false"\] svg\s*\{\s*opacity:\s*0\.4;/.test(gCss), 'faded sample kept');
-  const kCss = read('ui/src/skins/kilim.css');
-  assert(/\.explorer-whole-kinds\.explorer-several \.explorer-choice:is\(\*, :hover\)\s*\{\s*background:\s*var\(--tp-wash\);/.test(kCss), 'Kilim unpressed chip on pale card takes --tp-wash');
 });
 
 test('LC14: Control 6 (PictureFoot relationship types) stacks heading above span.explorer-choices.explorer-several', async () => {

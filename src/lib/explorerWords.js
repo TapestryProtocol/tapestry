@@ -559,6 +559,8 @@ const WORDS = {
   X303: 'It has no data of its own.',
   // Under each large count of a concept's preview (ADR tapestry-explorer-finish/0012 Decision 3).
   X304: ['Named groups of those elements', 'The fields those elements have', 'The words that belong to it'],
+  // In the legend under a graph's three pictures (ADR tapestry-explorer-finish/0018).
+  X305: 'Thread: the way to the node you selected.',
   // Story node-reduction-verdict #3 (ADR node-reduction-verdict/0003 Decision 6): a word's tab "Graphical View". AT7 is
   // [not-filled, rebuilt, list, no-value, no-atom, no-property], the reasons graph describe-atoms gives as `why`.
   AT1: ['{n} of its {m} Atoms belong to **{concept}**.', '1 of its {m} Atoms belongs to **{concept}**.', 'None of its {m} Atoms belong to **{concept}**.'],

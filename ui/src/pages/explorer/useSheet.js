@@ -9,10 +9,24 @@ export const barEnd = (frame) => {
   return bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
 };
 
-/** What a sheet stands under: the row its opener is in, the line of the trail for "Show list", or the opener itself. */
-const anchorOf = (opener) => {
+/**
+ * What a sheet stands under: the row its opener is in, the line of the trail for "Show list", the whole card when the opener
+ * is the name of a node in a picture, or the opener itself.
+ */
+export const anchorOf = (opener) => {
   const from = opener && 'current' in opener ? opener.current : opener;
-  return from && from.closest ? from.closest('tr') || from.closest('.explorer-page-line') || from : null;
+  if (!from || !from.closest) return null;
+  const name = from.closest('.explorer-picture-node-btn');
+  return from.closest('tr') || from.closest('.explorer-page-line') || (name && name.closest('.explorer-picture-node')) || from;
+};
+
+/** Its lower edge, and for a node or a line of a picture never one outside the box the picture scrolls in. */
+export const endOf = (at) => {
+  const { bottom } = at.getBoundingClientRect();
+  const box = at.closest('.explorer-picture-scroll, .explorer-whole-box');
+  if (!box) return bottom;
+  const edge = box.getBoundingClientRect();
+  return Math.min(Math.max(bottom, edge.top), edge.bottom);
 };
 
 /**
@@ -38,7 +52,7 @@ export default function useSheet({ on, takesFocus = on, preview = true, opener, 
     const content = row.closest('main');
     const place = () => {
       const at = anchorOf(opener);                 // the page under the list can be another one by now
-      if (at) node.style.marginTop = `${Math.max(0, at.getBoundingClientRect().bottom - content.getBoundingClientRect().top)}px`;
+      if (at) node.style.marginTop = `${Math.max(0, endOf(at) - content.getBoundingClientRect().top)}px`;
     };
     place();
     const by = sheetScroll({

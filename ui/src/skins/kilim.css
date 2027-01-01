@@ -975,10 +975,6 @@
   text-decoration: underline 2px;
   text-underline-offset: 4px;
 }
-/* On a pale card, unpressed several-choice buttons take --tp-wash so they stand apart from the card's own ground. */
-[data-skin="1"] .explorer .explorer-whole-kinds.explorer-several .explorer-choice:is(*, :hover) {
-  background: var(--tp-wash);
-}
 [data-skin="1"] .explorer .explorer-several .explorer-choice[aria-pressed="true"]:is(*, :hover) {
   border: 0;
   background: var(--tp-block);
@@ -1048,10 +1044,10 @@
   font-weight: 720;
   letter-spacing: -0.02em;
 }
-[data-skin="1"] .explorer .explorer-side .explorer-filter .explorer-input {
+[data-skin="1"] .explorer :is(.explorer-side, .explorer-graph-picture-filter) .explorer-filter .explorer-input {
   height: 48px;
 }
-[data-skin="1"] .explorer .explorer-side .explorer-filter label {
+[data-skin="1"] .explorer :is(.explorer-side, .explorer-graph-picture-filter) .explorer-filter label {
   font-weight: 700;
 }
 /* Beside the threads a property's sixth column has no room in a box this narrow: its controls stand under the name, as
@@ -1556,6 +1552,41 @@
 }
 [data-skin="1"] .explorer .explorer-whole-key li.mono {
   font-size: 14px;
+}
+
+/* The Picture tab (ADR tapestry-explorer-finish/0017): a heavy frame round the picture alone. */
+[data-skin="1"] .explorer .explorer-graph-picture :is(.explorer-picture-scroll, .explorer-whole-box) {
+  border: 3px solid var(--tp-text);
+}
+[data-skin="1"] .explorer .explorer-graph-picture .explorer-picture-legend-item {
+  font-size: 15px;
+}
+/* The thread to the chosen node and its outline (ADR tapestry-explorer-finish/0018). The ground runs under the thread, so
+   the lines it crosses stop short of it. */
+[data-skin="1"] .explorer .explorer-picture-thread-under {
+  stroke: var(--tp-ground);
+  stroke-width: 15px;
+}
+[data-skin="1"] .explorer .explorer-picture-thread-cover {
+  fill: var(--tp-ground);
+}
+[data-skin="1"] .explorer .explorer-picture-thread-line {
+  stroke: var(--tp-thread-1);
+  stroke-width: 8.5px;
+}
+[data-skin="1"] .explorer .explorer-graph-picture :is(.explorer-picture-node-selected, .explorer-headers-card.is-selected, .explorer-whole-node[data-kind="card"][aria-pressed="true"]) {
+  outline: 4px solid var(--tp-thread-1);
+}
+@media (forced-colors: active) {
+  [data-skin="1"] .explorer .explorer-picture-thread-under {
+    stroke: Canvas;
+  }
+  [data-skin="1"] .explorer .explorer-picture-thread-cover {
+    fill: Canvas;
+  }
+  [data-skin="1"] .explorer .explorer-picture-thread-line {
+    stroke: Highlight;
+  }
 }
 
 /* ── 11. Set up ───────────────────────────────────────────────────────────────────────────────────────────────────── */

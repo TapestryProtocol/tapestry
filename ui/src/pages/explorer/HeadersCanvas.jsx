@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import PictureThread from './PictureThread';
 
 /**
  * The picture "Concept headers only" at reading size (story tapestry-explorer-concept-headers-only #1; ADR
@@ -6,7 +7,8 @@ import { useRef } from 'react';
  * focusable scroll box named L8.
  *
  * The host holds, in this fixed order: the lines (one SVG, hidden from assistive technology, with each line's kind in
- * data-type, and the lit lines drawn again on top), the cards with their counts and own-line buttons, the band's rule
+ * data-type, the lit lines drawn again on top, and last the thread along the lines
+ * `thread`), the cards with their counts and own-line buttons, the band's rule
  * and words, then the line targets. Tab so meets the cards in name order, each with its counts and own-line buttons,
  * then the targets in the lines' order. Pointer drag pans; the wheel zooms only once focus sits in the box. A kind
  * unpressed in the foot hides its lines, targets, counts and own-line buttons; each row keeps its height, so every card
@@ -52,6 +54,7 @@ export default function HeadersCanvas({
   onSelectCount,
   onSelectOwn,
   onZoomStep,
+  thread = [],
 }) {
   const scrollBoxRef = useRef(null);
   const dragRef = useRef(null);
@@ -83,7 +86,7 @@ export default function HeadersCanvas({
   };
 
   const shown = lines.filter((l) => l.shown);
-  const lineClass = (l) => ['explorer-headers-line', l.lit ? 'is-lit' : '', l.dim ? 'is-dim' : ''].filter(Boolean).join(' ');
+  const lineClass = (l) => ['explorer-headers-line', l.lit ? 'is-lit' : '', l.dim ? 'is-dim' : '', thread.some((t) => t.points === l.points) ? 'explorer-picture-line-threaded' : ''].filter(Boolean).join(' ');
 
   return (
     <section
@@ -106,6 +109,7 @@ export default function HeadersCanvas({
           <svg aria-hidden="true" className="explorer-headers-lines" width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
             {shown.map((l) => <Line key={`line-${l.index}`} line={l} className={lineClass(l)} />)}
             {shown.filter((l) => l.lit).map((l) => <Line key={`over-${l.index}`} line={l} className="explorer-headers-line-over" />)}
+            <PictureThread routes={thread.map((l) => l.points)} />
           </svg>
 
           {cards.map((c) => {

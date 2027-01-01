@@ -46,8 +46,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  align-self: stretch;
   gap: 0 var(--space-4);
-  padding: 0 var(--space-2);
 }
 .explorer .explorer-whole-count {
   margin: 0;

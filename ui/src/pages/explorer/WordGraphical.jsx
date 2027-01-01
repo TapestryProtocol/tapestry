@@ -109,17 +109,6 @@ function SeenFrom({ concept, word, atoms, making, may, onReadStatus }) {
         openTableLabel={fill(WORDS.X45[1], { table: tableName })}
         tablePath={tablePath}
         onTryAgain={() => reads.filter((r) => r.state === FAILED).forEach((r) => r.retry())}
-        foot={ready ? (
-          <div className="explorer-picture-foot">
-            <p className="body-small">{OWN.help}</p>
-            <WholeKey graph={graph} roleOf={(kind) => roleOf(kind, proposed.has(kind))} />
-            <p className="body-small">
-              {OWN.lines}
-              {' '}
-              <Link to={tablePath} className="explorer-picture-table-link">{fill(WORDS.X45[1], { table: tableName })}</Link>
-            </p>
-          </div>
-        ) : null}
       >
         {ready && (
           <>
@@ -127,7 +116,22 @@ function SeenFrom({ concept, word, atoms, making, may, onReadStatus }) {
             <div className="explorer-whole-create">
               <CreateFromPicture making={making} answer={answer} word={word} concept={concept} may={may} />
             </div>
-            <WholePicture title={title} graph={graph} layout={layout} words={words} previewOf={previewOf} previewOfLine={previewOfLine} />
+            <WholePicture
+              title={title}
+              graph={graph}
+              layout={layout}
+              words={words}
+              previewOf={previewOf}
+              previewOfLine={previewOfLine}
+              legend={<WholeKey graph={graph} roleOf={(kind) => roleOf(kind, proposed.has(kind))} />}
+            >
+              <p className="body-small">{OWN.help}</p>
+              <p className="body-small">
+                {OWN.lines}
+                {' '}
+                <Link to={tablePath} className="explorer-picture-table-link">{fill(WORDS.X45[1], { table: tableName })}</Link>
+              </p>
+            </WholePicture>
           </>
         )}
       </PictureCard>

@@ -108,7 +108,6 @@ function PictureView({ conceptKey, conceptName, view, onReadStatus }) {
       emptyNode={emptyNode}
       foot={cardState === 'ready' ? (
         <PictureFoot
-          showModeControls={false}
           showTypes={false}
           canZoomIn={zoomIndex < ZOOM_STEPS.length - 1}
           canZoomOut={zoomIndex > 0}

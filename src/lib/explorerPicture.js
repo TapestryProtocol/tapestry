@@ -131,6 +131,7 @@ function visibleEdges({
   joins = [],
   pressedTypes = OPENING_TYPES,
   selectedConcept = null,
+  way = [],
   scope = 'whole',
 } = {}) {
   const pressed = new Set(pressedTypes || []);
@@ -154,7 +155,7 @@ function visibleEdges({
       continue;
     }
     if (scope !== 'tapestry') {
-      if (selectedConcept === null || (rel.fromConcept !== selectedConcept && rel.toConcept !== selectedConcept)) {
+      if (!way.includes(rel) && (selectedConcept === null || (rel.fromConcept !== selectedConcept && rel.toConcept !== selectedConcept))) {
         continue;
       }
     }
@@ -455,6 +456,7 @@ function layoutGraphPicture({
   joins = [],
   pressedTypes = OPENING_TYPES,
   selectedConcept = null,
+  way = [],
   filterText = '',
   cols = WHOLE_GRAPH_COLS,
   scope = 'whole',
@@ -496,7 +498,7 @@ function layoutGraphPicture({
     }
   }
 
-  const edges = visibleEdges({ pairs, relationships, joins, pressedTypes, selectedConcept, scope });
+  const edges = visibleEdges({ pairs, relationships, joins, pressedTypes, selectedConcept, way, scope });
 
   // Pass 1: plan which column gutters and row gutters each inter-pair (and same-pair HAS_ELEMENT) edge uses.
   const colGutterSlots = Math.max(1, colCount - 1);

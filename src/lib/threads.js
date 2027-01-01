@@ -12,6 +12,8 @@
  * the rows stay as they are, and a thread is violet beside a row that belongs and pale where it runs past. The shapes
  * are those of deploy/launcher/public/page.js, which is served alone and so keeps its own copy.
  *
+ * A picture of a graph has one thread, along its own lines to the node that is chosen (the last section).
+ *
  * Pure CJS, zero requires, no DOM: the page measures its rows, and ui/src/skins/Loom.jsx puts the markup in.
  */
 
@@ -159,4 +161,43 @@ function drawing(skin, { rows, over, threads, tone = rows.map(() => 'white'), sl
   return rows.map((r, i) => `<g transform="translate(${n(r.left)} 0)">${draw({ rows: [r], over: [over[i]], threads, tone: [tone[i]], slant, small: true, key, lead: 3.5, tail: 3.5 })}</g>`).join('');
 }
 
-module.exports = { conceptThreads, threadsByYouOrAnother, markThreads, setThreads, propertyThreads, relationshipThreads, tapestryNodeThreads, schemaThreads, statusThreads, reductionThreads, coreNodeThreads, wordRelationshipThreads, nonWordRelationshipThreads, schemaFieldThreads, reductionReasonThreads, drawing };
+// ── Along a picture's own lines (ADR tapestry-explorer-finish/0018) ───────────────────────────────────────────────
+
+/**
+ * The way to `key` down the picture, as the lines of it from the top: [] where there is none, or more than one. `lines`
+ * are every { from, to } of the kind, from what is over to what is under. `drawn` says which the picture draws: one it
+ * folds away is a second way beside a drawn one, and alone it is where the way starts.
+ */
+function wayTo(key, lines, drawn = () => true) {
+  const over = new Map();
+  for (const l of lines) if (l.from !== l.to) over.set(l.to, [...(over.get(l.to) || []), l]);
+  const way = [];
+  const seen = new Set();
+  for (let at = key; ; at = way[0].from) {
+    if (seen.has(at)) return [];
+    seen.add(at);
+    const up = over.get(at) || [];
+    if (new Set(up.map((l) => l.from)).size > 1) return [];
+    const line = up.find(drawn);
+    if (!line) return way;
+    way.unshift(line);
+  }
+}
+
+const CORNER = 10;
+/** The path along a line's points, its corners rounded by CORNER or by half the shorter leg. */
+function threadPath(points) {
+  const leg = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const pts = points.filter((p, i) => !i || leg(points[i - 1], p) > 0)
+    .filter((p, i, all) => !i || i === all.length - 1 || Math.abs((p[0] - all[i - 1][0]) * (all[i + 1][1] - p[1]) - (p[1] - all[i - 1][1]) * (all[i + 1][0] - p[0])) > 0.01);
+  const say = (p) => p.map((n) => Math.round(n * 10) / 10).join(' ');
+  const towards = (p, q, by) => [0, 1].map((k) => p[k] + ((q[k] - p[k]) * by) / leg(p, q));
+  return pts.map((p, i) => {
+    if (!i) return `M ${say(p)}`;
+    if (i === pts.length - 1) return `L ${say(p)}`;
+    const by = Math.min(CORNER, leg(pts[i - 1], p) / 2, leg(p, pts[i + 1]) / 2);
+    return `L ${say(towards(p, pts[i - 1], by))} Q ${say(p)} ${say(towards(p, pts[i + 1], by))}`;
+  }).join(' ');
+}
+
+module.exports = { conceptThreads, threadsByYouOrAnother, markThreads, setThreads, propertyThreads, relationshipThreads, tapestryNodeThreads, schemaThreads, statusThreads, reductionThreads, coreNodeThreads, wordRelationshipThreads, nonWordRelationshipThreads, schemaFieldThreads, reductionReasonThreads, drawing, wayTo, threadPath };

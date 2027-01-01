@@ -277,7 +277,7 @@ test('TH14: it is drawn again when the rows, what they say, their size or the lo
   });
 });
 
-test('TH15: only the lists named here ask for threads, each by one of its two rules, and nothing else on an Explorer page has a layer', () => {
+test('TH15: only the lists named here ask for threads, each by one of its two rules, only a graph\'s three pictures draw the one along their own lines, and nothing else on an Explorer page has a layer', () => {
   const files = fs.readdirSync(UI('pages/explorer')).filter((f) => /\.jsx$/.test(f) && /<ExplorerTable\b/.test(read(`ui/src/pages/explorer/${f}`)));
   assert(files.length > 5, `the tables were found; got ${files.length}`);
   const asks = (prop) => files.filter((f) => new RegExp(`\\s${prop}=`).test(read(`ui/src/pages/explorer/${f}`)));
@@ -285,6 +285,12 @@ test('TH15: only the lists named here ask for threads, each by one of its two ru
   same(asks('rowThreads'), ['ElementsTable.jsx', 'JsonSchemasAudit.jsx', 'NodeReduction.jsx', 'NodeStatus.jsx', 'NodesTable.jsx', 'PropertiesTable.jsx', 'RelationshipsTable.jsx', 'SetsTable.jsx', 'TapestryNodesTable.jsx', 'WordPartBlock.jsx'], 'whose rows say it in words');
   const whole = fs.readdirSync(UI('pages/explorer')).filter((f) => /\.jsx$/.test(f) && /<Loom\b/.test(read(`ui/src/pages/explorer/${f}`))).sort();
   same(whole, ['ConceptHealthAudit.jsx', 'CoreNodesTable.jsx', 'ExplorerTable.jsx', 'HealthAuditOverview.jsx', 'NodeReduction.jsx', 'NodeStatus.jsx', 'NonWordPage.jsx', 'PreviewBars.jsx', 'ValidationNodes.jsx', 'WordPartBlock.jsx', 'WordRelationships.jsx'], 'who draws the layer');
+  // The thread to the chosen node (ADR tapestry-explorer-finish/0018): the three drawings that take one, and the three that
+  // say which lines it runs along. A concept's and a word's "Graphical View" use the third drawing and give it none.
+  const named = (re) => fs.readdirSync(UI('pages')).flatMap((d) => (fs.statSync(UI(`pages/${d}`)).isDirectory() ? fs.readdirSync(UI(`pages/${d}`)).map((f) => `${d}/${f}`) : [d])).filter((f) => /\.jsx$/.test(f) && re.test(read(`ui/src/pages/${f}`))).sort();
+  same(named(/<PictureThread\b/), ['explorer/ConceptGraphCanvas.jsx', 'explorer/HeadersCanvas.jsx', 'explorer/PictureCanvas.jsx'], 'who draws the thread of a picture');
+  same(named(/\bwayTo\(/), ['explorer/GraphPicture.jsx', 'explorer/HeadersPicture.jsx', 'explorer/WholePicture.jsx'], 'who says the way');
+  same(named(/\bthreadType=/), ['explorer/GraphGraphical.jsx'], 'which whole picture has one');
 });
 
 // ── The sheets ────────────────────────────────────────────────────────────────────────────────────────────────────

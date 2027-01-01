@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GRAPHICAL_WORDS as OWN, kindsDrawn } from '@tapestry/explorerConceptGraph';
 import { WORDS } from '@tapestry/explorerWords';
+import { wayTo } from '@tapestry/threads';
 import ConceptGraphCanvas from './ConceptGraphCanvas';
 import { usePanels } from './PanelsContext';
+import PictureZoom from './PictureZoom';
 
 /**
  * What the three views "Graphical View" share, a concept's (ADR concept-graphical-view/0001), a word's (ADR
@@ -11,7 +13,11 @@ import { usePanels } from './PanelsContext';
  * drawing writes nothing.
  *
  *   previewOf(node), previewOfLine(edge)   what the preview panel opens for each
- *   status, note                           what stands beside the controls, and between them and the drawing
+ *   note                                   what stands over the drawing
+ *   legend, status, children               what stands under it: the legend, then the zoom with `status` beside it, then
+ *                                          the rest (ADR tapestry-explorer-finish/0017 Decision 2)
+ *   threadType                             the kind of line a thread runs along, in a graph's picture (ADR 0018)
+ *   outlined                               the zoom's look on the Picture tab, where it has "Reading size" too
  *   linePoints                             how a line runs, where the layout is not a concept's
  *   reveal                                 { key, rects } while something more is shown for `key`. Once `rects` holds the
  *                                          rectangles that are drawn, the view goes to them, and back when `reveal` ends
@@ -24,6 +30,7 @@ import { usePanels } from './PanelsContext';
 
 const ZOOM_STEP = 1.25;
 const NONE = new Set();
+const NO_LINES = [];
 const HOME = new Map();
 const isFolded = (e) => Boolean(e.folded && e.folded.length);
 
@@ -54,7 +61,7 @@ export function WholeKey({ graph, roleOf }) {
   );
 }
 
-export default function WholePicture({ title, graph, layout, words, previewOf, previewOfLine, linePoints = undefined, status = null, note = null, reveal = null }) {
+export default function WholePicture({ title, graph, layout, words, previewOf, previewOfLine, linePoints = undefined, threadType = null, legend = null, status = null, note = null, outlined = false, reveal = null, children = null }) {
   const { preview, openPreview, closePreview } = usePanels();
 
   const [moved, setMoved] = useState(HOME);
@@ -89,6 +96,12 @@ export default function WholePicture({ title, graph, layout, words, previewOf, p
     return new Set(drawn.edges.filter((e) => (selected.line ? e.id === selected.line : e.from === selected.node || e.to === selected.node)).map((e) => e.id));
   }, [drawn, selected]);
 
+  // The thread to the chosen node, along the lines of `threadType` as they are drawn now.
+  const thread = useMemo(() => {
+    if (!threadType || !selected || !selected.node) return NO_LINES;
+    return wayTo(selected.node, graph.edges.filter((e) => e.type === threadType), (e) => drawn.edges.includes(e));
+  }, [threadType, graph, drawn, selected]);
+
   const controls = useRef(null);
   const onControls = useCallback((c) => { controls.current = c; }, []);
   const zoom = (by) => controls.current && controls.current.zoom(by);
@@ -112,15 +125,6 @@ export default function WholePicture({ title, graph, layout, words, previewOf, p
 
   return (
     <>
-      <div className="explorer-whole-bar">
-        <div className="explorer-picture-controls">
-          <button type="button" className="explorer-text-control body-small" onClick={() => zoom(ZOOM_STEP)}>{WORDS.X180[0]}</button>
-          <button type="button" className="explorer-text-control body-small" onClick={() => zoom(1 / ZOOM_STEP)}>{WORDS.X180[1]}</button>
-          <button type="button" className="explorer-text-control body-small" onClick={() => controls.current && controls.current.fit()}>{WORDS.X180[2]}</button>
-          <button type="button" className="explorer-text-control body-small" disabled={![...moved.keys()].some((k) => layout.places.has(k))} onClick={() => setMoved(HOME)}>{OWN.putBack}</button>
-        </div>
-        {status}
-      </div>
       {note}
       <ConceptGraphCanvas
         regionLabel={title}
@@ -131,11 +135,29 @@ export default function WholePicture({ title, graph, layout, words, previewOf, p
         words={words}
         selected={selected ? selected.node || null : null}
         lit={lit}
+        thread={thread}
         onControls={onControls}
         onSelectNode={onSelectNode}
         onSelectLine={onSelectLine}
         onMove={onMove}
       />
+      <div className="explorer-picture-foot">
+        {legend}
+        <div className="explorer-whole-bar">
+          <PictureZoom
+            outlined={outlined}
+            items={[
+              { label: WORDS.X180[0], onPress: () => zoom(ZOOM_STEP) },
+              { label: WORDS.X180[1], onPress: () => zoom(1 / ZOOM_STEP) },
+              { label: WORDS.X180[2], onPress: () => controls.current && controls.current.fit() },
+              ...(outlined ? [{ label: WORDS.X180[3], onPress: () => controls.current && controls.current.full() }] : []),
+              { label: OWN.putBack, plain: true, disabled: ![...moved.keys()].some((k) => layout.places.has(k)), onPress: () => setMoved(HOME) },
+            ]}
+          />
+          {status}
+        </div>
+        {children}
+      </div>
     </>
   );
 }

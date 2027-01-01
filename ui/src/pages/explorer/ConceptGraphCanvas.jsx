@@ -1,6 +1,7 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fitView, groundOf, labelOf, linePoints as conceptLinePoints, openingView, revealView, seenWidth, sizeOf } from '@tapestry/explorerConceptGraph';
+import PictureThread from './PictureThread';
 
 /**
  * The drawing of a concept's tab "Graphical View" (story concept-graphical-view #1; ADR concept-graphical-view/0001
@@ -26,8 +27,8 @@ import { fitView, groundOf, labelOf, linePoints as conceptLinePoints, openingVie
  * Two fingers zoom about the point between them, in all three.
  *
  *   view   { zoom, x, y }: x and y are the point of the layout at the box's top left corner
- *   onControls  takes { zoom(by), fit(), view(), go(view), show(rects) }, what the page calls, and null when the drawing goes:
- *               `view` is where the view stands, and `show` takes it to the first of the rectangles that fits (revealView)
+ *   onControls  takes { zoom(by), fit(), full(), view(), go(view), show(rects) }, what the page calls, and null when the
+ *               drawing goes: `full` draws it at full size about the middle of the box, `view` is where the view stands, and `show` takes it to the first of the rectangles that fits (revealView)
  */
 
 const MIN_ZOOM = 0.2;
@@ -35,6 +36,7 @@ const MAX_ZOOM = 2;
 const DRAG_FROM = 4;     // px the pointer moves before a press is a drag
 const HEAD = 7;
 
+const NONE = [];
 const pathOf = (points) => points.map((p, i) => `${i ? 'L' : 'M'} ${Math.round(p[0] * 10) / 10} ${Math.round(p[1] * 10) / 10}`).join(' ');
 
 /** A name that may break after a dot, a slash or an underscore, so that a long address breaks between its parts. */
@@ -121,7 +123,7 @@ const Node = memo(function Node({ node, x, y, label, note, name, pressed, near, 
   );
 });
 
-export default function ConceptGraphCanvas({ regionLabel, graph, layout, places, words, selected, lit, linePoints = conceptLinePoints, onControls, onSelectNode, onSelectLine, onMove }) {
+export default function ConceptGraphCanvas({ regionLabel, graph, layout, places, words, selected, lit, thread = NONE, linePoints = conceptLinePoints, onControls, onSelectNode, onSelectLine, onMove }) {
   const boxRef = useRef(null);
   const [box, setBox] = useState(null);
   const [mine, setMine] = useState(null); // the view once the reader has moved it; until then the view is the opening one
@@ -184,6 +186,7 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
     onControls({
       zoom: (by) => box && at.current && zoomTo(at.current.zoom * by, box.w / 2, box.h / 2),
       fit: () => box && setMine(fitView(layout, box)),
+      full: () => box && at.current && zoomTo(1, box.w / 2, box.h / 2),
       view: () => at.current,
       go: (v) => setMine(v),
       show: (rects) => box && setMine(revealView(rects, box)),
@@ -301,7 +304,8 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
 
   const anyLit = lit.size > 0;
   const lines = graph.edges.filter((e) => places.has(e.from) && places.has(e.to));
-  const near = new Set(lines.filter((e) => lit.has(e.id)).flatMap((e) => [e.from, e.to]));
+  const near = new Set(lines.filter((e) => lit.has(e.id) || thread.includes(e)).flatMap((e) => [e.from, e.to]));
+  const coverOf = ({ key, w, h }) => { const { x, y } = places.get(key); return { x: x - w / 2, y: y - h / 2, w, h }; };
   const frameLabels = lines.filter((e) => e.tree === 'frame' && layout.routes.has(e.id)).map((e) => {
     const pts = linePoints(e, layout, places);
     if (pts !== layout.routes.get(e.id)) return null;
@@ -330,8 +334,9 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
             <svg aria-hidden="true" className="explorer-whole-lines" width="1" height="1">
               {[...lines.filter((e) => !lit.has(e.id)), ...lines.filter((e) => lit.has(e.id))].map((e) => {
                 const pts = linePoints(e, layout, places);
-                return <Line key={e.id} id={e.id} type={e.type} title={words.line ? words.line(e) : e.type} d={pathOf(pts)} head={headOf(pts)} crossing={e.crossing} proposed={e.proposed} lit={lit.has(e.id)} dim={anyLit && !lit.has(e.id)} onSelect={selectLine} />;
+                return <Line key={e.id} id={e.id} type={e.type} title={words.line ? words.line(e) : e.type} d={pathOf(pts)} head={headOf(pts)} crossing={e.crossing} proposed={e.proposed} lit={lit.has(e.id)} dim={anyLit && !lit.has(e.id) && !thread.includes(e)} onSelect={selectLine} />;
               })}
+              <PictureThread routes={thread.map((e) => linePoints(e, layout, places))} covers={thread.length ? graph.nodes.filter((n) => n.key !== selected && !near.has(n.key)).map(coverOf) : NONE} />
             </svg>
             {(layout.captions || []).map((c) => (
               <p key={c.text} className={c.small ? 'explorer-whole-caption is-small' : 'explorer-whole-caption'} style={{ left: `${c.x}px`, top: `${c.y}px`, width: `${c.w}px` }}>{c.text}</p>

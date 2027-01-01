@@ -60,6 +60,7 @@ async function open({ picture = 'graphical', tapestry = null, answers = null, ho
   const calls = [];
   const opened = [];
   const statusSeen = [];
+  const navs = [];
   const loc = { picture };
   let let_go = () => {};
   const held = new Promise((r) => { let_go = r; });
@@ -95,7 +96,7 @@ async function open({ picture = 'graphical', tapestry = null, answers = null, ho
         useLocation: () => ({ pathname: '/explorer/picture', search: `?${new URLSearchParams({ ...(graphKey ? { graph: graphKey } : {}), ...(loc.picture ? { picture: loc.picture } : {}) })}`, state: null }),
         useParams: () => ({}),
         useOutletContext: () => outlet,
-        useNavigate: () => () => {},
+        useNavigate: () => (to, o) => { navs.push([to, (o && o.replace) || null]); },
         useSearchParams: () => [new URLSearchParams(), () => {}],
       },
       'pages/explorer/PanelsContext': {
@@ -108,8 +109,8 @@ async function open({ picture = 'graphical', tapestry = null, answers = null, ho
       },
       'pages/explorer/GraphHead': { __esModule: true, default: () => null },
       'pages/explorer/GraphTabs': { __esModule: true, default: () => null },
-      // The first picture has suites of its own. Here only what the page hands it matters.
-      'pages/explorer/GraphPicture': { __esModule: true, default: ({ choices }) => h('div', { className: 'first-picture' }, (choices || []).map((c) => (c.current ? h('span', { key: c.label, 'aria-current': 'page' }, c.label) : h('a', { key: c.label, href: c.to }, c.label)))) },
+      // The first picture has suites of its own.
+      'pages/explorer/GraphPicture': { __esModule: true, default: () => h('div', { className: 'first-picture' }) },
     }),
     onCommit: (tree) => {
       for (const n of all(tree, (x) => x.props && x.props.ref)) {
@@ -120,7 +121,7 @@ async function open({ picture = 'graphical', tapestry = null, answers = null, ho
     },
   });
   const settle = async () => { await env.settle(); await sleep(3); await env.settle(); await sleep(1); await env.settle(); };
-  const p = { env, calls, opened, statusSeen, settle, doms, doc, cleanup: restore, reads: () => calls.filter((c) => c.path === INTEGRATION) };
+  const p = { env, calls, opened, statusSeen, navs, settle, doms, doc, cleanup: restore, reads: () => calls.filter((c) => c.path === INTEGRATION) };
   p.release = async () => { let_go(); await settle(); };
   try {
     const mod = env.load(path.join(EXPLORER, 'PicturePage.jsx'));
@@ -152,7 +153,7 @@ const isPressed = (b) => String(b.props['aria-pressed']) === 'true';
 const placesIn = (p) => show(cardsIn(p).map((n) => [n.props.title, n.props.style.left, n.props.style.top]));
 const zoomIn = (p) => Number(all(p.env.tree, (n) => has(n, 'explorer-whole-host'))[0].props['data-zoom']);
 const boxIn = (p) => p.doms.get('explorer-whole-box');
-const choicesIn = (p) => all(p.env.tree, (n) => (n.type === 'a' || n.props['aria-current'] === 'page') && [...WORDS.X248, GRAPHICAL_WORDS.tab].includes(flat(text(n))));
+const choicesIn = (p) => all(p.env.tree, (n) => n.type === 'button' && n.props['aria-pressed'] !== undefined && [...WORDS.X248, GRAPHICAL_WORDS.tab].includes(flat(text(n))));
 /** The view is there at all: without it every test would only say that something is missing. */
 function drawn(p, n) {
   const got = cardsIn(p).length;
@@ -183,10 +184,12 @@ test('GGV-U1 (AC-1): the Picture tab offers "Graphical View" third, for the whol
         await p.visit(picture);
         const row = choicesIn(p);
         assert(show(row.map((n) => flat(text(n)))) === show(labels), `the three choices in order; got ${show(row.map((n) => flat(text(n))))}`);
-        row.forEach((n, k) => {
-          if (k === i) assert(n.props['aria-current'] === 'page' && n.type !== 'a', `${labels[k]} is the one in view`);
-          else assert(n.type === 'a' && n.props.href === paths[k] && !n.props['data-replace'], `${labels[k]} links to ${paths[k]}, and Back returns from it; got ${n.props.href}`);
-        });
+        assert(show(row.map((n) => n.props['aria-pressed'])) === show(labels.map((_, k) => k === i)), `${labels[i]} is the one in view`);
+        for (const [k, n] of row.entries()) {
+          p.navs.length = 0;
+          await press(p.env, n);
+          assert(show(p.navs) === show(k === i ? [] : [[paths[k], null]]), `${labels[k]} opens ${paths[k]}, and Back returns from it; got ${show(p.navs)}`);
+        }
       }
     });
   }
@@ -509,7 +512,7 @@ test('GGV-U15 (AC-6): pointing at a line names its kind in the key\'s own words'
 test('GGV-U11 (AC-10): a failed read says so with "Try again", which reads again and draws; a refused read goes to the gate; a graph that can\'t be reached shows the page\'s own panel', async () => {
   await with_({ answers: [BAD, good(FX.answer('whole'))] }, async (p) => {
     assert(cardsIn(p).length === 0 && flat(text(p.env.tree)).includes(WORDS.X262), `the failure shows; got ${show(flat(text(p.env.tree)).slice(0, 200))}`);
-    assert(choicesIn(p).some((n) => n.props['aria-current'] === 'page' && flat(text(n)) === 'Graphical View'), 'as "Graphical View", with the other choices beside it');
+    assert(choicesIn(p).some((n) => n.props['aria-pressed'] === true && flat(text(n)) === 'Graphical View'), 'as "Graphical View", with the other choices beside it');
     await press(p.env, buttonOf(p, WORDS.X33));
     await p.settle();
     assert(p.reads().length === 2, 'it reads again');
@@ -525,11 +528,11 @@ test('GGV-U11 (AC-10): a failed read says so with "Try again", which reads again
 test('GGV-U12 (AC-10): a graph with no concepts, a tapestry with none, and concepts with no line between them each say so', async () => {
   const none = good({ pov: FX.POV, kept: 0, leftOut: 0, tapestry: null, concepts: [], lines: [] });
   await with_({ answers: [none] }, async (p) => {
-    assert(flat(text(p.env.tree)).includes(WORDS.L16.title) && choicesIn(p).some((n) => n.props['aria-current'] === 'page' && flat(text(n)) === 'Graphical View'), 'a graph with no concepts');
+    assert(flat(text(p.env.tree)).includes(WORDS.L16.title) && choicesIn(p).some((n) => n.props['aria-pressed'] === true && flat(text(n)) === 'Graphical View'), 'a graph with no concepts');
     assert(cardsIn(p).length === 0, 'and nothing drawn');
   });
   await with_({ tapestry: 'reading list', answers: [none] }, async (p) => {
-    assert(flat(text(p.env.tree)).includes(WORDS.X190) && choicesIn(p).some((n) => n.props['aria-current'] === 'page' && flat(text(n)) === 'Graphical View'), 'a tapestry that lists none');
+    assert(flat(text(p.env.tree)).includes(WORDS.X190) && choicesIn(p).some((n) => n.props['aria-pressed'] === true && flat(text(n)) === 'Graphical View'), 'a tapestry that lists none');
   });
   await with_({ tapestry: 'reading list' }, async (p) => {
     drawn(p, 3);

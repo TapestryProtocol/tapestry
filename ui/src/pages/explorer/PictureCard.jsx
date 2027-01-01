@@ -12,15 +12,14 @@ import { Status } from './Reading';
  * Keeps the card head visible across reading, failed, empty, and ready states, and mounts the status live region once
  * right under the head so screen readers hear reading announcements across retries.
  *
- * `choices` (ADR tapestry-explorer-concept-headers-only/0001 Decision 5): a graph's two pictures (X248) as a row of text
- * links under the title, each { label, to, current }; the one in view is plain text marked aria-current="page".
+ * A graph's picture gives no title: the page draws it, with the choice of picture and the filter (ADR
+ * tapestry-explorer-finish/0017 Decision 1). `className` goes on the card.
  *
  * `titleRef` (ADR node-reduction-verdict/0004, Settled here, 3) makes the title able to take the focus from code.
  */
 export default function PictureCard({
-  title,
-  choices = null,
-  subtitle = null,
+  title = null,
+  className = '',
   state,
   readingCaption,
   failedText,
@@ -30,10 +29,6 @@ export default function PictureCard({
   emptyTitle,
   emptyBody,
   emptyNode = null,
-  filterLabel = null,
-  filterValue = '',
-  onFilterChange = null,
-  filterId = 'explorer-picture-filter',
   children = null,
   foot = null,
   titleRef = null,
@@ -44,20 +39,12 @@ export default function PictureCard({
   const isReady = state === 'ready';
 
   return (
-    <Card className="explorer-picture-card">
-      <div className="explorer-picture-head">
-        <h2 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className="h4">{title}</h2>
-        {choices && (
-          <div className="explorer-picture-choice-row">
-            {choices.map((c) => (c.current ? (
-              <span key={c.label} className="explorer-picture-choice body-small" aria-current="page">{c.label}</span>
-            ) : (
-              <Link key={c.label} to={c.to} className="explorer-picture-choice body-small">{c.label}</Link>
-            )))}
-          </div>
-        )}
-        {subtitle && <p className="body-small">{subtitle}</p>}
-      </div>
+    <Card className={className ? `explorer-picture-card ${className}` : 'explorer-picture-card'}>
+      {title && (
+        <div className="explorer-picture-head">
+          <h2 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className="h4">{title}</h2>
+        </div>
+      )}
 
       <div className={isReading ? 'explorer-picture-reading' : 'explorer-picture-status-holder'}>
         <Status caption={isReading ? readingCaption : null} />
@@ -103,20 +90,6 @@ export default function PictureCard({
 
       {isReady && (
         <>
-          {filterLabel && onFilterChange && (
-            <div className="explorer-picture-filter-row">
-              <label htmlFor={filterId} className="body-small">
-                {filterLabel}
-              </label>
-              <input
-                id={filterId}
-                type="search"
-                className="explorer-input body-small"
-                value={filterValue}
-                onChange={(e) => onFilterChange(e.target.value)}
-              />
-            </div>
-          )}
           {children}
           {foot}
         </>
