@@ -33,6 +33,10 @@ const EX = parseCss(read('ui/src/pages/explorer/explorer.css'));
 const KILIM = parseCss(read('ui/src/skins/kilim.css'));
 const LINEN = parseCss(read('ui/src/skins/linen.css'));
 
+function hasExactDecl(rules, exactSel, prop, valRe) {
+  return rules.some((r) => r.selector === exactSel
+    && r.decls.some(([p, v]) => p === prop && valRe.test(String(v).trim())));
+}
 function hasDecl(rules, selectorSub, prop, valRe, contextRe = null) {
   return rules.some((r) => r.selector.includes(selectorSub)
     && (!contextRe || contextRe.test(String(r.context || '')))
@@ -278,7 +282,7 @@ test('PI8: Search results carries one phone mark, scopes row styles strictly to 
   assert(!hasDecl(EX, '.explorer-search-panel .explorer-search-row', 'display', /^grid$/), 'SearchPanel dropdown row untouched');
   assert(hasDecl(KILIM, '.explorer-search-card .explorer-search-row', 'background', /var\(--tp-bar\)/), 'Kilim search row uses bar ground');
   assert(hasDecl(LINEN, '.explorer-search-card .explorer-search-row', 'border-bottom', /var\(--tp-line\)/), 'Linen search row uses hairline divider');
-  assert(hasDecl(EX, '.explorer-search-card', 'padding', /^0$/), 'search card strips padding');
+  assert(hasExactDecl(EX, '.explorer .explorer-search-card', 'padding', /^0$/), 'search card strips padding');
 });
 
 test('PI9: Stage B rules in explorer.css, kilim.css, and linen.css hold sizes, ground stripping, phone stacking, and forced-colours edges', () => {
@@ -328,7 +332,7 @@ test('PI9: Stage B rules in explorer.css, kilim.css, and linen.css hold sizes, g
   assert(hasDecl(EX, '.explorer-findings .explorer-weft-scroll', 'overflow-x', /^auto$/), 'wefts ScrollBox scrolls sideways');
   assert(hasDecl(EX, '.explorer-findings .explorer-weft-table', 'border-collapse', /^separate$/), 'wefts table separates rows');
   assert(hasDecl(EX, '.explorer-findings .explorer-weft-table th', 'overflow-wrap', /^anywhere$/), 'wefts table cells wrap');
-  assert(hasDecl(EX, '.explorer-findings .explorer-demo', 'min-width', /^0$/), 'demo section shrinks cleanly');
+  assert(hasExactDecl(EX, '.explorer .explorer-findings .explorer-demo', 'min-width', /^0$/), 'demo section shrinks cleanly');
   assert(hasDecl(EX, '.explorer-findings .explorer-demo-list', 'width', /^100%$/), 'demo list fills column');
   assert(hasDecl(EX, '.explorer-findings .explorer-demo-list > li', 'display', /^grid$/), 'demo try row uses grid');
   assert(hasDecl(EX, '.explorer-findings .explorer-demo-list > li > .explorer-failure', 'grid-column', /1\s*\/\s*-1/), 'demo try feedback spans full width');
@@ -362,7 +366,7 @@ test('PI9: Stage B rules in explorer.css, kilim.css, and linen.css hold sizes, g
 
   // Search results
   assert(hasDecl(EX, '.explorer-title-block .explorer-title', 'overflow-wrap', /^anywhere$/), 'long search queries wrap');
-  assert(hasDecl(EX, '.explorer-search-card', 'padding', /^0$/), 'search card strips padding');
+  assert(hasExactDecl(EX, '.explorer .explorer-search-card', 'padding', /^0$/), 'search card strips padding');
   assert(hasDecl(EX, '.explorer-search-card .explorer-search-rows', 'gap', /var\(--space-1\)/), 'search rows have gap');
   assert(hasDecl(EX, '.explorer-search-card .explorer-search-row', 'display', /^grid$/), 'search row uses grid');
   assert(hasDecl(EX, '.explorer-search-card .explorer-search-row + .explorer-search-row', 'border-top', /^0$/), 'search rows drop old divider');
