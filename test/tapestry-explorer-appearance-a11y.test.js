@@ -815,7 +815,7 @@ test('AA7: Focus outline, AN/L ids, three mark shapes + W3 words, and PictureFoo
     `PictureFoot renders X188 + Open {table}: ${show(footText)}`);
 });
 
-test('AA8: 760 px floor is a per-page opt-out rule and only Set up, the concepts page and the pages of a concept and a word opt out today', () => {
+test('AA8: 760 px floor is a per-page opt-out rule and only Set up, the concepts page, the Picture tab and the pages of a concept and a word opt out today', () => {
   const rules = parseCss(fs.readFileSync(EXPLORER_CSS, 'utf8'));
   assert(hasRule(rules, '.explorer', null, 'min-width', /^760px$/), '.explorer keeps the 760 px floor by default');
   assert(hasRule(rules, '.explorer:has([data-explorer-phone])', null, 'min-width', /^0(px)?$/), '.explorer:has([data-explorer-phone]) drops the floor to 0');
@@ -825,7 +825,7 @@ test('AA8: 760 px floor is a per-page opt-out rule and only Set up, the concepts
     .filter((f) => /\.jsx$/.test(f))
     .filter((f) => fs.readFileSync(path.join(EXPLORER, f), 'utf8').includes('data-explorer-phone'))
     .sort();
-  assert(show(optOuts) === show(['ConceptPage.jsx', 'ConceptsPage.jsx', 'PageColumns.jsx', 'SetupPage.jsx', 'WordPage.jsx']), `Only those pages, by their own files and PageColumns.jsx, opt out today; got ${show(optOuts)}`);
+  assert(show(optOuts) === show(['ConceptPage.jsx', 'ConceptsPage.jsx', 'PageColumns.jsx', 'PicturePage.jsx', 'SetupPage.jsx', 'WordPage.jsx']), `Only those pages, by their own files and PageColumns.jsx, opt out today; got ${show(optOuts)}`);
 });
 
 async function run() {

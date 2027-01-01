@@ -11,6 +11,8 @@
  *   PG3  [AC2, AC3]       the zoom's buttons
  *   PG4  [AC4]            the filter
  *   PG5  [AC5]            reading, could not read, empty, not found
+ *   PG6  [AC6]            the mark of a page that fits a phone, and the filter's place in one column
+ *   PG7  [AC7]            the preview as a sheet
  *   PG8  [AC8]            the pictures of a concept and a word
  *   PG9  [AC9]            no rule reaches another page
  *   PG10 [AC1, AC2, AC6]  the sheets
@@ -208,6 +210,60 @@ test('PG5 [AC5]: a picture that is read, could not be read or is empty keeps the
       assert(flat(main(tree())).includes(WORDS.L16.title), `${kind}: the empty words`);
     });
     await on(at(kind, keys.missing), {}, (app, tree) => assert(!main(tree()) && flat(tree()).includes('No node in this graph has this tapestryKey.'), `${kind}: not found`));
+  }
+});
+
+const marks = (tree) => all(tree, (n) => n.props && n.props['data-explorer-phone'] !== undefined).length;
+test('PG6 [AC6]: every state of the page has the mark once, and in one column the filter stands between the choice and the picture', async () => {
+  const held = server((s) => (isRead(s) || s.includes('describe-tapestry') ? new Promise(() => {}) : null));
+  const not = (status) => server((s) => (isRead(s) ? jsonResp(status, { success: false, error: 'no', code: status === 503 ? 'service-unavailable' : 'failed' }) : null));
+  const states = {
+    'not found': [keys.missing, server()], 'a tapestry not read': [keys.error, server()], 'a tapestry whose graph is not reached': [keys.down, server()],
+    'a tapestry being read': [keys.physics, held], 'an empty tapestry': [keys.empty, server((s) => (isRead(s) ? ok({ concepts: [], lines: [] }) : null))],
+    'being read': [null, held], 'not read': [null, not(500)], 'graph not reached': [null, not(503)],
+  };
+  for (const kind of KINDS) {
+    for (const [name, [graph, answer]] of Object.entries(states)) await on(at(kind, graph), { width: 390, answer }, (app, tree) => same(marks(tree()), 1, `${kind}, ${name}`));
+    for (const graph of [null, keys.physics]) {
+      for (const width of [390, 861, 1440]) {
+        await on(at(kind, graph), { width }, (app, tree) => {
+          same(marks(tree()), 1, `${kind} at ${width}`);
+          if (kind === 'graphical') return;
+          const inside = Boolean(filter(main(tree())));
+          same([inside, Boolean(filter(side(tree())))], width === 390 ? [true, false] : [false, true], `${kind} at ${width}: where the filter is`);
+          if (inside) assert(rising(order(tree(), [group(tree()), filter(tree()), canvas(tree())])), `${kind}: choice, filter, picture`);
+        });
+      }
+    }
+  }
+  const F = '.explorer .explorer-graph-picture-filter .explorer-filter';
+  same([decl(EX, F, 'display'), decl(EX, `${F} input`, 'width'), decl(EX, '.explorer .explorer-graph-picture-top', 'align-items', '@media (max-width: 860px)')], ['grid', '100%', 'start'], 'the label over a box as wide as the column, and the choice under the title');
+});
+
+test('PG7 [AC7]: in one column a press opens the preview as a sheet, which takes focus and gives it back; in a wider window it is not a sheet', async () => {
+  const pressed = (app) => {
+    const box = { getBoundingClientRect: () => ({ top: 200, bottom: 500 }) };
+    const dom = { isConnected: true, focus() { app.doc.activeElement = dom; }, getBoundingClientRect: () => ({ top: 700, bottom: 760 }) };
+    dom.closest = (s) => (/scroll|whole-box/.test(s) ? box : /button/.test(s) ? dom : null);
+    return dom;
+  };
+  const node = (tree) => all(main(tree), (n) => n.type === 'button' && (has(n, 'explorer-picture-node-btn') || has(n, 'explorer-whole-node')))[0];
+  const panel = (tree) => byClass(tree, 'explorer-preview-panel')[0];
+  for (const kind of KINDS) {
+    for (const width of [390, 1440]) {
+      await on(at(kind), { width }, async (app, tree) => {
+        const dom = pressed(app);
+        app.win.dispatch('click', { target: dom });
+        await press(app.env, node(tree())); await settle(app);
+        same([Boolean(panel(tree())), has(panel(tree()), 'explorer-preview-sheet')], [true, width === 390], `${kind} at ${width}: a sheet or not`);
+        if (width !== 390) return;
+        const { endOf } = app.env.load(path.join(ROOT, 'ui/src/pages/explorer/useSheet.js'));
+        same([endOf(dom), endOf({ ...dom, getBoundingClientRect: () => ({ bottom: 400 }) }), endOf({ ...dom, getBoundingClientRect: () => ({ bottom: 90 }) })], [500, 400, 200], `${kind}: it stands under what was pressed, and never outside the picture's box`);
+        assert(app.doc.activeElement !== dom, `${kind}: focus went to the sheet`);
+        app.win.dispatch('keydown', { key: 'Escape' }); await settle(app);
+        same([panel(tree()), app.doc.activeElement === dom], [undefined, true], `${kind}: Escape closes it and gives focus back`);
+      });
+    }
   }
 });
 

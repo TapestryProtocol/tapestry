@@ -1044,10 +1044,10 @@
   font-weight: 720;
   letter-spacing: -0.02em;
 }
-[data-skin="1"] .explorer .explorer-side .explorer-filter .explorer-input {
+[data-skin="1"] .explorer :is(.explorer-side, .explorer-graph-picture-filter) .explorer-filter .explorer-input {
   height: 48px;
 }
-[data-skin="1"] .explorer .explorer-side .explorer-filter label {
+[data-skin="1"] .explorer :is(.explorer-side, .explorer-graph-picture-filter) .explorer-filter label {
   font-weight: 700;
 }
 /* Beside the threads a property's sixth column has no room in a box this narrow: its controls stand under the name, as

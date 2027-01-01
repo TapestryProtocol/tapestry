@@ -44,7 +44,7 @@ export function buildTableListSnapshot({ table, conceptKey = null, nodeKey = nul
  *
  * `folded` says that a list built on the shared table draws each row as one bar, on the concepts page and in the tabs of a
  * concept and a word, `sheet` that the preview stands over the rows, there and
- * on a concept's or a word's page in one column, and `opener` is the control that opened it (ADR
+ * on a concept's or a word's page and on a graph's pictures in one column, and `opener` is the control that opened it (ADR
  * tapestry-explorer-finish/0009).
  *
  * `previewFacts` is what the open preview's row holds now, { key, row, counts, placement }, the last two the state of each read
@@ -249,15 +249,16 @@ export function PanelsProvider({ children }) {
   }, [sheet]);
 
   // `from` is the control that was pressed, where a sheet opens under its row and sends focus back to it. `pressed` is the
-  // same control for a page whose preview is never a sheet.
+  // same control for a page whose preview is never a sheet. A graph's pictures say neither, and their sheet stands under the
+  // last control pressed (ADR tapestry-explorer-finish/0017 Decision 4).
   const openPreview = useCallback((target, from = null, pressed = from) => {
     if (listSheet) setListOpen(false);
     pressedLast.current = pressed;
     backTo.current = pressed || clicked.current;
     if (!narrow) mark(pressed);
     setPreview(target || null);
-    setOpener(from);
-  }, [listSheet, narrow, mark]);
+    setOpener(from || (page.kind === 'picture' ? clicked.current : null));
+  }, [listSheet, narrow, mark, page.kind]);
 
   const getSnapshot = useCallback((src) => {
     const k = snapshotKeyOf(src);

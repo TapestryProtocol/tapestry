@@ -2323,6 +2323,20 @@
 .explorer .explorer-graph-picture-top p {
   margin: 6px 0 0;
 }
+@media (max-width: 860px) {
+  .explorer .explorer-graph-picture-top {
+    align-items: start;
+  }
+}
+/* In one column the filter stands over its picture, its label over the box as in a left column. */
+.explorer .explorer-graph-picture-filter .explorer-filter {
+  display: grid;
+  gap: var(--space-1-5);
+  margin-bottom: var(--space-4);
+}
+.explorer .explorer-graph-picture-filter .explorer-filter input {
+  width: 100%;
+}
 .explorer .explorer-graph-picture {
   overflow: visible;                         /* a focus ring at the edge is drawn whole */
 }

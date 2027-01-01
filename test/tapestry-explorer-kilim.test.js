@@ -150,7 +150,7 @@ const KILIM_OWN = new Map([
   ['[data-skin="1"] .explorer .explorer-context-row :is(.explorer-picker-panel, .explorer-search-panel)', 'what opens from the row is a card, so its tokens are a card\'s again'],
   ['[data-skin="1"] .explorer .explorer-context-row :is(.explorer-picker-panel, .explorer-search-panel) :focus-visible', 'and its rings are a card\'s'],
   ['[data-skin="1"] .explorer .explorer-choices-stacked .explorer-choice[aria-pressed="true"]:focus-visible', 'a ring on the pressed bar\'s black'],
-  ['[data-skin="1"] .explorer .explorer-side .explorer-filter .explorer-input', 'the design\'s field is 48 px high in Kilim; Linen\'s is the shared 44'],
+  ['[data-skin="1"] .explorer :is(.explorer-side, .explorer-graph-picture-filter) .explorer-filter .explorer-input', 'the design\'s field is 48 px high in Kilim; Linen\'s is the shared 44'],
   ['[data-skin="1"] .explorer .explorer-columns-main .explorer-table thead th', 'the headings that stay in view stand on the ground, as the content does'],
   ['@media (max-width: 860px) :: [data-skin="1"] .brain-lately-woven', 'Home\'s names are smaller than the concepts list\'s, so its lane is; in Linen the two are one size'],
   ['[data-skin="1"] .skin-loom', 'the drawing holds the bars, so it stands behind the rows; Linen\'s stands over the ground of a chosen row'],

@@ -12,6 +12,7 @@ import GraphHead from './GraphHead';
 import GraphPicture from './GraphPicture';
 import PageColumns from './PageColumns';
 import PageLine from './PageLine';
+import { usePanels } from './PanelsContext';
 import HeadersPicture from './HeadersPicture';
 import NoNode from './NoNode';
 
@@ -28,6 +29,9 @@ import NoNode from './NoNode';
  * the picture, and the filter in the left column while a picture that takes one is drawn. Choosing a picture pushes its
  * address. The row of the title is the page's own, so it stays, and keeps focus, when another picture opens (ADR
  * tapestry-explorer-finish/0017 Decision 1).
+ *
+ * In one column the filter stands between that row and the picture, and the page goes below 760 px in every state it has,
+ * which the mark around it says (Decision 4).
  */
 const CHOICES = [
   { key: 'supersets', label: WORDS.X248[0] },
@@ -53,10 +57,15 @@ function PictureTop({ line, choice, onChoose }) {
 }
 
 export default function PicturePage() {
+  return <div className="explorer-phone-page" data-explorer-phone=""><Picture /></div>;
+}
+
+function Picture() {
   const { onReadStatus } = useOutletContext();
   const { search } = useLocation();
   const navigate = useNavigate();
   const { graphKey, tapestryName, tapestryData, retryTapestry } = useGraph();
+  const { arrangement } = usePanels();
   const [graphFailure, setGraphFailure] = useState(null);
   const choice = pictureChoiceOf(search);
 
@@ -93,7 +102,8 @@ export default function PicturePage() {
     onGraphFailure: graphKey ? null : setGraphFailure,
   };
   const filtered = { ...shared, filterText, onReady: setReady };
-  const field = ready && <FilterBox label={WORDS.X79[0]} box={{ id: filterId, text: filterText, type: (text) => setFilter({ at, text }) }} />;
+  const inOne = arrangement === 'one';
+  const field = ready ? <FilterBox label={WORDS.X79[0]} box={{ id: filterId, text: filterText, type: (text) => setFilter({ at, text }) }} /> : null;
 
   let line = null;
   let picture;
@@ -116,8 +126,9 @@ export default function PicturePage() {
   }
 
   return (
-    <PageColumns head={<GraphHead title={WORDS.X172[2]} />} field={field || null}>
+    <PageColumns head={<GraphHead title={WORDS.X172[2]} />} field={inOne ? null : field}>
       <PictureTop line={line} choice={choice} onChoose={choose} />
+      {inOne && field && <div className="explorer-graph-picture-filter">{field}</div>}
       {picture}
     </PageColumns>
   );

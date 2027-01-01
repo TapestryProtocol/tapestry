@@ -690,7 +690,7 @@
 [data-skin="2"] .explorer .explorer-side {
   padding-top: 16px;
 }
-[data-skin="2"] .explorer .explorer-side .explorer-filter label {
+[data-skin="2"] .explorer :is(.explorer-side, .explorer-graph-picture-filter) .explorer-filter label {
   font-weight: 500;
 }
 /* Beside the threads a property's sixth column has no room in a box this narrow: its controls stand under the name, as

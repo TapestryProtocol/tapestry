@@ -15,6 +15,15 @@ const anchorOf = (opener) => {
   return from && from.closest ? from.closest('tr') || from.closest('.explorer-page-line') || from : null;
 };
 
+/** Its lower edge, and for a node or a line of a picture never one outside the box the picture scrolls in. */
+export const endOf = (at) => {
+  const { bottom } = at.getBoundingClientRect();
+  const box = at.closest('.explorer-picture-scroll, .explorer-whole-box');
+  if (!box) return bottom;
+  const edge = box.getBoundingClientRect();
+  return Math.min(Math.max(bottom, edge.top), edge.bottom);
+};
+
 /**
  * A panel as a sheet over the page's content (ADR tapestry-explorer-finish/0009 Decision 4 and 0010 Decision 6). The
  * panel and the content share one cell of a grid (explorer.css), so the panel's upper margin is all that says where it
@@ -38,7 +47,7 @@ export default function useSheet({ on, takesFocus = on, preview = true, opener, 
     const content = row.closest('main');
     const place = () => {
       const at = anchorOf(opener);                 // the page under the list can be another one by now
-      if (at) node.style.marginTop = `${Math.max(0, at.getBoundingClientRect().bottom - content.getBoundingClientRect().top)}px`;
+      if (at) node.style.marginTop = `${Math.max(0, endOf(at) - content.getBoundingClientRect().top)}px`;
     };
     place();
     const by = sheetScroll({
