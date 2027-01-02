@@ -43,6 +43,24 @@ const NODE_A = '00000000-0000-4000-8000-000000000701';
 const NODE_B = '00000000-0000-4000-8000-000000000702';
 const LONG_TYPE = 'VERY_LONG_RELATIONSHIP_TYPE_NAME_WITH_UNDERSCORES_AND_WORDS_';
 
+// The change names are the ones the operations record (src/operations/changes.js describes them).
+const CHANGES = [
+  { change: 'node-renamed', node: NODE_B, was: 'Old Rover', now: 'Rover' },
+  { change: 'relationship-added', type: 'HAS_ELEMENT', from: NODE_A, to: NODE_B },
+  { change: 'field-changed', node: NODE_B, field: 'description', was: 'short old note', now: 'updated longer note' },
+  { change: 'field-changed', node: NODE_B, field: 'word.wordTypes', was: ['word'], now: ['word', 'dog'] },
+];
+
+/** Every change name the operations write, read from their source. */
+function changeNames() {
+  const dir = path.join(ROOT, 'src/operations');
+  const names = new Set();
+  for (const file of fs.readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.js'))) {
+    for (const m of fs.readFileSync(path.join(dir, file), 'utf8').matchAll(/\bchange: '([a-z]+(?:-[a-z]+)+)'/g)) names.add(m[1]);
+  }
+  return [...names];
+}
+
 function relAnswer(s) {
   if (s.includes('/graph/describe-relationship')) {
     return jsonResp(200, {
@@ -74,7 +92,7 @@ function nonWordAnswer(kind = 'tag-node') {
           node: { tapestryKey: NODE_A, name: kind === 'change-entry' ? null : 'sample' },
           workedOutName: kind === 'change-entry' ? 'graph update-node · 8 Dec 2026' : null,
           tag: kind === 'tag-node' ? { type: 'note', value: 'hello', belongsTo: { tapestryKey: NODE_B, name: 'Rover' } } : undefined,
-          change: kind === 'change-entry' ? { date: '2026-12-08', byRole: 'owner', operation: 'update-node', keys: [NODE_B], changes: [{ change: 'set', field: 'name', was: 'Old Rover', now: 'Rover' }, { change: 'set', field: 'description', was: 'short old note', now: 'updated longer note' }] } : undefined,
+          change: kind === 'change-entry' ? { date: '2026-12-08', byRole: 'owner', operation: 'update-node', keys: [NODE_B], changes: CHANGES } : undefined,
         },
       });
     }
@@ -142,7 +160,7 @@ test('DI2: Non-word node and its Advanced sit in PageColumns with column head or
     const changeTable = byClass(t, 'explorer-change-table')[0];
     assert(changeTable, 'change entry renders explorer-change-table');
     const bodyText = flat(changeTable);
-    for (const val of ['set', 'name', 'Old Rover', 'Rover', 'description', 'short old note', 'updated longer note']) {
+    for (const val of ['node-renamed', 'Old Rover', 'Rover', 'relationship-added', 'HAS_ELEMENT', 'field-changed', 'description', 'short old note', 'updated longer note', 'word.wordTypes', '["word","dog"]']) {
       assert(bodyText.includes(val), `change table renders ${show(val)}; got ${show(bodyText)}`);
     }
   });
@@ -211,11 +229,22 @@ test('DI6: Detail page CSS rules in explorer.css, kilim.css, and linen.css hold 
   assert(hasExactDecl(EX, '.explorer .explorer-change-touched', 'min-height', /1\.5lh/), 'change touched cell reserves height');
   assert(hasExactDecl(EX, '.explorer .explorer-change-scroll', 'overflow-x', /^auto$/), 'change scroll box scrolls sideways');
   assert(hasExactDecl(EX, '.explorer .explorer-nonword-fields .explorer-change-table', 'display', /^table$/), 'change table stays a table at every width');
-  assert(hasExactDecl(EX, '.explorer .explorer-nonword-fields .explorer-change-table', 'min-width', /^30rem$/), 'change table keeps readable width');
+  assert(hasExactDecl(EX, '.explorer .explorer-nonword-fields .explorer-change-table', 'table-layout', /^fixed$/), 'change table columns keep the widths they are given');
+  assert(hasExactDecl(EX, '.explorer .explorer-nonword-fields .explorer-change-table', 'min-width', /^38rem$/), 'change table grows past its box so that names stay whole');
   assert(hasExactDecl(EX, '.explorer .explorer-nonword-fields .explorer-change-table > thead > tr > th', 'display', /^table-cell$/), 'change table headings stay table cells');
   assert(hasExactDecl(EX, '.explorer .explorer-nonword-fields .explorer-change-table > thead > tr > th', 'overflow-wrap', /^normal$/), 'change table headings keep whole words');
-  assert(hasExactDecl(EX, '.explorer .explorer-nonword-fields .explorer-change-table > thead > tr > th:nth-child(3)', 'width', /^34%$/), 'change table Before/After get fair share');
-  assert(hasExactDecl(EX, '.explorer .explorer-nonword-fields .explorer-change-table > tbody > tr > td', 'overflow-wrap', /^anywhere$/), 'change table values wrap long words');
+  const nameCol = /^8\.5rem$/;
+  for (const col of [1, 2]) assert(hasExactDecl(EX, `.explorer .explorer-nonword-fields .explorer-change-table > thead > tr > th:nth-child(${col})`, 'width', nameCol), `change table column ${col} has room for a name`);
+  for (const col of [3, 4]) assert(!EX.some((r) => r.selector === `.explorer .explorer-nonword-fields .explorer-change-table > thead > tr > th:nth-child(${col})`), `change table column ${col} shares what the names leave`);
+  assert(hasExactDecl(EX, '.explorer .explorer-nonword-fields .explorer-change-table > tbody > tr > td', 'overflow-wrap', /^break-word$/), 'change table names break inside a word only when one is wider than its column');
+  assert(!hasExactDecl(EX, '.explorer .explorer-nonword-fields .explorer-change-table > tbody > tr > td', 'overflow-wrap', /^anywhere$/), 'change table names do not break anywhere');
+  for (const col of [3, 4]) assert(hasExactDecl(EX, `.explorer .explorer-nonword-fields .explorer-change-table > tbody > tr > td:nth-child(${col})`, 'overflow-wrap', /^anywhere$/), `change table column ${col} wraps long values`);
+  // A line of a change name ends at a hyphen, so the column holds the longest part with its hyphen: 0.6 em a letter at
+  // 14 px, with 12 px of padding.
+  const names = changeNames();
+  assert(names.includes('relationship-added') && names.includes('field-changed') && names.length > 20, `change names are read from the operations; got ${names.length}`);
+  const parts = [...names.flatMap((n) => n.split(/(?<=-)/)), 'word.wordTypes', 'HAS_ELEMENT', 'description'];
+  for (const part of parts) assert(part.length * 0.6 * 14 + 12 <= 8.5 * 16, `${part} fits its column of the change table whole`);
   assert(hasExactDecl(EX, '.explorer .explorer-nonword-fields > tbody > tr', 'grid-template-columns', /minmax\(0,\s*1fr\)/, /max-width:\s*860px/), 'non-word field row stacks on phone');
   assert(hasExactDecl(KILIM, '[data-skin="1"] .explorer .explorer-side .explorer-advanced-solo', 'background', /var\(--tp-bar\)/), 'kilim.css draws solo Advanced as bar');
   assert(hasExactDecl(KILIM, '[data-skin="1"] .explorer .explorer-nonword-fields > tbody > tr', 'background', /var\(--tp-bar\)/), 'kilim.css draws non-word fields as bars');

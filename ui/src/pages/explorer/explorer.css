@@ -6276,7 +6276,7 @@
 .explorer .explorer-nonword-fields .explorer-change-table {
   display: table;
   width: 100%;
-  min-width: 30rem;
+  min-width: 38rem;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -6304,17 +6304,17 @@
   overflow-wrap: normal;
   word-break: normal;
 }
-.explorer .explorer-nonword-fields .explorer-change-table > thead > tr > th:nth-child(1) {
-  width: 14%;
-}
+/* Action and Field hold a change's name and a field's whole, so a line ends at a hyphen or between words. Before and
+   After share the rest of the table, which scrolls in its box where the box is narrower. */
+.explorer .explorer-nonword-fields .explorer-change-table > thead > tr > th:nth-child(1),
 .explorer .explorer-nonword-fields .explorer-change-table > thead > tr > th:nth-child(2) {
-  width: 18%;
-}
-.explorer .explorer-nonword-fields .explorer-change-table > thead > tr > th:nth-child(3),
-.explorer .explorer-nonword-fields .explorer-change-table > thead > tr > th:nth-child(4) {
-  width: 34%;
+  width: 8.5rem;
 }
 .explorer .explorer-nonword-fields .explorer-change-table > tbody > tr > td {
+  overflow-wrap: break-word;
+}
+.explorer .explorer-nonword-fields .explorer-change-table > tbody > tr > td:nth-child(3),
+.explorer .explorer-nonword-fields .explorer-change-table > tbody > tr > td:nth-child(4) {
   overflow-wrap: anywhere;
 }
 @media (max-width: 860px) {
