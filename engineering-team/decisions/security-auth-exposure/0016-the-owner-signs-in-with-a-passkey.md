@@ -1,6 +1,7 @@
 # ADR 0016: The owner signs in with a passkey
 
-**Status:** Proposed. Merging this record does not accept it. ADR 0017 replaces a part of Decision 3.
+**Status:** Proposed. Merging this record does not accept it. ADR 0017 replaces a part of Decision 3, and ADR 0020 adds
+to Decisions 6 and 7.
 **Date:** 2026-12-30
 **Story:** `engineering-team/stories/security-auth-exposure/35-the-owner-signs-in-with-a-passkey.md` (the server's part; the pages
 are a story of their own)
@@ -117,6 +118,9 @@ No concepts, event kinds or firmware are touched.
      the address is back, and the person signs in again.
    - That step runs only at a start. The setting and the address can't change without one. The owner's key in the conf file
      can: if it is changed and put back while the server runs, a session that made no request in between still stands.
+   - *Added on 2027-01-01 by ADR 0020:* when the owner's key can't be read at a start, no passkey gets a new mark. A missing conf file
+     counts as one that can't be read. With passkeys off, every passkey gets a new mark as before, and a conf file that is read and
+     names no owner counts as another owner.
    - The mark is there because a number can come again when `passkeys/` is deleted. A session of the passkey that had the
      number before doesn't match the new one.
 
@@ -128,6 +132,9 @@ No concepts, event kinds or firmware are touched.
      without the host. The text that is signed names the instance's address and the passkey to remove, and the server checks
      both. It is used once and leaves an audit line.
    - Removing the last one shows first which ways back are left.
+   - *Added on 2027-01-01 by ADR 0020:* removing a passkey, however it is removed, also ends the access of every assistant it
+     approved. In Settings the question before the removal names them, and the host's command says it in its closing
+     sentence when the instance has a connector's key set.
    - A passkey that syncs is one passkey on many devices, so removing it for a lost phone removes it on all of them. The
      device still shows it until the person deletes it there.
 
@@ -183,7 +190,7 @@ CI run. The root `package.json` says Node 18 or later and would say 22. The vers
 - **Trying it on a real phone** takes one hosted test instance with the setting on, because a phone can't open another machine's
   `localhost`. That is a change to that instance's settings and is made apart from this work.
 - Not tested: Android, approving on one device for another, and password managers other than the browser's and the system's.
-- **Later:** passkeys for the MCP server's pages, telling a device to
+- **Later:** passkeys for the MCP server's pages (for hosted brains, ADR 0020 puts that approval on the brain), telling a device to
   drop a removed passkey, and accepting another signer as
   proof of the site. Such a signer would have to prove the site, the one request, that it is fresh, and the owner.
 - **Firmware reinstall required?** No.

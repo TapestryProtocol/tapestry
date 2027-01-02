@@ -1,5 +1,7 @@
 # ADR 0009: Web pairing for hosted brains (off by default)
 
+**Overtaken for hosted brains (2027-01-01, Proposed)** by ADRs `security-auth-exposure/0020` and `brain-home/0010`: there the owner lets an assistant in on the brain, with a passkey. `TAPESTRY_MCP_WEB_PAIRING` stays off on a hosted brain. What this record says stays for a brain that someone runs themselves.
+
 - **Status:** Proposed — merging the pull request that holds this record does not accept it. Maintainers accept a decision record in a separate change.
 - **Date:** 2026-12-22
 - **Story:** `engineering-team/stories/mcp-server/9-mcp-server-web-pairing.md`
