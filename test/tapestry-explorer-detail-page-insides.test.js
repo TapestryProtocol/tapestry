@@ -159,6 +159,8 @@ test('DI2: Non-word node and its Advanced sit in PageColumns with column head or
     same(all(side, (n) => n.type === 'nav' && has(n, 'explorer-tabs')).length, 0, 'change entry puts solo Advanced in no nav');
     const changeTable = byClass(t, 'explorer-change-table')[0];
     assert(changeTable, 'change entry renders explorer-change-table');
+    const wide = byClass(t, 'explorer-change-row');
+    same(wide.map((row) => [row.type, byClass(row, 'explorer-change-table').length]), [['tr', 1]], 'only the row that holds the change table is marked to take the whole width');
     const bodyText = flat(changeTable);
     for (const val of ['node-renamed', 'Old Rover', 'Rover', 'relationship-added', 'HAS_ELEMENT', 'field-changed', 'description', 'short old note', 'updated longer note', 'word.wordTypes', '["word","dog"]']) {
       assert(bodyText.includes(val), `change table renders ${show(val)}; got ${show(bodyText)}`);
@@ -247,6 +249,9 @@ test('DI6: Detail page CSS rules in explorer.css, kilim.css, and linen.css hold 
   const parts = [...names.flatMap((n) => n.split(/(?<=-)/)), 'word.wordTypes', 'HAS_ELEMENT', 'description'];
   for (const part of parts) assert(part.length * 0.6 * 14 + 12 <= 8.5 * 16, `${part} fits its column of the change table whole`);
   assert(hasExactDecl(EX, '.explorer .explorer-nonword-fields > tbody > tr', 'grid-template-columns', /minmax\(0,\s*1fr\)/, /max-width:\s*860px/), 'non-word field row stacks on phone');
+  const changeRow = '.explorer .explorer-nonword-fields > tbody > tr.explorer-change-row';
+  assert(EX.some((r) => !r.context && r.selector === changeRow && r.decls.some(([p, v]) => p === 'grid-template-columns' && /^minmax\(0,\s*1fr\)$/.test(v.trim()))), 'the What changed row puts its table under its label at every width');
+  assert(EX.some((r) => !r.context && r.selector === '.explorer .explorer-nonword-fields > tbody > tr' && r.decls.some(([p, v]) => p === 'grid-template-columns' && /^minmax\(140px,\s*220px\) minmax\(0,\s*1fr\)$/.test(v.trim()))), 'the other fact rows keep their label beside their value');
   assert(hasExactDecl(KILIM, '[data-skin="1"] .explorer .explorer-side .explorer-advanced-solo', 'background', /var\(--tp-bar\)/), 'kilim.css draws solo Advanced as bar');
   assert(hasExactDecl(KILIM, '[data-skin="1"] .explorer .explorer-nonword-fields > tbody > tr', 'background', /var\(--tp-bar\)/), 'kilim.css draws non-word fields as bars');
   assert(hasExactDecl(KILIM, '[data-skin="1"] .explorer .explorer-change-table :is(th, td)', 'border-bottom', /var\(--tp-line\)/), 'kilim.css draws plain lines inside change table');

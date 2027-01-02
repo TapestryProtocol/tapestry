@@ -6266,6 +6266,10 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* The change table stands under its label, across the card, so that Before and After have the room. */
+.explorer .explorer-nonword-fields > tbody > tr.explorer-change-row {
+  grid-template-columns: minmax(0, 1fr);
+}
 .explorer .explorer-change-touched {
   min-height: 1.5lh;
 }

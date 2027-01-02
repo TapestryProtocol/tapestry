@@ -221,7 +221,7 @@ function ChangeOverview({ data, onReadStatus }) {
             })}
           </td>
         </tr>
-        <tr>
+        <tr className="explorer-change-row">
           <th scope="row" className="body-small">{WORDS.X163[4]}</th>
           <td className="body-small">
             {rows.length === 0 ? WORDS.X83 : (
