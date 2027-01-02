@@ -1,5 +1,7 @@
 # ADR 0010: Owner management page for viewing and ending access (off by default)
 
+**Overtaken for hosted brains (2027-01-01, Proposed)** by ADRs `security-auth-exposure/0020` and `brain-home/0010`: there the owner sees and ends an assistant's access on the brain's Connect page. `TAPESTRY_MCP_OWNER_PAGE` stays off on a hosted brain. What this record says stays for a brain that someone runs themselves.
+
 - **Status:** Proposed — merging the pull request that holds this record does not accept it. Maintainers accept a decision record in a separate change.
 - **Date:** 2026-12-22
 - **Builds on:** `engineering-team/decisions/mcp-server/0006-browser-pairing-for-http-oauth-consent.md`, `engineering-team/decisions/mcp-server/0007-http-writes-phase-1.md`, `engineering-team/decisions/mcp-server/0009-web-pairing-for-hosted-brains.md`

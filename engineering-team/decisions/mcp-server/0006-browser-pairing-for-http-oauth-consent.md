@@ -198,3 +198,10 @@ Refines Amendment 1 (`TAPESTRY_MCP_TRUSTED_PROXY` and `extractPeerKey` in `clien
    - **IPv4:** widest single CIDR is `/8` (`MIN_TRUSTED_PROXY_IPV4_PREFIX = 8`), and the combined unique address union across all IPv4 entries is capped at `2^26` addresses (four `/8` blocks). This covers private/loopback networks (`10.0.0.0/8`, `127.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) and published edge-proxy ranges while rejecting broad public internet ranges such as `/1`–`/7` or combined pairs like `0.0.0.0/1,128.0.0.0/1`.
    - **IPv6:** widest single CIDR is `/24` (`MIN_TRUSTED_PROXY_IPV6_PREFIX = 24`), and the combined unique address union across all IPv6 entries is capped at `2^106` addresses (four `/24` blocks). This covers published proxy/CDN IPv6 prefixes (such as `/29` and `/32`) while rejecting global allocations such as `::/1,8000::/1` or `2000::/3`.
 3. **Right-to-left `X-Forwarded-For` scan:** `extractPeerKey` parses bare IPv4, `IPv4:port`, bare IPv6, `[IPv6]`, and `[IPv6]:port` (strict port `1..65535`). Scanning from the right, it stops immediately at the first unreadable entry (such as `unknown`, malformed text, invalid port, or an empty comma-separated entry) and falls back to the connecting proxy's socket `remoteAddress`, never reading entries further left.
+
+## Amendment 4 (2027-01-01, Proposed — Pairing is for a brain someone runs themselves)
+
+**Status:** Proposed. Merging the pull request that holds this amendment does not accept it; the maintainers accept it in a change of its own.
+
+1. **Pairing is for a self-run connector.** A hosted brain pairs no browser. There the owner lets an assistant in on the brain itself, with a passkey (ADR `security-auth-exposure/0020`), and `/oauth/pair` answers 404 (ADR `brains-launcher/0006`). The hosted admin page that Decision 2 and "Out of scope" foresee isn't built. `createStorePairingIssuer` stays for a self-run connector.
+2. **The limits for each caller stay for both.** Decision 4 and Amendments 1 and 3 hold for a hosted connector too. Its one trusted proxy is the edge, which sets the caller's address. ADR `mcp-server/0003` Amendment 3 adds limits on reads.

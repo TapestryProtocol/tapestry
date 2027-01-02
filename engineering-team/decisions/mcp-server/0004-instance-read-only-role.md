@@ -2,7 +2,7 @@
 
 **Status:** Proposed. One owner approved Option A on 2026-12-22 and answered the two questions under "Decisions for
 the owner". A second maintainer reviews the decision in this pull request. Merging the pull request does not accept
-the record. Nothing here is built.
+the record. Nothing here is built. Amendment 1 (2027-01-01, Proposed) changes how a reader's operations are chosen.
 **Date:** 2026-12-19
 **Story:** `engineering-team/stories/mcp-server/4-instance-read-only-role.md`
 
@@ -66,6 +66,8 @@ Keep keys in `adminPubkeys`, let a client ask for `scope: "read"` during `POST /
 We recommend **Option A (a third role `reader` beside `owner` and `admin`)** for owner approval.
 
 ### Effect on each layer of the instance
+
+*Amendment 1 replaces the test of `op.kind === 'read'` in the points below with a list by name.*
 
 1. **Configuration (`src/utils/config.js`):**
    - Add `getReaderPubkeys()` and `isReaderPubkey(pubkey)` following the exact precedence of `getAdminPubkeys()`: read
@@ -194,3 +196,47 @@ We recommend **Option A (a third role `reader` beside `owner` and `admin`)** for
   declaration says nothing about what a write removes. A `destructive` (or `effect`) field in the declaration, listed
   by `GET /api/tapestry/operations`, would let every client read it there and retire the hand list.
 - **Firmware reinstall required?** No: no concept definitions change.
+
+## Amendment 1 (2027-01-01, Proposed — A list by name, and the connector's own key)
+
+**Status:** Proposed. Merging the pull request that holds this amendment does not accept it; the maintainers accept it in a change of its own.
+
+It changes how a reader's operations are chosen, and adds a reader for the connector of a hosted brain (ADR `brains-launcher/0005`). Option A and the answers of 2026-12-22 stand. Where the text above admits a reader by `op.kind === 'read'`, this amendment replaces it.
+
+1. **A list by name, closed by default.** What a reader may call is one list in the code. It names every `owner-and-admins` read as allowed or refused. The gate, the operations list, the route table and `/docs` all ask that list, and the clients see the same through `GET /api/tapestry/operations`. An operation that isn't on it is refused. This takes the place of a mark in each declaration.
+   - A test fails when a read is declared that the list doesn't name, so nobody can add one without deciding. It also fails when the list names an operation that doesn't exist, or allows a write or an `owner-only` operation.
+   - A write is refused whatever the list says.
+
+2. **The list at its start.** Refused:
+   - every read of the `lifecycle` group, following answer 2 and with those declared since then;
+   - `export file`, which hands over a whole tapestry in one call;
+   - the checks that can run over the whole graph: `rules check`, `rules check-brain`, `rules check-wire`, `graph check-json-schemas` and `graph list-misfits`.
+
+   The other reads of the `graph` and `rules` groups that are declared on the day this is built are allowed, each by its name. Opening one later breaks nobody.
+
+   `graph history` is among the allowed, knowingly. A change entry keeps what the change took out, a deleted node as it was among them, so an assistant can read notes that were removed.
+
+3. **What a reader reaches.** Its own sign-in, `GET /api/tapestry/operations`, and the operations its list allows. For everything else it is a signed-in stranger: the relay, the database's pages, backups, settings, and any other route that a visitor can't read. ADR `security-auth-exposure/0012` Amendment 1 says the same of a private brain.
+
+4. **The connector's key has a setting of its own,** read from the environment alone. It is apart from `readerPubkeys` because a list saved in `settings.json` takes the place of the server's own, as `getAdminPubkeys()` does for admins.
+   - It holds exactly one key, never a list. Anything else counts as no key, and a start-up line says so without the value. So does the owner's own key.
+   - The brain compares it with the key that this caller signed in with.
+   - A caller signed in with it is a reader and never more, also when the same key is on the list of admins.
+   - With no key set, the brain has no connector's reader.
+
+5. **Every read by the connector's key names an approval,** in a header and never in an address. The brain looks each time whether that approval stands (ADR `security-auth-exposure/0020` Decision 7). Without one that stands, the connector's key opens the list of operations, and the two calls that hand over a request and collect its answer, and no read.
+
+   **What the approval's name limits:** a stolen key. Without the name of an approval that stands, the key reads nothing of the brain.
+
+   **What it doesn't limit:** a broken connector. While an approval stands, the connector knows its name. Whoever controls the connector can then read everything on the reader's list until the approval ends. The reader's list, the connector's separate network and its limits are what stand against that.
+
+6. **This change builds the connector's reader alone.** The readers of `readerPubkeys` and `READER_PUBKEYS`, in the Decision above, come in a later change. They aren't refused on a brain for being hosted, and they name no approval.
+
+**Two proofs, each a test that runs over every operation the list allows,** so that an operation added to the list is covered from that day:
+
+- **No allowed operation passes the caller's text into a database query.** Each is called with a text of the test's own in every input, and that text may reach the database as a parameter only. Names of relationship types and labels are the one exception, because these statements write them into the query:
+   - A relationship type may stand there when it is a plain name by `TYPE_PATTERN`, as in `graph walk` and `graph list-relationships`.
+   - A label may stand there when the database itself has listed it, as in `graph list-nodes` and `graph list-labels` on a large graph. Being listed isn't enough alone. A label reaches a query's text only when it is a plain name by a fixed pattern of letters, digits and underscores. Any other label the database lists is left out of that statement. The test, "a label that is not a plain name", puts such labels in the graph and runs both operations over the bound that makes a graph large.
+- **No allowed operation can change the graph, whatever it is sent.** Each runs its queries in a session that is opened for reading only, as `runCypher` in `src/lib/neo4j-driver.js` does, and the database refuses a write there. The test sends a write through such a session to see it refused, fails when an allowed operation opens any other session, and compares the graph before and after.
+
+**Tests, besides those above:** every address in the app tried with the connector's key, with an approval and without one, on a private brain and on a public one. The connector's key with no approval, with one that has ended, and with a name that was never given. A made-up new operation that nobody has decided on. The same key set for the connector and saved as an admin.

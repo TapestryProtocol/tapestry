@@ -156,7 +156,7 @@ pairing, per-caller limits and follow-up hardening recorded in detail in ADR `mc
    - **Every remote person shares one admin session.** The server signs in to the instance once, with its own key, and
      every remote client's call runs as that key. The instance cannot tell two remote people apart or hold one to less
      than the key's role. This stays as it is in this story. Proposed ADR mcp-server/0004 (on the stacked docs branch)
-     gives remote clients an instance-side read-only role.
+     gives remote clients an instance-side read-only role. In the hosted way of Amendment 3 the session is a reader's.
 2. **Discovery and resource protection (MCP `2026-07-28`, RFC 9728, RFC 8414, RFC 8707).**
    - Canonical resource URI is `<publicOrigin>/mcp`; canonical issuer is `<publicOrigin>`.
    - `GET /.well-known/oauth-protected-resource/mcp` (and `/.well-known/oauth-protected-resource`) returns RFC 9728
@@ -347,6 +347,34 @@ Updates Decision 1 (writes over HTTP), "Decisions for the owner" item 5, and Con
 
 1. **Per-write caller role check (`clients/mcp/src/caller-role.js`, `http.js`, `server.js`):** When HTTP writing is enabled, the server checks its Tapestry key's role via `verifyAdminWriteRole` both at startup and fresh before every remote HTTP write with no cache. Only an `admin` key held by protected-concept checks may write; if the key's role changes to `owner`, plain member, `local`, unknown, or cannot be read, the write is refused (`caller-role-not-allowed` or `caller-role-unavailable`) and recorded in the write audit log without reaching the write route, while the server stays running and continues serving reads.
 2. **Directory mode preservation (`clients/mcp/src/oauth/fs-private.js`, `oauth/store.js`, `oauth/write-audit.js`):** Updates Decision 6 for `FileOAuthStore` so both `FileOAuthStore` and `FileWriteAuditLog` share one `ensurePrivateDir` helper that sets mode `0700` only on directories it creates itself, leaving pre-existing shared folders' permissions unchanged while keeping store and audit files mode `0600`.
+
+## Amendment 3 (2027-01-01, Proposed — A hosted way of running)
+
+**Status:** Proposed. Merging the pull request that holds this amendment does not accept it; the maintainers accept it in a change of its own.
+
+The connector can run in two ways: for one person on a machine of their own, as this record has it, or beside a hosted brain (ADR `brains-launcher/0005`). One setting says which. The two are never mixed, and a start with settings of both stops with a message that names them. Nothing changes for a self-run connector, except that the path becomes a setting whose default is `/mcp`.
+
+In the hosted way:
+
+1. **The brain approves.** The owner lets an assistant in on the brain itself, with a passkey (ADR `security-auth-exposure/0020`). The connector hands the brain the request, sends the browser on in the same way whether the brain took the request or not, and collects the answer within five minutes of Allow. The signed approval of Decision 6, browser pairing and the owner page (ADRs `mcp-server/0006`, `0009` and `0010`) are off and can't be switched on.
+2. **Who an assistant is comes from settings.** Its public name and its return addresses are fixed there. The connector fetches no assistant's public document (Decision 3) and registers none: `/oauth/register` answers 404, and the metadata of Decision 2 doesn't name it. If an assistant changes its return address, the setting changes too, and new connections fail until then.
+3. **The path is a setting.** Hosted brains use `/for-assistants`. The resource address, the audience of every token and the metadata addresses of Decision 2 follow it. There is room for a one-time piece after it.
+4. **It signs in as a reader.** The one admin session of Decision 1 becomes the reader of ADR `mcp-server/0004`, with a key of the connector's own, and item 10 under "Decisions for the owner" is answered for hosted brains. Each read names its approval, so the brain can tell one approval from another.
+5. **It only reads.** `TAPESTRY_MCP_WRITES` other than `off` stops the start.
+6. **Reads have limits.** Once an assistant is let in, the limit counts by approval. Before that it counts by the caller's address, which the edge sets. These are first guesses, to be measured on a test brain:
+
+   | Limit | First value |
+   |---|---|
+   | Questions for each approval | 60 a minute |
+   | Questions at once for each brain | 4 |
+   | Time for one question | 60 seconds |
+   | Size of one answer | 256 KB, and past it a plain sentence that asks for less |
+   | Calls with no access, from one address | 30 a minute |
+
+7. **What it keeps.** Its sign-in to the brain is held in memory and never written to disk. Its error log holds no words of a question or an answer. On disk it has hashes of the access it gave out, as Decision 5 has it, the assistant's name and times, and each approval's name.
+8. **Ending.** Access ends at the brain, which checks at every read (ADR `security-auth-exposure/0020` Decision 7). When the brain answers that an approval no longer stands, the connector ends its own grant for it.
+
+**Stopgap:** the limits above are guesses. Measured numbers replace them after the test brain.
 
 ## Implementation notes
 

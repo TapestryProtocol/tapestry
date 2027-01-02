@@ -105,7 +105,7 @@ Decision 7.
 
 3. **Who passes on a private brain:** the owner, an admin, and the direct-local caller. A session that belongs to neither
    the owner nor an admin is a stranger's. The gate and the central check ask the same function who is direct-local, so
-   the two can't disagree.
+   the two can't disagree. *Amendment 1 adds the reader, for a few paths.*
 
 4. **One policy, asked from every door.**
    - **The app's gate** asks in process. Nothing that can answer a request stands before it. It comes before any request
@@ -258,3 +258,20 @@ Decision 7.
 - What the relay accepts and answers on a public brain.
 - The list of invited readers, and any finer rule than "may read this brain".
 - Encrypting a brain's data. Whoever has root on the host can still read it (ADR `brains-launcher/0001`).
+
+## Amendment 1 (2027-01-01): the reader passes where its list allows
+
+**Status:** Proposed. Merging this amendment does not accept it.
+
+ADR `mcp-server/0004` adds a caller who may read and do nothing else. This amends Decision 3. The first such caller is the connector of
+a hosted brain, and its Amendment 1 leaves readers saved in Settings for a later change.
+
+1. **A reader passes on a private brain** for `GET /api/tapestry/operations` and for the operations that its list in ADR
+   `mcp-server/0004` Amendment 1 allows, and for nothing else. The caller signed in with the connector's key passes for the reads
+   only while it names an approval that stands. It also passes for the two calls that hand over a request and collect its answer
+   (ADR 0020).
+2. **Everywhere else a reader is a stranger.** The check route answers it `401`, so the relay path, the database's pages and its wire
+   protocol stay shut. A page, a file and any other API path answer it as Decision 6 has it.
+3. **The list of Decision 5 doesn't change.** None of these paths is open to a caller without a session.
+4. **The sweep of Decision 9 gets two more callers:** the connector's key with an approval that stands, and the connector's key with
+   none. It fails when either gets anything but a stranger's answer from a path that isn't theirs.
