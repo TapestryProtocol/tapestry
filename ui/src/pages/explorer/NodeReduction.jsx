@@ -87,12 +87,12 @@ function WayCell({ row }) {
     );
   }
   return (
-    <>
+    <span>
       <span className={row.state.key === 'reduced' ? undefined : 'explorer-reduction-note'}>{row.line}</span>
       {row.picture && isNodeKey(row.node) && (
         <>{' '}<Link to={nodeTab('graphical', row.node)} className="explorer-link explorer-reduction-picture" aria-label={fill(PICTURE_OF, { name: nameOf(row) })}>{PICTURE}</Link></>
       )}
-    </>
+    </span>
   );
 }
 

@@ -234,6 +234,13 @@ test('PI4: Health Audit Node Status, JSON Schemas, and Node Reduction fold at 39
     const nrSrc = read('ui/src/pages/explorer/NodeReduction.jsx');
     assert(/<ScrollBox\s+label=\{WAY\}\s+className="explorer-scroll explorer-woven"/.test(nrSrc), 'InTheWay uses named ScrollBox');
     assert(nrSrc.includes('folded={folded}'), 'Node Reduction word table folds');
+    const cells = all(tree(), (n) => n.type === 'td' && byClass(n, 'explorer-reduction-picture').length > 0);
+    assert(cells.length > 0, 'a ready word links to its Graphical View');
+    for (const cell of cells) {
+      const parts = all(cell, (n) => n !== cell && cell.children.includes(n));
+      same(parts.length, 2, 'a folded cell holds its heading and one value, so the link stays with its sentence');
+      same(byClass(parts[1], 'explorer-reduction-picture').length, 1, 'the link stands inside the value');
+    }
   });
 });
 
