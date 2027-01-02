@@ -12,5 +12,5 @@ export default function ExplorerStart() {
     readSetup().then(({ data }) => { if (live) setTo(needsSetup(data) ? SETUP_PATH : CONCEPTS_PATH); });
     return () => { live = false; };
   }, []);
-  return to ? <Navigate to={to} replace /> : <p role="status" className="body-small">{SETUP.reading}</p>;
+  return to ? <Navigate to={to} replace /> : <div className="explorer-phone-page" data-explorer-phone=""><p role="status" className="body-small">{SETUP.reading}</p></div>;
 }

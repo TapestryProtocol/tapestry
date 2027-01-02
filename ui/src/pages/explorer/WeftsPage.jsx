@@ -28,14 +28,16 @@ export default function WeftsPage() {
   const onLoaded = () => { refresh(); readGraphs(); }; // a loaded weft can bring a tapestry, which the graph picker lists
 
   return (
-    <PageColumns head={<GraphHead title={WEFTS.tab} />}>
-      <section className="explorer-weft-files" style={LOOK} aria-label={WEFTS.tab}>
-        <div role="status">{answer ? null : <p className="body-small">{WEFTS.reading}</p>}</div>
-        {answer && answer.error ? <FailurePanel title={WEFTS.failed} detail={answer.error} onTryAgain={refresh} /> : null}
-        {answer && answer.data && !wefts ? <p className="body-small">{answer.data.on ? WEFTS.unseeded : WEFTS.off}</p> : null}
-        <LoadWeft wefts={wefts} onLoaded={onLoaded} />
-        <WeftFiles wefts={wefts} exporting={exporting} />
-      </section>
-    </PageColumns>
+    <div className="explorer-phone-page" data-explorer-phone="">
+      <PageColumns head={<GraphHead title={WEFTS.tab} />}>
+        <section className="explorer-weft-files" style={LOOK} aria-label={WEFTS.tab}>
+          <div role="status">{answer ? null : <p className="body-small">{WEFTS.reading}</p>}</div>
+          {answer && answer.error ? <FailurePanel title={WEFTS.failed} detail={answer.error} onTryAgain={refresh} /> : null}
+          {answer && answer.data && !wefts ? <p className="body-small">{answer.data.on ? WEFTS.unseeded : WEFTS.off}</p> : null}
+          <LoadWeft wefts={wefts} onLoaded={onLoaded} />
+          <WeftFiles wefts={wefts} exporting={exporting} />
+        </section>
+      </PageColumns>
+    </div>
   );
 }

@@ -2024,3 +2024,164 @@
     visibility: hidden;
   }
 }
+
+/* Detail page insides: one relationship, non-word nodes, Advanced, floor states, and Wefts */
+[data-skin="1"] .explorer h1.explorer-rel-title {
+  font-size: 32px;
+}
+@media (max-width: 699px) {
+  [data-skin="1"] .explorer h1.explorer-rel-title {
+    font-size: 28px;
+  }
+}
+[data-skin="1"] .explorer .explorer-rel-row,
+[data-skin="1"] .explorer .explorer-rel-props .explorer-field-list tr {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  --text-link: var(--tp-on-bar);
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+  clip-path: polygon(var(--tp-slant) 0, 100% 0, calc(100% - var(--tp-slant)) 100%, 0 100%);
+}
+[data-skin="1"] .explorer .explorer-rel-row {
+  padding: 12px 22px;
+}
+[data-skin="1"] .explorer .explorer-rel-props .explorer-field-list tr {
+  margin-top: 5px;
+  padding: 12px 22px;
+}
+@media (forced-colors: active) {
+  [data-skin="1"] .explorer .explorer-rel-row,
+  [data-skin="1"] .explorer .explorer-rel-props .explorer-field-list tr {
+    clip-path: none;
+    border: 1px solid CanvasText;
+  }
+}
+[data-skin="1"] .explorer .explorer-side .explorer-advanced-solo {
+  --text-link: var(--tp-on-bar);
+  min-height: 46px;
+  padding: 6px 20px;
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+  font-weight: 700;
+  clip-path: polygon(var(--tp-slant) 0, 100% 0, calc(100% - var(--tp-slant)) 100%, 0 100%);
+}
+[data-skin="1"] .explorer .explorer-nonword-fields > tbody > tr {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  --text-link: var(--tp-on-bar);
+  margin-bottom: 5px;
+  padding: 12px 22px;
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+  clip-path: polygon(var(--tp-slant) 0, 100% 0, calc(100% - var(--tp-slant)) 100%, 0 100%);
+}
+[data-skin="1"] .explorer .explorer-change-table :is(th, td) {
+  border-bottom: 1px solid var(--tp-line);
+}
+@media (forced-colors: active) {
+  [data-skin="1"] .explorer .explorer-side .explorer-advanced-solo,
+  [data-skin="1"] .explorer .explorer-nonword-fields > tbody > tr {
+    clip-path: none;
+    border: 1px solid CanvasText;
+  }
+}
+[data-skin="1"] .explorer .explorer-advanced-fields .explorer-field-list > tbody > tr {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  --text-link: var(--tp-on-bar);
+  margin-bottom: 5px;
+  padding: 12px 22px;
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+  clip-path: polygon(var(--tp-slant) 0, 100% 0, calc(100% - var(--tp-slant)) 100%, 0 100%);
+}
+[data-skin="1"] .explorer .explorer-raw-table {
+  border-spacing: 0 5px;
+}
+[data-skin="1"] .explorer .explorer-raw-table > tbody > tr {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  --text-link: var(--tp-on-bar);
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+}
+[data-skin="1"] .explorer .explorer-raw-table > tbody > tr > :is(th, td) {
+  padding: 10px 14px;
+  border-bottom: 0;
+}
+[data-skin="1"] .explorer .explorer-compared-table {
+  border-spacing: 0 5px;
+}
+[data-skin="1"] .explorer .explorer-compared-table > tbody > tr {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+}
+[data-skin="1"] .explorer .explorer-compared-table > tbody > tr > :is(th, td) {
+  padding: 10px 14px;
+  border-bottom: 0;
+}
+[data-skin="1"] .explorer .explorer-node-reduction-tab .explorer-reduction-rows {
+  gap: 5px;
+}
+[data-skin="1"] .explorer .explorer-node-reduction-tab .explorer-reduction-row {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  --text-link: var(--tp-on-bar);
+  padding: 12px 22px;
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+  clip-path: polygon(var(--tp-slant) 0, 100% 0, calc(100% - var(--tp-slant)) 100%, 0 100%);
+}
+@media (max-width: 860px) {
+  [data-skin="1"] .explorer .explorer-raw-table > tbody > tr {
+    margin-bottom: 5px;
+    padding: 12px 22px;
+  }
+  [data-skin="1"] .explorer .explorer-raw-table > tbody > tr > :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+}
+@media (forced-colors: active) {
+  [data-skin="1"] .explorer .explorer-advanced-fields .explorer-field-list > tbody > tr,
+  [data-skin="1"] .explorer .explorer-node-reduction-tab .explorer-reduction-row {
+    clip-path: none;
+    border: 1px solid CanvasText;
+  }
+  [data-skin="1"] .explorer .explorer-raw-table > tbody > tr > :is(th, td),
+  [data-skin="1"] .explorer .explorer-compared-table > tbody > tr > :is(th, td) {
+    border-top: 1px solid CanvasText;
+    border-bottom: 1px solid CanvasText;
+  }
+}
+[data-skin="1"] .explorer .explorer-weft-files .data-table {
+  border-collapse: separate;
+  border-spacing: 0 5px;
+}
+[data-skin="1"] .explorer .explorer-weft-files .data-table tbody tr {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+}
+[data-skin="1"] .explorer .explorer-weft-files .data-table tbody tr > :is(th, td) {
+  padding: 10px 14px;
+  border-bottom: 0;
+}
+[data-skin="1"] .explorer .tsm-dialog {
+  --text-body: var(--tp-on-bar);
+  --text-muted: var(--tp-on-bar-soft);
+  border: 3px solid var(--tp-edge);
+  border-radius: var(--tp-round);
+  background: var(--tp-bar);
+  color: var(--tp-on-bar);
+}
+@media (forced-colors: active) {
+  [data-skin="1"] .explorer .explorer-weft-files .data-table tbody tr > :is(th, td) {
+    border-top: 1px solid CanvasText;
+    border-bottom: 1px solid CanvasText;
+  }
+}

@@ -226,14 +226,13 @@ function NonWordShell({ nodeKey, data, onReadStatus }) {
   }
   const title = (data.node && typeof data.node.name === 'string' && data.node.name !== '' ? data.node.name : null)
     || (typeof data.workedOutName === 'string' && data.workedOutName !== '' ? data.workedOutName : WORDS.X84);
+  const controls = data.kind === 'change-entry'
+    ? <Link to={advanced(nodeKey, null)} className="explorer-tab explorer-advanced-solo body-small"><span className="explorer-tab-words">{WORDS.X126[2]}</span></Link>
+    : <WordTabs nodeKey={nodeKey} title={title} from={null} word={false} />;
   return (
-    <>
-      <NonWordHead data={data} />
-      {data.kind === 'change-entry'
-        ? <Link to={advanced(nodeKey, null)} className="explorer-tab explorer-advanced-solo body-small">{WORDS.X126[2]}</Link>
-        : <WordTabs nodeKey={nodeKey} title={title} from={null} word={false} />}
+    <PageColumns head={<NonWordHead data={data} />} controls={controls} title={title} phone>
       <Outlet context={{ nodeKey, nonWord: data, onReadStatus }} />
-    </>
+    </PageColumns>
   );
 }
 
@@ -248,7 +247,7 @@ export default function WordPage() {
   const at = nodeAddressOf(pathname);
   if (at && at.form === 'found') return <Navigate to={nodePath(at.key)} replace />;
   if (at && at.form === 'more') return <Navigate to={`${nodePath(at.key, null, at.tab)}${search}`} replace />;
-  if (at && at.form === 'none') return <><PageLine /><NoNode tapestryKey={at.held} /></>;
+  if (at && at.form === 'none') return <div className="explorer-phone-page" data-explorer-phone=""><PageLine /><NoNode tapestryKey={at.held} /></div>;
   const key = at && at.form === 'open' ? at.key : null;
   return <OneWord key={key} nodeKey={key} />;
 }
@@ -420,9 +419,9 @@ function OneWord({ nodeKey }) {
     body = <NotFound title={named(activePage.data.node && activePage.data.node.name)} />;
   } else if (activePage.outcome === 'non-word' && inAdvanced) {
     const { kind, title, caption } = nonWordHeadOf(activePage.data);
-    return <><PageLine /><AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={caption} word={false} tab={advTab} from={null} onReadStatus={onReadStatus} /></>;
+    return <AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={caption} word={false} tab={advTab} from={null} onReadStatus={onReadStatus} />;
   } else if (activePage.outcome === 'non-word') {
-    return <><PageLine /><NonWordShell nodeKey={nodeKey} data={activePage.data} onReadStatus={onReadStatus} /></>;
+    return <NonWordShell nodeKey={nodeKey} data={activePage.data} onReadStatus={onReadStatus} />;
   } else if (activePage.outcome === 'word' && inAdvanced) {
     const { kind } = wordHeadOf(activePage.data);
     const title = named(activePage.data.node && activePage.data.node.name);

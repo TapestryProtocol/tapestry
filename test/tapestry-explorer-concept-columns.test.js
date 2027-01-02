@@ -118,13 +118,16 @@ test('CC1 [AC1]: the left column holds the trail, "Copy link", the title, what t
     'no superset': [`/explorer/concept/${BARE}`, 'orphan', WORDS.X178, [WORDS.K4, WORDS.X100, WORDS.X101]],
     word: [WORD, 'Rover', [WORDS.X126[0], WORDS.X126[1], GRAPHICAL_WORDS.tab, WORDS.X126[2]], [plain(fill(WORDS.X125, { concept: 'dog' }))]],
     advanced: [`/explorer/node/${ROVER}?advanced=properties`, 'Rover', WORDS.X198, [WORDS.X196, fill(WORDS.X197, { name: 'Rover' })]],
+    'non-word': [`/explorer/node/${TAG}`, 'json tag node of Rover', [WORDS.X126[0], WORDS.X126[1], WORDS.X126[2]], [WORDS.K21]],
+    'non-word advanced': [`/explorer/node/${TAG}?advanced=properties`, 'json tag node of Rover', null, [WORDS.X196, fill(WORDS.X197, { name: 'json tag node of Rover' })]],
   };
   for (const [name, [at, title, tabs, says]] of Object.entries(cases)) {
     await on(at, {}, (app, tree) => {
       const col = side(tree());
-      same(order(col, HEAD), ['trail', 'copy', 'title', 'kind', 'tabs'], name);
+      same(order(col, HEAD), tabs ? ['trail', 'copy', 'title', 'kind', 'tabs'] : ['trail', 'copy', 'title', 'kind'], name);
       same(flat(all(col, (n) => n.type === 'h1')[0]), title, `${name}: the title`);
-      same(tabNames(tree()), tabs, `${name}: the tabs`);
+      if (tabs) same(tabNames(tree()), tabs, `${name}: the tabs`);
+      else same(all(col, (n) => n.type === 'nav' && has(n, 'explorer-tabs')).length, 0, `${name}: no tab row`);
       for (const s of says) assert(flat(col).includes(s), `${name}: the column says ${show(s)}; got ${show(flat(col))}`);
       same([all(main(tree()), (n) => n.type === 'h1').length, byClass(main(tree()), 'explorer-page-line').length], [0, 0], `${name}: nothing of it in the content`);
     });
@@ -253,20 +256,25 @@ test('CC8 [AC6]: in one column the list is a sheet, with the column still there;
 
 test('CC9 [AC7]: a concept and a word have the mark that lets them go below 760 px, in every tab; each box that scrolls sideways is a region named by its heading', async () => {
   const phone = (tree) => all(tree, (n) => n.props && n.props['data-explorer-phone'] !== undefined).length;
-  for (const at of [CONCEPT, `${CONCEPT}/elements`, `${CONCEPT}/core`, `/explorer/concept/${BARE}`, WORD, `/explorer/node/${ROVER}/relationships`, `/explorer/node/${ROVER}?advanced=stored`]) await on(at, { width: 390 }, (app, tree) => same(phone(tree()), 1, at));
-  await on(`/explorer/node/${TAG}`, { width: 390 }, (app, tree) => same(phone(tree()), 0, 'a node that is no word'));
+  for (const at of [CONCEPT, `${CONCEPT}/elements`, `${CONCEPT}/core`, `/explorer/concept/${BARE}`, WORD, `/explorer/node/${ROVER}/relationships`, `/explorer/node/${ROVER}?advanced=stored`, `/explorer/node/${TAG}`]) await on(at, { width: 390 }, (app, tree) => same(phone(tree()), 1, at));
   const src = (f) => read(`ui/src/pages/explorer/${f}`);
   for (const f of ['ExplorerTable.jsx', 'CoreNodesTable.jsx', 'WordRelationships.jsx', 'WordPartBlock.jsx', 'StoredJsonTab.jsx']) assert(/<ScrollBox\b/.test(src(f)), `${f} uses the box a keyboard reaches`);
   assert(/scrollWidth/.test(src('ScrollBox.jsx')) && /tabIndex/.test(src('ScrollBox.jsx')) && /aria-label/.test(src('ScrollBox.jsx')), 'the box takes focus only when it scrolls, and has a name');
 });
 
-test('CC10 [AC8]: a node that is no word keeps its head and its row of tabs over the content', async () => {
-  for (const at of [`/explorer/node/${TAG}`, `/explorer/node/${TAG}?advanced=properties`]) {
-    await on(at, {}, (app, tree) => {
-      same([byClass(tree(), 'explorer-side').length, byClass(tree(), 'explorer-trail').length], [0, 1], at);
-      assert(byClass(tree(), 'explorer-head').length === 1, `${at}: its head`);
-    });
-  }
+test('CC10 [AC8]: a non-word node puts its head and tabs in the left column, and its Advanced puts its head there with no tab row', async () => {
+  await on(`/explorer/node/${TAG}`, {}, (app, tree) => {
+    const col = side(tree());
+    same([byClass(tree(), 'explorer-side').length, byClass(tree(), 'explorer-trail').length], [1, 1], `/explorer/node/${TAG}`);
+    assert(byClass(col, 'explorer-head').length === 1, 'non-word head sits in left column');
+    assert(all(col, (n) => n.type === 'nav' && has(n, 'explorer-tabs')).length === 1, 'non-word tabs sit in left column');
+  });
+  await on(`/explorer/node/${TAG}?advanced=properties`, {}, (app, tree) => {
+    const col = side(tree());
+    same([byClass(tree(), 'explorer-side').length, byClass(tree(), 'explorer-trail').length], [1, 1], `/explorer/node/${TAG}?advanced=properties`);
+    assert(byClass(col, 'explorer-head').length === 1, 'non-word Advanced head sits in left column');
+    same(all(col, (n) => n.type === 'nav' && has(n, 'explorer-tabs')).length, 0, 'non-word Advanced has no tab row');
+  });
 });
 
 test('CC11 [AC1]: reading, not read and not found each have the trail once, and one title at most', async () => {

@@ -8,8 +8,11 @@ import FailurePanel from './FailurePanel';
 import GraphFailurePanel from './GraphFailurePanel';
 import KindLine from './KindLine';
 import NotFound from './NotFound';
+import PageColumns from './PageColumns';
+import PageLine from './PageLine';
 import Parts from './Parts';
 import { Bars } from './Reading';
+import TypeName from './TypeName';
 import { failureOf, readAnswer } from './readAll';
 import { useTrailLinks } from './useTrail';
 
@@ -136,12 +139,13 @@ function OneRelationship({ type, from, to }) {
 
   if (earlyBody) {
     return (
-      <>
+      <div className="explorer-phone-page" data-explorer-phone="">
+        <PageLine />
         <div role="status" className="explorer-status">
           {page.outcome === 'reading' ? <h1 className="body-small">{fill(WORDS.X85[3], { name: FILLS.thisRelationship })}</h1> : null}
         </div>
         {earlyBody}
-      </>
+      </div>
     );
   }
 
@@ -160,24 +164,26 @@ function OneRelationship({ type, from, to }) {
     recordCell = <span className="body-small">{WORDS.X40[1]}</span>;
   }
 
-  return (
-    <>
-      <div className="explorer-head">
-        <KindLine kind={WORDS.K20.kind} />
-        <h1 className="h2 mono">{data.type}</h1>
-        {sentence && (
-          <p className="body-small explorer-sentence">
-            <Parts of={parts(WORDS[sentence.id], sentence.fills)} />
-          </p>
-        )}
-      </div>
+  const head = (
+    <div className="explorer-head">
+      <h1 className="h2 mono explorer-rel-title"><TypeName type={data.type} /></h1>
+      <KindLine kind={WORDS.K20.kind} />
+      {sentence && (
+        <p className="body-small explorer-sentence">
+          <Parts of={parts(WORDS[sentence.id], sentence.fills)} />
+        </p>
+      )}
+    </div>
+  );
 
-      <Card className="explorer-card">
+  return (
+    <PageColumns head={head} title={data.type} phone>
+      <Card className="explorer-card explorer-mounted-card explorer-rel-card" style={{ border: '0' }}>
         <h2 className="h3 explorer-card-title">{WORDS.X159[0]}</h2>
         <dl className="explorer-rel-dl">
           <div className="explorer-rel-row">
             <dt className="body-small explorer-rel-dt">{WORDS.X159[1]}</dt>
-            <dd className="body-small explorer-rel-dd"><code className="mono">{data.type}</code></dd>
+            <dd className="body-small explorer-rel-dd"><code className="mono"><TypeName type={data.type} /></code></dd>
           </div>
           <div className="explorer-rel-row">
             <dt className="body-small explorer-rel-dt">{WORDS.X159[2]}</dt>
@@ -200,7 +206,7 @@ function OneRelationship({ type, from, to }) {
       </Card>
 
       {propRows.length > 0 && (
-        <Card className="explorer-card">
+        <Card className="explorer-card explorer-mounted-card explorer-rel-props" style={{ border: '0' }}>
           <h2 className="h3 explorer-card-title">{WORDS.X160}</h2>
           <table className="explorer-field-list">
             <tbody>
@@ -214,6 +220,6 @@ function OneRelationship({ type, from, to }) {
           </table>
         </Card>
       )}
-    </>
+    </PageColumns>
   );
 }

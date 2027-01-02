@@ -61,8 +61,8 @@ export function NonWordHead({ data }) {
   const { meta, kind, title, caption } = nonWordHeadOf(data);
   return (
     <div className="explorer-head">
-      <KindLine kind={kind} />
       <h1 className="h2">{title}</h1>
+      <KindLine kind={kind} />
       {caption && <p className="caption">{WORDS.X84}</p>}
       {meta.sentenceIds.map((id) => (
         <p key={id} className="body-small explorer-sentence">
@@ -195,7 +195,7 @@ function ChangeOverview({ data, onReadStatus }) {
         </tr>
         <tr>
           <th scope="row" className="body-small">{WORDS.X163[3]}</th>
-          <td className="body-small">
+          <td className="body-small explorer-change-touched">
             {keys.length === 0 ? WORDS.X83 : keys.map((k) => {
               const target = lookup.byKey.get(k);
               if (lookup.state === IN && (!target || !target.exists)) {
@@ -221,30 +221,32 @@ function ChangeOverview({ data, onReadStatus }) {
             })}
           </td>
         </tr>
-        <tr>
+        <tr className="explorer-change-row">
           <th scope="row" className="body-small">{WORDS.X163[4]}</th>
           <td className="body-small">
             {rows.length === 0 ? WORDS.X83 : (
-              <table className="explorer-change-table">
-                <thead>
-                  <tr>
-                    <th className="body-small">Action</th>
-                    <th className="body-small">Field</th>
-                    <th className="body-small">Before</th>
-                    <th className="body-small">After</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r, i) => (
-                    <tr key={`${r.action}-${r.target}-${i}`}>
-                      <td className="mono">{r.action}</td>
-                      <td className="mono">{r.target || r.extra || WORDS.X83}</td>
-                      <td className="body-small">{r.before}</td>
-                      <td className="body-small">{r.after}</td>
+              <ScrollBox label={WORDS.X163[4]} className="explorer-scroll explorer-change-scroll">
+                <table className="explorer-change-table">
+                  <thead>
+                    <tr>
+                      <th className="body-small">Action</th>
+                      <th className="body-small">Field</th>
+                      <th className="body-small">Before</th>
+                      <th className="body-small">After</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {rows.map((r, i) => (
+                      <tr key={`${r.action}-${r.target}-${i}`}>
+                        <td className="mono">{r.action}</td>
+                        <td className="mono">{r.target || r.extra || WORDS.X83}</td>
+                        <td className="body-small">{r.before}</td>
+                        <td className="body-small">{r.after}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </ScrollBox>
             )}
           </td>
         </tr>

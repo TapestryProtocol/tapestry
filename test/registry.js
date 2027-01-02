@@ -953,6 +953,7 @@ const suites = [
   // tapestry-explorer-finish #25 (ADR tapestry-explorer-finish/0015): page insides for Nodes, Health Audit, Findings,
   // and search results. Stack-free, as above.
   { file: 'tapestry-explorer-page-insides.test.js' },
+  { file: 'tapestry-explorer-detail-page-insides.test.js' },
   // tapestry-explorer-finish #27 (ADR tapestry-explorer-finish/0017): the Picture page, where the choice, the filter, the
   // legend and the zoom stand, its phone form, and the same order under a concept's and a word's pictures. Stack-free.
   { file: 'tapestry-explorer-picture-page.test.js' },

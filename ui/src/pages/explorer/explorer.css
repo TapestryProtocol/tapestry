@@ -6461,3 +6461,303 @@
 .explorer .explorer-columns-main > .explorer-confirm-place {
   margin-bottom: var(--space-6);
 }
+
+/* Detail page insides: one relationship, non-word nodes, Advanced, floor states, and Wefts */
+.explorer .explorer-columns-main > .explorer-rel-card,
+.explorer .explorer-columns-main > .explorer-rel-props {
+  padding: 0;
+  min-width: 0;
+}
+.explorer .explorer-columns-main > .explorer-rel-props {
+  margin-top: var(--space-6);
+}
+.explorer .explorer-rel-dl {
+  margin: 0;
+  padding: 0 0 var(--space-4);
+  display: grid;
+  gap: var(--space-1);
+}
+.explorer .explorer-rel-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-top: 0;
+  min-width: 0;
+}
+.explorer .explorer-rel-dt {
+  margin: 0;
+  color: var(--text-muted);
+}
+.explorer .explorer-rel-dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-rel-props .explorer-field-list {
+  width: 100%;
+  border-collapse: collapse;
+}
+.explorer .explorer-rel-props .explorer-field-list tr {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  min-width: 0;
+}
+.explorer .explorer-rel-props .explorer-field-list th,
+.explorer .explorer-rel-props .explorer-field-list td {
+  width: auto;
+  padding: 0;
+  border: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+@media (max-width: 860px) {
+  .explorer .explorer-rel-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .explorer .explorer-rel-props .explorer-field-list tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.explorer .explorer-side .explorer-tabs .explorer-spacer {
+  display: contents;
+}
+.explorer .explorer-side .explorer-advanced-solo {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin: 0;
+}
+.explorer .explorer-columns-main > .explorer-fields {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  min-width: 0;
+}
+.explorer .explorer-nonword-fields {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 var(--space-1);
+}
+.explorer .explorer-nonword-fields > tbody > tr {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  min-width: 0;
+}
+.explorer .explorer-nonword-fields > tbody > tr > th,
+.explorer .explorer-nonword-fields > tbody > tr > td {
+  width: auto;
+  padding: 0;
+  border: 0;
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* The change table stands under its label, across the card, so that Before and After have the room. */
+.explorer .explorer-nonword-fields > tbody > tr.explorer-change-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+.explorer .explorer-change-touched {
+  min-height: 1.5lh;
+}
+.explorer .explorer-change-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.explorer .explorer-nonword-fields .explorer-change-table {
+  display: table;
+  width: 100%;
+  min-width: 38rem;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.explorer .explorer-nonword-fields .explorer-change-table > thead {
+  display: table-header-group;
+}
+.explorer .explorer-nonword-fields .explorer-change-table > tbody {
+  display: table-row-group;
+}
+.explorer .explorer-nonword-fields .explorer-change-table > thead > tr,
+.explorer .explorer-nonword-fields .explorer-change-table > tbody > tr {
+  display: table-row;
+  padding: 0;
+  border-top: 0;
+}
+.explorer .explorer-nonword-fields .explorer-change-table > thead > tr > th,
+.explorer .explorer-nonword-fields .explorer-change-table > tbody > tr > td {
+  display: table-cell;
+  width: auto;
+  padding: var(--space-1) var(--space-3) var(--space-1) 0;
+  text-align: left;
+  vertical-align: top;
+}
+.explorer .explorer-nonword-fields .explorer-change-table > thead > tr > th {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+/* Action and Field hold a change's name and a field's whole, so a line ends at a hyphen or between words. Before and
+   After share the rest of the table, which scrolls in its box where the box is narrower. */
+.explorer .explorer-nonword-fields .explorer-change-table > thead > tr > th:nth-child(1),
+.explorer .explorer-nonword-fields .explorer-change-table > thead > tr > th:nth-child(2) {
+  width: 8.5rem;
+}
+.explorer .explorer-nonword-fields .explorer-change-table > tbody > tr > td {
+  overflow-wrap: break-word;
+}
+.explorer .explorer-nonword-fields .explorer-change-table > tbody > tr > td:nth-child(3),
+.explorer .explorer-nonword-fields .explorer-change-table > tbody > tr > td:nth-child(4) {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 860px) {
+  .explorer .explorer-nonword-fields > tbody > tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.explorer .explorer-advanced-fields {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  min-width: 0;
+}
+.explorer .explorer-advanced-fields .explorer-field-list {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 var(--space-1);
+}
+.explorer .explorer-advanced-fields .explorer-field-list > tbody > tr {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  min-width: 0;
+}
+.explorer .explorer-advanced-fields .explorer-field-list > tbody > tr > th,
+.explorer .explorer-advanced-fields .explorer-field-list > tbody > tr > td {
+  width: auto;
+  padding: 0;
+  border: 0;
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-advanced-raw {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  min-width: 0;
+}
+.explorer .explorer-raw-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 var(--space-1);
+}
+.explorer .explorer-raw-table th,
+.explorer .explorer-raw-table td {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.explorer .explorer-json-viewer {
+  max-height: 60vh;
+  max-width: 100%;
+  overflow: auto;
+}
+.explorer .explorer-compared-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.explorer .explorer-compared-table th,
+.explorer .explorer-compared-table td {
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-node-reduction-tab .explorer-reduction-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.explorer .explorer-node-reduction-tab .explorer-reduction-row {
+  padding: var(--space-3) var(--space-4);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 860px) {
+  .explorer .explorer-advanced-fields .explorer-field-list > tbody > tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .explorer .explorer-raw-table,
+  .explorer .explorer-raw-table > tbody {
+    display: block;
+  }
+  .explorer .explorer-raw-table > thead {
+    display: none;
+  }
+  .explorer .explorer-raw-table > tbody > tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    border-top: 0;
+  }
+  .explorer .explorer-raw-table > tbody > tr > th,
+  .explorer .explorer-raw-table > tbody > tr > td {
+    padding: 0;
+    border: 0;
+    width: auto;
+  }
+  .explorer .explorer-node-reduction-tab .explorer-reduction-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .explorer .explorer-node-reduction-tab .explorer-reduction-under {
+    grid-column: 1;
+  }
+}
+.explorer .explorer-refusal {
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-weft-files {
+  min-width: 0;
+  max-width: 100%;
+}
+.explorer .explorer-weft-files > section {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.explorer .explorer-weft-files .data-table {
+  width: 100%;
+  min-width: 36rem;
+}
+.explorer .explorer-weft-files .data-table th,
+.explorer .explorer-weft-files .data-table td {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.explorer .explorer-weft-files .data-table tbody td:first-child {
+  max-width: 18rem;
+  overflow-wrap: break-word;
+}
+.explorer .tsm-backdrop {
+  padding: var(--space-3);
+}
+.explorer .tsm-dialog {
+  width: min(100%, 560px);
+  max-width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.explorer .tsm-actions {
+  flex-wrap: wrap;
+}
+.explorer .tsm-dialog .btn {
+  min-height: var(--control-h);
+}
