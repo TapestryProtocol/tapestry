@@ -6,7 +6,9 @@ import { readView, withView } from '@tapestry/explorerTable';
 import { schemaThreads } from '@tapestry/threads';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
+import { FoldedNamed } from './FoldedCell';
 import Mark from './Mark';
+import { usePanels } from './PanelsContext';
 import { Bars, Status } from './Reading';
 import { FAILED, IN } from './readAll';
 import { useJsonSchemas } from './useJsonSchemas';
@@ -95,6 +97,7 @@ function Audit({ concepts }) {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const { link } = useTrailLinks();
+  const { folded } = usePanels();
   const view = useMemo(() => readView(params, TABLE), [params]);
   const onView = useCallback((next) => setParams((prev) => withView(prev, next, TABLE), { replace: true }), [setParams]);
   const { summary, choices, without, rows } = useMemo(() => auditOf(concepts, WORDS), [concepts]);
@@ -103,7 +106,11 @@ function Audit({ concepts }) {
       name: (row) => <NameCell row={row} link={link} />,
       tree: (row) => row.tree.words,
     };
-    return COLUMNS.map((c) => ({ ...c, cell: cells[c.key] || ((row) => <Cell cell={row[c.key]} />) }));
+    return COLUMNS.map((c) => {
+      const cell = cells[c.key] || ((row) => <Cell cell={row[c.key]} />);
+      if (c.key === 'name') return { ...c, cell };
+      return { ...c, cell, fold: (row) => <FoldedNamed term={c.term}>{cell(row)}</FoldedNamed>, foldLine: c.key === 'match' };
+    });
   }, [link]);
   return (
     <>
@@ -123,6 +130,7 @@ function Audit({ concepts }) {
         rowName={nameOf}
         describe={noDescription}
         wide
+        folded={folded}
         address={location.key}
         panel={{ ...PANEL_WORDS, controls: (change) => <Controls view={view} change={change} /> }}
       />

@@ -70,7 +70,7 @@ function Panel({ onChanged }) {
       <h3 className="h4">{DEMO.behind[0]}</h3>
       <p className="body-small">{DEMO.behind[1]}</p>
       <div className="explorer-failure-actions">
-        <Button variant="destructive" type="button" aria-disabled={busy || undefined} onClick={() => cypher(BREAK, DEMO.broke, DEMO.failed)}>{DEMO.break}</Button>
+        <Button variant="secondary" type="button" aria-disabled={busy || undefined} onClick={() => cypher(BREAK, DEMO.broke, DEMO.failed)}>{DEMO.break}</Button>
         <Button variant="secondary" type="button" aria-disabled={busy || undefined} onClick={() => cypher(REPAIR, DEMO.repaired, DEMO.nothing)}>{DEMO.repair}</Button>
       </div>
       <p role="status" className="body-small">{busy ? DEMO.sending : note}</p>

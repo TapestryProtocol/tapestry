@@ -440,7 +440,7 @@
   box-shadow: var(--tp-lift);
   color: var(--tp-text);
 }
-[data-skin="2"] .explorer :is(.explorer-preview-panel, .explorer-health-audit-tabs) .explorer-tab.explorer-tab-current:is(*, :hover) {
+[data-skin="2"] .explorer .explorer-preview-panel .explorer-tab.explorer-tab-current:is(*, :hover) {
   background: var(--tp-block);
   box-shadow: none;
 }
@@ -844,6 +844,23 @@
   box-shadow: none !important;
 }
 
+/* Nodes, Health Audit, Findings and search results */
+[data-skin="2"] .explorer .explorer-nodes-card {
+  border-color: transparent;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+[data-skin="2"] .explorer .explorer-health-audit-panel .explorer-reduction-key > li {
+  padding: 10px 0;
+  border-top: 1px solid var(--tp-line);
+}
+[data-skin="2"] .explorer .explorer-health-audit-panel .explorer-table-panel {
+  border: 1px solid var(--tp-line);
+  border-radius: var(--tp-round);
+  background: var(--tp-block);
+}
+
 /* ── 8. States ────────────────────────────────────────────────────────────────────────────────────────────────────── */
 /* A mark is its shape and its word, with no pill round it. Only a failure takes a colour. */
 [data-skin="2"] .explorer .explorer-mark {
@@ -1211,6 +1228,81 @@
   }
   [data-skin="2"] .explorer .explorer-setup-step-later {
     border: 1px dashed CanvasText;
+  }
+}
+
+/* Findings and search results */
+[data-skin="2"] .explorer .explorer-findings .explorer-tight {
+  border: 1px dashed var(--tp-edge);
+  border-radius: var(--tp-round);
+  background: transparent;
+  color: var(--tp-text);
+}
+[data-skin="2"] .explorer .explorer-findings .explorer-tight-title {
+  color: var(--tp-text);
+}
+[data-skin="2"] .explorer .explorer-findings .explorer-rule-list {
+  gap: 0;
+}
+[data-skin="2"] .explorer .explorer-findings .explorer-rule-list > li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--tp-line);
+}
+[data-skin="2"] .explorer .explorer-findings .explorer-rule-holds {
+  color: var(--tp-text);
+}
+[data-skin="2"] .explorer .explorer-findings .explorer-rule-broken {
+  color: var(--tp-fail);
+}
+[data-skin="2"] .explorer .explorer-findings .explorer-weft-table tbody tr > :is(th, td) {
+  padding: 10px 14px 10px 0;
+  border-bottom: 1px solid var(--tp-line);
+}
+[data-skin="2"] .explorer .explorer-findings .explorer-demo {
+  border: 1px dashed var(--tp-edge);
+  border-radius: var(--tp-round);
+  background: transparent;
+}
+[data-skin="2"] .explorer .explorer-findings .explorer-demo button[aria-disabled="true"] {
+  border-color: var(--tp-line);
+  color: var(--tp-text-soft);
+}
+@media (forced-colors: active) {
+  [data-skin="2"] .explorer .explorer-findings .explorer-demo button[aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}
+[data-skin="2"] .explorer .explorer-search-card .explorer-search-rows {
+  gap: 0;
+}
+[data-skin="2"] .explorer .explorer-search-card .explorer-search-row {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--tp-line);
+}
+[data-skin="2"] .explorer .explorer-search-card .explorer-search-hit {
+  padding: 0 2px;
+  background: var(--tp-hit);
+  color: var(--tp-text);
+  text-decoration: none;
+}
+[data-skin="2"] .explorer .explorer-search-card .explorer-search-empty {
+  border: 1px dashed var(--tp-edge);
+  border-radius: var(--tp-round);
+  background: transparent;
+}
+[data-skin="2"] .explorer .explorer-search-card .explorer-search-pager {
+  border-top: 1px solid var(--tp-line);
+}
+@media (max-width: 699px) {
+  [data-skin="2"] .explorer .explorer-search-page h1.explorer-title {
+    font-size: 28px;
+  }
+}
+@media (forced-colors: active) {
+  [data-skin="2"] .explorer .explorer-search-card .explorer-search-hit {
+    background: Highlight;
+    color: HighlightText;
   }
 }
 

@@ -493,7 +493,9 @@ test('LC6: Node Reduction "What is in the way": wrapped in explorer-scroll explo
     assert(wayBox && all(wayBox, (n) => has(n, 'explorer-scroll') && has(n, 'explorer-woven')).length === 1, 'InTheWay wrapped in explorer-scroll explorer-woven');
   });
   await onLatest(at, { width: 390 }, (app, tree) => {
-    same(byClass(tree(), 'explorer-table-folded').length, 0, 'Health Audit Node Reduction does not fold');
+    const wayBox = byClass(tree(), 'explorer-reduction-way')[0];
+    same(byClass(wayBox, 'explorer-table-folded').length, 0, 'What is in the way does not fold');
+    same(byClass(tree(), 'explorer-table-folded').length, 1, 'Node Reduction words table folds on a phone');
   });
 });
 

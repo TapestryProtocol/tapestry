@@ -10,6 +10,7 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
+import { FoldedNamed } from './FoldedCell';
 import MoreList from './MoreList';
 import NothingToShow from './NothingToShow';
 import Skeleton from './Skeleton';
@@ -62,7 +63,7 @@ function nameWords(row, to = null) {
 export default function TapestryNodesTable() {
   const { tapestryData, tapestryName, retryTapestry } = useGraph();
   const { link } = useTrailLinks();
-  const { openPreview, selectedPreviewKey } = usePanels();
+  const { openPreview, dropSheet, selectedPreviewKey, folded } = usePanels();
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const hintId = useId();
@@ -162,22 +163,31 @@ export default function TapestryNodesTable() {
         width: '10%',
         sortable: false,
         cell: (row) => (row._missing ? null : kindWords(row.kind, WORDS)),
+        fold: (row) => (row._missing ? null : <FoldedNamed term={WORDS.X168[1]}>{kindWords(row.kind, WORDS)}</FoldedNamed>),
       },
       {
         key: 'labels',
         term: WORDS.X168[2],
         width: '22%',
+        foldLine: true,
         cell: (row) => (row._missing
           ? null
           : <span className="explorer-square-tags">{labelTags(row.labels).map((l) => <SquareTag key={l}>{l}</SquareTag>)}</span>),
+        fold: (row) => {
+          if (row._missing) return null;
+          const tags = labelTags(row.labels);
+          return tags.length ? <FoldedNamed term={WORDS.X168[2]}><span className="explorer-square-tags">{tags.map((l) => <SquareTag key={l}>{l}</SquareTag>)}</span></FoldedNamed> : null;
+        },
       },
       {
         key: 'concepts',
         term: WORDS.X168[3],
         width: '22%',
         sortable: false,
+        foldLine: true,
         control: (row) => conceptNames(row).length > 2,
         cell: (row) => (!row._missing && row.kind === 'word' ? <MoreList names={conceptNames(row)} /> : null),
+        fold: (row) => (!row._missing && row.kind === 'word' && conceptNames(row).length ? <FoldedNamed term={WORDS.X168[3]}><MoreList names={conceptNames(row)} /></FoldedNamed> : null),
       },
       {
         key: 'inBy',
@@ -185,7 +195,9 @@ export default function TapestryNodesTable() {
         label: inByTerm,
         width: '20%',
         sortable: false,
+        foldLine: true,
         cell: (row) => (row._missing ? WORDS.X173[1] : inByLabel(row.inBy, WORDS)),
+        fold: (row) => <FoldedNamed term={WORDS.X173[0]}>{row._missing ? WORDS.X173[1] : inByLabel(row.inBy, WORDS)}</FoldedNamed>,
       },
     ];
   }, [wordKey, link, showHint, hintId]);
@@ -243,6 +255,8 @@ export default function TapestryNodesTable() {
           rowName={(row) => (row._missing ? missingLabel(row, WORDS) : (shownName(row) || WORDS.X84))}
           describe={descriptionOf}
           wide
+          folded={folded}
+          onMoved={dropSheet}
           tableClass="explorer-table-close"
           address={location.key}
           totalTail={labelsTail(view.labels || [], WORDS)}
@@ -256,14 +270,14 @@ export default function TapestryNodesTable() {
             name: shownName(row) || WORDS.X84,
             route: false,
             ...(row.kind === 'word' ? { row } : {}),
-          }, null, pressed)}
+          }, pressed)}
         />
       </>
     );
   }
 
   return (
-    <Card className="explorer-table-card">
+    <Card className="explorer-table-card explorer-nodes-card">
       <p role="status" className="explorer-status body-small">
         {captionOn && isLoading ? fill(WORDS.X85[3], { name: FILLS.thisTapestry }) : null}
       </p>

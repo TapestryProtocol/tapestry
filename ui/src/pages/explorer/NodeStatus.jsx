@@ -8,7 +8,9 @@ import { markThreads, statusThreads } from '@tapestry/threads';
 import Loom from '../../skins/Loom';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
+import { FoldedNamed } from './FoldedCell';
 import Mark from './Mark';
+import { usePanels } from './PanelsContext';
 import { Bars, Status } from './Reading';
 import { FAILED, IN } from './readAll';
 import { useNodeStatus } from './useNodeStatus';
@@ -101,6 +103,7 @@ function Nodes({ status }) {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const { link } = useTrailLinks();
+  const { folded } = usePanels();
   const spec = useMemo(() => tableOf(status), [status]);
   const view = useMemo(() => readView(params, spec), [params, spec]);
   const onView = useCallback((next) => setParams((prev) => withView(prev, next, spec), { replace: true }), [setParams, spec]);
@@ -110,7 +113,11 @@ function Nodes({ status }) {
       key: (row) => <Cell cell={row.unique} />,
       reduced: (row) => row.reduced.words,
     };
-    return COLUMNS.map((c) => ({ ...c, cell: cells[c.key] || ((row) => <Cell cell={row[c.key]} />) }));
+    return COLUMNS.map((c) => {
+      const cell = cells[c.key] || ((row) => <Cell cell={row[c.key]} />);
+      if (c.key === 'name') return { ...c, cell };
+      return { ...c, cell, fold: (row) => <FoldedNamed term={c.term}>{cell(row)}</FoldedNamed>, foldLine: c.key === 'validation' };
+    });
   }, [link]);
   // Until every word is in, the choices that read validation wait, and a view that asks for one shows every row.
   const choices = useMemo(() => status.choices.map((c) => (c.off ? { ...c, describedBy } : c)), [status.choices, describedBy]);
@@ -141,6 +148,7 @@ function Nodes({ status }) {
         rowName={nameOf}
         describe={noDescription}
         wide
+        folded={folded}
         address={location.key}
         panel={{ ...PANEL_WORDS, controls }}
       />

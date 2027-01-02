@@ -53,29 +53,31 @@ export default function FindingsPage() {
   const { state, value, failure, retry, refresh } = useReadOne(CHECK, {}, read, onReadStatus);
   const broken = new Set(value ? value.brokenEnds.map((e) => e.rule) : []);
   return (
-    <PageColumns head={<GraphHead title={FINDINGS.tab} />}>
-      <section className="explorer-findings" aria-label={FINDINGS.tab}>
-        <div role="status">{state === READING ? <p className="body-small">{FINDINGS.checking}</p> : null}</div>
-        {state === FAILED ? <FailurePanel title={FINDINGS.failed} detail={failure && failure.detail} onTryAgain={retry} /> : null}
-        {value ? (
-          <>
-            <Verdict found={value} />
-            <p className="body-small">{FINDINGS.modes[value.mode]}</p>
-            <Button variant="secondary" type="button" onClick={retry}>{FINDINGS.again}</Button>
-            <WeftPanel />
-            <DemoPanel onChanged={refresh} />
-            <h2 className="h4">{FINDINGS.rules}</h2>
-            <ul className="explorer-rule-list">
-              {value.rules.map(({ rule, says }) => (
-                <li key={rule} className="body-small">
-                  <span className="mono explorer-broken-rule">{rule.toUpperCase()}</span> {says}{' '}
-                  {value.missing.length ? null : <strong className={broken.has(rule) ? 'explorer-rule-broken' : 'explorer-rule-holds'}>{FINDINGS.verdict[broken.has(rule) ? 1 : 0]}</strong>}
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : null}
-      </section>
-    </PageColumns>
+    <div className="explorer-phone-page" data-explorer-phone="">
+      <PageColumns head={<GraphHead title={FINDINGS.tab} />}>
+        <section className="explorer-findings" aria-label={FINDINGS.tab}>
+          <div role="status">{state === READING ? <p className="body-small">{FINDINGS.checking}</p> : null}</div>
+          {state === FAILED ? <FailurePanel title={FINDINGS.failed} detail={failure && failure.detail} onTryAgain={retry} /> : null}
+          {value ? (
+            <>
+              <Verdict found={value} />
+              <p className="body-small">{FINDINGS.modes[value.mode]}</p>
+              <Button variant="secondary" type="button" onClick={retry}>{FINDINGS.again}</Button>
+              <WeftPanel />
+              <DemoPanel onChanged={refresh} />
+              <h2 className="h4">{FINDINGS.rules}</h2>
+              <ul className="explorer-rule-list">
+                {value.rules.map(({ rule, says }) => (
+                  <li key={rule} className="body-small">
+                    <span className="mono explorer-broken-rule">{rule.toUpperCase()}</span> {says}{' '}
+                    {value.missing.length ? null : <strong className={broken.has(rule) ? 'explorer-rule-broken' : 'explorer-rule-holds'}>{FINDINGS.verdict[broken.has(rule) ? 1 : 0]}</strong>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </section>
+      </PageColumns>
+    </div>
   );
 }
