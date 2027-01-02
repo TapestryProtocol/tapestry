@@ -96,7 +96,6 @@ const LEFT_OUT = new Map([
   ['[data-skin="1"] .explorer .explorer-table.explorer-table-folded tbody .explorer-name', 'a Kilim name is 18px in every row; Linen\'s grows to it in a folded one'],
   ['[data-skin="1"] .explorer a:focus-visible', 'Kilim has square corners (0px), so a focused link needs no border-radius'],
   ['[data-skin="1"] .explorer .explorer-input:hover:not(:disabled)', 'Kilim inputs already carry a 3px text-colour edge at rest'],
-  ['[data-skin="1"] .explorer :is(.explorer-preview-panel, .explorer-health-audit-tabs) .explorer-tab.explorer-tab-current:is(*, :hover)', 'Health-audit tabs keep the block active tab on a card; preview-panel tabs get inverted block rules of their own'],
   ['[data-skin="1"] .explorer :is(.bs-usermenu-dropdown, .explorer-seen-menu)', 'Kilim has square corners (0px), already set by the shared floating-panel rule'],
   ['[data-skin="1"] .explorer :is(.explorer-choice, a.explorer-choice, .explorer-chooser-button, .explorer-seen-button, .explorer-set-also, .bs-usermenu-pov-btn, .bs-appearance-option):hover:not(:disabled, [aria-disabled="true"])', 'its a.explorer-choice makes the hover rule outweigh the pressed rule, whose fill Kilim keeps under the pointer'],
   ['[data-skin="1"] .explorer :is(.explorer-picker-kind-active, .explorer-chooser-row-current)', 'replaced by higher-specificity compound classes so active rows beat the rest-state link rule without !important'],
@@ -176,7 +175,6 @@ const KILIM_OWN = new Map([
   ['[data-skin="1"] .explorer .explorer-setup-step-later button[style*="--font-sans"]:disabled', 'a waiting step on Set up stands on the ground, where the design system\'s own off fill can be told from what is behind it'],
   ['[data-skin="1"] .explorer .explorer-preview-panel .explorer-tab', 'preview-panel tab rests on inverted block surface'],
   ['[data-skin="1"] .explorer .explorer-preview-panel .explorer-tab:hover', 'preview-panel tab hover on inverted block surface'],
-  ['[data-skin="1"] .explorer .explorer-preview-panel .explorer-tab.explorer-tab-current:is(*, :hover)', 'active preview-panel tab inverts to ground fill'],
   ['[data-skin="1"] .explorer .explorer-list-panel', '3px edge frame on list panel'],
   ['[data-skin="1"] .explorer .explorer-preview-panel :focus-visible', 'ground-colour focus ring inside preview block'],
   ['[data-skin="1"] .explorer .explorer-preview-panel .explorer-preview-bars', 'the gap between the leaning bars of a preview; Linen\'s lines touch'],
@@ -239,6 +237,12 @@ const KILIM_OWN = new Map([
   ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-setup-step', 'adds a visible border around step bars when SVG slabs are hidden in forced colours'],
   ['@media (max-width: 699px) :: [data-skin="1"] h1.bs-login-error-title', '28px page heading on narrow screens per size scale'],
   ['@media (min-width: 601px) :: [data-skin="1"]:has(.bs-login-error-backdrop) .bsp-page > .bs-login-error-modal', 'hide sign-in card behind centred LoginErrorModal above the 600px bottom-sheet width'],
+  ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-health-audit-panel .explorer-reduction-key > li', 'unclips leaning split-bar key bars so forced colours keep a full border'],
+  ['[data-skin="1"] .explorer .explorer-findings .explorer-weft-table', 'vertical gap between weft row bars; Linen rows touch with hairlines'],
+  ['[data-skin="1"] .explorer .explorer-findings .explorer-weft-table tbody tr', 'each weft row is a bar on the Kilim ground'],
+  ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-findings .explorer-rule-list > li', 'unclips leaning rule bars so forced colours keep a full border'],
+  ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-findings .explorer-weft-table tbody tr > :is(th, td)', 'draws top and bottom cell borders on weft rows in forced colours'],
+  ['@media (forced-colors: active) :: [data-skin="1"] .explorer .explorer-search-card .explorer-search-row', 'unclips leaning search result rows so forced colours keep a full border'],
 ]);
 
 const needKilim = () => {

@@ -87,87 +87,89 @@ export default function SearchResultsPage() {
   };
 
   return (
-    <PageColumns
-      head={(
-        <div className="explorer-title-block">
-          <div className="caption explorer-kind">{fill(WORDS.K25, { graph: activeGraph })}</div>
-          <h1 className="h1 explorer-title">{fill(WORDS.X52, { words: q })}</h1>
-          {total !== null && !error && (
-            <p className="body-small explorer-search-total">
-              {fill(WORDS.X53, { n: total, graph: activeGraph })}
-            </p>
+    <div className="explorer-phone-page explorer-search-page" data-explorer-phone="">
+      <PageColumns
+        head={(
+          <div className="explorer-title-block">
+            <div className="caption explorer-kind">{fill(WORDS.K25, { graph: activeGraph })}</div>
+            <h1 className="h1 explorer-title">{fill(WORDS.X52, { words: q })}</h1>
+            {total !== null && !error && (
+              <p className="body-small explorer-search-total">
+                {fill(WORDS.X53, { n: total, graph: activeGraph })}
+              </p>
+            )}
+          </div>
+        )}
+      >
+        <Card className="explorer-mounted-card explorer-search-card">
+          {q.length < MIN_CHARS && (
+            <p className="body-small explorer-search-msg">{WORDS.X56}</p>
           )}
-        </div>
-      )}
-    >
-      <Card className="explorer-mounted-card explorer-search-card">
-        {q.length < MIN_CHARS && (
-          <p className="body-small explorer-search-msg">{WORDS.X56}</p>
-        )}
 
-        {q.length >= MIN_CHARS && (
-          <>
-            {results.length > 0 && (
-              <ul className="explorer-search-rows">
-                {results.map((item) => (
-                  <SearchResultRow key={item.tapestryKey} item={item} terms={terms} />
-                ))}
-              </ul>
-            )}
-
-            {loading && (
-              <div className="explorer-search-loading">
-                <div role="status" className="caption explorer-search-loading-caption">
-                  {fill(WORDS.X57, { graph: activeGraph })}
-                </div>
-                <div className="explorer-search-skeletons" aria-hidden="true">
-                  {[0, 1, 2].map((i) => (
-                    <div key={i} className="explorer-search-skeleton-row">
-                      <span className="explorer-bar explorer-search-bar-title" />
-                      <span className="explorer-bar explorer-search-bar-sub" />
-                    </div>
+          {q.length >= MIN_CHARS && (
+            <>
+              {results.length > 0 && (
+                <ul className="explorer-search-rows">
+                  {results.map((item) => (
+                    <SearchResultRow key={item.tapestryKey} item={item} terms={terms} />
                   ))}
+                </ul>
+              )}
+
+              {loading && (
+                <div className="explorer-search-loading">
+                  <div role="status" className="caption explorer-search-loading-caption">
+                    {fill(WORDS.X57, { graph: activeGraph })}
+                  </div>
+                  <div className="explorer-search-skeletons" aria-hidden="true">
+                    {[0, 1, 2].map((i) => (
+                      <div key={i} className="explorer-search-skeleton-row">
+                        <span className="explorer-bar explorer-search-bar-title" />
+                        <span className="explorer-bar explorer-search-bar-sub" />
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {error && !loading && (
-              <FailurePanel title={WORDS.X42} onTryAgain={() => setRetryTick((n) => n + 1)} />
-            )}
+              {error && !loading && (
+                <FailurePanel title={WORDS.X42} onTryAgain={() => setRetryTick((n) => n + 1)} />
+              )}
 
-            {!loading && !error && results.length === 0 && (
-              <div className="explorer-search-empty">
-                <p className="body-small explorer-search-msg">
-                  {fill(WORDS.X58, { graph: activeGraph, term: q })}
-                </p>
-                {graphKey && (
-                  <p className="explorer-search-whole">
-                    <Link to={searchPath(q, 1)} className="body-small explorer-search-more">
-                      {WORDS.X59}
-                    </Link>
+              {!loading && !error && results.length === 0 && (
+                <div className="explorer-search-empty">
+                  <p className="body-small explorer-search-msg">
+                    {fill(WORDS.X58, { graph: activeGraph, term: q })}
                   </p>
-                )}
-              </div>
-            )}
-
-            {!error && total > PAGE_SIZE && (
-              <div className="explorer-card-foot explorer-search-pager">
-                <span className="body-small explorer-pager-range">
-                  {fill(WORDS.X72, { a: start, b: end, n: total })}
-                </span>
-                <div className="explorer-pager-buttons">
-                  <Button variant="secondary" disabled={page <= 1} onClick={() => goPage(page - 1)}>
-                    {WORDS.X71[0]}
-                  </Button>
-                  <Button variant="secondary" disabled={page >= pageCount} onClick={() => goPage(page + 1)}>
-                    {WORDS.X71[1]}
-                  </Button>
+                  {graphKey && (
+                    <p className="explorer-search-whole">
+                      <Link to={searchPath(q, 1)} className="body-small explorer-search-more">
+                        {WORDS.X59}
+                      </Link>
+                    </p>
+                  )}
                 </div>
-              </div>
-            )}
-          </>
-        )}
-      </Card>
-    </PageColumns>
+              )}
+
+              {!error && total > PAGE_SIZE && (
+                <div className="explorer-card-foot explorer-search-pager">
+                  <span className="body-small explorer-pager-range">
+                    {fill(WORDS.X72, { a: start, b: end, n: total })}
+                  </span>
+                  <div className="explorer-pager-buttons">
+                    <Button variant="secondary" disabled={page <= 1} onClick={() => goPage(page - 1)}>
+                      {WORDS.X71[0]}
+                    </Button>
+                    <Button variant="secondary" disabled={page >= pageCount} onClick={() => goPage(page + 1)}>
+                      {WORDS.X71[1]}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </Card>
+      </PageColumns>
+    </div>
   );
 }

@@ -13,6 +13,7 @@ import { Button } from './ds/Button';
 import { Card } from './ds/Card';
 import ExplorerTable, { ChoiceButton } from './ExplorerTable';
 import FailurePanel from './FailurePanel';
+import { FoldedNamed } from './FoldedCell';
 import GraphFailurePanel from './GraphFailurePanel';
 import MarkCell from './MarkCell';
 import MoreList from './MoreList';
@@ -171,7 +172,7 @@ function nameWords(row, to = null) {
 
 export default function NodesTable({ onReadStatus, onGraphFailure }) {
   const { link } = useTrailLinks();
-  const { openPreview, selectedPreviewKey } = usePanels();
+  const { openPreview, dropSheet, selectedPreviewKey, folded } = usePanels();
   const labelsRead = useReadOne(COUNTS, { pov: 'everyone' }, (data) => (Array.isArray(data.labels)
     ? { labels: data.labels, bound: data.bound, stored: data.stored === true }
     : null), onReadStatus);
@@ -399,20 +400,34 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
           ? nameWords(row, link({ node: row.tapestryKey }, { route: false, name: row.name || row.workedOutName }))
           : nameWords(row)),
       },
-      { key: 'kind', term: WORDS.X168[1], width: '12%', sortable: false, cell: (row) => kindWords(row.kind, WORDS) },
+      {
+        key: 'kind',
+        term: WORDS.X168[1],
+        width: '12%',
+        sortable: false,
+        cell: (row) => kindWords(row.kind, WORDS),
+        fold: (row) => <FoldedNamed term={WORDS.X168[1]}>{kindWords(row.kind, WORDS)}</FoldedNamed>,
+      },
       {
         key: 'labels',
         term: WORDS.X168[2],
         width: '20%',
+        foldLine: true,
         cell: (row) => <span className="explorer-square-tags">{labelTags(row.labels).map((l) => <SquareTag key={l}>{l}</SquareTag>)}</span>,
+        fold: (row) => {
+          const tags = labelTags(row.labels);
+          return tags.length ? <FoldedNamed term={WORDS.X168[2]}><span className="explorer-square-tags">{tags.map((l) => <SquareTag key={l}>{l}</SquareTag>)}</span></FoldedNamed> : null;
+        },
       },
       {
         key: 'concepts',
         term: WORDS.X168[3],
         width: '16%',
         sortable: false,
+        foldLine: true,
         control: (row) => conceptNames(row).length > 2,
         cell: (row) => (row.kind === 'word' ? <MoreList names={conceptNames(row)} /> : null),
+        fold: (row) => (row.kind === 'word' && conceptNames(row).length ? <FoldedNamed term={WORDS.X168[3]}><MoreList names={conceptNames(row)} /></FoldedNamed> : null),
       },
       {
         key: 'marks',
@@ -420,6 +435,7 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
         width: '24%',
         sortable: full === 'in',
         sortWords: WORDS.X243,
+        foldLine: true,
         // A word whose entry holds no check has no validation node: its cell is empty (Decision 6). A word with no entry
         // reads "Checking..." until its mark arrives, "No mark" once its request failed (NB4).
         cell: (row) => {
@@ -534,6 +550,8 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
           describe={descriptionOf}
           strip={strip}
           wide
+          folded={folded}
+          onMoved={dropSheet}
           tableClass="explorer-table-close"
           address={address}
           paged={screen.paged}
@@ -549,14 +567,14 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
             name: shownName(row) || WORDS.X84,
             route: false,
             ...(row.kind === 'word' ? { row } : {}),
-          }, null, pressed)}
+          }, pressed)}
         />
       </>
     );
   }
 
   return (
-    <Card className="explorer-table-card">
+    <Card className="explorer-table-card explorer-nodes-card">
       <p role="status" className="explorer-status body-small">{captionOn && firstRead && !failedNow ? WORDS.X85[1] : null}</p>
       {body}
     </Card>

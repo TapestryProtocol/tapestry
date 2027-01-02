@@ -212,7 +212,8 @@ test('PV5 [19 AC3]: when the content gets narrower and its rows higher, the pres
     same(p.page.y, 180, 'the row is gone: what held it did not move, so nothing does');
   });
   same([fs.existsSync(EX('useStill.js')), /useStill\(preview\)/.test(read('ui/src/pages/explorer/PanelsContext.jsx'))], [true, true], 'the panels ask for it');
-  for (const f of ['NodesTable.jsx', 'TapestryNodesTable.jsx']) assert(/onPreview=\{\(row, pressed\)/.test(read(`ui/src/pages/explorer/${f}`)) && /\}, null, pressed\)/.test(read(`ui/src/pages/explorer/${f}`)), `${f} says which control was pressed`);
+  // Both Nodes tables pass the pressed control as the second argument so the preview opens as a sheet under its row on narrow windows.
+  for (const f of ['NodesTable.jsx', 'TapestryNodesTable.jsx']) assert(/onPreview=\{\(row, pressed\)/.test(read(`ui/src/pages/explorer/${f}`)) && /\}, pressed\)/.test(read(`ui/src/pages/explorer/${f}`)), `${f} passes the pressed control as the sheet opener`);
 });
 
 test('PV6 [19 AC4]: in a box of 700 px or less beside a docked preview, a list of concepts leaves out "Sits under", its fifth column, and no other', async () => {

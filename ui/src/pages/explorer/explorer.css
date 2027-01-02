@@ -1482,11 +1482,6 @@
   cursor: default;
 }
 
-/* The Health Audit's sub-tabs (HA2): the same tabs, in a row at the top of its card, inset as the
-   card's head is, so they read as part of the Health Audit tab and not as a second row of the graph's tabs. */
-.explorer .explorer-health-audit-tabs {
-  padding: var(--space-2) var(--space-4) 0;
-}
 /* What a sub-tab will show (HA3 to HA10): on the Overview two bulleted lists, the second list's opening line set apart
    from the first list. Inset as the card's head is, and no wider than reading text (V2). */
 .explorer .explorer-health-audit-plan {
@@ -1564,9 +1559,6 @@
 .explorer .explorer-audit-without {
   margin: 0;
   padding: 0 var(--space-4);
-}
-.explorer .explorer-audit .explorer-table .explorer-row-of {
-  white-space: nowrap;
 }
 /* "Node Status" for the whole graph (ADR graph-health-overview/0002 Decision 5): the checks, inset as the title is. */
 .explorer .explorer-audit > .explorer-status-checks-box {
@@ -1712,6 +1704,160 @@
 }
 .explorer .explorer-table-panel .explorer-input {
   width: 100%;
+}
+
+/* Nodes, Health Audit, Findings and search results */
+.explorer .explorer-nodes-card {
+  padding: 0;
+  overflow: visible;
+}
+.explorer .explorer-nodes-card > .explorer-filter-row,
+.explorer .explorer-nodes-card > .explorer-choices-caption,
+.explorer .explorer-nodes-card > .explorer-status:not(:empty) {
+  padding-inline: 0;
+}
+.explorer .explorer-nodes-card > .explorer-filter-row {
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+.explorer .explorer-nodes-card .explorer-filter-row .explorer-filter {
+  display: grid;
+  flex: 1 1 240px;
+  max-width: 380px;
+  min-width: 0;
+  gap: var(--space-1-5);
+}
+.explorer .explorer-nodes-card .explorer-filter-row .explorer-filter .explorer-input {
+  width: 100%;
+  max-width: 100%;
+}
+.explorer .explorer-nodes-card .explorer-foot {
+  padding-inline: 0;
+}
+.explorer .explorer-nodes-card .explorer-pager {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.explorer .explorer-nodes-card .explorer-go-to {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.explorer .explorer-nodes-card .explorer-go-to .explorer-input {
+  width: 6rem;
+  max-width: 100%;
+}
+.explorer .explorer-nodes-card .explorer-choices.explorer-several {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.explorer .explorer-table-folded .explorer-inby-btn {
+  min-height: var(--control-h);
+  padding: 0;
+}
+.explorer .explorer-nodes-card .explorer-table .explorer-mark-cell {
+  min-height: 1.5lh;
+}
+.explorer .explorer-health-audit-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.explorer .explorer-columns-main > .explorer-health-audit-panel {
+  overflow: visible;
+}
+.explorer .explorer-health-audit-head h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.2;
+}
+@media (max-width: 699px) {
+  .explorer .explorer-health-audit-head h2 {
+    font-size: 20px;
+  }
+}
+.explorer .explorer-health-audit-panel > .explorer-audit-overview,
+.explorer .explorer-health-audit-panel .explorer-health-audit-plan {
+  padding: 0;
+  max-width: 100%;
+}
+.explorer .explorer-health-audit-panel .explorer-health-audit-plan > p,
+.explorer .explorer-health-audit-panel .explorer-health-audit-plan > ul {
+  max-width: var(--container-prose);
+}
+.explorer .explorer-health-audit-panel .explorer-audit > .explorer-card-lines,
+.explorer .explorer-health-audit-panel .explorer-audit > .explorer-status:not(:empty),
+.explorer .explorer-health-audit-panel .explorer-audit-title,
+.explorer .explorer-health-audit-panel .explorer-audit-summary,
+.explorer .explorer-health-audit-panel .explorer-audit-without,
+.explorer .explorer-health-audit-panel .explorer-reduction-summary,
+.explorer .explorer-health-audit-panel .explorer-reduction-way,
+.explorer .explorer-health-audit-panel .explorer-reduction-words {
+  padding-inline: 0;
+}
+.explorer .explorer-health-audit-panel .explorer-audit > .explorer-failure,
+.explorer .explorer-health-audit-panel .explorer-audit > .explorer-status-checks-box,
+.explorer .explorer-health-audit-panel .explorer-table-panel {
+  margin-inline: 0;
+}
+.explorer .explorer-health-audit-panel .explorer-audit-summary,
+.explorer .explorer-health-audit-panel .explorer-audit-without,
+.explorer .explorer-health-audit-panel .explorer-reduction-words {
+  margin-bottom: var(--space-4);
+}
+.explorer .explorer-health-audit-panel .explorer-scroll.explorer-scroll-folded .explorer-table.explorer-table-folded tbody tr td {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-0-5) var(--space-2);
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.explorer .explorer-health-audit-panel .explorer-table-folded tbody td > .explorer-fold-term {
+  color: var(--text-muted);
+  font-weight: var(--font-weight-body);
+}
+.explorer .explorer-health-audit-panel .explorer-table-folded tbody td > .explorer-mark-cell {
+  min-width: 0;
+}
+.explorer .explorer-health-audit-panel .explorer-table-folded tbody td .explorer-mark-cell > .caption:not(.explorer-mark) {
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-health-audit-panel .explorer-audit .explorer-table .explorer-row-of {
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-health-audit-panel .explorer-reduction-way .explorer-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.explorer .explorer-health-audit-panel progress {
+  max-width: 100%;
+  width: 100%;
+}
+.explorer .explorer-health-audit-panel .explorer-table-panel {
+  min-width: 0;
+}
+.explorer .explorer-health-audit-panel .explorer-table-panel select.explorer-input {
+  min-height: var(--control-h);
+}
+@media (max-width: 860px) {
+  .explorer .explorer-health-audit-panel .explorer-reduction-key {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .explorer .explorer-health-audit-panel .explorer-table-panel {
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--space-3);
+  }
+  .explorer .explorer-health-audit-panel .explorer-table-panel .explorer-filter {
+    flex: 0 0 auto;
+  }
+  .explorer .explorer-health-audit-panel .explorer-reduction-picture {
+    white-space: normal;
+  }
 }
 
 /* "Overview": its cards one under another. A mounted card has --space-6 of padding and holds its title in h4, then
@@ -6139,6 +6285,153 @@
 .explorer .explorer-headers-fit-name {
   fill: var(--text-body);
   font-weight: var(--font-weight-semibold);
+}
+
+/* Findings and search results */
+.explorer .explorer-findings {
+  align-items: stretch;
+  padding: 0;
+  min-width: 0;
+}
+.explorer .explorer-findings > button {
+  align-self: flex-start;
+}
+.explorer .explorer-findings .explorer-tight {
+  width: 100%;
+  border-style: dashed;
+  border-width: var(--line-1);
+}
+.explorer .explorer-findings .explorer-rule-list {
+  width: 100%;
+  gap: var(--space-1);
+}
+.explorer .explorer-findings .explorer-rule-list > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-findings .explorer-wefts {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.explorer .explorer-findings .explorer-weft-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.explorer .explorer-findings .explorer-weft-table {
+  width: 100%;
+  min-width: 34rem;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.explorer .explorer-findings .explorer-weft-table thead th,
+.explorer .explorer-findings .explorer-weft-table tbody td {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.explorer .explorer-findings .explorer-weft-table tbody th {
+  min-width: 10rem;
+  max-width: 18rem;
+  overflow-wrap: break-word;
+}
+.explorer .explorer-findings .explorer-demo {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.explorer .explorer-findings .explorer-demo-list {
+  width: 100%;
+}
+.explorer .explorer-findings .explorer-demo-list > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2) var(--space-4);
+}
+.explorer .explorer-findings .explorer-demo-list > li > .explorer-failure,
+.explorer .explorer-findings .explorer-demo-list > li > [role="alert"] {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.explorer .explorer-findings .explorer-broken-ends {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--line-1) solid currentColor;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 860px) {
+  .explorer .explorer-findings .explorer-rule-list > li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .explorer .explorer-findings .explorer-demo-list > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.explorer .explorer-search-page .explorer-title-block .explorer-title {
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-search-card {
+  padding: 0;
+  overflow: visible;
+}
+.explorer .explorer-search-card .explorer-search-rows {
+  gap: var(--space-1);
+}
+.explorer .explorer-search-card .explorer-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: 0;
+  min-width: 0;
+}
+.explorer .explorer-search-card .explorer-search-row + .explorer-search-row {
+  border-top: 0;
+}
+.explorer .explorer-search-card .explorer-search-row > .explorer-search-row-meta:nth-child(3),
+.explorer .explorer-search-card .explorer-search-row > .explorer-search-row-passage {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.explorer .explorer-search-card .explorer-search-row > .explorer-search-row-meta:nth-child(2) {
+  justify-self: end;
+}
+.explorer .explorer-search-card .explorer-search-empty {
+  padding: var(--space-4);
+  border: var(--line-1) dashed var(--border-default);
+  border-radius: var(--radius-lg);
+}
+.explorer .explorer-search-card .explorer-search-msg {
+  margin: 0;
+}
+.explorer .explorer-search-card .explorer-search-loading {
+  padding: 0;
+}
+.explorer .explorer-search-card .explorer-search-bar-title {
+  max-width: 100%;
+}
+.explorer .explorer-search-card .explorer-search-pager {
+  flex-wrap: wrap;
+  padding-inline: 0;
+}
+.explorer .explorer-search-card .explorer-search-pager button {
+  min-height: var(--control-h);
+}
+@media (max-width: 860px) {
+  .explorer .explorer-search-card .explorer-search-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .explorer .explorer-search-card .explorer-search-row > .explorer-search-row-meta:nth-child(2) {
+    justify-self: start;
+  }
 }
 
 /* firmware-safety-switch #4: the restore and the move back (ADR firmware-safety-switch/0004) */

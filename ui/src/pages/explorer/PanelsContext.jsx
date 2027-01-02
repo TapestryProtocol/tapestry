@@ -170,7 +170,7 @@ export function PanelsProvider({ children }) {
   // on a concept's and a word's page in a window that narrow, under the row it was opened from (ADR
   // tapestry-explorer-finish/0010 Decision 6). A picture's preview has no row and floats as before.
   const narrow = arrangement === 'one';
-  const folded = narrow && ['concepts', 'concept', 'node'].includes(page.kind);
+  const folded = narrow && ['concepts', 'concept', 'node', 'nodes', 'health-audit'].includes(page.kind);
   const sheet = Boolean(preview) && ((page.kind === 'concepts' && narrow) || (narrow && columns > 0 && Boolean(opener)));
   const listSheet = listed && listPlace === 'sheet';
 

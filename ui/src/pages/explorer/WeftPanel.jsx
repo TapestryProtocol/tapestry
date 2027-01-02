@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { WEFTS_PATH } from '@tapestry/explorerAddress';
 import { WEFTS, fill } from '@tapestry/explorerWords';
+import ScrollBox from './ScrollBox';
 import { useReadOne } from './readAll';
 
 /**
@@ -20,25 +21,27 @@ export default function WeftPanel() {
     <section className="explorer-wefts" aria-label={WEFTS.title}>
       <h2 className="h4">{WEFTS.title}</h2>
       {value.warp ? (
-        <table className="explorer-weft-table body-small">
-          <thead><tr>{WEFTS.heads.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
-          <tbody>
-            <tr>
-              <th scope="row">{WEFTS.warp}</th>
-              <td className="mono">{value.warp.sha256.slice(0, 8)}</td>
-              <td>{number(value.warp.inGraph)}</td>
-              <td>{WEFTS.locked}</td>
-            </tr>
-            {value.wefts.map((w) => (
-              <tr key={w.name}>
-                <th scope="row">{w.stratum ? fill(WEFTS.stratum, { name: w.name }) : w.name}</th>
-                <td>{w.version || WEFTS.unexported}</td>
-                <td>{w.inGraph === w.nodes ? number(w.nodes) : fill(WEFTS.of, { n: number(w.inGraph), of: number(w.nodes) })}</td>
-                <td>{w.version ? sitsOn(w.beneath) : ''}</td>
+        <ScrollBox label={WEFTS.title} className="explorer-scroll explorer-weft-scroll">
+          <table className="explorer-weft-table body-small">
+            <thead><tr>{WEFTS.heads.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+            <tbody>
+              <tr>
+                <th scope="row">{WEFTS.warp}</th>
+                <td className="mono">{value.warp.sha256.slice(0, 8)}</td>
+                <td>{number(value.warp.inGraph)}</td>
+                <td>{WEFTS.locked}</td>
               </tr>
-            ))}
-          </tbody>
-        </table>
+              {value.wefts.map((w) => (
+                <tr key={w.name}>
+                  <th scope="row">{w.stratum ? fill(WEFTS.stratum, { name: w.name }) : w.name}</th>
+                  <td>{w.version || WEFTS.unexported}</td>
+                  <td>{w.inGraph === w.nodes ? number(w.nodes) : fill(WEFTS.of, { n: number(w.inGraph), of: number(w.nodes) })}</td>
+                  <td>{w.version ? sitsOn(w.beneath) : ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollBox>
       ) : <p className="body-small">{WEFTS.unseeded}</p>}
       <p className="body-small"><Link className="explorer-link" to={WEFTS_PATH}>{WEFTS.elsewhere}</Link></p>
     </section>

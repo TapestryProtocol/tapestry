@@ -265,7 +265,7 @@ test('LT11 [AC2, AC4, AC5]: the elements in a set, on the set\'s page, are as a 
 test('LT12 [AC2, AC4]: every node of the graph, over \"Passes\" and \"Fails\"; a node that is no word has neither, and no row has one until its mark is in', async () => {
   await on('/explorer/nodes', {}, (app, tree, given) => same(agrees(tree(), given(), passes, fails, 'Nodes'), [[0], [1], [], []], 'the rows'));
   await on('/explorer/nodes', { over: (op) => (op === 'check-nodes' ? new Promise(() => {}) : null) }, (app, tree, given) => same(agrees(tree(), given(), passes, fails, 'waiting'), [[], [], [], []], 'nothing known'));
-  await on('/explorer/nodes', { width: 390 }, (app, tree) => same(byClass(tree(), 'explorer-table-folded').length, 0, 'the list keeps its columns on a phone'));
+  await on('/explorer/nodes', { width: 390 }, (app, tree) => same(byClass(tree(), 'explorer-table-folded').length, 1, 'the list folds on a phone'));
 });
 
 test('LT13 [AC2]: the nodes of a tapestry, over the two words under \"In by\" that say what lists them; an entry the graph lacks reads as in the tapestry\'s list', async () => {

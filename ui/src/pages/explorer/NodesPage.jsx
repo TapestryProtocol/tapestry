@@ -17,6 +17,10 @@ import TapestryNodesTable from './TapestryNodesTable';
  * P15 GraphFailurePanel on initial graph-unreachable or timeout failure.
  */
 export default function NodesPage() {
+  return <div className="explorer-phone-page" data-explorer-phone=""><Nodes /></div>;
+}
+
+function Nodes() {
   const { onReadStatus } = useOutletContext();
   const { graphKey, tapestryData, retryTapestry } = useGraph();
   const [graphFailure, setGraphFailure] = useState(null);
