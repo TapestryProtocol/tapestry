@@ -1821,8 +1821,7 @@
 .explorer .explorer-health-audit-panel .explorer-table-folded tbody td > .explorer-mark-cell {
   min-width: 0;
 }
-.explorer .explorer-health-audit-panel .explorer-table-folded tbody td .explorer-mark-cell > .caption,
-.explorer .explorer-health-audit-panel .explorer-table-folded tbody td .explorer-mark-unchecked {
+.explorer .explorer-health-audit-panel .explorer-table-folded tbody td .explorer-mark-cell > .caption:not(.explorer-mark) {
   color: var(--text-body);
   font-weight: var(--font-weight-semibold);
 }

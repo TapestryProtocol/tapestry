@@ -318,6 +318,10 @@ test('PI9: Nodes, Health Audit, Findings, and search results rules in explorer.c
   assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-audit-summary', 'margin-bottom', /var\(--space-4\)/), 'health-audit summary keeps gap below');
   assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-scroll.explorer-scroll-folded .explorer-table.explorer-table-folded tbody tr td', 'display', /^grid$/), 'health-audit folded row keeps one fact per line');
   assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-table-folded tbody td > .explorer-fold-term', 'color', /var\(--text-muted\)/), 'health-audit folded term is quiet');
+  const foldedWords = EX.filter((r) => r.selector.includes('.explorer-health-audit-panel .explorer-table-folded') && r.decls.some(([p]) => p === 'color'));
+  assert(foldedWords.some((r) => /\.explorer-mark-cell > \.caption:not\(\.explorer-mark\)$/.test(r.selector)), 'health-audit folded words with no mark take the body colour');
+  const reachesMark = (sel) => (/\.caption(?![\w-])/.test(sel) && !/\.caption:not\(\.explorer-mark\)/.test(sel)) || /\.explorer-mark(-(passes|fails|unchecked))?(?![\w-])/.test(sel.replace(/:not\([^)]*\)/g, ''));
+  same(foldedWords.map((r) => r.selector).filter(reachesMark), [], 'health-audit folded rows leave the colour of a mark to the look');
   assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-audit .explorer-table .explorer-row-of', 'overflow-wrap', /^anywhere$/), 'health-audit concept name wraps');
   assert(hasDecl(EX, '.explorer-health-audit-panel .explorer-reduction-way .explorer-scroll', 'overflow-x', /^auto$/), 'InTheWay ScrollBox scrolls sideways');
   assert(hasDecl(EX, '.explorer-health-audit-panel progress', 'max-width', /^100%$/), 'progress bar stays within container');
