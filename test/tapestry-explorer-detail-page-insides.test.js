@@ -198,6 +198,7 @@ test('DI6: Detail page CSS rules in explorer.css, kilim.css, and linen.css hold 
   assert(hasExactDecl(EX, '.explorer .explorer-columns-main > .explorer-rel-card', 'padding', /^0$/), 'relationship cards strip padding');
   assert(hasExactDecl(EX, '.explorer .explorer-columns-main > .explorer-rel-props', 'margin-top', /var\(--space-6\)/), 'relationship properties separated cleanly');
   assert(hasExactDecl(EX, '.explorer .explorer-rel-dl', 'display', /^grid$/), 'relationship facts list uses grid');
+  assert(hasExactDecl(EX, '.explorer .explorer-rel-dl', 'padding', /^0 0 var\(--space-4\)$/), 'relationship facts start at the same edge as the properties under them');
   assert(hasExactDecl(EX, '.explorer .explorer-rel-row', 'border-top', /^0$/), 'relationship fact row clears old divider');
   assert(EX.filter((r) => !r.context && r.selector === '.explorer .explorer-rel-dt').length >= 2, 'relationship fact label block present');
   assert(EX.filter((r) => !r.context && r.selector === '.explorer .explorer-rel-dd').length >= 2, 'relationship fact value block present');
